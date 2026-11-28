@@ -4,11 +4,17 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   communityFindFirst: vi.fn(),
   request: vi.fn(),
+  // Catalogue GameNight : `/role creer` n'accepte qu'un jeu de cette table.
+  gameFindMany: vi.fn(async () => [
+    { name: "Hades II" },
+    { name: "Zelda : Breath of the Wild" },
+  ]),
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: mocks.findUnique },
     community: { findFirst: mocks.communityFindFirst },
+    game: { findMany: mocks.gameFindMany },
     tag: { upsert: vi.fn(), findUnique: vi.fn() },
     userTag: { upsert: vi.fn(), deleteMany: vi.fn() },
     cronLock: { upsert: vi.fn(), createMany: vi.fn(async () => ({ count: 1 })), updateMany: vi.fn(async () => ({ count: 1 })) },
