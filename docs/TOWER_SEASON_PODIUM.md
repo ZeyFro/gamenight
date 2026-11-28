@@ -33,6 +33,20 @@ Tests ajoutés : `src/lib/tower-personal-progress-rules.test.ts`, `src/lib/tower
 
 Tests : `src/lib/tower-season-proposal.integration.test.ts` (PostgreSQL réel), `src/app/admin/tower-palmares/page.test.tsx`, `src/lib/tower-season-podium-rules.test.ts`.
 
+## Hall of Fame permanent et badges de saison (C050, PR 1 du 29/11/2026)
+
+Derrière `TOWER_SEASON_AWARDS_ENABLED` (éteint par défaut), en plus des titres et cadres de `src/lib/tower-season-awards.ts` :
+
+- **Podium figé.** À la première attribution d'une saison dans une communauté, la ligne `TowerSeasonAward` garde le classement (`floors`, `difficultWins`, `reachedAt`) ; aucun lauréat n'est ajouté ensuite, même si le classement change (départ d'un lauréat, crédit tardif). Migration additive `20261129100000_tower_season_award_snapshot` (quatre colonnes facultatives, dont `announcedAt` réservée à l'annonce Discord de la PR suivante), retour arrière `prisma/rollbacks/20261129100000_tower_season_award_snapshot.sql`.
+- **Garde de lancement.** Première saison récompensée : S1 · 2026-2027 (1er décembre 2026 au 31 mars 2027, heure de Paris). S3 · 2026 ne l'est jamais (`isRewardableTowerSeason`).
+- **Contestation ouverte.** Elle retarde l'attribution 7 jours au plus après la fin de la saison ; passé ce délai, le podium est attribué tel qu'il est.
+- **Règles inchangées.** Tous les ex æquo d'une place du podium sont récompensés ; un étage compte pour la saison de son `rewardedAt` (une preuve validée après le 31/03 compte pour la saison suivante) ; les membres partis sont exclus au moment de l'attribution ; titre et cadre valables jusqu'à la fin de la saison suivante.
+- **À vie.** Le badge de saison (🥇 Champion, 🥈 Vice-champion, 🥉 Podium) et l'entrée au **Hall of Fame** (`/tower/hall-of-fame`, lien depuis `/tower/palmares`) ne s'expirent jamais ; un membre parti après l'attribution y reste. Page introuvable tant que `TOWER_CHALLENGES_ENABLED` et `TOWER_SEASON_AWARDS_ENABLED` ne valent pas exactement `true` ; lecture réservée aux membres actifs de la communauté.
+- **Affichage.** Fiche d'un pote, **son propre `/profil`** et `/profil/personnalisation` (section « Distinctions de saison The Tower », jamais achetable).
+- **Hors de cette PR.** Annonce Discord, rôle « Champion de saison », droit du premier à proposer un défi.
+
+Tests : `src/lib/tower-season-hall-of-fame.integration.test.ts` (six comptes, fin de S1 simulée au 1er avril 2027 à minuit heure de Paris), `src/lib/tower-season-awards.integration.test.ts`, `src/lib/tower-season-awards-rules.test.ts`, `src/app/tower/hall-of-fame/page.test.tsx`, `src/app/profil/tower-season-honours.test.tsx`, `src/app/potes/[id]/tower-rank.test.tsx`.
+
 ## Validation locale
 
 Sur un PostgreSQL jetable lié à `127.0.0.1`, déjà migré selon `CLAUDE.md` :
