@@ -1003,7 +1003,9 @@ export async function settleDueTowerChallenges(deadline: Date) {
     || !Number.isFinite(deadline.getTime()) || Date.now() >= deadline.getTime()) return summary;
   const current = now();
   // Décision du 17/11/2026 : pas d'attribution du défi d'équipe avant 18:00 Europe/Paris, même depuis l'executor.
-  const assignments = isTowerTeamDailyDue(current)
+  // Le flag de la route couvre aussi l'executor : éteint, aucune nouvelle attribution d'équipe.
+  const teamDailyEnabled = process.env.TOWER_TEAM_DAILY_ENABLED === "true";
+  const assignments = teamDailyEnabled && isTowerTeamDailyDue(current)
     ? await assignDailyTowerTeamChallenges(deadline)
     : { checked: 0, failed: 0, complete: true };
   summary.failed += assignments.failed;

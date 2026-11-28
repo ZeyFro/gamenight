@@ -616,6 +616,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   });
   it("l'executor n'attribue le défi d'équipe qu'à partir de 18:00 Paris, une seule fois par jour de Paris", async () => {
     vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
     await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId, communityTeamsEnabled: true } });
     const game = await db.game.create({ data: { id: "tower-team-game", name: "Tower Team Game", source: "MANUAL", addedById: "tower-author" } });
     const team = await db.communityTeam.create({ data: {
@@ -642,6 +643,31 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect(await attempts()).toBe(1);
     // Rejeu tardif le même jour de Paris (jusqu'à minuit) : aucun second défi.
     expect(await settleAt("2026-10-29T22:59:59Z")).toMatchObject({ failed: 0 });
+    expect(await attempts()).toBe(1);
+  });
+  it("le flag éteint empêche l'executor d'attribuer le défi d'équipe ; allumé, il attribue comme avant", async () => {
+    vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
+    await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId, communityTeamsEnabled: true } });
+    const game = await db.game.create({ data: { id: "tower-team-game", name: "Tower Team Game", source: "MANUAL", addedById: "tower-author" } });
+    const team = await db.communityTeam.create({ data: {
+      id: "tower-team-a", communityId: "tower-a", gameId: game.id, createdById: "tower-author",
+      name: "Les grimpeurs", description: "Défis partagés", platform: "PC", maxMembers: 5,
+    } });
+    await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({
+      communityId: "tower-a", teamId: team.id, userId,
+    })) });
+    await db.towerChallengeDefinition.create({ data: {
+      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+      instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
+    } });
+    const attempts = () => db.towerChallengeAttempt.count({ where: { teamId: team.id } });
+    // 29 octobre 2026 : CET, 18:00 Paris = 17:00 UTC.
+    clock.now = new Date("2026-10-29T17:00:00Z");
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "false");
+    expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
+    expect(await attempts()).toBe(0);
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
+    expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
     expect(await attempts()).toBe(1);
   });
   it("attribue un seul défi quotidien par équipe et crédite ses participants sous le quota solo/équipe partagé", async () => {
