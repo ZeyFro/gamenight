@@ -14,9 +14,17 @@ Décisions de Maxime, consignées le 26/11/2026. Elles font foi pour la suite et
 | **D6** | **Tournois à 5 équipes** : poule unique, 10 matchs. L'arbitre tranche **24 h après la dernière déclaration**. La règle au-delà de 6 équipes **n'est pas validée**. |
 | **D7** | **Soirées** : **publique** (espaces communs) ; **sur candidature** et **privée** (espaces temporaires, supprimés à la fin, accès retirés). |
 | **D8** | **Équipes** : capitaine + **2 recruteurs**, relance à **48 h**. Passation après **14 jours d'inactivité**, inscrite au journal. |
-| **D9** | **Projets** : plusieurs par joueur. Uniquement des fils : la paire **annonce publique + fil privé**. **90 jours maximum.** |
+| **D9** | **Projets** : plusieurs par joueur. Uniquement des fils : la paire **annonce publique + fil privé**. **90 jours maximum**, remis à **90 jours à chaque renouvellement** par l'organisateur. |
 | **D10** | **Notifications** : MP seulement pour ce qui vise le joueur ; pings de jeu en **opt-in** ; repli sur le centre de notifications ; plafond de **3 par jour**. |
 | **D11** | **Un seul chemin d'arrivée** : YAGPDB valide le règlement, puis le panneau de #635 ; écran de première connexion dans l'application. **Pas d'onboarding natif Discord.** Le panneau n'est publié qu'**avec l'accord de Maxime**. |
+
+## Précisions du 28 novembre 2026
+
+Décisions de Maxime, ajoutées le 28/11/2026. Elles complètent le tableau ci-dessus sans en changer les autres lignes.
+
+- **Départage d'une poule** (D6), dans cet ordre : **victoires**, puis **confrontation directe**, puis **différence de score**, puis **tirage au sort**. Aucun autre critère n'est appliqué.
+- **XP du podium de tournoi** : les **1er et 2e** reçoivent l'XP d'une **finale** ; les **3e et 4e**, celle d'une **demi-finale** ; le **5e** ne reçoit **rien**.
+- **D9** : un projet dure **90 jours** et repart pour **90 jours à chaque renouvellement** par l'organisateur.
 
 ## Où en est la mise en œuvre (relevé du 26/11/2026)
 
