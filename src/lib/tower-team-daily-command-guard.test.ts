@@ -26,6 +26,7 @@ const input = { communityId: "tower-community", userId: "user-a", teamId: "team-
 describe("commande équipe : garde horaire Europe/Paris", () => {
   beforeEach(() => {
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "true");
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
     mocks.transaction.mockReset().mockImplementation(async (work: (tx: unknown) => unknown) => work({ $queryRaw: mocks.community }));
     // withTower lit la communauté puis l'adhésion.
     mocks.community
@@ -55,6 +56,15 @@ describe("commande équipe : garde horaire Europe/Paris", () => {
         .mockResolvedValueOnce([{ status: "ACTIVE", towerChallengesEnabled: true }])
         .mockResolvedValue([{ status: "ACTIVE" }]);
     }
+  });
+
+  it.each(["false", "", "TRUE", "1"])("interrupteur TOWER_TEAM_DAILY_ENABLED = %j : le bouton ne crée aucun défi, même après 18:00 Paris", async (value) => {
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", value);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-19T17:30:00.000Z"));
+    expect(await getTeamDailyTowerChallenge(input)).toEqual({ status: "DISABLED" });
+    expect(mocks.candidates).not.toHaveBeenCalled();
+    expect(mocks.upsert).not.toHaveBeenCalled();
   });
 
   it("attribue à partir de 18:00:00 à Paris en hiver", async () => {

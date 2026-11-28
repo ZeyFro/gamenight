@@ -282,6 +282,8 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
     });
     // Chemin commande (bouton Discord) : aucun défi d'équipe créé avant 18:00 Europe/Paris.
     if (!attempt && !isTowerTeamDailyDue(current)) return { status: "NOT_YET" } as const;
+    // Interrupteur d'attribution quotidienne (28/11/2026) : éteint = le bouton ne crée aucun nouveau défi d'équipe ; un défi déjà attribué reste consultable.
+    if (!attempt && process.env.TOWER_TEAM_DAILY_ENABLED !== "true") return { status: "DISABLED" } as const;
     if (!attempt) {
       await setTowerStatementDeadline(transaction, deadline);
       const candidates = await scopedDb.towerChallengeDefinition.findMany({
