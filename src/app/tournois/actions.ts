@@ -27,6 +27,7 @@ import { resolveAbsoluteUrl } from "@/lib/app-url";
 import { pickCreationCommunityId, resolveTournamentAnnounceConfig } from "@/lib/community-channels";
 import { communityMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
+import { wantsTournamentAnnouncement } from "@/lib/tournament-announce-choice";
 import { logger } from "@/lib/logger";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
 import { registerTournamentParticipant } from "@/lib/tournament-registration";
@@ -127,10 +128,13 @@ export async function createTournamentAction(formData: FormData) {
   // Multi-communautés (PR3) : destination de la communauté du tournoi ; sans
   // `COMMUNITY_CHANNELS_ENABLED`, `communityId` est `null` et la configuration
   // est celle de l'environnement, comme avant.
-  const tournamentAnnounceConfig = await resolveTournamentAnnounceConfig(communityId);
+  // Case « Annoncer dans le salon des tournois » (décision du 28/11/2026) : décochée, aucun message Discord,
+  // ni par le bot (annonce, fil, mentions, MP) ni par le webhook historique (voir tournament-announce-choice.ts).
+  const wantsAnnouncement = wantsTournamentAnnouncement(formData);
+  const tournamentAnnounceConfig = wantsAnnouncement ? await resolveTournamentAnnounceConfig(communityId) : null;
   const announceViaBot =
-    process.env.DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED === "true" && tournamentAnnounceConfig !== null;
-  await requireCommunityBotAnnouncement(communityId, announceViaBot);
+    wantsAnnouncement && process.env.DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED === "true" && tournamentAnnounceConfig !== null;
+  if (wantsAnnouncement) await requireCommunityBotAnnouncement(communityId, announceViaBot);
 
   const { result: tournament, replayed } = await createOnce(user.id, "TOURNAMENT", creationKey(formData.get("creationKey"), true), async (tx) => {
     // Plafond du jour (audit 1.14) consommé DANS la transaction : un rejeu de la même intention n'y passe jamais, un
@@ -177,7 +181,7 @@ export async function createTournamentAction(formData: FormData) {
   // (`announceViaBot=false`) : un tournoi bot a déjà enqueue son SEND ci-
   // dessus, jamais les deux transports à la fois (voir le commentaire de
   // fichier de `tournament-announce.ts`).
-  if (!announceViaBot && !replayed) {
+  if (wantsAnnouncement && !announceViaBot && !replayed) {
     const tournamentUrl = resolveAbsoluteUrl(`/tournois/${tournament.id}`, {
       VERCEL_ENV: process.env.VERCEL_ENV,
       VERCEL_URL: process.env.VERCEL_URL,

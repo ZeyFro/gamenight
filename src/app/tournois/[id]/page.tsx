@@ -38,7 +38,7 @@ const TOURNAMENT_ERROR_MESSAGES: Record<string, string> = {
 
 const ANNOUNCE_STATUS_LABELS: Record<"pending" | "sent" | "failed", { text: string; tone: "accent" | "warning" | "neutral" }> = {
   pending: { text: "⏳ En attente d'envoi", tone: "neutral" },
-  sent: { text: "✓ Annonce envoyée", tone: "accent" },
+  sent: { text: "✓ Annonce publiée dans le salon des tournois", tone: "accent" },
   failed: { text: "⚠️ Échec d'envoi", tone: "warning" },
 };
 

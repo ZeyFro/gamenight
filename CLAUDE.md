@@ -60,7 +60,7 @@ Politique de livraison (lot 5, Q17 à Q19) : chaque `eventType` a un genre dans 
 
 Règles de ping (#116) : le créateur reçoit les MP mais n'est jamais mentionné dans le fil.
 - Soirée : création, changement de date, « Soirée validée », rappel = mention dans le fil ET MP. Modification/fin = annonce et MP d'invitation édités, jamais de nouveau MP. MP fermé : mention de secours pour le créateur seulement.
-- Tournoi : création = mention dans le fil ET MP ; lancement/fin/annulation = MP d'invitation édité.
+- Tournoi : création = mention dans le fil ET MP ; lancement/fin/annulation = MP d'invitation édité. Case « Annoncer dans le salon des tournois » (cochée par défaut, décision du 28/11) : décochée, aucun message Discord (ni annonce, ni fil, ni MP, ni webhook), `src/lib/tournament-announce-choice.ts`.
 - Roulette : jamais de mention ; MP d'invitation édité à la fin, MP de rappel conservé.
 
 ## Switches d'environnement

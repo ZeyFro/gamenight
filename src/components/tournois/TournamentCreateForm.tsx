@@ -88,12 +88,25 @@ export function TournamentCreateForm({
         </div>
       </div>
 
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+        <input type="hidden" name="announceChoice" value="1" />
+        <label className="flex items-start gap-2 text-sm text-foreground">
+          <input type="checkbox" name="announcePublicly" defaultChecked className="mt-1" />
+          <span>Annoncer dans le salon des tournois du serveur Discord</span>
+        </label>
+        <p className="text-xs text-faint">
+          Coché : un message visible de tous les membres est publié dans le salon des tournois, avec un fil ; les potes
+          cochés ci-dessous y sont mentionnés et reçoivent un MP. Décoché : aucun message Discord (ni annonce, ni fil,
+          ni MP) ; le tournoi reste visible et ouvert aux inscriptions sur le site.
+        </p>
+      </div>
+
       {potes.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
           <NotifyRecipientsField potes={potes} label="Qui prévenir de l'ouverture des inscriptions ?" defaultSelection="none" />
           <p className="text-xs text-faint">
-            Les potes cochés reçoivent une mention Discord dans l&apos;annonce du tournoi (si le
-            bot Discord est configuré) — ils ne sont ni inscrits automatiquement, ni seuls
+            Les potes cochés reçoivent une mention Discord dans le fil du tournoi et un MP (si
+            l&apos;annonce est publiée et le bot Discord configuré) — ils ne sont ni inscrits automatiquement, ni seuls
             autorisés à voir ou rejoindre le tournoi : n&apos;importe qui peut consulter et
             s&apos;inscrire tant que les places sont ouvertes.
           </p>
