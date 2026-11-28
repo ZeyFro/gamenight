@@ -1,5 +1,7 @@
 # Cahier des charges — la ligne d'arrivée
 
+> **Avancement au 28/11/2026** : voir [AVANCEMENT_20261128.md](AVANCEMENT_20261128.md) (les 61 lignes, ce qui manque, qui) et, pour tout allumer et tester, [PROMPT_ALLUMAGE_COMPLET.md](PROMPT_ALLUMAGE_COMPLET.md).
+
 > Relevé éditorial mis à jour le 26 novembre 2026. **Aucune date de lancement fixe** : l’ouverture intervient lorsque les **61 lignes actives** sont toutes vertes. Les lignes C095 à C103 (9 exigences reportées) restent hors lancement ; **C098 ne sera jamais activée en v1**. Le présent tableau et [LANCEMENT_GO.md](LANCEMENT_GO.md) forment la ligne d’arrivée.
 >
 > **Périmètre** : 148 lignes au total. Le jalon d’ouverture couvre 61 lignes actives ; C095–C103 (9 lignes reportées) sont hors lancement. C098 reste désactivée en v1. Les états plus anciens ci-dessous ne valent pas validation actuelle : seuls les tests réels d’un compte non-admin, datés et consignés, peuvent faire passer une ligne au vert.
