@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const prismaMocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   communityFindFirst: vi.fn(),
+  gameFindMany: vi.fn(),
   tagUpsert: vi.fn(),
   tagFindUnique: vi.fn(),
   userTagUpsert: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: prismaMocks.findUnique },
     community: { findFirst: prismaMocks.communityFindFirst },
+    game: { findMany: prismaMocks.gameFindMany },
     tag: { upsert: prismaMocks.tagUpsert, findUnique: prismaMocks.tagFindUnique },
     userTag: { upsert: prismaMocks.userTagUpsert, deleteMany: prismaMocks.userTagDeleteMany },
     cronLock: { upsert: prismaMocks.cronUpsert, createMany: prismaMocks.cronUpsert, updateMany: prismaMocks.cronUpdateMany },
@@ -61,6 +63,8 @@ beforeEach(() => {
   memberRoles = [];
   prismaMocks.findUnique.mockResolvedValue({ id: "user-1", memberships: [{ id: "membership-1" }] });
   prismaMocks.communityFindFirst.mockResolvedValue({ id: "community-1" });
+  // Catalogue GameNight minimal : seuls ces jeux peuvent recevoir un rôle.
+  prismaMocks.gameFindMany.mockResolvedValue([{ name: "Deep Rock Galactic" }, { name: "Hades II" }]);
   prismaMocks.tagUpsert.mockResolvedValue({ id: "tag-1" });
   prismaMocks.tagFindUnique.mockResolvedValue({ id: "tag-1" });
   prismaMocks.userTagUpsert.mockResolvedValue({});
@@ -194,7 +198,8 @@ describe("/role attribuer", () => {
 
 describe("/role creer", () => {
   it("crée une seule fois le rôle, même si l'interaction est rejouée", async () => {
-    const created = await command("creer", "Hades II", MANAGE_ROLES);
+    // Saisie approximative : le rôle prend l'orthographe du catalogue GameNight.
+    const created = await command("creer", "hades  ii", MANAGE_ROLES);
     expect(created).toContain("Rôle **Hades II** ajouté");
     expect(count("POST")).toBe(1);
     expect(count("PUT")).toBe(1);
@@ -204,10 +209,17 @@ describe("/role creer", () => {
     // Rejeu : le rôle existe désormais (variante d'espacement comprise) —
     // aucune création supplémentaire, seulement l'attribution.
     memberRoles = [];
-    const replay = await command("creer", "hades  ii", MANAGE_ROLES);
+    const replay = await command("creer", "Hades   II", MANAGE_ROLES);
     expect(count("POST")).toBe(1);
     expect(count("PUT")).toBe(2);
     expect(replay).toContain("Hades II");
+  });
+
+  it("refuse un nom libre : un rôle n'existe que pour un jeu du catalogue GameNight", async () => {
+    const message = await command("creer", "Skibidi", MANAGE_ROLES);
+    expect(message).toContain("n’est pas un jeu du catalogue GameNight");
+    expect(count("POST")).toBe(0);
+    expect(count("PUT")).toBe(0);
   });
 
   it("respecte le plafond de rôles du serveur", async () => {
@@ -263,6 +275,11 @@ describe("/role : création de rôle fermée tant qu'elle n'est pas ouverte", ()
 });
 
 describe("/role chercher et retirer", () => {
+  it("n'invite à créer que pour un jeu du catalogue GameNight", async () => {
+    expect(await command("chercher", "Nouveau Jeu")).toContain("n’est pas un jeu du catalogue GameNight");
+    expect(await command("chercher", "Hades II")).toContain("jeu:Hades II");
+  });
+
   it("propose les rôles proches sans créer", async () => {
     const message = await command("chercher", "deep rock");
     expect(message).toContain("Deep Rock Galactic");
