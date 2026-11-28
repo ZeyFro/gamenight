@@ -23,7 +23,7 @@ const MESSAGES: Record<string, string> = {
   report_confirmed: "Résultat confirmé par les deux capitaines.", report_waiting: "Ta déclaration est enregistrée : le capitaine adverse doit la confirmer.",
   report_disputed: "Désaccord : l’organisateur est prévenu et tranchera 24 h après la dernière déclaration.", report_forbidden: "Seuls les deux capitaines du match déclarent le résultat.",
   report_already_reported: "Ta déclaration est verrouillée : tu as déjà déclaré ce résultat.", report_already_decided: "Ce match est déjà tranché.",
-  report_not_ready: "Les deux équipes ne sont pas encore connues.", report_invalid_winner: "Gagnant invalide.", report_closed: "Le tournoi n’est pas en cours.", report_missing: "Match introuvable ou informations invalides.",
+  report_not_ready: "Les deux équipes ne sont pas encore connues.", report_not_open: "La journée de ce match n’est pas encore ouverte : tu pourras déclarer le résultat à partir de son ouverture (date affichée sur le match).", report_invalid_winner: "Gagnant invalide.", report_closed: "Le tournoi n’est pas en cours.", report_missing: "Match introuvable ou informations invalides.",
   resolve_resolved: "Match tranché.", resolve_forbidden: "Seuls l’organisateur et les administrateurs tranchent.", resolve_already_decided: "Ce match est déjà tranché.",
   resolve_inconsistent: "Le gagnant doit avoir le score le plus élevé.", resolve_invalid_winner: "Gagnant invalide.", resolve_not_ready: "Match pas encore jouable.", resolve_too_early: "L’arbitre tranche seulement 24 h après la dernière déclaration d’un capitaine, ou 48 h après l’ouverture du match si personne n’a déclaré.", resolve_missing: "Match introuvable.",
 };
@@ -102,7 +102,7 @@ export default async function TeamTournamentPage({ params, searchParams }: { par
           const ownTeamId = [match.team1Id, match.team2Id].find(teamId => teamId && view.viewer.captainBracketTeamIds.includes(teamId)) ?? null;
           const ownReport = ownTeamId ? match.reports.find(report => report.teamId === ownTeamId) : undefined;
           const disputed = match.reports.length === 2 && match.reports[0].winnerTeamId !== match.reports[1].winnerTeamId;
-          const ready = Boolean(match.team1Id && match.team2Id) && !match.completedAt && view.status === "IN_PROGRESS";
+          const ready = Boolean(match.team1Id && match.team2Id) && !match.completedAt && view.status === "IN_PROGRESS" && match.dayOpen;
           const winnerName = match.winnerTeamId === match.team1Id ? match.team1?.name : match.winnerTeamId === match.team2Id ? match.team2?.name : null;
           const picker = (kind: "report" | "resolve") => <form action={kind === "report" ? reportMatchAction : resolveMatchAction} className="grid gap-2">
             <input type="hidden" name="tournamentId" value={view.id} /><input type="hidden" name="matchId" value={match.id} />
@@ -113,6 +113,7 @@ export default async function TeamTournamentPage({ params, searchParams }: { par
           </form>;
           return <Card key={match.id} className="grid gap-2">
             <p className="text-sm font-semibold text-foreground">{view.roundRobin ? "Journée" : "Tour"} {match.round} · {match.team1?.name ?? "À déterminer"} contre {match.team2?.name ?? "À déterminer"}</p>
+            {view.roundRobin && match.dayOpensAt && !match.completedAt && <p className="text-xs text-muted">{match.dayOpen ? "Journée ouverte depuis le " : "Journée ouverte à partir du "}{dateFormat.format(match.dayOpensAt)}.{match.dayOpen ? "" : " Aucune déclaration ni arbitrage avant."}</p>}
             {view.roundRobin && match.position === 0 && view.roundRobin.restingByRound.get(match.round) && <p className="text-xs text-muted">Au repos cette journée : {view.roundRobin.restingByRound.get(match.round)}</p>}
             {match.completedAt ? <p className="text-sm text-muted">Vainqueur : {winnerName ?? "—"}{showScores && match.score1 !== null && match.score2 !== null ? ` (${match.score1} – ${match.score2})` : ""}</p>
               : <p className="text-xs text-muted">{match.reports.length === 0 ? "Aucune déclaration." : disputed ? "Désaccord entre les capitaines : l’arbitre tranche après 24 h." : "Une déclaration reçue, en attente de confirmation de l’autre capitaine."}{!match.completedAt && match.arbitrationOpensAt ? ` Arbitrage possible à partir du ${dateFormat.format(match.arbitrationOpensAt)}.` : ""}</p>}

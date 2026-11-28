@@ -8,7 +8,7 @@ import { advanceWinner, bracketSizeFor, declareWinner, totalRoundsFor } from "@/
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
 import { captainIdOf, captainSelect } from "@/lib/tournament-team-captain";
 import { enqueueTeamTournamentNotice } from "@/lib/tournament-team-notify";
-import { arbitrationOpen, arbitrationOpensAt, roundRobinSchedule, usesRoundRobin } from "@/lib/tournament-round-robin";
+import { arbitrationOpen, arbitrationOpensAt, matchDayOpen, roundDayOpensAt, roundRobinSchedule, usesRoundRobin } from "@/lib/tournament-round-robin";
 import {
   agreedScores, compareReports, isTournamentTeamsEnabled, matchReportSchema, maxPlayersForTeams, registrationDeadlinePassed,
   REPORT_REMINDER_AFTER_MS, reportBlock, teamEntryBlock, type EntryBlock, type MatchReportContent, type ReportBlock,
@@ -251,11 +251,12 @@ export async function buildRegisteredTeamBracket(tx: Prisma.TransactionClient, t
     await scopedDb.tournamentTeamSettings.updateMany({ where: { tournamentId, communityId }, data: { roundRobin: true } });
     await scopedDb.tournament.update({ where: { id: tournamentId }, data: { status: "IN_PROGRESS" } });
     const days = roundRobinSchedule(competitorIds);
-    // Ouverture de chaque rencontre = lancement : départ du délai de repli de l'arbitrage (48 h sans déclaration).
-    // `scheduledAt` est comparé à `Date.now()` par l'arbitrage : c'est un VRAI instant, jamais l'heure murale.
-    const openedAt = new Date();
+    // Fenêtre par journée (28/11/2026, W = 48 h) : la journée d s'ouvre à lancement + (d − 1) × W ; c'est l'ouverture de ses matchs
+    // (départ du repli de 48 h sans déclaration, et premier moment où l'on peut déclarer). Journée 1 = lancement.
+    // `scheduledAt` est comparé à `Date.now()` : c'est un VRAI instant (futur pour les journées suivantes), jamais l'heure murale.
+    const launchedAt = new Date();
     await scopedDb.tournamentMatch.createMany({
-      data: days.flatMap((day) => day.matches.map(([team1Id, team2Id], position) => ({ tournamentId, round: day.round, position, team1Id, team2Id, scheduledAt: openedAt }))),
+      data: days.flatMap((day) => day.matches.map(([team1Id, team2Id], position) => ({ tournamentId, round: day.round, position, team1Id, team2Id, scheduledAt: roundDayOpensAt(launchedAt, day.round) }))),
     });
     return "launched";
   }
@@ -326,7 +327,7 @@ export async function submitMatchReport(userId: string, communityId: string, inp
   const match = await scopedDb.tournamentMatch.findFirst({
     where: { id: matchId, tournament: { communityId, teamSettings: { isNot: null } } },
     select: {
-      id: true, tournamentId: true, completedAt: true, team1Id: true, team2Id: true, tournament: { select: { status: true, createdById: true } },
+      id: true, tournamentId: true, completedAt: true, team1Id: true, team2Id: true, scheduledAt: true, tournament: { select: { status: true, createdById: true } },
       team1: { select: teamCaptainSelect(communityId) }, team2: { select: teamCaptainSelect(communityId) },
     },
   });
@@ -339,6 +340,8 @@ export async function submitMatchReport(userId: string, communityId: string, inp
     tournamentInProgress: match.tournament.status === "IN_PROGRESS", matchDecided: match.completedAt !== null,
     bothTeamsKnown: Boolean(match.team1Id && match.team2Id), actorTeamSlot, alreadyReported: existing !== null,
     winnerInMatch: winnerTeamId === match.team1Id || winnerTeamId === match.team2Id,
+    // Journée de poule pas encore ouverte (ouverture future) : ni déclaration ni arbitrage avant ; null = aucune restriction.
+    dayOpen: matchDayOpen(match.scheduledAt, new Date()),
   });
   if (block) return block;
 

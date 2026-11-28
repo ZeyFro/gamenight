@@ -273,7 +273,8 @@ describe.skipIf(!TEST_DATABASE_URL)("tournois par équipes inscrites : PostgreSQ
     expect(reminders).toEqual([{ recipientKey: `user:${ids.b1}` }]);
   });
 
-  it("poule unique à 5 équipes (décision du 26/11) : 10 matchs en 5 journées, classement, champion au dernier match, podium XP", async () => {
+  /** Poule de 5 équipes lancée (équipes A à E, capitaines a1 à e1) : matchs, capitaine par équipe du tournoi, vainqueur par rang de tirage. */
+  async function setupPoule() {
     for (const name of ["e1", "e2"]) {
       ids[name] = (await db.user.create({ data: { discordId: `tt-${name}`, discordName: name } })).id;
       await db.membership.create({ data: { userId: ids[name], communityId: ids.community, status: "ACTIVE", joinedAt: new Date(Date.now() - 30 * 24 * H) } });
@@ -301,6 +302,59 @@ describe.skipIf(!TEST_DATABASE_URL)("tournois par équipes inscrites : PostgreSQ
     const captainOf = (tournamentTeamId: string) => captainByLetter[entries.find((e) => e.tournamentTeamId === tournamentTeamId)!.teamId];
     const position = new Map(bracketTeams.map((team) => [team.id, team.position]));
     const winnerOf = (m: (typeof matches)[number]) => (position.get(m.team1Id!)! < position.get(m.team2Id!)! ? m.team1Id! : m.team2Id!);
+    return { matches, bracketTeams, captainOf, winnerOf };
+  }
+
+  it("poule : fenêtre par journée (28/11, W = 48 h) : ouverture de chaque journée, déclaration et arbitrage impossibles avant, repli de 48 h depuis l'ouverture de SA journée", async () => {
+    const { matches, captainOf } = await setupPoule();
+    const t0 = Date.now();
+    // Ouverture de la journée d = lancement + (d − 1) × 48 h : instants réels (futurs pour les journées suivantes), jamais l'heure murale.
+    for (const m of matches) expect(Math.abs(m.scheduledAt!.getTime() - (t0 + (m.round - 1) * 48 * H))).toBeLessThan(5 * 60_000);
+    const day1 = matches.filter((m) => m.round === 1);
+    const day5 = matches.find((m) => m.round === 5)!;
+    const view = await read.getTeamTournamentView(ids.org, ids.community, ids.tournament);
+    const viewOf = (id: string) => view!.matches.find((m) => m.id === id)!;
+    // Chaque capitaine voit l'ouverture de sa journée : journée 1 ouverte, journée 5 fermée avec sa date.
+    expect(viewOf(day1[0].id)).toMatchObject({ dayOpen: true });
+    expect(viewOf(day5.id)).toMatchObject({ dayOpen: false, dayOpensAt: day5.scheduledAt });
+
+    // Journée 5 non ouverte : ni déclaration (capitaine) ni arbitrage (organisateur) ; aucune ligne de déclaration écrite.
+    expect(await tt.submitMatchReport(captainOf(day5.team1Id!), ids.community, { matchId: day5.id, winnerTeamId: day5.team1Id! })).toBe("not_open");
+    expect(await db.tournamentMatchReport.count({ where: { matchId: day5.id } })).toBe(0);
+    const open5 = day5.scheduledAt!.getTime();
+    const launchPlus48 = new Date(open5 - 4 * 48 * H + 48 * H);
+    expect(await tt.resolveMatchByReferee(ids.org, ids.community, { matchId: day5.id, winnerTeamId: day5.team1Id! }, launchPlus48)).toBe("too_early");
+    expect(await tt.resolveMatchByReferee(ids.org, ids.community, { matchId: day5.id, winnerTeamId: day5.team1Id! }, new Date(open5 + 48 * H - 1))).toBe("too_early");
+    // Un non-capitaine reçoit « forbidden » (jamais « not_open »).
+    expect(await tt.submitMatchReport(ids.outsider, ids.community, { matchId: day5.id, winnerTeamId: day5.team1Id! })).toBe("forbidden");
+
+    // Journée 1 inchangée : déclarable dès le lancement, arbitrable sans déclaration à lancement + 48 h (pas avant).
+    expect(await tt.submitMatchReport(captainOf(day1[0].team1Id!), ids.community, { matchId: day1[0].id, winnerTeamId: day1[0].team1Id! })).toBe("waiting");
+    const open1 = day1[1].scheduledAt!.getTime();
+    expect(await tt.resolveMatchByReferee(ids.org, ids.community, { matchId: day1[1].id, winnerTeamId: day1[1].team1Id! }, new Date(open1 + 48 * H - 1))).toBe("too_early");
+    expect(await tt.resolveMatchByReferee(ids.org, ids.community, { matchId: day1[1].id, winnerTeamId: day1[1].team1Id! }, new Date(open1 + 48 * H))).toBe("resolved");
+
+    // Journée 5 arbitrable à lancement + 4 × W + 48 h exactement.
+    expect(await tt.resolveMatchByReferee(ids.org, ids.community, { matchId: day5.id, winnerTeamId: day5.team1Id! }, new Date(open5 + 48 * H))).toBe("resolved");
+
+    // Journée ouverte (ouverture passée) : la déclaration est de nouveau possible, avec le délai de 24 h après la dernière déclaration.
+    const day4 = matches.find((m) => m.round === 4)!;
+    await db.tournamentMatch.update({ where: { id: day4.id }, data: { scheduledAt: new Date(Date.now() - 1000) } });
+    expect(await tt.submitMatchReport(captainOf(day4.team1Id!), ids.community, { matchId: day4.id, winnerTeamId: day4.team1Id! })).toBe("waiting");
+  });
+
+  it("tournoi d'équipes lancé avant la fenêtre par journée (ouverture inconnue) : déclaration autorisée, rien à arbitrer sans déclaration", async () => {
+    const { matches, captainOf } = await setupPoule();
+    const legacy = matches.find((m) => m.round === 3)!;
+    await db.tournamentMatch.update({ where: { id: legacy.id }, data: { scheduledAt: null } });
+    expect(await tt.resolveMatchByReferee(ids.org, ids.community, { matchId: legacy.id, winnerTeamId: legacy.team1Id! }, new Date(Date.now() + 1000 * H))).toBe("not_ready");
+    expect(await tt.submitMatchReport(captainOf(legacy.team1Id!), ids.community, { matchId: legacy.id, winnerTeamId: legacy.team1Id! })).toBe("waiting");
+  });
+
+  it("poule unique à 5 équipes (décision du 26/11) : 10 matchs en 5 journées, classement, champion au dernier match, podium XP", async () => {
+    const { matches, bracketTeams, captainOf, winnerOf } = await setupPoule();
+    // Fenêtre par journée (28/11) : on rouvre toutes les journées pour jouer la poule d'un trait (le blocage avant ouverture est testé plus bas).
+    await db.tournamentMatch.updateMany({ where: { tournamentId: ids.tournament }, data: { scheduledAt: new Date(Date.now() - 60_000) } });
 
     for (const m of matches.slice(0, 8)) {
       expect(await tt.submitMatchReport(captainOf(m.team1Id!), ids.community, { matchId: m.id, winnerTeamId: winnerOf(m) })).toBe("waiting");

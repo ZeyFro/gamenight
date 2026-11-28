@@ -9,11 +9,26 @@
  * - Litige : si les deux capitaines ne s'accordent pas (ou si l'un ne déclare pas), l'arbitre ne tranche qu'après 24 h.
  * - Repli (décision du 26/11/2026) : si AUCUN capitaine n'a déclaré, l'arbitre peut trancher 48 h après l'ouverture du match
  *   (`TournamentMatch.scheduledAt`, posé quand les deux équipes sont connues : lancement, ou fin du match qui y mène).
+ * - Fenêtre par journée (décision du 28/11/2026, W = 48 h) : en poule, la journée d s'OUVRE à lancement + (d − 1) × W ; ce
+ *   moment est l'ouverture des matchs de la journée (`scheduledAt`, toujours un instant réel). Avant l'ouverture, un match ne peut
+ *   être ni déclaré ni arbitré ; le repli de 48 h court depuis l'ouverture de SA journée, pas depuis le lancement.
  */
 
 export const ROUND_ROBIN_TEAM_COUNT = 5;
 export const ARBITRATION_DELAY_MS = 24 * 60 * 60 * 1000;
 export const ARBITRATION_FALLBACK_MS = 48 * 60 * 60 * 1000;
+/** Durée d'une journée de poule (W) : intervalle entre les ouvertures de deux journées consécutives. */
+export const ROUND_ROBIN_DAY_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/** Ouverture de la journée `round` (1 à 5) d'une poule lancée à `launchedAt` : lancement + (journée − 1) × W. La journée 1 s'ouvre au lancement. */
+export function roundDayOpensAt(launchedAt: Date, round: number): Date {
+  return new Date(launchedAt.getTime() + (Math.max(1, Math.floor(round)) - 1) * ROUND_ROBIN_DAY_WINDOW_MS);
+}
+
+/** Un match est ouvert quand son ouverture est passée ; sans date d'ouverture (tournoi lancé avant ces règles, ou équipes inconnues), aucune restriction de date. */
+export function matchDayOpen(openedAt: Date | null, now: Date): boolean {
+  return openedAt === null || openedAt.getTime() <= now.getTime();
+}
 
 /** Poule unique seulement pour exactement 5 équipes jouables au lancement. */
 export function usesRoundRobin(teamCount: number): boolean {
@@ -108,7 +123,8 @@ export function roundRobinComplete(matches: readonly { completedAt: Date | null 
 export function arbitrationOpensAt(reportDates: readonly Date[], openedAt: Date | null = null): Date | null {
   if (reportDates.length > 0) {
     const latest = Math.max(...reportDates.map((date) => date.getTime()));
-    return new Date(latest + ARBITRATION_DELAY_MS);
+    // Jamais avant l'ouverture de la journée (une déclaration ne peut exister avant, mais l'invariant reste garanti ici).
+    return new Date(Math.max(latest + ARBITRATION_DELAY_MS, openedAt?.getTime() ?? 0));
   }
   return openedAt ? new Date(openedAt.getTime() + ARBITRATION_FALLBACK_MS) : null;
 }

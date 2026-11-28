@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { captainIdOf, captainSelect } from "@/lib/tournament-team-captain";
 import { privateTeamTournamentWhere } from "@/lib/tournament-team-guards";
 import { getTournamentTeamsCommunityId } from "@/lib/tournament-teams";
-import { arbitrationOpen, arbitrationOpensAt, roundRobinStandings } from "@/lib/tournament-round-robin";
+import { arbitrationOpen, arbitrationOpensAt, matchDayOpen, roundRobinStandings } from "@/lib/tournament-round-robin";
 import { uniqueGameOptions } from "@/lib/game-search";
 
 /** Tournois d'équipes visibles par `userId` (publics, ou privés qu'il organise ou où l'une de ses équipes est invitée/inscrite). */
@@ -101,7 +101,11 @@ export async function getTeamTournamentView(userId: string, communityId: string,
     entries: tournament.teamEntries.map((entry) => ({ teamId: entry.teamId, teamName: entry.team.name, status: entry.status })),
     matches: tournament.matches.map((match) => {
       const dates = match.reports.map((report) => report.createdAt);
-      return { ...match, arbitrationOpensAt: arbitrationOpensAt(dates, match.scheduledAt), arbitrationOpen: arbitrationOpen(dates, now, match.scheduledAt) };
+      return {
+        ...match, arbitrationOpensAt: arbitrationOpensAt(dates, match.scheduledAt), arbitrationOpen: arbitrationOpen(dates, now, match.scheduledAt),
+        // Ouverture de la journée du match (poule : lancement + (journée − 1) × 48 h) et état à l'instant de la lecture.
+        dayOpensAt: match.scheduledAt, dayOpen: matchDayOpen(match.scheduledAt, now),
+      };
     }),
     // Poule unique (décision du 26/11/2026) : calendrier par journée, équipe au repos et classement calculés à la lecture.
     roundRobin: tournament.teamSettings.roundRobin ? {

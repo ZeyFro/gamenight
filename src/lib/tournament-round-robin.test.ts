@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARBITRATION_DELAY_MS, ARBITRATION_FALLBACK_MS, arbitrationOpen, arbitrationOpensAt, roundRobinComplete, roundRobinSchedule, roundRobinStandings, usesRoundRobin,
+  ARBITRATION_DELAY_MS, ARBITRATION_FALLBACK_MS, ROUND_ROBIN_DAY_WINDOW_MS, arbitrationOpen, arbitrationOpensAt, matchDayOpen, roundDayOpensAt, roundRobinComplete, roundRobinSchedule, roundRobinStandings, usesRoundRobin,
 } from "./tournament-round-robin";
 
 const TEAMS = ["A", "B", "C", "D", "E"];
@@ -97,5 +97,38 @@ describe("arbitrage après 24 h", () => {
     const reported = new Date(t0.getTime() + 47 * 3_600_000);
     expect(arbitrationOpensAt([reported], t0)?.getTime()).toBe(reported.getTime() + ARBITRATION_DELAY_MS);
     expect(arbitrationOpen([reported], new Date(t0.getTime() + 49 * 3_600_000), t0)).toBe(false);
+  });
+});
+
+describe("fenêtre par journée (décision du 28/11, W = 48 h)", () => {
+  const launch = new Date("2026-11-30T18:00:00Z");
+  const H = 3_600_000;
+  it("W vaut 48 h et la journée d s'ouvre à lancement + (d − 1) × W ; la journée 1 s'ouvre au lancement", () => {
+    expect(ROUND_ROBIN_DAY_WINDOW_MS).toBe(48 * H);
+    expect([1, 2, 3, 4, 5].map((round) => (roundDayOpensAt(launch, round).getTime() - launch.getTime()) / H)).toEqual([0, 48, 96, 144, 192]);
+  });
+  it("journée 1 inchangée : arbitrable sans déclaration à lancement + 48 h, pas avant", () => {
+    const opens = roundDayOpensAt(launch, 1);
+    expect(arbitrationOpen([], new Date(launch.getTime() + 48 * H - 1), opens)).toBe(false);
+    expect(arbitrationOpen([], new Date(launch.getTime() + 48 * H), opens)).toBe(true);
+  });
+  it("journée 5 : PAS arbitrable à lancement + 48 h, arbitrable à lancement + 4 × W + 48 h", () => {
+    const opens = roundDayOpensAt(launch, 5);
+    expect(arbitrationOpen([], new Date(launch.getTime() + 48 * H), opens)).toBe(false);
+    expect(arbitrationOpen([], new Date(launch.getTime() + 4 * ROUND_ROBIN_DAY_WINDOW_MS + 48 * H - 1), opens)).toBe(false);
+    expect(arbitrationOpen([], new Date(launch.getTime() + 4 * ROUND_ROBIN_DAY_WINDOW_MS + 48 * H), opens)).toBe(true);
+    expect(arbitrationOpensAt([], opens)?.getTime()).toBe(launch.getTime() + 240 * H);
+  });
+  it("journée ouverte : seulement à partir de son ouverture ; sans date d'ouverture, aucune restriction (tournois lancés avant)", () => {
+    const day3 = roundDayOpensAt(launch, 3);
+    expect(matchDayOpen(day3, new Date(day3.getTime() - 1))).toBe(false);
+    expect(matchDayOpen(day3, day3)).toBe(true);
+    expect(matchDayOpen(null, launch)).toBe(true);
+  });
+  it("l'arbitrage ne s'ouvre jamais avant l'ouverture de la journée, même avec une déclaration antérieure (invariant)", () => {
+    const day5 = roundDayOpensAt(launch, 5);
+    const early = new Date(launch.getTime() + 1 * H);
+    expect(arbitrationOpensAt([early], day5)?.getTime()).toBe(day5.getTime());
+    expect(arbitrationOpen([early], new Date(launch.getTime() + 25 * H), day5)).toBe(false);
   });
 });
