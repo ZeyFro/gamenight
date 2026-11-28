@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import type { OnboardingProgress } from "@/lib/onboarding";
+import { isOnboardingSnoozed, onboardingSnoozeKey, snoozeValue } from "@/lib/onboarding-snooze";
 
 export function OnboardingPrompt({ userId, progress }: { userId: string; progress: OnboardingProgress }) {
   const path = usePathname();
@@ -12,18 +13,18 @@ export function OnboardingPrompt({ userId, progress }: { userId: string; progres
   const needsSteam = !progress.steamLinked && !progress.steamSkipped;
   const incomplete = needsSteam || !progress.planningReady || !progress.guideCompleted;
   const workingOnSetup = path === "/bienvenue" || path === "/disponibilites" || path === "/serveurs" || path?.startsWith("/profil/parametres");
-  const key = `gn:onboarding-prompt:${userId}`;
+  const key = onboardingSnoozeKey(userId);
   useEffect(() => {
     if (!incomplete || workingOnSetup) return;
-    // Fermer ne valide jamais le profil. Stockage limité à cet onglet.
+    // Fermer ne valide jamais le profil : « Plus tard » masque l'écran 3 jours (stockage du navigateur, aucune donnée serveur) ; il revient ensuite tant que le profil est incomplet.
     let dismissed = false;
-    try { dismissed = sessionStorage.getItem(key) === "later"; } catch { /* stockage privé indisponible : garder le guide accessible */ }
+    try { dismissed = isOnboardingSnoozed(localStorage.getItem(key), Date.now()); } catch { /* stockage privé indisponible : garder le guide accessible */ }
     if (dismissed) return;
     const timer = setTimeout(() => setOpen(true), 0);
     return () => clearTimeout(timer);
   }, [key, incomplete, workingOnSetup]);
   function close() {
-    try { sessionStorage.setItem(key, "later"); } catch { /* aucun état serveur modifié */ }
+    try { localStorage.setItem(key, snoozeValue(Date.now())); } catch { /* aucun état serveur modifié */ }
     setOpen(false);
   }
   if (!incomplete || workingOnSetup) return null;

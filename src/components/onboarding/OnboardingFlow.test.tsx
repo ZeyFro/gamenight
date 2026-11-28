@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ complete: vi.fn(), skip: vi.fn(), refresh: vi.
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.path, useRouter: () => ({ refresh: mocks.refresh, push: mocks.push }) }));
 vi.mock("@/app/onboarding-actions", () => ({ completeOnboardingAction: mocks.complete, skipSteamOnboardingAction: mocks.skip }));
 const empty = { steamLinked: false, steamSkipped: false, planningReady: false, guideCompleted: false };
-beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.path = "/"; });
+beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); localStorage.clear(); vi.useRealTimers(); mocks.path = "/"; });
 afterEach(cleanup);
 
 describe("guide assisté : pas de validation fictive", () => {
@@ -96,8 +96,37 @@ describe("popup de connexion", () => {
     expect(screen.getByRole("link", { name: "Renseigner mes disponibilités" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Plus tard/ }));
     expect(mocks.complete).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem("gn:onboarding-prompt:a")).toBe("later");
+    expect(Number(localStorage.getItem("gn:onboarding-snooze:a"))).toBeGreaterThan(0);
+    expect(sessionStorage.length).toBe(0);
     expect(screen.getByRole("button", { name: "Compléter mon profil" })).toBeTruthy();
+  });
+  it("« Plus tard » masque l'écran 3 jours : toujours masqué à 2 j 23 h 59, de retour à 3 jours, tant que le profil est incomplet", async () => {
+    const t0 = new Date("2026-11-28T10:00:00Z").getTime();
+    localStorage.setItem("gn:onboarding-snooze:a", String(t0));
+    const now = vi.spyOn(Date, "now").mockReturnValue(t0 + 3 * 86_400_000 - 60_000);
+    const first = render(<OnboardingPrompt userId="a" progress={empty} />);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    first.unmount();
+    now.mockReturnValue(t0 + 3 * 86_400_000);
+    render(<OnboardingPrompt userId="a" progress={empty} />);
+    await screen.findByRole("dialog");
+    now.mockRestore();
+  });
+  it("le masquage est propre à chaque compte du navigateur et une valeur illisible ou future n'en masque aucun", async () => {
+    localStorage.setItem("gn:onboarding-snooze:autre", String(Date.now()));
+    localStorage.setItem("gn:onboarding-snooze:a", "later");
+    render(<OnboardingPrompt userId="a" progress={empty} />);
+    await screen.findByRole("dialog");
+    cleanup();
+    localStorage.setItem("gn:onboarding-snooze:a", String(Date.now() + 86_400_000));
+    render(<OnboardingPrompt userId="a" progress={empty} />);
+    await screen.findByRole("dialog");
+  });
+  it("profil complet : plus d'écran, même sans clic « Plus tard » ni stockage", () => {
+    render(<OnboardingPrompt userId="b" progress={{ ...empty, steamSkipped: true, planningReady: true, guideCompleted: true }} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Compléter mon profil" })).toBeNull();
   });
   it("ne recouvre pas l'écran où la personne renseigne son planning", () => {
     mocks.path = "/disponibilites";
