@@ -2,11 +2,13 @@
 
 > **Décision de Maxime du 27 novembre 2026** : pour les lignes du cahier qui exigent trois comptes ou plus, ou un état de temps, de cron ou d'API impossible à réunir en réel, un scénario automatisé en CI sur PostgreSQL avec Discord simulé est accepté comme preuve, à condition qu'il couvre l'exigence de bout en bout avec plusieurs utilisateurs simulés. Les éléments Discord (messages, salons, permissions, arrivée) restent testés en réel.
 >
+> **Amendement 3 (Maxime, 28 novembre 2026)** : les scénarios multi-utilisateurs demandés pour **C037, C038, C040, C087 et C128** sont ajoutés à la même règle (PostgreSQL jetable, Discord simulé, plusieurs comptes distincts). Ils ne passent aucune ligne au vert : le test réel d'un compte non-admin reste requis.
+>
 > **Aucune ligne du cahier n'est passée au vert par ce document.** Les statuts de [`CAHIER_FINAL.md`](CAHIER_FINAL.md) sont inchangés : une preuve automatisée ne remplace ni le test réel d'un compte non-admin, ni un envoi Discord réel, ni un cron réellement déclenché.
 
 ## Périmètre
 
-Lignes traitées : **C008, C017, C021, C029, C050, C078, C079**. C081 et D6 (tournoi, poule à 5 équipes) sont volontairement absents : ils attendent la fusion de #641 sur `main`.
+Lignes traitées : **C008, C017, C021, C029, C050, C078, C079**, puis, par l'amendement 3 du 28/11, **C037, C038, C040, C087, C128**. C081 et D6 (tournoi, poule à 5 équipes) sont volontairement absents : ils attendent la fusion de #641 sur `main`.
 
 Méthode commune :
 
@@ -36,6 +38,11 @@ En CI, les fichiers sont répartis par `npm run test:postgres -- --shard=N/4` av
 | C050 | Couvert en partie | `tower-season-awards.integration.test.ts`, `profile-customization.integration.test.ts`, `community-progression.integration.test.ts`, `superlative-voting.integration.test.ts` | Hall of Fame manuel, « choisir certains événements » absent du code, badge de podium attribué manuellement |
 | C078 | Couvert de bout en bout | `tower-discord-votes.integration.test.ts` (2 tests C078 ajoutés), `tower-challenges.integration.test.ts` | Clics réels sur les boutons ✅/❌, fils Discord réels |
 | C079 | Couvert de bout en bout | `tower-steam-measure.integration.test.ts` (5 tests, 3 utilisateurs, API simulée) | API Steam réelle, cron réel, profil Steam réellement privé ; interrupteur éteint en Production |
+| C037 | Couvert en partie | `tonight.integration.test.ts` (test C037, 3 utilisateurs) | Profils publics et recrutement restent couverts par C030/C031/C038 ; rendu réel de `/ce-soir` |
+| C038 | Couvert de bout en bout | `player-matching.integration.test.ts` (test C038, 3 utilisateurs) | Rendu réel de la liste de partenaires ; aucun clic sur l'interface |
+| C040 | Couvert de bout en bout côté données | `profile-c040.integration.test.ts` (nouveau, 4 utilisateurs) | Rendu visuel des onglets `/potes/[id]` ; aucun navigateur ouvert |
+| C087 | Couvert de bout en bout | `game-levels-matchmaking.integration.test.ts` (test C087, 4 utilisateurs) + appariement de tournoi | Formulaire réel d'annonce, sélecteur de niveau dans l'interface |
+| C128 | Couvert de bout en bout | `friends.integration.test.ts` (test C128, 4 utilisateurs), `friends-actions.limits.integration.test.ts` | Clics réels sur `/potes` ; aucune notification envoyée par conception |
 
 ---
 
@@ -421,6 +428,116 @@ TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
 
 ---
 
+## C037 — « Qui joue ce soir ? », recherche par jeu et profils publics
+
+**Exigence** (ligne C037) : un membre voit qui joue ce soir par jeu, peut chercher une partie par jeu, et un autre membre ne découvre que ce à quoi il a accès.
+
+**Verdict : couvert en partie** par `src/lib/tonight.integration.test.ts`, test `C037 — trois membres : disponibilités par jeu, recherche par jeu, et soirée d'un autre invisible sans invitation` :
+
+- trois membres (alice, bob, carol) déclarent leur disponibilité ; le tableau relu par alice regroupe Valheim (alice, bob) et Among Us (bob, carol), et `myGames` ne contient que ses propres jeux ;
+- `listPlayerClassifieds` avec `gameId` ne renvoie que les annonces de ce jeu, avec leur auteur ;
+- la soirée créée par carol n'apparaît pas chez alice tant qu'aucune invitation `ACTIVE` n'existe, puis apparaît une fois l'invitation posée ; aucune soirée d'un autre n'est exposée.
+
+**Compléments** : `player-matching.integration.test.ts` (C038, profils publics compatibles) et `team-applications.integration.test.ts` (C030/C031, découverte d'équipe et recrutement).
+
+**Limites** : le rendu réel de `/ce-soir` et les clics ne sont pas exécutés ; l'interrupteur `WHO_PLAYS_TONIGHT_ENABLED` est simulé par le test et reste éteint en Production.
+
+**Commande** :
+
+```bash
+TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
+  npx vitest run src/lib/tonight.integration.test.ts --maxWorkers=1
+```
+
+---
+
+## C038 — Proposition de partenaires compatibles
+
+**Exigence** (ligne C038) : l'application propose des partenaires compatibles à partir des jeux, langues, plateformes et habitudes déclarés.
+
+**Verdict : couvert de bout en bout** par `src/lib/player-matching.integration.test.ts`, test `C038 — deux membres compatibles se proposent mutuellement, un troisième sans point commun n'apparaît jamais` :
+
+- deux membres aux profils proches se proposent mutuellement, avec les mêmes raisons des deux côtés ;
+- un troisième membre sans point commun et un membre d'une autre communauté ne sont jamais proposés ;
+- un identifiant transmis par erreur (soi-même) est écarté.
+
+**Limites** : la liste n'est pas rendue dans un navigateur ; l'interrupteur `PLAYER_MATCHING_ENABLED` reste éteint en Production.
+
+**Commande** :
+
+```bash
+TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
+  npx vitest run src/lib/player-matching.integration.test.ts --maxWorkers=1
+```
+
+---
+
+## C040 — Profil complet relu par un autre membre
+
+**Exigence** (ligne C040) : le profil expose jeux, plateformes, niveaux par jeu, disponibilités, préférences, tier list et historique.
+
+**Verdict : couvert de bout en bout côté données** par `src/lib/profile-c040.integration.test.ts` (nouveau), test `C040 — bibliothèque, plateformes, niveaux, dispos, préférences, tier list et historique sont relus par un autre membre` :
+
+- bibliothèque : seuls les jeux possédés apparaissent, triés par nom ;
+- plateformes et équipement (Windows/Switch, manette, micro) et préférences (langue, habitudes, ambiance) relus sur le compte ;
+- niveaux par jeu lus par un membre de la même communauté, jamais par un membre d'une autre ;
+- deux créneaux hebdomadaires, une tier list S/D et une présence à une soirée passée sont retrouvés ;
+- profil masqué : la fiche et les niveaux disparaissent, sans distinguer « masqué » d'« inconnu ».
+
+**Limites** : les onglets `/potes/[id]` ne sont pas ouverts dans un navigateur ; l'interrupteur `GAME_PLATFORMS_ENABLED` reste éteint en Production.
+
+**Commande** :
+
+```bash
+TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
+  npx vitest run src/lib/profile-c040.integration.test.ts --maxWorkers=1
+```
+
+---
+
+## C087 — Niveau par jeu et matchmaking
+
+**Exigence** (ligne C087) : le niveau déclaré par jeu sert le matchmaking (annonces, équilibrage) sans exposer un profil masqué.
+
+**Verdict : couvert de bout en bout** par `src/lib/game-levels-matchmaking.integration.test.ts` :
+
+- test existant : un tournoi à 4 joueurs est apparié plus fort/plus faible selon le niveau du jeu du tournoi ;
+- test `C087 — annonces de plusieurs joueurs : niveau exposé, filtre minimum appliqué, profil masqué jamais compté` : trois annonces distinctes portent leur niveau déclaré (ou `null`), le filtre minimum écarte un joueur sans niveau, et un profil masqué n'expose plus son niveau tout en gardant son annonce.
+
+**Limites** : formulaire réel d'annonce et sélecteur de niveau non exercés ; `GAME_LEVELS_ENABLED` et `GAME_LEVELS_MATCHMAKING_ENABLED` restent éteints en Production.
+
+**Commande** :
+
+```bash
+TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
+  npx vitest run src/lib/game-levels-matchmaking.integration.test.ts --maxWorkers=1
+```
+
+---
+
+## C128 — Potes : demande d'ami, fiche complète et soirées d'un non-ami
+
+**Exigence** (ligne C128) : demande d'ami à accepter, recherche par pseudo, et pour un non-ami seulement l'information « soirée publique (rejoindre) » ou « privée (sur invitation) ».
+
+**Verdict : couvert de bout en bout** par `src/lib/friends.integration.test.ts`, test `C128 — parcours complet entre trois membres : recherche, demande, acceptation, fiche complète, et non-ami limité aux soirées publiques` :
+
+- la recherche par pseudo renvoie le membre avec la relation `none`, puis la demande part de ce résultat ;
+- le destinataire accepte ; la relation devient `friend` des deux côtés et la fiche est complète pour l'ami ;
+- un troisième membre non ami voit la soirée publique (identifiant et type) et seulement le nombre de soirées privées, sans aucun détail ; il reste `stranger`.
+
+**Compléments** : `friends-actions.limits.integration.test.ts` (limites et refus) et `friends.integration.test.ts` (refus silencieux, annulation, retrait, profils masqués).
+
+**Limites** : clics réels sur `/potes` non exécutés ; `POTES_FRIENDS_ENABLED` reste éteint en Production ; aucune notification n'est envoyée par conception.
+
+**Commande** :
+
+```bash
+TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
+  npx vitest run src/lib/friends.integration.test.ts src/lib/friends-actions.limits.integration.test.ts --maxWorkers=1
+```
+
+---
+
 ## Écarts et limites signalés (aucun correctif produit dans cette PR)
 
 1. **C078 — 3 jours contre 7 jours** : contradiction entre `CAHIER_DES_CHARGES.md` §27.1 B (« 7 jours ») et `CAHIER_FINAL.md` / le code (« 3 jours »). Gravité **faible** (documentation), à trancher par Maxime.
@@ -432,3 +549,4 @@ TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
 
 - **C081 et D6** : non traités, conformément à la consigne, tant que #641 n'est pas fusionnée sur `main`.
 - Aucune ligne du cahier n'est passée au vert, aucun interrupteur n'est modifié, aucune migration n'est ajoutée, aucune donnée de Production n'est utilisée.
+- Les cinq lignes de l'amendement 3 (C037, C038, C040, C087, C128) restent « Codé, éteint » ou « Codé, allumé, non vérifié en réel » dans `CAHIER_FINAL.md` : une preuve automatisée ne remplace pas le test réel.
