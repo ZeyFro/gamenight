@@ -264,7 +264,7 @@ export default async function SessionsPage({
                   <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
                 </select>
                 <span>Une soirée privée reste invisible à toute personne non invitée.</span>
-                <span>Une soirée sans jeu n'est pas annoncée dans le salon, même publique : propose au moins un jeu pour qu'elle le soit.</span>
+                <span>Une soirée sans jeu n’est pas annoncée dans le salon, même publique : propose au moins un jeu pour qu’elle le soit.</span>
               </label>
             )}
 
