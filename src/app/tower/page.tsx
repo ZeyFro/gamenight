@@ -17,6 +17,7 @@ import { isTowerChallengeAppealWindowOpen } from "@/lib/tower-challenge-appeal-r
 import { TOWER_FLOORS_RESET_NOTICE, isLaunchTextsEnabled } from "@/lib/launch-texts";
 import { towerChallengeCategoryLabel, towerProofRuleNotice } from "@/lib/tower-challenge-categories";
 import { plural } from "@/lib/plural";
+import { expiredSoloChallengeMessage, isChallengeExpired } from "@/lib/tower-challenge-expiry";
 
 export const metadata = pageMetadata("The Tower");
 
@@ -66,6 +67,9 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   const currentChallenge = challenges.status === "STATE"
     ? challenges.attempts.find(attempt => attempt.status === "ASSIGNED" || attempt.status === "SUBMITTED")
     : null;
+  // Expiration paresseuse : la tentative reste ASSIGNED en base, l'écran compare l'échéance à l'heure courante.
+  const renderedAt = new Date();
+  const soloExpired = currentChallenge ? isChallengeExpired(currentChallenge, renderedAt) : false;
   const appealableAttempts = appealable.status === "APPEALABLE_ATTEMPTS"
     ? appealable.attempts.filter(attempt => isTowerChallengeAppealWindowOpen(attempt.announcedAt, new Date()))
     : [];
@@ -115,17 +119,18 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         <p className="text-sm font-medium text-accent">Défi solo</p>
         {currentChallenge ? <>
           <h2 className="text-xl font-semibold text-foreground">{currentChallenge.title}</h2>
-          <p className="text-sm text-muted">{challengeStatus[currentChallenge.status] ?? currentChallenge.status} · +{currentChallenge.rewardFloors} étage(s) personnels</p>
+          <p className="text-sm text-muted">{soloExpired ? "Expiré" : challengeStatus[currentChallenge.status] ?? currentChallenge.status} · +{currentChallenge.rewardFloors} étage(s) personnels</p>
           <p className="whitespace-pre-wrap text-sm text-foreground">{currentChallenge.instructions}</p>
-          <p className="text-xs font-medium text-foreground" data-proof-rule={currentChallenge.allowsPastProof ? "ancienne" : "posterieure"}>
+          {!soloExpired && <p className="text-xs font-medium text-foreground" data-proof-rule={currentChallenge.allowsPastProof ? "ancienne" : "posterieure"}>
             {towerChallengeCategoryLabel(currentChallenge.category) ? `${towerChallengeCategoryLabel(currentChallenge.category)} · ` : ""}{towerProofRuleNotice(currentChallenge.allowsPastProof)}
-          </p>
-          {currentChallenge.proofCode && !currentChallenge.allowsPastProof && <div className="rounded-lg bg-surface-hover p-3">
+          </p>}
+          {!soloExpired && currentChallenge.proofCode && !currentChallenge.allowsPastProof && <div className="rounded-lg bg-surface-hover p-3">
             <p className="text-sm font-semibold text-foreground">Code de preuve : <code>{currentChallenge.proofCode}</code></p>
             <p className="mt-1 text-xs text-muted">Inscris-le dans le jeu si possible. Sinon, ajoute-le à la composition GameNight qui accompagne la capture. Il associe les éléments de preuve, mais ne prouve pas la date de la capture.</p>
           </div>}
-          <p className="text-xs text-muted">Échéance : {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
-          {replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex flex-col gap-2 rounded-lg bg-surface-hover p-3">
+          <p className="text-xs text-muted">{soloExpired ? "Échu le" : "Échéance :"} {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
+          {soloExpired && <p role="status" className="rounded-lg bg-surface-hover p-3 text-sm text-foreground">Ce défi a expiré : plus aucune preuve ne peut être déposée. {expiredSoloChallengeMessage(currentChallenge.assignedAt, renderedAt)}</p>}
+          {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex flex-col gap-2 rounded-lg bg-surface-hover p-3">
             <p className="text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
             <input type="hidden" name="attemptId" value={currentChallenge.id} />
             <button type="submit" className="min-h-11 self-start rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface">Remplacer ce défi</button>
@@ -145,10 +150,10 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         {teamStates.status === "TEAM_STATES" && teamStates.teams.length ? teamStates.teams.map(team => <div key={team.id} className="border-t border-border pt-3 first:border-0 first:pt-0">
           <h2 className="font-semibold text-foreground">{team.name}</h2>
           {team.attempt ? <>
-            <p className="mt-1 text-sm text-foreground">{team.attempt.title} · {challengeStatus[team.attempt.status] ?? team.attempt.status}</p>
+            <p className="mt-1 text-sm text-foreground">{team.attempt.title} · {isChallengeExpired(team.attempt, renderedAt) ? "Expiré" : challengeStatus[team.attempt.status] ?? team.attempt.status}</p>
             <p className="whitespace-pre-wrap text-sm text-muted">{team.attempt.instructions}</p>
             <p className="text-xs font-medium text-foreground">{towerProofRuleNotice(team.attempt.allowsPastProof)}</p>
-            {team.attempt.proofCode && !team.attempt.allowsPastProof && <p className="rounded-lg bg-surface-hover p-3 text-xs text-muted">
+            {team.attempt.proofCode && !team.attempt.allowsPastProof && !isChallengeExpired(team.attempt, renderedAt) && <p className="rounded-lg bg-surface-hover p-3 text-xs text-muted">
               Code de preuve : <code className="font-semibold text-foreground">{team.attempt.proofCode}</code>. Inscris-le dans le jeu si possible, sinon dans la composition GameNight jointe à la capture. Il associe les éléments, sans prouver la date de capture.
             </p>}
             <p className="text-xs text-muted">{team.attempt.participantCount} participant(s) confirmé(s) · +{team.attempt.rewardFloors} étage(s) personnel(s) chacun</p>

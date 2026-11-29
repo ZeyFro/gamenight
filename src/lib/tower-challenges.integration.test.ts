@@ -283,6 +283,27 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     clock.now = new Date("2026-10-29T00:00:00Z");
     expect((await api.claimSoloTowerChallenge(claimInput(2))).status).toBe("CLAIMED");
   });
+  it("expiration paresseuse : la tentative reste ASSIGNED en base ; avant l'échéance elle est active, à l'échéance exacte elle est lue comme expirée, sans changement d'état", async () => {
+    const { isChallengeExpired } = await import("./tower-challenge-expiry");
+    const id = await claim();
+    const row = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } });
+    const viewAt = async (at: Date) => {
+      clock.now = at;
+      const state = await api.getTowerChallengeState({ ...author, attemptId: id });
+      if (state.status !== "STATE") throw new Error("État attendu");
+      return state.attempts[0];
+    };
+    const before = await viewAt(new Date(row.expiresAt.getTime() - 1000));
+    expect(before).toMatchObject({ id, status: "ASSIGNED" });
+    expect(isChallengeExpired(before, clock.now)).toBe(false);
+    const after = await viewAt(row.expiresAt);
+    expect(after).toMatchObject({ id, status: "ASSIGNED" });
+    expect(isChallengeExpired(after, clock.now)).toBe(true);
+    // Aucun état écrit : la ligne est strictement inchangée après la lecture.
+    expect(await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).toEqual(row);
+    // Règle de 12 h inchangée : le défi expiré ne bloque pas le suivant.
+    expect((await api.claimSoloTowerChallenge(claimInput(2))).status).toBe("CLAIMED");
+  });
   it("ne propose jamais un défi impossible sur les plateformes du joueur (GAME_PLATFORMS_ENABLED)", async () => {
     await db.game.upsert({
       where: { id: "tower-plat-ps" }, update: { platforms: ["PLAYSTATION"] },
