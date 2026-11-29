@@ -11,6 +11,9 @@ export async function assignDailyTowerTeamChallenges(deadline: Date): Promise<To
   const summary = { checked: 0, failed: 0, complete: false };
   const guildId = process.env.TOWER_DISCORD_GUILD_ID;
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return summary;
+  // Interrupteur d'attribution quotidienne (28/11/2026) : éteint = AUCUNE nouvelle attribution d'équipe, quel que soit l'appelant
+  // (route tower-team-daily, executor via settleDueTowerChallenges, rattrapage). Les défis déjà attribués ne sont pas touchés.
+  if (process.env.TOWER_TEAM_DAILY_ENABLED !== "true") return { checked: 0, failed: 0, complete: true };
   if (!/^[0-9]{16,20}$/.test(guildId ?? "")) return summary;
   if (!Number.isFinite(deadline.getTime()) || Date.now() >= deadline.getTime() - 5) return summary;
   // Garde unique côté service (cron, executor, rattrapage) : décision du 17/11/2026.

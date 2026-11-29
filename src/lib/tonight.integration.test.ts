@@ -162,4 +162,33 @@ describe.skipIf(!TEST_DATABASE_URL)("Qui joue ce soir ? : Postgres local", () =>
     expect(view.sessions.map((s) => s.id)).toEqual([bobsSession.id]);
     expect(view.instantSessions).toEqual([]);
   });
+
+  it("C037 — trois membres : disponibilités par jeu, recherche par jeu, et soirée d'un autre invisible sans invitation", async () => {
+    await as("alice");
+    await expect(actions.declareTonightAction(form([["gameId", ids.valheim]]))).rejects.toThrow("REDIRECT");
+    await as("bob");
+    await expect(actions.declareTonightAction(form([["gameId", ids.valheim], ["gameId", ids.amongus]]))).rejects.toThrow("REDIRECT");
+    await as("carol");
+    await expect(actions.declareTonightAction(form([["gameId", ids.amongus]]))).rejects.toThrow("REDIRECT");
+
+    const now = wallclock.wallClockNow();
+    const view = await board.getTonightBoard(ids.alice, ids.on, now);
+    const playersByGame = new Map(view.players.map((group) => [group.game, group.players.map((player) => player.id).sort()]));
+    expect(playersByGame.get("Valheim")).toEqual([ids.alice, ids.bob].sort());
+    expect(playersByGame.get("Among Us")).toEqual([ids.bob, ids.carol].sort());
+    expect(view.myGames).toEqual(["Valheim"]);
+
+    // Recherche par jeu : seules les annonces de ce jeu, avec leur auteur.
+    const { listPlayerClassifieds } = await import("./player-classifieds");
+    const valheim = await listPlayerClassifieds(ids.alice, ids.on, now, { gameId: ids.valheim });
+    expect(valheim.map((listing) => listing.createdBy.discordName).sort()).toEqual(["alice", "bob"]);
+
+    // La soirée de carol n'apparaît qu'une fois alice invitée ; aucune soirée d'un autre n'est exposée avant.
+    const carols = await db.session.create({
+      data: { date: new Date(now.getTime() - 3_600_000), createdById: ids.carol, communityId: ids.on, status: "SCHEDULED" },
+    });
+    expect((await board.getTonightBoard(ids.alice, ids.on, now)).sessions).toEqual([]);
+    await db.sessionInvite.create({ data: { sessionId: carols.id, userId: ids.alice, invitedById: ids.carol, status: "ACTIVE" } });
+    expect((await board.getTonightBoard(ids.alice, ids.on, now)).sessions.map((session) => session.id)).toEqual([carols.id]);
+  });
 });
