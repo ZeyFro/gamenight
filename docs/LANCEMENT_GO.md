@@ -1,5 +1,19 @@
 # Lancement — la ligne d'arrivée (GO / NO-GO)
 
+## Décisions de Maxime du 29/11/2026 (remplacent les points « à décider » correspondants)
+
+| Sujet | Décision | Ce que ça change dans ce document |
+| --- | --- | --- |
+| Date d'ouverture | **Aucune date promise.** On ouvre dès que les 61 lignes actives sont vertes (règle D1). | Aucun jour de lancement n'est écrit nulle part (annonces comprises : « dès que tout est prêt »). |
+| Capacité (D3) | **Rester en gratuit et surveiller.** Pas d'offre payante pour l'instant. | Critère D3 : la décision est prise ; la surveillance reste à mettre en place (voir [CAPACITE.md](CAPACITE.md), alerte de panne ci-dessous). |
+| Alerte de panne (D2) | **MP Discord à Maxime.** | Critère D2 : canal d'alerte décidé ; le moniteur et une alerte de test reçue restent à prouver. |
+| Salon de retours (C5) | **#retours.** | Critère C5 : le salon est désigné ; sa création (ou son identification) et le message épinglé restent à faire. |
+| Bêta avec les potes | **Aucune bêta.** Annonce directe à 61/61. | Aucune étape de bêta dans ce document ; le premier public est celui de l'annonce. |
+| Saison S3 · 2026 | **Sera récompensée.** | Voir C050 dans [CAHIER_FINAL.md](CAHIER_FINAL.md) : la récompense de S3 · 2026 doit être créée par le cron après le 1er décembre 00:00 (preuve réelle pas encore consignée). |
+
+> Ces décisions sont consignées, **aucun point n'est coché comme fait** : chaque critère garde son statut réel et sa preuve attendue.
+
+
 > État documentaire mis à jour le 27 novembre 2026. Aucun jour de lancement n’est fixé : l’ouverture intervient lorsque les **61 lignes actives** du cahier sont toutes vertes selon la règle de preuve ci-dessous. Les exigences C095 à C103 (9 lignes reportées) restent hors lancement ; C098 ne sera jamais activée en v1. Sources : code de `main`, variables de Production lues dans Vercel (valeurs « Sensibles » illisibles), base Neon lue par une requête `SELECT`, exécutions GitHub. Ce document **remplace** pour le jour J : [CHECKLIST_LANCEMENT.md](CHECKLIST_LANCEMENT.md), [PLAN_TESTS.md](PLAN_TESTS.md) (à exécuter), [CONTROLE_SECURITE.md](CONTROLE_SECURITE.md) et les 21 constats « avant ouverture » de [AUDIT_APP_20261120.md](AUDIT_APP_20261120.md).
 >
 > **Règle du lancement** (décision de Maxime, amendée le 27/11) : aucun flag ne sera allumé sans son accord explicite. GO = 61/61 lignes actives vertes, avec une preuve datée et consignée selon la règle amendée : **ZeyFro ou Melah** sont acceptés ; l’**accès, la visibilité, la confidentialité et l’arrivée** se vérifient avec **Melah** ; pour les lignes à **3 comptes ou plus**, un **scénario automatisé multi-utilisateurs** est accepté, les **éléments Discord** restant vérifiés en réel. Les 9 lignes C095–C103 restent exclues de ce seuil ; C098 demeure désactivée en v1. Aucun lancement à date fixe.
@@ -38,7 +52,7 @@
 | C2 | **Catalogue de défis rempli** | ChatGPT (guidé) | ✅ Vérifié en Production le 25/11 : 90 définitions solo actives et 30 définitions d'équipe actives pour The Tower ; un défi attribué est visible sur `/tower`. | Requête `SELECT mode, active, count(*)` sur `TowerChallengeDefinition` filtrée par `Community.discordGuildId` (lecture seule), plus affichage réel de `/tower`. |
 | C3 | Bot sans Administrateur | ChatGPT (guidé) | 🔴 le rôle **Workshop** (Administrateur) est porté par 12 bots, et GameNight a Administrateur via **AppBot** : suivre [PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md) | Capture des rôles de chaque bot, sans Administrateur ; tests de [PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md) passés. Procédure de preuve : [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) § C011 et § C056. |
 | C4 | Message du guide corrigé | ChatGPT | 🔴 il dit encore « Tes étages actuels restent en place » ; texte de remplacement dans [MESSAGES_LANCEMENT.md](MESSAGES_LANCEMENT.md) | Capture du message édité, datée. |
-| C5 | Salon de retours et de bugs | ChatGPT | 🔴 à créer ou désigner, avec un message épinglé ; texte prêt dans [MESSAGES_SALONS.md](MESSAGES_SALONS.md) (29 salons, 13 commandes) | Lien du salon. |
+| C5 | Salon de retours et de bugs | ChatGPT | 🔴 salon décidé le 29/11 : **#retours** ; à créer ou désigner, avec un message épinglé ; texte prêt dans [MESSAGES_SALONS.md](MESSAGES_SALONS.md) (29 salons, 13 commandes) | Lien du salon #retours avec son message épinglé. |
 | C6 | Portail Discord Developer vérifié | Maxime | ⬜ adresse de retour OAuth, adresse des interactions, scopes | Capture des réglages. |
 | C7 | Annonces et MP partent bien | Maxime | ⬜ `NOTIFICATION_EXECUTOR_ENABLED` présent mais valeur cachée ; dépend aussi de cron-job.org | Une soirée de test crée une annonce dans le bon salon et un MP. Procédure de preuve : [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) § C003 et § C093. |
 
@@ -47,8 +61,8 @@
 | # | Critère | Responsable | Statut réel | Preuve attendue |
 | --- | --- | --- | --- | --- |
 | D1 | Tâches automatiques actives | Maxime | ✅ 17 tâches cron-job.org activées, 0 désactivée ; le tableau de bord du 25/11 affichait 17 succès et 0 échec. Les journaux Vercel du 25/11 confirment l'exécution de notifications, rappels, Steam, boosters et effacement Discord en simulation. Les cadences, méthodes HTTP et alertes e-mail encore erronées restent à corriger selon ALLUMAGES.md ; ne pas considérer la recette des tâches comme achevée. | Audit de la liste des tâches et journaux Production du 25/11 ; écarts consignés dans ALLUMAGES.md. |
-| D2 | Alerte de panne | Maxime | 🔴 aucune surveillance prouvée ; un moniteur doit appeler `/api/health` avec l'en-tête `Authorization: Bearer <CRON_SECRET>` | Capture du moniteur et d'une alerte de test reçue. |
-| D3 | Capacité suffisante pour l'afflux | Maxime | 🔴 voir [CAPACITE.md](CAPACITE.md) : l'offre gratuite de Vercel (4 h de calcul par mois) et celle de Neon peuvent **couper le site** au-delà d'une centaine de membres actifs | Décision écrite : offres payantes prises, ou plafond d'invitations fixé. |
+| D2 | Alerte de panne | Maxime | 🔴 canal décidé le 29/11 : **MP Discord à Maxime** ; aucune surveillance prouvée ; un moniteur doit appeler `/api/health` avec l'en-tête `Authorization: Bearer <CRON_SECRET>` | Capture du moniteur et d'une alerte de test reçue par MP Discord. |
+| D3 | Capacité suffisante pour l'afflux | Maxime | 🔴 **décision du 29/11 : rester en gratuit et surveiller** (pas d'offre payante pour l'instant) ; voir [CAPACITE.md](CAPACITE.md) : l'offre gratuite de Vercel (4 h de calcul par mois) et celle de Neon peuvent **couper le site** au-delà d'une centaine de membres actifs | Décision écrite (faite le 29/11 : gratuit + surveillance) ; relevé hebdomadaire du temps de calcul Neon et de l'usage Vercel consigné, alerte de panne reçue (D2). |
 | D4 | Runbook prêt | Maxime | 🟠 [RUNBOOK.md](RUNBOOK.md) : tableau « Qui contacter » à remplir | Tableau rempli. |
 
 ### E. Sécurité

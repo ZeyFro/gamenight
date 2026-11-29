@@ -407,3 +407,18 @@ Le run GitHub Actions `Tower team daily challenge` n° `45518287188` (25/11 à 0
 La requête « Doublons d'envoi » de `PROCEDURES_PREUVES.md` retourne **9 targetSlot** (au lieu de 0). Trois groupes ont plusieurs lignes `SEND/SENT` : deux sessions datées du 23/09 et un tournoi daté du 12 au 14/10. Ces anciennes lignes n'ont pas d'identifiant de message Discord enregistré : elles ne prouvent pas, seules, plusieurs messages réellement visibles. Le test récent « créer → éditer → participer » de C003 reste nécessaire.
 
 La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditions salon, 71 MP). Depuis le 23/11, 10 nouveaux échecs : 8 invitations « Jouer maintenant » classées `resolver:not_configured` lorsque `DISCORD_BOT_INSTANT_SESSION_INVITE_ENABLED` n'est pas actif, 1 MP indisponible et 1 cible Discord introuvable. Le code enfile ces invitations même si l'option d'envoi est désactivée, puis le résolveur les marque FAILED ; il faut vérifier l'intention du produit et la configuration avant de qualifier ce point de bug. Aucune livraison n'a été relancée ni modifiée.
+
+## Variables ajoutées le 29/11/2026 (documentation seulement, rien n'est allumé)
+
+**Récompenses de saison (C050, [#660](https://github.com/ZeyFro/gamenight/pull/660), à fusionner avant tout allumage)** : quatre variables, toutes **éteintes ou vides par défaut**. Aucune ne s'allume sans l'accord écrit de Maxime ; l'annonce Discord part seulement sur approbation de Maxime.
+
+| Variable | Valeur par défaut | Rôle |
+| --- | --- | --- |
+| `TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED` | éteint (valeur exacte `true` pour allumer) | autorise l'annonce du palmarès, après approbation |
+| `TOWER_SEASON_AWARDS_APPROVER_DISCORD_ID` | vide | identifiant Discord de la personne qui approuve l'annonce (Maxime) |
+| `TOWER_DISCORD_HALL_OF_FAME_CHANNEL_ID` | vide | salon de l'annonce du Hall of Fame |
+| `TOWER_SEASON_CHAMPION_ROLE_ID` | vide | rôle cosmétique « Champion de saison » (sans permission) |
+
+Ne pas publier de valeur de serveur dans `.env.example`.
+
+**Relais forum des annonces de joueurs (D3, [#639](https://github.com/ZeyFro/gamenight/pull/639))** : `PLAYER_CLASSIFIED_FORUM_RELAY_ENABLED` ne peut être allumé **qu'après la fusion de #639** ET une **vérification propre du profil masqué** (un profil masqué n'est jamais relayé sur le forum). La permission « Gérer les fils » doit aussi être accordée avant ([PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md)). Avant ces deux conditions : éteint.
