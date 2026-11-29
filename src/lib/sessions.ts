@@ -14,7 +14,6 @@ import {
   enqueueSessionCreationDeliveries,
   enqueueSessionGamePing,
   enqueueSessionInviteSyncForNewInvites,
-  enqueueSessionResultThreadSummary,
   enqueueSessionDateChange,
   enqueueSessionValidated,
 } from "@/lib/session-announce";
@@ -294,7 +293,7 @@ async function claimSessionCloseWithAnnounce(
     if (session.announceViaBot && !silent) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       if (winner) {
-        await enqueueSessionResultThreadSummary(sessionId, tx);
+        // B02 : PAS de « résumé » en plus — l'annonce éditée EST l'unique carte « Soirée validée » ; le message de mention (enqueueSessionValidated) n'est pas une seconde carte.
         await enqueueSessionValidated(sessionId, tx);
         // B01 : le jeu vient d'être retenu — seul moment où le ping du rôle de jeu peut partir pour une soirée créée sans jeu unique.
         await enqueueSessionGamePing(sessionId, tx, session.communityId);
@@ -413,7 +412,7 @@ export type DrawSessionGameOutcome =
  * parmi elles — le reste (état "jouable", claim atomique, enqueue
  * Discord, XP) réutilise EXACTEMENT les mêmes briques
  * (`getProposalAvailability`, `enqueueSessionAnnounceUpdate`,
- * `enqueueSessionResultThreadSummary`, `awardXp`/
+ * `enqueueSessionValidated`, `awardXp`/
  * `checkSessionsParticipatedBadges`) plutôt que d'en récrire une version
  * parallèle incomplète.
  *
@@ -509,7 +508,6 @@ export async function drawSessionGame(
 
     if (announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
-      await enqueueSessionResultThreadSummary(sessionId, tx);
       await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
     }
