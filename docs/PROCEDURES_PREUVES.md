@@ -54,6 +54,7 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 - **Prérequis** : `NOTIFICATION_EXECUTOR_ENABLED=true`, jeton du bot présent côté serveur, tâche cron-job.org n° 1 `/api/cron/notification-executor` active ([ALLUMAGES.md](ALLUMAGES.md), « Pour ChatGPT »), annonces de soirées via le bot allumées (`DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`, salon configuré).
 - **Actions** :
   1. Avec le compte de test, créer une soirée de test sur le site (nom reconnaissable « TEST preuve C003 »).
+     **La soirée de test doit proposer au moins un jeu** : une soirée sans jeu n'est pas annoncée dans le salon, quelle que soit sa visibilité (y compris « Publique »). Sans jeu, l'absence de message n'est pas un échec de C003.
   2. Attendre 2 minutes (cadence de l'executor).
   3. Capturer le salon d'annonces : **un seul** message pour cette soirée.
   4. Sur le site, modifier l'heure de la soirée ; attendre 2 minutes ; capturer : le **même** message est édité (pas de second message).
