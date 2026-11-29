@@ -58,6 +58,12 @@ Derrière `TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED` (éteint par défaut ; exige au
 
 Tests : `src/lib/tower-season-announce.integration.test.ts` (PostgreSQL, Discord simulé), `src/lib/tower-season-announce-rules.test.ts`, `src/lib/tower-season-announce-interaction.test.ts`.
 
+## Droit du premier : proposer un défi (C050, PR 3)
+
+Derrière `TOWER_CHALLENGE_PROPOSALS_ENABLED` (flux existant de C021) et `TOWER_SEASON_AWARDS_ENABLED`, sans migration : le ou les champions d'une saison (rang 1, ex æquo compris) proposent **un** défi pendant la saison suivante, tant que leur titre est valable. Hors quotas (2 par 24 h, 5 en attente) et sans condition de grade ; la proposition reste en attente et le staff la valide comme toute autre sur `/admin/tower-propositions`, où elle est signalée « droit du champion ». Un usage par titre, journalisé `tower.champion_proposal` (cible : la distinction) dans la même transaction que la proposition. Refusé aux non-champions qui ne sont pas Ranker (`not_champion`), après l'expiration du titre et quand le droit a servi (`champion_used`).
+
+Tests : `src/lib/tower-champion-proposal.integration.test.ts`, `src/lib/tower-challenge-proposal-rules.test.ts`.
+
 ## Validation locale
 
 Sur un PostgreSQL jetable lié à `127.0.0.1`, déjà migré selon `CLAUDE.md` :

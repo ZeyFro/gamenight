@@ -42,3 +42,12 @@ describe("propositions de défis : règles pures", () => {
     expect(towerProposalDecisionSchema.safeParse({ proposalId: "p" }).success).toBe(false);
   });
 });
+
+describe("droit du premier (C050)", () => {
+  it("réservé à un titre de champion valable, une seule fois", async () => {
+    const { championProposalBlock } = await import("./tower-challenge-proposal-rules");
+    expect(championProposalBlock({ hasValidChampionTitle: false, alreadyUsed: false })).toBe("not_champion");
+    expect(championProposalBlock({ hasValidChampionTitle: true, alreadyUsed: true })).toBe("champion_used");
+    expect(championProposalBlock({ hasValidChampionTitle: true, alreadyUsed: false })).toBeNull();
+  });
+});

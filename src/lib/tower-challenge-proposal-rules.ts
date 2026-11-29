@@ -36,6 +36,18 @@ export function canProposeTowerChallenge(floorsClimbed: number | bigint): boolea
 
 export type ProposalBlock = "not_ranker" | "daily_limit" | "pending_limit";
 
+/**
+ * Droit du premier (C050, PR 3, décision du 04/11/2026) : le ou les champions (rang 1, ex æquo compris) d'une saison
+ * proposent UN défi pendant la saison suivante, hors quotas et même sans être Ranker, toujours validé par le staff.
+ * Le droit vaut tant que le titre de champion est valable (jusqu'à la fin de la saison suivante), une fois par titre.
+ */
+export type ChampionProposalBlock = "not_champion" | "champion_used";
+
+export function championProposalBlock(input: { hasValidChampionTitle: boolean; alreadyUsed: boolean }): ChampionProposalBlock | null {
+  if (!input.hasValidChampionTitle) return "not_champion";
+  return input.alreadyUsed ? "champion_used" : null;
+}
+
 export function towerProposalBlock(input: { floorsClimbed: number | bigint; lastDayCount: number; pendingCount: number }): ProposalBlock | null {
   if (!canProposeTowerChallenge(input.floorsClimbed)) return "not_ranker";
   if (input.lastDayCount >= TOWER_PROPOSALS_PER_DAY) return "daily_limit";

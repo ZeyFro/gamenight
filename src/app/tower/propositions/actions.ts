@@ -20,12 +20,13 @@ async function authorized(path: string, action: string) {
   return { user, communityId };
 }
 
-/** Joueur Ranker / High Ranker : dépose une proposition (la communauté vient de la session, jamais du formulaire). */
+/** Joueur Ranker / High Ranker, ou champion de la dernière saison (droit du premier) : dépose une proposition (la communauté vient de la session, jamais du formulaire). */
 export async function proposeTowerChallengeAction(formData: FormData): Promise<void> {
   const { user, communityId } = await authorized("/tower/propositions", "proposeTowerChallenge");
   const result = await proposeTowerChallenge({
     communityId, userId: user.id,
     content: { title: formData.get("title"), instructions: formData.get("instructions"), rewardFloors: Number(formData.get("rewardFloors")) },
+    champion: formData.get("champion") === "1",
   });
   done("/tower/propositions", result.status);
 }
