@@ -468,6 +468,8 @@ export async function cancelRecurringSessionsAction(
  * session, et comme les rappels F7 sont un simple champ JSON sur la ligne
  * Session elle-même (`remindersSent`), rien à nettoyer séparément pour eux.
  *
+ * B05 : le nettoyage du fil est enfilé dans TOUS les cas (plus de condition `announceViaBot`).
+ *
  * Chantier nettoyage réel du stockage (V2) — jusqu'ici AUCUNE notification
  * Discord n'accompagnait cette suppression (contrairement à l'annulation,
  * annoncée via F6), volontairement décrit comme "ménage silencieux" : ça
@@ -495,16 +497,16 @@ export async function deleteSessionAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },
-    select: { createdById: true, announceViaBot: true },
+    select: { createdById: true },
   });
   if (!session || session.createdById !== user.id) return;
   const galleryPaths = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
     const paths = (await tx.sessionGalleryMedia.findMany({ where: { sessionId }, select: { pathname: true } }))
       .map((media) => media.pathname);
-    if (session.announceViaBot) {
-      await enqueueSessionThreadDelete(sessionId, tx);
-    }
+    // B05 : TOUJOURS enfilé, jamais conditionné à `announceViaBot` (figé à la création, il ne dit pas si un fil existe).
+    // Le résolveur ne supprime que le fil réellement enregistré (livraison `thread` SENT) ; sans fil, la livraison expire sans effet.
+    await enqueueSessionThreadDelete(sessionId, tx);
     await tx.session.delete({ where: { id: sessionId } });
     return paths;
   });

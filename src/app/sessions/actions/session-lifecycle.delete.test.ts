@@ -88,7 +88,7 @@ import { deleteSessionAction } from "./session-lifecycle";
  * `session-announce.integration.test.ts`, describe "V2 — suppression
  * manuelle définitive du fil privé") : ces tests vérifient uniquement le
  * comportement PROPRE à l'action serveur — autorisation créateur,
- * `enqueueSessionThreadDelete` déclenché UNIQUEMENT si `announceViaBot`,
+ * `enqueueSessionThreadDelete` déclenché dans TOUS les cas (B05, même sans `announceViaBot`),
  * que l'enqueue et la suppression de la ligne `Session` vivent DANS LA
  * MÊME TRANSACTION, et que la suppression externe des Blob a lieu APRÈS
  * le commit de la transaction.
@@ -162,13 +162,14 @@ describe("deleteSessionAction", () => {
     expect(enqueueOrder).toBeLessThan(deleteOrder);
   });
 
-  it("créateur, announceViaBot=false (chemin webhook) : supprime SANS jamais enqueue de nettoyage Discord — rien à nettoyer côté bot", async () => {
+  it("B05 — créateur, announceViaBot=false : le nettoyage du fil est QUAND MÊME enfilé (avant la suppression, même transaction)", async () => {
     getCurrentUser.mockResolvedValue({ id: "createur-1" });
     sessionFindUnique.mockResolvedValue({ createdById: "createur-1", announceViaBot: false });
 
     await expect(deleteSessionAction(formData("session-1"))).rejects.toThrow("REDIRECT:/sessions");
 
-    expect(enqueueSessionThreadDelete).not.toHaveBeenCalled();
+    expect(enqueueSessionThreadDelete).toHaveBeenCalledWith("session-1", expect.anything());
     expect(sessionDelete).toHaveBeenCalledWith({ where: { id: "session-1" } });
+    expect(enqueueSessionThreadDelete.mock.invocationCallOrder[0]).toBeLessThan(sessionDelete.mock.invocationCallOrder[0]);
   });
 });
