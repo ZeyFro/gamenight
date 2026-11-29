@@ -2,6 +2,287 @@
 
 > Source de reprise demandée par Maxime le 29/11. Cette section prévaut sur l’archive historique ci-dessous. Une CI, un déploiement ou une lecture SQL ne remplace pas une preuve fonctionnelle. Aucun BLOC ETAT externe fourni pendant cette session.
 
+## BLOC ETAT du Claude testeur — reçu le 30/11 (texte conservé)
+
+C020 | 29/11 23:50 ZeyFro | ✅ /tower defi et /tower progression OK (Melah le 29/11 22:36, ZeyFro le 29/11 23:50)
+C059 | 29/11 23:49 ZeyFro | 🟡 vote OK : compteur édité dans le même message, sans doublon, fil créé, 2e clic = « Ton vote est enregistré » (compteur à 1) | reste : résultat à la clôture (30/11 22:36)
+C078 | 29/11 23:50 ZeyFro | 🟡 bouton « Remplacer » non observé : aucun défi avec jeu requis | reste : défi [TEST] avec jeu requis (B06)
+C089/D15 | 29/11 23:53 ZeyFro | 🟡 /boost OK (booster depuis le 28/11), rôle « Soutien de la Tour » et salons présents | reste : rôle porté, badge et cadre sur le site, Mur des soutiens, +10 % d'XP (B07)
+C003/C085/D09 | 30/11 00:00 ZeyFro | ❌ aucune annonce dans #soirées (B01), carte « Soirée validée » en double (B02), clôture sans vote = annulation (B03) ; édition de l'heure OK ; fils supprimés avec la soirée OK | reste : MP, mention du rôle du jeu
+C006 | 30/11 00:10 | ⬜ en attente de la fusion de #640 (fenêtre d'accueil du site, pas un panneau Discord)
+
+Note opérateur distincte : #640 est déjà fusionnée (`5e58f299`, 29/11 13:54 Paris) ; la ligne reçue ci-dessus est conservée telle quelle. La vérification fonctionnelle C006 reste à faire, pas une seconde fusion.
+
+### SELECT demandés — exécutés le 30/11 vers 00:04 Paris
+
+Transaction Production explicitement READ ONLY ; résultats complets ci-dessous, sans mutation. Doublons = groupes de lignes SEND, pas preuve automatique de messages visibles en double.
+
+#### Requête 1
+
+```json
+[
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmv56g6rp0001la067cq7jnnz:member:cmt2lnjzy0000l9043g7ni33a",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmv56g6rp0001la067cq7jnnz:member:cmt6v5v8g0000jp04ei3edw8o",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmue1hf440001js04mss9bayg:invite:cmue1hfer0005js04p99tp9ok",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmv0ulk400001ld067kerxljp:creator-member",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:member:cmw9mozms0000l808ae9ds4v4",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmv0ptnl00001k206n5b2pcgx:invite:cmv0pu2sq0014k206s28cvmoh",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmx0z28b2000ilh089mixnr0x:member:cmw9mozms0000l808ae9ds4v4",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmue1hf440001js04mss9bayg:invite:cmue1hfk20007js040lrfdsaz",
+    "count": "3"
+  },
+  {
+    "targetSlot": "553922938101825536:ADMIN:cmwuswnqz0001jt07suzos0ly:session-space-provision",
+    "count": "16"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmv56g6rp0001la067cq7jnnz:member:cmt3j06650000l404d080mthp",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmue1hf440001js04mss9bayg:invite:cmue1hfpc0009js04kn7l2y05",
+    "count": "3"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmuplf3rv0003jj04wudwdfl1:member:cmt2lnjzy0000l9043g7ni33a",
+    "count": "2"
+  }
+]
+```
+
+#### Requête 2
+
+```json
+[
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "PENDING",
+    "count": "2"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "SENT",
+    "count": "716"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "FAILED",
+    "count": "145"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "SKIPPED",
+    "count": "20"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SENT",
+    "count": "98"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "FAILED",
+    "count": "5"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SKIPPED",
+    "count": "11"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "SENT",
+    "count": "359"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "FAILED",
+    "count": "72"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SENT",
+    "count": "307"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SKIPPED",
+    "count": "60"
+  }
+]
+```
+
+#### Requête 3
+
+```json
+[
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:thread-delete"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:member:cmw9mozms0000l808ae9ds4v4"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:thread-invite"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:member:cmt2lnjzy0000l9043g7ni33a"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:thread"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmx29wxda0001lb082rb9cwh0:invite:cmx29wxdi0002lb08lrugo0xh"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmwuswnqz0001jt07suzos0ly:dm:reminder:1440:cmwkgrjy80000jn08ntly32wu"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmwuswnqz0001jt07suzos0ly:dm:announce:cmt6v5v8g0000jp04ei3edw8o"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmwuswnqz0001jt07suzos0ly:invite:cmwuswnr80002jt078d57pf6d"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt2lnjzy0000l9043g7ni33a"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmwkgrjy80000jn08ntly32wu"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt6v5v8g0000jp04ei3edw8o"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmuztq9hn0000l006rqm4krqa"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt2yt82j0000la04wae2jjbn"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt44wh6n0000jz04ci07v3sg"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt2y1bhx0000l6042m8oxmnk"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmw22bx9m0000ju08p89b2yp3"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwl2hy6i0001jp08c770ojej:invite:cmwkgrjy80000jn08ntly32wu"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwl2hy6i0001jp08c770ojej:invite:cmt6v5v8g0000jp04ei3edw8o"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwl2hy6i0001jp08c770ojej:invite:cmt44wh6n0000jz04ci07v3sg"
+  }
+]
+```
+
 ## Opérations réellement effectuées
 
 | PR | État / SHA | Heure Paris | Migrations | Production / fumée |
