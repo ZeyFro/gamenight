@@ -31,7 +31,7 @@ export default async function TowerProposalsAdminPage({ searchParams }: { search
     {result && RESULTS[result] ? <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p> : null}
     {queue.proposals.length ? queue.proposals.map(item => <Card key={item.id} className="flex flex-col gap-2">
       <h2 className="font-semibold text-foreground">{item.title} · +{item.rewardFloors} étage(s)</h2>
-      <p className="text-xs text-muted">Proposé par {item.proposer.discordName}</p>
+      <p className="text-xs text-muted">Proposé par {item.proposer.discordName}{item.champion ? " · 👑 droit du champion (hors quotas)" : ""}</p>
       <p className="whitespace-pre-wrap text-sm text-foreground">{item.instructions}</p>
       <form action={decideTowerProposalAction} className="flex flex-col gap-2">
         <input type="hidden" name="proposalId" value={item.id} />
