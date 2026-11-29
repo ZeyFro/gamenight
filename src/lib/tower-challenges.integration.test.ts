@@ -93,6 +93,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   beforeEach(async () => {
     clock.now = new Date("2026-10-28T12:00:00Z");
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "true");
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
     vi.stubEnv("TOWER_DISCORD_ANNOUNCE_ENABLED", "false");
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "false");
     await db.notificationEvent.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
@@ -614,7 +615,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect((await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).floorsClimbed).toBe(BigInt(1));
     expect(await db.towerChallengeAttempt.count({ where: { rewardedAt: { not: null } } })).toBe(1);
   });
-  it("l'executor n'attribue le défi d'équipe qu'à partir de 18:00 Paris, une seule fois par jour de Paris", async () => {
+  /** Serveur Tower relié, équipe de 2 membres et défi d'équipe actif (mise en place commune aux tests de l'executor). */
+  async function seedTowerTeamForExecutor() {
     vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
     await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId, communityTeamsEnabled: true } });
     const game = await db.game.create({ data: { id: "tower-team-game", name: "Tower Team Game", source: "MANUAL", addedById: "tower-author" } });
@@ -629,6 +631,11 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
       instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
     } });
+    return team;
+  }
+  it("l'executor n'attribue le défi d'équipe qu'à partir de 18:00 Paris, une seule fois par jour de Paris", async () => {
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
+    const team = await seedTowerTeamForExecutor();
     const attempts = () => db.towerChallengeAttempt.count({ where: { teamId: team.id } });
     const settleAt = async (iso: string) => {
       clock.now = new Date(iso);
@@ -643,6 +650,64 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     // Rejeu tardif le même jour de Paris (jusqu'à minuit) : aucun second défi.
     expect(await settleAt("2026-10-29T22:59:59Z")).toMatchObject({ failed: 0 });
     expect(await attempts()).toBe(1);
+  });
+  it("interrupteur TOWER_TEAM_DAILY_ENABLED éteint : l'executor n'attribue AUCUN défi d'équipe, à 18:00 comme après, sans erreur", async () => {
+    for (const value of ["false", ""]) {
+      vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", value);
+      const team = await seedTowerTeamForExecutor();
+      const attempts = () => db.towerChallengeAttempt.count({ where: { teamId: team.id } });
+      for (const iso of ["2026-10-29T17:00:00Z", "2026-10-29T20:00:00Z", "2026-10-30T17:00:00Z"]) {
+        clock.now = new Date(iso);
+        expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
+        expect(await attempts()).toBe(0);
+      }
+      await db.towerChallengeDefinition.deleteMany({ where: { id: "tower-a-team" } });
+      await db.communityTeam.deleteMany({ where: { id: team.id } });
+      await db.game.deleteMany({ where: { id: "tower-team-game" } });
+    }
+  });
+  it("interrupteur éteint : un défi déjà attribué n'est pas touché, et l'attribution ne reprend qu'une fois l'interrupteur rallumé (une seule fois par jour de Paris)", async () => {
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
+    const team = await seedTowerTeamForExecutor();
+    const attempts = () => db.towerChallengeAttempt.findMany({ where: { teamId: team.id }, orderBy: { assignedAt: "asc" } });
+    clock.now = new Date("2026-10-29T17:00:00Z");
+    expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
+    const [assigned] = await attempts();
+    expect(assigned).toBeDefined();
+    // Éteint : le lendemain à 18:00, rien de nouveau ; le défi du jour précédent est strictement inchangé.
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "false");
+    clock.now = new Date("2026-10-30T17:00:00Z");
+    expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
+    const afterOff = await attempts();
+    expect(afterOff).toHaveLength(1);
+    expect(afterOff[0]).toEqual(assigned);
+    // Rallumé : comportement actuel, une attribution pour le jour de Paris en cours, puis aucun doublon.
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
+    expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
+    expect(await attempts()).toHaveLength(2);
+    expect(await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000))).toMatchObject({ failed: 0 });
+    expect(await attempts()).toHaveLength(2);
+  });
+  it("bouton Discord : interrupteur éteint = aucun nouveau défi d'équipe (DISABLED), un défi déjà attribué reste consultable, rallumé = attribution", async () => {
+    const team = await seedTowerTeamForExecutor();
+    const input = { communityId: "tower-a", userId: "tower-author", teamId: team.id };
+    clock.now = new Date("2026-10-29T17:00:00Z");
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "false");
+    expect(await api.getTeamDailyTowerChallenge(input)).toEqual({ status: "DISABLED" });
+    expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id } })).toBe(0);
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
+    expect((await api.getTeamDailyTowerChallenge(input)).status).toBe("TEAM_CHALLENGE");
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "false");
+    expect((await api.getTeamDailyTowerChallenge(input)).status).toBe("TEAM_CHALLENGE");
+    expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id } })).toBe(1);
+  });
+  it("interrupteur allumé mais défis Tower éteints : aucune attribution d'équipe (garde TOWER_CHALLENGES_ENABLED conservée)", async () => {
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
+    const team = await seedTowerTeamForExecutor();
+    vi.stubEnv("TOWER_CHALLENGES_ENABLED", "false");
+    clock.now = new Date("2026-10-29T17:00:00Z");
+    await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000));
+    expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id } })).toBe(0);
   });
   it("attribue un seul défi quotidien par équipe et crédite ses participants sous le quota solo/équipe partagé", async () => {
     await db.community.update({ where: { id: "tower-a" }, data: { communityTeamsEnabled: true } });
