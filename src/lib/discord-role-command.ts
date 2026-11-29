@@ -29,6 +29,7 @@ import {
   type RoleRefusalReason,
 } from "@/lib/discord-guild-roles";
 import { syncGameRoleToProfile, unsyncGameRoleFromProfile, type RoleProfileSync } from "@/lib/discord-role-sync";
+import { findCatalogGameName } from "@/lib/discord-role-catalog";
 import { withRoleCreationLock } from "@/lib/discord-role-lock";
 import {
   requestRoleCreation,
@@ -193,6 +194,10 @@ function syncNote(sync: RoleProfileSync): string {
   return "";
 }
 
+function describeCatalogRefusal(query: string): string {
+  return `« ${canonicalRoleName(query)} » n’est pas un jeu du catalogue GameNight : \`/role creer\` ne crée un rôle que pour un jeu déjà au catalogue, un rôle par jeu. Ajoute le jeu depuis \`/bibliotheque\` puis réessaie.`;
+}
+
 async function describeSearch(roles: GuildRoleSummary[], query: string): Promise<string> {
   const exact = exactRoleMatches(roles, query);
   if (exact.length === 1) {
@@ -205,10 +210,16 @@ async function describeSearch(roles: GuildRoleSummary[], query: string): Promise
   if (suggestions.length === 0) {
     const reordered = tokenRoleMatches(roles, query, 8);
     if (reordered.length > 0) return `Rôles trouvés : ${listNames(reordered)}. Utilise \`/role attribuer jeu:<nom exact>\`.`;
-    if (roleAutocreateEnabled()) {
-      return `Aucun rôle de jeu ne correspond à « ${canonicalRoleName(query)} ». \`/role creer jeu:${canonicalRoleName(query)}\` en demande la création (sans permission, une demande par semaine et par joueur).`;
+    // Décision du 28/11 : la création n'est proposée que pour un jeu du catalogue.
+    const catalogName = await findCatalogGameName(query);
+    if (!catalogName) {
+      return `Aucun rôle de jeu ne correspond à « ${canonicalRoleName(query)} » et ce titre n’est pas un jeu du catalogue GameNight : \`/role creer\` ne crée un rôle que pour un jeu du catalogue (\`/bibliotheque\`).`;
     }
-    return `Aucun rôle de jeu ne correspond à « ${canonicalRoleName(query)} ». \`/role attribuer jeu:${canonicalRoleName(query)}\` le créera si ta communauté l’autorise.`;
+    const name = canonicalRoleName(catalogName);
+    if (roleAutocreateEnabled()) {
+      return `Aucun rôle de jeu ne correspond à « ${canonicalRoleName(query)} ». \`/role creer jeu:${name}\` en demande la création (sans permission, une demande par semaine et par joueur).`;
+    }
+    return `Aucun rôle de jeu ne correspond à « ${canonicalRoleName(query)} ». \`/role attribuer jeu:${name}\` le créera si ta communauté l’autorise.`;
   }
   return `Rôles trouvés : ${listNames(suggestions)}. Utilise \`/role attribuer jeu:<nom exact>\`.`;
 }
@@ -382,10 +393,16 @@ export async function runRoleCommand(
     case "already":
       return `Tu as déjà le rôle **${plan.role.name}**.`;
     case "create": {
+      // Décision du 28/11 : le nom doit être celui d'un jeu du catalogue
+      // GameNight (un rôle par jeu), jamais un nom libre. Le rôle porte
+      // l'orthographe du catalogue, donc jamais deux rôles pour le même jeu.
+      const catalogName = await findCatalogGameName(plan.name);
+      if (!catalogName) return describeCatalogRefusal(plan.name);
+      const name = canonicalRoleName(catalogName);
       // Création automatique (DISCORD_ROLE_AUTOCREATE_ENABLED) : aucune écriture ici, la
       // demande est enfilée et exécutée par l'executor (quota 1/semaine, plafond, alerte 80 %).
       if (roleAutocreateEnabled()) {
-        return requestAutoCreation({ guildId: input.guildId, invokerId: input.invokerId, name: plan.name, roleCount: roles.length });
+        return requestAutoCreation({ guildId: input.guildId, invokerId: input.invokerId, name, roleCount: roles.length });
       }
       // Création bornée : permission du bot, quota horaire par joueur, plafond de
       // rôles de la guilde (vérifié dans planRoleGrant), et verrou partagé.
@@ -394,9 +411,9 @@ export async function runRoleCommand(
       }
       const locked = await withRoleCreationLock({
         guildId: input.guildId,
-        key: queryKey(plan.name) || plan.name.toLowerCase(),
+        key: queryKey(name) || name.toLowerCase(),
         run: () =>
-          createThenAssign({ guildId: input.guildId, invokerId: input.invokerId, name: plan.name, botTopPosition }),
+          createThenAssign({ guildId: input.guildId, invokerId: input.invokerId, name, botTopPosition }),
       });
       if (locked.status === "busy") {
         return "Une autre création de rôle est déjà en cours pour ce jeu. Réessaie dans quelques secondes : le rôle existant sera réutilisé, jamais dupliqué.";
