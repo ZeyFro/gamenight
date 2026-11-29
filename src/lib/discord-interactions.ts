@@ -173,6 +173,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     const url = welcomeActionUrl(interaction.data.custom_id.slice("gn:welcome:".length));
     return url ? reply("Ouvre GameNight : " + url) : { status: 400 };
   }
+  if (interaction.type === 3 && interaction.data?.custom_id?.startsWith("gn:hof:")) {
+    // Approbation de l'annonce d'un podium de saison (MP à l'approbateur, C050) : décision après l'ACK.
+    const { handleSignedTowerSeasonInteraction } = await import("@/lib/tower-season-announce-interaction");
+    return handleSignedTowerSeasonInteraction(json, input.timestamp);
+  }
   if (interaction.type === 3 && interaction.data?.custom_id?.startsWith("gn:listing:")) {
     // Boutons d'une annonce de joueur : réponse privée, aucune écriture.
     const { parsePlayerListingComponent } = await import("@/lib/discord-player-listing-components");
