@@ -50,21 +50,27 @@ function proofModal(attemptId: string) {
   });
   return { type: 9, data: { custom_id: `gn:tower:proof:${attemptId}`, title: "Preuve visible au vote",
     components: [
-      field("proof_link", "Lien vers ta capture ou composition", 200),
+      field("proof_link", "Lien du message Discord de ta preuve", 200, "https://discord.com/channels/…"),
       field("proof_text", "Code TWR + description", 800, "Dans le jeu, ou dans la composition si impossible."),
       field("publication", "Partager au général si réussite ? OUI/NON", 3),
     ],
   } };
 }
-function proofInput(data: z.infer<typeof componentDataSchema>, guildId: string, channelId: string) {
+type ProofInput = { proofText: string; proofChannelId: string; proofMessageId: string; publicationConsent: boolean };
+/** « structure » : formulaire altéré (400, jamais produit par Discord) ; « link » et « fields » : saisie du membre, réponse éphémère explicite. */
+type ProofParse = { ok: true; value: ProofInput } | { ok: false; reason: "structure" | "link" | "fields" };
+const proofLinkMessage = (channelId: string) => `Colle le lien d'un message Discord posté dans <#${channelId}> (clic droit → Copier le lien du message).`;
+const PROOF_FIELDS_MESSAGE = "Ta preuve n'a pas été enregistrée : décris-la (800 caractères au plus) et réponds OUI ou NON à la question sur le partage au général.";
+function proofInput(data: z.infer<typeof componentDataSchema>, guildId: string, channelId: string): ProofParse {
   const fields = data.components?.flatMap(row => row.components) ?? [];
   const keys = fields.map(field => field.custom_id);
-  if (keys.length !== 3 || new Set(keys).size !== 3 || !["proof_link", "proof_text", "publication"].every(key => keys.includes(key))) return null;
+  if (keys.length !== 3 || new Set(keys).size !== 3 || !["proof_link", "proof_text", "publication"].every(key => keys.includes(key))) return { ok: false, reason: "structure" };
   const values = Object.fromEntries(fields.map(field => [field.custom_id, field.value.trim()]));
   const match = /^https:\/\/discord\.com\/channels\/([0-9]{16,20})\/([0-9]{16,20})\/([0-9]{16,20})$/.exec(values.proof_link);
   const publication = values.publication.toUpperCase();
-  if (!match || match[1] !== guildId || match[2] !== channelId || !values.proof_text || values.proof_text.length > 800 || !["OUI", "NON"].includes(publication)) return null;
-  return { proofText: values.proof_text, proofChannelId: match[2], proofMessageId: match[3], publicationConsent: publication === "OUI" };
+  if (!match || match[1] !== guildId || match[2] !== channelId) return { ok: false, reason: "link" };
+  if (!values.proof_text || values.proof_text.length > 800 || !["OUI", "NON"].includes(publication)) return { ok: false, reason: "fields" };
+  return { ok: true, value: { proofText: values.proof_text, proofChannelId: match[2], proofMessageId: match[3], publicationConsent: publication === "OUI" } };
 }
 type State = Extract<Awaited<ReturnType<typeof getTowerChallengeState>>, { status: "STATE" }>;
 function isAttemptExpired(attempt: { status: string; expiresAt: Date }, now = new Date()) {
@@ -244,8 +250,12 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return quiet("Les défis de la Tour ne sont pas encore ouverts.");
   if (i.type === 3 && proof) return { status: 200, body: proofModal(proof[1]) };
   const messageId = i.type === 3 ? i.message.id : null;
-  const submittedProof = i.type === 5 ? proofInput(i.data, i.guild_id, towerChallengeChannel()) : null;
-  if (i.type === 5 && !submittedProof) return { status: 400 };
+  const parsedProof = i.type === 5 ? proofInput(i.data, i.guild_id, towerChallengeChannel()) : null;
+  if (parsedProof && !parsedProof.ok) {
+    if (parsedProof.reason === "structure") return { status: 400 };
+    return quiet(parsedProof.reason === "link" ? proofLinkMessage(towerChallengeChannel()) : PROOF_FIELDS_MESSAGE);
+  }
+  const submittedProof = parsedProof?.ok ? parsedProof.value : null;
   return { status: 200, body: { type: 5, data: { flags: 64 } }, runTower: async () => {
     let response: { content: string; components?: DiscordActionRow[] } = { content: "Les défis ne sont pas accessibles pour ton compte sur ce serveur." };
     try {
