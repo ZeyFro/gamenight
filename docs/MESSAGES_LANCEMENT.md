@@ -2,7 +2,7 @@
 
 > **Brouillon à relire par Maxime.** Ce document n'écrit rien sur Discord, ne touche aucune variable Vercel et ne promet aucune date non décidée. Chaque bloc fait moins de 2 000 caractères (limite d'un message Discord) : un bloc = un message.
 >
-> Dates décidées et reprises ici : lancement la **semaine du 1er décembre 2026**, **saison 1 du 1er décembre 2026 au 31 mars 2027**. Rien d'autre n'est daté.
+> Dates décidées et reprises ici : **saison 1 du 1er décembre 2026 au 31 mars 2027**. **Aucune date de lancement n'est promise** (décision du 29/11) : les annonces disent « dès que tout est prêt ».
 >
 > Règle d'or, reprise de [LANCEMENT_DISCORD.md](LANCEMENT_DISCORD.md) : **ne jamais présenter une fonction éteinte comme disponible.** Avant de coller, retirer toute ligne dont la fonction n'est pas active (contrôle avec `/aide` et [PHASE_TEST.md](PHASE_TEST.md)). Les `[CROCHETS]` sont à remplacer ou à supprimer. **Aucune mention `@everyone` ailleurs qu'au bloc (a).**
 >
@@ -10,7 +10,7 @@
 
 ## (a) Annonce d'ouverture (seule mention `@everyone` autorisée)
 
-À publier **seulement** quand le point de contrôle « ouverture générale » de [SEMAINE_1.md](SEMAINE_1.md) est vert, dans le salon d'annonces **[À COMPLÉTER : nom du salon]**.
+À publier **dès que tout est prêt** (les 61 lignes actives du cahier vertes, sans date promise : décision du 29/11) et seulement quand le point de contrôle « ouverture générale » de [SEMAINE_1.md](SEMAINE_1.md) est vert, dans le salon d'annonces **[À COMPLÉTER : nom du salon]**.
 
 ### Variante 1 — sobre
 
