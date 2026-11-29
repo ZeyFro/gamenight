@@ -2,6 +2,22 @@
 
 > **Remplacé le 17 novembre 2026 :** « Neon Test puis Production avec accords séparés » et « un flag par jour » ne sont plus la règle. Voir [MIGRATIONS.md](MIGRATIONS.md) (migrations appliquées automatiquement après fusion) et [ACTIVATION_TOUR.md](ACTIVATION_TOUR.md) (Tour activée en une soirée). Les passages ci-dessous qui les décrivent sont historiques.
 
+## Recette réelle Discord — relevé testeur du 29-30 novembre 2026
+
+Lignes consignées par le Claude testeur (comptes ZeyFro et Melah<3). Preuves rapportées par lui, non reproduites par l'auteur de cette PR.
+La reprise du 30/11 n'a pas pu être exécutée (compte Discord déconnecté) : aucune ligne ci-dessous n'est postérieure au 30/11 00:10.
+
+```
+C020 | 29/11 23:50 ZeyFro | ✅ /tower defi et /tower progression OK (Melah le 29/11 22:36, ZeyFro le 29/11 23:50)
+C059 | 29/11 23:49 ZeyFro | 🟡 vote OK : compteur édité dans le même message, sans doublon, fil créé, 2e clic = « Ton vote est enregistré » (compteur à 1) | reste : résultat à la clôture (30/11 22:36)
+C078 | 29/11 23:50 ZeyFro | 🟡 bouton « Remplacer » non observé : aucun défi avec jeu requis | reste : défi [TEST] avec jeu requis (B06)
+C089/D15 | 29/11 23:53 ZeyFro | 🟡 /boost OK (booster depuis le 28/11), rôle « Soutien de la Tour » et salons présents | reste : rôle porté, badge et cadre sur le site, Mur des soutiens, +10 % d'XP (B07)
+C003/C085/D09 | 30/11 00:00 ZeyFro | ❌ aucune annonce dans #soirées (B01), carte « Soirée validée » en double (B02), clôture sans vote = annulation (B03) ; édition de l'heure OK ; fils supprimés avec la soirée OK | reste : MP, mention du rôle du jeu
+C006 | 30/11 00:10 | ⬜ en attente de la fusion de #640 (fenêtre d'accueil du site, pas un panneau Discord)
+```
+
+Reste à faire : tests 1 à 14 de la reprise du 30/11, suppression des fils orphelins cmx2a0kh, cmx29yr0, cmx29wxd, cmx24ifu, cmx0z0ll, cmwuswnq, défi [TEST] avec jeu requis (B06), et les SELECT de lecture seule sur `NotificationDelivery` (doublons SEND par `targetSlot`, répartition canal/transport/opération/statut, 20 derniers FAILED), non lancés.
+
 ## Mise à jour du 20 novembre 2026 — état courant
 
 - `main` = `6c0b25b` : les 33 PR du lot Tower 2.0 et du cahier v1.1 sont fusionnées, **aucune PR ouverte**. Chaque migration fusionnée pendant la chaîne des 19-20/11 a eu un run « Migrations Production » vert. Les paragraphes ci-dessous (6 novembre) sont **historiques**.
