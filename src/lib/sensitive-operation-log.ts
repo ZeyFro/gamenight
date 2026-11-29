@@ -22,6 +22,7 @@ export const SENSITIVE_OPERATIONS = [
   "team.dissolve",
   "admin.badges", "admin.free_games", "admin.game_stats", "admin.messages", "admin.superlatives",
   "tower.irregular_grant", "tower.irregular_revoke", "tower.participant_confirm",
+  "tower.season_announce_approve", "tower.season_announce_refuse", "tower.champion_proposal",
   "tower.season_announce_approve", "tower.season_announce_refuse",
   "team.captain_handover",
 ] as const;

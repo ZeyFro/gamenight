@@ -5,9 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import {
-  isTowerChallengeProposalsEnabled, TOWER_PROPOSAL_DAY_MS, towerChallengeProposalSchema, towerProposalBlock,
-  towerProposalDecisionSchema, canProposeTowerChallenge, type ProposalBlock,
+  championProposalBlock, isTowerChallengeProposalsEnabled, TOWER_PROPOSAL_DAY_MS, towerChallengeProposalSchema, towerProposalBlock,
+  towerProposalDecisionSchema, canProposeTowerChallenge, type ChampionProposalBlock, type ProposalBlock,
 } from "@/lib/tower-challenge-proposal-rules";
+import { isTowerSeasonAwardsEnabled, TOWER_FIRST_AWARDED_SEASON_START } from "@/lib/tower-season-awards-rules";
+import { normalizeSensitiveOperation } from "@/lib/sensitive-operation-log";
+
+/** Journal du droit du premier : une ligne par titre de champion utilisé (cible = la distinction), sans migration. */
+const CHAMPION_PROPOSAL_ACTION = "tower.champion_proposal";
 
 const TX = { timeout: 5000, maxWait: 1000 } as const;
 const id = z.string().min(1).max(191).regex(/^[a-zA-Z0-9_-]+$/);
@@ -48,33 +53,62 @@ async function floorsOf(scopedDb: Prisma.TransactionClient, communityId: string,
   return progress?.floorsClimbed ?? BigInt(0);
 }
 
-export type ProposeStatus = "SUBMITTED" | "DUPLICATE" | ProposalBlock | "INVALID" | "DISABLED" | "UNAVAILABLE";
+/** Titre de champion valable (rang 1 d'une saison terminée, jusqu'à la fin de la saison suivante) et usage de son droit. */
+async function championRight(scopedDb: Prisma.TransactionClient, tx: Prisma.TransactionClient, communityId: string, userId: string, current: Date) {
+  if (!isTowerSeasonAwardsEnabled()) return null;
+  const award = await scopedDb.towerSeasonAward.findFirst({
+    where: { communityId, userId, place: 1, expiresAt: { gt: current }, seasonStartAt: { gte: TOWER_FIRST_AWARDED_SEASON_START }, awardedAt: { lte: current } },
+    orderBy: { seasonStartAt: "desc" }, select: { id: true, seasonName: true },
+  });
+  if (!award) return null;
+  const used = await tx.sensitiveOperationLog.findFirst({ where: { action: CHAMPION_PROPOSAL_ACTION, target: award.id }, select: { id: true } });
+  return { awardId: award.id, seasonName: award.seasonName, used: used !== null };
+}
 
-/** Dépose une proposition PENDING ; rien n'entre au catalogue avant la validation du staff. */
-export async function proposeTowerChallenge(input: { communityId: string; userId: string; content: unknown }, current = new Date()): Promise<{ status: ProposeStatus }> {
+export type ProposeStatus = "SUBMITTED" | "DUPLICATE" | ProposalBlock | ChampionProposalBlock | "INVALID" | "DISABLED" | "UNAVAILABLE";
+
+/**
+ * Dépose une proposition PENDING ; rien n'entre au catalogue avant la validation du staff. Avec `champion: true`, utilise le
+ * droit du premier (hors quotas, sans exigence de grade, une fois par titre de champion), journalisé dans la même transaction.
+ */
+export async function proposeTowerChallenge(input: { communityId: string; userId: string; content: unknown; champion?: boolean }, current = new Date()): Promise<{ status: ProposeStatus }> {
   const actor = z.object({ communityId: id, userId: id }).safeParse(input);
   const content = towerChallengeProposalSchema.safeParse(input.content);
   if (!actor.success || !content.success) return { status: "INVALID" };
   if (!enabled()) return { status: "DISABLED" };
   const { communityId, userId } = actor.data;
-  return withMember(communityId, userId, true, async scopedDb => {
-    const floors = await floorsOf(scopedDb, communityId, userId);
-    const since = new Date(current.getTime() - TOWER_PROPOSAL_DAY_MS);
-    const [lastDayCount, pendingCount] = await Promise.all([
-      scopedDb.towerChallengeProposal.count({ where: { communityId, proposerId: userId, createdAt: { gt: since } } }),
-      scopedDb.towerChallengeProposal.count({ where: { communityId, proposerId: userId, status: "PENDING" } }),
-    ]);
-    const block = towerProposalBlock({ floorsClimbed: floors, lastDayCount, pendingCount });
-    if (block) return { status: block } as const;
+  return withMember(communityId, userId, true, async (scopedDb, tx) => {
+    let championAwardId: string | null = null;
+    if (input.champion === true) {
+      const right = await championRight(scopedDb, tx, communityId, userId, current);
+      const championBlock = championProposalBlock({ hasValidChampionTitle: right !== null, alreadyUsed: right?.used ?? false });
+      if (championBlock) return { status: championBlock } as const;
+      championAwardId = right!.awardId;
+    } else {
+      const floors = await floorsOf(scopedDb, communityId, userId);
+      const since = new Date(current.getTime() - TOWER_PROPOSAL_DAY_MS);
+      const [lastDayCount, pendingCount] = await Promise.all([
+        scopedDb.towerChallengeProposal.count({ where: { communityId, proposerId: userId, createdAt: { gt: since } } }),
+        scopedDb.towerChallengeProposal.count({ where: { communityId, proposerId: userId, status: "PENDING" } }),
+      ]);
+      const block = towerProposalBlock({ floorsClimbed: floors, lastDayCount, pendingCount });
+      if (block) return { status: block } as const;
+    }
     const title = { equals: content.data.title, mode: "insensitive" as const };
     const [catalogue, pending] = await Promise.all([
       scopedDb.towerChallengeDefinition.findFirst({ where: { communityId, mode: "SOLO", active: true, title }, select: { id: true } }),
       scopedDb.towerChallengeProposal.findFirst({ where: { communityId, status: "PENDING", title }, select: { id: true } }),
     ]);
     if (catalogue || pending) return { status: "DUPLICATE" } as const;
-    await scopedDb.towerChallengeProposal.create({
+    const created = await scopedDb.towerChallengeProposal.create({
       data: { communityId, proposerId: userId, title: content.data.title, instructions: content.data.instructions, rewardFloors: content.data.rewardFloors, createdAt: current },
+      select: { id: true },
     });
+    if (championAwardId) {
+      await tx.sensitiveOperationLog.create({
+        data: normalizeSensitiveOperation({ actorId: userId, action: CHAMPION_PROPOSAL_ACTION, outcome: "proposal:" + created.id, communityId, target: championAwardId }),
+      });
+    }
     return { status: "SUBMITTED" } as const;
   });
 }
@@ -85,8 +119,9 @@ export async function getTowerProposalOverview(input: { communityId: string; use
   if (!actor.success) return { status: "INVALID" } as const;
   if (!enabled()) return { status: "DISABLED" } as const;
   const { communityId, userId } = actor.data;
-  return withMember(communityId, userId, false, async scopedDb => {
+  return withMember(communityId, userId, false, async (scopedDb, tx) => {
     const floors = await floorsOf(scopedDb, communityId, userId);
+    const champion = await championRight(scopedDb, tx, communityId, userId, current);
     const [mine, lastDayCount, pendingCount] = await Promise.all([
       scopedDb.towerChallengeProposal.findMany({
         where: { communityId, proposerId: userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20,
@@ -97,6 +132,7 @@ export async function getTowerProposalOverview(input: { communityId: string; use
     ]);
     return {
       status: "OVERVIEW", eligible: canProposeTowerChallenge(floors), block: towerProposalBlock({ floorsClimbed: floors, lastDayCount, pendingCount }), mine,
+      champion: champion ? { seasonName: champion.seasonName, available: !champion.used } : null,
     } as const;
   });
 }
@@ -107,12 +143,18 @@ export async function listPendingTowerProposals(input: { communityId: string; us
   if (!actor.success) return { status: "INVALID" } as const;
   if (!enabled()) return { status: "DISABLED" } as const;
   const { communityId, userId } = actor.data;
-  return withMember(communityId, userId, false, async (scopedDb, _tx, member) => {
+  return withMember(communityId, userId, false, async (scopedDb, tx, member) => {
     if (member.role !== "OWNER" && member.role !== "ADMIN") return { status: "FORBIDDEN" } as const;
-    const proposals = await scopedDb.towerChallengeProposal.findMany({
+    const rows = await scopedDb.towerChallengeProposal.findMany({
       where: { communityId, status: "PENDING" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 50,
       select: { id: true, title: true, instructions: true, rewardFloors: true, createdAt: true, proposer: { select: { discordName: true } } },
     });
+    // Droit du premier : signalé au staff, qui valide comme pour toute proposition.
+    const champion = rows.length ? await tx.sensitiveOperationLog.findMany({
+      where: { action: CHAMPION_PROPOSAL_ACTION, communityRef: communityId, outcome: { in: rows.map(row => "proposal:" + row.id) } }, select: { outcome: true },
+    }) : [];
+    const championIds = new Set(champion.map(entry => entry.outcome.slice("proposal:".length)));
+    const proposals = rows.map(row => ({ ...row, champion: championIds.has(row.id) }));
     return { status: "PENDING_LIST", proposals } as const;
   });
 }

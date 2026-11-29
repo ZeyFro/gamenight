@@ -42,7 +42,14 @@ describe("actions de proposition de défi", () => {
 
   it("transmet le contenu avec la communauté de la session, pas celle du formulaire", async () => {
     await expect(proposeTowerChallengeAction(form({ communityId: "foreign", title: "T", instructions: "I", rewardFloors: "3" }))).rejects.toThrow("result=SUBMITTED");
-    expect(mocks.propose).toHaveBeenCalledWith({ communityId: "community-1", userId: "player", content: { title: "T", instructions: "I", rewardFloors: 3 } });
+    expect(mocks.propose).toHaveBeenCalledWith({ communityId: "community-1", userId: "player", content: { title: "T", instructions: "I", rewardFloors: 3 }, champion: false });
+  });
+
+  it("transmet le droit du champion seulement si la case vaut exactement 1", async () => {
+    await expect(proposeTowerChallengeAction(form({ title: "T", instructions: "I", rewardFloors: "2", champion: "1" }))).rejects.toThrow("result=SUBMITTED");
+    expect(mocks.propose).toHaveBeenLastCalledWith(expect.objectContaining({ champion: true }));
+    await expect(proposeTowerChallengeAction(form({ title: "T", instructions: "I", rewardFloors: "2", champion: "on" }))).rejects.toThrow("result=SUBMITTED");
+    expect(mocks.propose).toHaveBeenLastCalledWith(expect.objectContaining({ champion: false }));
   });
 
   it("transmet la décision du staff (approuver ou refuser) avec note facultative", async () => {
