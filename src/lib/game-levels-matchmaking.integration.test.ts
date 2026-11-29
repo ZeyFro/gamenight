@@ -65,4 +65,32 @@ describe.skipIf(!TEST_DATABASE_URL)("niveau par jeu : appariement de tournoi (Po
     const levels = await loadGameLevels([ids.pro, ids.newbie], ids.game);
     expect([...levels.keys()]).toEqual([ids.newbie]);
   });
+
+  it("C087 — annonces de plusieurs joueurs : niveau exposé, filtre minimum appliqué, profil masqué jamais compté", async () => {
+    const { withPosterLevels } = await import("./game-levels-matchmaking");
+    const listings = [
+      { id: "annonce-pro", game: { id: ids.game }, createdBy: { id: ids.pro } },
+      { id: "annonce-good", game: { id: ids.game }, createdBy: { id: ids.good } },
+      { id: "annonce-sans-niveau", game: { id: ids.game }, createdBy: { id: ids.newbie } },
+    ];
+    await db.userGameLevel.createMany({ data: [
+      { userId: ids.pro, gameId: ids.game, level: "COMPETITIF" },
+      { userId: ids.good, gameId: ids.game, level: "INTERMEDIAIRE" },
+    ] });
+
+    const annotated = await withPosterLevels(listings);
+    expect(annotated.map((listing) => [listing.id, listing.posterLevel?.level ?? null])).toEqual([
+      ["annonce-pro", "COMPETITIF"], ["annonce-good", "INTERMEDIAIRE"], ["annonce-sans-niveau", null],
+    ]);
+    // Filtre minimum : un joueur sans niveau déclaré est écarté, jamais supposé compatible.
+    expect((await withPosterLevels(listings, "INTERMEDIAIRE")).map((listing) => listing.id)).toEqual(["annonce-pro", "annonce-good"]);
+    expect((await withPosterLevels(listings, "COMPETITIF")).map((listing) => listing.id)).toEqual(["annonce-pro"]);
+
+    // Profil masqué : son niveau n'est plus exposé aux autres annonces, son annonce reste visible.
+    vi.stubEnv("PROFILE_VISIBILITY_ENABLED", "true");
+    await db.userProfileVisibility.create({ data: { userId: ids.pro, visibility: "HIDDEN" } });
+    const afterHide = await withPosterLevels(listings);
+    expect(afterHide.find((listing) => listing.id === "annonce-pro")?.posterLevel).toBeNull();
+    expect((await withPosterLevels(listings, "INTERMEDIAIRE")).map((listing) => listing.id)).toEqual(["annonce-good"]);
+  });
 });
