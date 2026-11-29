@@ -153,8 +153,26 @@ describe("parcours Discord The Tower signé", () => {
     "https://example.com/preuve",
     `https://discord.com/channels/200000000000000002/${channel}/${message}`,
     `https://discord.com/channels/${guild}/200000000000000003/${message}`,
-  ])("refuse un lien de preuve hors périmètre : %s", async link => {
-    expect((await run(modal(link))).status).toBe(400);
+  ])("refuse un lien de preuve hors périmètre par une réponse éphémère explicite, pas un 400 nu : %s", async link => {
+    const out = await run(modal(link));
+    expect(out.status).toBe(200);
+    expect(out.body).toMatchObject({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] } } });
+    const content = (out.body as { data: { content: string } }).data.content;
+    expect(content).toBe(`Colle le lien d'un message Discord posté dans <#${channel}> (clic droit → Copier le lien du message).`);
+    expect(out.runTower).toBeUndefined();
+    expect(mocks.readProof).not.toHaveBeenCalled();
+    expect(mocks.proof).not.toHaveBeenCalled();
+  });
+  it("le champ du formulaire de preuve s'appelle « Lien du message Discord de ta preuve » (45 caractères au plus pour Discord)", async () => {
+    const out = await run(payload("gn:tower:proof:attempt_1"));
+    const label = (out.body as { data: { components: { components: { custom_id: string; label: string }[] }[] } }).data.components[0].components[0];
+    expect(label).toMatchObject({ custom_id: "proof_link", label: "Lien du message Discord de ta preuve" });
+    expect(label.label.length).toBeLessThanOrEqual(45);
+  });
+  it("un formulaire altéré (champs manquants) reste refusé en 400 : Discord ne produit jamais cette forme", async () => {
+    const body = modal();
+    (body as unknown as { data: { components: unknown[] } }).data.components.pop();
+    expect((await run(body)).status).toBe(400);
     expect(mocks.readProof).not.toHaveBeenCalled();
   });
   it("permet une preuve sans publication publique", async () => {
@@ -164,8 +182,10 @@ describe("parcours Discord The Tower signé", () => {
     expect(mocks.proof).toHaveBeenCalledWith({ ...actor, attemptId: "attempt_1", proofText: "Ma construction",
       proofChannelId: channel, proofMessageId: message, publicationConsent: false });
   });
-  it("refuse une valeur de consentement inconnue sans lire le message", async () => {
-    expect((await run(modal(undefined, "PEUT-ÊTRE"))).status).toBe(400);
+  it("refuse une valeur de consentement inconnue sans lire le message, avec une réponse éphémère explicite", async () => {
+    const out = await run(modal(undefined, "PEUT-ÊTRE"));
+    expect(out.status).toBe(200);
+    expect((out.body as { data: { content: string; flags: number } }).data).toMatchObject({ flags: 64, content: expect.stringContaining("réponds OUI ou NON") });
     expect(mocks.readProof).not.toHaveBeenCalled();
   });
   it("ne valide pas la preuve d'un autre auteur ou un message inaccessible", async () => {
@@ -410,7 +430,11 @@ describe("parcours Discord The Tower signé", () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
       const inCommands = modal(`https://discord.com/channels/${guild}/${commandsChannel}/${message}`);
       inCommands.channel_id = commandsChannel;
-      expect((await run(inCommands)).status).toBe(400);
+      // Un lien vers le salon des commandes n'est pas une preuve valable : réponse explicite qui nomme le salon des épreuves.
+      const refused = await run(inCommands);
+      expect(refused.status).toBe(200);
+      expect((refused.body as { data: { content: string } }).data.content).toContain(`<#${channel}>`);
+      expect(mocks.readProof).not.toHaveBeenCalled();
       const inTrials = modal();
       inTrials.channel_id = commandsChannel;
       expect((await run(inTrials)).status).not.toBe(400);
