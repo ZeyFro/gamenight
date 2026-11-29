@@ -2602,7 +2602,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const single = await makeSession(creator.id, { announceViaBot: false });
         const gameA = await makeJouableGame(creator.id, creator.id);
         await propose(single.id, gameA.id, creator.id);
-        expect(await sessionsLib.closeSession(single.id)).toEqual({ discord: { ok: true } });
+        expect((await sessionsLib.closeSession(single.id))?.pending).toBeUndefined(); // (sans bot : l'annonce webhook publique est désactivée, son résultat n'est pas l'objet du test)
         expect(await db.session.findUniqueOrThrow({ where: { id: single.id } })).toMatchObject({ status: "SCHEDULED", decidedGameId: gameA.id });
 
         const several = await makeSession(creator.id, { announceViaBot: false });
