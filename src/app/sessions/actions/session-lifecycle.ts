@@ -36,6 +36,7 @@ import { XP_AMOUNTS } from "@/lib/xp";
 import {
   cancelSession,
   cancelRecurringSessions,
+  chooseSessionGame,
   closeSession,
   markSessionDone,
   resendSessionAnnouncement,
@@ -366,6 +367,28 @@ export async function closeSessionAction(formData: FormData) {
   if (result?.discord && isRealDiscordFailure(result.discord)) {
     redirect(`/sessions/${sessionId}?discord=echec`);
   }
+}
+
+/**
+ * B03 — l'organisateur retient un jeu proposé quand le vote est clos sans vote et que plusieurs jeux sont en lice.
+ * Autorisation créateur revérifiée côté serveur (`chooseSessionGame` la revérifie aussi).
+ */
+export async function chooseSessionGameAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  if (!checkRateLimit(user.id, "chooseSessionGame")) return;
+
+  const sessionId = String(formData.get("sessionId") ?? "");
+  const gameId = String(formData.get("gameId") ?? "");
+  if (!sessionId || !gameId) return;
+
+  const scopedDb = await getScopedPrisma(user.id);
+  const session = await scopedDb.session.findUnique({ where: { id: sessionId }, select: { createdById: true } });
+  if (!session || session.createdById !== user.id) return;
+
+  await chooseSessionGame(sessionId, user.id, gameId);
+  revalidatePath(`/sessions/${sessionId}`);
+  revalidatePath("/sessions");
 }
 
 /**

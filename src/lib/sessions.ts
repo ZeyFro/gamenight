@@ -236,8 +236,14 @@ export async function updateSessionSchedule(
 }
 
 export interface CloseSessionResult {
-  /** `null` : session clôturée sans tenter d'annonce Discord (0 votant, cf. `closeSession`). */
+  /** `null` : aucune annonce Discord tentée (rien n'a été décidé, cf. `pending`). */
   discord: PostToDiscordResult | null;
+  /**
+   * B03 — vote clos sans aucun vote : la soirée reste `VOTING` (aucune annulation automatique).
+   * `choose_game` : plusieurs jeux jouables à 0 vote, l'organisateur choisit (`chooseSessionGame`).
+   * `confirm_cancel` : aucun jeu proposé, l'organisateur confirme l'annulation (`cancelSession`).
+   */
+  pending?: "choose_game" | "confirm_cancel";
 }
 
 /**
@@ -272,7 +278,8 @@ type ClosingProposal = Prisma.ProposalGetPayload<{ include: { game: true; votes:
 
 async function claimSessionCloseWithAnnounce(
   session: Session,
-  proposals: ClosingProposal[]
+  proposals: ClosingProposal[],
+  totalProposals: number
 ) {
   const sessionId = session.id;
   return prisma.$transaction(async (tx) => {
@@ -280,8 +287,10 @@ async function claimSessionCloseWithAnnounce(
     if (isVoteVetoEnabled()) await tx.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
     const candidates = excludeVetoed(proposals, await loadVetoedProposalIds(sessionId, session.communityId, tx));
     const best = candidates.length ? candidates.reduce((a, b) => b.votes.length > a.votes.length ? b : a) : null;
-    const winner = best && best.votes.length > 0 ? best : null;
-    const silent = best !== null && winner === null;
+    // B03 : 0 vote au total — un seul jeu jouable = retenu ; plusieurs = l'organisateur choisit ; aucun jeu proposé = confirmation.
+    if (best !== null && best.votes.length === 0 && candidates.length > 1) return { kind: "pending" as const, reason: "choose_game" as const };
+    if (candidates.length === 0 && totalProposals === 0) return { kind: "pending" as const, reason: "confirm_cancel" as const };
+    const winner = best && (best.votes.length > 0 || candidates.length === 1) ? best : null;
     const data = winner
       ? { status: "SCHEDULED" as const, decidedGameId: winner.gameId, decidedTime: session.date }
       : { status: "CANCELLED" as const };
@@ -290,7 +299,7 @@ async function claimSessionCloseWithAnnounce(
       data,
     });
     if (result.count !== 1) return null;
-    if (session.announceViaBot && !silent) {
+    if (session.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       if (winner) {
         // B02 : PAS de « résumé » en plus — l'annonce éditée EST l'unique carte « Soirée validée » ; le message de mention (enqueueSessionValidated) n'est pas une seconde carte.
@@ -299,7 +308,7 @@ async function claimSessionCloseWithAnnounce(
         await enqueueSessionGamePing(sessionId, tx, session.communityId);
       }
     }
-    return { winner, silent, tie: winner !== null && candidates.filter((p) => p.votes.length === winner.votes.length).length > 1 };
+    return { kind: "decided" as const, winner, tie: winner !== null && candidates.filter((p) => p.votes.length === winner.votes.length).length > 1 };
   });
 }
 
@@ -326,16 +335,13 @@ async function claimSessionCloseWithAnnounce(
  * pour l'appelant (`closeSessionIfDue`, le nouveau cron, ou la clôture
  * manuelle créateur) dans les deux cas.
  *
- * Cas "0 votant" (bug remonté en prod, cycle de vie des soirées) : si
- * aucune proposition jouable n'a reçu le moindre vote, on annule plutôt
- * que de valider et annoncer une soirée que personne n'a explicitement
- * choisie — même traitement que "aucune proposition jouable", mais SANS
- * annonce Discord (décision produit : pas de bruit dans le salon pour une
- * clôture qui ne reflète l'intérêt de personne). `discord: null` dans le
- * résultat distingue ce cas du "aucune proposition jouable", qui reste
- * annoncé ("❌ Soirée annulée"). Sans annonce, RIEN à enqueue non plus —
- * ce seul cas garde un simple claim atomique, sans transaction couplée à
- * une notification (il n'y en a aucune ici, webhook ou bot).
+ * Cas "0 vote" (B03, recette réelle du 29-30/11 — remplace l'ancienne annulation
+ * silencieuse) : un SEUL jeu jouable proposé est retenu tel quel ; PLUSIEURS
+ * jeux jouables sans aucun vote ne sont jamais départagés au hasard ni
+ * annulés — la soirée reste `VOTING` (`pending: "choose_game"`) et
+ * l'organisateur choisit (`chooseSessionGame`) ; AUCUN jeu proposé : la soirée
+ * reste `VOTING` (`pending: "confirm_cancel"`) jusqu'à la confirmation de
+ * l'annulation par l'organisateur. Aucune écriture ni annonce dans ces deux cas.
  */
 export async function closeSession(
   sessionId: string
@@ -359,13 +365,15 @@ export async function closeSession(
   );
   const decision = await claimSessionCloseWithAnnounce(
     session,
-    session.proposals.filter((p) => availability.get(p.gameId)?.jouable)
+    session.proposals.filter((p) => availability.get(p.gameId)?.jouable),
+    session.proposals.length
   );
   if (!decision) return null;
-  const { winner, tie, silent } = decision;
+  if (decision.kind === "pending") return { discord: null, pending: decision.reason };
+  const { winner, tie } = decision;
   if (!winner) {
     await closeThreadOnEndSafely("session", sessionId);
-    return { discord: silent ? null : announceViaBot ? { ok: true as const } : await announceSessionResult(session, null, false) };
+    return { discord: announceViaBot ? { ok: true as const } : await announceSessionResult(session, null, false) };
   }
 
   // XP participation (Axe 1) — même définition de "présent" que celle
@@ -541,6 +549,70 @@ export async function drawSessionGame(
   }
 
   return { kind: "drawn", winnerGameId: winner.gameId, candidateGameIds };
+}
+
+export type ChooseSessionGameOutcome =
+  | { kind: "not_found" }
+  | { kind: "not_creator" }
+  | { kind: "not_voting"; status: SessionStatus; decidedGameId: string | null }
+  | { kind: "not_proposed" }
+  | { kind: "chosen"; gameId: string };
+
+/**
+ * B03 — l'organisateur retient lui-même un jeu proposé, quand le vote est clos sans aucun vote et que plusieurs
+ * jeux sont en lice (`closeSession` laisse alors la soirée `VOTING`). Même transition atomique que le tirage
+ * (`drawSessionGame`) : un seul claim `VOTING → SCHEDULED`, annonce éditée + message « Soirée validée » + ping du
+ * rôle de jeu enfilés dans la MÊME transaction, aucun appel Discord ici. Réservé au créateur ; le jeu doit être
+ * une proposition existante et non écartée par veto.
+ */
+export async function chooseSessionGame(
+  sessionId: string,
+  actorId: string,
+  gameId: string
+): Promise<ChooseSessionGameOutcome> {
+  const session = await prisma.session.findUnique({
+    where: { id: sessionId },
+    include: { proposals: { include: { votes: true } } },
+  });
+  if (!session) return { kind: "not_found" };
+  if (session.createdById !== actorId) return { kind: "not_creator" };
+  if (session.status !== "VOTING") return { kind: "not_voting", status: session.status, decidedGameId: session.decidedGameId };
+
+  const committed = await prisma.$transaction(async (tx) => {
+    if (isVoteVetoEnabled()) await tx.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
+    const proposal = await tx.proposal.findUnique({
+      where: { sessionId_gameId: { sessionId, gameId } },
+      include: { votes: true },
+    });
+    if (!proposal) return { kind: "not_proposed" as const };
+    if (excludeVetoed([proposal], await loadVetoedProposalIds(sessionId, session.communityId, tx)).length === 0) {
+      return { kind: "not_proposed" as const };
+    }
+    const claim = await tx.session.updateMany({
+      where: { id: sessionId, status: "VOTING" },
+      data: { status: "SCHEDULED", decidedGameId: gameId, decidedTime: session.date },
+    });
+    if (claim.count !== 1) return null;
+    if (session.announceViaBot) {
+      await enqueueSessionAnnounceUpdate(sessionId, tx);
+      await enqueueSessionValidated(sessionId, tx);
+      await enqueueSessionGamePing(sessionId, tx, session.communityId);
+    }
+    return { kind: "committed" as const, voterIds: proposal.votes.map((vote) => vote.userId) };
+  });
+
+  if (!committed) {
+    const fresh = await prisma.session.findUnique({ where: { id: sessionId }, select: { status: true, decidedGameId: true } });
+    if (!fresh) return { kind: "not_found" };
+    return { kind: "not_voting", status: fresh.status, decidedGameId: fresh.decidedGameId };
+  }
+  if (committed.kind === "not_proposed") return committed;
+
+  for (const userId of committed.voterIds) {
+    await awardXp(userId, session.communityId, "PARTICIPATE", sessionId, XP_AMOUNTS.PARTICIPATE);
+    await checkSessionsParticipatedBadges(userId, session.communityId);
+  }
+  return { kind: "chosen", gameId };
 }
 
 /**
