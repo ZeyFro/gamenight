@@ -73,8 +73,8 @@ describe("OnboardingPrompt : bouton flottant au-dessus des éléments fixes", ()
     expect(fab).toContain("lg:max-w-none");
   });
 
-  it("garde sa logique d'affichage (sessionStorage, étapes de configuration)", () => {
-    expect(src).toContain('sessionStorage.getItem(key) === "later"');
+  it("garde sa logique d'affichage (masquage « Plus tard » de 3 jours dans le navigateur, étapes de configuration)", () => {
+    expect(src).toContain("isOnboardingSnoozed(localStorage.getItem(key), Date.now())");
     expect(src).toContain("if (!incomplete || workingOnSetup) return null;");
   });
 });
