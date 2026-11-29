@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { towerTransactionBudget } from "@/lib/tower-deadline";
 import { getGamePlaytimeMinutes, getPlayerAchievements, STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
 import { canReceiveChallengeReward } from "@/lib/tower-challenge-rules";
 import { lockProgress, rewardedTowerCompletions, withTower } from "@/lib/tower-challenges";
@@ -53,8 +54,13 @@ async function readMeasure(row: MeasuredRow): Promise<Reading> {
   return { kind: "VALUE", current: evaluation.state === "NEEDS_BASELINE" ? 0 : evaluation.value, evaluation };
 }
 
+/**
+ * Transaction interactive du cron. Sans options, Prisma applique 5 s de durée et 2 s d'attente : sur Neon (démarrage à froid, latence), une
+ * lecture lente fermait la transaction et la requête suivante échouait en « Transaction not found » (cron du 29/11, 7,6 s). Même budget que
+ * tous les autres chemins Tower (`towerTransactionBudget` : 15 s, attente 10 s), toujours sous le `maxDuration` de 60 s de la route.
+ */
 function inScope<T>(communityId: string, work: (scopedDb: Prisma.TransactionClient) => Promise<T>) {
-  return prisma.$transaction(tx => work(scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false })));
+  return prisma.$transaction(tx => work(scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false })), towerTransactionBudget(undefined));
 }
 
 /**
