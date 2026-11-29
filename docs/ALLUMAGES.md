@@ -116,6 +116,8 @@
 
 **Retour arrière** : supprimer les 10 variables, Redeploy.
 
+**Hors R2 — `PLAYER_CLASSIFIED_FORUM_RELAY_ENABLED` (relais forum des annonces de joueurs, D3, PR #639)** : NE PAS l'ajouter aux 10 variables ci-dessus ; un allumage à part, après la fusion de #639 et le « Migrations Production » vert (`20261126220000_player_classified_forum_relay`, `20261126221000_player_classified_forum_marks`). Prérequis : `NOTIFICATION_EXECUTOR_ENABLED` et `DISCORD_BOT_TOKEN` posés, le forum « 🔎・recherche-de-joueurs » existe sur le serveur lié, le bot a la permission « Gérer les fils » ([PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md)). Vérifier avec deux comptes de test : une annonce crée UN post ; un profil masqué n'en crée aucun ; retirer l'annonce supprime le post ; « 🟢 Dispo ce soir » n'en crée aucun ; 3 pings par jour au plus. Retour arrière : supprimer la variable, Redeploy (les posts déjà créés restent ; à retirer à la main).
+
 ---
 
 ## Lot D — Soirées
