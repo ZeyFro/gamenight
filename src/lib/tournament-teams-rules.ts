@@ -89,17 +89,20 @@ export function registrationDeadlinePassed(closesAt: Date | null, now: Date): bo
 }
 
 /** Déclaration d'un capitaine : seul un des deux capitaines du match, tant qu'il n'a pas déjà déclaré (verrou). */
-export type ReportBlock = "forbidden" | "closed" | "already_reported" | "already_decided" | "invalid_winner" | "not_ready";
+export type ReportBlock = "forbidden" | "closed" | "already_reported" | "already_decided" | "invalid_winner" | "not_ready" | "not_open";
 
 export function reportBlock(input: {
   tournamentInProgress: boolean; matchDecided: boolean; bothTeamsKnown: boolean; actorTeamSlot: 1 | 2 | null;
   alreadyReported: boolean; winnerInMatch: boolean;
+  /** Journée de poule ouverte (défaut : oui). Faux = la journée de ce match ne s'ouvre que plus tard. */
+  dayOpen?: boolean;
 }): ReportBlock | null {
   if (input.matchDecided) return "already_decided";
   if (!input.tournamentInProgress) return "closed";
   if (!input.bothTeamsKnown) return "not_ready";
   if (input.actorTeamSlot === null) return "forbidden";
   if (input.alreadyReported) return "already_reported";
+  if (input.dayOpen === false) return "not_open";
   if (!input.winnerInMatch) return "invalid_winner";
   return null;
 }

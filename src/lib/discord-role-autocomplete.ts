@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { listGuildRoles } from "@/lib/discord-rest";
+import { findCatalogGameName } from "@/lib/discord-role-catalog";
 import {
   MAX_ROLE_QUERY_LENGTH,
   canonicalRoleName,
@@ -75,9 +76,14 @@ export function filterRoleChoices(roles: GuildRoleSummary[], query: string): Rol
   return choices.sort((a, b) => Number(startsWith(b)) - Number(startsWith(a)) || a.name.localeCompare(b.name, "fr")).slice(0, MAX_CHOICES);
 }
 
-/** Pour `creer` : propose le nom normalisé de la saisie, s'il est acceptable. */
-export function creationChoice(query: string): RoleChoice | null {
-  const name = canonicalRoleName(query);
+/**
+ * Pour `creer` : propose le jeu du catalogue GameNight correspondant à la
+ * saisie (décision du 28/11 : un rôle par jeu, aucun nom libre).
+ */
+export async function creationChoice(query: string): Promise<RoleChoice | null> {
+  const catalogName = await findCatalogGameName(query);
+  if (!catalogName) return null;
+  const name = canonicalRoleName(catalogName);
   if (!name || !queryKey(name) || isSensitiveRoleName(name)) return null;
   return { name, value: name.slice(0, MAX_ROLE_QUERY_LENGTH) };
 }
@@ -107,7 +113,9 @@ export async function buildRoleAutocompleteResponse(body: unknown, timestamp: st
 
   const choices = filterRoleChoices(listed.data.roles, query);
   if (sub.name === "creer") {
-    const proposed = creationChoice(query);
+    // Un catalogue momentanément illisible ne casse pas l'autocomplétion :
+    // seule la proposition de création disparaît.
+    const proposed = await creationChoice(query).catch(() => null);
     if (proposed && !choices.some((choice) => normalizeRoleKey(choice.name) === normalizeRoleKey(proposed.name))) {
       choices.unshift(proposed);
     }

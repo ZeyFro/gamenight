@@ -65,4 +65,18 @@ describe.skipIf(!url)("partenaires compatibles (§12.3) : jeux en commun et rép
     expect((await matching.loadCompatiblePartners(id("viewer"), [id("hidden"), id("twin")])).map(row => row.userId)).toEqual([id("twin"), id("hidden")]);
     expect(await matching.loadCompatiblePartners(id("viewer"), [id("twin")])).toHaveLength(1);
   });
+
+  it("C038 — deux membres compatibles se proposent mutuellement, un troisième sans point commun n'apparaît jamais", async () => {
+    const fromViewer = await matching.loadCompatiblePartners(id("viewer"), [id("twin"), id("gamer"), id("stranger")]);
+    const fromTwin = await matching.loadCompatiblePartners(id("twin"), [id("viewer"), id("gamer"), id("stranger")]);
+    expect(fromViewer.map((row) => row.userId)).toEqual([id("twin")]);
+    expect(fromTwin.map((row) => row.userId)).toEqual([id("viewer")]);
+    // Proposition réciproque : mêmes jeux en commun, mêmes raisons des deux côtés.
+    expect(fromTwin[0].reasons).toEqual(fromViewer[0].reasons);
+    // Aucun candidat ne se propose lui-même, même s'il est transmis par l'appelant.
+    const includesSelf = await matching.loadCompatiblePartners(id("viewer"), [id("viewer"), id("twin")]);
+    expect(includesSelf.map((row) => row.userId)).toEqual([id("twin")]);
+    // Un membre d'une autre communauté reste hors proposition.
+    expect((await matching.loadCompatiblePartners(id("viewer"), [id("stranger")]))).toEqual([]);
+  });
 });

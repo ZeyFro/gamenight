@@ -31,6 +31,7 @@ describe("attribution quotidienne des défis équipe", () => {
     vi.useFakeTimers();
     vi.setSystemTime(DUE_INSTANT);
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "true");
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", "true");
     vi.stubEnv("TOWER_DISCORD_GUILD_ID", "553922938101825536");
     mocks.community.mockReset().mockResolvedValue({ id: "tower-community" });
     mocks.teams.mockReset().mockResolvedValue([
@@ -50,6 +51,27 @@ describe("attribution quotidienne des défis équipe", () => {
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "false");
     expect(await assignDailyTowerTeamChallenges(new Date(Date.now() + 5_000))).toEqual({ checked: 0, failed: 0, complete: false });
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each(["false", "", "TRUE", "1"])("interrupteur TOWER_TEAM_DAILY_ENABLED = %j : aucune attribution d'équipe, aucune lecture, à 18:30 Paris et quel que soit l'appelant", async (value) => {
+    vi.stubEnv("TOWER_TEAM_DAILY_ENABLED", value);
+    expect(await assignDailyTowerTeamChallenges(new Date(Date.now() + 5_000))).toEqual({ checked: 0, failed: 0, complete: true });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.daily).not.toHaveBeenCalled();
+  });
+
+  it("interrupteur absent : aucune attribution (éteint par défaut)", async () => {
+    vi.unstubAllEnvs();
+    vi.stubEnv("TOWER_CHALLENGES_ENABLED", "true");
+    vi.stubEnv("TOWER_DISCORD_GUILD_ID", "553922938101825536");
+    delete process.env.TOWER_TEAM_DAILY_ENABLED;
+    expect(await assignDailyTowerTeamChallenges(new Date(Date.now() + 5_000))).toEqual({ checked: 0, failed: 0, complete: true });
+    expect(mocks.daily).not.toHaveBeenCalled();
+  });
+
+  it("interrupteur allumé : comportement actuel (une attribution par équipe active à 18:30 Paris)", async () => {
+    expect(await assignDailyTowerTeamChallenges(new Date(Date.now() + 5_000))).toMatchObject({ checked: 2, failed: 0, complete: true });
+    expect(mocks.daily).toHaveBeenCalledTimes(2);
   });
 
   it("ne contacte pas la base si le serveur Discord est invalide", async () => {

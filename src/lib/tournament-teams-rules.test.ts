@@ -87,7 +87,15 @@ describe("déclaration d'un capitaine", () => {
   it.each([
     [{ tournamentInProgress: false }, "closed"], [{ matchDecided: true }, "already_decided"], [{ bothTeamsKnown: false }, "not_ready"],
     [{ actorTeamSlot: null }, "forbidden"], [{ alreadyReported: true }, "already_reported"], [{ winnerInMatch: false }, "invalid_winner"],
+    [{ dayOpen: false }, "not_open"],
   ] as const)("refuse %j : %s", (patch, expected) => {
     expect(reportBlock({ ...ok, ...patch })).toBe(expected);
+  });
+  it("journée pas encore ouverte : un non-capitaine reçoit « forbidden » (jamais « not_open ») et un match tranché « already_decided » ; journée ouverte ou date inconnue : aucune restriction", () => {
+    expect(reportBlock({ ...ok, dayOpen: false, actorTeamSlot: null })).toBe("forbidden");
+    expect(reportBlock({ ...ok, dayOpen: false, alreadyReported: true })).toBe("already_reported");
+    expect(reportBlock({ ...ok, dayOpen: false, matchDecided: true })).toBe("already_decided");
+    expect(reportBlock({ ...ok, dayOpen: true })).toBeNull();
+    expect(reportBlock(ok)).toBeNull();
   });
 });
