@@ -34,7 +34,8 @@ describe("D16 — la V2 reste une documentation, sans activation possible", () =
   it("les documents situent la V2 après le lancement et ne la livrent pas", () => {
     expect(charges).toContain("### 27.3. V2 — documenter seulement");
     expect(charges).toMatch(/bot gateway permanent.*rangs importés/);
-    expect(final).toMatch(/\| C101 \|.*Feuille de route, après le lancement/);
+    // Décision du 29/11 : le bot permanent (C101) est retiré du cahier, repris après le serveur maison.
+    expect(final).toMatch(/\| C101 \|.*Hors cahier : après le serveur maison/);
     expect(final).toMatch(/\| D16 \|.*documentation seulement/);
     expect(plan).toMatch(/V2 \(bot gateway, rangs importés\).*documentation seulement/);
   });

@@ -1,8 +1,8 @@
 # Cahier des charges — la ligne d'arrivée
 
-> Relevé éditorial mis à jour le 29 novembre 2026. **Aucune date de lancement fixe** : l’ouverture intervient lorsque les **61 lignes actives** sont toutes vertes. Les lignes C095 à C103 (9 exigences reportées) restent hors lancement ; **C098 ne sera jamais activée en v1**. Le présent tableau et [LANCEMENT_GO.md](LANCEMENT_GO.md) forment la ligne d’arrivée.
+> Relevé éditorial mis à jour le 29 novembre 2026. **Aucune date de lancement fixe** : l’ouverture intervient lorsque les **61 lignes actives** sont toutes vertes. Cinq lignes (C096, C097, C098, C101, C103) sont retirées du cahier (🚫, après le serveur maison) ; C099 et C100 restent reportées après le lancement ; C095 (traduction) et C102 (import des rangs) restent à coder. **L'état courant de chaque ligne est dans [ETAT.md](ETAT.md)**, seule source de vérité. Le présent tableau et [LANCEMENT_GO.md](LANCEMENT_GO.md) forment la ligne d’arrivée.
 >
-> **Périmètre** : 148 lignes au total. Le jalon d’ouverture couvre 61 lignes actives ; C095–C103 (9 lignes reportées) sont hors lancement. C098 reste désactivée en v1. Les états plus anciens ci-dessous ne valent pas validation actuelle : une ligne ne passe au vert que selon la règle de preuve amendée ci-dessous.
+> **Périmètre** : 148 lignes au total. Le jalon d’ouverture couvre 61 lignes actives ; cinq lignes sont retirées (🚫) et C099, C100 sont reportées après le lancement (décisions du 29/11). Les états plus anciens ci-dessous ne valent pas validation actuelle : une ligne ne passe au vert que selon la règle de preuve amendée ci-dessous.
 >
 > **Plan d'allumage** : [ALLUMAGES.md](ALLUMAGES.md), lots A à H, faits par ChatGPT dans Vercel, un lot à la fois. **Questions** : [QUESTIONS_MAXIME.md](QUESTIONS_MAXIME.md). **Lots de code** : section « Lots de code » en fin de page.
 > **Règle de preuve (amendée le 27/11/2026)** : les comptes **ZeyFro ou Melah** sont acceptés. L’**accès, la visibilité, la confidentialité et l’arrivée** se vérifient avec **Melah**. Pour les lignes qui demandent **3 comptes ou plus**, un **scénario automatisé multi-utilisateurs**, daté et consigné, est accepté ; les **éléments Discord** sont vérifiés en réel. Un flag activé, une page affichée ou un test automatisé seul ne valide pas une exigence fonctionnelle. Aucun flag ne sera allumé sans accord explicite de Maxime.
@@ -11,7 +11,7 @@
 
 - Total du cahier : **148 lignes**.
 - Seuil d’ouverture : **61 lignes actives vertes sur 61**.
-- Hors lancement : **9 lignes reportées, C095–C103** ; **C098 ne s’allume jamais en v1**.
+- Hors lancement : **5 lignes retirées (🚫 : C096, C097, C098, C101, C103)** et **2 lignes reportées (C099, C100)**.
 - Pour chaque relevé hebdomadaire, indiquer la date, le nombre de lignes vertes sur 148, le nombre de lignes bloquées et leurs identifiants. Une ligne compte verte avec une preuve datée et consignée, selon la règle amendée du 27/11 (ZeyFro ou Melah ; scénario automatisé accepté à partir de 3 comptes ; Discord vérifié en réel).
 - **Relevé du 27/11/2026 : recalculé** selon cette règle de preuve (voir le résumé ci-dessous).
 
@@ -29,7 +29,9 @@ Les nombres ci-dessous sont **recomptés ligne par ligne** depuis le tableau « 
 | Partiel | 2 |
 | Partiel (côté Discord) | 7 |
 | Sans code (action humaine ou Discord) | 12 |
-| Reporté (C095–C103) | 9 |
+| Non fait (C095 traduction, C102 rangs) | 2 |
+| Reporté après le lancement (C099, C100) | 2 |
+| 🚫 Hors cahier : après le serveur maison (C096, C097, C098, C101, C103) | 5 |
 | **Total** | **148** |
 
 > **C050** : statut « Codé, éteint » maintenu, ligne non verte ; la fusion de [#658](https://github.com/ZeyFro/gamenight/pull/658), [#660](https://github.com/ZeyFro/gamenight/pull/660) et [#661](https://github.com/ZeyFro/gamenight/pull/661) est prise en compte. Preuve acceptée (décision de Maxime du 29/11) : test automatisé `tower-season-hall-of-fame.integration.test.ts` (6 comptes, fin de S1 simulée) + vérification Discord réelle de l'annonce du podium et du rôle Champion ; premier palmarès réel : S1 2026-2027, clôture le 31 mars 2027. Le compte des lignes vertes ne change pas.
@@ -59,6 +61,12 @@ Fiches détaillées recopiées dans RECETTE_61_LIGNES.md ; source : PREUVES_REEL
 - **C090 — partiel (propriétaire validé) :** pas de bug de code. Le catalogue est en code (`src/lib/profile-cosmetics.ts`), sans aucun article à seeder ; la page rend les 7 catégories même sans élément possédé et la Boutique XP rend toujours ses 7 éléments historiques. Le parcours d'achat et l'affichage sont validés pour le propriétaire le 27/11 ; reste à faire constater la vitrine et les effets par un autre membre (Melah), y compris leur désactivation côté spectateur. Pages vides ou en 404 : vérifier le flag au runtime, la migration et la communauté active, puis revérifier visuellement.
 - **C076 — ✅ Fait (propriétaire, 27/11) :** l'abonnement est sur `/notifications`, section « Jeux que je veux suivre », et non sur la fiche du jeu ; flag `NOTIFICATION_CENTER_ENABLED`, jeux possédés uniquement.
 - **Périmètre :** aucune autre ligne n'a changé de statut dans cette mise à jour ; le tableau conserve 148 lignes.
+
+## Hors cahier : après le serveur maison (🚫)
+
+Décisions de Maxime du 29/11/2026 : sont retirés du cahier (statut 🚫, repris après le serveur maison) le **VIP payant** (C103), l'**IA du bot** (C096 concierge, C097 contenus, C098 validation des preuves) et le **bot permanent** : détection d'activité Discord et du vocal (C101).
+
+Restent **DANS le cahier** : la **traduction** (C095) et l'**import automatique des rangs** par API officielles gratuites (C102), tous deux « Non fait ». **Boosters Nitro** (C089) : désormais **+10 % d'XP** en plus du cosmétique (à coder) ; le futur VIP devra rester au-dessus. **« 100 % »** = tous les éléments restants du cahier en ✅ ; l'état courant est dans [ETAT.md](ETAT.md).
 
 ## Les éléments, un par ligne
 
@@ -158,15 +166,15 @@ Fiches détaillées recopiées dans RECETTE_61_LIGNES.md ; source : PREUVES_REEL
 | C092 | 27.6 | Tous les interrupteurs sont OFF par défaut | `DISCORD_ROLE_SELF_CREATION_ENABLED` (éteint) | ✅ Fait | — | — | Contrôle statique du 25/11 : `.env.example` n'allume aucun `*_ENABLED` et `flags-default-off.test.ts` couvre les interrupteurs documentés en refusant toute lecture par truthiness (chaîne exacte `true` uniquement). |
 | C093 | 27.6 | Les écritures Discord passent par la file et l'executor, jamais en direct | `DISCORD_ROLE_COMMAND_ENABLED` (allumé, Vercel 27/11) | Partiel (côté Discord) | Procédure prête (PROCEDURES_PREUVES.md § C093), preuve à capturer par ChatGPT + Maxime | ChatGPT + Maxime | PR #613 : garde de non-contournement des imports Discord ; livraisons SENT dans Neon ; journal Vercel d'une nouvelle écriture encore nécessaire ; procédure : PROCEDURES_PREUVES.md § C093 |
 | C094 | 27.6 | Aucune IA ne valide une preuve ; récompenses cosmétiques | aucun | ✅ Fait | — | Maxime | Tests verts : `lib/no-ai-validation.test.ts` (aucune IA générative dans le code), `lib/tower-challenge-voting.test.ts` ; procédure : PROCEDURES_PREUVES.md § C094 |
-| C095 | 1.3 | Internationalisation (étapes à 10 000 puis 50 000 membres actifs) | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
-| C096 | 20.1 | Concierge IA | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
-| C097 | 20.2 | IA pour les contenus | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
-| C098 | 20.3 | Validation IA des preuves | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement ; contradiction avec « aucune IA pour les preuves » à trancher (QUESTIONS_MAXIME.md) | Maxime | — |
+| C095 | 1.3 | Internationalisation (étapes à 10 000 puis 50 000 membres actifs) | aucun | Non fait | À coder : i18n complète du site et des réponses du bot, français + anglais (langue du navigateur / de Discord, choix dans le profil) | Maxime | — |
+| C096 | 20.1 | Concierge IA | aucun | 🚫 Hors cahier : après le serveur maison (décision du 29/11) | Rien : retiré du cahier par décision de Maxime (29/11), repris après le serveur maison | Maxime | — |
+| C097 | 20.2 | IA pour les contenus | aucun | 🚫 Hors cahier : après le serveur maison (décision du 29/11) | Rien : retiré du cahier par décision de Maxime (29/11), repris après le serveur maison | Maxime | — |
+| C098 | 20.3 | Validation IA des preuves | aucun | 🚫 Hors cahier : après le serveur maison (décision du 29/11) | Rien : retiré du cahier par décision de Maxime (29/11), repris après le serveur maison | Maxime | — |
 | C099 | 20.4 | Discord Activities | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
 | C100 | 20.5 | Améliorations visuelles Discord (tags, bannières, styles avancés) | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
-| C101 | 27.3 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
-| C102 | 27.3 | Rangs importés via API officielles (Riot, Hypixel) | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
-| C103 | 27.4 | VIP payant cosmétique et confort | aucun | Feuille de route, après le lancement (décision du 23/11) | Rien avant le lancement | Maxime | — |
+| C101 | 27.3 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | aucun | 🚫 Hors cahier : après le serveur maison (décision du 29/11) | Rien : retiré du cahier par décision de Maxime (29/11), repris après le serveur maison | Maxime | — |
+| C102 | 27.3 | Rangs importés via API officielles (Riot, Hypixel) | aucun | Non fait | À coder : import automatique des rangs par API officielles gratuites (Riot : LoL, TFT, Valorant ; Faceit : CS2 ; Steam) ; PlayStation et Xbox restent déclaratifs | Maxime | — |
+| C103 | 27.4 | VIP payant cosmétique et confort | aucun | 🚫 Hors cahier : après le serveur maison (décision du 29/11) | Rien : retiré du cahier par décision de Maxime (29/11), repris après le serveur maison | Maxime | — |
 | C128 | 12.3 | Potes = amis GameNight : demande d’ami à accepter, recherche par pseudo, non-ami : voit si une soirée est publique (rejoindre) ou privée (sur invitation) | `POTES_FRIENDS_ENABLED` (allumé, Vercel 27/11) | ✅ Fait | — | — | Essai réel du 29/11/2026 en Production (Melah non-admin + ZeyFro), passage au vert décidé par Maxime ; fiches : [PREUVES_REELLES_20261129.md](PREUVES_REELLES_20261129.md), [RECETTE_61_LIGNES.md](RECETTE_61_LIGNES.md). Preuves antérieures : Scénario PostgreSQL multi-utilisateurs #654 : `friends.integration.test.ts` (4 utilisateurs) et `friends-actions.limits.integration.test.ts`; voir `PREUVES_AUTOMATISEES.md` § C128. D1 : contrôle réel non-admin restant. |
 | C104 | 1.1 | Vision : parcours complet du joueur (découvrir, partenaires, soirées, équipes, Tour, défis, grades, compétitio | aucun | Sans code (action humaine ou Discord) | Rendre vérifiable (procédure de capture) | Maxime + ChatGPT | Capture datée (procédure : PLAN_TESTS.md) |
 | C105 | 1.2 | Multigaming : aucun jeu imposé | aucun | ✅ Fait | — | — | Production le 25/11 : `/ce-soir` propose une liste de jeux sans choix prérempli (919 options observées) et laisse les jeux supplémentaires facultatifs ; aucune plateforme ni licence payante n’est imposée. |
