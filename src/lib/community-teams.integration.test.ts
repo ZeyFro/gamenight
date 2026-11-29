@@ -45,7 +45,9 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
     row = await db.communityTeam.findFirstOrThrow({ where: { id: row.id }, include: { members: true } });
     const joined = row.members.find((m) => m.userId !== ids.leader)!;
     expect(await teams.leaveCommunityTeam(joined.userId, ids.community, row.id)).toBe("left");
-    expect(await teams.leaveCommunityTeam(ids.leader, ids.community, row.id)).toBe("leader");
+    expect(await teams.leaveCommunityTeam(ids.leader, ids.community, row.id)).toBe("confirm_dissolution");
+    expect(await teams.leaveCommunityTeam(ids.leader, ids.community, row.id, { confirmDissolution: true })).toBe("dissolved_last_member");
+    expect(await db.communityTeamMember.count({ where: { teamId: row.id } })).toBe(0);
   });
 
   it("limits teams to 8 and blocks joining or creating a second team", async () => {
@@ -93,7 +95,7 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
     expect(await db.communityTeamMember.count({ where: { communityId: ids.community, userId: ids.racer } })).toBe(1);
   });
 
-  it("transfers leadership after thirty days only to the oldest active teammate", async () => {
+  it("transfers leadership after fourteen days only to an active teammate", async () => {
     const input = { communityId: ids.community, gameId: ids.game, description: "Exploration longue et coopérative.", platform: "PC", maxMembers: 8 };
     expect(await teams.createCommunityTeam({ ...input, userId: ids.leader, name: "Vieille équipe" })).toBe("created");
     const [team] = await db.communityTeam.findMany({ where: { communityId: ids.community } });
@@ -101,7 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
     expect(await teams.joinCommunityTeam(ids.racer, ids.community, team.id)).toBe("joined");
     await db.communityTeam.update({
       where: { id: team.id },
-      data: { captainLastActivityAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) },
+      data: { captainLastActivityAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000) },
     });
 
     const { transferInactiveCommunityTeamCaptains } = await import("./community-team-handover");
@@ -110,7 +112,65 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
     expect(await transferInactiveCommunityTeamCaptains(new Date(), false)).toMatchObject({ eligible: 1, transferred: 1 });
     expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.member);
     expect(await transferInactiveCommunityTeamCaptains(new Date(), false)).toMatchObject({ transferred: 0 });
+    // Sans recruteur : le membre actif le plus ancien, journalisé une seule fois (la simulation n'écrit rien).
+    expect((await db.sensitiveOperationLog.findMany({ where: { action: "team.captain_handover", target: team.id }, select: { outcome: true } })).map((row) => row.outcome))
+      .toEqual([`oldest_member:${ids.member}`]);
     expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).createdById).toBe(ids.leader);
+  });
+
+  it("ne montre pas comme passée une soirée encore à venir en heure murale (jamais `new Date()` réel)", async () => {
+    await teams.createCommunityTeam({ userId: ids.leader, communityId: ids.community, gameId: ids.game, name: "Horloge", description: "Vérifie la frontière horaire.", platform: "PC", maxMembers: 4 });
+    const team = await db.communityTeam.findFirstOrThrow({ where: { communityId: ids.community, name: "Horloge" } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // 22:30 UTC = 23:30 à Paris (hiver). La soirée est à 23:00 heure murale : encore à venir.
+      vi.setSystemTime(new Date("2026-01-15T22:30:00.000Z"));
+      await db.session.create({
+        data: {
+          createdById: ids.leader, communityId: ids.community, communityTeamId: team.id,
+          status: "SCHEDULED", visibility: "PUBLIC", date: new Date("2026-01-15T23:00:00.000Z"),
+        },
+      });
+      const [listed] = await teams.listCommunityTeams(ids.leader, ids.community);
+      expect(listed.sessions).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("après quatorze jours, le recruteur actif passe avant le membre le plus ancien", async () => {
+    const input = { communityId: ids.community, gameId: ids.game, description: "Exploration longue et coopérative.", platform: "PC", maxMembers: 8 };
+    expect(await teams.createCommunityTeam({ ...input, userId: ids.leader, name: "Équipe recruteur" })).toBe("created");
+    const [team] = await db.communityTeam.findMany({ where: { communityId: ids.community } });
+    expect(await teams.joinCommunityTeam(ids.member, ids.community, team.id)).toBe("joined");
+    expect(await teams.joinCommunityTeam(ids.racer, ids.community, team.id)).toBe("joined");
+    await db.communityTeamRecruiter.create({ data: { communityId: ids.community, teamId: team.id, userId: ids.racer } });
+    await db.communityTeam.update({
+      where: { id: team.id },
+      data: { captainLastActivityAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000) },
+    });
+
+    const { transferInactiveCommunityTeamCaptains } = await import("./community-team-handover");
+    expect(await transferInactiveCommunityTeamCaptains(new Date(), false)).toMatchObject({ transferred: 1 });
+    expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.racer);
+    // Journal des décisions : une ligne système, dans la même transaction que la passation.
+    expect(await db.sensitiveOperationLog.findMany({ where: { action: "team.captain_handover", target: team.id }, select: { actorId: true, communityRef: true, outcome: true } }))
+      .toEqual([{ actorId: null, communityRef: ids.community, outcome: `recruiter:${ids.racer}` }]);
+  });
+
+  it("ne transfère pas avant quatorze jours", async () => {
+    const input = { communityId: ids.community, gameId: ids.game, description: "Exploration longue et coopérative.", platform: "PC", maxMembers: 8 };
+    expect(await teams.createCommunityTeam({ ...input, userId: ids.leader, name: "Équipe récente" })).toBe("created");
+    const [team] = await db.communityTeam.findMany({ where: { communityId: ids.community } });
+    expect(await teams.joinCommunityTeam(ids.member, ids.community, team.id)).toBe("joined");
+    await db.communityTeam.update({
+      where: { id: team.id },
+      data: { captainLastActivityAt: new Date(Date.now() - 13 * 24 * 60 * 60 * 1000) },
+    });
+
+    const { transferInactiveCommunityTeamCaptains } = await import("./community-team-handover");
+    expect(await transferInactiveCommunityTeamCaptains(new Date(), false)).toMatchObject({ transferred: 0 });
+    expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.leader);
   });
 
   it("identité visuelle (§11.2) : le capitaine choisit couleur et emblème, un autre membre est refusé", async () => {
@@ -222,14 +282,90 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
       expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.member);
     });
 
-    it("renvoie « leader » si le capitaine est seul (ou si les autres ne sont pas actifs)", async () => {
+    it("demande confirmation puis dissout l'équipe quand le dernier membre actif la quitte", async () => {
       const team = await setup();
-      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id)).toBe("leader");
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id)).toBe("confirm_dissolution");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(1);
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id, { confirmDissolution: true })).toBe("dissolved_last_member");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(0);
+      expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).isRecruiting).toBe(false);
+      const membership = await db.membership.findUniqueOrThrow({ where: { communityId_userId: { communityId: ids.community, userId: ids.leader } }, select: { lastTeamLeftAt: true } });
+      expect(membership.lastTeamLeftAt).toBeInstanceOf(Date);
+
       await join(ids.racer, team.id, new Date("2030-01-02"));
       await db.membership.update({ where: { communityId_userId: { communityId: ids.community, userId: ids.racer } }, data: { status: "LEFT" } });
-      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id)).toBe("leader");
-      expect(await db.communityTeamMember.count({ where: { teamId: team.id, userId: ids.leader } })).toBe(1);
-      expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.leader);
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id)).toBe("missing");
+    });
+
+    it("applique les blocages de dissolution au dernier membre", async () => {
+      const team = await setup();
+      await db.discordTeamSpace.create({ data: { teamId: team.id, communityId: ids.community,
+        guildId: "guild-last", channelId: "chan-last", voiceChannelId: "voice-last" } });
+      const report = await db.moderationReport.create({ data: { communityId: ids.community, guildId: "guild-last",
+        channelId: "chan-last", messageId: "msg-last", authorDiscordId: "author", reporterDiscordId: "reporter",
+        messageUrl: "https://discord.com/channels/guild-last/chan-last/msg-last", excerpt: "message signalé" } });
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id, { confirmDissolution: true })).toBe("open_report_or_appeal");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(1);
+      await db.moderationReport.update({ where: { id: report.id }, data: { closedAt: new Date() } });
+
+      const definition = await db.towerChallengeDefinition.create({ data: { communityId: ids.community,
+        title: "Défi", instructions: "Réaliser le défi.", rewardFloors: 1 } });
+      await db.towerChallengeAttempt.create({ data: { communityId: ids.community, userId: ids.leader,
+        teamId: team.id, definitionId: definition.id, requestKey: "req-last", title: "Défi",
+        instructions: "Réaliser le défi.", rewardFloors: 1, assignedAt: new Date("2030-01-01T00:00:00Z"),
+        expiresAt: new Date("2030-01-03T00:00:00Z") } });
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id, { confirmDissolution: true })).toBe("active_challenges");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(1);
+    });
+
+    it("D5 : une contestation Tower ouverte bloque aussi le départ du dernier membre (mêmes blocages que la dissolution)", async () => {
+      const team = await setup();
+      const definition = await db.towerChallengeDefinition.create({ data: { communityId: ids.community, title: "Défi", instructions: "Réaliser le défi.", rewardFloors: 1 } });
+      const attempt = await db.towerChallengeAttempt.create({ data: { communityId: ids.community, userId: ids.leader, teamId: team.id,
+        definitionId: definition.id, requestKey: "req-last-appeal", title: "Défi", instructions: "Réaliser le défi.", rewardFloors: 1,
+        assignedAt: new Date("2030-01-01T00:00:00Z"), expiresAt: new Date("2030-01-03T00:00:00Z"), status: "REJECTED", rejectedAt: new Date("2030-01-03T01:00:00Z") } });
+      const appeal = await db.towerChallengeAppeal.create({ data: { communityId: ids.community, attemptId: attempt.id, authorUserId: ids.leader, reason: "Contestation du verdict.", dueAt: new Date("2030-01-08") } });
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id, { confirmDissolution: true })).toBe("open_report_or_appeal");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(1);
+      await db.towerChallengeAppeal.update({ where: { id: appeal.id }, data: { status: "UPHELD", decidedAt: new Date() } });
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id, { confirmDissolution: true })).toBe("dissolved_last_member");
+    });
+
+    it("D5 : le dernier membre ACTIF qui n'est PAS capitaine (capitaine parti) applique les mêmes blocages et la même confirmation, puis vide toute l'équipe", async () => {
+      const team = await setup();
+      await join(ids.racer, team.id, new Date("2030-01-02"));
+      // Le capitaine n'est plus membre actif du serveur : sa ligne d'équipe reste, mais il ne compte plus.
+      await db.membership.update({ where: { communityId_userId: { communityId: ids.community, userId: ids.leader } }, data: { status: "LEFT" } });
+      await db.discordTeamSpace.create({ data: { teamId: team.id, communityId: ids.community, guildId: "guild-nc", channelId: "chan-nc", voiceChannelId: "voice-nc" } });
+      const report = await db.moderationReport.create({ data: { communityId: ids.community, guildId: "guild-nc", channelId: "chan-nc", messageId: "msg-nc",
+        authorDiscordId: "author", reporterDiscordId: "reporter", messageUrl: "https://discord.com/channels/guild-nc/chan-nc/msg-nc", excerpt: "message signalé" } });
+      // Même blocage qu'à la dissolution manuelle, même quand la personne n'est pas capitaine.
+      expect(await teams.leaveCommunityTeam(ids.racer, ids.community, team.id, { confirmDissolution: true })).toBe("open_report_or_appeal");
+      await db.moderationReport.update({ where: { id: report.id }, data: { closedAt: new Date() } });
+      // Même confirmation : sans elle, rien ne bouge (avant D5 le départ passait en silence et laissait une équipe vide avec ses salons).
+      expect(await teams.leaveCommunityTeam(ids.racer, ids.community, team.id)).toBe("confirm_dissolution");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(2);
+      expect(await teams.leaveCommunityTeam(ids.racer, ids.community, team.id, { confirmDissolution: true })).toBe("dissolved_last_member");
+      // Toutes les lignes disparaissent (y compris celle du capitaine parti) : l'équipe est réellement vide pour l'exécution de la suppression.
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(0);
+      expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).isRecruiting).toBe(false);
+    });
+
+    it("D5 « inscrite au journal » : la DISSOLUTION elle-même est journalisée au moment où elle est décidée (manuelle, dernier départ), file des espaces éteinte", async () => {
+      await db.sensitiveOperationLog.deleteMany({ where: { action: "team.dissolve" } });
+      const team = await setup();
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id)).toBe("confirm_dissolution");
+      expect(await db.sensitiveOperationLog.count({ where: { action: "team.dissolve" } })).toBe(0);
+      expect(await teams.leaveCommunityTeam(ids.leader, ids.community, team.id, { confirmDissolution: true })).toBe("dissolved_last_member");
+      expect(await db.sensitiveOperationLog.findMany({ where: { action: "team.dissolve" }, select: { actorId: true, outcome: true, target: true } }))
+        .toEqual([{ actorId: ids.leader, outcome: "last_leave", target: team.id }]);
+
+      await db.sensitiveOperationLog.deleteMany({ where: { action: "team.dissolve" } });
+      expect(await teams.createCommunityTeam({ ...input(), userId: ids.member, name: "Manuelle" })).toBe("created");
+      const manual = await db.communityTeam.findFirstOrThrow({ where: { communityId: ids.community, createdById: ids.member } });
+      expect(await teams.dissolveCommunityTeam(ids.member, ids.community, manual.id)).toBe("dissolved");
+      expect(await db.sensitiveOperationLog.findMany({ where: { action: "team.dissolve" }, select: { actorId: true, outcome: true, target: true } }))
+        .toEqual([{ actorId: ids.member, outcome: "manual", target: manual.id }]);
     });
 
     it("est atomique : un échec en fin de transaction annule la passation", async () => {
@@ -245,6 +381,51 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
       }
       expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.leader);
       expect(await db.communityTeamMember.count({ where: { teamId: team.id, userId: ids.leader } })).toBe(1);
+    });
+  });
+
+  describe("blocage de dissolution par un signalement ou une contestation ouverte", () => {
+    const setupTeam = async (suffix: string) => {
+      await teams.createCommunityTeam({ userId: ids.leader, communityId: ids.community, gameId: ids.game,
+        name: `Bloquée ${suffix}`, description: "Équipe dont la dissolution est protégée.", platform: "PC", maxMembers: 4 });
+      const team = await db.communityTeam.findFirstOrThrow({ where: { communityId: ids.community, name: `Bloquée ${suffix}` } });
+      await db.discordTeamSpace.create({ data: { teamId: team.id, communityId: ids.community,
+        guildId: "guild-1", channelId: `chan-${suffix}`, voiceChannelId: `voice-${suffix}` } });
+      return team;
+    };
+
+    it("refuse tant qu'un signalement sur un salon de l'équipe est ouvert, puis dissout après clôture", async () => {
+      const team = await setupTeam("report");
+      const report = await db.moderationReport.create({ data: { communityId: ids.community, guildId: "guild-1",
+        channelId: "chan-report", messageId: "msg-1", authorDiscordId: "author", reporterDiscordId: "reporter",
+        messageUrl: "https://discord.com/channels/guild-1/chan-report/msg-1", excerpt: "message signalé" } });
+
+      expect(await teams.dissolveCommunityTeam(ids.leader, ids.community, team.id)).toBe("open_report_or_appeal");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(1);
+
+      await db.moderationReport.update({ where: { id: report.id }, data: { closedAt: new Date() } });
+      expect(await teams.dissolveCommunityTeam(ids.leader, ids.community, team.id)).toBe("dissolved");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(0);
+    });
+
+    it("refuse tant qu'une contestation Tower sur un défi de l'équipe est ouverte", async () => {
+      const team = await setupTeam("appeal");
+      const definition = await db.towerChallengeDefinition.create({ data: { communityId: ids.community,
+        title: "Défi", instructions: "Réaliser le défi.", rewardFloors: 1 } });
+      const attempt = await db.towerChallengeAttempt.create({ data: { communityId: ids.community,
+        userId: ids.leader, teamId: team.id, definitionId: definition.id, requestKey: "req-appeal",
+        title: "Défi", instructions: "Réaliser le défi.", rewardFloors: 1,
+        assignedAt: new Date("2030-01-01T00:00:00Z"), expiresAt: new Date("2030-01-03T00:00:00Z"),
+        status: "REJECTED", rejectedAt: new Date("2030-01-03T01:00:00Z") } });
+      const appeal = await db.towerChallengeAppeal.create({ data: { communityId: ids.community,
+        attemptId: attempt.id, authorUserId: ids.leader, reason: "Contestation du verdict.",
+        dueAt: new Date("2030-01-08") } });
+
+      expect(await teams.dissolveCommunityTeam(ids.leader, ids.community, team.id)).toBe("open_report_or_appeal");
+      expect(await db.communityTeamMember.count({ where: { teamId: team.id } })).toBe(1);
+
+      await db.towerChallengeAppeal.update({ where: { id: appeal.id }, data: { status: "UPHELD", decidedAt: new Date() } });
+      expect(await teams.dissolveCommunityTeam(ids.leader, ids.community, team.id)).toBe("dissolved");
     });
   });
 
