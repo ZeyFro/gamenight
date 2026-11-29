@@ -163,4 +163,32 @@ describe.skipIf(!url)("Potes = amis (Postgres)", () => {
     expect(off.open).toEqual([]);
     expect(off.privateCount).toBe(4);
   });
+
+  it("C128 — parcours complet entre trois membres : recherche, demande, acceptation, fiche complète, et non-ami limité aux soirées publiques", async () => {
+    // Recherche par pseudo : la demande part de la recherche, pas d'un identifiant recopié.
+    const hits = await friends.searchMembersByName(id("me"), "Zey");
+    expect(hits.map((hit) => [hit.name, hit.relation])).toEqual([["Zey Fro", "none"]]);
+    expect(await friends.sendFriendRequest(id("me"), hits[0].id)).toBe("sent");
+    const pending = await db.friendship.findFirstOrThrow({ where: { requesterId: id("me") } });
+    expect(await friends.respondFriendRequest(id("you"), pending.id, true)).toBe("accepted");
+
+    // Ami : fiche complète et relation réciproque.
+    expect(await friends.getFriendRelation(id("me"), id("you"))).toBe("friend");
+    expect(await friends.getFriendRelation(id("you"), id("me"))).toBe("friend");
+    expect(await access.getPoteAccess(id("me"), id("you"))).toBe("friend");
+    expect(await access.canViewPote(id("you"), id("me"))).toBe(true);
+
+    // Non-ami : voit seulement si une soirée à venir est publique, jamais le détail d'une privée.
+    const future = (days: number) => new Date(Date.now() + days * 86_400_000);
+    const make = (days: number, visibility: "PUBLIC" | "PRIVATE") => db.session.create({
+      data: { date: future(days), createdById: id("you"), communityId: community, visibility, status: "SCHEDULED" },
+    });
+    const pub = await make(3, "PUBLIC");
+    await make(4, "PRIVATE");
+    const seenByThird = await friends.listStrangerSessions(id("third"), id("you"));
+    expect(seenByThird.open.map((row) => [row.id, row.kind])).toEqual([[pub.id, "PUBLIC"]]);
+    expect(seenByThird.privateCount).toBe(1);
+    expect(JSON.stringify(seenByThird)).not.toContain("PRIVATE");
+    expect(await access.getPoteAccess(id("third"), id("you"))).toBe("stranger");
+  });
 });
