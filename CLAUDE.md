@@ -4,6 +4,14 @@ Application privée de soirées jeux, en français. Lire [README.md](README.md) 
 
 Les états de lots, rapports et CODEX-PROGRESS datés sont historiques : ils sont archivés sous docs/archive/ et ne décrivent pas le statut courant.
 
+## RÈGLE COMMUNE À TOUS LES AGENTS (Claude Code, Codex, ChatGPT, IA locales)
+Source de vérité de l'avancement : [docs/ETAT.md](docs/ETAT.md) (une ligne par élément, compteur vérifié par la CI : `npm run etat:compteur`).
+1. Lire docs/ETAT.md avant toute action.
+2. Ne jamais refaire une ligne ✅.
+3. ✅ seulement si le résultat attendu de docs/PROCEDURES_PREUVES.md est observé en entier, avec date, compte et preuve.
+4. Finir CHAQUE session par la mise à jour de docs/ETAT.md ; un agent sans accès en écriture termine par un « BLOC ETAT » (lignes prêtes à coller) que ChatGPT pousse tel quel.
+5. Toute nouvelle découverte (bug, constat) = nouvelle ligne.
+
 ## Stack
 Next.js 16 (App Router) · React 19 · TypeScript · Prisma 6 · PostgreSQL (adaptateur Neon sur le chemin de déploiement) · Auth.js v5 (Discord OAuth) · Vercel · Vitest.
 
