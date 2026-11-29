@@ -42,6 +42,8 @@ import { runBoosterSyncAction } from "@/lib/booster-support-runner";
 import { runProjectSpaceAction, type ProjectSpaceIntent } from "@/lib/project-space-runner";
 import { runRoleCreationAction } from "@/lib/discord-role-autocreate";
 import { runChampionRoleAction } from "@/lib/tower-season-champion-role-runner";
+import { runPlayerClassifiedForumAction } from "@/lib/player-classified-forum-runner";
+import type { PlayerClassifiedForumIntent } from "@/lib/player-classified-forum";
 import { runSessionSpaceAction } from "@/lib/session-space-runner";
 import type { SessionSpaceIntent } from "@/lib/session-space-plan";
 
@@ -235,6 +237,9 @@ export type ResolvedAction =
       teamId: string;
       communityId: string;
       discordId?: string;
+      /** Acteur de la dissolution, journalisé par la suppression réelle. */
+      actorUserId?: string;
+      formerMemberDiscordIds?: string[];
     }
   | {
       /** Soutiens Nitro (DISCORD_BOOSTERS_ENABLED) : création unique du rôle « Soutien de la Tour »
@@ -283,6 +288,17 @@ export type ResolvedAction =
       sessionId: string;
       communityId: string;
       discordId?: string;
+    }
+  | {
+      /** Relais forum d'une annonce de joueur (D3) : création du post unique ou
+       * fermeture à l'expiration. Réservée au résolveur
+       * `playerClassifiedForumResolver` (ADMIN / PLAYER_CLASSIFIED_FORUM). */
+      kind: "relay_player_classified_forum";
+      intent: PlayerClassifiedForumIntent;
+      listingId: string;
+      communityId: string;
+      /** Fermeture d'un fil dont l'annonce a déjà été retirée. */
+      threadId?: string;
     };
 
 /** Raisons de non-éligibilité — voir `classifyResolutionFailure` pour leur
@@ -695,7 +711,7 @@ export async function performDiscordAction(
     case "sync_team_space": {
       return mapDiscordResult(
         await runTeamSpaceAction(
-          { intent: action.intent, teamId: action.teamId, communityId: action.communityId, discordId: action.discordId },
+          { intent: action.intent, teamId: action.teamId, communityId: action.communityId, discordId: action.discordId, actorUserId: action.actorUserId, formerMemberDiscordIds: action.formerMemberDiscordIds },
           deadline
         ),
         () => ({})
@@ -723,6 +739,15 @@ export async function performDiscordAction(
       return mapDiscordResult(
         await runSessionSpaceAction(
           { intent: action.intent, sessionId: action.sessionId, communityId: action.communityId, discordId: action.discordId },
+          deadline
+        ),
+        () => ({})
+      );
+    }
+    case "relay_player_classified_forum": {
+      return mapDiscordResult(
+        await runPlayerClassifiedForumAction(
+          { intent: action.intent, listingId: action.listingId, communityId: action.communityId, threadId: action.threadId },
           deadline
         ),
         () => ({})
