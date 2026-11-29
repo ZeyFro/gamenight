@@ -246,6 +246,11 @@ export default async function SessionsPage({
           <CreationForm action={createSession} className="flex flex-col gap-3">
             <h2 id="nouvelle-soiree" className="scroll-mt-24 font-semibold text-foreground">Nouvelle soirée</h2>
 
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              Nom (facultatif)
+              <input name="name" type="text" maxLength={80} placeholder="Ex. : Soirée coop du vendredi" autoComplete="off" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" />
+            </label>
+
             {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
               Associer à une équipe (facultatif)
               <select name="communityTeamId" defaultValue="" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">

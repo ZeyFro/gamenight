@@ -7,6 +7,7 @@ import { resumeCreation } from "@/lib/creation-resume";
 import { MAX_MESSAGE_TEXT_LENGTH, normalizeMessageText } from "@/lib/message-templates";
 
 import { createOnce, creationKey } from "@/lib/creation-intent";
+import { parseSessionName } from "@/lib/session-name";
 import { createVotingSessionInTransaction } from "@/lib/session-creation";
 import { canAttachSessionToTeam } from "@/lib/community-teams";
 import { getDefaultCommunityId } from "@/lib/default-community";
@@ -108,6 +109,9 @@ export async function createSession(formData: FormData) {
     : [date];
   const recurrenceGroupId = recurrenceValue && isRecurringSeriesCancellationEnabled() ? randomUUID() : null;
 
+  const sessionName = parseSessionName(formData.get("name"));
+  if (sessionName === undefined) redirect(`/sessions?error=${VALIDATION_ERROR_KEY}`);
+
   const customReminderMessage =
     normalizeMessageText(String(formData.get("customReminderMessage") ?? "")) || null;
   if (customReminderMessage && customReminderMessage.length > MAX_MESSAGE_TEXT_LENGTH) redirect(`/sessions?error=${VALIDATION_ERROR_KEY}`);
@@ -168,6 +172,7 @@ export async function createSession(formData: FormData) {
           customReminderMessage,
           reminderTimings,
           notifiedUserIds,
+          name: sessionName,
           createdById: user.id,
           announceViaBot,
           communityId,
