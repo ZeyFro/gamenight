@@ -16,6 +16,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
+import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
+import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
+import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
 
 export const metadata = pageMetadata("Personnalisation du profil");
 
@@ -45,7 +48,11 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
   if (!user) redirect("/");
   const communityId = await writeCommunityIdForUser(user.id);
   if (!communityId) redirect("/profil");
-  const [state, query] = await Promise.all([getCustomizationState(user.id, communityId), searchParams]);
+  const [state, query, towerHonours] = await Promise.all([
+    getCustomizationState(user.id, communityId),
+    searchParams,
+    getTowerSeasonHonoursForProfile(user.id, user.id),
+  ]);
   const showcase = new Set(state.customization?.showcaseBadgeIds ?? []);
 
   return (
@@ -74,6 +81,24 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           <Button type="submit" size="sm" variant="secondary">{state.effectsEnabled ? "Désactiver les effets" : "Activer les effets"}</Button>
         </form>
       </Card>
+
+      {isTowerSeasonAwardsEnabled() && (
+        <Card className="p-4 sm:p-4">
+          <h3 className="font-semibold text-foreground">Distinctions de saison The Tower</h3>
+          <p className="text-sm text-muted">
+            Attribuées automatiquement au podium de chaque saison, jamais achetables. Le titre et le cadre restent jusqu’à la fin de la
+            saison suivante ; le badge et l’entrée au <Link href="/tower/hall-of-fame" className="text-accent hover:underline">Hall of Fame</Link> sont gardés à vie.
+          </p>
+          {towerHonours.badges.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">Aucune distinction pour l’instant : termine une saison sur le podium.</p>
+          ) : (
+            <div className="mt-3 flex flex-col gap-2">
+              <div className="flex flex-wrap gap-2"><TowerSeasonTitles honours={towerHonours} /></div>
+              <TowerSeasonBadges honours={towerHonours} />
+            </div>
+          )}
+        </Card>
+      )}
 
       <form action={saveCustomizationAction} className="flex flex-col gap-5">
         {PROFILE_COSMETIC_KINDS.map((kind) => {
