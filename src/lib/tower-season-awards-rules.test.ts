@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getTowerSchoolSeason } from "./tower-challenge-seasons";
 import {
-  activeTowerAwards, buildTowerSeasonAwards, isTowerSeasonAwardsEnabled, nextTowerSeason, shouldDelayTowerAwards,
-  towerAwardExpiry, towerAwardPresentation,
+  activeTowerAwards, buildTowerSeasonAwards, isRewardableTowerSeason, isTowerSeasonAwardsEnabled, nextTowerSeason, shouldDelayTowerAwards,
+  TOWER_AWARD_APPEAL_MAX_DELAY_MS, TOWER_FIRST_AWARDED_SEASON_START, towerAwardExpiry, towerAwardPresentation, towerSeasonBadge,
 } from "./tower-season-awards-rules";
 
 describe("distinctions saisonnières : règles pures", () => {
@@ -46,9 +46,33 @@ describe("distinctions saisonnières : règles pures", () => {
     expect(buildTowerSeasonAwards([])).toEqual([]);
   });
 
-  it("retarde l'attribution tant qu'une contestation est ouverte sur la saison (Q7)", () => {
-    expect(shouldDelayTowerAwards({ openAppealsInSeason: 0 })).toBe(false);
-    expect(shouldDelayTowerAwards({ openAppealsInSeason: 1 })).toBe(true);
+  it("retarde l'attribution tant qu'une contestation est ouverte sur la saison (Q7), 7 jours au plus après la fin", () => {
+    const seasonEndAt = new Date("2027-03-31T22:00:00Z");
+    const justAfter = new Date(seasonEndAt.getTime() + 60_000);
+    const limit = new Date(seasonEndAt.getTime() + TOWER_AWARD_APPEAL_MAX_DELAY_MS);
+    expect(TOWER_AWARD_APPEAL_MAX_DELAY_MS).toBe(7 * 86_400_000);
+    expect(shouldDelayTowerAwards({ openAppealsInSeason: 0, seasonEndAt, current: justAfter })).toBe(false);
+    expect(shouldDelayTowerAwards({ openAppealsInSeason: 1, seasonEndAt, current: justAfter })).toBe(true);
+    expect(shouldDelayTowerAwards({ openAppealsInSeason: 1, seasonEndAt, current: new Date(limit.getTime() - 1) })).toBe(true);
+    expect(shouldDelayTowerAwards({ openAppealsInSeason: 1, seasonEndAt, current: limit })).toBe(false);
+  });
+
+  it("garde de lancement : S1 · 2026-2027 est la première saison récompensée, jamais S3 · 2026", () => {
+    const s3 = getTowerSchoolSeason(new Date("2026-10-15T12:00:00Z"));
+    const s1 = getTowerSchoolSeason(new Date("2027-01-15T12:00:00Z"));
+    expect(s3.name).toBe("S3 · 2026");
+    expect(s1.name).toBe("S1 · 2026-2027");
+    expect(TOWER_FIRST_AWARDED_SEASON_START.toISOString()).toBe("2026-11-30T23:00:00.000Z");
+    expect(isRewardableTowerSeason(s3)).toBe(false);
+    expect(isRewardableTowerSeason(s1)).toBe(true);
+    expect(isRewardableTowerSeason(getTowerSchoolSeason(new Date("2027-05-15T12:00:00Z")))).toBe(true);
+  });
+
+  it("badge de saison à vie par place, et refus d'une autre place", () => {
+    expect(towerSeasonBadge(1, "S1 · 2026-2027")).toEqual({ emoji: "🥇", label: "Champion · S1 · 2026-2027" });
+    expect(towerSeasonBadge(2, "S1 · 2026-2027").emoji).toBe("🥈");
+    expect(towerSeasonBadge(3, "S1 · 2026-2027").label).toBe("Podium · S1 · 2026-2027");
+    expect(() => towerSeasonBadge(4, "x")).toThrow(RangeError);
   });
 
   it("ne garde que les distinctions encore valables (fin exclusive), la plus haute place d'abord", () => {

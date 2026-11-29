@@ -129,17 +129,30 @@ describe.skipIf(!url)("distinctions saisonnières Tower (PostgreSQL)", () => {
     expect((await awards()).map(row => [row.userId, row.place])).toEqual([[id("first"), 1], [id("second"), 1], [id("third"), 3]]);
   });
 
-  it("retarde la communauté tant qu'une contestation est ouverte sur la saison", async () => {
+  it("retarde la communauté tant qu'une contestation est ouverte sur la saison, 7 jours au plus", async () => {
+    // S2 · 2027 se termine le 1er juillet 2027 à minuit (Paris) : 3 jours après, la contestation retarde encore.
+    const early = new Date("2027-07-03T12:00:00Z");
     const attempt = await credit("fourth", 1, "2027-06-20T10:00:00Z");
     await db.towerChallengeAppeal.create({
-      data: { communityId, attemptId: attempt.id, authorUserId: id("fourth"), reason: "Contestation", dueAt: new Date(now.getTime() + 24 * HOUR), status: "OPEN" },
+      data: { communityId, attemptId: attempt.id, authorUserId: id("fourth"), reason: "Contestation", dueAt: new Date(early.getTime() + 24 * HOUR), status: "OPEN" },
     });
-    const summary = await lib.awardTowerSeasonTitles(now);
+    const summary = await lib.awardTowerSeasonTitles(early);
     expect(summary.delayed).toBe(1);
     expect(await awards()).toHaveLength(0);
     expect(await db.towerSeasonAward.count({ where: { communityId: otherId } })).toBe(1);
     await db.towerChallengeAppeal.updateMany({ where: { communityId }, data: { status: "UPHELD" } });
-    await lib.awardTowerSeasonTitles(now);
+    await lib.awardTowerSeasonTitles(early);
+    expect(await awards()).toHaveLength(3);
+  });
+
+  it("passé 7 jours après la fin de la saison, une contestation encore ouverte ne retarde plus", async () => {
+    const attempt = await credit("fourth", 1, "2027-06-20T10:00:00Z");
+    await db.towerChallengeAppeal.create({
+      data: { communityId, attemptId: attempt.id, authorUserId: id("fourth"), reason: "Contestation", dueAt: new Date(now.getTime() + 24 * HOUR), status: "OPEN" },
+    });
+    // `now` = 10 juillet 2027 : 9 jours après la fin de S2 · 2027.
+    const summary = await lib.awardTowerSeasonTitles(now);
+    expect(summary.delayed).toBe(0);
     expect(await awards()).toHaveLength(3);
   });
 

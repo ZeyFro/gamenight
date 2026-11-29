@@ -4105,6 +4105,12 @@ model TowerSeasonAward {
   place Int
   awardedAt DateTime @default(now())
   expiresAt DateTime
+  // Classement figé à l'attribution (Hall of Fame permanent, C050) : null pour une ligne antérieure.
+  floors Int?
+  difficultWins Int?
+  reachedAt DateTime?
+  // Annonce Discord du palmarès (PR 2 de C050) : posée une seule fois ; jamais lue ici.
+  announcedAt DateTime?
 
   @@unique([communityId, userId, seasonStartAt])
   @@index([communityId, userId, expiresAt])

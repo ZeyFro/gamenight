@@ -151,3 +151,23 @@ Les flags de ces lignes sont allumés en Production depuis le 23–24/11 ([ALLUM
 ## Ce que ce document ne prouve pas
 
 Rien n'est testé ici : c'est un plan. Les preuves déjà présentes dans le dépôt (C001, C003, C056, C059, C093, C017) sont citées, pas recréées. Les lignes à 3 comptes ou plus peuvent utiliser un scénario automatisé ([PREUVES_AUTOMATISEES.md](PREUVES_AUTOMATISEES.md)) ; les autres utilisent **Melah** et, si besoin, **ZeyFro** comme second compte.
+
+
+---
+
+## Fiches de preuve réelle — 29/11/2026
+
+Heures de Paris. Les heures absentes de la source restent non précisées. Aucune capture n’a été conservée ; les preuves sont consignées en texte.
+
+- **C037 — 19:58 — Melah (MEMBER)** : se déclare « dispo ce soir » pour Deadlock avec la note [TEST] ; ZeyFro voit son annonce dans « Joueurs dispo ce soir » ; Melah retire ensuite sa déclaration. Résultat : réel et partiel, les autres volets de C037 restent à prouver.
+- **C039 — 20:02 — Melah et ZeyFro** : Melah masque son profil ; ZeyFro obtient « Aucun membre trouvé » ; profil rendu visible, Melah retrouvée. Résultat : recherche prouvée ; partie annonces non testée.
+- **C091 — heure non précisée — ZeyFro et Melah (non-admin)** : ZeyFro lit /admin/tableau-de-bord ; Melah est redirigée vers l’accueil. Maxime valide cette redirection comme équivalent du 404 attendu. Résultat : OK.
+- **C044 — heure non précisée — ZeyFro** : soirée [TEST] privée créée puis annulée ; visible au calendrier ; Discord : 4 envois SENT à la création, 2 modifications SENT à l’annulation, 0 erreur. Reste à confirmer qu’aucun message public n’a été visible. Résultat : partiel, côté ZeyFro.
+- **C017 — 18:00 Paris (17:00:5x UTC), du 25 au 29/11 — preuve DB** : attribution quotidienne d’équipe constatée à ces instants. Fin novembre est en UTC+1 ; vérifier le défi en /tower avec Melah capitaine et le message du cron avant de conclure sur l’affichage joueur.
+- **C084 — heure non précisée — ZeyFro et Melah** : ZeyFro lance Deadlock en ne prévenant que Melah ; Melah clique « Intéressée » puis « Rejoindre » ; 2 participants ; session terminée. Discord : invitation MP, annonce, 2 modifications, 0 erreur. Restent l’expiration à 2 h et la rivalité. Résultat : partiel.
+- **C076 — heure non précisée — ZeyFro** : /notifications, suivi de Deadlock. Résultat : OK côté ZeyFro ; un contrôle non-admin reste nécessaire selon D1.
+- **C052 — heure non précisée — Melah et ZeyFro** : /classement identique ; Hall of Fame et Rankers vides. Résultat : partiel.
+- **C029 — heure non précisée — compte non précisé** : /tower/palmares fonctionne, sans défi récompensé à afficher. Résultat : partiel.
+- **C078 et C020 — non faits** : Melah n’a ni preuve/défi actif pour C078, ni jeu/défi actif pour C020.
+- **C001 — tournoi [TEST]** : supprimé par Melah, sa créatrice.
+- **Constat lié à C050** : S3 · 2026 ne recevra aucune récompense (0 défi récompensé, 0 TowerSeasonAward) ; des tentatives expirées restent ASSIGNED.

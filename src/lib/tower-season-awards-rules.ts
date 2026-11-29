@@ -14,6 +14,19 @@ export const TOWER_AWARD_PLACES = 3;
 const DAY_MS = 86400000;
 
 /**
+ * Garde de lancement (décision du 28/11/2026) : la première saison récompensée est S1 · 2026-2027 (1er décembre 2026
+ * au 31 mars 2027, heure de Paris). S3 · 2026 (septembre à novembre 2026, avant le lancement) ne l'est jamais.
+ */
+export const TOWER_FIRST_AWARDED_SEASON_START = getTowerSchoolSeason(new Date("2026-12-15T12:00:00Z")).startAt;
+
+export function isRewardableTowerSeason(season: Pick<TowerSchoolSeason, "startAt">): boolean {
+  return season.startAt.getTime() >= TOWER_FIRST_AWARDED_SEASON_START.getTime();
+}
+
+/** Contestation ouverte : l'attribution attend au plus 7 jours après la fin (exclusive) de la saison. */
+export const TOWER_AWARD_APPEAL_MAX_DELAY_MS = 7 * DAY_MS;
+
+/**
  * Saison qui suit `season` : première saison dont le début n'est pas antérieur à la fin (exclusive) de `season`,
  * en sautant l'intersaison (1er-3 janvier, 29-31 mars).
  */
@@ -56,10 +69,21 @@ export function buildTowerSeasonAwards(groups: readonly { startRank: number; mem
 
 /**
  * Q7 : une contestation ouverte susceptible de modifier le podium retarde l'attribution. Jugement prudent :
- * toute contestation ouverte sur une tentative attribuée pendant la saison retarde la communauté.
+ * toute contestation ouverte sur une tentative attribuée pendant la saison retarde la communauté, mais 7 jours au
+ * plus après la fin de la saison (décision du 28/11/2026) : passé ce délai, le podium est attribué tel qu'il est.
  */
-export function shouldDelayTowerAwards(input: { openAppealsInSeason: number }): boolean {
-  return input.openAppealsInSeason > 0;
+export function shouldDelayTowerAwards(input: { openAppealsInSeason: number; seasonEndAt: Date; current: Date }): boolean {
+  if (input.openAppealsInSeason <= 0) return false;
+  return input.current.getTime() < input.seasonEndAt.getTime() + TOWER_AWARD_APPEAL_MAX_DELAY_MS;
+}
+
+export type TowerSeasonBadge = { emoji: string; label: string };
+
+/** Badge de saison, à vie (contrairement au titre et au cadre, qui expirent). */
+export function towerSeasonBadge(place: number, seasonName: string): TowerSeasonBadge {
+  if (place !== 1 && place !== 2 && place !== 3) throw new RangeError("Place hors podium");
+  const emoji = ["🥇", "🥈", "🥉"][place - 1];
+  return { emoji, label: `${PRESENTATION[place].prefix} · ${seasonName}` };
 }
 
 export type ActiveAward = { place: number; seasonName: string; expiresAt: Date };
