@@ -35,7 +35,7 @@ En CI, les fichiers sont répartis par `npm run test:postgres -- --shard=N/4` av
 | C017 | Couvert de bout en bout | `tower-challenges.integration.test.ts`, `tower-team-daily.regression.integration.test.ts`, `tower-team-daily.test.ts` | Déclenchement réel du cron (cron-job.org / GitHub Actions), messages Discord réels |
 | C021 | Couvert de bout en bout | `tower-challenge-proposals.integration.test.ts` (8 tests, 6 utilisateurs) | Commande et formulaire Discord réels ; interrupteur éteint en Production |
 | C029 | Couvert de bout en bout, par plusieurs scénarios | `community-highlights.integration.test.ts`, `tower-weekly-recap.integration.test.ts`, `superlative-voting.integration.test.ts`, `tournament-announce.integration.test.ts`, `notification-kinds.test.ts` | Envois Discord réels ; aucune donnée de Production ; aucune preuve unique couvrant les sept sous-exigences ensemble |
-| C050 | Couvert en partie | `tower-season-awards.integration.test.ts`, `profile-customization.integration.test.ts`, `community-progression.integration.test.ts`, `superlative-voting.integration.test.ts` | Hall of Fame manuel, « choisir certains événements » absent du code, badge de podium attribué manuellement |
+| C050 | Couvert en partie (scénario de fin de saison accepté, Discord réel restant) | `tower-season-hall-of-fame.integration.test.ts` (6 comptes, [#658](https://github.com/ZeyFro/gamenight/pull/658)), `tower-season-awards.integration.test.ts`, `profile-customization.integration.test.ts`, `community-progression.integration.test.ts`, `superlative-voting.integration.test.ts` | Annonce du podium sur approbation et rôle Champion de saison à vérifier en réel dans Discord ; premier palmarès réel = S1, clôture le 31 mars 2027 |
 | C078 | Couvert de bout en bout | `tower-discord-votes.integration.test.ts` (2 tests C078 ajoutés), `tower-challenges.integration.test.ts` | Clics réels sur les boutons ✅/❌, fils Discord réels |
 | C079 | Couvert de bout en bout | `tower-steam-measure.integration.test.ts` (5 tests, 3 utilisateurs, API simulée) | API Steam réelle, cron réel, profil Steam réellement privé ; interrupteur éteint en Production |
 | C037 | Couvert en partie | `tonight.integration.test.ts` (test C037, 3 utilisateurs) | Profils publics et recrutement restent couverts par C030/C031/C038 ; rendu réel de `/ce-soir` |
@@ -153,11 +153,13 @@ TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
 
 ---
 
-## C050 — Récompenses : badges, titres, grades cosmétiques, distinctions, Hall of Fame, proposer, choisir des événements
+## C050 — Récompenses : badges, titres, grades cosmétiques, distinctions, Hall of Fame, proposer des défis
 
 **Exigence** (cahier §15.1) : badges GameNight, titres honorifiques, grades cosmétiques, distinctions de saison, mise en avant dans le Hall of Fame, possibilité de proposer des défis, de choisir certains événements, distinctions humoristiques, reconnaissance des exploits collectifs.
 
-**Verdict : couvert en partie.**
+**Verdict : couvert en partie, preuve acceptée par scénario automatisé de fin de saison (décision de Maxime du 29/11) plus Discord réel.** Le premier palmarès réel sera celui de **S1 2026-2027 (clôture le 31 mars 2027)** ; il n'y a rien à attribuer pour S3 · 2026. La ligne reste « Codé, éteint », non verte : l'annonce du podium (sur approbation de Maxime) et le rôle Champion de saison se vérifient en réel dans Discord.
+
+Scénario de fin de saison ([#658](https://github.com/ZeyFro/gamenight/pull/658)) : `src/lib/tower-season-hall-of-fame.integration.test.ts`, 6 comptes, fin de S1 simulée au 1er avril 2027 à 00:00 (Paris) : podium figé avec son classement, ex æquo, membre parti et preuves validées après le 31/03 écartés, rejeu et exécutions simultanées sans doublon, garde de lancement, contestation qui retarde jusqu'à fin + 7 jours, titre sur son propre profil et badge à vie, Hall of Fame lisible par un membre actif. Annonce sur approbation et rôle Champion : [#660](https://github.com/ZeyFro/gamenight/pull/660) ; droit du premier : [#661](https://github.com/ZeyFro/gamenight/pull/661).
 
 Preuves existantes :
 
@@ -168,11 +170,11 @@ Preuves existantes :
 - **Proposer des défis** : voir C021.
 - **Exploits collectifs** : `src/lib/community-highlights.integration.test.ts` et les annonces de défis d'équipe (`tower-challenges.integration.test.ts`).
 
-**Ce qui manque, et qui n'est pas corrigé ici** :
+**Ce qui reste à prouver en réel (Discord)** :
 
-1. **Hall of Fame** : aucune interface ni workflow automatisé. `docs/TOWER_S1_REWARDS_MANUAL.md` décrit une remise **manuelle** du titre, du badge et de l'entrée Hall of Fame, et indique explicitement qu'aucune preuve de formulaire complet ni d'idempotence n'existe. La ligne reste donc à traiter en réel (ou par une PR métier dédiée).
-2. **« Choisir certains événements »** : aucune implémentation trouvée dans `src/` (le besoin n'apparaît que dans le cahier). Aucun test ne peut le prouver.
-3. **Badge de podium** : `awardTowerSeasonTitles` attribue un titre et un cadre, pas un badge ; le badge du top 3 relève de la procédure manuelle ci-dessus.
+1. **Annonce du podium** : publiée seulement après l'approbation de Maxime (jamais automatique) ; à vérifier dans le salon du Hall of Fame.
+2. **Rôle « Champion de saison »** : rôle cosmétique sans permission, attribué au champion ; à vérifier dans Discord.
+3. **Premier palmarès réel** : S1 2026-2027, clôture le 31 mars 2027 ; aucun palmarès pour S3 · 2026. « Choisir certains événements » est retiré du périmètre (décision du 29/11).
 
 **Limites** : pas de test réel d'un badge affiché dans Discord, pas de preuve d'un achat ou d'un équipement cosmétique réel en Production.
 
@@ -541,8 +543,8 @@ TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/gamenight_test' \
 ## Écarts et limites signalés (aucun correctif produit dans cette PR)
 
 1. **C078 — 3 jours contre 7 jours** : contradiction entre `CAHIER_DES_CHARGES.md` §27.1 B (« 7 jours ») et `CAHIER_FINAL.md` / le code (« 3 jours »). Gravité **faible** (documentation), à trancher par Maxime.
-2. **C050 — « choisir certains événements »** : exigence du cahier §15.1 sans implémentation ni test dans `src/`. Gravité **moyenne** pour la ligne C050, qui reste « couvert en partie ».
-3. **C050 — Hall of Fame et badge de podium** : remise manuelle, sans interface admin prouvée ni idempotence (`docs/TOWER_S1_REWARDS_MANUAL.md`). Gravité **moyenne** : la ligne ne peut pas être déclarée vérifiée sur la seule base du code.
+2. **C050 — « choisir certains événements »** : retiré du périmètre de la ligne (décision du 29/11), plus aucune mention exigée.
+3. **C050 — Hall of Fame et badge de podium** : désormais couverts par le scénario de fin de saison à 6 comptes de [#658](https://github.com/ZeyFro/gamenight/pull/658) ; reste la vérification Discord réelle de l'annonce et du rôle Champion ([#660](https://github.com/ZeyFro/gamenight/pull/660)).
 4. **C008 — prestige Discord** : les grades sont calculés et lus, mais aucun test ne prouve l'attribution ou l'affichage réel des rôles de prestige dans Discord. Relève du test réel.
 
 ## Hors périmètre

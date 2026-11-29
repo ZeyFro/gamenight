@@ -9,7 +9,7 @@
 | Alerte de panne (D2) | **MP Discord à Maxime.** | Critère D2 : canal d'alerte décidé ; le moniteur et une alerte de test reçue restent à prouver. |
 | Salon de retours (C5) | **#retours.** | Critère C5 : le salon est désigné ; sa création (ou son identification) et le message épinglé restent à faire. |
 | Bêta avec les potes | **Aucune bêta.** Annonce directe à 61/61. | Aucune étape de bêta dans ce document ; le premier public est celui de l'annonce. |
-| Saison S3 · 2026 | **Sera récompensée.** | Voir C050 dans [CAHIER_FINAL.md](CAHIER_FINAL.md) : la récompense de S3 · 2026 doit être créée par le cron après le 1er décembre 00:00 (preuve réelle pas encore consignée). |
+| Récompenses de saison (C050) | **Premier palmarès réel : S1 2026-2027, clôture le 31 mars 2027** (rien à attribuer pour S3 · 2026). Preuve acceptée : scénario automatisé de fin de saison à 6 comptes + vérification Discord réelle de l'annonce et du rôle Champion (décision du 29/11, 20h50). | Voir C050 dans [CAHIER_FINAL.md](CAHIER_FINAL.md) : ligne non verte. |
 
 > Ces décisions sont consignées, **aucun point n'est coché comme fait** : chaque critère garde son statut réel et sa preuve attendue.
 
