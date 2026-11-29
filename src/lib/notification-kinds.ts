@@ -30,7 +30,8 @@ export type PolicyChannel = "DISCORD_DM" | "DISCORD_CHANNEL" | "IN_APP";
 /**
  * Moments marquants autorisés à ouvrir un message PUBLIC (D10). Liste fermée et documentée dans docs/CENTRE_NOTIFICATIONS.md :
  * soirée annoncée (y compris une partie « Jouer maintenant », sans mention), soirée validée, résultat de soirée, tournoi créé, résultat de tournoi (victoire, fin), preuve et réussite d'un défi Tower
- * (avec consentement), annonce communautaire (trophée de groupe, fin de saison, récompense, jeu gratuit).
+ * (avec consentement), annonce communautaire (trophée de groupe, fin de saison, récompense, jeu gratuit), podium de saison Tower
+ * approuvé par l'approbateur (⭐・hall-of-fame, C050).
  */
 export const PUBLIC_MILESTONE_EVENT_TYPES = [
   "SESSION_CREATED",
@@ -44,6 +45,7 @@ export const PUBLIC_MILESTONE_EVENT_TYPES = [
   "TOWER_CHALLENGE_REJECTED",
   "TOWER_AUTO_VALIDATION",
   "COMMUNITY_SYSTEM_ANNOUNCE",
+  "TOWER_SEASON_PODIUM_ANNOUNCE",
 ] as const;
 
 const PERSONAL_DM_EVENT_TYPES = [
@@ -53,6 +55,8 @@ const PERSONAL_DM_EVENT_TYPES = [
   "INSTANT_SESSION_INVITE", "INSTANT_SESSION_UPDATED",
   "TEAM_APPLICATION_NOTIFY", "TOURNAMENT_TEAM_NOTIFY",
   "ONBOARDING_REMINDER", "TOWER_AUTO_VALIDATED",
+  // Demande d'approbation de l'annonce d'un podium, adressée à l'approbateur seul (C050).
+  "TOWER_SEASON_PODIUM_PROPOSAL",
 ] as const;
 
 const PUBLIC_UPDATE_EVENT_TYPES = [
@@ -79,6 +83,7 @@ const IN_APP_ONLY_EVENT_TYPES: readonly string[] = [];
 const SYSTEM_ACTION_EVENT_TYPES = [
   "SESSION_SPACE_SYNC", "PROJECT_SYNC", "TEAM_SPACE_SYNC",
   "ROLE_AUTOCREATE", "ROLE_CAPACITY_ALERT", "MODERATION_REPORT", "BOOSTER_SUPPORT_SYNC",
+  "TOWER_SEASON_CHAMPION_ROLE",
 ] as const;
 
 /** Ping du rôle de jeu à la création d'une soirée OUVERTE (Q19) : un seul événement, jamais de MP, mention produite par `buildGameRolePing` seulement. */

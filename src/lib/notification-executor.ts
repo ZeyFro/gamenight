@@ -41,6 +41,7 @@ import { runTeamSpaceAction, type TeamSpaceIntent } from "@/lib/discord-team-spa
 import { runBoosterSyncAction } from "@/lib/booster-support-runner";
 import { runProjectSpaceAction, type ProjectSpaceIntent } from "@/lib/project-space-runner";
 import { runRoleCreationAction } from "@/lib/discord-role-autocreate";
+import { runChampionRoleAction } from "@/lib/tower-season-champion-role-runner";
 import { runSessionSpaceAction } from "@/lib/session-space-runner";
 import type { SessionSpaceIntent } from "@/lib/session-space-plan";
 
@@ -261,6 +262,15 @@ export type ResolvedAction =
        * (ADMIN / ROLE_AUTOCREATE). */
       kind: "create_game_role";
       requestId: string;
+      communityId: string;
+    }
+  | {
+      /** Rôle « Champion de saison » (C050, TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED) : attribution à un champion de rang 1
+       * après approbation du podium, ou retrait à l'expiration du titre, par `runChampionRoleAction`. Le rôle n'est
+       * jamais créé ici. Réservée au résolveur `towerSeasonChampionRoleResolver` (ADMIN / TOWER_SEASON_CHAMPION_ROLE). */
+      kind: "sync_champion_role";
+      intent: "grant" | "revoke";
+      awardId: string;
       communityId: string;
     }
   | {
@@ -700,6 +710,12 @@ export async function performDiscordAction(
     case "create_game_role": {
       return mapDiscordResult(
         await runRoleCreationAction({ requestId: action.requestId, communityId: action.communityId }, deadline, undefined, now),
+        () => ({})
+      );
+    }
+    case "sync_champion_role": {
+      return mapDiscordResult(
+        await runChampionRoleAction({ intent: action.intent, awardId: action.awardId, communityId: action.communityId }, deadline, undefined, now),
         () => ({})
       );
     }

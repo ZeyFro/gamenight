@@ -93,6 +93,13 @@ export async function GET(request: Request) {
           const { awardTowerSeasonTitles } = await import("@/lib/tower-season-awards");
           const awards = await awardTowerSeasonTitles(new Date(), new Date(startedAt + 25000));
           logger.info("cron:notification-executor", "Distinctions de saison Tower.", awards);
+          // Annonce du podium et rôle Champion (C050) : proposition par MP à l'approbateur seulement ; rien n'est publié sans son accord.
+          if (process.env.TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED === "true") {
+            const { proposeTowerSeasonAnnouncements, sweepExpiredChampionRoles } = await import("@/lib/tower-season-announce");
+            const proposals = await proposeTowerSeasonAnnouncements(new Date());
+            const revokes = await sweepExpiredChampionRoles(new Date());
+            logger.info("cron:notification-executor", "Annonces de podium Tower.", { ...proposals, ...revokes });
+          }
         } catch (error) {
           persistServerError("cron:tower-awards", error, { route: "cron/notification-executor" });
           logger.error("cron:tower-awards", error, { owner });

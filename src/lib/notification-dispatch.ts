@@ -16,6 +16,8 @@ import { TOURNAMENT_TEAM_NOTIFY, teamTournamentNoticeResolver } from "@/lib/tour
 import { sessionSpaceSyncResolver } from "@/lib/session-space-queue";
 import { SESSION_SPACE_EVENT } from "@/lib/session-space-plan";
 import { TEAM_APPLICATION_NOTIFY, teamApplicationNoticeResolver } from "@/lib/team-application-notify";
+import { TOWER_SEASON_CHAMPION_ROLE_EVENT, TOWER_SEASON_PODIUM_ANNOUNCE_EVENT, TOWER_SEASON_PODIUM_PROPOSAL_EVENT } from "@/lib/tower-season-announce-rules";
+import { towerSeasonAnnounceResolver, towerSeasonChampionRoleResolver, towerSeasonProposalResolver } from "@/lib/tower-season-announce";
 
 /**
  * Dispatche par catégorie d'événement — SESSION vers le résolveur du
@@ -48,6 +50,9 @@ export const DISPATCH_RESOLVER: DeliveryResolver = {
     if (input.event.category === "ADMIN" && input.event.eventType === TOURNAMENT_TEAM_NOTIFY) return teamTournamentNoticeResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === SESSION_SPACE_EVENT) return sessionSpaceSyncResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === TEAM_APPLICATION_NOTIFY) return teamApplicationNoticeResolver.resolve(input);
+    if (input.event.category === "ADMIN" && input.event.eventType === TOWER_SEASON_PODIUM_PROPOSAL_EVENT) return towerSeasonProposalResolver.resolve(input);
+    if (input.event.category === "ADMIN" && input.event.eventType === TOWER_SEASON_PODIUM_ANNOUNCE_EVENT) return towerSeasonAnnounceResolver.resolve(input);
+    if (input.event.category === "ADMIN" && input.event.eventType === TOWER_SEASON_CHAMPION_ROLE_EVENT) return towerSeasonChampionRoleResolver.resolve(input);
     if (input.event.category === "ADMIN") return onboardingReminderResolver.resolve(input);
     return NOT_CONFIGURED_RESOLVER.resolve(input);
   },
