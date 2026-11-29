@@ -12,6 +12,7 @@ import { announceSessionResult } from "@/lib/discord-announce";
 import {
   enqueueSessionAnnounceUpdate,
   enqueueSessionCreationDeliveries,
+  enqueueSessionGamePing,
   enqueueSessionInviteSyncForNewInvites,
   enqueueSessionResultThreadSummary,
   enqueueSessionDateChange,
@@ -295,6 +296,8 @@ async function claimSessionCloseWithAnnounce(
       if (winner) {
         await enqueueSessionResultThreadSummary(sessionId, tx);
         await enqueueSessionValidated(sessionId, tx);
+        // B01 : le jeu vient d'être retenu — seul moment où le ping du rôle de jeu peut partir pour une soirée créée sans jeu unique.
+        await enqueueSessionGamePing(sessionId, tx, session.communityId);
       }
     }
     return { winner, silent, tie: winner !== null && candidates.filter((p) => p.votes.length === winner.votes.length).length > 1 };
@@ -508,6 +511,7 @@ export async function drawSessionGame(
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       await enqueueSessionResultThreadSummary(sessionId, tx);
       await enqueueSessionValidated(sessionId, tx);
+      await enqueueSessionGamePing(sessionId, tx, session.communityId);
     }
     return { kind: "committed" as const, winner, candidateGameIds: candidates.map((p) => p.gameId) };
   });

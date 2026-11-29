@@ -28,6 +28,7 @@ import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityAndRecipients }
 import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { isRealDiscordFailure } from "@/lib/discord";
 import {
+  enqueueSessionGamePing,
   enqueueSessionThreadDelete,
 } from "@/lib/session-announce";
 import { awardXp } from "@/lib/xp-actions";
@@ -198,13 +199,18 @@ export async function createSession(formData: FormData) {
   // pas empêcher la création de la session.
   const preselectedGameId = String(formData.get("gameId") ?? "").trim();
   if (preselectedGameId) {
+    let proposed = false;
     try {
       await prisma.proposal.create({
         data: { sessionId: session.id, gameId: preselectedGameId, proposedById: user.id },
       });
+      proposed = true;
     } catch {
       // Jeu inexistant, ou contrainte unique — on ignore, la session reste utilisable.
     }
+    // B01 : le ping du rôle de jeu est enfilé à la création, AVANT que ce jeu existe (le jeu unique était alors introuvable).
+    // On le (ré)enfile ici, une fois la proposition écrite ; idempotent (même créneau de livraison).
+    if (proposed && announceViaBot && !replayed) await enqueueSessionGamePing(session.id, prisma, session.communityId);
   }
 
   // Jamais les deux chemins à la fois : une session bot n'appelle jamais
