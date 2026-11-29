@@ -2,7 +2,7 @@
 
 Relevé du 27/11/2026, après le relevé Vercel Production et les preuves automatisées de #648. Ce document est un **plan de recette** : les statuts font foi dans [CAHIER_FINAL.md](CAHIER_FINAL.md). La règle de preuve est celle amendée le 27/11 : **ZeyFro ou Melah** sont acceptés ; l’**accès, la visibilité, la confidentialité et l’arrivée** se vérifient avec **Melah** ; pour les lignes à **3 comptes ou plus**, un **scénario automatisé multi-utilisateurs** daté et consigné est accepté, les **éléments Discord** restant vérifiés en réel.
 
-**Périmètre** : 61 lignes actives. Cinq passent au vert par preuve automatisée (**C021, C030, C031, C077, C084**) et neuf ont une preuve automatisée prête avec un contrôle réel restant (**C008, C017, C029, C057, C078, C079, C083, C088, D14**). Les autres restent à tester en réel ; **C050 garde son statut** (consigne du 27/11). Les parcours des cinq lignes vertes restent utiles comme **contrôles de non-régression facultatifs**.
+**Périmètre** : 61 lignes actives, **16 vertes au relevé du 29/11** (décision de Maxime : C035, C036, C037, C038, C039, C044, C090 et C128 passées au vert par l'essai réel du 29/11/2026 en Production, Melah non-admin + ZeyFro ; lignes partielles inchangées : C017 C020 C040 C043 C076 C078 C080 C083 C125). Cinq passent au vert par preuve automatisée (**C021, C030, C031, C077, C084**) et neuf ont une preuve automatisée prête avec un contrôle réel restant (**C008, C017, C029, C057, C078, C079, C083, C088, D14**). Les autres restent à tester en réel ; **C050 garde son statut** (consigne du 27/11). Les parcours des cinq lignes vertes restent utiles comme **contrôles de non-régression facultatifs**.
 
 ## Conventions
 
@@ -156,6 +156,8 @@ Rien n'est testé ici : c'est un plan. Les preuves déjà présentes dans le dé
 ---
 
 ## Fiches de preuve réelle — 29/11/2026
+
+> **Passage au vert du 29/11 (décision de Maxime)** : C035, C036, C037, C038, C039, C044, C090 et C128, essai réel en Production avec Melah (non-admin) et ZeyFro. Les fiches ci-dessous gardent leurs réserves (C037 : seule la disponibilité « ce soir » est détaillée ; C039 : annonces non testées en réel ; C044 : absence de message public non consignée). Les détails d'heure, de compte et d'actions pour C035, C036, C038, C090 et C128 ne sont pas dans la source de ces fiches et restent à y ajouter.
 
 Heures de Paris. Les heures absentes de la source restent non précisées. Aucune capture n’a été conservée ; les preuves sont consignées en texte.
 
