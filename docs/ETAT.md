@@ -1,5 +1,24 @@
 # État d'avancement : seule source de vérité
 
+## File de fusions — contrôle opérateur du 30/11/2026, 19 h Paris
+
+| Contrôle | Résultat observé | Suite |
+| --- | --- | --- |
+| Fusions de cette session | Aucune : interface GitHub disponible déconnectée (`Sign in`), aucun remplacement par une fusion CLI | Reconnexion avant toute mise à jour ou fusion dans l'interface |
+| PR en conflit | #700, #706, #704, #720, #721, #695, #690, #719, #725, #726, #691 ; commentaire « rebase demandé » publié sur chacune | Responsable Codex ou Freebuff selon répartition de Maxime ; conserver les preuves récentes |
+| PR en retard sur main | #710, #688, #722 : `BEHIND`, blocage d'interface commenté | Update branch, sortie de brouillon si nécessaire, CI complète verte |
+| PR empilées | #723 base `codex/rank-import-lot-1`, #724 base `codex/discord-visuals-c100`, toujours brouillons | En dernier après #691, base main puis CI complète ; #724 migration isolée |
+| Fermetures | #717 fermée sans fusion, remplacée par #722 ; #703, #711, #708, #718, #705, #712 étaient déjà fermées | Aucune branche supprimée |
+| Déjà fusionnées | #713, #707, #715, #686, #687, #689, #692, #709, #716 et #685 confirmées par GitHub | Ne pas refaire ; #672 déjà fusionnée avant cette session, non retouchée |
+| Neon Production | `br-super-cell-b1ukvk08` : SELECT en transaction READ ONLY, 166 migrations appliquées, zéro inachevée ; dernière `20261130100000_session_name`, terminée le 30/11 à 10:24:42 Paris | #722, #691 et #724 non fusionnées, leurs nouvelles migrations non appliquées ; répétition isolée #691 non exécutée tant que son conflit subsiste |
+| Workflow migration | Dernier run Migrations Production #46390135573 : success, SHA `8f970508baef49478294d93b028b9b310c87a14e` | Aucun nouveau run déclenché |
+| Vercel | `dpl_35NPRiQzbhTh51GfbrGcfWxSyGQM` READY, main `c3d593a1d5f3550cb1088a673ee4d1e59217c3a9` | Aucun nouveau déploiement ni test authentifié pendant cette session |
+| Variables | `DISCORD_DM_SESSION_ENABLED` = `true`, type Plain ; trois `*_MODE` = `dry_run`, type Plain | Aucune variable modifiée |
+| Export variables | `vercel env ls production` essayé : absence d'identifiants CLI ; interface Vercel également déconnectée. Connecteur tronqué : 100 métadonnées visibles sur 138, aucun secret exporté | Export complet non obtenu, ne pas présenter la liste partielle comme complète |
+| Fenêtre de simulation | Audit Vercel : HANDOVER modifiée le 29/11 à 23:50:20 Paris, RETENTION à 23:51:13, THREAD à 23:51:14 ; conversion Plain RETENTION à 23:52:41 et THREAD à 23:53:07. Premier événement de déploiement Production retrouvé ensuite : 29/11 à 23:54:18 (`dpl_7x2obNA3XKi6dY4wdfZSKwGNnK6e`), puis redéploiement groupé à 23:56:12 (`dpl_BcgAeoHy63rUigMGhRRNQpctaWPd`) | Anciens détails des deux déploiements désormais en 404 : pas de preuve du premier READY ni de sept jours propres. Conserver dry_run ; borne prudente au plus tôt le 06/12 à 23:56:12, sous réserve de sept jours propres vérifiés |
+
+Ce relevé n'ajoute aucune validation fonctionnelle verte. Pas de modification Production, pas de test sur les données Production, pas de relance CI, pas de dépense supplémentaire engagée. Les vérifications GitHub portent sur les têtes réellement présentes au contrôle, distinctes des rapports antérieurs dans #679.
+
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
