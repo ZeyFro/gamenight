@@ -40,8 +40,9 @@ export default async function PoteDisposPage({
   if (!(await canViewPote(user.id, id))) notFound();
 
   const today = todayDateOnly();
-  const [gameLevels, weeklySlots, overrides] = await Promise.all([
+  const [gameLevels, importedRanks, weeklySlots, overrides] = await Promise.all([
     listVisibleGameLevels(user.id, id),
+    prisma.userGameRank.findMany({ where: { userId: id }, include: { game: { select: { name: true } } }, orderBy: [{ game: { name: "asc" } }, { provider: "asc" }] }),
     prisma.weeklyAvailability.findMany({
       where: { userId: id },
       orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
@@ -62,6 +63,16 @@ export default async function PoteDisposPage({
       <ul className="grid gap-1 text-sm">
         {gameLevels.map((entry) => <li key={entry.gameId}>{entry.gameName} · <strong>{GAME_LEVEL_LABELS[entry.level]}</strong></li>)}
       </ul>
+    </section>}
+    {importedRanks.length > 0 && <section aria-labelledby="imported-ranks-title" className="mt-6 grid gap-2">
+      <h2 id="imported-ranks-title" className="font-semibold text-foreground">Rangs importés</h2>
+      <ul className="grid gap-1 text-sm">
+        {importedRanks.map((entry) => <li key={`${entry.gameId}:${entry.provider}`}>
+          {entry.game.name} · <strong>{[entry.rank, entry.division, entry.points === null ? null : `${entry.points} points`].filter(Boolean).join(" · ")}</strong>
+          <span className="text-muted"> · {entry.provider} · actualisé le {entry.fetchedAt.toLocaleDateString("fr-FR")}</span>
+        </li>)}
+      </ul>
+      <p className="text-xs text-muted">Les rangs proviennent des profils déclarés par le membre ; ils ne vérifient pas la propriété du compte externe.</p>
     </section>}
   </>;
 }

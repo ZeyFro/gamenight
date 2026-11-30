@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 27 · ❌ 9 · ⬜ 37**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 28 · ❌ 9 · ⬜ 36**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -151,7 +151,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C099 | Discord Activities | CAHIER_FINAL | ⬜ | — | — | — | — | Rien avant le lancement |
 | C100 | Améliorations visuelles Discord (tags, bannières, styles avancés) | CAHIER_FINAL | ⬜ | — | — | — | — | Rien avant le lancement |
 | C101 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
-| C102 | Rangs importés via API officielles (Riot, Hypixel) | CAHIER_FINAL | ⬜ | — | — | — | — | À coder : import des rangs par API officielles gratuites (tâche 4c) |
+| C102 | Rangs importés via API officielles (Riot, Hypixel) | CAHIER_FINAL | 🟡 | 30/11/2026 | Codex | — | Import C102 sous `GAME_RANK_IMPORT_ENABLED` fermé : tests de réponses simulées `src/lib/game-rank-import.test.ts`, contrôles cron `src/app/api/cron/game-rank-import/route.test.ts` ; champs de comptes, affichage profil, filtre joueurs ; détails et clés dans `docs/CLES_API.md` | Intégration partielle. Riot LoL/TFT, FACEIT, Hypixel et niveau Steam sont codés ; rang VALORANT bloqué jusqu’à l’approbation Production et RSO Riot ; liaison de compte non vérifiée cryptographiquement ; aucune clé ni cron Production configuré ; essais préproduction et import réel requis. Steam fournit son niveau de profil, pas un rang compétitif. |
 | C103 | VIP payant cosmétique et confort | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C128 | Potes = amis GameNight : demande d’ami à accepter, recherche par pseudo, non-ami : voit s… | CAHIER_FINAL + RECETTE_61 | ✅ | 29/11/2026 (ou antérieur) | — | — | CAHIER_FINAL.md ligne C128 (statut du cahier : ✅ Fait) | — |
 | C104 | Vision : parcours complet du joueur (découvrir, partenaires, soirées, équipes, Tour, défi… | CAHIER_FINAL + RECETTE_61 | ✅ | 29/11/2026 (ou antérieur) | — | — | CAHIER_FINAL.md ligne C104 (statut du cahier : Sans code (action humaine ou Discord)) | — |
