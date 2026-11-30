@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 30 · ❌ 7 · ⬜ 36**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 35**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -216,7 +216,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A16 | Anglicismes (streak, wishlist, Tierlist, IGDB, « Animations activées », « À vérifier 108 ») | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Restes corrigés : accueil et accueil-v2 « Meilleure série en cours », classement des jeux titré en français (« Mon classement de jeux » au lieu de « Ma tierlist ») ; bibliothèque française depuis #568 ; Tests verts : `src/lib/vocabulaire-francais.test.ts`, `src/components/bibliotheque-vocabulaire.test.tsx` | Recontrôle testeur de l'accueil, de /tierlist et de /wishlist |
 | A17 | Poubelle sur chaque jaquette de la Bibliothèque (confirmation obligatoire) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Constat absent du code : confirmation `RemoveGameConfirmDialog` livrée par #568 (aucun formulaire de retrait direct dans la grille) ; Tests verts : `src/components/bibliotheque-vocabulaire.test.tsx` (4 tests de la confirmation) | Recontrôle testeur : un clic sur la poubelle ouvre « Retirer <jeu> ? », « Annuler » ne retire rien |
 | A18 | Pseudo insultant visible au classement (filtre de pseudos + signalement) | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | Non testé au relevé testeur des 29-30/11 | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
-| A19 | Onglets admin qui débordent sur mobile | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | Non testé au relevé testeur des 29-30/11 | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
+| A19 | Onglets admin qui débordent sur mobile | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Les onglets passaient déjà à la ligne ; les libellés se coupaient mal au milieu des mots. `whitespace-nowrap` sur chaque onglet, et le parcours Playwright `scripts/recette-parcours.mjs` vérifie à 390 px : aucun débordement, les 9 onglets entiers à l'écran, cible ≥ 44 px (capture `mobile-onglets-admin.png`) ; Tests verts : `src/components/admin/AdminTabs.test.tsx` | Recontrôle testeur sur /admin à 390 px ; le test Playwright local reste à lancer sur un poste avec `playwright-core` et Docker |
 | A20 | Titre « Ce soir, on joue à quoi ? » dupliqué | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | S01 | Autorisation de chaque route API et page admin (non-admin = 404/403) | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
 | S02 | IDOR : soirées, équipes, profils masqués, exports | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
