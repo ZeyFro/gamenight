@@ -9,7 +9,7 @@ import { withRoleCreationLock } from "@/lib/discord-role-lock";
 export const maxDuration = 60;
 
 /**
- * Lit `premium_since` des membres (REST, sans gateway) pour les soutiens Nitro. Strictement cosmétique.
+ * Lit `premium_since` des membres (REST, sans gateway) pour les soutiens Nitro. Cosmétique, et source du bonus de 10 % d’XP (`awardXp`).
  * Aucun cron créé automatiquement : la cadence relève de la configuration externe. Éteint
  * (`DISCORD_BOOSTERS_ENABLED` absent), répond `{enabled:false}` en 200 sans rien lire.
  */

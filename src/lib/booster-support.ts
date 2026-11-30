@@ -8,20 +8,21 @@ import type { DeliveryResolver } from "@/lib/notification-executor";
 import { resolveTowerIrregularRoleId, syncTowerIrregularFromDiscord, towerIrregularDiscordSyncEnabled } from "@/lib/tower-irregular-discord-sync";
 
 /**
- * Soutiens Nitro (DISCORD_BOOSTERS_ENABLED) — STRICTEMENT COSMÉTIQUE.
+ * Soutiens Nitro (DISCORD_BOOSTERS_ENABLED) — COSMÉTIQUE + 10 % D'XP (décision du propriétaire du 30/11/2026).
  *
  * Un cron REST (`/api/cron/booster-sync`, sans gateway) lit `premium_since` de chaque membre actif de
  * GameNight (`GET /guilds/{id}/members/{id}`, par lots rotatifs) et tient `BoosterSupport` à jour. Chaque
  * changement d'état est enfilé (événement ADMIN BOOSTER_SUPPORT_SYNC, executor, jamais d'appel direct) :
  * attribution ou retrait AUTOMATIQUE du rôle « Soutien de la Tour » (sans aucune permission) et, une fois,
  * création du rôle et des deux salons réservés (écrit + vocal). Badge/halo du profil et « Mur des soutiens »
- * (/soutiens) lisent cette table.
+ * (/soutiens), fiche `/potes/[id]`, exclusifs boosters de la personnalisation et bonus d'XP (`awardXp`) lisent
+ * cette table.
  *
  * La même lecture sert aussi au grade de prestige Irregular (C008) : le champ `roles` du membre est comparé
  * au rôle Irregular du serveur (`tower-irregular-discord-sync.ts`, sens Discord → site uniquement).
  *
- * Interdits tenus : aucun avantage de jeu (ni XP, ni étages, ni vote, ni classement), aucune permission
- * Discord, aucune suppression de ressource Discord.
+ * Interdits tenus : seul avantage de jeu = +10 % d'XP sur les gains (jamais rétroactif) ; ni étages Tower, ni vote,
+ * ni classement modifiés autrement que par cette XP ; aucune permission Discord, aucune suppression de ressource Discord.
  */
 export const BOOSTER_SYNC_EVENT = "BOOSTER_SUPPORT_SYNC";
 export const BOOSTER_ROLE_NAME = "Soutien de la Tour";
@@ -269,7 +270,7 @@ export interface SupportWallEntry {
 
 /**
  * Mur des soutiens : membres actifs qui boostent. Les profils masqués (UserProfileVisibility HIDDEN)
- * n'apparaissent jamais. Aucune donnée de paiement, aucun classement.
+ * n'apparaissent jamais ; un profil visible avec une ligne de visibilité COMMUNITY apparaît. Aucune donnée de paiement, aucun classement.
  */
 export async function loadSupportWall(communityId: string): Promise<SupportWallEntry[]> {
   const scopedDb = scopedPrisma({ communityIds: [communityId], includesDefault: false });
@@ -277,7 +278,9 @@ export async function loadSupportWall(communityId: string): Promise<SupportWallE
     where: {
       communityId,
       boosting: true,
-      user: { profileVisibility: { is: null }, memberships: { some: { communityId, status: "ACTIVE" } } },
+      // Seul un profil explicitement masqué (HIDDEN) est exclu : une ligne COMMUNITY (réglage enregistré une fois,
+      // profil visible) ne retire JAMAIS un soutien du mur (C089/D15, 30/11/2026).
+      user: { NOT: { profileVisibility: { is: { visibility: "HIDDEN" } } }, memberships: { some: { communityId, status: "ACTIVE" } } },
     },
     orderBy: [{ since: "asc" }, { userId: "asc" }],
     select: { userId: true, since: true, user: { select: { discordName: true, discordAvatar: true } } },

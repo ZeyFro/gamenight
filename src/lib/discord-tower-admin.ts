@@ -36,6 +36,8 @@ const addSchema = z.object({
   consigne: z.string().trim().min(1).max(1500),
   etages: z.number().int().min(1).max(20),
 });
+// `/tower-admin ajouter` : `jeu` facultatif = appid Steam du jeu exigé (jeu déjà présent dans GameNight). Aucune autre option.
+const addWithGameSchema = addSchema.extend({ jeu: z.number().int().min(1).max(2_000_000_000).optional() }).strict();
 // Défi mesurable Steam : `cible` = minutes de jeu (mesure « temps ») ou nombre de succès (mesure « succes », sans nom de succès).
 const addMeasuredSchema = addSchema.extend({
   mesure: z.enum(["temps", "succes"]),
@@ -63,6 +65,7 @@ function messageFor(status: string): string {
   switch (status) {
     case "CREATED": return "✅ Défi solo ajouté au catalogue. Il ne sera proposé que lorsque les défis seront activés.";
     case "DUPLICATE": return "Un défi solo actif porte déjà ce titre.";
+    case "GAME_NOT_FOUND": return "Aucun jeu GameNight n’a cet appid Steam : ajoute d’abord le jeu à une bibliothèque (ou synchronise Steam), puis recommence.";
     case "DEACTIVATED": return "Défi désactivé pour les prochaines attributions. Les tentatives en cours restent intactes.";
     case "ALREADY_INACTIVE": return "Ce défi est déjà désactivé.";
     case "NOT_FOUND": return "Aucun défi solo correspondant à cet ID dans ce serveur.";
@@ -87,8 +90,8 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
   const parsedArgs = parseOptions(args);
   if (!parsedArgs) return { status: 400 };
   if (command.name === "ajouter") {
-    const input = addSchema.safeParse(parsedArgs);
-    if (!input.success || args.length !== 3 || args.some(option => option.type !== 3 && option.type !== 4)) return { status: 400 };
+    const input = addWithGameSchema.safeParse(parsedArgs);
+    if (!input.success || args.length < 3 || args.length > 4 || args.some(option => option.type !== 3 && option.type !== 4)) return { status: 400 };
   } else if (command.name === "ajouter-mesure") {
     const input = addMeasuredSchema.safeParse(parsedArgs);
     if (!input.success || args.length < 6 || args.some(option => option.type !== 3 && option.type !== 4)) return { status: 400 };
@@ -105,11 +108,14 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
     let content = "Impossible de traiter le catalogue maintenant.";
     try {
       if (command.name === "ajouter") {
-        const input = addSchema.parse(parsedArgs);
+        const input = addWithGameSchema.parse(parsedArgs);
         const result = await addSoloTowerChallengeDefinition({
           guildId: interaction.guild_id, title: input.titre, instructions: input.consigne, rewardFloors: input.etages,
+          ...(input.jeu !== undefined ? { requiredSteamAppId: input.jeu } : {}),
         });
-        content = messageFor(result.status);
+        content = result.status === "CREATED" && result.gameName
+          ? `✅ Défi solo ajouté au catalogue, jeu exigé : ${result.gameName.slice(0, 80)}. Il n’est proposé qu’aux joueurs qui possèdent ce jeu dans leur bibliothèque GameNight ; un joueur qui ne le possède plus peut le remplacer une fois (si le remplacement est activé).`
+          : messageFor(result.status);
       } else if (command.name === "ajouter-mesure") {
         const input = addMeasuredSchema.parse(parsedArgs);
         const result = await addSoloTowerChallengeDefinition({

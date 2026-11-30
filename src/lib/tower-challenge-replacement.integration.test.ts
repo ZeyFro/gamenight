@@ -158,4 +158,25 @@ describe.skipIf(!url)("remplacement de défi Tower (PostgreSQL)", () => {
     expect((await replace(id("attempt"), communityId, id("stranger"))).status).toBe("UNAVAILABLE");
     expect((await replace(id("attempt"), otherId, id("stranger"))).status).toBe("NOT_FOUND");
   });
+
+  it("B06 : /tower-admin ajouter avec un jeu exigé (appid Steam) crée un défi à jeu requis, et l'offre « Remplacer » apparaît", async () => {
+    const towerApi = await import("./tower-challenges");
+    const guildId = "9" + String(Date.now()).padStart(17, "0").slice(-17);
+    const appId = 1_900_000_000 + Math.floor(Math.random() * 90_000_000);
+    await db.community.update({ where: { id: communityId }, data: { discordGuildId: guildId } });
+    await db.game.update({ where: { id: id("missing") }, data: { steamAppId: appId } });
+
+    expect(await towerApi.addSoloTowerChallengeDefinition({ guildId, title: "Défi jeu absent", instructions: "Consigne", rewardFloors: 2, requiredSteamAppId: appId + 1 }))
+      .toEqual({ status: "GAME_NOT_FOUND" });
+    const created = await towerApi.addSoloTowerChallengeDefinition({ guildId, title: "Défi jeu exigé", instructions: "Consigne", rewardFloors: 2, requiredSteamAppId: appId });
+    expect(created).toMatchObject({ status: "CREATED", gameName: "missing" });
+    const definition = await db.towerChallengeDefinition.findFirstOrThrow({ where: { communityId, title: "Défi jeu exigé" } });
+    expect(definition.gameId).toBe(id("missing"));
+    expect(await db.towerChallengeDefinition.count({ where: { communityId, title: "Défi jeu absent" } })).toBe(0);
+    // Sans jeu : comportement historique, aucun jeu exigé.
+    expect(await towerApi.addSoloTowerChallengeDefinition({ guildId, title: "Défi libre", instructions: "Consigne", rewardFloors: 2 })).toMatchObject({ status: "CREATED", gameName: null });
+
+    await attempt(definition.id);
+    expect(await lib.getTowerReplacementOffer({ communityId, userId: id("player") })).toEqual({ status: "OFFER", attemptId: id("attempt"), gameName: "missing" });
+  });
 });

@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { loadCommunityProfile, type CommunityProfileView } from "@/lib/discord-community-profile";
-import { renderBoosterAdvantages } from "@/lib/boost-perks";
+import { boosterXpBonusEnabled, renderBoosterAdvantages } from "@/lib/boost-perks";
 import { readBoosterStatus } from "@/lib/discord-boost";
 
 /**
@@ -73,7 +73,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
-    `• \`/boost\` — tes avantages Booster Discord (${state(flags.boost)}).`,
+    `• \`/boost\` — tes avantages Booster : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
     `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}).`,
     "• `/equipe` — `liste`, `moi`, `rejoindre` (selon l’activation des équipes sur ton serveur).",
     `• \`/projet\` — projets d’équipe : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `creer`, `recrutement`, `espace`" : ""} (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
@@ -155,6 +155,7 @@ export function handleSignedCommunityInteraction(body: unknown, timestamp: strin
               ? "Impossible de vérifier ton statut Booster pour le moment. Réessaie dans un instant."
               : renderBoosterAdvantages({
                   enabled: true,
+                  xpBonus: boosterXpBonusEnabled(),
                   active: boost.status === "ACTIVE",
                   since: boost.status === "ACTIVE" ? boost.since : null,
                 });
