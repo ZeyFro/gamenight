@@ -14,11 +14,15 @@ import type { PickableCommunity } from "@/lib/community-picker";
  */
 export function CommunityIcon({ src, name }: { src: string | null; name: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const initial = (name.trim().charAt(0) || "?").toUpperCase();
   const showImage = Boolean(src) && failedSrc !== src;
+  // A07 : l’initiale reste dessinée sous l’image et celle-ci n’apparaît qu’une fois chargée ; sinon le navigateur
+  // montrait son icône d’image cassée le temps du chargement (URL Discord périmée ou lente).
+  const loaded = Boolean(src) && loadedSrc === src;
   return (
     <span className="gn-community-icon relative flex h-6 w-6 shrink-0 items-center justify-center" aria-hidden="true">
-      {!showImage && <span data-testid="community-icon-fallback" className="absolute inset-0 flex items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-foreground">{initial}</span>}
+      <span data-testid="community-icon-fallback" className="absolute inset-0 flex items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-foreground">{initial}</span>
       {showImage && src && (
         <Image
           src={src}
@@ -26,8 +30,9 @@ export function CommunityIcon({ src, name }: { src: string | null; name: string 
           width={24}
           height={24}
           unoptimized
+          onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
-          className="absolute inset-0 rounded-full"
+          className={`absolute inset-0 rounded-full transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
         />
       )}
     </span>
