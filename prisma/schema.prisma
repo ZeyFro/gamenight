@@ -50,6 +50,7 @@ model User {
   profileCustomizations ProfileCustomization[]
   boosterSupports BoosterSupport[]
   gameLevels UserGameLevel[]
+  importedGameRanks UserGameRank[]
   teamApplications TeamApplication[] @relation("TeamApplicant")
   teamApplicationsDecided TeamApplication[] @relation("TeamApplicationDecider")
   tournamentMatchReports TournamentMatchReport[] @relation("TournamentMatchReporter")
@@ -136,6 +137,9 @@ model User {
   epicDisplayName          String?   @db.VarChar(100)
   battleTag                String?   @db.VarChar(100)
   riotId                   String?   @db.VarChar(100)
+  faceitNickname           String?   @db.VarChar(100)
+  hypixelUsername          String?   @db.VarChar(100)
+  gameRankImportCheckedAt  DateTime?
   platformSuggestions      PlatformConnectionSuggestion[]
   steamPublic              Boolean   @default(false)
   preferredGameCategories  String[]  @default([])
@@ -3517,6 +3521,25 @@ model UserGameLevel {
 
   @@id([userId, gameId])
   @@index([gameId, level])
+}
+
+// Rangs compétitifs importés depuis des API publiques. Distincts du niveau
+// déclaratif GameLevel et toujours présentés avec leur source et fraîcheur.
+model UserGameRank {
+  userId     String
+  gameCode   String   @db.VarChar(30)
+  provider   String   @db.VarChar(20)
+  rank       String   @db.VarChar(100)
+  division   String?  @db.VarChar(40)
+  points     Int?
+  profileUrl String?  @db.VarChar(500)
+  fetchedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, gameCode, provider])
+  @@index([gameCode, rank])
+  @@index([userId, fetchedAt])
 }
 
 // Objectifs et critères de recrutement structurés d'une équipe (cahier §11.2). Une ligne au plus par équipe,

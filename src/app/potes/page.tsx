@@ -38,6 +38,7 @@ import { GAME_LEVELS, GAME_LEVEL_LABELS, isGameLevelsEnabled } from "@/lib/game-
 import { COMMUNITY_PREFERENCES, isPlayerMatchingEnabled, parsePlayerMatchingFilters, PLAY_HABITS, PLAYER_LANGUAGES, playerMatchingUserWhere } from "@/lib/player-matching-rules";
 import { loadCompatiblePartners } from "@/lib/player-matching";
 import { isTonightEnabled } from "@/lib/tonight-rules";
+import { GAME_RANK_LABELS, isGameRankImportEnabled } from "@/lib/game-rank-import";
 
 export const metadata = pageMetadata("Potes");
 
@@ -55,6 +56,8 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   if (!user) redirect("/");
   const levelsEnabled = isGameLevelsEnabled();
   const params = (await searchParams) ?? {};
+  const importedRanksEnabled = isGameRankImportEnabled();
+  const rankFilter = importedRanksEnabled && typeof params.rank === "string" && params.rank.trim().length <= 100 ? params.rank.trim() : "";
   const levelFilterParse = levelsEnabled ? parseGameLevelFilter(params) : null;
   // Recherche de joueurs (§12.2) : filtres déclaratifs, toujours combinés aux gardes de communauté et de visibilité.
   const matchingEnabled = isPlayerMatchingEnabled();
@@ -79,7 +82,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   const rawPotes = await prisma.user.findMany({
     // Multi-communautés (PR4) : uniquement les membres de mes communautés
     // (aucun filtre si l'isolation est éteinte).
-    where: { AND: [{ id: { not: user.id } }, friendsEnabled ? { id: { in: friendIds } } : {}, await creationMemberUserWhere(user.id), profileVisibilityWhere(), levelFilterInvalid ? { id: { in: [] } } : gameLevelUserWhere(levelFilter), matchingFilterInvalid ? { id: { in: [] } } : playerMatchingUserWhere(matchingFilter)] },
+    where: { AND: [{ id: { not: user.id } }, friendsEnabled ? { id: { in: friendIds } } : {}, await creationMemberUserWhere(user.id), profileVisibilityWhere(), levelFilterInvalid ? { id: { in: [] } } : gameLevelUserWhere(levelFilter), matchingFilterInvalid ? { id: { in: [] } } : playerMatchingUserWhere(matchingFilter), rankFilter ? { importedGameRanks: { some: { rank: { contains: rankFilter, mode: "insensitive" } } } } : {}] },
     orderBy: { discordName: "asc" },
     select: {
       id: true,
@@ -94,6 +97,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
       steamNowPlayingSeenAt: true,
       // Sprint 3 (FEATURE 6) — chips de tags sur la carte pote.
       userTags: { select: { tag: { select: { id: true, name: true } } } },
+      importedGameRanks: { orderBy: [{ gameCode: "asc" }, { provider: "asc" }] },
     },
   });
   const levelByPote = levelFilter.gameId && levelFilter.level
@@ -175,7 +179,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
 
       {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} query={normalizeFriendSearch(searchQuery) ?? ""} hits={searchHits} />}
 
-      {levelsEnabled && <Card>
+      {(levelsEnabled || importedRanksEnabled) && <Card>
         <form action="/potes" method="get" className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm">Jeu
             <select name="gameId" defaultValue={levelFilter.gameId ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Choisir un jeu</option>{levelGames.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}</select>
@@ -186,7 +190,10 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
           <label className="grid gap-1 text-sm">Comparaison
             <select name="levelMatch" defaultValue={levelFilter.levelMatch ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Ce niveau ou plus</option><option value="exact">Ce niveau exactement</option></select>
           </label>
-          <Button type="submit" size="sm">Filtrer par niveau de jeu</Button>
+          {importedRanksEnabled && <label className="grid gap-1 text-sm">Rang importé
+            <input name="rank" type="search" maxLength={100} defaultValue={rankFilter} placeholder="Ex. Gold, FACEIT 8" className="rounded-lg border border-border bg-background px-3 py-2 text-base" />
+          </label>}
+          <Button type="submit" size="sm">Appliquer les filtres</Button>
           <Link href="/potes" className="text-sm text-accent">Réinitialiser</Link>
         </form>
         {levelFilterInvalid && <p role="alert" className="mt-2 text-sm text-destructive">Choisis un jeu pour filtrer par niveau de jeu.</p>}
@@ -268,6 +275,8 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                           </span>
                         </div>
                       </div>
+
+                      {importedRanksEnabled && pote.importedGameRanks.length > 0 && <p className="text-xs text-muted">{pote.importedGameRanks.slice(0, 3).map(entry => `${GAME_RANK_LABELS[entry.gameCode] ?? entry.gameCode}: ${entry.rank}${entry.division ? ` ${entry.division}` : ""}`).join(" · ")}</p>}
                     </div>
 
                     <div className="flex flex-col gap-3 p-4 pt-10">
