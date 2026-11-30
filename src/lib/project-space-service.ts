@@ -6,10 +6,11 @@ import { logger } from "@/lib/logger";
 import { projectOrganizerEnabled, shouldArchive } from "@/lib/projects-rules";
 
 /**
- * Fils Discord d'un projet (flag `PROJECT_ORGANIZER_ENABLED`) : un fil PUBLIC d'annonce et un fil
- * PRIVÉ réservé à l'organisateur et aux participants validés, créés dans le salon des soirées de la
- * communauté. Archivés 7 jours après la clôture (archivage, jamais de suppression). Aucun appelant
- * n'écrit directement sur Discord : l'executor appelle ces fonctions (`project-space-queue.ts`).
+ * Fils Discord d'un projet (flag `PROJECT_ORGANIZER_ENABLED`) : un fil PUBLIC d'annonce créé avec le
+ * projet, et un fil PRIVÉ réservé à l'organisateur et aux participants validés, créé à la PREMIÈRE
+ * validation d'un participant (C083b). Archivés 7 jours après la clôture, et supprimés si
+ * l'organisateur supprime le projet (C083b). Aucun appelant n'écrit directement sur Discord :
+ * l'executor appelle ces fonctions (`project-space-queue.ts`).
  * Idempotent : chaque identifiant est persisté avant l'étape suivante.
  */
 export interface ProjectSpaceApi {
@@ -18,6 +19,7 @@ export interface ProjectSpaceApi {
   addThreadMember(threadId: string, discordUserId: string): Promise<void>;
   removeThreadMember(threadId: string, discordUserId: string): Promise<void>;
   archiveThread(threadId: string): Promise<void>;
+  deleteThread(threadId: string): Promise<void>;
 }
 
 export interface ProjectSpaceProject {
@@ -48,7 +50,7 @@ export interface ProjectSpacePort {
 }
 
 export type ProjectSpaceStatus =
-  | "created" | "reused" | "updated" | "archived" | "nothing_to_do"
+  | "created" | "reused" | "updated" | "archived" | "deleted" | "nothing_to_do"
   | "disabled" | "not_found" | "not_open" | "not_due" | "not_configured" | "failed";
 
 export interface ProjectSpaceResult {
@@ -112,18 +114,15 @@ export async function provisionProjectSpace(input: {
     if (!project.destination) return { status: "not_configured" };
     const { guildId, channelId } = project.destination;
     let publicThreadId = project.publicThreadId;
-    let privateThreadId = project.privateThreadId;
+    const privateThreadId = project.privateThreadId;
     if (publicThreadId && privateThreadId) return { status: "reused", publicThreadId, privateThreadId };
     if (!publicThreadId) {
       publicThreadId = await input.api.createPublicThread(channelId, cleanName(project.name, "Projet"), `Projet « ${project.name} » : les entrées sont validées par l'organisateur sur GameNight.`);
       await port.save(project.id, { guildId, parentChannelId: channelId, publicThreadId });
     }
-    if (!privateThreadId) {
-      privateThreadId = await input.api.createPrivateThread(channelId, cleanName(project.name, "Projet (privé)"));
-      await port.save(project.id, { guildId, parentChannelId: channelId, privateThreadId });
-    }
-    for (const discordId of project.roster) await input.api.addThreadMember(privateThreadId, discordId);
-    return { status: project.publicThreadId || project.privateThreadId ? "reused" : "created", publicThreadId, privateThreadId };
+    // C083b : le fil PRIVÉ n'est PAS créé ici — il naît à la première validation
+    // d'un participant (`syncProjectSpaceMember`), ce qui évite un espace privé vide.
+    return { status: "created", publicThreadId, ...(privateThreadId ? { privateThreadId } : {}) };
   } catch (error) {
     logger.warn("project-space", "Création des fils du projet impossible.", { errorType: error instanceof Error ? error.name : "unknown", errorMessage: error instanceof Error ? error.message : "unknown" });
     return { status: "failed" };
@@ -143,12 +142,53 @@ export async function syncProjectSpaceMember(input: {
   try {
     const project = await port.load(input.projectId);
     if (!project) return { status: "not_found" };
-    if (!project.privateThreadId || project.status === "ARCHIVED") return { status: "nothing_to_do" };
+    if (project.status !== "OPEN") return { status: "nothing_to_do" };
+    if (!project.privateThreadId) {
+      // C083b : création du fil privé à la PREMIÈRE validation d'un participant
+      // (l'acceptation enfile cette synchronisation). L'organisateur y est ajouté
+      // aussi : il est le premier de `roster`.
+      if (!project.destination) return { status: "not_configured" };
+      if (!project.roster.includes(input.discordId)) return { status: "nothing_to_do" };
+      const privateThreadId = await input.api.createPrivateThread(
+        project.destination.channelId,
+        cleanName(project.name, "Projet (privé)"),
+      );
+      await port.save(project.id, {
+        guildId: project.destination.guildId,
+        parentChannelId: project.destination.channelId,
+        privateThreadId,
+      });
+      for (const discordId of project.roster) await input.api.addThreadMember(privateThreadId, discordId);
+      return { status: "created", privateThreadId };
+    }
     if (project.roster.includes(input.discordId)) await input.api.addThreadMember(project.privateThreadId, input.discordId);
     else await input.api.removeThreadMember(project.privateThreadId, input.discordId);
     return { status: "updated" };
   } catch (error) {
     logger.warn("project-space", "Synchronisation d'accès au projet impossible.", { errorType: error instanceof Error ? error.name : "unknown" });
+    return { status: "failed" };
+  }
+}
+
+/**
+ * Suppression demandée par l'organisateur (C083b) : supprime définitivement les fils Discord du
+ * projet. Appelée AVANT la suppression de la ligne `Project` ; les identifiants viennent du
+ * payload de la demande (la ligne n'existe alors plus quand l'executor la traite).
+ */
+export async function deleteProjectThreads(input: {
+  publicThreadId?: string | null;
+  privateThreadId?: string | null;
+  api: ProjectSpaceApi;
+  env?: Record<string, string | undefined>;
+}): Promise<ProjectSpaceResult> {
+  if (!projectOrganizerEnabled(input.env ?? process.env)) return { status: "disabled" };
+  if (!input.publicThreadId && !input.privateThreadId) return { status: "nothing_to_do" };
+  try {
+    if (input.privateThreadId) await input.api.deleteThread(input.privateThreadId);
+    if (input.publicThreadId) await input.api.deleteThread(input.publicThreadId);
+    return { status: "deleted" };
+  } catch (error) {
+    logger.warn("project-space", "Suppression des fils du projet impossible.", { errorType: error instanceof Error ? error.name : "unknown" });
     return { status: "failed" };
   }
 }

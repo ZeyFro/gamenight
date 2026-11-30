@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { syncMemberIrregularNow } from "@/lib/booster-support";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { getCurrentUser } from "@/lib/current-user";
@@ -27,6 +29,8 @@ export default async function TowerSeasonPodiumPage() {
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
+  // C008 : relit le rôle Irregular après la réponse (au plus toutes les 5 min) ; visible au chargement suivant.
+  after(() => syncMemberIrregularNow({ userId: user.id }));
   const result = communityId ? await getTowerSeasonPodium({ userId: user.id, communityId }) : null;
   const progress = communityId ? await getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId }) : null;
   const teams = communityId ? await getTowerTeamStandings({ userId: user.id, communityId }) : null;
