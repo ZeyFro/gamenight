@@ -1121,13 +1121,17 @@ export async function settleDueTowerChallenges(deadline: Date) {
 
 const towerGuildId = z.string().regex(/^[0-9]{16,20}$/);
 const towerDefinitionId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
-const soloDefinitionInput = z.object({ guildId: towerGuildId }).merge(towerChallengeDefinitionContentSchema).merge(towerChallengeMeasureSchema)
+// `requiredSteamAppId` (B06/C078, 30/11/2026) : jeu exigé, désigné par l'appid Steam d'un jeu DÉJÀ présent dans le catalogue
+// GameNight (table Game, globale) ; il devient `gameId` : le défi n'est proposé qu'aux joueurs qui possèdent ce jeu, et un joueur
+// qui ne le possède plus peut le remplacer une fois (TOWER_CHALLENGE_REPLACEMENT_ENABLED).
+const soloDefinitionInput = z.object({ guildId: towerGuildId, requiredSteamAppId: z.number().int().min(1).max(2_000_000_000).optional() })
+  .merge(towerChallengeDefinitionContentSchema).merge(towerChallengeMeasureSchema)
   .refine(isCoherentMeasure, { message: "Mesure Steam incomplète ou incohérente" });
 
 export async function addSoloTowerChallengeDefinition(input: unknown) {
   const parsed = soloDefinitionInput.safeParse(input);
   if (!parsed.success) return { status: "INVALID" } as const;
-  const { guildId, title, instructions, rewardFloors, measureKind, measureAppId, measureTarget, measureAchievement } = parsed.data;
+  const { guildId, title, instructions, rewardFloors, measureKind, measureAppId, measureTarget, measureAchievement, requiredSteamAppId } = parsed.data;
   return prisma.$transaction(async tx => {
     const community = await tx.community.findFirst({
       where: { discordGuildId: guildId, status: "ACTIVE" }, select: { id: true },
@@ -1140,12 +1144,17 @@ export async function addSoloTowerChallengeDefinition(input: unknown) {
       select: { id: true },
     });
     if (duplicate) return { status: "DUPLICATE" } as const;
+    const game = requiredSteamAppId === undefined ? null : await tx.game.findFirst({
+      where: { steamAppId: requiredSteamAppId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true },
+    });
+    if (requiredSteamAppId !== undefined && !game) return { status: "GAME_NOT_FOUND" } as const;
     const definition = await scopedDb.towerChallengeDefinition.create({
       data: { communityId: community.id, mode: "SOLO", title, instructions, rewardFloors, active: true,
+        ...(game ? { gameId: game.id } : {}),
         ...(measureKind ? { measureKind, measureAppId, measureTarget, measureAchievement: measureAchievement ?? null } : {}) },
       select: { id: true },
     });
-    return { status: "CREATED", id: definition.id } as const;
+    return { status: "CREATED", id: definition.id, gameName: game?.name ?? null } as const;
   });
 }
 

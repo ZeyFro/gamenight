@@ -80,6 +80,30 @@ describe("droits des commandes The Tower", () => {
     expect(mocks.importTeamPack).toHaveBeenCalledWith({ guildId: guild });
     expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Catalogue d'équipe prêt : 8") }));
   });
+  it("ajouter : option facultative « jeu » (appid Steam) transmise comme jeu exigé ; option inconnue refusée", async () => {
+    const now = String(Math.floor(Date.now() / 1000));
+    const ajouter = (extra: { type: number; name: string; value: string | number }[]) => {
+      const request = body("32") as unknown as { data: { options: { type: number; name: string; options?: unknown[] }[] } };
+      request.data.options[0] = { type: 1, name: "ajouter", options: [
+        { type: 3, name: "titre", value: "[TEST] Jeu exigé" }, { type: 3, name: "consigne", value: "Consigne" }, { type: 4, name: "etages", value: 1 }, ...extra,
+      ] };
+      return request;
+    };
+    mocks.add.mockResolvedValue({ status: "CREATED", id: "def", gameName: "Deadlock" });
+    mocks.edit.mockResolvedValue({ ok: true });
+    const response = handleSignedTowerAdminInteraction(ajouter([{ type: 4, name: "jeu", value: 1422450 }]), now);
+    await response.runTower?.();
+    expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ requiredSteamAppId: 1422450, rewardFloors: 1 }));
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("jeu exigé : Deadlock") }));
+
+    mocks.add.mockResolvedValue({ status: "GAME_NOT_FOUND" });
+    const missing = handleSignedTowerAdminInteraction(ajouter([{ type: 4, name: "jeu", value: 1 }]), now);
+    await missing.runTower?.();
+    expect(mocks.edit).toHaveBeenLastCalledWith(expect.objectContaining({ content: expect.stringContaining("Aucun jeu GameNight n’a cet appid Steam") }));
+
+    expect(handleSignedTowerAdminInteraction(ajouter([{ type: 4, name: "autre", value: 1 }]), now).status).toBe(400);
+  });
+
   it.each([
     [new TypeError("private-token-cookie-email"), "TypeError"],
     [Object.assign(new Error("private-token-cookie-email"), { name: "PrivateCustomName" }), "UnknownTowerError"],

@@ -34,6 +34,59 @@ Les deux commandes n'importent pas de fichier fourni à l'exécution : elles lis
 - Chaque consigne porte les règles du cahier §18-20 : preuve postérieure à l'attribution, exploit jamais réutilisé d'un autre défi, aucun achat requis (jeu gratuit accepté), aucune validation par IA. `src/lib/tower-s1-catalogue.test.ts` les contrôle avec le parseur réel.
 - L'import n'envoie aucune annonce. Contrôle ensuite : `/tower-admin defis page:1` (12 défis par page).
 
+## Commandes du catalogue : `/tower-admin ajouter` et `/tower-admin ajouter-mesure` (état au 30/11/2026)
+
+Réservées à « Gérer le serveur » ou Administrateur, dans le serveur `TOWER_DISCORD_GUILD_ID` ; réponses privées. Source : `src/lib/discord-tower-admin.ts`, manifeste `scripts/discord-commands.json`. **Le manifeste a changé le 30/11 (option `jeu`, description de `/boost`) : réenregistrer les commandes** (`/admin/discord-commands`, mode `execute`, voir docs/SOIREE_ACTIVATION.md § 9 sexies) avant de les taper, sinon Discord n'affiche pas `jeu`.
+
+### `/tower-admin ajouter` (défi solo, preuve + vote)
+
+| Option | Type | Obligatoire | Règle |
+| --- | --- | --- | --- |
+| `titre` | texte | oui | 1 à 120 caractères ; refus `DUPLICATE` si un défi solo **actif** porte déjà ce titre (casse ignorée) |
+| `consigne` | texte | oui | 1 à 1500 caractères (une seule ligne côté Discord) |
+| `etages` | entier | oui | 1 à 20 ; barème du catalogue : 1 facile, 2 moyen, 3 difficile |
+| `jeu` | entier | non | **Jeu exigé** : appid Steam d'un jeu **déjà présent dans le catalogue GameNight** (table `Game`, colonne `steamAppId`, alimentée par la synchro Steam ou un ajout en bibliothèque). Il devient `TowerChallengeDefinition.gameId`. Appid inconnu : refus « Aucun jeu GameNight n'a cet appid Steam », rien n'est créé. |
+
+Avant le 30/11, aucune option ne permettait de déclarer un jeu exigé, et ni les packs `importer` ni les propositions ne remplissent `gameId` : **aucun défi du catalogue n'exigeait de jeu**, d'où le bouton « Remplacer » jamais vu (B06 / C078). Les packs du dépôt ne peuvent pas porter de jeu exigé : `gameId` est un identifiant propre à chaque base. Les défis à jeu exigé passent donc par cette commande.
+
+Effet d'un jeu exigé :
+- **Attribution** (`claimSoloTowerChallenge`) : le défi n'est proposé qu'aux joueurs qui ont ce jeu **possédé** dans leur bibliothèque GameNight (`UserGame.owned`). Le tirage est aléatoire parmi les défis jouables jamais tentés par le joueur (sinon parmi tous les défis jouables), un défi toutes les 12 h.
+- **Remplacement** (`TOWER_CHALLENGE_REPLACEMENT_ENABLED`, bouton sur `/tower`) : visible seulement si le défi solo en cours est à réaliser, non expiré, jamais remplacé, **et que le joueur ne possède plus le jeu**. Comme l'attribution exige le jeu, le bouton apparaît en pratique quand le joueur retire le jeu de sa bibliothèque (case « possédé » décochée) après l'attribution. Le remplaçant a le même nombre d'étages ; quota et échéance inchangés.
+
+### `/tower-admin ajouter-mesure` (défi solo validé automatiquement par Steam, C079)
+
+| Option | Type | Obligatoire | Règle |
+| --- | --- | --- | --- |
+| `titre`, `consigne`, `etages` | | oui | mêmes règles que ci-dessus |
+| `mesure` | choix | oui | `temps` (minutes de jeu depuis l'attribution, plafonnées à 120 min par jour de Paris) ou `succes` (succès débloqués depuis l'attribution) |
+| `appid` | entier | oui | appid Steam du jeu mesuré (1 à 2 000 000 000) |
+| `cible` | entier | oui | minutes (`temps`) ou nombre de succès (`succes`), 1 à 100 000 ; au-delà de 240 min, jamais atteint automatiquement en 48 h |
+| `succes` | texte | non | nom technique d'un succès précis (lettres, chiffres, `_ . -`), seulement avec `mesure:succes` |
+
+Un défi mesurable n'est tiré que pour un joueur au compte Steam lié, qui possède l'appid dans sa bibliothèque synchronisée, et seulement si `TOWER_STEAM_AUTOVALIDATE_ENABLED` est allumé (avec ses prérequis, docs/TOWER_STEAM_AUTOVALIDATE.md).
+
+### Commandes à taper par le testeur ZeyFro (ne pas exécuter depuis le dépôt)
+
+Prérequis : commandes réenregistrées (ci-dessus). Remplacer l'appid par celui d'un jeu présent dans GameNight si GameNight répond « Aucun jeu GameNight n'a cet appid Steam » (Deadlock = 1422450, Counter-Strike 2 = 730, Rocket League = 252950).
+
+B06 / C078, défi à jeu exigé :
+
+```
+/tower-admin ajouter titre:[TEST] Jeu exigé — Deadlock consigne:[TEST] Joue une partie de Deadlock et partage une capture de l'écran de fin avec ton code de preuve écrit dans le chat. Preuve postérieure à l'attribution, jamais réutilisée d'un autre défi. etages:1 jeu:1422450
+```
+
+Réponse attendue : « ✅ Défi solo ajouté au catalogue, jeu exigé : Deadlock… ». Contrôle du bouton : un joueur qui possède Deadlock dans GameNight tire ce défi sur `/tower`, décoche « possédé » pour Deadlock (ou le retire de sa bibliothèque), recharge `/tower` : le bouton « Remplacer » apparaît ; un clic donne un défi au même nombre d'étages.
+
+C079, défi mesurable Steam attribuable à ZeyFro (appid d'un jeu de **sa** bibliothèque Steam synchronisée, profil public ; exemple Deadlock) :
+
+```
+/tower-admin ajouter-mesure titre:[TEST] Steam — 30 minutes consigne:[TEST] Joue 30 minutes à Deadlock depuis l'attribution du défi. Validation automatique par ton temps de jeu Steam (profil public), plafonnée à 2 h par jour ; profil privé = preuve et vote. etages:1 mesure:temps appid:1422450 cible:30
+```
+
+Variante succès : `/tower-admin ajouter-mesure titre:[TEST] Steam — 1 succès consigne:[TEST] Débloque un succès Steam dans Deadlock depuis l'attribution du défi. Validation automatique. etages:1 mesure:succes appid:1422450 cible:1`.
+
+Limite connue (signalée, non corrigée) : aucune commande n'attribue un défi précis à un joueur. Le tirage reste aléatoire parmi les défis jouables jamais tentés : le défi `[TEST]` n'arrive qu'avec une probabilité d'environ 1 sur le nombre de ces défis, un tirage toutes les 12 h. Désactiver ensuite les défis `[TEST]` avec `/tower-admin desactiver id:<id affiché par /tower-admin defis>`.
+
 ## Contrôle
 
 - `/tower` répond et affiche le catalogue importé.

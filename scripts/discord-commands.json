@@ -97,6 +97,14 @@
             "required": true,
             "min_value": 1,
             "max_value": 20
+          },
+          {
+            "type": 4,
+            "name": "jeu",
+            "description": "Jeu exigé (facultatif) : appid Steam d’un jeu déjà présent dans GameNight",
+            "required": false,
+            "min_value": 1,
+            "max_value": 2000000000
           }
         ]
       },
