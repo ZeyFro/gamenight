@@ -13,6 +13,7 @@ import { getTowerWeeklyRecap } from "@/lib/tower-weekly-recap";
 import type { TowerTeamStanding } from "@/lib/tower-team-standings-rules";
 import { TeamBadge } from "@/app/equipes/TeamBadge";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
+import { pastSeasonHeading } from "@/lib/tower-challenge-seasons";
 
 export const metadata = pageMetadata("Palmarès The Tower");
 
@@ -35,7 +36,7 @@ export default async function TowerSeasonPodiumPage() {
     <Link href="/tower" className="text-sm text-accent underline-offset-4 hover:underline">← The Tower</Link>
     <header>
       <h1 className="text-3xl font-bold text-foreground">Palmarès de la dernière saison</h1>
-      <p className="mt-2 text-muted">Les trois premières places parmi les membres actifs de ton serveur. Les joueurs strictement à égalité partagent la même place.</p>
+      <p className="mt-2 text-muted">Saison terminée, distincte de la saison en cours affichée sur l’accueil et dans The Tower. Les trois premières places parmi les membres actifs de ton serveur ; les joueurs strictement à égalité partagent la même place.</p>
     </header>
     {weekly?.status === "RECAP" ? <Card>
       <h2 className="text-xl font-semibold text-foreground">La semaine à The Tower</h2>
@@ -62,7 +63,7 @@ export default async function TowerSeasonPodiumPage() {
     </Card> : null}
     {result?.status === "PODIUM" ? <>
       <Card>
-        <h2 className="text-xl font-semibold text-foreground">{result.season.name}</h2>
+        <h2 className="text-xl font-semibold text-foreground">{pastSeasonHeading(result.season.name)}</h2>
         <p className="mt-2 text-sm text-muted">À partir du {date.format(result.season.startAt)}, jusqu’au {date.format(new Date(result.season.endAt.getTime() - 1))} inclus, heure de Paris.</p>
         <p className="mt-2 text-sm text-muted">Départage : étages remportés, puis défis difficiles réussis, puis premier joueur arrivé à ce total.</p>
         {isTowerSeasonAwardsEnabled() ? <p className="mt-2 text-sm"><Link href="/tower/hall-of-fame" className="text-accent underline-offset-4 hover:underline">Hall of Fame : les podiums de toutes les saisons</Link></p> : null}
