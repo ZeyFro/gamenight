@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 32 · ❌ 7 · ⬜ 33**
+**Compteurs : ✅ 111 / 182 (hors 🚫 5) · 🟡 33 · ❌ 6 · ⬜ 32**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -198,7 +198,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | D18 | Rappel : suppression des 134 rôles Étage avant la création automatique de rôles (action m… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne D18 (statut du cahier : ✅ Fait) | — |
 | D19 | Principe : tous les interrupteurs OFF par défaut, écritures Discord par la file et l'exec… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne D19 (statut du cahier : ✅ Fait) | — |
 | D20 | Principe : aucune IA ne valide une preuve ; récompenses cosmétiques | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne D20 (statut du cahier : ✅ Fait) | — |
-| A01 | Lien d'invitation Disboard vers #moderator-only, inconnus qui arrivent | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Discord → ChatGPT) |
+| A01 | Lien d'invitation Disboard vers #moderator-only, inconnus qui arrivent | AUDIT_VISUEL_20261123 | ✅ | 30/11/2026 00:05 | ChatGPT opérateur | ZeyFro | Trois invitations staff révoquées ; DISBOARD confirme le lien enregistré pour bienvenue après droits Voir/Créer invitation dans ce seul salon. Lien du site réorienté vers bienvenue | Contrôler le lien sur le prochain déploiement, sans refaire les invitations |
 | A02 | #bienvenue vide pour Régulars, messages Koya de départ | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : messages de départ Koya dans #bienvenue | À faire par ZeyFro sur Discord (section dédiée) |
 | A03 | Deux niveaux contradictoires (« Niveau 4 » / « Niveau d'XP 1 », 92 % / 15 %) : un seul « Niveau d'XP » | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A04 | Saisons contradictoires (accueil « Saison 2 » / Tower « S3 · 2026 ») : aligner sur la saison Tower (S1 déc–mars) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Les deux pages lisaient déjà la même source, mais rien ne distinguait la saison en cours d'un palmarès : l'accueil dit maintenant « Saison en cours : S3 · 2026 » et le palmarès/distinctions « Palmarès · Été · 2026 · saison terminée » ; Tests verts : `src/lib/tower-season-labels.test.ts` | Recontrôle testeur : accueil, /tower, /saisons et /tower/palmares affichent la même saison en cours, le palmarès porte la mention « saison terminée » |
@@ -208,14 +208,14 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A08 | Statistiques incohérentes (18 soirées/5 actifs puis 0/0 ; 8, 9 ou 10 membres) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Cause restante : le classement comptait ses lignes classées (8) au lieu des membres actifs (9) ; il lit maintenant `getGroupMemberCounts` comme l'accueil et Potes. Total de soirées relevé au jeu le plus joué par `reconcileGroupStats` (#564) ; Tests verts : `src/lib/group-stats-rules.test.ts`, `src/lib/group-stats-pages.test.ts` | Recontrôle testeur : accueil « X soirées jouées » cohérent avec le jeu le plus joué, même nombre de membres sur accueil, Potes et classement |
 | A09 | Titres de niveau (1-4 « Recrue », 5 « Noob ») | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A10 | Message YAGPDB en anglais dans #règlement | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
-| A11 | TempVoice non fonctionnel, catégories en anglais et en double | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : message TempVoice en anglais dans #comment-gravir-la-tour | À faire par ZeyFro sur Discord (section dédiée) |
+| A11 | TempVoice non fonctionnel, catégories en anglais et en double | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 00:10–00:18 | ChatGPT opérateur | ZeyFro | TempVoice installé sans Administrateur (286280720). Créateur et catégorie en français ; test muet : création, déplacement, Voix connectée, départ et disparition. Nom Salon de {OWNER_NICKNAME} enregistré via dashboard (à revalider) | Contrôle du message anglais signalé par le testeur dans comment-gravir-la-tour ; contrôle des doublons et du nom après sauvegarde |
 | A12 | /notifications en 404 | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A13 | Création de soirée : tout le monde coché par défaut, jargon (« Deadline de vote », « session », « rappel custom », {pote} {jeu} {heure}) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Aide du rappel réécrite sans jeton : une phrase et un exemple concret ; les cases de participants ne sont plus cochées par défaut ; Tests verts : `src/app/sessions/rappel-personnalise-aide.test.ts` | Recontrôle testeur du formulaire de création de soirée (aide + participants) |
 | A14 | Aucun salon indiqué pour le bot dans /aide | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A15 | « Guide » flottant, « Se déconnecter » en bas de l'accueil | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : « Découvrir GameNight » et « ? » flottants | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A16 | Anglicismes (streak, wishlist, Tierlist, IGDB, « Animations activées », « À vérifier 108 ») | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Restes corrigés : accueil et accueil-v2 « Meilleure série en cours », classement des jeux titré en français (« Mon classement de jeux » au lieu de « Ma tierlist ») ; bibliothèque française depuis #568 ; Tests verts : `src/lib/vocabulaire-francais.test.ts`, `src/components/bibliotheque-vocabulaire.test.tsx` | Recontrôle testeur de l'accueil, de /tierlist et de /wishlist |
 | A17 | Poubelle sur chaque jaquette de la Bibliothèque (confirmation obligatoire) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Constat absent du code : confirmation `RemoveGameConfirmDialog` livrée par #568 (aucun formulaire de retrait direct dans la grille) ; Tests verts : `src/components/bibliotheque-vocabulaire.test.tsx` (4 tests de la confirmation) | Recontrôle testeur : un clic sur la poubelle ouvre « Retirer <jeu> ? », « Annuler » ne retire rien |
-| A18 | Pseudo insultant visible au classement (filtre de pseudos + signalement) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Masquage livré : liste de mots par défaut + `PUBLIC_NAME_BLOCKED_WORDS`, « Joueur masqué » au classement, podiums, séries et Potes ; lien « Signaler ce pseudo au staff » vers la marche à suivre du guide (commande Discord « Signaler ») ; Tests verts : `src/lib/public-name.test.ts` | Recontrôle testeur : un pseudo insultant apparaît « Joueur masqué » au classement et dans Potes, le lien mène au guide |
+| A18 | Pseudo insultant visible au classement (filtre de pseudos + signalement) | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | Non testé au relevé testeur des 29-30/11 | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A19 | Onglets admin qui débordent sur mobile | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Les onglets passaient déjà à la ligne ; les libellés se coupaient mal au milieu des mots. `whitespace-nowrap` sur chaque onglet, et le parcours Playwright `scripts/recette-parcours.mjs` vérifie à 390 px : aucun débordement, les 9 onglets entiers à l'écran, cible ≥ 44 px (capture `mobile-onglets-admin.png`) ; Tests verts : `src/components/admin/AdminTabs.test.tsx` | Recontrôle testeur sur /admin à 390 px ; le test Playwright local reste à lancer sur un poste avec `playwright-core` et Docker |
 | A20 | Titre « Ce soir, on joue à quoi ? » dupliqué | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | S01 | Autorisation de chaque route API et page admin (non-admin = 404/403) | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | OK : gardes automatiques api-routes-auth, cron-routes-auth, admin-guards ; 228 actions serveur authentifiées (docs/SECURITE.md § S01) | Preuve réelle : Melah<3 (non admin) sur /admin, /admin/journal, /api/admin/tower-preflight |
@@ -234,7 +234,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A22 | Preuve Tower : 400 nu sur lien invalide | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | Corrigé dans la PR #668 (CI verte, à fusionner) ; à constater en réel dans Discord |
 | A23 | Cron tower-steam-autovalidate : « Transaction not found » | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | Corrigé et fusionné (PR #663) ; à constater au prochain passage du cron |
 | A24 | Violation CSP « eval » (Zod) qui fige /bibliotheque, /, /sessions, /sessions/new | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | PR Codex #669 ouverte, relecture et fusion à faire |
-| A25 | Fils Discord orphelins après suppression d'une soirée (cmx2a0kh, cmx29yr0, cmx29wxd, cmx0z0ll) | CONSTAT_20261129 | ⬜ | 29/11/2026 | — | — | — | Corriger la suppression, vérifier DISCORD_THREAD_CLEANUP_MODE, script de nettoyage si besoin ; 30/11 : suppression qui enfile toujours le nettoyage du fil corrigée dans PR #674 (B05) ; script de nettoyage des fils orphelins existants (cmx2a0kh, cmx29yr0, cmx29wxd, cmx24ifu, cmx0z0ll, cmwuswnq) reste à faire ; `DISCORD_THREAD_CLEANUP_MODE` = dry_run en Production |
+| A25 | Fils Discord orphelins après suppression d'une soirée (cmx2a0kh, cmx29yr0, cmx29wxd, cmx0z0ll) | CONSTAT_20261129 | 🟡 | 30/11/2026 00:12 | ChatGPT opérateur | ZeyFro | Six fils ciblés supprimés après correspondance SQL/nom UI : cmx2a0kh, cmx29yr0, cmx29wxd, cmx24ifu, cmx0z0ll, cmwuswnq ; absents de la liste. Espace courant 1576678020738191410 de cmwuswnq préservé | Cause racine B05 : code #674 livré, script #704 encore en PR ; aucune répétition de la suppression des six anciens fils |
 | A26 | Libellé « Visibilité : Publique » : une soirée sans jeu n'est pas annoncée | CONSTAT_20261129 | ⬜ | 29/11/2026 | — | — | — | L'indiquer dans le formulaire et dans PROCEDURES_PREUVES.md (C003) |
 | A27 | Salons « verrouillés » (étiquette Discord « privé pour @everyone ») | CONSTAT_20261130 | ✅ | 29-30/11/2026 | Testeur navigateur | Melah<3 | Pas un bug : Melah<3 lit et écrit dans général, qui-joue-ce-soir et présentations | — |
 
@@ -244,3 +244,489 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | B04 | Pas de nom de soirée | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Corrigé dans PR #674 (champ « Nom (facultatif) », migration `20261130100000_session_name`), à prouver en réel : nom visible sur la fiche, la liste et le titre de l'annonce Discord |
 | B05 | Fil Discord laissé orphelin à la suppression d'une soirée | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Corrigé dans PR #674 (nettoyage du fil toujours enfilé, dans la transaction de suppression), à prouver en réel : supprimer une soirée annoncée, son fil disparaît. Script des fils orphelins existants : reste à faire (voir A25) |
 | B09 | Aucun vocal privé à T-30 (soirée publique, fil privé créé, invitée non acceptée, pas de jeu retenu) | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Conditions établies par le code et écrites dans PROCEDURES_PREUVES.md § C053 étape 4 : pas de vocal pour une soirée PUBLIC (cas du 30/11, comportement voulu), ni en vote, ni sans invité actif, ni à moins de 2 personnes ; aucun bug de code constaté ; preuve réelle attendue avec une soirée privée ou sur candidature acceptée |
+
+## Réconciliation opérateur — 30/11/2026 17:43 Paris
+
+Main courant conservé pour tous les autres statuts : les relevés ci-dessous sont historiques (session de 00 h), non des preuves répétées cet après-midi. Le complément initial demandait C020 verte pour les commandes ; le cahier et le test la définissent comme le bouton Remplacer. C020 reste donc partielle selon la règle commune, sans affaiblir le test. Les échecs précédents du run 46322337497 (unitaires et tranche PostgreSQL 1) provenaient de cette différence de statut. Aucune relance identique ni correction applicative. Mise à jour de main dans la branche et conservation des lignes plus récentes, puis validation ciblée du compteur.
+
+## Journal opérateur du 30 novembre 2026
+
+### SELECT demandés — exécutés le 30/11 vers 00:04 Paris
+
+Transaction Production explicitement READ ONLY ; résultats complets ci-dessous, sans mutation. Doublons = groupes de lignes SEND, pas preuve automatique de messages visibles en double.
+
+#### Requête 1
+
+```json
+[
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmv56g6rp0001la067cq7jnnz:member:cmt2lnjzy0000l9043g7ni33a",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmv56g6rp0001la067cq7jnnz:member:cmt6v5v8g0000jp04ei3edw8o",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmue1hf440001js04mss9bayg:invite:cmue1hfer0005js04p99tp9ok",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmv0ulk400001ld067kerxljp:creator-member",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:member:cmw9mozms0000l808ae9ds4v4",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmv0ptnl00001k206n5b2pcgx:invite:cmv0pu2sq0014k206s28cvmoh",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmx0z28b2000ilh089mixnr0x:member:cmw9mozms0000l808ae9ds4v4",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmue1hf440001js04mss9bayg:invite:cmue1hfk20007js040lrfdsaz",
+    "count": "3"
+  },
+  {
+    "targetSlot": "553922938101825536:ADMIN:cmwuswnqz0001jt07suzos0ly:session-space-provision",
+    "count": "16"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmv56g6rp0001la067cq7jnnz:member:cmt3j06650000l404d080mthp",
+    "count": "2"
+  },
+  {
+    "targetSlot": "default-guild:SESSION:cmue1hf440001js04mss9bayg:invite:cmue1hfpc0009js04kn7l2y05",
+    "count": "3"
+  },
+  {
+    "targetSlot": "default-guild:TOURNAMENT:cmuplf3rv0003jj04wudwdfl1:member:cmt2lnjzy0000l9043g7ni33a",
+    "count": "2"
+  }
+]
+```
+
+#### Requête 2
+
+```json
+[
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "PENDING",
+    "count": "2"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "SENT",
+    "count": "716"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "FAILED",
+    "count": "145"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "SKIPPED",
+    "count": "20"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SENT",
+    "count": "98"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "FAILED",
+    "count": "5"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SKIPPED",
+    "count": "11"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "SENT",
+    "count": "359"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "SEND",
+    "status": "FAILED",
+    "count": "72"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SENT",
+    "count": "307"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "transport": "BOT",
+    "operation": "EDIT",
+    "status": "SKIPPED",
+    "count": "60"
+  }
+]
+```
+
+#### Requête 3
+
+```json
+[
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:thread-delete"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:member:cmw9mozms0000l808ae9ds4v4"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:thread-invite"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:member:cmt2lnjzy0000l9043g7ni33a"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:TOURNAMENT:cmx2atot60001lb07yev58xk8:thread"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmx29wxda0001lb082rb9cwh0:invite:cmx29wxdi0002lb08lrugo0xh"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmwuswnqz0001jt07suzos0ly:dm:reminder:1440:cmwkgrjy80000jn08ntly32wu"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmwuswnqz0001jt07suzos0ly:dm:announce:cmt6v5v8g0000jp04ei3edw8o"
+  },
+  {
+    "channel": "DISCORD_CHANNEL",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:SESSION:cmwuswnqz0001jt07suzos0ly:invite:cmwuswnr80002jt078d57pf6d"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt2lnjzy0000l9043g7ni33a"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmwkgrjy80000jn08ntly32wu"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt6v5v8g0000jp04ei3edw8o"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmuztq9hn0000l006rqm4krqa"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt2yt82j0000la04wae2jjbn"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt44wh6n0000jz04ci07v3sg"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmt2y1bhx0000l6042m8oxmnk"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwtb7a330001l707zzcfnf8l:invite:cmw22bx9m0000ju08p89b2yp3"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwl2hy6i0001jp08c770ojej:invite:cmwkgrjy80000jn08ntly32wu"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwl2hy6i0001jp08c770ojej:invite:cmt6v5v8g0000jp04ei3edw8o"
+  },
+  {
+    "channel": "DISCORD_DM",
+    "operation": "SEND",
+    "status": "FAILED",
+    "targetSlot": "default-guild:INSTANT_SESSION:cmwl2hy6i0001jp08c770ojej:invite:cmt44wh6n0000jz04ci07v3sg"
+  }
+]
+```
+
+## Opérations réellement effectuées
+
+| PR | État / SHA | Heure Paris | Migrations | Production / fumée |
+| --- | --- | --- | --- | --- |
+| [#669](https://github.com/ZeyFro/gamenight/pull/669) CSP Zod | Fusion opérateur `237237cb` | 29/11 23:48:28 | Aucun SQL modifié, aucun run attendu | READY, puis fumée ZeyFro accueil/Tower/bibliothèque réussie |
+| [#668](https://github.com/ZeyFro/gamenight/pull/668) lien de preuve | Main intégrée dans la branche, CI intégralement verte, fusion `9337041d` | 29/11 23:54:15 | Aucun SQL modifié, aucun run attendu | READY sur `9337041d`, mêmes trois pages chargées |
+
+Redéploiement groupé : `dpl_BcgAeoHy63rUigMGhRRNQpctaWPd`, READY sur `9337041d`. Aucun runtime error remonté par le connecteur sur les quinze dernières minutes au relevé. Ce contrôle ne garantit pas l’absence future de 500. Aucun test de dépôt répété : contrôles GitHub des têtes réellement fusionnées vérifiés. Aucun contournement des protections, aucune relance CI nécessaire.
+
+### PR déjà faites avant cette session — pas de nouvelle fusion
+
+| PR | SHA de fusion | Heure Paris le 29/11 |
+| --- | --- | --- |
+| #659 | `db161ea2` | 13:41:34 |
+| #639 | `7860f79d` | 14:08:54 |
+| #649 | `4058beec` | 18:26:19 |
+| #642 | `c866a3dc` | 18:36:55 |
+| #646 | `6a4d0721` | 13:47:24 |
+| #640 | `5e58f299` | 13:54:27 |
+| #658 | `e55d26a0` | 19:50:53 |
+| #660 | `98388a42` | 20:04:30 |
+| #661 | `438f292a` | 20:21:38 |
+| #650 | `e99aed8e` | 20:35:06 |
+
+Les dix états MERGED ont été recontrôlés via GitHub. #658/#660/#661 étaient déjà fusionnées avant la nouvelle condition portant sur S3 : aucune réécriture de leur historique. Les déploiements, migrations et fumées historiques ne sont pas tous revérifiés par cet opérateur.
+
+## Vercel Production
+
+Inventaire complet via l’interface connectée et sa requête de liste : **138 variables**, sans lecture/affichage de secrets. L’API du connecteur tronquait trente éléments ; la liste complète de l’interface a levé cette limite. Les interrupteurs/modes présents sont tous de type Plain après conversion des anciens réglages Sensitive. Les paramètres de secrets ne sont pas convertis.
+
+- Trois modes explicitement `dry_run` : `RETENTION_CLEANUP_MODE`, `DISCORD_THREAD_CLEANUP_MODE`, `TEAM_CAPTAIN_HANDOVER_MODE`. Début de la fenêtre contrôlée : 29/11 vers 23:52 Paris ; **aucun execute avant le 06/12 à 23:52 et sept jours de journaux propres vérifiés**. Ce relevé ne prouve pas sept jours propres.
+- Neuf anciens interrupteurs masqués remplacés par Plain `true` : rétention, présence vocale, alerte d’hébergement, Steam en jeu, fermeture/nettoyage des fils, exécuteur, annonces de soirées et de tournois. `CSP_REPORT_ENABLED` converti en Plain `true`.
+- Web Push : paire VAPID générée une seule fois localement, clé privée enregistrée en Sensitive sans affichage, sujet HTTPS du site et clé publique configurés ; `WEB_PUSH_ENABLED=true`. **Réception sur téléphone non testée. Ne pas régénérer cette paire.**
+- `TOWER_DISCORD_PREFLIGHT_ENABLED=true`. `TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED=false` : les trois identifiants approbateur/salon/rôle sont absents ; aucun destinataire inventé.
+- Exclusions du plan conservées : `SESSION_VIDEO_ENABLED=false`, `DISCORD_ROLE_SELF_CREATION_ENABLED=false`, `COMMUNITY_AUTO_CREATE_ENABLED=false`, `COMMUNITY_SETUP_COMMAND_ENABLED=false`.
+- Relais `PLAYER_CLASSIFIED_FORUM_RELAY_ENABLED` toujours absent/éteint : #639 fusionnée, garde HIDDEN et recontrôle à l’envoi relus dans `player-classified-forum.ts` / `player-classified-forum-runner.ts`, mais droit réel « Gérer les fils » du bot encore à confirmer. Ne pas activer avant ce contrôle.
+- `DISCORD_COMMAND_REGISTRATION_ENABLED` absent : aucune réouverture de l’enregistrement temporaire.
+- Le lien d’invitation du site pointait vers un salon sanction ; remplacé par une invitation permanente existante de bienvenue. Cette modification postérieure au redéploiement groupé exige le déploiement documentaire final pour être effective.
+
+### Inventaire des interrupteurs présents (valeurs non secrètes uniquement)
+
+| Valeur | Noms |
+| --- | --- |
+| true (89) | `ACCOUNT_DELETION_ENABLED` · `ADMIN_DASHBOARD_V2_ENABLED` · `CALENDAR_SUBSCRIPTIONS_ENABLED` · `COMMUNITY_ADMIN_ENABLED` · `COMMUNITY_CHANNELS_ENABLED` · `COMMUNITY_EXPRESSIONS_ENABLED` · `COMMUNITY_GAME_GRAVEYARD_ENABLED` · `COMMUNITY_HIGHLIGHTS_ENABLED` · `COMMUNITY_ISOLATION_ENABLED` · `COMMUNITY_PICKER_ENABLED` · `COMMUNITY_QUICK_POLLS_ENABLED` · `CSP_REPORT_ENABLED` · `DISCORD_BOOSTERS_ENABLED` · `DISCORD_BOOSTER_ENABLED` · `DISCORD_BOT_FREE_GAME_ANNOUNCE_ENABLED` · `DISCORD_BOT_INSTANT_SESSION_INVITE_ENABLED` · `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED` · `DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED` · `DISCORD_CONNECTIONS_SCOPE_ENABLED` · `DISCORD_DM_ROULETTE_ENABLED` · `DISCORD_DM_SESSION_ENABLED` · `DISCORD_DM_TOURNAMENT_ENABLED` · `DISCORD_PLAYER_COMMAND_ENABLED` · `DISCORD_PLAYER_WRITE_ENABLED` · `DISCORD_PROFILE_COMMAND_ENABLED` · `DISCORD_PROJECT_COMMAND_ENABLED` · `DISCORD_PROJECT_WRITE_ENABLED` · `DISCORD_REPORT_COMMAND_ENABLED` · `DISCORD_ROLE_AUTOCREATE_ENABLED` · `DISCORD_ROLE_COMMAND_ENABLED` · `DISCORD_SESSION_COMMAND_ENABLED` · `DISCORD_SESSION_WRITE_ENABLED` · `DISCORD_TEAM_SPACES_ENABLED` · `DISCORD_THREAD_CLEANUP_ENABLED` · `DISCORD_THREAD_CLOSE_ON_END_ENABLED` · `DISCORD_TOURNAMENT_COMMAND_ENABLED` · `DISCORD_TOURNAMENT_WRITE_ENABLED` · `FREE_GAME_FEED_ENABLED` · `GAME_LEVELS_ENABLED` · `GAME_LEVELS_MATCHMAKING_ENABLED` · `GAME_PLATFORMS_ENABLED` · `GAME_PREPARATION_TIME_ENABLED` · `GUIDE_V2_ENABLED` · `HOME_V2_ENABLED` · `HOSTING_ALERT_ENABLED` · `LAUNCH_TEXTS_ENABLED` · `LEGAL_PAGES_ENABLED` · `MEDIA_PRIVACY_ENABLED` · `NAV_TOWER_ENABLED` · `NOTIFICATION_CENTER_ENABLED` · `NOTIFICATION_EXECUTOR_ENABLED` · `PAGE_TITLES_DYNAMIC_ENABLED` · `PAGE_TITLES_ENABLED` · `PLAYER_MATCHING_ENABLED` · `POTES_FRIENDS_ENABLED` · `PROFILE_CUSTOMIZATION_ENABLED` · `PROFILE_VISIBILITY_ENABLED` · `PROJECT_ORGANIZER_ENABLED` · `RETENTION_CLEANUP_ENABLED` · `ROULETTE_PLAYER_FILTER_ENABLED` · `SESSION_CHRONICLES_ENABLED` · `SESSION_PREPARATION_ENABLED` · `SESSION_SERIES_CANCEL_ENABLED` · `SESSION_VISIBILITY_ENABLED` · `SKIP_LINK_ENABLED` · `STEAM_NOW_PLAYING_ENABLED` · `TEAM_APPLICATIONS_ENABLED` · `TEAM_CAPTAIN_HANDOVER_ENABLED` · `TEAM_RECRUITERS_ENABLED` · `TEAM_RECRUITMENT_CRITERIA_ENABLED` · `TEAM_RIVALRIES_ENABLED` · `TOURNAMENT_PREDICTIONS_ENABLED` · `TOURNAMENT_SCORES_ENABLED` · `TOURNAMENT_TEAMS_ENABLED` · `TOWER_CHALLENGES_ENABLED` · `TOWER_CHALLENGE_PROPOSALS_ENABLED` · `TOWER_CHALLENGE_REPLACEMENT_ENABLED` · `TOWER_DISCORD_ANNOUNCE_ENABLED` · `TOWER_DISCORD_PREFLIGHT_ENABLED` · `TOWER_DISCORD_VOTES_ENABLED` · `TOWER_IRREGULAR_GRANTS_ENABLED` · `TOWER_ONBOARDING_PANEL_ENABLED` · `TOWER_SEASON_AWARDS_ENABLED` · `TOWER_STEAM_AUTOVALIDATE_ENABLED` · `TOWER_TEAM_DAILY_ENABLED` · `VOICE_PRESENCE_ENABLED` · `VOTE_VETO_ENABLED` · `WEB_PUSH_ENABLED` · `WHO_PLAYS_TONIGHT_ENABLED` |
+| false | `COMMUNITY_AUTO_CREATE_ENABLED` · `COMMUNITY_SETUP_COMMAND_ENABLED` · `DISCORD_ROLE_SELF_CREATION_ENABLED` · `SESSION_VIDEO_ENABLED` · `TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED` |
+| dry_run | `DISCORD_THREAD_CLEANUP_MODE` · `RETENTION_CLEANUP_MODE` · `TEAM_CAPTAIN_HANDOVER_MODE` |
+
+## Neon — lecture seule, cible revalidée
+
+Projet `misty-tooth-45335023`, branche `production` / `br-super-cell-b1ukvk08` (ready, primaire/par défaut). Transactions ouvertes avec `SET TRANSACTION READ ONLY`. **165 migrations enregistrées, toutes terminées, zéro annulée** ; 165 dossiers dans main. Aucun SQL de mutation ni migration exécutés par cet opérateur.
+
+| Contrôle | Résultat observé | Limite |
+| --- | --- | --- |
+| NotificationDelivery SEND, groupement par targetSlot | 12 groupes avec plusieurs lignes | Ne prouve pas plusieurs messages Discord visibles ; pas de suppression/rejeu |
+| États SEND | 1056 SENT, 217 FAILED, 20 SKIPPED, 1 PENDING | Compteurs historiques globaux, pas une recette récente |
+| DiscordRoleRequest | 2 CREATED, dernière complétion 25/11 10:12:39 Paris | Aucun nouveau parcours de création exécuté |
+| ModerationReport | 0 ligne, 0 ticket en file, 0 clôture | D14/C088 non validés par cette lecture |
+| TowerSeasonAward | 0 ligne | C050 non verte ; aucun palmarès fabriqué |
+
+### C050 — contrôles futurs
+
+Automatisation dédiée `contr-le-c050-1er-d-cembre` créée pour **01/12/2026 00:15 et 00:30 Paris**, lecture seule. Vérifier récompenses S3, puis flags/logs si absentes à 00:30 ; supprimer cette seule automatisation après le second contrôle. Le cahier actuel indique zéro défi récompensé en S3 et premier palmarès S1 2026-2027 : consigner le constat sans transformer une absence attendue en panne, ni marquer C050 verte sans preuve.
+
+## Discord — opérations et limites
+
+- Session ZeyFro authentifiée par Maxime. Session GameNight Melah déconnectée, reconnexion OAuth ZeyFro, fumée des trois pages réussie ; aucune modification de données métier pour cette fumée.
+- **A01 relevé initial (résolu dans le complément opérateur ci-dessous)** : invitation Disboard vers `moderator-only` et deux invitations vers `sanction` révoquées. Tableau des invitations contrôlé : plus de cible `moderator-only` ou `sanction`. Invitation permanente existante vers bienvenue conservée. **Le réglage de destination propre à Disboard reste à reconfigurer et vérifier**, sa précédente invitation est révoquée.
+- **A02 lecture bienvenue OK** : Régulars autorisé explicitement à « Voir le salon » et « Voir les anciens messages », envoi refusé (salon d’accueil). Aucune synchronisation globale de permissions. Routage des départs Koya encore à contrôler.
+- **A06 déjà fait** : phrase « équipes et ascension en préparation » absente des messages visibles d’annonces et guide-de-la-tour (salons chargés depuis leur début). Aucun autre texte modifié.
+- **A10 déjà absent** : règlement chargé depuis le début, aucun message YAGPDB anglais visible ; aucune suppression effectuée.
+- **A11 relevé initial (installation et test réalisés dans le complément ci-dessous)** : recherche TempVoice dans les rôles du serveur renvoie zéro rôle. Installation/intégration exacte, droits et parcours vocal restent à contrôler ; aucun Administrateur accordé.
+- L’étiquette « Salon privé (verrouillé) » de général/qui-joue-ce-soir/présentations est visible pour Melah, mais **pas encore qualifiée comme bug ou non-bug** : comparaison complète des permissions et écriture non réalisées.
+- Fils orphelins : relevé initial remplacé par les six suppressions contrôlées décrites dans le complément ci-dessous.
+- Branche distante `claude/relaxed-volta-apx0pv` supprimée après contrôle #657 CLOSED et absence de PR ouverte sur cette branche ; absence revalidée par 404 de la référence GitHub.
+
+## Prochaine reprise
+
+Finir A01 (configuration Disboard), Koya/A02, permissions des trois salons et TempVoice/A11, puis contrôle du relais forum. Pas de nouvelle clé Riot/Faceit créée : aucune procédure spécifique ni besoin concret identifié dans cette session. Ne répéter aucune ligne terminée. Routine existante mise à jour pour cette mission ; routines 22 h/08 h et tâche Windows non modifiées. Quota Codex non mesurable, aucune garantie de réserve de 10 %.
+
+---
+## Complément opérateur — 30/11 vers 00:14 Paris
+
+- #670 fusionnée à 00:12:50 Paris, SHA `7b47fa03`, CI verte sur `be05195d`. Le tableau et le compteur ci-dessus sont ceux de cette PR ; le journal antérieur ci-dessous décrit les relevés successifs, pas un autre tableau d’avancement.
+- Dernier complément de Maxime appliqué aux lignes C020/C059/C078/C089/D15/C003/C085/D09/C006. Il remplace le complément précédent ; aucun statut rouge masqué par un ancien vert.
+- #671 non fusionnée et laissée Draft, en attente du correctif B01. #673 non fusionnée : les lignes utiles sont reportées ici, fermeture et suppression de sa branche demandées par Maxime.
+- B01–B08 : le texte exact du complément de Claude A n’a pas été trouvé dans #670/#673 ni dans les derniers commentaires #400 ; ne pas inventer B04/B05/B08. L’ajout des lignes et leur prise en compte dans le compteur (qui reconnaît actuellement C/D/A/S) restent à coordonner avec Claude A.
+- Disboard : droits minimaux Voir/Créer invitation accordés à son membre dans bienvenue ; le bot a confirmé à 00:05 que l’invitation est enregistrée pour bienvenue. Aucune permission globale élargie.
+- TempVoice : installation réussie sans Administrateur, permissions 286280720 ; configuration confirmée par le bot, catégorie et créateur en français. Test vocal à 00:10, microphone muet : création de « !!ZeyFro’s Channel », déplacement, Voix connectée ; déconnexion puis disparition observée. Le modèle automatique de nom reste anglais, à corriger dans son dashboard ; aucun Administrateur accordé.
+- A25 : les six anciens fils sont supprimés, aucun ne reste dans la liste du salon. Correspondance SQL NotificationDelivery.discordThreadId et noms UI contrôlés, confirmation exacte avant chaque suppression. Pour cmwuswnq, fil ancien `1574796673379733610` supprimé ; espace courant `1576678020738191410` préservé. Aucun DELETE/UPDATE SQL.
+- Rapport B01 publié à Claude A : https://github.com/ZeyFro/gamenight/issues/400#issuecomment-7264313052 . Les flags d’annonce/session relevés sont true, sauf vidéo et annonce des récompenses explicitement false. Aucun nom SOIREE trouvé. `DISCORD_BOT_SESSION_CHANNEL_ID=1551348735882170440` (identifiant non secret), différent de #soirées `1557465643849220126` et #annonces-gamenight `1557685767151820851`. Valeur laissée intacte pour le diagnostic.
+
+### Valeur announceViaBot — dix dernières soirées encore en base
+
+Colonnes exactes relues dans prisma/schema.prisma. Lecture Production READ ONLY : 9 true / 1 false ; toutes ces lignes sont PRIVATE. Les objets publics du testeur supprimés ne sont pas reconstituables par cette requête : aucune conclusion inventée sur leur ancien état.
+
+```json
+[
+  {
+    "id": "cmx24ifu30001jm08esby8qi9",
+    "status": "CANCELLED",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": null,
+    "date": "2026-12-05T21:00:00.000Z",
+    "createdAt": "2026-11-29T17:38:58.347Z"
+  },
+  {
+    "id": "cmx0z0ll20001lh08kqby2px3",
+    "status": "CANCELLED",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": null,
+    "date": "2026-11-29T19:00:00.000Z",
+    "createdAt": "2026-11-28T22:17:21.734Z"
+  },
+  {
+    "id": "cmwv9geoi0002jt07ys3mrl9m",
+    "status": "CANCELLED",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": null,
+    "date": "2026-11-26T23:22:00.000Z",
+    "createdAt": "2026-11-24T22:22:58.387Z"
+  },
+  {
+    "id": "cmwuswnqz0001jt07suzos0ly",
+    "status": "SCHEDULED",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": "cmt2mgm3q001lla046jlps8tx",
+    "date": "2026-11-29T20:45:00.000Z",
+    "createdAt": "2026-11-24T14:39:43.164Z"
+  },
+  {
+    "id": "cmwukb7vj0001l60769t9zxoi",
+    "status": "CANCELLED",
+    "announceViaBot": false,
+    "visibility": "PRIVATE",
+    "decidedGameId": null,
+    "date": "2026-12-05T21:00:00.000Z",
+    "createdAt": "2026-11-24T10:39:05.887Z"
+  },
+  {
+    "id": "cmwns9c4s0001l3089gieuzds",
+    "status": "DONE",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": "cmt2mgm3q001lla046jlps8tx",
+    "date": "2026-11-19T21:00:00.000Z",
+    "createdAt": "2026-11-19T16:47:11.788Z"
+  },
+  {
+    "id": "cmwidoy7j0001jp08qtnudb69",
+    "status": "DONE",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": "cmt2mgm3q001lla046jlps8tx",
+    "date": "2026-11-16T18:00:00.000Z",
+    "createdAt": "2026-11-15T22:00:35.119Z"
+  },
+  {
+    "id": "cmwi19ile0001jv084hsokb9g",
+    "status": "DONE",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": "2f61b171-9501-4db2-a8e3-f091f89b5272",
+    "date": "2026-11-15T23:15:00.000Z",
+    "createdAt": "2026-11-15T16:12:39.650Z"
+  },
+  {
+    "id": "cmwdivpq10001i608naqsphzn",
+    "status": "DONE",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": "2f61b171-9501-4db2-a8e3-f091f89b5272",
+    "date": "2026-11-13T21:30:00.000Z",
+    "createdAt": "2026-11-12T12:26:57.914Z"
+  },
+  {
+    "id": "cmw88zg6t0001jh086lt5g560",
+    "status": "DONE",
+    "announceViaBot": true,
+    "visibility": "PRIVATE",
+    "decidedGameId": "cmt2yu7n3001qla042zmtny3l",
+    "date": "2026-11-09T21:00:00.000Z",
+    "createdAt": "2026-11-08T19:51:05.141Z"
+  }
+]
+```
+
+### Variables d’annonce/session, relevé B01 (Production)
+
+```text
+TOWER_SEASON_AWARDS_ANNOUNCE_ENABLED=false
+SESSION_VIDEO_ENABLED=false
+DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED=true
+DISCORD_BOT_SESSION_ANNOUNCE_ENABLED=true
+SESSION_VISIBILITY_ENABLED=true
+DISCORD_SESSION_COMMAND_ENABLED=true
+DISCORD_SESSION_WRITE_ENABLED=true
+SESSION_PREPARATION_ENABLED=true
+SESSION_SERIES_CANCEL_ENABLED=true
+SESSION_CHRONICLES_ENABLED=true
+DISCORD_BOT_INSTANT_SESSION_INVITE_ENABLED=true
+DISCORD_BOT_FREE_GAME_ANNOUNCE_ENABLED=true
+TOWER_DISCORD_ANNOUNCE_ENABLED=true
+DISCORD_DM_SESSION_ENABLED=true
+DISCORD_BOT_SESSION_CHANNEL_ID=1551348735882170440
+```
