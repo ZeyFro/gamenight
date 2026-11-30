@@ -23,7 +23,7 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
   minDate: string;
   initialDate?: string;
   initialTime?: string;
-  /** Personnes prévenues au départ : personne par défaut (MP seulement pour ce qui vise personnellement), ou les amis quand Potes est allumé. */
+  /** Personnes prévenues au départ : personne par défaut (MP seulement pour ce qui vise personnellement, A13) — l'appelant ne pré-coche jamais personne. */
   initialGuestIds?: string[];
 }) {
   const [date, setDate] = useState(initialDate);
