@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 27 · ❌ 9 · ⬜ 37**
+**Compteurs : ✅ 108 / 182 (hors 🚫 5) · 🟡 28 · ❌ 9 · ⬜ 37**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -69,7 +69,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C017 | Défi d'équipe quotidien automatique, éligibilité et anti-abus | CAHIER_FINAL + RECETTE_61 | ⬜ | — | — | — | Preuve réelle DB : `docs/RECETTE_61_LIGNES.md` § « Fiches de preuve réelle — 29/11/2026 » (attributions quoti… | Attributions Neon constatées du 25 au 29/11 à 18:00 Paris (17:00:5x UTC) ; reste à vérifier le défi dans /tower avec Me… |
 | C018 | Deux réussites validées par jour au plus, même sous validations simultanées | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C018 (statut du cahier : ✅ Fait) | — |
 | C019 | Variété des défis (gaming, créatifs, absurdes, coopération, hors jeu…) | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C019 (statut du cahier : ✅ Fait) | — |
-| C020 | Remplacement d'un défi si le jeu n'est pas possédé ; aucun achat obligatoire | CAHIER_FINAL + RECETTE_61 | ✅ | 29/11/2026 | Testeur navigateur | Melah<3 + ZeyFro | /tower défi et /tower progression OK (Melah<3 29/11 22:36, ZeyFro 29/11 23:50) ; bouton « Remplacer » jamais vu, aucun défi n'exige de jeu précis (voir C078) ; Tests verts : `lib/tower-challenge-replacement.integration.test.ts` | — |
+| C020 | Remplacement d'un défi si le jeu n'est pas possédé ; aucun achat obligatoire | CAHIER_FINAL + RECETTE_61 | 🟡 | 29/11/2026 | Testeur navigateur | Melah<3 + ZeyFro | /tower défi et /tower progression OK (Melah<3 29/11 22:36, ZeyFro 29/11 23:50) ; bouton « Remplacer » jamais vu (cause corrigée par B06 : option `jeu` de `/tower-admin ajouter`, #682) ; Tests verts : `lib/tower-challenge-replacement.integration.test.ts` | Preuve réelle du bouton « Remplacer » : réenregistrer les commandes, créer un défi avec `jeu:<appid Steam>` d'un jeu que le testeur ne possède pas (`/tower-admin ajouter … jeu:<appid>`), se le faire attribuer, constater le bouton « Remplacer » sur /tower et le remplacement (même nombre d'étages). Passe ✅ ensuite (règle 3)
 | C021 | Propositions de défis par les grades élevés (≥ Ranker) | CAHIER_FINAL + RECETTE_61 | ✅ | 29/11/2026 (ou antérieur) | — | — | CAHIER_FINAL.md ligne C021 (statut du cahier : ✅ Fait (preuve automatisée multi-utilisateurs, décision du…) | — |
 | C022 | Dépôt de preuve postérieur à l'attribution, avec code de preuve et consentement de public… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C022 (statut du cahier : ✅ Fait) | — |
 | C023 | Les défis qui autorisent des preuves anciennes doivent l'indiquer explicitement | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C023 (statut du cahier : ✅ Fait) | — |
