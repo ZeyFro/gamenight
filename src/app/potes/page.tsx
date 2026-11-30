@@ -1,5 +1,6 @@
 import { plural } from "@/lib/plural";
 import { otherMembersLabel } from "@/lib/group-stats-rules";
+import { publicPlayerName } from "@/lib/public-name";
 import { getGroupMemberCounts } from "@/lib/member-counts";
 import { FriendsPanel } from "@/components/potes/FriendsPanel";
 import { isFriendsEnabled, normalizeFriendSearch } from "@/lib/friends-rules";
@@ -266,7 +267,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                         <div className="relative" style={{ width: 64, height: 64 }}>
                           <Avatar
                             src={pote.discordAvatar}
-                            alt={pote.discordName}
+                            alt={publicPlayerName(pote.discordName)}
                             size={64}
                             className={`ring-4 ring-offset-2 ring-offset-surface ${rank.ringClass}`}
                           />
@@ -282,7 +283,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                     <div className="flex flex-col gap-3 p-4 pt-10">
                       <div className="min-w-0">
                         <p className="flex items-center gap-2 truncate font-medium text-foreground">
-                          <span className="truncate">{pote.discordName}</span>
+                          <span className="truncate">{publicPlayerName(pote.discordName)}</span>
                           <ColorDot color={pote.color} />
                           {levelByPote.get(levelKey(pote.id, levelFilter.gameId ?? "")) && (
                             <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">Niveau de jeu {GAME_LEVEL_LABELS[levelByPote.get(levelKey(pote.id, levelFilter.gameId ?? ""))!]}</span>
