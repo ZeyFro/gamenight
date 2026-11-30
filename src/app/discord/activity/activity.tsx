@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
+import { plural } from "@/lib/plural";
 
 type Game = { id: string; name: string; coverUrl: string | null; votes: number };
 type Payload = { games: Game[]; selectedGameId: string | null };
@@ -42,5 +43,5 @@ export default function Activity() {
   }
 
   const statusMessage = clientId ? message : "L’identifiant de l’application Discord n’est pas configuré.";
-  return <main className="mx-auto max-w-3xl p-6 text-white"><h1 className="mb-2 text-2xl font-bold">Quel jeu coop ce soir ?</h1><p className="mb-5 text-sm opacity-75">Vote dans cette instance Discord. Les votes expirent après 24 heures.</p>{statusMessage && <p role="status" className="mb-4">{statusMessage}</p>}<ul className="grid gap-3 sm:grid-cols-2">{payload?.games.map((game) => <li key={game.id}><button type="button" onClick={() => void vote(game.id)} className="flex w-full items-center justify-between rounded-xl border border-white/20 p-4 text-left hover:bg-white/10" aria-pressed={payload.selectedGameId === game.id}><span>{game.name}{payload.selectedGameId === game.id ? " · ton choix" : ""}</span><span>{game.votes} vote{game.votes === 1 ? "" : "s"}</span></button></li>)}</ul>{payload?.games.length === 0 && <p>Aucun jeu coop disponible pour le moment.</p>}</main>;
+  return <main className="mx-auto max-w-3xl p-6 text-white"><h1 className="mb-2 text-2xl font-bold">Quel jeu coop ce soir ?</h1><p className="mb-5 text-sm opacity-75">Vote dans cette instance Discord. Les votes expirent après 24 heures.</p>{statusMessage && <p role="status" className="mb-4">{statusMessage}</p>}<ul className="grid gap-3 sm:grid-cols-2">{payload?.games.map((game) => <li key={game.id}><button type="button" onClick={() => void vote(game.id)} className="flex w-full items-center justify-between rounded-xl border border-white/20 p-4 text-left hover:bg-white/10" aria-pressed={payload.selectedGameId === game.id}><span>{game.name}{payload.selectedGameId === game.id ? " · ton choix" : ""}</span><span>{game.votes} {plural(game.votes, "vote")}</span></button></li>)}</ul>{payload?.games.length === 0 && <p>Aucun jeu coop disponible pour le moment.</p>}</main>;
 }

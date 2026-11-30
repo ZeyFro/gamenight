@@ -1,5 +1,7 @@
 import Activity from "./activity";
+import { pageMetadata } from "@/lib/page-title";
 
+export const metadata = pageMetadata("Activité Discord");
 export const dynamic = "force-dynamic";
 
 export default function DiscordActivityPage() {

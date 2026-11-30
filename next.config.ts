@@ -33,7 +33,7 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [
-      { source: "/:path((?!discord/activity(?:/|$)).*)", headers: securityHeaders },
+      { source: "/:path*", headers: securityHeaders },
       { source: "/discord/activity", headers: discordActivityHeaders },
       { source: "/discord/activity/:path*", headers: discordActivityHeaders },
     ];
