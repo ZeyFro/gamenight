@@ -8,6 +8,7 @@ import { listVisibleGameLevels } from "@/lib/game-levels";
 import { GAME_LEVEL_LABELS } from "@/lib/game-levels-rules";
 import type { Metadata } from "next";
 import { dynamicPageMetadata } from "@/lib/dynamic-page-title";
+import { GAME_RANK_LABELS } from "@/lib/game-rank-import";
 
 export async function generateMetadata({
   params,
@@ -42,7 +43,7 @@ export default async function PoteDisposPage({
   const today = todayDateOnly();
   const [gameLevels, importedRanks, weeklySlots, overrides] = await Promise.all([
     listVisibleGameLevels(user.id, id),
-    prisma.userGameRank.findMany({ where: { userId: id }, include: { game: { select: { name: true } } }, orderBy: [{ game: { name: "asc" } }, { provider: "asc" }] }),
+    prisma.userGameRank.findMany({ where: { userId: id }, orderBy: [{ gameCode: "asc" }, { provider: "asc" }] }),
     prisma.weeklyAvailability.findMany({
       where: { userId: id },
       orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
@@ -67,8 +68,8 @@ export default async function PoteDisposPage({
     {importedRanks.length > 0 && <section aria-labelledby="imported-ranks-title" className="mt-6 grid gap-2">
       <h2 id="imported-ranks-title" className="font-semibold text-foreground">Rangs importés</h2>
       <ul className="grid gap-1 text-sm">
-        {importedRanks.map((entry) => <li key={`${entry.gameId}:${entry.provider}`}>
-          {entry.game.name} · <strong>{[entry.rank, entry.division, entry.points === null ? null : `${entry.points} points`].filter(Boolean).join(" · ")}</strong>
+        {importedRanks.map((entry) => <li key={`${entry.gameCode}:${entry.provider}`}>
+          {GAME_RANK_LABELS[entry.gameCode] ?? entry.gameCode} · <strong>{[entry.rank, entry.division, entry.points === null ? null : `${entry.points} points`].filter(Boolean).join(" · ")}</strong>
           <span className="text-muted"> · {entry.provider} · actualisé le {entry.fetchedAt.toLocaleDateString("fr-FR")}</span>
         </li>)}
       </ul>

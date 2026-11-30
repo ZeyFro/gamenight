@@ -5,7 +5,7 @@ ALTER TABLE "User" ADD COLUMN "gameRankImportCheckedAt" TIMESTAMP(3);
 
 CREATE TABLE "UserGameRank" (
     "userId" TEXT NOT NULL,
-    "gameId" TEXT NOT NULL,
+    "gameCode" VARCHAR(30) NOT NULL,
     "provider" VARCHAR(20) NOT NULL,
     "rank" VARCHAR(100) NOT NULL,
     "division" VARCHAR(40),
@@ -16,10 +16,8 @@ CREATE TABLE "UserGameRank" (
     CONSTRAINT "UserGameRank_pkey" PRIMARY KEY ("userId", "gameId", "provider")
 );
 
-CREATE INDEX "UserGameRank_gameId_rank_idx" ON "UserGameRank"("gameId", "rank");
+CREATE INDEX "UserGameRank_gameCode_rank_idx" ON "UserGameRank"("gameCode", "rank");
 CREATE INDEX "UserGameRank_userId_fetchedAt_idx" ON "UserGameRank"("userId", "fetchedAt");
 
 ALTER TABLE "UserGameRank" ADD CONSTRAINT "UserGameRank_userId_fkey"
     FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "UserGameRank" ADD CONSTRAINT "UserGameRank_gameId_fkey"
-    FOREIGN KEY ("gameId") REFERENCES "Game"("id") ON DELETE CASCADE ON UPDATE CASCADE;

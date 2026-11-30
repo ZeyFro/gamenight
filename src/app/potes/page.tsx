@@ -38,7 +38,7 @@ import { GAME_LEVELS, GAME_LEVEL_LABELS, isGameLevelsEnabled } from "@/lib/game-
 import { COMMUNITY_PREFERENCES, isPlayerMatchingEnabled, parsePlayerMatchingFilters, PLAY_HABITS, PLAYER_LANGUAGES, playerMatchingUserWhere } from "@/lib/player-matching-rules";
 import { loadCompatiblePartners } from "@/lib/player-matching";
 import { isTonightEnabled } from "@/lib/tonight-rules";
-import { isGameRankImportEnabled } from "@/lib/game-rank-import";
+import { GAME_RANK_LABELS, isGameRankImportEnabled } from "@/lib/game-rank-import";
 
 export const metadata = pageMetadata("Potes");
 
@@ -82,7 +82,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   const rawPotes = await prisma.user.findMany({
     // Multi-communautés (PR4) : uniquement les membres de mes communautés
     // (aucun filtre si l'isolation est éteinte).
-    where: { AND: [{ id: { not: user.id } }, friendsEnabled ? { id: { in: friendIds } } : {}, await creationMemberUserWhere(user.id), profileVisibilityWhere(), levelFilterInvalid ? { id: { in: [] } } : gameLevelUserWhere(levelFilter), matchingFilterInvalid ? { id: { in: [] } } : playerMatchingUserWhere(matchingFilter), rankFilter ? { importedGameRanks: { some: { rank: { contains: rankFilter, mode: "insensitive" }, ...(levelFilter.gameId ? { gameId: levelFilter.gameId } : {}) } } } : {}] },
+    where: { AND: [{ id: { not: user.id } }, friendsEnabled ? { id: { in: friendIds } } : {}, await creationMemberUserWhere(user.id), profileVisibilityWhere(), levelFilterInvalid ? { id: { in: [] } } : gameLevelUserWhere(levelFilter), matchingFilterInvalid ? { id: { in: [] } } : playerMatchingUserWhere(matchingFilter), rankFilter ? { importedGameRanks: { some: { rank: { contains: rankFilter, mode: "insensitive" } } } } : {}] },
     orderBy: { discordName: "asc" },
     select: {
       id: true,
@@ -97,7 +97,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
       steamNowPlayingSeenAt: true,
       // Sprint 3 (FEATURE 6) — chips de tags sur la carte pote.
       userTags: { select: { tag: { select: { id: true, name: true } } } },
-      importedGameRanks: { include: { game: { select: { name: true } } }, orderBy: [{ game: { name: "asc" } }, { provider: "asc" }] },
+      importedGameRanks: { orderBy: [{ gameCode: "asc" }, { provider: "asc" }] },
     },
   });
   const levelByPote = levelFilter.gameId && levelFilter.level
@@ -276,7 +276,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                         </div>
                       </div>
 
-                      {importedRanksEnabled && pote.importedGameRanks.length > 0 && <p className="text-xs text-muted">{pote.importedGameRanks.slice(0, 3).map(entry => `${entry.game.name}: ${entry.rank}${entry.division ? ` ${entry.division}` : ""}`).join(" · ")}</p>}
+                      {importedRanksEnabled && pote.importedGameRanks.length > 0 && <p className="text-xs text-muted">{pote.importedGameRanks.slice(0, 3).map(entry => `${GAME_RANK_LABELS[entry.gameCode] ?? entry.gameCode}: ${entry.rank}${entry.division ? ` ${entry.division}` : ""}`).join(" · ")}</p>}
                     </div>
 
                     <div className="flex flex-col gap-3 p-4 pt-10">

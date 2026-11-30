@@ -416,7 +416,6 @@ model Game {
   pingOptIns GamePingOptIn[]
   epitaphs CommunityGameEpitaph[]
   userLevels UserGameLevel[]
-  importedRanks UserGameRank[]
   // Relevé de préparation déclaré, indépendant des prix Steam consultés.
   preparationCost       String? @db.VarChar(10)
   preparationPrice      String? @db.VarChar(120)
@@ -3523,7 +3522,7 @@ model UserGameLevel {
 // déclaratif GameLevel et toujours présentés avec leur source et fraîcheur.
 model UserGameRank {
   userId     String
-  gameId     String
+  gameCode   String   @db.VarChar(30)
   provider   String   @db.VarChar(20)
   rank       String   @db.VarChar(100)
   division   String?  @db.VarChar(40)
@@ -3532,10 +3531,9 @@ model UserGameRank {
   fetchedAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
-  @@id([userId, gameId, provider])
-  @@index([gameId, rank])
+  @@id([userId, gameCode, provider])
+  @@index([gameCode, rank])
   @@index([userId, fetchedAt])
 }
 

@@ -8,13 +8,9 @@ type RiotLeagueEntry = { queueType?: string; tier?: string; rank?: string; leagu
 type Json = Record<string, unknown>;
 
 const API_TIMEOUT_MS = 8_000;
-const GAME_NAMES: Record<string, string[]> = {
-  league: ["league of legends", "league of legends (lol)", "lol"],
-  tft: ["teamfight tactics", "teamfight tactics (tft)", "tft"],
-  valorant: ["valorant"],
-  cs2: ["counter-strike 2", "counter-strike 2 (cs2)", "cs2"],
-  hypixel: ["minecraft", "hypixel"],
-  steam: ["steam"],
+export const GAME_RANK_LABELS: Record<string, string> = {
+  league: "League of Legends", tft: "Teamfight Tactics", valorant: "VALORANT",
+  cs2: "Counter-Strike 2", hypixel: "Hypixel", steam: "Steam",
 };
 
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<Json> {
@@ -104,13 +100,10 @@ export async function importRanksForUser(user: { id: string; riotId: string | nu
   const results = jobs.flatMap(job => job.status === "fulfilled" ? job.value : []);
   let imported = 0;
   for (const result of results) {
-    const { game: gameKey, ...rankData } = result;
-    const names = GAME_NAMES[gameKey] ?? [];
-    const game = await prisma.game.findFirst({ where: { name: { in: names, mode: "insensitive" } }, select: { id: true } });
-    if (!game) continue;
+    const { game: gameCode, ...rankData } = result;
     await prisma.userGameRank.upsert({
-      where: { userId_gameId_provider: { userId: user.id, gameId: game.id, provider: result.provider } },
-      create: { userId: user.id, gameId: game.id, ...rankData, fetchedAt: new Date() },
+      where: { userId_gameCode_provider: { userId: user.id, gameCode, provider: result.provider } },
+      create: { userId: user.id, gameCode, ...rankData, fetchedAt: new Date() },
       update: { rank: result.rank, division: result.division ?? null, points: result.points ?? null, profileUrl: result.profileUrl ?? null, fetchedAt: new Date() },
     });
     imported += 1;

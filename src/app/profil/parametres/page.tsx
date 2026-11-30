@@ -42,6 +42,7 @@ import { NotificationChannelPreferences } from "@/components/NotificationChannel
 import { GameLevelsSettings } from "@/components/GameLevelsSettings";
 import { isGameLevelsEnabled } from "@/lib/game-levels-rules";
 import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
+import { GAME_RANK_LABELS } from "@/lib/game-rank-import";
 
 export const metadata = pageMetadata("Paramètres");
 
@@ -163,7 +164,7 @@ export default async function ProfilParametresPage({
     visiblePreferenceGames(user.id),
     prisma.userGameRefusal.findMany({ where: { userId: user.id }, select: { gameId: true, game: { select: { name: true } } }, orderBy: [{ createdAt: "desc" }, { gameId: "asc" }] }),
     resolveActiveCommunityId(user.id),
-    prisma.userGameRank.findMany({ where: { userId: user.id }, include: { game: { select: { name: true } } }, orderBy: [{ game: { name: "asc" } }, { provider: "asc" }] }),
+    prisma.userGameRank.findMany({ where: { userId: user.id }, orderBy: [{ gameCode: "asc" }, { provider: "asc" }] }),
   ]);
   const gameStyle = communityId ? await prisma.gameStyleProfile.findUnique({ where: { communityId_userId: { communityId, userId: user.id } } }) : null;
   const quizLeaders = gameStyle ? leadingGameStyles({ tryharder: gameStyle.tryharder, ambianceur: gameStyle.ambianceur, stratege: gameStyle.stratege, chaos: gameStyle.chaos }).map((axis) => GAME_STYLE_LABELS[axis]) : [];
@@ -231,7 +232,7 @@ export default async function ProfilParametresPage({
             </div>)}
             <Button type="submit" variant="primary">Enregistrer mes identifiants</Button>
           </form>
-          {importedRanks.length > 0 && <div className="border-t border-border pt-3"><h3 className="text-sm font-medium">Derniers rangs importés</h3><ul className="mt-2 grid gap-1 text-sm">{importedRanks.map(entry => <li key={`${entry.gameId}:${entry.provider}`}>{entry.game.name} · {entry.rank}{entry.division ? ` ${entry.division}` : ""} · {entry.provider} · {entry.fetchedAt.toLocaleDateString("fr-FR")}</li>)}</ul><p className="mt-2 text-xs text-muted">Le compte externe n’est pas vérifié. Le niveau de jeu déclaratif reste disponible.</p></div>}
+          {importedRanks.length > 0 && <div className="border-t border-border pt-3"><h3 className="text-sm font-medium">Derniers rangs importés</h3><ul className="mt-2 grid gap-1 text-sm">{importedRanks.map(entry => <li key={`${entry.gameCode}:${entry.provider}`}>{GAME_RANK_LABELS[entry.gameCode] ?? entry.gameCode} · {entry.rank}{entry.division ? ` ${entry.division}` : ""} · {entry.provider} · {entry.fetchedAt.toLocaleDateString("fr-FR")}</li>)}</ul><p className="mt-2 text-xs text-muted">Le compte externe n’est pas vérifié. Le niveau de jeu déclaratif reste disponible.</p></div>}
         </Card>
       </StaggerItem>
       <StaggerItem>
