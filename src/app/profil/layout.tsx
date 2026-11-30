@@ -27,6 +27,8 @@ import { loadProfilePresentation } from "@/lib/profile-customization";
 import { BadgeShowcase, ProfileBanner, ProfileCosmeticsRoot, ProfileTitle, StyledName } from "@/components/ProfileCosmetics";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
+import { TowerRankBadge } from "@/components/TowerRankBadge";
 
 function formatMemberSince(date: Date): string {
   return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(date);
@@ -91,13 +93,18 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
   // base), jamais depuis une valeur du navigateur. Fonctionnalité fermée ou
   // Discord muet → aucun badge, jamais un faux positif.
   // Distinctions de saison The Tower (C050) : titres valables et badges à vie ; vides tant que leur drapeau est éteint.
-  const [stats, globalRank, booster, towerHonours] = await Promise.all([
+  const [stats, globalRank, booster, towerHonours, towerProgress] = await Promise.all([
     getProfileStats(user.id, user.streakCount),
     getGlobalRank(user.xpTotal, user.id),
     communityId
       ? loadViewerBoosterState({ userId: user.id, communityId })
       : Promise.resolve({ kind: "DISABLED" as const }),
     getTowerSeasonHonoursForProfile(user.id, user.id),
+    // C008 : le grade Tower (Irregular compris) doit apparaître sur le profil,
+    // pas seulement dans le palmarès — `null` si The Tower est éteint.
+    communityId
+      ? getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId })
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -146,6 +153,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
               >
                 {rank.name}
               </span>
+              {towerProgress?.status === "PROGRESS" ? <TowerRankBadge rank={towerProgress.rank} /> : null}
               {presentation?.title ? <ProfileTitle view={presentation} /> : <span className="text-xs text-muted">{title}</span>}
               <TowerSeasonTitles honours={towerHonours} />
             </div>

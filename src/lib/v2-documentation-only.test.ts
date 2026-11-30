@@ -6,9 +6,10 @@ import { describe, expect, it } from "vitest";
  * Cahier §27.3 / D16 : « V2 : bot gateway permanent et rangs importés
  * (documentation seulement) ».
  *
- * La V2 n'est pas livrée : seuls des documents la décrivent après le lancement.
- * Ce garde-fou vérifie qu'aucun interrupteur, client d'API ou intent privilégié
- * ne peut l'activer par erreur. La seule passerelle du dépôt est celle des
+ * Le bot gateway permanent reste retiré. L'import de rangs C102 est un
+ * chantier séparé, désactivé par défaut, et n'ouvre aucune passerelle Discord.
+ * Ce garde-fou vérifie qu'aucun intent privilégié ne peut être activé par erreur.
+ * La seule passerelle du dépôt est celle des
  * présences vocales v1.1, ouverte uniquement si `VOICE_PRESENCE_ENABLED=true`,
  * et elle s'identifie avec `GUILDS` + `GUILD_VOICE_STATES` (1 | 128), jamais
  * `GUILD_MEMBERS` (2) ni `GUILD_PRESENCES` (256).
@@ -30,7 +31,7 @@ const final = readFileSync("docs/CAHIER_FINAL.md", "utf8");
 const plan = readFileSync("docs/PLAN-J14-20261201.md", "utf8");
 const gateway = readFileSync("src/lib/discord-voice-gateway.ts", "utf8");
 
-describe("D16 — la V2 reste une documentation, sans activation possible", () => {
+describe("D16 — bot gateway permanent hors code", () => {
   it("les documents situent la V2 après le lancement et ne la livrent pas", () => {
     expect(charges).toContain("### 27.3. V2 — documenter seulement");
     expect(charges).toMatch(/bot gateway permanent.*rangs importés/);
@@ -40,23 +41,20 @@ describe("D16 — la V2 reste une documentation, sans activation possible", () =
     expect(plan).toMatch(/V2 \(bot gateway, rangs importés\).*documentation seulement/);
   });
 
-  it("aucun interrupteur ni clé d'API de la V2 n'est documenté", () => {
-    const forbidden = [
-      "DISCORD_GATEWAY_ENABLED",
-      "DISCORD_ACTIVITY_ENABLED",
-      "RANK_IMPORT_ENABLED",
-      "RIOT_API_KEY",
-      "HYPIXEL_API_KEY",
-    ];
-    for (const name of forbidden) {
-      expect(envExample).not.toMatch(new RegExp(`^${name}=`, "m"));
-      expect(source).not.toContain(name);
-    }
+  it("l'import C102 reste fermé par défaut et documente des clés vides", () => {
+    expect(envExample).toMatch(/^GAME_RANK_IMPORT_ENABLED=$/m);
+    expect(envExample).toMatch(/^RIOT_LOL_API_KEY=$/m);
+    expect(envExample).toMatch(/^RIOT_TFT_API_KEY=$/m);
+    expect(envExample).toMatch(/^RIOT_VALORANT_API_KEY=$/m);
+    expect(envExample).toMatch(/^FACEIT_API_KEY=$/m);
+    expect(envExample).toMatch(/^HYPIXEL_API_KEY=$/m);
+    expect(source).toContain('process.env[GAME_RANK_IMPORT_FLAG] === "true"');
   });
 
-  it("aucun rang n'est importé depuis une API Riot ou Hypixel", () => {
-    expect(source).not.toMatch(/api\.riotgames\.com|api\.hypixel\.net/);
-    expect(source).not.toMatch(/RIOT_API|HYPIXEL_API/);
+  it("l'import de rangs ne dépend pas du bot Discord permanent", () => {
+    expect(source).toMatch(/api\.riotgames\.com/);
+    expect(source).toMatch(/api\.hypixel\.net/);
+    expect(source).not.toMatch(/GUILD_MEMBERS|GUILD_PRESENCES/);
   });
 
   it("la seule passerelle Discord reste éteinte par défaut", () => {

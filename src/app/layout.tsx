@@ -13,6 +13,7 @@ import { Header } from "@/components/Header";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { BottomNav } from "@/components/BottomNav";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { TranslationGuard } from "@/components/TranslationGuard";
 import { GuideFab } from "@/components/GuideFab";
 import { CelebrationConfetti } from "@/components/CelebrationConfetti";
 import { PageTransition } from "@/components/PageTransition";
@@ -88,6 +89,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body className={`flex min-h-full flex-col bg-background text-foreground ${user ? "gn-authenticated" : ""} ${seasonalTheme ? `gn-theme-${seasonalTheme}` : ""}`}>
         <MotionConfig reducedMotion="user">
+          {/* C095 : la traduction passe par le bouton du navigateur ; ce garde évite le plantage React quand Google Traduction déplace les nœuds de texte. */}
+          <TranslationGuard />
           <ServiceWorkerRegistration />
           <MotionBackground />
           {skipLink && <SkipLink />}
