@@ -9,6 +9,7 @@ import { listOAuthUserGuildIds } from "@/lib/discord-user-guilds";
 import { syncOAuthMemberships } from "@/lib/community-oauth";
 import { ensureDefaultCommunityRecord } from "@/lib/default-community";
 import { importConnectionSuggestionsAtLogin, scopeIncludesConnections } from "@/lib/discord-connections";
+import { syncTowerIrregularAtLogin } from "@/lib/tower-irregular-login-sync";
 /** Refus normal (compte sans communauté ACTIVE) : annule la transaction sans pile ni erreur applicative. */
 class NotAdmitted extends Error {
   constructor() {
@@ -120,6 +121,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // Connexions Discord (sujet J) : lecture unique, seulement si le scope optionnel a été accordé,
       // APRÈS l'admission ci-dessus (aucune garde S0 modifiée) ; ne bloque jamais la connexion.
       await importConnectionSuggestionsAtLogin({ discordId: profile.id as string, accessToken: account?.access_token, scope: account?.scope });
+
+      // C008 — grade de prestige (Irregular) synchronisé depuis le rôle Discord
+      // dès la connexion, sans attendre le cron `booster-sync`. Lecture seule :
+      // aucun rôle Discord n'est modifié, et les rôles Admin/Modérateur ne sont
+      // jamais synchronisés. Ne bloque jamais la connexion.
+      try {
+        await syncTowerIrregularAtLogin({ discordId: profile.id as string });
+      } catch {
+        appLogger.warn("auth", "Grade de prestige non synchronisé à la connexion.");
+      }
 
       return true;
     },
