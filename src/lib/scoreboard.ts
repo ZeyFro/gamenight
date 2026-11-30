@@ -2,6 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { levelForXp, rankForLevel, titleForLevel, xpForLevel, type Rank } from "@/lib/xp";
+import { getTowerPersonalRank, type TowerPersonalRank } from "@/lib/tower-ranks";
+import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
+import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 
 const WEEK_DELTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVE_STREAK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -22,6 +25,12 @@ export interface ScoreboardEntry {
   color: string;
   level: number;
   rank: Rank;
+  /**
+   * Grade Tower (Régulars / Irregular / Ranker / High Ranker, C008) — distinct
+   * du rang XP ci-dessus. `null` quand The Tower est éteint pour la
+   * communauté : aucune pastille n'est alors affichée (jamais un faux grade).
+   */
+  towerRank: TowerPersonalRank | null;
   title: string;
   periodXp: number;
   sessionsPlayed: number;
@@ -133,6 +142,26 @@ export async function getScoreboard(
         })
       : null,
   ]);
+  // Grade Tower (C008) : le palmarès l'affichait, pas le classement. Les
+  // étages et les défis de la saison sont lus seulement si The Tower est
+  // allumé ; un grade gagné l'emporte sur Irregular (tower-ranks.ts).
+  const towerEnabled = process.env.TOWER_CHALLENGES_ENABLED === "true";
+  const [towerProgress, towerIrregular, towerSeasonWins] = towerEnabled
+    ? await Promise.all([
+        scopedDb.towerChallengeProgress.findMany({ where: memberFilter, select: { userId: true, floorsClimbed: true } }),
+        isTowerIrregularGrantsEnabled()
+          ? scopedDb.towerIrregularGrant.findMany({ where: { ...memberFilter, revokedAt: null }, select: { userId: true } })
+          : Promise.resolve([]),
+        scopedDb.towerChallengeAttempt.groupBy({
+          by: ["userId"],
+          where: { ...memberFilter, status: "APPROVED" as const, rewardedAt: { gte: getTowerSchoolSeason().startAt, lt: getTowerSchoolSeason().endAt } },
+          _count: { _all: true },
+        }),
+      ])
+    : [[], [], []];
+  const towerFloorsByUser = new Map(towerProgress.map((row) => [row.userId, row.floorsClimbed]));
+  const towerIrregularUsers = new Set(towerIrregular.map((row) => row.userId));
+  const towerSeasonWinsByUser = new Map(towerSeasonWins.map((row) => [row.userId, row._count._all]));
   const statsById = new Map(stats.map((s) => [s.userId, s.xpTotal]));
   const users = usersRaw.map((user) => ({ ...user, xpTotal: statsById.get(user.id) ?? 0 }));
 
@@ -156,6 +185,11 @@ export async function getScoreboard(
       color: user.color,
       level,
       rank: rankForLevel(level),
+      towerRank: towerEnabled
+        ? getTowerPersonalRank(towerFloorsByUser.get(user.id) ?? 0, towerSeasonWinsByUser.get(user.id) ?? 0, {
+            irregularGranted: towerIrregularUsers.has(user.id),
+          })
+        : null,
       title: titleForLevel(level),
       periodXp: period === "global" ? user.xpTotal : (xpMap.get(user.id) ?? 0),
       sessionsPlayed: sessionsMap.get(user.id) ?? 0,
