@@ -132,7 +132,7 @@ describe("getFunLeaderboards — isolation communautaire", () => {
     await expect(getFunLeaderboards({ communityId: "c-b" })).resolves.toEqual({
       gamesByPlayTime: [{ gameId: "g1", name: "Catan", coverUrl: null, totalPlayMinutes: 180 }],
       gamesByPlayCount: [{ gameId: "g2", name: "Mario Kart", playCount: 4 }],
-      playersByStreak: [{ userId: "a", discordName: "Alice", discordAvatar: null, color: "#fff", streakCount: 12 }],
+      playersByStreak: [{ userId: "a", discordName: "Alice", discordAvatar: null, color: "#fff", streakCount: 12, masked: false }],
     });
     expect(gameStatsFindMany.mock.calls[0][0]).toMatchObject({ where: { communityId: "c-b", totalPlayMinutes: { gt: 0 } }, orderBy: { totalPlayMinutes: "desc" } });
     expect(gameStatsFindMany.mock.calls[1][0]).toMatchObject({ where: { communityId: "c-b", playCount: { gt: 0 } }, orderBy: [{ playCount: "desc" }, { gameId: "asc" }] });

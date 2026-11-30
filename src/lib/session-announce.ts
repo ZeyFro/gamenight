@@ -22,6 +22,7 @@ import { sessionVisibilityEnabled } from "@/lib/session-visibility";
 import { buildGameRolePing } from "@/lib/notification-policy";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { listGuildRoles } from "@/lib/discord-rest";
+import { describeMissingPlayers, getProposalAvailability } from "@/lib/proposal-availability";
 import {
   createNotificationEvent,
   enqueueDelivery,
@@ -1272,6 +1273,21 @@ function mentionContent(users: { discordId: string }[]): { text: string; userIds
   return { text: users.map((u) => `<@${u.discordId}>`).join(" "), userIds: users.map((u) => u.discordId) };
 }
 
+/** Soirée annulée sans jeu retenu : qui manquait et pourquoi (votants de la soirée seulement, même serveur). */
+async function cancelReason(session: SessionWithVotes): Promise<string | null> {
+  if (session.decidedGameId || session.proposals.length === 0) return null;
+  const availability = await getProposalAvailability(
+    session.date,
+    session.proposals.map((p) => p.game),
+    session.communityId,
+    session.id
+  );
+  const lines = session.proposals
+    .map((p) => ({ name: p.game.name, why: describeMissingPlayers(availability.get(p.gameId)?.missing ?? []) }))
+    .filter((l) => l.why);
+  return lines.length ? `Pas assez de joueurs — ${lines.map((l) => `${l.name} : ${l.why}`).join(" | ")}` : null;
+}
+
 interface AnnounceRendering {
   embed: DiscordRestEmbed;
   /** `null` pour un état qui ne mentionne jamais personne (annulation) —
@@ -1286,12 +1302,12 @@ interface AnnounceRendering {
  * observables : VOTING (création/modification), SCHEDULED/DONE avec
  * gagnant (résultat), CANCELLED (annulée).
  */
-function resolveAnnounceRendering(session: SessionWithVotes): AnnounceRendering {
+async function resolveAnnounceRendering(session: SessionWithVotes): Promise<AnnounceRendering> {
   if (session.status === "CANCELLED") {
     return {
       embed: {
         title: "❌ Soirée annulée",
-        description: formatDateTimeFr(session.date),
+        description: [formatDateTimeFr(session.date), await cancelReason(session)].filter(Boolean).join("\n"),
         color: 0xef4444,
       },
       candidateMentions: null,
@@ -1614,7 +1630,7 @@ async function resolveSessionDirectMessage(
   if (!recipient) return { eligible: false, reason: "unresolvable" };
   if (!(await isDmRecipientEligible(session, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   let body = subject;
   if (operation === "SEND" && parsed.base === "promotion") {
     body = `${subject} — Ta place est confirmée pour la soirée. ${absoluteSessionUrl(session.id)}`;
@@ -1722,7 +1738,7 @@ async function resolveAnnounceDelivery(
   const thread = await findSentDelivery(threadSlot(session.id));
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   if (session.status === "VOTING" || delivery.operation === "SEND" && session.status === "SCHEDULED") rendering.embed.description = await sessionMessage(session, "created", { creatorName: session.createdBy.discordName });
 
   if (delivery.operation === "SEND") {
@@ -1811,7 +1827,7 @@ async function resolvePublicCard(delivery: ClaimedDelivery, session: SessionWith
   const closed = session.visibility !== "PUBLIC" || session.status === "CANCELLED";
   if (delivery.operation === "SEND" && closed) return { eligible: false, reason: "expired" };
   // Plus ouverte au public : texte neutre, ni titre, ni date, ni jeu.
-  const embed = closed ? { description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 } : { ...resolveAnnounceRendering(session).embed };
+  const embed = closed ? { description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 } : { ...(await resolveAnnounceRendering(session)).embed };
   if (!closed && session.status === "VOTING") embed.description = `${formatDateTimeFr(session.date)} — vote en cours`;
   const message: ResolvedMessageContent = { content: "", embeds: [embed], allowedMentions: { parse: [] } };
   if (delivery.operation === "SEND") {
@@ -1901,7 +1917,7 @@ async function resolveThreadSummary(sessionId: string, session: SessionWithVotes
   const thread = await findSentDelivery(threadSlot(sessionId));
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   const message = await buildMessageContent(
     session,
     null, // le résumé dans le fil ne re-mentionne personne — la mention a déjà eu lieu sur l'annonce éditée.
@@ -1929,7 +1945,7 @@ async function resolveThreadValidated(sessionId: string, session: SessionWithVot
   const winner = session.proposals.find((p) => p.gameId === session.decidedGameId);
   if (!winner) return { eligible: false, reason: "expired" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   const title = `🎮 Soirée validée : ${winner.game.name}`;
   const message = await buildMessageContent(
     session,
@@ -1968,7 +1984,7 @@ async function resolveThreadDateChange(
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
   if (session.status !== "VOTING" && session.status !== "SCHEDULED") return { eligible: false, reason: "expired" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   const previousDate = await previousDateForChange(sessionId, changeId);
   const body = `📅 Date modifiée — ${await sessionMessage(session, "date", { creatorName: session.createdBy.discordName, previousDate })} — ${absoluteSessionUrl(session.id)}`;
   const message = await buildMessageContent(
