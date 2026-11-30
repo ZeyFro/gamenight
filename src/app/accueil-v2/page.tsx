@@ -290,7 +290,7 @@ export default async function AccueilV2Page() {
                         🔥 {d.groupStats.bestActiveStreak.discordName}
                       </p>
                       <p className="text-xs text-muted">
-                        Meilleur streak actif · {d.groupStats.bestActiveStreak.streakCount} {plural(d.groupStats.bestActiveStreak.streakCount, "jour")}
+                        Meilleure série en cours · {d.groupStats.bestActiveStreak.streakCount} {plural(d.groupStats.bestActiveStreak.streakCount, "jour")} d’affilée
                       </p>
                     </div>
                   )}
