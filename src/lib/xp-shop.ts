@@ -13,7 +13,9 @@ const SHOP_TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
 // (« canceling statement due to lock timeout »), avant les 15 s de la transaction ; rien n'est écrit.
 const SHOP_LOCK_TIMEOUT_MS = 8_000;
 async function limitLockWait(tx: Prisma.TransactionClient) {
-  await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = ${SHOP_LOCK_TIMEOUT_MS}`);
+  // `set_config(..., true)` remplace `SET LOCAL` avec une valeur paramétrée : plus aucun SQL brut
+  // concaténé dans l'application (garde `src/lib/sql-safety.test.ts`, docs/SECURITE.md § S09).
+  await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(SHOP_LOCK_TIMEOUT_MS)}, true)`;
 }
 
 /** Erreur PostgreSQL « lock_not_available » (55P03) : une autre session garde la ligne verrouillée au-delà du délai. */

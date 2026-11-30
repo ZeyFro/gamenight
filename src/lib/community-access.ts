@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Community, CommunityRole, Membership, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import {
   communityIdFilter,
   getIsolationScope,
@@ -59,7 +60,7 @@ export async function findActiveMembership(
 export async function canAccessTournament(userId: string, tournamentId: string): Promise<boolean> {
   const scope = await getIsolationScope(userId);
   const row = await prisma.tournament.findFirst({
-    where: { id: tournamentId, ...communityIdFilter(scope) },
+    where: { id: tournamentId, ...communityIdFilter(scope), AND: [tournamentVisibleWhere(userId)] },
     select: { id: true },
   });
   return row !== null;

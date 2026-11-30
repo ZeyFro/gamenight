@@ -36,6 +36,8 @@ export type PolicyChannel = "DISCORD_DM" | "DISCORD_CHANNEL" | "IN_APP";
 export const PUBLIC_MILESTONE_EVENT_TYPES = [
   "SESSION_CREATED",
   "SESSION_VALIDATED",
+  // B01 : carte publique unique d'une soirée PUBLIC (nouveau message public = moment marquant ; ses changements sont des SESSION_MODIFIED en EDIT).
+  "SESSION_PUBLIC_CARD",
   "SESSION_RESULT",
   "INSTANT_SESSION_ANNOUNCE",
   "TOURNAMENT_CREATED",

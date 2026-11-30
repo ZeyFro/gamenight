@@ -32,7 +32,9 @@ import { createTournamentAction } from "@/app/tournois/actions";
 export function TournamentCreateForm({
   localGames,
   potes,
+  privateEnabled = false,
 }: {
+  privateEnabled?: boolean;
   localGames: LocalGameOption[];
   potes: NotifyRecipientCandidate[];
 }) {
@@ -87,6 +89,16 @@ export function TournamentCreateForm({
           ))}
         </div>
       </div>
+
+      {privateEnabled && potes.length > 0 && (
+        <label className="flex items-start gap-2 text-sm text-foreground">
+          <input type="checkbox" name="private" className="mt-1" />
+          <span>
+            Tournoi privé : visible et rejoignable seulement par les potes cochés ci-dessous (au moins un), jamais annoncé
+            dans le salon public ; ils reçoivent une invitation par message privé.
+          </span>
+        </label>
+      )}
 
       {potes.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
