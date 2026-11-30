@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { verifyDiscordSignature } from "./discord-signature";
+import { MAX_SIGNATURE_AGE_SECONDS, verifyDiscordSignature } from "./discord-signature";
 
 /**
  * Signature Ed25519 des événements webhook Discord (même schéma que les
@@ -22,6 +22,7 @@ const valid = () => ({
   signatureHex: signatureOf(TIMESTAMP, BODY),
   timestamp: TIMESTAMP,
   rawBody: BODY,
+  nowMs: Number(TIMESTAMP) * 1000,
 });
 
 describe("verifyDiscordSignature", () => {
@@ -35,6 +36,17 @@ describe("verifyDiscordSignature", () => {
 
   it("horodatage modifié : false", () => {
     expect(verifyDiscordSignature({ ...valid(), timestamp: "1700000001" })).toBe(false);
+  });
+
+  it("horodatage trop ancien ou futur (rejeu) : false ; limite incluse : true", () => {
+    const at = (offset: number) => verifyDiscordSignature({ ...valid(), nowMs: (Number(TIMESTAMP) + offset) * 1000 });
+    expect(at(MAX_SIGNATURE_AGE_SECONDS)).toBe(true);
+    expect(at(MAX_SIGNATURE_AGE_SECONDS + 1)).toBe(false);
+    expect(at(-MAX_SIGNATURE_AGE_SECONDS - 1)).toBe(false);
+  });
+
+  it("horodatage non numérique : false", () => {
+    expect(verifyDiscordSignature({ ...valid(), timestamp: "abc", signatureHex: signatureOf("abc", BODY) })).toBe(false);
   });
 
   it("signée par une autre clé : false", () => {

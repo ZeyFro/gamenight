@@ -128,7 +128,16 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
   2. Attendre 2 minutes ; capturer le **salon textuel privé et le salon vocal privé** créés, et le rôle d'équipe (visibles seulement du rôle).
   3. Requête : `SELECT "teamId", "channelId", "voiceChannelId", "roleId", "archived" FROM "DiscordTeamSpace" WHERE "communityId" = '<ID_COMMUNAUTE>' ORDER BY "createdAt" DESC LIMIT 5;` : une ligne pour l'équipe de test.
 - **Actions (soirée)** :
-  4. Créer une soirée de test dans 40 minutes, publique ou privée. À T-30 min, capturer le fil privé et le vocal privé créés.
+  4. Créer une soirée de test dans 40 minutes, **privée ou sur candidature (jamais publique)**, avec au moins un invité ayant ACCEPTÉ, et la laisser en statut « Planifiée ». Conditions exactes du vocal privé à T-30 (code : `scheduleSessionSpaces` dans `session-space-queue.ts`, `provisionSessionSpace` dans `session-space-service.ts`), toutes requises :
+     - interrupteurs : `SESSION_VISIBILITY_ENABLED=true`, `NOTIFICATION_EXECUTOR_ENABLED=true`, `DISCORD_BOT_TOKEN` ; sans l'un d'eux, le balayage répond `enabled:false` et rien n'est mis en file ;
+     - salon : un salon des soirées configuré pour la communauté (`DISCORD_BOT_SESSION_CHANNEL_ID`, ou `CommunityChannelConfig` avec `COMMUNITY_CHANNELS_ENABLED`) et `DISCORD_BOT_GUILD_ID` ; sinon `not_configured`, aucun salon créé ;
+     - visibilité : PRIVATE ou APPLICATION. Une soirée **PUBLIC n'a jamais de vocal ni de fil privés** (elle utilise les espaces communs) : c'est le cas du constat B09 du 30/11 ;
+     - statut `SCHEDULED` (une soirée encore en vote, `VOTING`, n'en reçoit pas : il faut qu'un jeu soit retenu) ; au moins un invité ACTIF (une invitation non acceptée ne compte pas) ;
+     - au moins 2 personnes à autoriser (créateur, coorganisateur, invités actifs, membres actifs de la communauté avec compte Discord ; avec places limitées, seulement les invités à place confirmée) : sinon `too_small` ;
+     - date : entre T-30 min et T+6 h (heure murale de Paris) ; le balayage tourne dans `GET /api/cron/reminders` : sa cadence externe doit être inférieure à 30 min, sinon la fenêtre peut être ratée, et un jeu de dates trop proche (< 30 min à la création) est traité au premier passage suivant ;
+     - visibilité Discord : le vocal est créé avec @everyone « Voir le salon » refusé et seuls les membres listés ont Voir, Se connecter et Parler ; il n'est donc visible que d'eux (aucun rôle créé) ; le bot doit avoir « Gérer les salons » et « Créer des fils privés » ;
+     - preuve en base : `SELECT "sessionId","threadId","voiceChannelId","cleanedAt" FROM "SessionDiscordSpace" WHERE "sessionId"='<ID>';` (une ligne, vocal renseigné) ; la réponse du cron `reminders` contient `sessionSpaces.provisionQueued`.
+     À T-30 min (cron passé + executor), capturer le fil privé et le vocal privé créés.
   5. Terminer la soirée ; vérifier que les espaces temporaires sont supprimés quand le vocal est vide.
 - **Résultat attendu** : espaces créés **par la file** (aucun salon créé tant que l'executor n'a pas tourné), privés. À la dissolution uniquement, les deux salons enregistrés dans `DiscordTeamSpace` sont supprimés par identifiant ; jamais un salon préexistant, jamais par nom, jamais un rôle.
 - **Critère OK** : captures 2, 4 et 5 conformes et ligne SQL présente ; KO sinon.
@@ -163,6 +172,12 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 - **Retour arrière** : retirer `TOWER_DISCORD_VOTES_ENABLED` (retour au vote sur le site) ; l'étage de test reste (sans conséquence).
 
 **Essai ciblé en production — 25/11/2026, Melah<3 (Régulars)** : `/aide`, `/profil`, `/boost`, `/tower defi`, `/tower progression` et `/tower classement` ont répondu en privé et en français. Le bouton « Déposer ma preuve » a ouvert le formulaire (lien, code/description, consentement). Le formulaire a été fermé sans envoi ; aucun vote ni preuve n'a été soumis. Cela confirme seulement ces contrôles ciblés, pas le critère C059 : aucun défi n'a été réalisé, et les étapes de preuve publique, vote avec un second membre, résultat et requête SQL restent non vérifiées. Les captures de l'essai ne sont pas conservées dans le dépôt.
+
+**Règle de l'échéance d'un vote de preuve (relevé 30/11/2026, code : `src/lib/tower-challenge-voting.ts`, `src/lib/tower-challenges.ts`)** :
+- L'échéance se compte depuis le **dépôt de la preuve** (`submittedAt`, instant réel), pas depuis `/tower defi` ni l'attribution : `submittedAt` + 24 h.
+- À l'échéance, moins de 3 votants distincts (hors auteur et coéquipiers) = **une seule prolongation** : `voteExtendedAt` est posé, l'échéance devient `submittedAt` + 48 h et le message public est réédité avec la nouvelle heure. Encore moins de 3 = rejet sans pénalité (une resoumission, 48 h).
+- Avec au moins 3 votants : majorité stricte des ✅ = validé ; égalité ou majorité de ❌ = refusé. L'heure affichée est un horodatage Discord (`<t:epoch:f>`), donc l'heure locale du lecteur ; aucun décalage de fuseau côté code (`now()` = `Date.now()` réel, aucune conversion « horloge murale » dans ce chemin).
+- Exemple chiffré : preuve déposée le 29/11 à 22:14 → échéance initiale 30/11 22:14 ; sans quorum, prolongée au 1/12 22:14, qui est l'affichage « 1 déc. 22:14 » constaté. Le « 30/11 22:36 » attendu venait de l'heure de `/tower defi` de Melah<3 le 29/11 à 22:36 (ligne C020) + 24 h : ce n'est pas l'heure de dépôt de la preuve. L'écart de 22 minutes n'est donc pas un bug de calcul ni de fuseau, mais une mauvaise base de départ ; la ligne de dépôt reste à confirmer avec `SELECT "submittedAt", "voteExtendedAt" FROM "TowerChallengeAttempt" WHERE status = 'SUBMITTED';` (attendu : `voteExtendedAt` = `submittedAt` + 24 h).
 
 ## C093 : écritures Discord par la file et l'executor, jamais en direct
 

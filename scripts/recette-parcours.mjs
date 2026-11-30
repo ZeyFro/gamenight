@@ -75,6 +75,9 @@ try {
     await db.membership.create({ data: { userId: user.id, communityId: community.id, role } });
     people[key] = user;
   }
+  // Alice est OWNER de la communauté ; on lui donne aussi le rôle administrateur de la plateforme pour pouvoir
+  // vérifier /admin en largeur mobile (audit visuel A19). Aucun autre scénario ne dépend de son absence d'accès admin.
+  await db.user.update({ where: { id: people.alice.id }, data: { role: "ADMIN" } });
   people.eve = await db.user.create({ data: { discordId: `${run}-eve`, discordName: "Eve", onboardingCompleted: true } });
   const { alice, bob, carol, dave } = people;
   const games = {};
@@ -398,6 +401,27 @@ try {
       return `${scrollWidth}<=${innerWidth}`;
     });
   }
+  // Audit visuel du 23/11/2026 (A19) : les neuf onglets de /admin doivent rester lisibles et entièrement à l'écran à 390 px.
+  await step("onglets admin lisibles à 390 px (aucun onglet hors écran, cible ≥ 44 px)", async () => {
+    const page = pages.alice;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${origin}/admin?tab=messages`, { waitUntil: "domcontentloaded" });
+    const nav = page.getByRole("navigation", { name: "Sections de l’administration" });
+    await nav.waitFor();
+    const viewport = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+    assert.ok(viewport.scrollWidth <= viewport.innerWidth, `débordement ${viewport.scrollWidth} > ${viewport.innerWidth}`);
+    const boxes = await nav.getByRole("link").evaluateAll(links => links.map(link => {
+      const rect = link.getBoundingClientRect();
+      return { label: (link.textContent ?? "").trim(), left: rect.left, right: rect.right, height: rect.height };
+    }));
+    assert.equal(boxes.length, 9, `neuf onglets attendus, ${boxes.length} vus`);
+    for (const box of boxes) {
+      assert.ok(box.left >= 0 && box.right <= 390.5, `onglet hors écran : ${JSON.stringify(box)}`);
+      assert.ok(box.height >= 44, `cible tactile trop petite : ${JSON.stringify(box)}`);
+    }
+    await page.screenshot({ path: resolve(output, "mobile-onglets-admin.png"), fullPage: true });
+    return `${boxes.length} onglets, ${viewport.scrollWidth}<=${viewport.innerWidth}`;
+  });
   await step("aucun NotificationDelivery ni erreur de page", async () => {
     assert.equal(await db.notificationDelivery.count({ where: { event: { communityId: community.id, sourceId: { in: notificationSourceIds } } } }), 0);
     assert.deepEqual(errors, []);
