@@ -63,6 +63,24 @@ describe.skipIf(!TEST_DATABASE_URL)("carte publique d une soirée PUBLIC (B01)",
     expect(edit.action).toMatchObject({ channelId: "444", messageId: "m1" });
   });
 
+  it("passage en PUBLIC = carte immédiate ; sortie du PUBLIC ou annulation = édition neutre sans titre, date ni jeu", async () => {
+    await db.session.update({ where: { id: "s" }, data: { visibility: "PRIVATE" } });
+    await announce.syncSessionPublicCard("s", db);
+    expect(await cards("SEND")).toHaveLength(0);
+    await db.session.update({ where: { id: "s" }, data: { visibility: "PUBLIC" } });
+    await announce.syncSessionPublicCard("s", db);
+    expect(await cards("SEND")).toHaveLength(1);
+    await db.notificationDelivery.update({ where: { id: (await cards("SEND"))[0].id }, data: { status: "SENT", discordMessageId: "m1", discordChannelId: "444" } });
+    for (const data of [{ visibility: "APPLICATION" as const }, { visibility: "PUBLIC" as const, status: "CANCELLED" as const }]) {
+      await db.notificationDelivery.deleteMany({ where: { targetSlot: { endsWith: ":public-card" }, operation: "EDIT" } });
+      await db.session.update({ where: { id: "s" }, data });
+      await announce.syncSessionPublicCard("s", db);
+      const edit = await resolve("EDIT");
+      if (!edit.eligible || edit.action.kind !== "edit_channel_message") throw new Error(JSON.stringify(edit));
+      expect(edit.action.message.embeds).toEqual([{ description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 }]);
+    }
+  });
+
   it("jamais pour une soirée privée, sur candidature ou flag éteint", async () => {
     await db.session.update({ where: { id: "s" }, data: { visibility: "PRIVATE" } });
     await announce.syncSessionPublicCard("s", db);

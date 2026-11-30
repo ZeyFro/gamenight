@@ -448,9 +448,10 @@ export async function enqueueSessionCreationDeliveries(
 export async function syncSessionPublicCard(sessionId: string, db: NotificationDb & Pick<typeof prisma, "session"> = prisma, communityId?: string | null): Promise<void> {
   if (!sessionVisibilityEnabled()) return;
   const session = await db.session.findUnique({ where: { id: sessionId }, select: { visibility: true, status: true, announceViaBot: true } });
-  if (!session || !session.announceViaBot || session.visibility !== "PUBLIC") return;
+  if (!session || !session.announceViaBot) return;
+  const isPublic = session.visibility === "PUBLIC";
   const base = { channel: "DISCORD_CHANNEL" as const, transport: "BOT" as const, recipientKey: "channel", targetSlot: publicCardSlot(sessionId) };
-  if (session.status === "VOTING" || session.status === "SCHEDULED") {
+  if (isPublic && (session.status === "VOTING" || session.status === "SCHEDULED")) {
     const event = await createNotificationEvent({ category: "SESSION", eventType: "SESSION_PUBLIC_CARD", sourceId: sessionId, communityId }, db);
     const created = await db.notificationDelivery.createMany({ data: [{ ...base, eventId: event.id, operation: "SEND" as const }], skipDuplicates: true });
     if (created.count > 0) kickNotificationExecutor();
@@ -1806,9 +1807,12 @@ async function resolveAnnounceDelivery(
 
 /** Carte publique (B01) : SEND seulement si encore à venir et PUBLIC ; EDIT = l'état courant (annulée, terminée incluses), sans mention ni nom du créateur. */
 async function resolvePublicCard(delivery: ClaimedDelivery, session: SessionWithVotes, config: { channelId: string }): Promise<Resolution> {
-  if (!sessionVisibilityEnabled() || session.visibility !== "PUBLIC" || session.deferredRoulette) return { eligible: false, reason: "expired" };
-  const embed = { ...resolveAnnounceRendering(session).embed };
-  if (session.status === "VOTING") embed.description = `${formatDateTimeFr(session.date)} — vote en cours`;
+  if (!sessionVisibilityEnabled() || session.deferredRoulette) return { eligible: false, reason: "expired" };
+  const closed = session.visibility !== "PUBLIC" || session.status === "CANCELLED";
+  if (delivery.operation === "SEND" && closed) return { eligible: false, reason: "expired" };
+  // Plus ouverte au public : texte neutre, ni titre, ni date, ni jeu.
+  const embed = closed ? { description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 } : { ...resolveAnnounceRendering(session).embed };
+  if (!closed && session.status === "VOTING") embed.description = `${formatDateTimeFr(session.date)} — vote en cours`;
   const message: ResolvedMessageContent = { content: "", embeds: [embed], allowedMentions: { parse: [] } };
   if (delivery.operation === "SEND") {
     if (session.status !== "VOTING" && session.status !== "SCHEDULED") return { eligible: false, reason: "expired" };
