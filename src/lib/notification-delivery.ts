@@ -256,7 +256,7 @@ export interface EnqueueDeliveryInput {
    * messages distincts (ex. deux rappels différents de la même soirée
    * doivent avoir des `targetSlot` différents, pas le même). */
   targetSlot: string;
-  /** Synchronisation répétable (espace de soirée) : un SEND déjà SENT/FAILED est ré-armé au lieu d'être dupliqué. */
+  /** Synchronisation répétable (espace de soirée) : un seul SEND par targetSlot, ré-armé (SENT/FAILED) au lieu d être dupliqué. Les autres appelants gardent le schéma « plusieurs SEND, le plus récent survit ». */
   rearm?: boolean;
 }
 
@@ -273,15 +273,15 @@ export async function enqueueDelivery(
   db: NotificationDb = prisma
 ): Promise<NotificationDelivery> {
   const operation = input.operation ?? "SEND";
-  // B02 : au plus UN SEND par targetSlot (relevé #679 : 26 SEND session-space-provision, invitations en double). Un autre
+  // B02 : au plus UN SEND par targetSlot pour les synchronisations répétables (relevé #679 : 26 SEND session-space-provision). Un autre
   // événement visant un slot qui a déjà un SEND non abandonné renvoie ce SEND ; seuls des SEND tous SKIPPED laissent en créer un.
-  if (operation === "SEND") {
+  if (operation === "SEND" && input.rearm) {
     const existing = await db.notificationDelivery.findFirst({
       where: { targetSlot: input.targetSlot, operation: "SEND", status: { not: "SKIPPED" } },
       orderBy: { sequence: "desc" },
     });
     if (existing) {
-      if (!input.rearm || existing.status === "PENDING" || existing.status === "RESERVED") return existing;
+      if (existing.status === "PENDING" || existing.status === "RESERVED") return existing;
       // Synchronisation répétable : la ligne terminée est ré-armée au lieu d'en créer une 2e.
       await db.notificationDelivery.updateMany({
         where: { id: existing.id, status: { in: ["SENT", "FAILED"] } },

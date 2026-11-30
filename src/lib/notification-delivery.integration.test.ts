@@ -143,11 +143,10 @@ describe.skipIf(!TEST_DATABASE_URL)("notification-delivery (intégration Postgre
     });
 
     it("B02 : un autre événement sur le même targetSlot ne crée pas un 2e SEND ; rearm ré-arme la ligne terminée", async () => {
-      const first = await makeDelivery((await makeEvent()).id);
-      const again = await makeDelivery((await makeEvent()).id);
+      const first = await makeDelivery((await makeEvent()).id, { rearm: true });
+      const again = await makeDelivery((await makeEvent()).id, { rearm: true });
       expect(again.id).toBe(first.id);
       await db.notificationDelivery.update({ where: { id: first.id }, data: { status: "SENT" } });
-      expect((await makeDelivery((await makeEvent()).id)).status).toBe("SENT");
       const rearmed = await makeDelivery((await makeEvent()).id, { rearm: true });
       expect(rearmed.id).toBe(first.id);
       expect(rearmed.status).toBe("PENDING");
