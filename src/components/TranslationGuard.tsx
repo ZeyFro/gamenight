@@ -28,15 +28,15 @@ export function installTranslationGuard(target?: Node): boolean {
     // Le nœud a été déplacé par la traduction : ne rien faire plutôt que jeter.
     if (child.parentNode !== this) return child;
     return originalRemoveChild.call(this, child);
-  };
+  } as typeof Node.prototype.removeChild;
   proto.insertBefore = function guardedInsertBefore(this: Node, node: Node, reference: Node | null) {
     if (reference && reference.parentNode !== this) return node;
     return originalInsertBefore.call(this, node, reference);
-  };
+  } as typeof Node.prototype.insertBefore;
   proto.replaceChild = function guardedReplaceChild(this: Node, node: Node, child: Node) {
     if (child.parentNode !== this) return child;
     return originalReplaceChild.call(this, node, child);
-  };
+  } as typeof Node.prototype.replaceChild;
   proto[GUARD_MARK] = true;
   return true;
 }
