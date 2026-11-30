@@ -128,7 +128,16 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
   2. Attendre 2 minutes ; capturer le **salon textuel privé et le salon vocal privé** créés, et le rôle d'équipe (visibles seulement du rôle).
   3. Requête : `SELECT "teamId", "channelId", "voiceChannelId", "roleId", "archived" FROM "DiscordTeamSpace" WHERE "communityId" = '<ID_COMMUNAUTE>' ORDER BY "createdAt" DESC LIMIT 5;` : une ligne pour l'équipe de test.
 - **Actions (soirée)** :
-  4. Créer une soirée de test dans 40 minutes, publique ou privée. À T-30 min, capturer le fil privé et le vocal privé créés.
+  4. Créer une soirée de test dans 40 minutes, **privée ou sur candidature (jamais publique)**, avec au moins un invité ayant ACCEPTÉ, et la laisser en statut « Planifiée ». Conditions exactes du vocal privé à T-30 (code : `scheduleSessionSpaces` dans `session-space-queue.ts`, `provisionSessionSpace` dans `session-space-service.ts`), toutes requises :
+     - interrupteurs : `SESSION_VISIBILITY_ENABLED=true`, `NOTIFICATION_EXECUTOR_ENABLED=true`, `DISCORD_BOT_TOKEN` ; sans l'un d'eux, le balayage répond `enabled:false` et rien n'est mis en file ;
+     - salon : un salon des soirées configuré pour la communauté (`DISCORD_BOT_SESSION_CHANNEL_ID`, ou `CommunityChannelConfig` avec `COMMUNITY_CHANNELS_ENABLED`) et `DISCORD_BOT_GUILD_ID` ; sinon `not_configured`, aucun salon créé ;
+     - visibilité : PRIVATE ou APPLICATION. Une soirée **PUBLIC n'a jamais de vocal ni de fil privés** (elle utilise les espaces communs) : c'est le cas du constat B09 du 30/11 ;
+     - statut `SCHEDULED` (une soirée encore en vote, `VOTING`, n'en reçoit pas : il faut qu'un jeu soit retenu) ; au moins un invité ACTIF (une invitation non acceptée ne compte pas) ;
+     - au moins 2 personnes à autoriser (créateur, coorganisateur, invités actifs, membres actifs de la communauté avec compte Discord ; avec places limitées, seulement les invités à place confirmée) : sinon `too_small` ;
+     - date : entre T-30 min et T+6 h (heure murale de Paris) ; le balayage tourne dans `GET /api/cron/reminders` : sa cadence externe doit être inférieure à 30 min, sinon la fenêtre peut être ratée, et un jeu de dates trop proche (< 30 min à la création) est traité au premier passage suivant ;
+     - visibilité Discord : le vocal est créé avec @everyone « Voir le salon » refusé et seuls les membres listés ont Voir, Se connecter et Parler ; il n'est donc visible que d'eux (aucun rôle créé) ; le bot doit avoir « Gérer les salons » et « Créer des fils privés » ;
+     - preuve en base : `SELECT "sessionId","threadId","voiceChannelId","cleanedAt" FROM "SessionDiscordSpace" WHERE "sessionId"='<ID>';` (une ligne, vocal renseigné) ; la réponse du cron `reminders` contient `sessionSpaces.provisionQueued`.
+     À T-30 min (cron passé + executor), capturer le fil privé et le vocal privé créés.
   5. Terminer la soirée ; vérifier que les espaces temporaires sont supprimés quand le vocal est vide.
 - **Résultat attendu** : espaces créés **par la file** (aucun salon créé tant que l'executor n'a pas tourné), privés. À la dissolution uniquement, les deux salons enregistrés dans `DiscordTeamSpace` sont supprimés par identifiant ; jamais un salon préexistant, jamais par nom, jamais un rôle.
 - **Critère OK** : captures 2, 4 et 5 conformes et ligne SQL présente ; KO sinon.
