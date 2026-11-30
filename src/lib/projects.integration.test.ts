@@ -159,6 +159,26 @@ describe.skipIf(!TEST_DATABASE_URL)("projets à organisateur (intégration Postg
     expect(await projects.applyToProject(player.id, communityId, projectId, "")).toEqual({ ok: false, reason: "closed" });
   });
 
+  it("C083 — suppression par l'auteur seul : projet retiré des listes, fils archivés par le cycle de vie (jamais supprimés)", async () => {
+    const organizer = await makeUser();
+    const player = await makeUser();
+    const noThread = await makeProject(organizer.id);
+    expect(await projects.deleteProject(player.id, communityId, noThread)).toEqual({ ok: false, reason: "forbidden" });
+    expect(await projects.deleteProject(organizer.id, communityId, noThread)).toEqual({ ok: true });
+    expect((await db.project.findUniqueOrThrow({ where: { id: noThread } })).status).toBe("ARCHIVED");
+    expect(await projects.deleteProject(organizer.id, communityId, noThread)).toEqual({ ok: false, reason: "gone" });
+    expect((await projects.listProjects(organizer.id, communityId)).some((p) => p.id === noThread)).toBe(false);
+
+    const withThread = await makeProject(organizer.id);
+    await db.project.update({ where: { id: withThread }, data: { privateThreadId: `priv-${withThread}` } });
+    expect(await projects.deleteProject(organizer.id, communityId, withThread)).toEqual({ ok: true });
+    const row = await db.project.findUniqueOrThrow({ where: { id: withThread } });
+    expect(row.status).toBe("CLOSED");
+    expect(row.privateThreadId).not.toBeNull();
+    expect((await projects.listProjects(organizer.id, communityId)).some((p) => p.id === withThread)).toBe(false);
+    expect(await queue.runProjectLifecycle(new Date(), new Date())).toMatchObject({ enabled: true });
+  });
+
   it("renouvelle la fin dans la limite de 90 jours, organisateur seul, jamais après clôture", async () => {
     const organizer = await makeUser();
     const player = await makeUser();

@@ -11,6 +11,7 @@ import {
   projectEntryMessageSchema,
   projectInputSchema,
   projectOrganizerEnabled,
+  PROJECT_ARCHIVE_DELAY_MS,
   validateEndsAt,
 } from "@/lib/projects-rules";
 
@@ -70,7 +71,8 @@ export async function listProjects(userId: string, communityId: string) {
   if (!projectOrganizerEnabled()) return [];
   const scopedDb = await getScopedPrisma(userId);
   const rows = await scopedDb.project.findMany({
-    where: { communityId, status: { in: ["OPEN", "CLOSED"] } },
+    // Un CLOSED dont l'archivage est dû (dont un projet supprimé par son auteur) n'est plus listé.
+    where: { communityId, OR: [{ status: "OPEN" }, { status: "CLOSED", closedAt: { gt: new Date(Date.now() - PROJECT_ARCHIVE_DELAY_MS) } }] },
     orderBy: [{ status: "asc" }, { endsAt: "asc" }],
     take: 50,
     select: LIST_SELECT(userId),
@@ -220,4 +222,28 @@ export async function closeProject(actorId: string, communityId: string, project
   if (project.organizerId !== actorId) return { ok: false, reason: "forbidden" };
   const result = await scopedDb.project.updateMany({ where: { id: projectId, status: "OPEN" }, data: { status: "CLOSED", closedAt: new Date() } });
   return result.count === 1 ? { ok: true } : { ok: false, reason: "closed" };
+}
+
+/**
+ * Suppression par l'auteur (C083) : le projet disparaît des listes (ARCHIVED) et ses fils Discord sont
+ * ARCHIVÉS par la file, jamais supprimés. Avec fils : CLOSED daté de 7 jours (archivage dû ; le balayage
+ * `runProjectLifecycle` rattrape une file indisponible) ; sans fil : ARCHIVED directement.
+ */
+export async function deleteProject(actorId: string, communityId: string, projectId: string): Promise<ProjectResult> {
+  if (!projectOrganizerEnabled()) return { ok: false, reason: "disabled" };
+  const { scopedDb, project } = await loadForActor(actorId, communityId, projectId);
+  if (!project) return { ok: false, reason: "missing" };
+  if (project.organizerId !== actorId) return { ok: false, reason: "forbidden" };
+  const threads = await scopedDb.project.findUnique({ where: { id: projectId }, select: { publicThreadId: true, privateThreadId: true } });
+  const now = new Date();
+  const hasThreads = Boolean(threads?.publicThreadId || threads?.privateThreadId);
+  const result = await scopedDb.project.updateMany({
+    where: { id: projectId, status: { in: ["OPEN", "CLOSED"] } },
+    data: hasThreads
+      ? { status: "CLOSED", closedAt: new Date(now.getTime() - PROJECT_ARCHIVE_DELAY_MS) }
+      : { status: "ARCHIVED", archivedAt: now },
+  });
+  if (result.count !== 1) return { ok: false, reason: "gone" };
+  if (hasThreads) await enqueueProjectSync({ intent: "archive", projectId, communityId });
+  return { ok: true };
 }

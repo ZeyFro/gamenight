@@ -9,6 +9,7 @@ import { parseDateAndTime } from "@/lib/wallclock";
 import {
   applyToProject,
   closeProject,
+  deleteProject,
   createProject,
   decideProjectEntry,
   getProjectsCommunityId,
@@ -94,4 +95,12 @@ export async function closeProjectAction(formData: FormData): Promise<void> {
   const { user, communityId } = await authorized("closeProject", path);
   const result = await closeProject(user.id, communityId, projectId.data);
   back(path, result.ok ? "closed" : result.reason);
+}
+
+export async function deleteProjectAction(formData: FormData): Promise<void> {
+  const projectId = idSchema.safeParse(formData.get("projectId"));
+  if (!projectId.success) redirect("/projets");
+  const { user, communityId } = await authorized("deleteProject", "/projets");
+  const result = await deleteProject(user.id, communityId, projectId.data);
+  back("/projets", result.ok ? "deleted" : result.reason);
 }

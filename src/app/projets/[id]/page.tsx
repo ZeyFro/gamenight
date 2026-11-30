@@ -7,7 +7,7 @@ import { formatDateTimeFr } from "@/lib/wallclock";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
-import { applyToProjectAction, closeProjectAction, decideProjectEntryAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
+import { applyToProjectAction, closeProjectAction, deleteProjectAction, decideProjectEntryAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
 
 export const metadata = pageMetadata("Projet");
 
@@ -113,6 +113,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <p className="mt-1 text-xs text-muted">Les fils Discord sont archivés 7 jours après la clôture.</p>
             </form>
           )}
+          <form action={deleteProjectAction}>
+            <input type="hidden" name="projectId" value={project.id} />
+            <Button type="submit" variant="destructive" size="sm">Supprimer le projet</Button>
+            <p className="mt-1 text-xs text-muted">Le projet disparaît de la liste ; les fils Discord sont archivés, jamais supprimés.</p>
+          </form>
         </>
       )}
     </main>
