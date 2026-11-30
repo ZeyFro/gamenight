@@ -1,3 +1,4 @@
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { z } from "zod";
 import { publicTeamTournamentWhere } from "@/lib/tournament-team-guards";
 import { logger } from "@/lib/logger";
@@ -350,7 +351,7 @@ export async function checkEligibility(input: {
 }): Promise<Eligibility> {
   if (!z.string().min(1).max(40).safeParse(input.tournamentId).success) return { status: "MISSING" };
   const row = await prisma.tournament.findFirst({
-    where: { id: input.tournamentId },
+    where: { id: input.tournamentId, AND: [tournamentVisibleWhere(input.userId)] },
     select: {
       communityId: true,
       status: true,
@@ -373,7 +374,7 @@ export async function listMyRegistrations(input: {
   userId: string;
 }): Promise<TournamentView[]> {
   const rows = await prisma.tournament.findMany({
-    where: { communityId: input.communityId, participants: { some: { userId: input.userId } } },
+    where: { communityId: input.communityId, participants: { some: { userId: input.userId } }, AND: [tournamentVisibleWhere(input.userId)] },
     select: tournamentSelect,
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take: MAX_LISTED,
@@ -437,7 +438,7 @@ async function applyUnregistration(input: {
     return "Indique le tournoi : `/tournoi desinscription tournoi:<nom>`.";
   }
   const row = await prisma.tournament.findFirst({
-    where: { id: input.tournamentId },
+    where: { id: input.tournamentId, AND: [tournamentVisibleWhere(input.userId)] },
     select: {
       communityId: true,
       status: true,

@@ -1,3 +1,4 @@
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { postToCommunity } from "@/lib/community-announce";
 import { isRegisteredTeamTournament, privateTeamTournamentWhere } from "@/lib/tournament-team-guards";
 import { pairParticipantsByLevel } from "@/lib/game-levels-matchmaking";
@@ -438,7 +439,7 @@ export function getActiveTournamentStatusLabel(status: "REGISTRATION" | "IN_PROG
 export async function getActiveTournament(viewerId: string): Promise<{ id: string; name: string; gameName: string; status: "REGISTRATION" | "IN_PROGRESS" } | null> {
   const scopedDb = await getActiveScopedPrisma(viewerId);
   const tournament = await scopedDb.tournament.findFirst({
-    where: { status: { in: ["REGISTRATION", "IN_PROGRESS"] }, ...privateTeamTournamentWhere(viewerId) },
+    where: { status: { in: ["REGISTRATION", "IN_PROGRESS"] }, ...privateTeamTournamentWhere(viewerId), AND: [tournamentVisibleWhere(viewerId)] },
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, status: true, game: { select: { name: true } } },
   });

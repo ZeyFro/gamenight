@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { TournamentCreateForm } from "@/components/tournois/TournamentCreateForm";
 import type { NotifyRecipientCandidate } from "@/components/NotifyRecipientsField";
 import { pageMetadata } from "@/lib/page-title";
+import { isTournamentPrivateEnabled } from "@/lib/tournament-private";
 
 export const metadata = pageMetadata("Créer un tournoi");
 
@@ -60,7 +61,7 @@ export default async function CreerTournoiPage({
       )}
 
       <Card>
-        <TournamentCreateForm localGames={games} potes={potes} />
+        <TournamentCreateForm localGames={games} potes={potes} privateEnabled={isTournamentPrivateEnabled()} />
       </Card>
     </div>
   );
