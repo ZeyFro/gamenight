@@ -9,7 +9,17 @@
 
 ## Session Claude Code A du 30/11
 - Bloc 0 vérifié : #670, #659, #639, #649, #642, #646, #640, #650, #658, #660 et #661 déjà fusionnées ; #673 fermée et sa branche supprimée.
-- Restent ouvertes : #671 (à fermer avec B01), #672 (docs Codex), #674 (B01-B05, CI verte, en revue).
+- Fusionnées le 30/11 : #680 (relevés), #674 (B01-B05, migration session_name appliquée en Production, déploiement OK), #681 (C008 : grade Irregular synchronisé depuis le rôle Discord par booster-sync), #682 (C089/D15, B07 +10 % d’XP, B06). #671 fermée. Reste ouverte : #672 (docs Codex, non traitée).
+- **Reste à faire (arrêt propre du 30/11, limite hebdomadaire)** :
+  1. B01 : carte publique unique et éditée dans #🎮・soirées pour les soirées PUBLIC (aujourd’hui seul le ping du rôle de jeu y est posté : un seul jeu, rôle de jeu, au moins un abonné).
+  2. B02 : empêcher plusieurs SEND par targetSlot (idempotence + test) ; seule la 2e carte « Soirée validée » est supprimée.
+  3. B09 (conditions du vocal privé à T-30 dans PROCEDURES_PREUVES.md), C083 (suppression d’un projet par son auteur, fil privé), B05 (script des fils orphelins cmx2a0kh, cmx29yr0, cmx29wxd, cmx24ifu, cmx0z0ll, cmwuswnq).
+  4. Bloc 4 audit (A04, A07, A08, A13, A15, A16) : non commencé (A04 : accueil et /tower lisent déjà la même fonction ; « Été · 2026 » vient du palmarès / droit du champion).
+  5. Bloc 6 : sécurité S01-S12, import des rangs C102, traduction C095 : non commencés.
+  6. Bloc 5 : relevé Vercel partiel (100 variables visibles sur 138 via le connecteur ; CLI absente). TOWER_SEASON_AWARDS_ENABLED non vue.
+  7. Bloc 7 : 30/11 après 22:36, résultat du vote « La partie sans HUD » (C059) ; 1/12 après 00:15, vérifier "TowerSeasonAward" S3 · 2026 (C050) — #658, #660, #661 ont été fusionnées AVANT les récompenses : signaler tout écart (vérification programmée le 1/12 à 00:20).
+  8. C020 : passée ✅ sur consigne, mais dans le cahier C020 = bouton « Remplacer » jamais vu (voir C078) : à remettre en 🟡 si la règle 3 s’applique.
+- **Testeur** : réenregistrer les commandes Discord (/admin/discord-commands, mode execute : option jeu de /tower-admin ajouter, texte de /boost) ; puis C089/D15 (Melah voit badge, halo, cadre de ZeyFro ; ZeyFro sur /soutiens), C008 (Melah : « Rang : Irregular » sur /tower/palmares après booster-sync ; option : TOWER_IRREGULAR_DISCORD_ROLE_ID sur Vercel), B01-B05 (procédure dans les lignes B01-B05), commandes B06/C079 dans C078/C079.
 - Bloc 1 : relevés du testeur navigateur des 29-30/11 (ZeyFro = admin et booster, Melah<3 = membre) reportés ci-dessous ; détail Neon dans l'issue #679.
 - Bloc 3 (PR #682) : C089/D15 : correctif livré, preuve réelle attendue (causes : fiche `/potes/[id]` sans badge ni halo, mur filtrant les lignes de visibilité COMMUNITY, exclusifs boosters jamais attribués), B07 +10 % d’XP dans `awardXp`, B06 option `jeu` de `/tower-admin ajouter` ; commandes du testeur dans C078/C079 et ACTIVATION_TOUR.md. Réenregistrement des commandes Discord requis (manifeste modifié).
 
