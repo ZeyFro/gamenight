@@ -1827,7 +1827,7 @@ async function resolvePublicCard(delivery: ClaimedDelivery, session: SessionWith
   const closed = session.visibility !== "PUBLIC" || session.status === "CANCELLED";
   if (delivery.operation === "SEND" && closed) return { eligible: false, reason: "expired" };
   // Plus ouverte au public : texte neutre, ni titre, ni date, ni jeu.
-  const embed = closed ? { description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 } : { ...resolveAnnounceRendering(session).embed };
+  const embed = closed ? { description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 } : { ...(await resolveAnnounceRendering(session)).embed };
   if (!closed && session.status === "VOTING") embed.description = `${formatDateTimeFr(session.date)} — vote en cours`;
   const message: ResolvedMessageContent = { content: "", embeds: [embed], allowedMentions: { parse: [] } };
   if (delivery.operation === "SEND") {
