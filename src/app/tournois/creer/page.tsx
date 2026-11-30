@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { TournamentCreateForm } from "@/components/tournois/TournamentCreateForm";
 import type { NotifyRecipientCandidate } from "@/components/NotifyRecipientsField";
 import { pageMetadata } from "@/lib/page-title";
+import { isTournamentTeamsEnabled } from "@/lib/tournament-teams-rules";
 
 export const metadata = pageMetadata("Créer un tournoi");
 
@@ -57,6 +59,13 @@ export default async function CreerTournoiPage({
 
       {errorMessage && (
         <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{errorMessage}</p>
+      )}
+
+      {isTournamentTeamsEnabled() && (
+        <p className="text-sm text-muted">
+          Ce formulaire crée un tournoi public. Pour un tournoi privé (sur invitation), passe par les{" "}
+          <Link href="/tournois/equipes" className="underline">tournois d’équipes</Link>.
+        </p>
       )}
 
       <Card>
