@@ -43,7 +43,11 @@ describe("AdminTabs — mobile (320 px)", () => {
     expect(nav.className).not.toContain("overflow-x");
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(ADMIN_TAB_KEYS.length);
-    for (const link of links) expect(link.className).toContain("min-h-11");
+    for (const link of links) {
+      expect(link.className).toContain("min-h-11");
+      // A19 : un libellé ne se coupe plus au milieu d’un mot en 390 px.
+      expect(link.className).toContain("whitespace-nowrap");
+    }
     expect(screen.getByRole("link", { name: "Messages Discord" }).getAttribute("aria-current")).toBe("page");
   });
 });

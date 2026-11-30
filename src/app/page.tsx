@@ -22,6 +22,7 @@ import { setDebtGageAction, markDebtPaidAction } from "@/app/dettes/actions";
 import { getMonthlyRecap } from "@/lib/monthly-recap";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { ensureActiveSeasonExistsForViewer, getSeasonProgress } from "@/lib/seasons";
+import { currentSeasonHeading } from "@/lib/tower-challenge-seasons";
 import { getActiveTournament, getActiveTournamentStatusLabel } from "@/lib/tournaments";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -436,7 +437,7 @@ async function HomeContent({
                     🔥 {groupStats.bestActiveStreak.discordName}
                   </p>
                   <p className="text-xs text-muted">
-                    Meilleur streak actif · {groupStats.bestActiveStreak.streakCount} {plural(groupStats.bestActiveStreak.streakCount, "jour")}
+                    Meilleure série en cours · {groupStats.bestActiveStreak.streakCount} {plural(groupStats.bestActiveStreak.streakCount, "jour")} d’affilée
                   </p>
                 </div>
               )}
@@ -520,7 +521,7 @@ async function HomeContent({
             <Link href="/saisons">
               <Card className="flex flex-col gap-2">
                 <p className="text-sm text-muted">
-                  🏆 Saison {seasonProgress.name} — jour {seasonProgress.day}/
+                  🏆 {currentSeasonHeading(seasonProgress.name)} — jour {seasonProgress.day}/
                   {seasonProgress.totalDays}
                 </p>
                 <div className="h-2 overflow-hidden rounded-full bg-surface-hover">
