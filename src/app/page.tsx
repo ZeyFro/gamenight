@@ -437,7 +437,7 @@ async function HomeContent({
                     🔥 {groupStats.bestActiveStreak.discordName}
                   </p>
                   <p className="text-xs text-muted">
-                    Meilleur streak actif · {groupStats.bestActiveStreak.streakCount} {plural(groupStats.bestActiveStreak.streakCount, "jour")}
+                    Meilleure série en cours · {groupStats.bestActiveStreak.streakCount} {plural(groupStats.bestActiveStreak.streakCount, "jour")} d’affilée
                   </p>
                 </div>
               )}
