@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 27 · ❌ 9 · ⬜ 37**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 28 · ❌ 9 · ⬜ 36**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -144,7 +144,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C092 | Tous les interrupteurs sont OFF par défaut | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C092 (statut du cahier : ✅ Fait) | — |
 | C093 | Les écritures Discord passent par la file et l'executor, jamais en direct | CAHIER_FINAL + RECETTE_61 | 🟡 | — | — | — | PR #613 : garde de non-contournement des imports Discord ; livraisons SENT dans Neon ; journal Vercel d'une n… | Procédure prête (PROCEDURES_PREUVES.md § C093), preuve à capturer par ChatGPT + Maxime |
 | C094 | Aucune IA ne valide une preuve ; récompenses cosmétiques | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C094 (statut du cahier : ✅ Fait) | — |
-| C095 | Internationalisation (étapes à 10 000 puis 50 000 membres actifs) | CAHIER_FINAL | ⬜ | — | — | — | — | À coder : i18n complète français + anglais (tâche 4b) |
+| C095 | Internationalisation (étapes à 10 000 puis 50 000 membres actifs) | CAHIER_FINAL | 🟡 | 30/11/2026 | Freebuff | — | Décision de Maxime (30/11) : pas de traduction intégrée — traduction par le navigateur ; bot Discord en français uniquement. Site en `html lang="fr"`, aucun `translate="no"` inutile, garde React contre Google Traduction (`src/components/TranslationGuard.tsx`, monté dans le layout) ; Tests verts : `src/components/TranslationGuard.test.tsx` | Recontrôle testeur : traduire `/classement` avec le bouton du navigateur, la page reste utilisable |
 | C096 | Concierge IA | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C097 | IA pour les contenus | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C098 | Validation IA des preuves | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
