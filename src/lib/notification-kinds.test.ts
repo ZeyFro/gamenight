@@ -117,3 +117,10 @@ describe("tous les types d'événements du code sont classés", () => {
     expect(executor).toMatch(/errorClass: "policy:" \+ policy\.reason/);
   });
 });
+
+describe("carte publique de soirée (B01)", () => {
+  it("SESSION_PUBLIC_CARD est un moment marquant public, jamais en MP", () => {
+    expect(kindOfEvent("SESSION_PUBLIC_CARD")).toBe("PUBLIC_MILESTONE");
+    expect(evaluateDeliveryPolicy({ eventType: "SESSION_PUBLIC_CARD", channel: "DISCORD_DM" })).toMatchObject({ allowed: false });
+  });
+});

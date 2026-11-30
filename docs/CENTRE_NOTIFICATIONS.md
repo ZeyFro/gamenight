@@ -22,6 +22,7 @@ Chaque type d'événement de la file porte un **genre explicite** (`src/lib/noti
 | `PUBLIC_MILESTONE` | salon, dans l'app | liste fermée ci-dessous |
 | `PUBLIC_UPDATE` | salon (édition ou retrait d'un message déjà autorisé) | `SESSION_MODIFIED`, `SESSION_REMOVED`, `TOURNAMENT_MODIFIED`, `TOURNAMENT_REMOVED`, `TOWER_PROOF_VOTE_UPDATED` |
 | `THREAD_CONTEXT` | salon (fil d'une annonce déjà autorisée, mention de secours) | `SESSION_REMINDER`, `SESSION_DATE_CHANGED`, `TOURNAMENT_MATCH_RESULT`, `*_DM_FALLBACK`, `TOWER_PROOF_THREAD` |
+| `PUBLIC_MILESTONE` (carte B01) | salon | `SESSION_PUBLIC_CARD` : carte publique UNIQUE d'une soirée PUBLIC (SEND une fois, puis EDIT à chaque changement ; sortie du PUBLIC ou annulation = texte neutre « Cette soirée n'est plus ouverte au public. » ; passage en PUBLIC = envoi immédiat) |
 | `OPT_IN_ROLE_PING` | salon, dans l'app | `SESSION_GAME_PING` (ping du rôle de jeu d'une nouvelle soirée ouverte, Q19) |
 | `IN_APP_ONLY` | dans l'app seulement | aucun type aujourd'hui (le genre refuse tout canal Discord pour un futur événement purement in-app) |
 | `SYSTEM_ACTION` | salon (action de l'executor, ce n'est pas une notification) | synchronisation d'espaces, rôles, signalement, soutiens |
