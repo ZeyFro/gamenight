@@ -6,7 +6,7 @@ OFF par défaut. Migration `20261118130200_tower_challenge_measure` (additive : 
 `TOWER_CHALLENGES_ENABLED`, `TOWER_DISCORD_ANNOUNCE_ENABLED`, `NOTIFICATION_EXECUTOR_ENABLED`, `STEAM_API_KEY`, `TOWER_DISCORD_GUILD_ID`, `TOWER_DISCORD_CHANNEL_ID`, `CRON_SECRET`. Sans la configuration Discord complète, rien ne démarre (le bouton de doute serait inatteignable). La route `/api/cron/tower-steam-autovalidate` (GET/POST, documentée dans `docs/CRONS.md`) n'est déclenchée par aucun cron créé par le dépôt : cadence externe, 10 minutes conseillées.
 
 ## Définitions mesurables
-Commande `/tower-admin ajouter-mesure` (ajout au manifeste `scripts/discord-commands.json`, rien n'est enregistré par cette PR) ou `addSoloTowerChallengeDefinition` avec une mesure :
+Commande `/tower-admin ajouter-mesure` (paramètres exacts et commande de test : docs/ACTIVATION_TOUR.md, « Commandes du catalogue ») ou `addSoloTowerChallengeDefinition` avec une mesure :
 - `temps` : minutes de jeu cumulées sur l'`appid` depuis l'attribution (`GetOwnedGames`, `playtime_forever`, delta depuis un départ relevé à l'attribution), **plafonnées à 2 h par jour** (voir « Plafond de temps de jeu ») ;
 - `succes` : succès débloqués depuis l'attribution (`GetPlayerAchievements`, `unlocktime` postérieur à l'attribution), au total ou un succès nommé.
 

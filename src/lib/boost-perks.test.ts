@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  applyBoosterXpBonus,
   appliedBoosterPerks,
+  BOOSTER_XP_BONUS_LABEL,
+  boosterXpBonusEnabled,
   BOOSTER_BADGE_LABEL,
   BOOSTER_FORBIDDEN,
   BOOSTER_PERK_DEFINITIONS,
@@ -57,6 +60,33 @@ describe("catalogue des avantages Booster", () => {
 
   it("borne la personnalisation d’équipe : une décoration, pas un pouvoir", () => {
     expect(BOOSTER_TEAM_DESCRIPTION_CHARS).toBe(300);
+  });
+});
+
+describe("bonus d’XP des boosters (B07, décision du 30/11/2026)", () => {
+  it("ajoute 10 % arrondis à l’entier le plus proche, demi vers le haut", () => {
+    expect([1, 4, 5, 10, 14, 15, 20, 25, 100].map(applyBoosterXpBonus)).toEqual([1, 4, 6, 11, 15, 17, 22, 28, 110]);
+  });
+
+  it("ne touche jamais une pénalité, un zéro ni une valeur non entière", () => {
+    expect(applyBoosterXpBonus(0)).toBe(0);
+    expect(applyBoosterXpBonus(-30)).toBe(-30);
+    expect(applyBoosterXpBonus(2.5)).toBe(2.5);
+  });
+
+  it("n’est actif qu’avec DISCORD_BOOSTERS_ENABLED exactement « true »", () => {
+    expect(boosterXpBonusEnabled({ DISCORD_BOOSTERS_ENABLED: "true" })).toBe(true);
+    for (const value of [undefined, "", "TRUE", "1", "false"]) {
+      expect(boosterXpBonusEnabled({ DISCORD_BOOSTERS_ENABLED: value })).toBe(false);
+    }
+  });
+
+  it("/boost n’annonce le bonus que s’il est réellement appliqué", () => {
+    const withBonus = renderBoosterAdvantages({ active: true, since: null, enabled: true, xpBonus: true });
+    const appliedAt = withBonus.indexOf("**Déjà appliqué dans GameNight**");
+    expect(withBonus.slice(appliedAt, withBonus.indexOf("**En préparation"))).toContain(BOOSTER_XP_BONUS_LABEL);
+    expect(withBonus).toContain("jamais rétroactif");
+    expect(renderBoosterAdvantages({ active: true, since: null, enabled: true })).not.toContain(BOOSTER_XP_BONUS_LABEL);
   });
 });
 

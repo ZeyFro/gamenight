@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { isVotingOpen } from "@/lib/sessions";
 import { canAccessSession } from "@/lib/session-access";
+import { enqueueSessionGamePing } from "@/lib/session-announce";
 import { awardXp } from "@/lib/xp-actions";
 import { XP_AMOUNTS } from "@/lib/xp";
 import { checkVotesCastBadges } from "@/lib/badges";
@@ -41,7 +42,7 @@ export async function proposeGame(formData: FormData): Promise<ProposeGameResult
 
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
-    select: { status: true, date: true, votingDeadline: true },
+    select: { status: true, date: true, votingDeadline: true, announceViaBot: true, communityId: true },
   });
   if (!session || !isVotingOpen(session)) return { ok: true };
   // Confidentialité des soirées — proposer un jeu est réservé au créateur
@@ -60,6 +61,9 @@ export async function proposeGame(formData: FormData): Promise<ProposeGameResult
       await tx.proposal.create({
         data: { sessionId, gameId, proposedById: user.id },
       });
+      // B01 : une soirée ouverte sans jeu ne pouvait pas être pingée ; ce jeu unique rend le ping du rôle possible
+      // (sans effet s'il y a plusieurs jeux, une soirée privée ou aucun abonné ; idempotent).
+      if (session.announceViaBot) await enqueueSessionGamePing(sessionId, tx, session.communityId);
       return false;
     });
     if (limitReached) return { ok: false, error: PROPOSAL_LIMIT_MESSAGE };

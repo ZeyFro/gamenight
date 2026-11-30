@@ -246,6 +246,11 @@ export default async function SessionsPage({
           <CreationForm action={createSession} className="flex flex-col gap-3">
             <h2 id="nouvelle-soiree" className="scroll-mt-24 font-semibold text-foreground">Nouvelle soirée</h2>
 
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              Nom (facultatif)
+              <input name="name" type="text" maxLength={80} placeholder="Ex. : Soirée coop du vendredi" autoComplete="off" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" />
+            </label>
+
             {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
               Associer à une équipe (facultatif)
               <select name="communityTeamId" defaultValue="" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
@@ -338,12 +343,12 @@ export default async function SessionsPage({
                 name="customReminderMessage"
                 rows={2}
                 maxLength={MAX_MESSAGE_TEXT_LENGTH}
-                placeholder="Ex. : Yo {pote}, dans 30 min c'est {jeu} à {heure} !"
+                placeholder="Ex. : Yo, ce soir on joue à Valheim à 21 h, tu viens ?"
                 aria-describedby="custom-reminder-help"
                 className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               />
               <p id="custom-reminder-help" className="text-xs text-muted">
-                Ce message remplace le message tiré au hasard. Dans le texte, <b>{"{pote}"}</b> devient le pseudo de la personne qui reçoit le rappel (ex. Alice), <b>{"{jeu}"}</b> le nom du jeu retenu (ex. Valheim) et <b>{"{heure}"}</b> l&apos;heure de la soirée (ex. 20 h 30).
+                Ce message remplace le texte habituel du rappel. Exemple : « Yo, ce soir on joue à Valheim à 21 h, tu viens ? »
               </p>
             </div>
 

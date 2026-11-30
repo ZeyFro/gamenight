@@ -25,9 +25,10 @@ describe("docs/ETAT.md : seule source de vérité", () => {
     for (let n = 1; n <= 12; n++) expect(ids).toContain(`S${String(n).padStart(2, "0")}`);
   });
 
-  it("les vingt lignes vertes du 29/11 sont ✅ et les trois lignes de vote sont 🟡", () => {
+  it("les vingt lignes vertes du 29/11 sont ✅, C059, C078 (votes) et C020 (bouton « Remplacer ») sont 🟡", () => {
     const status = new Map(parseEtatRows(etat).map((row) => [row.id, row.status]));
     for (const id of "C001 C007 C021 C030 C031 C035 C036 C037 C038 C039 C040 C044 C076 C077 C081 C084 C090 C091 C104 C128".split(" ")) expect(status.get(id), id).toBe("✅");
+    // C020 : 🟡 tant que le bouton « Remplacer » n'a pas été observé (règle 3 : ✅ seulement si le résultat attendu est vu en entier).
     for (const id of ["C059", "C078", "C020"]) expect(status.get(id), id).toBe("🟡");
   });
 });

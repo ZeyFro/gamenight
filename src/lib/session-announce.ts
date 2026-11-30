@@ -1304,7 +1304,7 @@ function resolveAnnounceRendering(session: SessionWithVotes): AnnounceRendering 
   // ACTIVE, jamais les votants (voir le commentaire de `resolveInvitedCandidates`).
   return {
     embed: {
-      title: "📣 Soirée",
+      title: session.name ? `📣 Soirée — ${session.name}` : "📣 Soirée",
       description: formatDateTimeFr(session.date),
       color: 0x8b5cf6,
       fields: [

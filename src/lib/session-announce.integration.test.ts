@@ -1336,7 +1336,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
       it("clôture sans proposition jouable (closeAsCancelled) : un échec d'enqueue annule aussi le passage à CANCELLED", async () => {
         const creator = await makeUser();
         const session = await makeSession(creator.id, { announceViaBot: true, status: "VOTING" });
-        // Aucune proposition — branche "proposals.length === 0".
+        // Une proposition NON jouable (aucun possesseur disponible) — l'annulation reste automatique et annoncée ;
+        // B03 : une soirée sans AUCUNE proposition, elle, reste VOTING en attendant la confirmation de l'organisateur.
+        const unplayable = await db.game.create({ data: { name: uniq("game"), source: "MANUAL", addedById: creator.id, minPlayers: 4 } });
+        await propose(session.id, unplayable.id, creator.id);
         vi.spyOn(announceLib, "enqueueSessionAnnounceUpdate").mockRejectedValueOnce(new Error("panne enqueue"));
 
         await expect(sessionsLib.closeSession(session.id)).rejects.toThrow("panne enqueue");
@@ -2504,9 +2507,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // Traite dans l'ordre RÉEL de réclamation (`sequence` global,
         // `claimNextDelivery`) : thread → announce SEND → creator-member
         // (les trois enqueue-és par `enqueueSessionCreationDeliveries`,
-        // AVANT le tirage) → announce EDIT → thread-summary (les deux
+        // AVANT le tirage) → announce EDIT → thread-validated (les deux
         // enqueue-és PAR `drawSessionGame`, donc après, forcément une
-        // séquence plus récente). `invite()` ci-dessus est l'aide de test
+        // séquence plus récente ; B02 : plus de thread-summary, une seule carte). `invite()` ci-dessus est l'aide de test
         // BAS NIVEAU (écriture directe `SessionInvite`, jamais
         // `enqueueSessionInviteSyncForNewInvite`) — aucune livraison
         // invite-sync n'existe donc ici, volontairement (pas l'objet de
@@ -2525,12 +2528,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const editOutcome = await processOne(); // announce EDIT (rend l'état SCHEDULED, un seul appel réseau)
         expect(editOutcome?.outcome).toBe("sent");
 
-        // Le résumé de résultat dans le fil (enqueue-é par drawSessionGame,
-        // dépend aussi de `thread` SENT) se traite normalement.
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", type: 12 }));
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "msg-resume", channel_id: "thread-1" }));
-        const summaryOutcome = await processOne();
-        expect(summaryOutcome?.outcome).toBe("sent");
+        // B02 : aucun résumé séparé n'est enfilé — l'annonce éditée est l'unique carte.
+        expect(await db.notificationDelivery.count({ where: { targetSlot: { endsWith: ":thread-summary" } } })).toBe(0);
 
         // Message distinct « Soirée validée : {jeu} » (avec mention), aussi
         // enqueue-é par drawSessionGame.
@@ -2596,6 +2595,37 @@ describe.skipIf(!TEST_DATABASE_URL)(
           ([url, init]) => String(url).includes("/threads") && init?.method === "POST"
         );
         expect(threadCreationCallsAfter).toHaveLength(1);
+      });
+
+      it("B03 — clôture à 0 vote : un seul jeu = retenu ; plusieurs jeux = la soirée reste VOTING puis l'organisateur choisit (jamais annulée)", async () => {
+        const creator = await makeUser();
+        const single = await makeSession(creator.id, { announceViaBot: false });
+        const gameA = await makeJouableGame(creator.id, creator.id);
+        await propose(single.id, gameA.id, creator.id);
+        expect((await sessionsLib.closeSession(single.id))?.pending).toBeUndefined(); // (sans bot : l'annonce webhook publique est désactivée, son résultat n'est pas l'objet du test)
+        expect(await db.session.findUniqueOrThrow({ where: { id: single.id } })).toMatchObject({ status: "SCHEDULED", decidedGameId: gameA.id });
+
+        const several = await makeSession(creator.id, { announceViaBot: false });
+        const gameB = await makeJouableGame(creator.id, creator.id);
+        const gameC = await makeJouableGame(creator.id, creator.id);
+        await propose(several.id, gameB.id, creator.id);
+        await propose(several.id, gameC.id, creator.id);
+        expect(await sessionsLib.closeSession(several.id)).toEqual({ discord: null, pending: "choose_game" });
+        expect((await db.session.findUniqueOrThrow({ where: { id: several.id } })).status).toBe("VOTING");
+
+        const stranger = await makeUser();
+        expect(await sessionsLib.chooseSessionGame(several.id, stranger.id, gameC.id)).toEqual({ kind: "not_creator" });
+        expect(await sessionsLib.chooseSessionGame(several.id, creator.id, gameA.id)).toEqual({ kind: "not_proposed" });
+        expect(await sessionsLib.chooseSessionGame(several.id, creator.id, gameC.id)).toEqual({ kind: "chosen", gameId: gameC.id });
+        expect(await db.session.findUniqueOrThrow({ where: { id: several.id } })).toMatchObject({ status: "SCHEDULED", decidedGameId: gameC.id });
+        expect(await sessionsLib.chooseSessionGame(several.id, creator.id, gameB.id)).toMatchObject({ kind: "not_voting" });
+      });
+
+      it("B03 — soirée sans aucune proposition : closeSession ne l'annule pas (confirmation de l'organisateur)", async () => {
+        const creator = await makeUser();
+        const session = await makeSession(creator.id, { announceViaBot: false });
+        expect(await sessionsLib.closeSession(session.id)).toEqual({ discord: null, pending: "confirm_cancel" });
+        expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).toBe("VOTING");
       });
     });
 

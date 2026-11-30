@@ -11,6 +11,8 @@ export type VotingSessionInput = Pick<Session,
   "customReminderMessage" | "reminderTimings" | "announceViaBot"
 > & {
   notifiedUserIds: string[];
+  /** Nom facultatif (B04), déjà normalisé par `parseSessionName`. */
+  name?: string | null;
   recurrenceGroupId?: string | null;
   communityTeamId?: string | null;
   /** Défaut PRIVATE (comportement historique) ; ignoré tel quel si `SESSION_VISIBILITY_ENABLED` est éteint. */

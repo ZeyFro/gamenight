@@ -5,19 +5,24 @@ import { scopedPrisma } from "@/lib/community-scoped-client";
 import { createNotificationEvent, enqueueDelivery } from "@/lib/notification-delivery";
 import { getGuildMemberProfile } from "@/lib/discord-rest";
 import type { DeliveryResolver } from "@/lib/notification-executor";
+import { resolveTowerIrregularRoleId, syncTowerIrregularFromDiscord, towerIrregularDiscordSyncEnabled, type TowerIrregularDiscordChange } from "@/lib/tower-irregular-discord-sync";
 
 /**
- * Soutiens Nitro (DISCORD_BOOSTERS_ENABLED) — STRICTEMENT COSMÉTIQUE.
+ * Soutiens Nitro (DISCORD_BOOSTERS_ENABLED) — COSMÉTIQUE + 10 % D'XP (décision du propriétaire du 30/11/2026).
  *
  * Un cron REST (`/api/cron/booster-sync`, sans gateway) lit `premium_since` de chaque membre actif de
  * GameNight (`GET /guilds/{id}/members/{id}`, par lots rotatifs) et tient `BoosterSupport` à jour. Chaque
  * changement d'état est enfilé (événement ADMIN BOOSTER_SUPPORT_SYNC, executor, jamais d'appel direct) :
  * attribution ou retrait AUTOMATIQUE du rôle « Soutien de la Tour » (sans aucune permission) et, une fois,
  * création du rôle et des deux salons réservés (écrit + vocal). Badge/halo du profil et « Mur des soutiens »
- * (/soutiens) lisent cette table.
+ * (/soutiens), fiche `/potes/[id]`, exclusifs boosters de la personnalisation et bonus d'XP (`awardXp`) lisent
+ * cette table.
  *
- * Interdits tenus : aucun avantage de jeu (ni XP, ni étages, ni vote, ni classement), aucune permission
- * Discord, aucune suppression de ressource Discord.
+ * La même lecture sert aussi au grade de prestige Irregular (C008) : le champ `roles` du membre est comparé
+ * au rôle Irregular du serveur (`tower-irregular-discord-sync.ts`, sens Discord → site uniquement).
+ *
+ * Interdits tenus : seul avantage de jeu = +10 % d'XP sur les gains (jamais rétroactif) ; ni étages Tower, ni vote,
+ * ni classement modifiés autrement que par cette XP ; aucune permission Discord, aucune suppression de ressource Discord.
  */
 export const BOOSTER_SYNC_EVENT = "BOOSTER_SUPPORT_SYNC";
 export const BOOSTER_ROLE_NAME = "Soutien de la Tour";
@@ -117,7 +122,7 @@ export const boosterSyncResolver: DeliveryResolver = {
 
 export interface BoosterSyncDeps {
   readProfile?: (guildId: string, discordId: string, deadline: Date) => Promise<
-    { ok: true; premiumSince: string | null } | { ok: false; kind: string }
+    { ok: true; premiumSince: string | null; roles?: string[] } | { ok: false; kind: string }
   >;
   enqueue?: typeof enqueueBoosterSync;
   now?: () => Date;
@@ -131,11 +136,14 @@ export interface BoosterSyncSummary {
   queued: number;
   errors: number;
   stoppedEarly: boolean;
+  /** Grade Irregular venu de Discord : attributions et retraits appliqués pendant ce passage. */
+  irregularGranted: number;
+  irregularRevoked: number;
 }
 
 async function defaultReadProfile(guildId: string, discordId: string, deadline: Date) {
   const result = await getGuildMemberProfile({ guildId, userId: discordId, deadline });
-  if (result.ok) return { ok: true as const, premiumSince: result.data.premiumSince };
+  if (result.ok) return { ok: true as const, premiumSince: result.data.premiumSince, roles: result.data.roles };
   return { ok: false as const, kind: result.kind };
 }
 
@@ -145,7 +153,7 @@ async function defaultReadProfile(guildId: string, discordId: string, deadline: 
  * la limite de débit arrête le passage.
  */
 export async function runBoosterSync(deps: BoosterSyncDeps = {}): Promise<BoosterSyncSummary> {
-  const summary: BoosterSyncSummary = { communities: 0, checked: 0, started: 0, ended: 0, queued: 0, errors: 0, stoppedEarly: false };
+  const summary: BoosterSyncSummary = { communities: 0, checked: 0, started: 0, ended: 0, queued: 0, errors: 0, stoppedEarly: false, irregularGranted: 0, irregularRevoked: 0 };
   if (!boostersEnabled() || !process.env.DISCORD_BOT_TOKEN?.trim()) return summary;
   const now = deps.now ?? (() => new Date());
   const read = deps.readProfile ?? defaultReadProfile;
@@ -184,6 +192,8 @@ export async function runBoosterSync(deps: BoosterSyncDeps = {}): Promise<Booste
       .sort((a, b) => (byUser.get(a.userId)?.checkedAt.getTime() ?? 0) - (byUser.get(b.userId)?.checkedAt.getTime() ?? 0))
       .slice(0, BOOSTER_BATCH_SIZE);
 
+    // Rôle Irregular de ce serveur (variable, sinon nom exact) ; null = synchro Irregular sautée ici.
+    const irregularRoleId = towerIrregularDiscordSyncEnabled() ? await resolveTowerIrregularRoleId(guildId, new Date(Date.now() + 5_000)) : null;
     let anyBooster = rows.some((row) => row.boosting);
     for (const member of batch) {
       if (Date.now() - startedAt > BOOSTER_SYNC_BUDGET_MS) {
@@ -193,6 +203,8 @@ export async function runBoosterSync(deps: BoosterSyncDeps = {}): Promise<Booste
       const discordId = member.user.discordId;
       const result = await read(guildId, discordId, new Date(Date.now() + 5_000));
       let premiumSince: string | null = null;
+      // Rôles observés : liste du membre, vide s'il a quitté le serveur (404), inconnue sinon.
+      let roles: string[] | undefined;
       if (!result.ok) {
         if (result.kind === "rate_limited") {
           summary.errors += 1;
@@ -203,8 +215,15 @@ export async function runBoosterSync(deps: BoosterSyncDeps = {}): Promise<Booste
           summary.errors += 1;
           continue;
         }
+        roles = [];
       } else {
         premiumSince = result.premiumSince;
+        roles = result.roles;
+      }
+      if (irregularRoleId && roles) {
+        const change = await syncTowerIrregularFromDiscord({ communityId: community.id, userId: member.userId, hasRole: roles.includes(irregularRoleId) }, now());
+        if (change === "granted") summary.irregularGranted += 1;
+        if (change === "revoked") summary.irregularRevoked += 1;
       }
       summary.checked += 1;
       const previous = byUser.get(member.userId);
@@ -251,7 +270,7 @@ export interface SupportWallEntry {
 
 /**
  * Mur des soutiens : membres actifs qui boostent. Les profils masqués (UserProfileVisibility HIDDEN)
- * n'apparaissent jamais. Aucune donnée de paiement, aucun classement.
+ * n'apparaissent jamais ; un profil visible avec une ligne de visibilité COMMUNITY apparaît. Aucune donnée de paiement, aucun classement.
  */
 export async function loadSupportWall(communityId: string): Promise<SupportWallEntry[]> {
   const scopedDb = scopedPrisma({ communityIds: [communityId], includesDefault: false });
@@ -259,7 +278,9 @@ export async function loadSupportWall(communityId: string): Promise<SupportWallE
     where: {
       communityId,
       boosting: true,
-      user: { profileVisibility: { is: null }, memberships: { some: { communityId, status: "ACTIVE" } } },
+      // Seul un profil explicitement masqué (HIDDEN) est exclu : une ligne COMMUNITY (réglage enregistré une fois,
+      // profil visible) ne retire JAMAIS un soutien du mur (C089/D15, 30/11/2026).
+      user: { NOT: { profileVisibility: { is: { visibility: "HIDDEN" } } }, memberships: { some: { communityId, status: "ACTIVE" } } },
     },
     orderBy: [{ since: "asc" }, { userId: "asc" }],
     select: { userId: true, since: true, user: { select: { discordName: true, discordAvatar: true } } },
@@ -284,4 +305,51 @@ export async function readStoredBoosterState(input: { userId: string; communityI
     logger.warn("booster-support", "État Soutien indisponible.", { errorType: error instanceof Error ? error.name : "unknown" });
     return null;
   }
+}
+
+const MEMBER_IRREGULAR_SYNC_INTERVAL_MS = 5 * 60_000;
+// shortcut: limite par instance serverless (mémoire), sans table ; passer à une colonne datée si les doublons gênent.
+const lastMemberIrregularSync = new Map<string, number>();
+
+/**
+ * Synchro du grade Irregular d'UN membre (C008), à la connexion et au chargement du palmarès : même fonction
+ * que le cron (`syncTowerIrregularFromDiscord`), mêmes interrupteurs, lecture Discord seule, au plus une fois
+ * toutes les 5 minutes par membre. Ne lève jamais : un échec ne doit ni bloquer ni faire échouer la page.
+ */
+export async function syncMemberIrregularNow(
+  input: { userId?: string; discordId?: string },
+  deps: { readProfile?: BoosterSyncDeps["readProfile"]; now?: () => Date } = {}
+): Promise<TowerIrregularDiscordChange[]> {
+  const changes: TowerIrregularDiscordChange[] = [];
+  try {
+    if (!boostersEnabled() || !towerIrregularDiscordSyncEnabled() || !process.env.DISCORD_BOT_TOKEN?.trim()) return changes;
+    const now = deps.now ?? (() => new Date());
+    const read = deps.readProfile ?? defaultReadProfile;
+    const user = await prisma.user.findFirst({
+      where: input.userId ? { id: input.userId } : { discordId: input.discordId ?? "" },
+      select: { id: true, discordId: true },
+    });
+    if (!user || !snowflake.test(user.discordId)) return changes;
+    const last = lastMemberIrregularSync.get(user.id) ?? 0;
+    if (now().getTime() - last < MEMBER_IRREGULAR_SYNC_INTERVAL_MS) return changes;
+    lastMemberIrregularSync.set(user.id, now().getTime());
+    const memberships = await prisma.membership.findMany({
+      where: { userId: user.id, status: "ACTIVE", community: { status: "ACTIVE", discordGuildId: { not: null } } },
+      select: { communityId: true, community: { select: { discordGuildId: true } } },
+    });
+    for (const membership of memberships) {
+      const guildId = membership.community.discordGuildId;
+      if (!guildId) continue;
+      const roleId = await resolveTowerIrregularRoleId(guildId, new Date(Date.now() + 5_000));
+      if (!roleId) continue;
+      const result = await read(guildId, user.discordId, new Date(Date.now() + 5_000));
+      // Membre parti (404) : aucun rôle ; toute autre erreur : on ne change rien.
+      const roles = result.ok ? result.roles : result.kind === "not_found" ? [] : undefined;
+      if (!roles) continue;
+      changes.push(await syncTowerIrregularFromDiscord({ communityId: membership.communityId, userId: user.id, hasRole: roles.includes(roleId) }, now()));
+    }
+  } catch (error) {
+    logger.warn("booster-sync", "Synchro Irregular du membre échouée.", { error: error instanceof Error ? error.name : "unknown" });
+  }
+  return changes;
 }

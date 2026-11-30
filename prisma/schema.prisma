@@ -620,6 +620,8 @@ model Session {
   id             String        @id @default(cuid())
   date           DateTime
   votingDeadline DateTime?
+  // Nom facultatif saisi à la création (B04) ; null = soirée sans nom (toutes les soirées existantes).
+  name           String?
   status         SessionStatus @default(VOTING)
   decidedGameId  String?
   decidedTime    DateTime?
