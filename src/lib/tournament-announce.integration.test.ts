@@ -928,6 +928,41 @@ describe.skipIf(!TEST_DATABASE_URL)(
       });
     });
 
+    describe("compteur d'inscrits — C043", () => {
+      it("inscription et désinscription éditent l'annonce existante (jamais un nouveau message), éditions rapprochées regroupées", async () => {
+        const { registerTournamentParticipant } = await import("@/lib/tournament-registration");
+        const { unregisterTournamentParticipant } = await import("@/lib/tournament-unregistration");
+        const creator = await makeUser();
+        const game = await makeGame(creator.id);
+        const tournament = await makeTournament(creator.id, game.id, { maxPlayers: 8 });
+        await announceLib.enqueueTournamentCreationDeliveries(tournament.id);
+        mockVerifiedSendOk("chan-tournois");
+        await processOne();
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-tournois" }));
+        await processOne();
+
+        const a = await makeUser();
+        const b = await makeUser();
+        expect(await registerTournamentParticipant(a.id, tournament.id)).toBe("registered");
+        expect(await registerTournamentParticipant(b.id, tournament.id)).toBe("registered");
+        const editSlot = `default-guild:TOURNAMENT:${tournament.id}:announce`;
+        expect(await db.notificationDelivery.count({ where: { targetSlot: editSlot, operation: "EDIT" } })).toBe(2);
+
+        mockSendOk("chan-tournois");
+        expect((await processOne())?.outcome).toBe("sent");
+        const [, init] = fetchMock.mock.calls.at(-1)!;
+        expect(JSON.stringify(JSON.parse(String(init.body)).embeds)).toContain("2 / 8");
+        expect(await processOne()).toBeNull(); // la 1re édition est regroupée (SKIPPED)
+
+        expect(await unregisterTournamentParticipant(b.id, tournament.id)).toBe(true);
+        mockSendOk("chan-tournois");
+        await processOne();
+        const [, init2] = fetchMock.mock.calls.at(-1)!;
+        expect(JSON.stringify(JSON.parse(String(init2.body)).embeds)).toContain("1 / 8");
+        expect(await db.notificationDelivery.count({ where: { targetSlot: editSlot, operation: "SEND" } })).toBe(1);
+      });
+    });
+
     describe("aucune mention — jamais un @participant, jamais @everyone/@here", () => {
       it("SEND et EDIT portent tous deux allowed_mentions: {parse: []}, même avec des noms de joueurs ressemblant à une mention", async () => {
         const creator = await makeUser();
