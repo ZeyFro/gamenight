@@ -22,7 +22,7 @@
 | S08 | npm audit + Dependabot | Faible | 0 vulnérabilité ; audit en CI ajouté |
 | S09 | SQL brut (injection) | OK | — |
 | S10 | Suppression et export de compte | OK | Preuve réelle attendue |
-| S11 | Contenus utilisateurs : XSS, liens, pseudos | Faible | Correctif proposé (liens d'actualités Steam) |
+| S11 | Contenus utilisateurs : XSS, liens, pseudos | Faible | Corrigé (liens d’actualités Steam en https), preuve attendue |
 | S12 | Crons protégés par secret | OK | Preuve réelle attendue |
 
 **Aucun constat critique ni élevé dans le code.** Le seul constat élevé connu reste hors S01-S12 : le bot Discord garde le droit Administrateur (T1 de CONTROLE_SECURITE.md), action humaine sur Discord.
@@ -79,7 +79,7 @@
 
 ### S11 : contenus utilisateurs — faible
 - **Constat** : aucun `dangerouslySetInnerHTML` ni `innerHTML` ; React échappe les textes et React 19 bloque les liens `javascript:`. Liens saisis par les membres limités à `https:` (`src/lib/community-highlights-input.ts:9-15`, `src/lib/banner-url.ts`). Messages Discord envoyés avec `allowed_mentions: { parse: [] }` ou mentions filtrées (`src/lib/discord-rest.ts:559`, `:810`) : un pseudo ou un titre ne peut pas mentionner @everyone. Seul lien externe non filtré : l'adresse des actualités Steam, reprise telle quelle de l'API (`src/lib/steam-news.ts:48`, rendue `src/app/page.tsx:584`). Pseudos insultants : ligne A18 (hors S11).
-- **Correctif proposé** : n'accepter que les adresses `https:` des actualités Steam.
+- **Correctif** : seules les adresses `https:` des actualités Steam sont gardées à la lecture de l’API (`src/lib/steam-news.ts`, test `src/lib/steam-news.test.ts`) ; les actualités déjà en cache ne sont pas retouchées (`createMany` sans mise à jour) ; React 19 bloque de toute façon un lien `javascript:`.
 
 ### S12 : crons protégés par secret — OK
 - **Constat** : toutes les routes `/api/cron/*`, `/api/backfill/*` et `/api/health` appellent `verifyCronRequest` avant tout traitement : 503 sans secret, 401 si faux, comparaison à temps constant, toujours refusé sur Preview (`src/lib/cron-auth.ts:21-35`) ; garde automatique `src/lib/cron-routes-auth.test.ts` (appel présent, avant tout `await`, secret jamais lu à la main).
