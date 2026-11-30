@@ -59,7 +59,7 @@ export default async function TierlistPage({
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <PageHeader
         eyebrow="Vos goûts"
-        title="Ma tierlist"
+        title="Mon classement de jeux"
         description="Classe les jeux de ta bibliothèque du meilleur au moins bon."
       />
 
