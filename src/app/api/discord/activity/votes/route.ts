@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
+import { scopedPrismaForCommunity } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -31,11 +32,12 @@ export async function GET(request: Request) {
   const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
   if (!instanceId) return json({ error: "missing_activity" }, 400);
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  await prisma.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
+  const scopedDb = scopedPrismaForCommunity(actor.communityId);
+  await scopedDb.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
   const games = await prisma.game.findMany({ where: { isCoop: true }, select: { id: true, name: true, coverUrl: true }, orderBy: { name: "asc" }, take: 40 });
-  const votes = await prisma.discordActivityGameVote.groupBy({ by: ["gameId"], where: { communityId: actor.communityId, instanceId, updatedAt: { gte: since } }, _count: { _all: true } });
+  const votes = await scopedDb.discordActivityGameVote.groupBy({ by: ["gameId"], where: { instanceId, updatedAt: { gte: since } }, _count: { _all: true } });
   const counts = new Map(votes.map((vote) => [vote.gameId, vote._count._all]));
-  const own = await prisma.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId, userId: actor.userId } }, select: { gameId: true } });
+  const own = await scopedDb.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId, userId: actor.userId } }, select: { gameId: true } });
   return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null });
 }
 
@@ -51,10 +53,11 @@ export async function POST(request: Request) {
   const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
   if (!instanceId) return json({ error: "missing_activity" }, 400);
   // One active vote per person and activity instance. The instance ID scopes only the activity room.
-  await prisma.discordActivityGameVote.upsert({
+  const scopedDb = scopedPrismaForCommunity(actor.communityId);
+  await scopedDb.discordActivityGameVote.upsert({
     where: { instanceId_userId: { instanceId, userId: actor.userId } },
     create: { instanceId, communityId: actor.communityId, userId: actor.userId, gameId },
-    update: { gameId, communityId: actor.communityId },
+    update: { gameId },
   });
   return json({ ok: true });
 }
