@@ -10,8 +10,9 @@ import type { PickableCommunity } from "@/lib/community-picker";
  * Icône du serveur : l’initiale est TOUJOURS dessinée, l’image Discord passe par-dessus seulement quand elle a fini de
  * charger. Un `iconHash` périmé (icône changée ou supprimée côté Discord) ou un premier chargement lent donnait l’icône
  * cassée du navigateur le temps de l’hydratation, puis la lettre du serveur (audit visuel du 23/11/2026, A07). Ici,
- * aucun état ne peut afficher une image cassée : tant que `onLoad` n’a pas parlé, on voit l’initiale. Aucun appel réseau
- * supplémentaire côté serveur et aucune vérification d’URL au rendu.
+ * aucun état ne peut afficher une image cassée : tant que `onLoad` n’a pas parlé, on voit l’initiale ; en cas d’erreur
+ * l’image est retirée du document et l’initiale reste. Aucun appel réseau supplémentaire côté serveur et aucune
+ * vérification d’URL au rendu.
  */
 export function CommunityIcon({ src, name }: { src: string | null; name: string }) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -21,7 +22,7 @@ export function CommunityIcon({ src, name }: { src: string | null; name: string 
   const visible = Boolean(src) && loadedSrc === src && failedSrc !== src;
   return (
     <span className="gn-community-icon relative flex h-6 w-6 shrink-0 items-center justify-center" aria-hidden="true">
-      <span data-testid="community-icon-fallback" className="absolute inset-0 flex items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-foreground">{initial}</span>
+      {!visible && <span data-testid="community-icon-fallback" className="absolute inset-0 flex items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-foreground">{initial}</span>}
       {showImage && src && (
         <Image
           src={src}
