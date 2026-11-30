@@ -5,7 +5,7 @@ import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { buildBracketInTransaction } from "@/lib/tournaments";
 import { isRegisteredTeamTournament } from "@/lib/tournament-team-guards";
-import { enqueueTournamentThreadMember } from "@/lib/tournament-announce";
+import { enqueueTournamentAnnounceUpdate, enqueueTournamentThreadMember } from "@/lib/tournament-announce";
 import { isUniqueConstraintViolation } from "@/lib/xp-actions";
 
 export async function registerTournamentParticipant(userId: string, tournamentId: string): Promise<"registered" | "already" | "unavailable"> {
@@ -29,7 +29,12 @@ export async function registerTournamentParticipant(userId: string, tournamentId
       if (isUniqueConstraintViolation(error)) return "already";
       throw error;
     }
-    if (tournament.announceViaBot) await enqueueTournamentThreadMember(tournamentId, userId, tx);
+    if (tournament.announceViaBot) {
+      await enqueueTournamentThreadMember(tournamentId, userId, tx);
+      // C043(b) : l'annonce Discord affiche « inscrits / places » — elle est
+      // ÉDITÉE à chaque inscription (jamais un nouveau message).
+      await enqueueTournamentAnnounceUpdate(tournamentId, tx, { directMessages: false });
+    }
     await scopedDb.communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
     await scopedDb.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { tournamentsParticipatedCount: { increment: 1 } } });
     if (participants.length + 1 >= tournament.maxPlayers) await buildBracketInTransaction(tx, tournamentId);

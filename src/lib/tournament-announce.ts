@@ -33,6 +33,7 @@ import type {
 } from "@/lib/notification-executor";
 import type { DiscordRestEmbed } from "@/lib/discord-rest";
 import { tournamentRsvpComponents } from "@/lib/tournament-rsvp-components";
+import { isPubliclyAnnounced, tournamentThreadName } from "@/lib/tournament-visibility";
 
 /**
  * Chantier annonces Discord tournois (#🏆-tournois, fil dédié par
@@ -242,7 +243,8 @@ export async function enqueueTournamentCreationDeliveries(
  */
 export async function enqueueTournamentAnnounceUpdate(
   tournamentId: string,
-  db?: NotificationDb
+  db?: NotificationDb,
+  options: { directMessages?: boolean } = {}
 ): Promise<void> {
   const event = await createNotificationEvent(
     {
@@ -265,8 +267,9 @@ export async function enqueueTournamentAnnounceUpdate(
     db
   );
   // Les MP d'invitation déjà envoyés sont ÉDITÉS aussi (statut courant), jamais
-  // un nouveau MP.
-  if (isTournamentDirectMessageEnabled()) {
+  // un nouveau MP. C043 : une inscription/désinscription édite UNIQUEMENT
+  // l'annonce (`directMessages: false`), jamais les MP d'invitation.
+  if (options.directMessages !== false && isTournamentDirectMessageEnabled()) {
     await enqueueDirectMessageEdits(
       { category: "TOURNAMENT", sourceId: tournamentId, eventType: "TOURNAMENT_DM_EDIT", kind: "announce" },
       db
@@ -965,6 +968,10 @@ export const tournamentAnnounceResolver: DeliveryResolver = {
     if (tournament && !(await notificationEventMatchesSource(event.communityId, tournament.communityId))) return { eligible: false, reason: "expired" };
 
     if (role === "announce") {
+      // C043 : un tournoi PRIVÉ n'est jamais annoncé publiquement. Le SEND
+      // d'annonce enqueué à la création est donc volontairement abandonné
+      // (`expired`) ; seul le fil privé (rôle `thread`) est créé.
+      if (tournament && !isPubliclyAnnounced(tournament.visibility)) return { eligible: false, reason: "expired" };
       if (!tournament) {
         // Tournoi supprimé entre l'enqueue et le traitement — un SEND n'a
         // plus rien à annoncer (`expired`, jamais une invitation tardive à
@@ -1207,6 +1214,18 @@ async function resolveAnnounceDelivery(
 }
 
 async function resolveThreadCreation(tournamentId: string, tournament: TournamentWithMatches): Promise<Resolution> {
+  // C043 : tournoi privé → AUCUNE annonce publique, le fil est PRIVÉ (`type: 12`,
+  // `startPrivateThread`), créé directement dans le salon figé à la création,
+  // sans dépendre d'un message d'annonce qui n'existe jamais.
+  if (!isPubliclyAnnounced(tournament.visibility)) {
+    if (!tournament.discordChannelId) return { eligible: false, reason: "not_configured" };
+    const action: ResolvedAction = {
+      kind: "create_private_thread",
+      channelId: tournament.discordChannelId,
+      name: tournamentThreadName(tournament.name, tournamentId),
+    };
+    return { eligible: true, action };
+  }
   if (tournament.status === "CANCELLED") {
     // Même raisonnement que le SEND de l'annonce ci-dessus (garde
     // structurelle, ne devrait pas survenir en pratique pour un `thread`

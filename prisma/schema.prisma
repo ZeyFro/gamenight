@@ -2427,6 +2427,13 @@ enum TournamentFormat {
   TEAMS
 }
 
+/** Visibilité d'un tournoi (décision de Maxime du 18/11/2026 : solo ou équipes, publics ou privés, par jeu).
+ * PRIVATE : jamais annoncé publiquement dans le salon ; seul le fil PRIVÉ du tournoi est créé (participants). */
+enum TournamentVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 model Tournament {
   id          String           @id @default(cuid())
   name        String
@@ -2435,6 +2442,9 @@ model Tournament {
   status      TournamentStatus @default(REGISTRATION)
   maxPlayers  Int
   format      TournamentFormat @default(INDIVIDUAL)
+  // PUBLIC (défaut, comportement historique) = annonce publique + fil public ;
+  // PRIVATE = jamais d'annonce publique, uniquement le fil privé du tournoi.
+  visibility  TournamentVisibility @default(PUBLIC)
   createdAt   DateTime         @default(now())
 
   // Dénormalisé, posé par `finalizeTournament` (src/lib/tournaments.ts) en

@@ -132,6 +132,8 @@ export const createTournamentSchema = z.object({
   gameId: idSchema,
   maxPlayers: z.coerce.number().int().refine((n) => [4, 6, 8].includes(n), "4, 6 ou 8 joueurs uniquement."),
   format: z.enum(["INDIVIDUAL", "TEAMS"]).default("INDIVIDUAL"),
+  // C043 : public (annonce publique + fil public) ou privé (fil privé uniquement, aucune annonce publique).
+  visibility: z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC"),
 });
 
 /** Sprint 5 (Tournois Bracket) — `declareWinnerAction`. */

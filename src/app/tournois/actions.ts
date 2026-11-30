@@ -29,6 +29,7 @@ import { communityMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/com
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
 import { logger } from "@/lib/logger";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
+import { isPubliclyAnnounced } from "@/lib/tournament-visibility";
 import { registerTournamentParticipant } from "@/lib/tournament-registration";
 import { unregisterTournamentParticipant } from "@/lib/tournament-unregistration";
 import {
@@ -70,11 +71,12 @@ export async function createTournamentAction(formData: FormData) {
     gameId: String(formData.get("gameId") ?? ""),
     maxPlayers: String(formData.get("maxPlayers") ?? ""),
     format: String(formData.get("format") ?? "INDIVIDUAL"),
+    visibility: String(formData.get("visibility") ?? "PUBLIC"),
   });
   if (!input.success) {
     redirect(`/tournois/creer?error=${VALIDATION_ERROR_KEY}`);
   }
-  const { name, gameId, maxPlayers, format } = input.data;
+  const { name, gameId, maxPlayers, format, visibility } = input.data;
 
   const game = await prisma.game.findUnique({ where: { id: gameId }, select: { name: true } });
   if (!game) redirect(`/tournois/creer?error=${VALIDATION_ERROR_KEY}`);
@@ -143,6 +145,7 @@ export async function createTournamentAction(formData: FormData) {
         gameId,
         maxPlayers,
         format,
+        visibility,
         createdById: user.id,
         announceViaBot,
         communityId,
@@ -176,8 +179,9 @@ export async function createTournamentAction(formData: FormData) {
   // Webhook existant — UNIQUEMENT pour un tournoi resté sur ce chemin
   // (`announceViaBot=false`) : un tournoi bot a déjà enqueue son SEND ci-
   // dessus, jamais les deux transports à la fois (voir le commentaire de
-  // fichier de `tournament-announce.ts`).
-  if (!announceViaBot && !replayed) {
+  // fichier de `tournament-announce.ts`). C043 : un tournoi PRIVÉ n'est
+  // jamais annoncé publiquement, webhook compris.
+  if (!announceViaBot && isPubliclyAnnounced(visibility) && !replayed) {
     const tournamentUrl = resolveAbsoluteUrl(`/tournois/${tournament.id}`, {
       VERCEL_ENV: process.env.VERCEL_ENV,
       VERCEL_URL: process.env.VERCEL_URL,

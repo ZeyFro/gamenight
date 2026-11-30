@@ -3,6 +3,7 @@ import { canAccessTournament } from "@/lib/community-access";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { enqueueTournamentAnnounceUpdate } from "@/lib/tournament-announce";
 
 /**
  * Désinscription d'un tournoi — SEULE implémentation, partagée par le site
@@ -23,8 +24,10 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 export async function unregisterTournamentParticipant(userId: string, tournamentId: string): Promise<boolean> {
   if (!(await canAccessTournament(userId, tournamentId))) return false;
   return prisma.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ id: string; status: string; communityId: string | null }[]>`
-      SELECT id, status, "communityId" FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE
+    const locked = await tx.$queryRaw<
+      { id: string; status: string; communityId: string | null; announceViaBot: boolean }[]
+    >`
+      SELECT id, status, "communityId", "announceViaBot" FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE
     `;
     const tournament = locked[0];
     if (!tournament || tournament.status !== "REGISTRATION") return false;
@@ -39,6 +42,11 @@ export async function unregisterTournamentParticipant(userId: string, tournament
         where: { communityId, userId, tournamentsParticipatedCount: { gt: 0 } },
         data: { tournamentsParticipatedCount: { decrement: 1 } },
       });
+      // C043(b) : l'annonce Discord affiche « inscrits / places » — elle est
+      // ÉDITÉE aussi à chaque désinscription, jamais un nouveau message.
+      if (tournament.announceViaBot) {
+        await enqueueTournamentAnnounceUpdate(tournamentId, tx, { directMessages: false });
+      }
     }
     return true;
   });

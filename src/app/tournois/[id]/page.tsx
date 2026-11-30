@@ -27,6 +27,7 @@ import { TournamentPredictions } from "@/components/tournaments/TournamentPredic
 import { findActiveMembership } from "@/lib/community-access";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { isRegisteredTeamTournament } from "@/lib/tournament-team-guards";
+import { tournamentVisibilityLabel } from "@/lib/tournament-visibility";
 
 export const metadata = pageMetadata("Tournoi");
 
@@ -148,6 +149,7 @@ export default async function TournoiDetailPage({
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <div>
         <h1 className="text-xl font-semibold text-foreground sm:text-2xl">🏆 {tournament.name}</h1>
+        <p className="text-xs text-muted">{tournamentVisibilityLabel(tournament.visibility)}</p>
         <p className="mt-1 text-sm text-muted">
           {tournament.game.name} · Créé par {tournament.createdBy.discordName}
         </p>

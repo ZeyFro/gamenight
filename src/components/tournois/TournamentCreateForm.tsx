@@ -67,6 +67,20 @@ export function TournamentCreateForm({
         </label>
       </fieldset>
 
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-xs text-muted">Visibilité</legend>
+        <label className="flex items-center gap-2 text-sm text-foreground">
+          <input type="radio" name="visibility" value="PUBLIC" defaultChecked /> Public — annoncé dans le salon
+        </label>
+        <label className="flex items-center gap-2 text-sm text-foreground">
+          <input type="radio" name="visibility" value="PRIVATE" /> Privé — aucune annonce publique, fil privé
+        </label>
+        <p className="text-xs text-faint">
+          Un tournoi privé n&apos;est jamais annoncé publiquement : seul son fil Discord privé, réservé aux
+          participants, est créé.
+        </p>
+      </fieldset>
+
       <div className="flex flex-col gap-2">
         <span className="text-xs text-muted">Nombre de places</span>
         <div className="grid grid-cols-3 gap-2">
