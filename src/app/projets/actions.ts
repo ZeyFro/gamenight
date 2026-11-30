@@ -11,6 +11,7 @@ import {
   closeProject,
   createProject,
   decideProjectEntry,
+  deleteProject,
   getProjectsCommunityId,
   renewProject,
   withdrawFromProject,
@@ -85,6 +86,17 @@ export async function renewProjectAction(formData: FormData): Promise<void> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) back(path, "invalid");
   const result = await renewProject(user.id, communityId, projectId.data, parseDateAndTime(date, time));
   back(path, result.ok ? "renewed" : result.reason);
+}
+
+export async function deleteProjectAction(formData: FormData): Promise<void> {
+  const projectId = idSchema.safeParse(formData.get("projectId"));
+  if (!projectId.success) redirect("/projets");
+  const path = `/projets/${projectId.data}`;
+  const { user, communityId } = await authorized("deleteProject", path);
+  const result = await deleteProject(user.id, communityId, projectId.data);
+  if (!result.ok) back(path, result.reason);
+  revalidatePath("/projets");
+  redirect("/projets?result=deleted");
 }
 
 export async function closeProjectAction(formData: FormData): Promise<void> {

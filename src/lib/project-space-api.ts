@@ -1,6 +1,7 @@
 import {
   addThreadMember,
   archiveThread,
+  deleteThreadPermanently,
   removeThreadMember,
   sendThreadMessage,
   startPrivateThread,
@@ -12,7 +13,8 @@ import type { ProjectSpaceApi } from "@/lib/project-space-service";
 
 /**
  * Adaptateur Discord réel des fils de projet, appelé UNIQUEMENT par l'executor
- * (`project-space-runner.ts`). Aucun rôle, aucune suppression : archivage seulement.
+ * (`project-space-runner.ts`). Aucun rôle. Archivage à la clôture ; suppression
+ * permanente uniquement quand l'organisateur supprime son projet (C083b).
  */
 export const PROJECT_SPACE_BUDGET_MS = 8_000;
 
@@ -42,6 +44,11 @@ export function createDiscordProjectSpaceApi(executorDeadline?: Date): ProjectSp
     },
     async archiveThread(threadId) {
       const result = await archiveThread({ threadId, deadline: deadline() });
+      // Fil déjà absent : état cible atteint.
+      if (!result.ok && result.kind !== "not_found") throw new Error(`discord_${result.kind}`);
+    },
+    async deleteThread(threadId) {
+      const result = await deleteThreadPermanently({ threadId, deadline: deadline() });
       // Fil déjà absent : état cible atteint.
       if (!result.ok && result.kind !== "not_found") throw new Error(`discord_${result.kind}`);
     },
