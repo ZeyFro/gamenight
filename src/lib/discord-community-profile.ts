@@ -4,6 +4,8 @@ import { getMemberStats } from "@/lib/member-stats";
 import { getTowerProgress } from "@/lib/tower-progression";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { rankForLevel, titleForLevel } from "@/lib/xp";
+import { loadProfilePresentation, type ProfilePresentation } from "@/lib/profile-customization";
+import { findBannerUrlProblem } from "@/lib/banner-url";
 
 /**
  * Vue « profil communautaire » réutilisable par Discord (`/profil`) — même
@@ -30,6 +32,12 @@ export interface CommunityProfileView {
   floorsWon: string | null;
   badges: number;
   games: number;
+  visuals?: {
+    bannerUrl: string | null;
+    color: string | null;
+    tags: string[];
+    presentation: ProfilePresentation | null;
+  } | null;
   teams: Array<{ name: string; game: string; captain: boolean; members: number; maxMembers: number }>;
 }
 
@@ -59,7 +67,13 @@ export async function loadCommunityProfile(input: {
 
   const user = await prisma.user.findUnique({
     where: { discordId },
-    select: { id: true, discordName: true },
+    select: {
+      id: true,
+      discordName: true,
+      bannerUrl: true,
+      color: true,
+      userTags: { select: { tag: { select: { name: true } } }, take: 6 },
+    },
   });
   if (!user) return { status: "NOT_MEMBER" };
 
@@ -91,6 +105,27 @@ export async function loadCommunityProfile(input: {
     }),
   ]);
 
+  let visuals: CommunityProfileView["visuals"] = null;
+  if (process.env.DISCORD_PROFILE_VISUALS_ENABLED === "true") {
+    const bannerUrl = user.bannerUrl?.trim() ?? "";
+    let safeBannerUrl: string | null = null;
+    try {
+      const parsedBanner = new URL(bannerUrl);
+      if (parsedBanner.protocol === "https:" && !findBannerUrlProblem(parsedBanner.toString())) {
+        safeBannerUrl = parsedBanner.toString();
+      }
+    } catch {
+      // Une ancienne valeur invalide reste masquée dans Discord.
+    }
+    const presentation = await loadProfilePresentation(user.id, user.id);
+    visuals = {
+      bannerUrl: safeBannerUrl,
+      color: /^#[0-9a-f]{6}$/i.test(user.color ?? "") ? user.color : null,
+      tags: user.userTags.map(({ tag }) => tag.name.replace(/[\r\n`*_~|]/g, "").trim()).filter(Boolean).slice(0, 5),
+      presentation,
+    };
+  }
+
   const progress = getTowerProgress(stats.xpTotal, community.towerLevelsPerFloor ?? 10);
   const rank = rankForLevel(progress.level);
 
@@ -118,6 +153,7 @@ export async function loadCommunityProfile(input: {
       floorsWon,
       badges,
       games,
+      visuals,
       teams: teamMemberships.map((entry) => ({
         name: entry.team.name,
         game: entry.team.game.name,

@@ -13,6 +13,7 @@ import {
   isVotingOpen,
   votingClosesAt,
 } from "@/lib/sessions";
+import { describeMissingPlayers } from "@/lib/proposal-availability";
 import {
   finalizeSuperlativeVotingIfDue,
   getWinningProposalParticipants,
@@ -292,7 +293,8 @@ export default async function SessionDetailPage({
   const availability = await getProposalAvailability(
     session.date,
     session.proposals.map((p) => p.game),
-    session.communityId
+    session.communityId,
+    session.id
   );
 
   const votingOpen = isVotingOpen(session);
@@ -824,6 +826,11 @@ export default async function SessionDetailPage({
                       </>
                     )}
                   </p>
+                  {!stats?.jouable && describeMissingPlayers(stats?.missing ?? []) && (
+                    <p className="text-sm text-muted">
+                      Manque : {describeMissingPlayers(stats?.missing ?? [])}
+                    </p>
+                  )}
 
                   <div className="flex items-center justify-between gap-3">
                     <VoteButton

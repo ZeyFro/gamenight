@@ -805,9 +805,17 @@ export async function editGuildChannel(input: { channelId: string; name: string;
   });
 }
 
-export async function editSetupResponse(input: { applicationId: string; token: string; content: string; components?: DiscordActionRow[]; deadline: Date }) {
+export type DiscordMessageEmbed = {
+  title?: string;
+  description?: string;
+  color?: number;
+  image?: { url: string };
+  fields?: Array<{ name: string; value: string; inline?: boolean }>;
+};
+
+export async function editSetupResponse(input: { applicationId: string; token: string; content: string; components?: DiscordActionRow[]; embeds?: DiscordMessageEmbed[]; deadline: Date }) {
   return discordRequest({ interaction: input, method: "PATCH", path: "", deadline: input.deadline,
-    body: { content: input.content, ...(input.components === undefined ? {} : { components: input.components }), allowed_mentions: { parse: [] } }, parse: parseMessage });
+    body: { content: input.content, ...(input.components === undefined ? {} : { components: input.components }), ...(input.embeds === undefined ? {} : { embeds: input.embeds }), allowed_mentions: { parse: [] } }, parse: parseMessage });
 }
 
 export interface ListBotGuildsInput {
