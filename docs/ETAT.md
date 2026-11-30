@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 34**
+**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 32 · ❌ 7 · ⬜ 33**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -235,7 +235,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A23 | Cron tower-steam-autovalidate : « Transaction not found » | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | Corrigé et fusionné (PR #663) ; à constater au prochain passage du cron |
 | A24 | Violation CSP « eval » (Zod) qui fige /bibliotheque, /, /sessions, /sessions/new | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | PR Codex #669 ouverte, relecture et fusion à faire |
 | A25 | Fils Discord orphelins après suppression d'une soirée (cmx2a0kh, cmx29yr0, cmx29wxd, cmx0z0ll) | CONSTAT_20261129 | ⬜ | 29/11/2026 | — | — | — | Corriger la suppression, vérifier DISCORD_THREAD_CLEANUP_MODE, script de nettoyage si besoin ; 30/11 : suppression qui enfile toujours le nettoyage du fil corrigée dans PR #674 (B05) ; script de nettoyage des fils orphelins existants (cmx2a0kh, cmx29yr0, cmx29wxd, cmx24ifu, cmx0z0ll, cmwuswnq) reste à faire ; `DISCORD_THREAD_CLEANUP_MODE` = dry_run en Production |
-| A26 | Libellé « Visibilité : Publique » : une soirée sans jeu n'est pas annoncée | CONSTAT_20261129 | ⬜ | 29/11/2026 | — | — | — | L'indiquer dans le formulaire et dans PROCEDURES_PREUVES.md (C003) |
+| A26 | Libellé « Visibilité : Publique » : une soirée sans jeu n'est pas annoncée | CONSTAT_20261129 | 🟡 | 30/11/2026 | Freebuff | — | Le formulaire de création dit maintenant qu'une soirée publique n'est annoncée dans #🎮・soirées que si un jeu est retenu après le vote ; PROCEDURES_PREUVES § C003 le rappelle ; Tests verts : `src/app/sessions/visibilite-annonce.test.ts` | Recontrôle testeur : créer une soirée publique sans jeu retenu, lire le libellé et constater l'absence d'annonce |
 | A27 | Salons « verrouillés » (étiquette Discord « privé pour @everyone ») | CONSTAT_20261130 | ✅ | 29-30/11/2026 | Testeur navigateur | Melah<3 | Pas un bug : Melah<3 lit et écrit dans général, qui-joue-ce-soir et présentations | — |
 
 | B01 | Soirée publique « Prévue » avec jeu retenu non annoncée dans #🎮・soirées | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Corrigé en partie dans PR #674 : le ping du rôle de jeu (seul message posté dans #soirées) est enfilé aussi à l'ajout de jeu, au tirage et à la clôture ; il exige un rôle de jeu unique et un abonné opt-in. Reste à faire : carte publique unique, éditée, dans #soirées pour les soirées PUBLIQUES (demande de Maxime), via la file. Test (ZeyFro organisateur, Melah invitée non admin, après déploiement de #674) : Melah s'abonne au ping du jeu, ZeyFro crée une soirée publique d'un seul jeu ; constater le ping du rôle dans #soirées, sans mention du créateur |

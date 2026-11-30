@@ -268,7 +268,11 @@ export default async function SessionsPage({
                   <option value="PUBLIC">Publique — tout membre peut rejoindre</option>
                   <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
                 </select>
-                <span>Une soirée privée reste invisible à toute personne non invitée.</span>
+                <span>
+                  Une soirée privée reste invisible à toute personne non invitée. Une soirée
+                  publique n&apos;est annoncée dans #🎮・soirées que si un jeu est retenu après le
+                  vote : sans jeu, elle n&apos;y apparaît pas.
+                </span>
               </label>
             )}
 
