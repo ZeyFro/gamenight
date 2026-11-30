@@ -104,6 +104,7 @@ export function buildPresentation(input: {
   owned: ReadonlySet<string>;
   unlockedBadges: ReadonlyMap<string, ShowcaseBadge>;
   effectsEnabled: boolean;
+  boosterActive?: boolean;
 }): ProfilePresentation {
   const view: ProfilePresentation = {
     effectsEnabled: input.effectsEnabled,
@@ -115,6 +116,12 @@ export function buildPresentation(input: {
   for (const [kind, field] of Object.entries(PROFILE_KIND_FIELD) as [ProfileCosmeticKind, ProfileCustomizationField][]) {
     const item = getProfileCosmetic(row[field]);
     if (item && item.kind === kind && input.owned.has(item.id)) view[KIND_TO_KEY[kind]] = item;
+  }
+  // C089 — cadre « Soutien » par défaut : un booster actif qui n'a choisi aucun cadre
+  // reçoit `frame-nitro` (exclusif booster, donc possédé). Un cadre choisi explicitement l'emporte.
+  if (!view.frameFx && input.boosterActive) {
+    const frame = getProfileCosmetic("frame-nitro");
+    if (frame && frame.kind === "FRAME_FX" && input.owned.has(frame.id)) view.frameFx = frame;
   }
   const badges = [...new Set(row.showcaseBadgeIds ?? [])]
     .map((id) => input.unlockedBadges.get(id))
@@ -178,7 +185,7 @@ export async function loadProfilePresentation(viewerId: string, ownerId: string,
   const communityId = await writeCommunityIdForUser(viewerId);
   if (!communityId) return null;
   const [owner, effectsEnabled] = await Promise.all([loadOwnerData(ownerId, communityId, now), getEffectsPreference(viewerId)]);
-  return buildPresentation({ customization: owner.customization, owned: owner.owned, unlockedBadges: owner.unlockedBadges, effectsEnabled });
+  return buildPresentation({ customization: owner.customization, owned: owner.owned, unlockedBadges: owner.unlockedBadges, effectsEnabled, boosterActive: owner.boosterActive });
 }
 
 // ─── Page de personnalisation (propriétaire) ──────────────────────────────────
