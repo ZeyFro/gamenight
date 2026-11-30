@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 29 · ❌ 8 · ⬜ 36**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 30 · ❌ 7 · ⬜ 36**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -201,7 +201,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A01 | Lien d'invitation Disboard vers #moderator-only, inconnus qui arrivent | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Discord → ChatGPT) |
 | A02 | #bienvenue vide pour Régulars, messages Koya de départ | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : messages de départ Koya dans #bienvenue | À faire par ZeyFro sur Discord (section dédiée) |
 | A03 | Deux niveaux contradictoires (« Niveau 4 » / « Niveau d'XP 1 », 92 % / 15 %) : un seul « Niveau d'XP » | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
-| A04 | Saisons contradictoires (accueil « Saison 2 » / Tower « S3 · 2026 ») : aligner sur la saison Tower (S1 déc–mars) | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : accueil « S3 · 2026 jour 91/91 » contre page Tower « Été · 2026 » | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
+| A04 | Saisons contradictoires (accueil « Saison 2 » / Tower « S3 · 2026 ») : aligner sur la saison Tower (S1 déc–mars) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Les deux pages lisaient déjà la même source, mais rien ne distinguait la saison en cours d'un palmarès : l'accueil dit maintenant « Saison en cours : S3 · 2026 » et le palmarès/distinctions « Palmarès · Été · 2026 · saison terminée » ; Tests verts : `src/lib/tower-season-labels.test.ts` | Recontrôle testeur : accueil, /tower, /saisons et /tower/palmares affichent la même saison en cours, le palmarès porte la mention « saison terminée » |
 | A05 | Admin → Messages Discord : « tout le monde peut gérer cette liste » → réservé aux admins, test d'autorisation | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A06 | Textes #annonces et #guide-de-la-tour « en préparation » | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A07 | Icône du serveur cassée dans l'en-tête | AUDIT_VISUEL_20261123 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Incertain : icône cassée au premier chargement, puis lettre « T » | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |

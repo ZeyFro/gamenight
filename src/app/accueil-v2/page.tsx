@@ -22,6 +22,7 @@ import { PullToRefresh } from "@/components/PullToRefresh";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { plural } from "@/lib/plural";
 import { activePlayersCaption } from "@/lib/group-stats-rules";
+import { currentSeasonHeading } from "@/lib/tower-challenge-seasons";
 
 export const metadata = pageMetadata("Accueil (aperçu)");
 
@@ -306,7 +307,7 @@ export default async function AccueilV2Page() {
                 <Link href="/saisons">
                   <Card className="flex flex-col gap-2">
                     <p className="text-sm text-muted">
-                      🏆 Saison {d.seasonProgress.name} — jour {d.seasonProgress.day}/
+                      🏆 {currentSeasonHeading(d.seasonProgress.name)} — jour {d.seasonProgress.day}/
                       {d.seasonProgress.totalDays}
                     </p>
                     <div className="h-2 overflow-hidden rounded-full bg-surface-hover">
