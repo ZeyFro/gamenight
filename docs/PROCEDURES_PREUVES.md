@@ -50,7 +50,7 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 ## C003 : actions GameNight vers Discord sans doublon
 
 - **Ce qu'on prouve** : un événement GameNight produit **un seul** message Discord, et une interaction Discord revient bien dans GameNight.
-- **Cas non annoncé** : une soirée PUBLIQUE sans jeu retenu n'est jamais annoncée dans #🎮・soirées (le formulaire de création l'indique). La soirée de test doit donc avoir un jeu retenu.
+- **Carte publique** : une soirée PUBLIQUE est annoncée dans #🎮・soirées **dès sa création**, avant même le choix du jeu (la carte affiche alors « vote en cours ») ; une fois le vote terminé, la même carte est éditée et nomme le jeu retenu. Aucun jeu retenu n'est donc nécessaire pour que le message existe.
 - **Tests existants** : `src/lib/notification-executor.integration.test.ts`, `src/lib/notification-delivery.integration.test.ts`, `src/lib/session-announce.integration.test.ts`.
 - **Prérequis** : `NOTIFICATION_EXECUTOR_ENABLED=true`, jeton du bot présent côté serveur, tâche cron-job.org n° 1 `/api/cron/notification-executor` active ([ALLUMAGES.md](ALLUMAGES.md), « Pour ChatGPT »), annonces de soirées via le bot allumées (`DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`, salon configuré).
 - **Actions** :

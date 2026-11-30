@@ -270,8 +270,9 @@ export default async function SessionsPage({
                 </select>
                 <span>
                   Une soirée privée reste invisible à toute personne non invitée. Une soirée
-                  publique n&apos;est annoncée dans #🎮・soirées que si un jeu est retenu après le
-                  vote : sans jeu, elle n&apos;y apparaît pas.
+                  publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
+                  jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une
+                  fois le vote terminé.
                 </span>
               </label>
             )}
