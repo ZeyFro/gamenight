@@ -8,7 +8,7 @@ import { BOOSTER_BADGE_LABEL } from "@/lib/boost-perks";
  * déjà vérifié côté serveur par `loadViewerBoosterState` (son profil)
  * ou `loadMemberBoosterState` (fiche d'un autre membre). Un état `UNKNOWN`
  * (Discord muet) n'affiche rien : on préfère l'absence au faux positif.
- * Aucune permission, aucun avantage de jeu n'en découle.
+ * Aucune permission ni avantage de jeu n'en découle (seul bonus : +10 % d'XP, appliqué dans awardXp, pas ici).
  */
 export function BoosterBadge({ state }: { state: ViewerBoosterState }) {
   if (state.kind !== "ACTIVE") return null;

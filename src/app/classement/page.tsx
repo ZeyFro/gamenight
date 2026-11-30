@@ -26,6 +26,7 @@ import { pageMetadata } from "@/lib/page-title";
 import { formatDurationFr } from "@/lib/wallclock";
 import { plural } from "@/lib/plural";
 import { membersLabel } from "@/lib/group-stats-rules";
+import { getGroupMemberCounts } from "@/lib/member-counts";
 
 export const metadata = pageMetadata("Classement");
 
@@ -148,9 +149,12 @@ export default async function ClassementPage({
   // (`?communaute=<id>`, 404 si non membre ; sinon la communauté active).
   // `undefined` quand l'isolation est éteinte : tous les utilisateurs, comme avant.
   const communityId = await getScoreboardCommunityId(user.id, communaute);
-  const [entries, funLeaderboards] = await Promise.all([
+  // Audit visuel du 23/11/2026 (A08) : le classement annonçait le nombre de lignes classées (« 8 membres ») alors que
+  // l'accueil et Potes comptaient les membres actifs du serveur (« 9 »). Un seul dénominateur : `getGroupMemberCounts`.
+  const [entries, funLeaderboards, memberCounts] = await Promise.all([
     getScoreboard(period, { communityId }),
     getFunLeaderboards({ communityId }),
+    getGroupMemberCounts(user.id),
   ]);
   const podium = entries.slice(0, 3);
   const [first, second, third] = podium;
@@ -161,7 +165,7 @@ export default async function ClassementPage({
       <PageHeader
         eyebrow="La communauté"
         title="Classement"
-        description={`Qui domine le groupe : ${membersLabel(entries.length)} du serveur, toi compris.`}
+        description={`Qui domine le groupe : ${membersLabel(memberCounts.members)} du serveur, toi compris.`}
         actions={boostersEnabled() ? (
           <Link href="/soutiens" className="gn-touch-target relative inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted transition-colors hover:text-foreground">
             💜 Mur des soutiens →
