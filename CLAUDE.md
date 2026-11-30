@@ -12,6 +12,13 @@ Source de vérité de l'avancement : [docs/ETAT.md](docs/ETAT.md) (une ligne par
 4. Finir CHAQUE session par la mise à jour de docs/ETAT.md ; un agent sans accès en écriture termine par un « BLOC ETAT » (lignes prêtes à coller) que ChatGPT pousse tel quel.
 5. Toute nouvelle découverte (bug, constat) = nouvelle ligne.
 
+## Mode orchestrateur
+Sous-agents dans `.claude/agents/` : `soirees`, `boosters-tower`, `securite`, `i18n`, `rangs`, `audit-ui`, `etat`.
+- La session principale ne code pas elle-même : elle délègue chaque sujet au sous-agent correspondant, en parallèle, **3 au maximum à la fois** (quota), chacun dans son propre worktree (isolation `worktree` : jamais deux agents dans le même clone).
+- Elle relit chaque PR (diff, tests, lignes d'ETAT.md), vérifie la CI (`gh pr checks <n>`), puis fusionne par `gh pr ready` + `gh pr merge`, jamais par un push direct sur `main`. Cette fusion par la session principale, CI verte, remplace pour ce mode la règle « pas de merge sans demande ».
+- Ordre de fusion : une PR à la fois, rebasée sur `main` si besoin ; les migrations une par une : après chaque fusion qui en porte une, attendre le run vert « Migrations Production » (`gh run list --workflow migrate-production.yml`) et une fumée en production (page concernée, `vercel logs`) avant la suivante.
+- Après les fusions, lancer `etat` (report dans ETAT.md, compteur). Arrêt avant la limite d'usage : ETAT.md à jour et 3 lignes pour Maxime.
+
 ## Stack
 Next.js 16 (App Router) · React 19 · TypeScript · Prisma 6 · PostgreSQL (adaptateur Neon sur le chemin de déploiement) · Auth.js v5 (Discord OAuth) · Vercel · Vitest.
 
