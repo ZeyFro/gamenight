@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 110 / 184 (hors 🚫 5) · 🟡 32 · ❌ 8 · ⬜ 34**
+**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 34**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -204,13 +204,8 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A04 | Saisons contradictoires (accueil « Saison 2 » / Tower « S3 · 2026 ») : aligner sur la saison Tower (S1 déc–mars) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Les deux pages lisaient déjà la même source, mais rien ne distinguait la saison en cours d'un palmarès : l'accueil dit maintenant « Saison en cours : S3 · 2026 » et le palmarès/distinctions « Palmarès · Été · 2026 · saison terminée » ; Tests verts : `src/lib/tower-season-labels.test.ts` | Recontrôle testeur : accueil, /tower, /saisons et /tower/palmares affichent la même saison en cours, le palmarès porte la mention « saison terminée » |
 | A05 | Admin → Messages Discord : « tout le monde peut gérer cette liste » → réservé aux admins, test d'autorisation | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A06 | Textes #annonces et #guide-de-la-tour « en préparation » | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
-<<<<<<< HEAD
 | A07 | Icône du serveur cassée dans l'en-tête | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Le repli existait (#558) mais seulement APRÈS l'erreur : le premier rendu montrait l'icône cassée du navigateur. L'initiale est désormais dessinée d'emblée, l'image Discord n'apparaît qu'après un chargement réussi ; Tests verts : `src/components/CommunityIcon.test.tsx` | Recontrôle testeur : premier chargement de l'en-tête, puis icône changée ou supprimée côté Discord |
-| A08 | Statistiques incohérentes (18 soirées/5 actifs puis 0/0 ; 8, 9 ou 10 membres) | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : « 0 soirées jouées » mais « Deadlock · 9 fois » | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
-=======
-| A07 | Icône du serveur cassée dans l'en-tête | AUDIT_VISUEL_20261123 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Incertain : icône cassée au premier chargement, puis lettre « T » | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A08 | Statistiques incohérentes (18 soirées/5 actifs puis 0/0 ; 8, 9 ou 10 membres) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Cause restante : le classement comptait ses lignes classées (8) au lieu des membres actifs (9) ; il lit maintenant `getGroupMemberCounts` comme l'accueil et Potes. Total de soirées relevé au jeu le plus joué par `reconcileGroupStats` (#564) ; Tests verts : `src/lib/group-stats-rules.test.ts`, `src/lib/group-stats-pages.test.ts` | Recontrôle testeur : accueil « X soirées jouées » cohérent avec le jeu le plus joué, même nombre de membres sur accueil, Potes et classement |
->>>>>>> origin/main
 | A09 | Titres de niveau (1-4 « Recrue », 5 « Noob ») | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A10 | Message YAGPDB en anglais dans #règlement | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A11 | TempVoice non fonctionnel, catégories en anglais et en double | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : message TempVoice en anglais dans #comment-gravir-la-tour | À faire par ZeyFro sur Discord (section dédiée) |
