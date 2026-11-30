@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { getIsolationScope, isMemberOfCommunity } from "@/lib/community-isolation";
 import { accessibleSessionWhereFor, inviteToSession } from "@/lib/session-access";
-import { enqueueSessionInviteSync } from "@/lib/session-announce";
+import { enqueueSessionInviteSync, syncSessionPublicCard } from "@/lib/session-announce";
 import { changeSessionSeat } from "@/lib/session-seats";
 import { requestSessionSpaceMemberSyncForUser } from "@/lib/session-space-queue";
 import { createNotification } from "@/lib/notifications";
@@ -211,6 +211,8 @@ export async function setSessionVisibility(actorId: string, sessionId: string, r
   if (session.createdById !== actorId) return { ok: false, reason: "forbidden" };
   if (session.status === "DONE" || session.status === "CANCELLED") return { ok: false, reason: "invalid" };
   await scopedDb.session.update({ where: { id: sessionId }, data: { visibility } });
+  // B01 : passage en PUBLIC = carte tout de suite ; sortie du PUBLIC = carte éditée vers un texte neutre.
+  if (session.announceViaBot) await syncSessionPublicCard(sessionId, undefined, session.communityId);
   return { ok: true };
 }
 

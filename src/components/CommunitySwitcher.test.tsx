@@ -52,10 +52,14 @@ describe("icône du serveur : jamais d'image cassée", () => {
     expect(screen.getByTestId("community-icon-fallback").textContent).toBe("V");
     expect(container.querySelector("img")).toBeNull();
   });
-  it("avec un iconHash : l'image Discord est affichée", () => {
+  it("avec un iconHash : l'image Discord est affichée, l'initiale reste dessous tant qu'elle n'a pas chargé", async () => {
     const { container } = render(<CommunitySwitcher communities={withIcon} currentId="a" />);
-    expect(container.querySelector("img")?.getAttribute("src")).toContain("/icons/123/abc.png");
-    expect(screen.queryByTestId("community-icon-fallback")).toBeNull();
+    const image = container.querySelector("img");
+    expect(image?.getAttribute("src")).toContain("/icons/123/abc.png");
+    expect(image?.className).toContain("opacity-0");
+    expect(screen.getByTestId("community-icon-fallback").textContent).toBe("T");
+    fireEvent.load(image!);
+    await waitFor(() => expect(container.querySelector("img")?.className).toContain("opacity-100"));
   });
   it("image en erreur (hash périmé, 404) : repli sur l'initiale, plus d'image cassée", () => {
     const { container } = render(<CommunitySwitcher communities={withIcon} currentId="a" />);
