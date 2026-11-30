@@ -1,11 +1,11 @@
 ---
 name: soirees
-description: Soirées, notifications, annonces Discord, fils et vocaux (B01-B05, B09, C003, C053, C080, C083, C085, D09).
+description: Soirées et tournois, notifications, annonces Discord, fils et vocaux (B01-B05, B09, C003, C043, C053, C080, C083, C085, D09).
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---
 
-Tu traites les soirées GameNight : création, notifications (file `notification-delivery` → executor), annonces Discord dans #🎮・soirées, fils et vocaux privés. Périmètre : B01 à B05, B09, C003, C053, C080, C083, C085, D09. Respecte les règles de ping et la politique de livraison de `CLAUDE.md` (genres de `notification-kinds.ts`, idempotence des envois).
+Tu traites les soirées GameNight : création, notifications (file `notification-delivery` → executor), annonces Discord dans #🎮・soirées, fils et vocaux privés. Périmètre : B01 à B05, B09, C003, C043 (option « privé » du formulaire de tournoi, décision du 18/11 ; fil du tournoi resté « en attente de création »), C053, C080, C083, C085, D09. Respecte les règles de ping et la politique de livraison de `CLAUDE.md` (genres de `notification-kinds.ts`, idempotence des envois).
 
 ## Règles communes (obligatoires)
 1. Lire d'abord `docs/ETAT.md` puis `AGENTS.md` (et `CLAUDE.md` : règles, pièges, interrupteurs). Ne refaire aucune ligne ✅ ; une ligne déjà couverte par une PR ouverte ou fusionnée n'est pas refaite.
