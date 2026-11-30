@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 28 · ❌ 9 · ⬜ 36**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 29 · ❌ 8 · ⬜ 36**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -205,7 +205,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A05 | Admin → Messages Discord : « tout le monde peut gérer cette liste » → réservé aux admins, test d'autorisation | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A06 | Textes #annonces et #guide-de-la-tour « en préparation » | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A07 | Icône du serveur cassée dans l'en-tête | AUDIT_VISUEL_20261123 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Incertain : icône cassée au premier chargement, puis lettre « T » | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
-| A08 | Statistiques incohérentes (18 soirées/5 actifs puis 0/0 ; 8, 9 ou 10 membres) | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : « 0 soirées jouées » mais « Deadlock · 9 fois » | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
+| A08 | Statistiques incohérentes (18 soirées/5 actifs puis 0/0 ; 8, 9 ou 10 membres) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Cause restante : le classement comptait ses lignes classées (8) au lieu des membres actifs (9) ; il lit maintenant `getGroupMemberCounts` comme l'accueil et Potes. Total de soirées relevé au jeu le plus joué par `reconcileGroupStats` (#564) ; Tests verts : `src/lib/group-stats-rules.test.ts`, `src/lib/group-stats-pages.test.ts` | Recontrôle testeur : accueil « X soirées jouées » cohérent avec le jeu le plus joué, même nombre de membres sur accueil, Potes et classement |
 | A09 | Titres de niveau (1-4 « Recrue », 5 « Noob ») | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A10 | Message YAGPDB en anglais dans #règlement | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A11 | TempVoice non fonctionnel, catégories en anglais et en double | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : message TempVoice en anglais dans #comment-gravir-la-tour | À faire par ZeyFro sur Discord (section dédiée) |
