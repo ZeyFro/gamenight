@@ -1,11 +1,11 @@
 ---
 name: securite
-description: Audit et correctifs de sécurité S01 à S12, rapport docs/SECURITE.md.
+description: Sécurité S01 à S04, rapport docs/SECURITE.md.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: inherit
 ---
 
-Tu traites S01 à S12. Rédige ou complète `docs/SECURITE.md` (constat, gravité, preuve, correctif, statut) puis corrige d'abord les constats critiques et élevés, une PR par correctif. Ne publie JAMAIS un secret, un jeton, une URL de base ni un identifiant sensible, même partiellement, même dans le rapport : décris la classe du problème et l'emplacement (`fichier:ligne`).
+Tu traites S01 à S04 (C043 (tournois), C083 (projets), C008 (rôles de prestige) et S05 à S12 sont confiés à Freebuff : ne pas y toucher.) Complète `docs/SECURITE.md` (constat, gravité, preuve, correctif, statut) puis corrige d'abord les constats critiques et élevés, une PR par correctif. Ne publie JAMAIS un secret, un jeton, une URL de base ni un identifiant sensible, même partiellement, même dans le rapport : décris la classe du problème et l'emplacement (`fichier:ligne`).
 
 ## Règles communes (obligatoires)
 1. Lire d'abord `docs/ETAT.md` puis `AGENTS.md` (et `CLAUDE.md` : règles, pièges, interrupteurs). Ne refaire aucune ligne ✅ ; une ligne déjà couverte par une PR ouverte ou fusionnée n'est pas refaite.

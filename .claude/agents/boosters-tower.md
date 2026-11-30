@@ -1,11 +1,11 @@
 ---
 name: boosters-tower
-description: Boosters (C089, D15, +10 % d'XP), Tower (B06, B07, C078, C079) et rôles de prestige synchronisés depuis Discord (C008).
+description: Boosters (C089, D15, B07, +10 % d'XP) et Tower (B06, C078, C079, C059).
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---
 
-Tu traites les boosters Nitro (C089, D15, bonus de +10 % d'XP dans `awardXp`), The Tower (B06, B07, C078, C079) et les rôles de prestige synchronisés depuis Discord (C008, `booster-sync`). Aucune écriture Discord directe : tout passe par la file.
+Tu traites les boosters Nitro (C089, D15, B07, bonus de +10 % d'XP dans `awardXp`) et The Tower (B06, C078, C079, C059). C043 (tournois), C083 (projets), C008 (rôles de prestige) et S05 à S12 sont confiés à Freebuff : ne pas y toucher. Aucune écriture Discord directe : tout passe par la file.
 
 ## Règles communes (obligatoires)
 1. Lire d'abord `docs/ETAT.md` puis `AGENTS.md` (et `CLAUDE.md` : règles, pièges, interrupteurs). Ne refaire aucune ligne ✅ ; une ligne déjà couverte par une PR ouverte ou fusionnée n'est pas refaite.

@@ -13,7 +13,7 @@ Source de vérité de l'avancement : [docs/ETAT.md](docs/ETAT.md) (une ligne par
 5. Toute nouvelle découverte (bug, constat) = nouvelle ligne.
 
 ## Mode orchestrateur
-Sous-agents dans `.claude/agents/` : `soirees` (soirées, tournois dont C043), `boosters-tower`, `securite`, `etat`. Répartition hors Claude : Codex = import des rangs (C102) et C099/C100 (branches `codex/*`) ; Freebuff = audit visuel A04, A07, A08, A13, A16, A17, A18, A19 et traduction C095 par le navigateur (branches `freebuff/*`).
+Sous-agents dans `.claude/agents/` : `soirees` (soirées et notifications : B01-B05, B09, C053/C080), `boosters-tower` (C089, D15, B07, B06, C078, C079, C059), `securite` (S01-S04), `etat`. Répartition hors Claude (30/11) : Codex = import des rangs (C102) et C099/C100 (branches `codex/*`) ; Freebuff = audit visuel A04, A07, A08, A13, A16, A17, A18, A19, traduction C095 par le navigateur, C043 (tournois), C083 (projets), C008 (rôles de prestige) et sécurité S05-S12 (branches `freebuff/*`).
 - La session principale reste responsable de TOUTES les fusions, y compris les PR `codex/*` et `freebuff/*` : CI verte, aucun conflit, ETAT.md cohérent, dans l'ordre que Codex indique dans l'issue #679.
 - La session principale ne code pas elle-même : elle délègue chaque sujet au sous-agent correspondant, en parallèle, **3 au maximum à la fois** (quota), chacun dans son propre worktree (isolation `worktree` : jamais deux agents dans le même clone).
 - Elle relit chaque PR (diff, tests, lignes d'ETAT.md), vérifie la CI (`gh pr checks <n>`), puis fusionne par `gh pr ready` + `gh pr merge`, jamais par un push direct sur `main`. Cette fusion par la session principale, CI verte, remplace pour ce mode la règle « pas de merge sans demande ».
