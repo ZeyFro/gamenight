@@ -227,6 +227,15 @@ export async function enqueueTournamentCreationDeliveries(
   );
 }
 
+/** Tournoi privé (C043) : MP d'invitation aux seuls invités, jamais d'annonce publique. Dans la transaction de création. */
+export async function enqueueTournamentPrivateInvites(tournamentId: string, userIds: string[], db: NotificationDb): Promise<void> {
+  if (!isTournamentDirectMessageEnabled()) return;
+  await enqueueDirectMessages(
+    { category: "TOURNAMENT", sourceId: tournamentId, eventType: "TOURNAMENT_DM", kind: "announce", users: userIds.map((id) => ({ id })) },
+    db
+  );
+}
+
 /**
  * EDIT — appelée à CHAQUE changement d'état pertinent de l'annonce
  * (lancement du bracket, clôture). Occurrence ALÉATOIRE à dessein, même

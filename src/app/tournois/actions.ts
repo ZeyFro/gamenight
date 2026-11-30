@@ -18,6 +18,7 @@ import {
 } from "@/lib/tournaments";
 import {
   enqueueTournamentCreationDeliveries,
+  enqueueTournamentPrivateInvites,
   enqueueTournamentThreadMember,
   resyncTournamentThreadMembers,
 } from "@/lib/tournament-announce";
@@ -29,8 +30,6 @@ import { communityMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/com
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
 import { logger } from "@/lib/logger";
 import { isTournamentPrivateEnabled } from "@/lib/tournament-private";
-import { enqueueDirectMessages } from "@/lib/discord-dm";
-import { isTournamentDirectMessageEnabled } from "@/lib/discord-bot-config";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
 import { registerTournamentParticipant } from "@/lib/tournament-registration";
 import { unregisterTournamentParticipant } from "@/lib/tournament-unregistration";
@@ -159,9 +158,7 @@ export async function createTournamentAction(formData: FormData) {
         ...(isPrivate ? { isPrivate: true, inviteeIds: notifiedUserIds } : {}),
       },
     });
-    if (isPrivate && isTournamentDirectMessageEnabled()) {
-      await enqueueDirectMessages({ category: "TOURNAMENT", sourceId: created.id, eventType: "TOURNAMENT_DM", kind: "announce", users: notifiedUserIds.map((id) => ({ id })) }, tx);
-    }
+    if (isPrivate) await enqueueTournamentPrivateInvites(created.id, notifiedUserIds, tx);
     if (announceViaBot) {
       await enqueueTournamentCreationDeliveries(created.id, tx);
       // Chantier auto-adhésion aux fils de tournois (V2) — constat remonté
