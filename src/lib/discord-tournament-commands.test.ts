@@ -186,7 +186,7 @@ describe("/tournoi — lecture seule", () => {
     const detail = await loadTournamentDetail({ communityId: "community-1", tournamentId: TOURNOI });
     expect(detail?.name).toBe("Coupe d’hiver");
     expect(mocks.tournamentFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: TOURNOI, communityId: "community-1" } })
+      expect.objectContaining({ where: { id: TOURNOI, communityId: "community-1", isPrivate: false } })
     );
   });
 });

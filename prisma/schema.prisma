@@ -2497,6 +2497,11 @@ model Tournament {
   communityId String?
   community   Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
 
+  // C043 (décision du 18/11) : tournoi privé = visible et rejoignable seulement par son créateur et `inviteeIds`
+  // (ids d'utilisateurs choisis à la création, Json sans FK). Défaut public = comportement historique.
+  isPrivate  Boolean @default(false)
+  inviteeIds Json?
+
   @@index([communityId])
 
   // V2 (notifications maîtrisées + annulation/suppression) — ping sélectif

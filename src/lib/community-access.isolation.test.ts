@@ -1,3 +1,4 @@
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -44,7 +45,7 @@ describe("community-access — isolation (tournois, classement)", () => {
       await expect(canAccessTournament("u1", "t1")).resolves.toBe(false);
       expect(mocks.membershipFindMany).toHaveBeenCalledOnce();
       expect(mocks.tournamentFindFirst).toHaveBeenCalledWith({
-        where: { id: "t1", OR: [{ communityId: { in: ["c-b"] } }] },
+        where: { id: "t1", OR: [{ communityId: { in: ["c-b"] } }], AND: [tournamentVisibleWhere("u1")] },
         select: { id: true },
       });
     });
@@ -52,7 +53,7 @@ describe("community-access — isolation (tournois, classement)", () => {
     it("isolation éteinte : le membre B conserve ses accès explicites à B", async () => {
       await expect(canAccessTournament("u1", "t-b")).resolves.toBe(true);
       expect(mocks.tournamentFindFirst).toHaveBeenCalledWith({
-        where: { id: "t-b", OR: [{ communityId: { in: ["c-b"] } }] },
+        where: { id: "t-b", OR: [{ communityId: { in: ["c-b"] } }], AND: [tournamentVisibleWhere("u1")] },
         select: { id: true },
       });
     });
@@ -62,7 +63,7 @@ describe("community-access — isolation (tournois, classement)", () => {
       mocks.tournamentFindFirst.mockResolvedValue(null);
       await expect(canAccessTournament("u1", "t1")).resolves.toBe(false);
       expect(mocks.tournamentFindFirst).toHaveBeenCalledWith({
-        where: { id: "t1", OR: [{ communityId: { in: ["c-def"] } }, { communityId: null }] },
+        where: { id: "t1", OR: [{ communityId: { in: ["c-def"] } }, { communityId: null }], AND: [tournamentVisibleWhere("u1")] },
         select: { id: true },
       });
     });
@@ -71,7 +72,7 @@ describe("community-access — isolation (tournois, classement)", () => {
       vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true");
       await expect(canAccessTournament("u1", "t1")).resolves.toBe(true);
       expect(mocks.tournamentFindFirst).toHaveBeenCalledWith({
-        where: { id: "t1", OR: [{ communityId: { in: ["c-b"] } }] },
+        where: { id: "t1", OR: [{ communityId: { in: ["c-b"] } }], AND: [tournamentVisibleWhere("u1")] },
         select: { id: true },
       });
     });
