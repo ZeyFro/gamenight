@@ -5,7 +5,7 @@ import { scopedPrisma } from "@/lib/community-scoped-client";
 import { createNotificationEvent, enqueueDelivery } from "@/lib/notification-delivery";
 import { getGuildMemberProfile } from "@/lib/discord-rest";
 import type { DeliveryResolver } from "@/lib/notification-executor";
-import { resolveTowerIrregularRoleId, syncTowerIrregularFromDiscord, towerIrregularDiscordSyncEnabled } from "@/lib/tower-irregular-discord-sync";
+import { resolveTowerIrregularRoleId, syncTowerIrregularFromDiscord, towerIrregularDiscordSyncEnabled, type TowerIrregularDiscordChange } from "@/lib/tower-irregular-discord-sync";
 
 /**
  * Soutiens Nitro (DISCORD_BOOSTERS_ENABLED) — COSMÉTIQUE + 10 % D'XP (décision du propriétaire du 30/11/2026).
@@ -305,4 +305,51 @@ export async function readStoredBoosterState(input: { userId: string; communityI
     logger.warn("booster-support", "État Soutien indisponible.", { errorType: error instanceof Error ? error.name : "unknown" });
     return null;
   }
+}
+
+const MEMBER_IRREGULAR_SYNC_INTERVAL_MS = 5 * 60_000;
+// shortcut: limite par instance serverless (mémoire), sans table ; passer à une colonne datée si les doublons gênent.
+const lastMemberIrregularSync = new Map<string, number>();
+
+/**
+ * Synchro du grade Irregular d'UN membre (C008), à la connexion et au chargement du palmarès : même fonction
+ * que le cron (`syncTowerIrregularFromDiscord`), mêmes interrupteurs, lecture Discord seule, au plus une fois
+ * toutes les 5 minutes par membre. Ne lève jamais : un échec ne doit ni bloquer ni faire échouer la page.
+ */
+export async function syncMemberIrregularNow(
+  input: { userId?: string; discordId?: string },
+  deps: { readProfile?: BoosterSyncDeps["readProfile"]; now?: () => Date } = {}
+): Promise<TowerIrregularDiscordChange[]> {
+  const changes: TowerIrregularDiscordChange[] = [];
+  try {
+    if (!boostersEnabled() || !towerIrregularDiscordSyncEnabled() || !process.env.DISCORD_BOT_TOKEN?.trim()) return changes;
+    const now = deps.now ?? (() => new Date());
+    const read = deps.readProfile ?? defaultReadProfile;
+    const user = await prisma.user.findFirst({
+      where: input.userId ? { id: input.userId } : { discordId: input.discordId ?? "" },
+      select: { id: true, discordId: true },
+    });
+    if (!user || !snowflake.test(user.discordId)) return changes;
+    const last = lastMemberIrregularSync.get(user.id) ?? 0;
+    if (now().getTime() - last < MEMBER_IRREGULAR_SYNC_INTERVAL_MS) return changes;
+    lastMemberIrregularSync.set(user.id, now().getTime());
+    const memberships = await prisma.membership.findMany({
+      where: { userId: user.id, status: "ACTIVE", community: { status: "ACTIVE", discordGuildId: { not: null } } },
+      select: { communityId: true, community: { select: { discordGuildId: true } } },
+    });
+    for (const membership of memberships) {
+      const guildId = membership.community.discordGuildId;
+      if (!guildId) continue;
+      const roleId = await resolveTowerIrregularRoleId(guildId, new Date(Date.now() + 5_000));
+      if (!roleId) continue;
+      const result = await read(guildId, user.discordId, new Date(Date.now() + 5_000));
+      // Membre parti (404) : aucun rôle ; toute autre erreur : on ne change rien.
+      const roles = result.ok ? result.roles : result.kind === "not_found" ? [] : undefined;
+      if (!roles) continue;
+      changes.push(await syncTowerIrregularFromDiscord({ communityId: membership.communityId, userId: user.id, hasRole: roles.includes(roleId) }, now()));
+    }
+  } catch (error) {
+    logger.warn("booster-sync", "Synchro Irregular du membre échouée.", { error: error instanceof Error ? error.name : "unknown" });
+  }
+  return changes;
 }
