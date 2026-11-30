@@ -45,7 +45,7 @@ export function normalizePublicName(value: string): string {
 }
 
 /** Liste active = liste par défaut + `PUBLIC_NAME_BLOCKED_WORDS` (CSV), normalisée et dédoublonnée. */
-export function blockedWords(env: NodeJS.ProcessEnv = process.env): Set<string> {
+export function blockedWords(env: Record<string, string | undefined> = process.env): Set<string> {
   const extra = (env.PUBLIC_NAME_BLOCKED_WORDS ?? "")
     .split(",")
     .map((word) => normalizePublicName(word))
