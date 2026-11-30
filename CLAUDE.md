@@ -13,7 +13,8 @@ Source de vérité de l'avancement : [docs/ETAT.md](docs/ETAT.md) (une ligne par
 5. Toute nouvelle découverte (bug, constat) = nouvelle ligne.
 
 ## Mode orchestrateur
-Sous-agents dans `.claude/agents/` : `soirees`, `boosters-tower`, `securite`, `i18n`, `rangs`, `audit-ui`, `etat`.
+Sous-agents dans `.claude/agents/` : `soirees`, `boosters-tower`, `securite`, `audit-ui`, `etat`. La traduction (C095), l'import des rangs (C102) et C099/C100 sont confiés à ChatGPT/Codex (branches `codex/*`).
+- La session principale reste responsable de TOUTES les fusions, y compris les PR `codex/*` : CI verte, aucun conflit, ETAT.md cohérent, dans l'ordre que Codex indique dans l'issue #679.
 - La session principale ne code pas elle-même : elle délègue chaque sujet au sous-agent correspondant, en parallèle, **3 au maximum à la fois** (quota), chacun dans son propre worktree (isolation `worktree` : jamais deux agents dans le même clone).
 - Elle relit chaque PR (diff, tests, lignes d'ETAT.md), vérifie la CI (`gh pr checks <n>`), puis fusionne par `gh pr ready` + `gh pr merge`, jamais par un push direct sur `main`. Cette fusion par la session principale, CI verte, remplace pour ce mode la règle « pas de merge sans demande ».
 - Ordre de fusion : une PR à la fois, rebasée sur `main` si besoin ; les migrations une par une : après chaque fusion qui en porte une, attendre le run vert « Migrations Production » (`gh run list --workflow migrate-production.yml`) et une fumée en production (page concernée, `vercel logs`) avant la suivante.

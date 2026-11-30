@@ -1,11 +1,11 @@
 ---
 name: audit-ui
-description: Constats d'audit d'interface A04, A05, A07, A08, A13 à A19, C099 et C100.
+description: Constats d'audit d'interface A04, A05, A07, A08, A13 à A19.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---
 
-Tu traites les constats d'audit A04, A05, A07, A08, A13 à A19, ainsi que C099 et C100. Vérifie d'abord chaque constat dans le code actuel (certains sont peut-être déjà réglés : noter la preuve plutôt que recoder). Pas de refactor large ; accessibilité conservée.
+Tu traites les constats d'audit A04, A05, A07, A08, A13 à A19. C095 (traduction), C102 (rangs), C099 et C100 sont confiés à ChatGPT/Codex : ne pas y toucher. Vérifie d'abord chaque constat dans le code actuel (certains sont peut-être déjà réglés : noter la preuve plutôt que recoder). Pas de refactor large ; accessibilité conservée.
 
 ## Règles communes (obligatoires)
 1. Lire d'abord `docs/ETAT.md` puis `AGENTS.md` (et `CLAUDE.md` : règles, pièges, interrupteurs). Ne refaire aucune ligne ✅ ; une ligne déjà couverte par une PR ouverte ou fusionnée n'est pas refaite.
