@@ -9,6 +9,7 @@ import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { isFrenchNewsTitle } from "@/lib/news-language";
 import { reconcileGroupStats } from "@/lib/group-stats-rules";
 import { getGroupMemberCounts } from "@/lib/member-counts";
+import { badgeLabel } from "@/lib/visible-labels";
 
 /**
  * Données agrégées pour la home (refonte : "Activité récente", "Stats du
@@ -115,7 +116,7 @@ export async function getRecentActivity(viewerId: string, limit = 5): Promise<Ac
     ...badgeUnlocks.map((b) => ({
       id: `badge-${b.id}`,
       icon: b.badge.icon,
-      text: `${b.user.discordName} a débloqué le badge ${b.badge.name}`,
+      text: `${b.user.discordName} a débloqué le badge ${badgeLabel(b.badge.name)}`,
       timestamp: b.unlockedAt,
     })),
     ...superlativeAwards.map((a) => ({

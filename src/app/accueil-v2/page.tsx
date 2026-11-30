@@ -23,6 +23,7 @@ import { Stagger, StaggerItem } from "@/components/motion";
 import { plural } from "@/lib/plural";
 import { activePlayersCaption } from "@/lib/group-stats-rules";
 import { currentSeasonHeading } from "@/lib/tower-challenge-seasons";
+import { groupAchievementLabel } from "@/lib/visible-labels";
 
 export const metadata = pageMetadata("Accueil (aperçu)");
 
@@ -226,7 +227,7 @@ export default async function AccueilV2Page() {
 
             <StaggerItem>
               <Card className="gradient-border h-full">
-                <p className="text-lg font-semibold text-foreground">Stats du groupe</p>
+                <p className="text-lg font-semibold text-foreground">Statistiques du groupe</p>
                 <div className="mt-4 grid grid-cols-2 gap-4">
                   <div>
                     <CountUp
@@ -328,7 +329,7 @@ export default async function AccueilV2Page() {
                 <Link href={`/recap/${d.recapYear}/${d.recapMonth}`}>
                   <Card className="card-glow flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-foreground">
-                      📊 Le recap du mois dernier est prêt !
+                      📊 Le récap du mois dernier est prêt !
                     </p>
                     <span className="text-accent">→</span>
                   </Card>
@@ -412,13 +413,13 @@ export default async function AccueilV2Page() {
                   {d.groupAchievements.map((a) => (
                     <div
                       key={a.id}
-                      title={`${a.name} — ${a.description}`}
+                      title={`${groupAchievementLabel(a)} — ${a.description}`}
                       className={`flex flex-col items-center gap-1 text-center ${
                         a.unlockedAt ? "" : "opacity-30 grayscale"
                       }`}
                     >
                       <span className="text-2xl">{a.icon}</span>
-                      <span className="w-full truncate text-[10px] text-muted">{a.name}</span>
+                      <span className="w-full truncate text-[10px] text-muted">{groupAchievementLabel(a)}</span>
                     </div>
                   ))}
                 </div>
