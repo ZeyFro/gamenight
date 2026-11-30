@@ -189,7 +189,9 @@
 
 **Prérequis** : P4 (plus aucun bot Administrateur, GameNight avec ses 13 permissions, dont « Mentionner @everyone, @here et tous les rôles ») ; **suppression des 134 rôles « Étage »** confirmée (déjà faite le 20/11) ; un salon staff privé pour les signalements.
 
-**Variables (11)** : `DISCORD_REPORT_COMMAND_ENABLED`, `DISCORD_ROLE_COMMAND_ENABLED`, `DISCORD_ROLE_AUTOCREATE_ENABLED`, `DISCORD_PROFILE_COMMAND_ENABLED`, `DISCORD_PROFILE_VISUALS_ENABLED`, `DISCORD_PROJECT_COMMAND_ENABLED`, `DISCORD_PROJECT_WRITE_ENABLED`, `DISCORD_TEAM_SPACES_ENABLED`, `SESSION_VISIBILITY_ENABLED`, `DISCORD_BOOSTERS_ENABLED`, `TOWER_ONBOARDING_PANEL_ENABLED`. Plus deux identifiants non secrets : `DISCORD_REPORT_STAFF_CHANNEL_ID` (salon staff) et `TOWER_DISCORD_WELCOME_CHANNEL_ID` (salon d'accueil).
+**Variables (12)** : `DISCORD_REPORT_COMMAND_ENABLED`, `DISCORD_ROLE_COMMAND_ENABLED`, `DISCORD_ROLE_AUTOCREATE_ENABLED`, `DISCORD_PROFILE_COMMAND_ENABLED`, `DISCORD_PROFILE_VISUALS_ENABLED`, `DISCORD_GAME_VOTE_ACTIVITY_ENABLED`, `DISCORD_PROJECT_COMMAND_ENABLED`, `DISCORD_PROJECT_WRITE_ENABLED`, `DISCORD_TEAM_SPACES_ENABLED`, `SESSION_VISIBILITY_ENABLED`, `DISCORD_BOOSTERS_ENABLED`, `TOWER_ONBOARDING_PANEL_ENABLED`. Plus trois identifiants non secrets : `DISCORD_REPORT_STAFF_CHANNEL_ID` (salon staff), `TOWER_DISCORD_WELCOME_CHANNEL_ID` (salon d'accueil) et `NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID` (client public du SDK).
+
+`DISCORD_GAME_VOTE_ACTIVITY_ENABLED` reste vide/éteint par défaut. L’Activity C099 (`/discord/activity`) utilise `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` et `DISCORD_ACTIVITY_REDIRECT_URI` pour l’échange OAuth côté serveur ; elle requiert un compte Discord déjà lié à GameNight et une adhésion active. Chaque vote est limité à l’instance Discord courante et expire après 24 h. Aucun bot Gateway permanent n’est utilisé.
 
 **Hors Vercel** : sur cron-job.org, ajouter `/api/cron/booster-sync` une fois par heure.
 

@@ -25,6 +25,7 @@ const COLLECTIVE_MODELS = [
   "CommunityGameEpitaph",
   "CommunityExpression",
   "CommunityHighlight",
+  "DiscordActivityGameVote",
   "FreeGameOffer",
   "SessionPreparation", "Session", "SessionInvite", "SessionSeat", "Proposal", "Vote", "SessionResult", "SessionAttendance", "SessionRating", "Pronostic", "XpBet", "Debt",
   "PlayerClassified",

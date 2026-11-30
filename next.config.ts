@@ -8,6 +8,7 @@ import { buildCsp, isCspReportEnabled } from "./src/lib/csp-policy";
 // bannières déjà enregistrées sur d'anciens hôtes.
 const isDev = process.env.NODE_ENV !== "production";
 const csp = buildCsp({ isDev, reportEnabled: isCspReportEnabled() });
+const discordActivityCsp = buildCsp({ isDev, reportEnabled: isCspReportEnabled(), frameAncestors: "https://discord.com https://*.discordsays.com" });
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -22,12 +23,20 @@ const securityHeaders = [
   // HSTS : 2 ans, sous-domaines compris (le domaine .app est déjà en HTTPS obligatoire chez les navigateurs).
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
+const discordActivityHeaders = [
+  ...securityHeaders.filter((header) => header.key !== "X-Frame-Options" && header.key !== "Content-Security-Policy"),
+  { key: "Content-Security-Policy", value: discordActivityCsp },
+];
 
 const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/discord/activity", headers: discordActivityHeaders },
+      { source: "/discord/activity/:path*", headers: discordActivityHeaders },
+    ];
   },
   images: {
     remotePatterns: [
