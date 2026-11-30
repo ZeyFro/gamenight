@@ -121,6 +121,29 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
     expect(new Set(methods)).toEqual(new Set(["GET"]));
   });
 
+  it("synchro d'un seul membre (connexion / palmarès) : même fonction, au plus une fois par 5 min, jamais d'erreur", async () => {
+    let t = new Date("2026-11-30T12:00:00Z").getTime();
+    const now = () => new Date(t);
+    expect(await support.syncMemberIrregularNow({ userId: ids.melah }, { now })).toEqual(["granted"]);
+    expect(await rankOf("melah")).toBe("Irregular");
+    expect(await rankOf("manual")).toBe("Régulars");
+
+    // Rôle retiré, mais dans la fenêtre de 5 min : rien n'est relu.
+    discordRoles[DISCORD.melah] = [OTHER_ROLE];
+    t += 60_000;
+    expect(await support.syncMemberIrregularNow({ discordId: DISCORD.melah }, { now })).toEqual([]);
+    expect(await rankOf("melah")).toBe("Irregular");
+    t += 5 * 60_000;
+    expect(await support.syncMemberIrregularNow({ discordId: DISCORD.melah }, { now })).toEqual(["revoked"]);
+    expect(await rankOf("melah")).toBe("Régulars");
+
+    // Interrupteur éteint ou erreur Discord : aucun effet, aucune exception.
+    vi.stubEnv("DISCORD_BOOSTERS_ENABLED", "false");
+    t += 10 * 60_000;
+    expect(await support.syncMemberIrregularNow({ userId: ids.melah }, { now })).toEqual([]);
+    expect(new Set(methods)).toEqual(new Set(["GET"]));
+  });
+
   it("sans variable : repli sur le rôle nommé exactement « Irregular » ; membre parti du serveur = grade Discord retiré", async () => {
     vi.stubEnv("TOWER_IRREGULAR_DISCORD_ROLE_ID", "");
     await support.runBoosterSync();
