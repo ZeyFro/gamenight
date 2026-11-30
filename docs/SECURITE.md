@@ -1,107 +1,87 @@
-# Sécurité — S05 à S12
+# Sécurité avant l'ouverture : S01 à S12
 
-> Relevé du 30/11/2026 (Freebuff), sur `main` au commit `1657ff65` + branches `freebuff/*` de la session.
-> S01 à S04 sont traités par Codex. Ce document ne contient **aucun secret** : uniquement des noms de variables et des chemins.
-> Gravités : **critique** > **élevée** > **moyenne** > **faible**. Un correctif n'est ouvert en PR séparée que pour critique ou élevée.
+> Audit du 30/11/2026 (agent `securite`, lecture du code et de l'historique git, `npm audit`). Décision de Maxime du 30/11 : à traiter avant l'ouverture.
+> Aucun secret, jeton, adresse de base ni identifiant de serveur n'est cité ici : seulement la classe du problème et son emplacement.
+> Complète [CONTROLE_SECURITE.md](CONTROLE_SECURITE.md) (contrôle passif du 22/11, mis à jour le 25/11).
 
-## S05 — Limites de débit des routes publiques et des commandes
+**Gravité** : critique (exploitable maintenant, données ou comptes exposés) · élevée (à corriger avant l'ouverture) · moyenne (à prévoir rapidement) · faible (défense en profondeur) · OK (rien à corriger).
 
-**Constat.** Les server actions appellent `checkRateLimit(userId, action, …)` à **176 endroits** (`src/lib/rate-limit.ts`) : fenêtre glissante de 10 requêtes/minute par défaut, clé `action:userId`. Les routes publiques sensibles sont couvertes :
-- `/api/igdb/search` : `checkRateLimit(session.user.discordId, "igdb-search", …)` **après** authentification ;
-- `/api/push/subscription` : limite par utilisateur ;
-- `/api/csp-report` : limite globale `csp-report` ;
-- `/api/discord/interactions` et `/api/discord/webhook-events` : vérification de signature Ed25519 **avant** tout traitement, avec plafond de corps (A05) ;
-- `/api/calendrier/feed/[token]` : jeton non devinable, lecture seule.
-
-**Limite assumée (documentée dans le module) :** les compteurs vivent en mémoire du process. Sur Vercel serverless, chaque instance a son propre compteur, remis à zéro à chaque démarrage à froid ; il n'y a **pas** de limite pré-authentification sur les routes publiques hors celles listées ci-dessus.
-
-**Gravité : moyenne.** Un attaquant multi-instances peut dépasser les fenêtres ou marteler une route publique non listée ; à l'échelle actuelle (~6 utilisateurs) l'impact est borné.
-
-**Correctif.** Aucun correctif critique/élevé. Recommandation (hors périmètre de cette PR) : limite par IP en amont (Vercel Firewall / WAF) ou compteur partagé (Upstash) si l'audience augmente.
-
-## S06 — CSP et en-têtes de sécurité
-
-**Constat.** `next.config.ts` envoie sur `/:path*` : `Content-Security-Policy` (bloquante depuis le 23/11), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security: max-age=63072000; includeSubDomains`.
-
-`src/lib/csp-policy.ts` : `script-src 'self' 'unsafe-inline'` et **`'unsafe-eval'` ajouté uniquement en développement** — vérifié par `src/lib/csp-policy.test.ts` (test : absent en production).
-
-**Gravité : moyenne.** Pas d'`unsafe-eval` en production ; `'unsafe-inline'` sur `script-src` reste une faiblesse (Next injecte des scripts inline sans nonce), sans faille d'exécution directe identifiée.
-
-**Correctif.** Aucun correctif critique/élevé. Recommandation : passer aux nonces CSP (`next.config` + middleware) pour retirer `'unsafe-inline'`.
-
-## S07 — Secrets dans le dépôt et son historique (gitleaks)
-
-**Constat.**
-- Aucun `.env` réel n'est suivi : `git ls-files` ne renvoie que `.env.example`, `docker/voice-worker/voice-worker.env.example` (et le test `src/lib/env-example-no-secrets.test.ts` qui interdit des valeurs réelles dans l'exemple).
-- Aucune clé en dur : recherche de motifs `sk-…`, `ghp_…`, URL de webhook Discord réelles → seules des valeurs **factices** dans des tests (`https://discord.com/api/webhooks/123/test-token`).
-- Tous les secrets (jeton du bot, `CRON_SECRET`, clés VAPID, secret OAuth) sont lus depuis `process.env` / Vercel.
-
-**Limite :** `gitleaks` n'est pas installé dans cet environnement et l'historique complet n'a pas pu être scanné ici. Le contrôle porte sur l'arbre courant et sur les motifs connus.
-
-**Gravité : faible.**
-
-**Correctif.** Aucun. Recommandation : exécuter `gitleaks detect --no-banner` en CI (ou activer GitHub Secret Scanning + Push Protection) pour couvrir l'historique.
-
-## S08 — npm audit et Dependabot
-
-**Constat.** `npm audit` et `npm audit --omit=dev` : **0 vulnérabilité** (30/11/2026). Quatre PR Dependabot sont ouvertes : #675 `actions/cache` 4 → 6, #676 `typescript` 5.9.3 → 7.0.2 (**majeure**, migration à planifier), #677 `recharts` 3.10.1 → 3.11.1, #678 (quatrième mise à jour du lot).
-
-**Gravité : faible.** Aucun avis de sécurité ouvert ; #676 est un changement majeur fonctionnel, pas un correctif de sécurité.
-
-**Correctif.** Aucun. Recommandation : fusionner #675/#677 après CI verte, ne pas fusionner #676 sans passe de migration TypeScript.
-
-## S09 — Requêtes SQL brutes (injection)
-
-**Constat.** 211 usages de `$queryRaw` / `$executeRaw` dans le code applicatif (hors tests) : **toutes des template strings étiquetées Prisma** (paramètres liés, jamais de concaténation de valeur utilisateur), plus `Prisma.join` pour les listes d'identifiants.
-
-Une seule requête « unsafe » : `src/lib/xp-shop.ts:16` — `$executeRawUnsafe(\`SET LOCAL lock_timeout = ${SHOP_LOCK_TIMEOUT_MS}\`)`. La valeur est une **constante numérique du module** (pas d'entrée utilisateur) ; l'API `SET LOCAL` n'accepte pas de paramètre lié.
-
-**Gravité : faible.**
-
-**Correctif.** Aucun. Recommandation : garder l'interdiction de toute concaténation dans `$queryRawUnsafe` (revue de code / lint dédié).
-
-## S10 — Suppression et export de compte : données réellement effacées
-
-**Constat.** `src/lib/account-deletion.ts` (117+) supprime réellement : fichiers Blob (publics et privés) supprimés **avant** la transaction, livraisons de notifications adressées à la personne supprimées, défis Tower solo supprimés (partagés conservés avec preuve effacée), lignes liées supprimées via `nonFkEntries("DELETE")`, équipes vidées dissoutes, puis **anonymisation par pierre tombale** (`tombstoneDiscordId`, `isTombstoneDiscordId` → un second appel renvoie `already_deleted`). Refus explicite si la personne est **dernier OWNER** d'une communauté (verrou `FOR UPDATE`), jamais de blocage pour le reste. Journal `AccountDeletionLog` conservé sans données identifiantes.
-
-`src/lib/account-export.ts` produit l'export complet (`buildAccountExport`).
-
-**Gravité : faible.** Comportement conforme ; preuve automatisée (`account-deletion*.test.ts`, `account-export*`).
-
-**Correctif.** Aucun.
-
-## S11 — Contenus utilisateurs (XSS, liens, pseudos, noms de soirée)
-
-**Constat.** Aucun `dangerouslySetInnerHTML` dans `src/`. Tous les contenus utilisateurs (pseudos, descriptions de projet, messages de candidature, noms de soirée/tournoi) sont rendus par React, donc échappés par défaut. Les liens externes (`target="_blank"`) portent `rel="noreferrer"`/`noopener`. Les pseudos injurieux sont masqués à l'affichage (A18, `src/lib/public-name.ts`) et les URL d'images passent par `next/image` avec des `remotePatterns` explicites.
-
-**Gravité : faible.**
-
-**Correctif.** Aucun. Recommandation : conserver l'interdiction de `dangerouslySetInnerHTML` pour tout contenu utilisateur (revue).
-
-## S12 — Crons publics protégés par secret
-
-**Constat.** **Toutes** les routes `src/app/api/cron/*` et `src/app/api/backfill/*` appellent `verifyCronRequest` (`src/lib/cron-auth.ts`), fail-closed :
-- `CRON_SECRET` absente → **503** (route désactivée, jamais fail-open) ;
-- en-tête `Authorization` absent ou faux → **401**, comparaison à temps constant (`timingSafeEqual` sur SHA-256, aucune fuite de longueur) ;
-- prévisualisation Vercel → **503** dans tous les cas.
-
-Aucune route cron ne manque cette garde (vérifié route par route : 0 route sans `verifyCronRequest`). Aucun cron n'est créé automatiquement dans `vercel.json` : la cadence relève du planificateur externe (voir `docs/CRONS.md`).
-
-**Gravité : faible.**
-
-**Correctif.** Aucun.
+**Statut** : un constat « OK » ou « corrigé » reste ⬜/🟡 dans [ETAT.md](ETAT.md) tant que la preuve réelle (requête sur la Production avec un compte non admin, etc.) n'est pas consignée.
 
 ## Synthèse
 
-| S | Sujet | Gravité | Correctif critique/élevé |
-|---|---|---|---|
-| S05 | Limites de débit | moyenne | non (limite en mémoire assumée) |
-| S06 | CSP / en-têtes | moyenne | non (pas d'`unsafe-eval` en prod) |
-| S07 | Secrets dépôt + historique | faible | non (gitleaks à brancher en CI) |
-| S08 | npm audit + Dependabot | faible | non (0 vulnérabilité) |
-| S09 | SQL brutes | faible | non (1 unsafe à constante interne) |
-| S10 | Suppression / export de compte | faible | non (effacement réel vérifié) |
-| S11 | Contenus utilisateurs | faible | non (aucun HTML injecté) |
-| S12 | Crons protégés | faible | non (toutes fail-closed) |
+| ID | Sujet | Gravité | Statut |
+| --- | --- | --- | --- |
+| S01 | Autorisation des routes API et pages admin | OK | Gardes automatiques en place ; preuve réelle attendue |
+| S02 | IDOR (soirées, équipes, profils masqués, exports) | OK | Preuve réelle attendue |
+| S03 | Signature des interactions Discord | Faible | Corrigé (fraîcheur centralisée), preuve attendue |
+| S04 | OAuth : state, scopes, refus | OK | Preuve réelle attendue |
+| S05 | Limites de débit | Moyenne | Accepté pour l'ouverture, à revoir |
+| S06 | CSP et en-têtes | Moyenne | Correctif proposé après l'ouverture |
+| S07 | Secrets dans le dépôt et l'historique | Faible | Aucun secret trouvé ; garde CI proposée |
+| S08 | npm audit + Dependabot | Faible | 0 vulnérabilité ; audit en CI ajouté |
+| S09 | SQL brut (injection) | OK | — |
+| S10 | Suppression et export de compte | OK | Preuve réelle attendue |
+| S11 | Contenus utilisateurs : XSS, liens, pseudos | Faible | Corrigé (liens d’actualités Steam en https), preuve attendue |
+| S12 | Crons protégés par secret | OK | Preuve réelle attendue |
 
-Aucun constat critique ou élevé : aucune PR de correctif de sécurité séparée n'est ouverte par cette session. Les recommandations ci-dessus restent à planifier.
+**Aucun constat critique ni élevé dans le code.** Le seul constat élevé connu reste hors S01-S12 : le bot Discord garde le droit Administrateur (T1 de CONTROLE_SECURITE.md), action humaine sur Discord.
+
+## Détail
+
+### S01 : autorisation de chaque route API et page admin — OK
+- **Constat** : les 42 routes `src/app/api/**/route.ts` sont couvertes par deux gardes automatiques : `src/lib/api-routes-auth.test.ts` (session, `requireAdmin`, secret cron ou jeton iCal ; exceptions publiques listées avec leur raison : Auth.js, rapport CSP, `force-relogin` à secret dédié, deux webhooks Discord signés) et `src/lib/cron-routes-auth.test.ts`. Les 9 fichiers d'actions `src/app/admin/*/actions.ts` appellent `requireAdmin` avant toute lecture (`src/app/admin/admin-guards.test.ts:23-41`). Les pages `/admin/*` appellent `requireAdmin` (ex. `src/app/admin/page.tsx:39`) ou, pour Tower, un contrôle de rôle communautaire avec `notFound()` (`src/app/admin/tower-irregular/page.tsx:27-30`, `src/lib/tower-irregular.ts:80`) ; trois pages ne sont que des redirections vers `/admin` (`src/app/admin/messages/page.tsx:7`). Les 81 fichiers `"use server"` (228 actions) appellent tous `getCurrentUser`, `requireAdmin` ou un assistant local qui le fait (relevé par script).
+- **Écart mineur** : un non-admin est renvoyé vers `/` (pas un 404/403) ; aucune donnée n'est rendue.
+- **Correctif** : aucun.
+- **Preuve réelle à consigner** : avec Melah<3 (non admin), ouvrir `/admin`, `/admin/journal`, `/admin/erreurs` (retour à l'accueil) et appeler `GET /api/admin/tower-preflight` (401/404).
+
+### S02 : IDOR — OK
+- **Constat** : soirées lues avec `getSessionAccessRole` / `accessibleSessionWhereFor` et le client scopé (`src/app/api/sessions/[sessionId]/media/[mediaId]/route.ts:17-27`, `src/app/api/calendrier/export/route.ts:13-19`) ; fiches de profil et sous-pages derrière `canViewPote` (`src/app/potes/[id]/page.tsx:40`, `src/lib/community-isolation.ts:116`) ; « Jouer maintenant » refuse un identifiant hors communauté avant tout effet (`src/lib/instant-sessions.ts:583-585`) ; actions d'équipe, rivalités, projets et tournois par équipes : assistant `authorized*` puis contrôle du rôle dans `src/lib` ; export de compte : la personne seule (`src/lib/account-export.ts`).
+- **Correctif** : aucun.
+- **Preuve réelle à consigner** : Melah<3 ouvre l'adresse d'une soirée privée dont elle n'est pas invitée (404) et la fiche d'un profil masqué (404).
+
+### S03 : signature des interactions Discord — faible
+- **Constat** : signature Ed25519 vérifiée sur le corps brut avant toute lecture, clé absente = 503 (`src/lib/discord-signature.ts:26-37`, `src/lib/discord-interactions.ts:88-104`). La fraîcheur de l'horodatage (anti-rejeu, ±300 s) est contrôlée chemin par chemin (`src/lib/discord-interactions.ts:166`, `:185`, `:242-243`, `:266-267`) mais pas dans le vérificateur commun : le webhook d'événements (`src/lib/discord-webhook-events.ts:45`) accepte un corps signé ancien, et tout nouveau chemin oublierait le contrôle. Effet d'un rejeu aujourd'hui : création idempotente d'une communauté PENDING.
+- **Correctif proposé** : contrôle de fraîcheur dans `verifyDiscordSignature` (un seul endroit), test unitaire.
+- **Statut** : corrigé sur la branche `claude/securite-signature-fraicheur` (`MAX_SIGNATURE_AGE_SECONDS`, test `src/lib/discord-signature.test.ts`).
+
+### S04 : OAuth — OK
+- **Constat** : Auth.js v5 (state/PKCE gérés par la bibliothèque), scopes minimaux `identify email guilds` (`src/auth.ts:23`), refus sans le scope `guilds` (`src/auth.ts:46-47`), refus ou erreur = retour à l'accueil sans détail (`src/auth.ts:204-205`, `src/lib/safe-auth-error-type.ts`). Scope `connections` seulement après consentement et jeton non conservé (`src/auth.ts:162-163`). Liaison Steam : `state` à usage unique en cookie HttpOnly vérifié au retour (`src/app/api/steam/callback/route.ts:32-33`).
+- **Correctif** : aucun.
+- **Preuve réelle à consigner** : annuler la connexion Discord (retour à l'accueil, aucune session) ; rejouer une adresse de retour Steam déjà utilisée (refus).
+
+### S05 : limites de débit — moyenne
+- **Constat** : `checkRateLimit` est en mémoire, propre à chaque instance (`src/lib/rate-limit.ts:26`, `:46`) ; les actions sensibles (suppression/export de compte, reconnexion forcée, enregistrement des commandes) passent par le compteur partagé `checkSharedRateLimit` (`src/lib/shared-rate-limit.ts:25`). Plafonds métier partagés en base : créations quotidiennes, MP reçus, propositions. 30 actions sur 228 n'ont pas de limite propre : actions admin, lectures (`src/app/chat/actions.ts:27`) et quelques écritures peu coûteuses (ex. `src/app/tower/actions.ts:13`). Pas de limite sur la connexion : déléguée à Discord.
+- **Correctif proposé** : aucun avant l'ouverture (volume faible, actions authentifiées) ; à revoir si un abus est observé.
+
+### S06 : CSP et en-têtes — moyenne
+- **Constat** : CSP bloquante, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action` limité, HSTS, `nosniff`, `X-Frame-Options: DENY`, COOP, `Permissions-Policy` (`next.config.ts:13-23`, `src/lib/csp-policy.ts`). Reste `script-src 'unsafe-inline'` (`src/lib/csp-policy.ts:25`), nécessaire aux scripts injectés par Next.js : un XSS injecté ne serait pas bloqué par la CSP (React échappe déjà les textes, voir S11).
+- **Correctif proposé** : CSP à nonce via `proxy`, ce qui impose le rendu dynamique de toutes les pages : chantier à planifier après l'ouverture, pas un correctif rapide.
+- **Preuve réelle à consigner** : en-têtes réellement servis par la Production (outil public de lecture d'en-têtes).
+
+### S07 : secrets dans le dépôt et l'historique — faible
+- **Constat** : gitleaks n'est pas installé (aucune dépendance ajoutée). Recherche équivalente par expressions (URL de base avec mot de passe, jeton de bot, jetons GitHub/AWS/OpenAI/Anthropic/Neon/Blob, webhook Discord, clé privée) sur `HEAD` et sur les 2 825 commits : aucun secret réel. Correspondances : URL de bases locales de test (127.0.0.1), un webhook factice dans un test, et une URL de test à hôte d'apparence fournisseur avec un mot de passe factice dans l'historique (commit `9952f525`, `src/lib/db-migrate-lib.test.ts`, remplacée depuis). Aucun `.env` versionné ; garde existante `src/lib/env-example-no-secrets.test.ts`.
+- **Correctif proposé** : à Maxime de confirmer que l'hôte de l'URL historique n'est pas celui de la base réelle (sinon : rotation du mot de passe, déjà prévue par docs/NEON_OWNER_PASSWORD_ROTATION.md). Garde CI facultative : gitleaks en action GitHub (dépendance externe, à décider).
+
+### S08 : npm audit + Dependabot — faible
+- **Constat** : `npm audit` le 30/11 : 0 vulnérabilité (production et développement). Dependabot npm hebdomadaire configuré (`.github/dependabot.yml`), montées majeures de Next et Prisma ignorées volontairement. La CI ne lance pas `npm audit` : une vulnérabilité publiée entre deux passages de Dependabot passerait inaperçue.
+- **Correctif** : étape `npm audit --omit=dev --audit-level=high` dans le job `lint` de la CI (aucune dépendance), gardée par `src/lib/ci-npm-audit.test.ts`.
+- **À vérifier par Maxime** : alertes et mises à jour de sécurité Dependabot activées dans GitHub (Settings → Code security).
+
+### S09 : SQL brut — OK
+- **Constat** : aucun `$queryRawUnsafe` / `$executeRawUnsafe` dans le code de l'application, sauf `src/lib/xp-shop.ts:16` (constante numérique). Les requêtes brutes passent par les gabarits paramétrés de Prisma ; `Prisma.raw` n'est utilisé qu'avec des noms de tables et colonnes tirés de listes constantes (`src/lib/account-deletion.ts:221-228`). Les `…Unsafe` restants sont dans des scripts d'exploitation et des tests.
+- **Correctif** : aucun.
+
+### S10 : suppression et export de compte — OK
+- **Constat** : chaque relation vers `User` est classée (supprimer, anonymiser, conserver) dans `src/lib/account-deletion-plan.ts`, et `src/lib/account-deletion-plan.test.ts:85-175` échoue si une relation ou un identifiant sans clé étrangère n'est pas classé ; pseudo neutralisé dans les textes d'autres lignes (`src/lib/account-deletion.ts:217-240`) ; fichiers Blob supprimés avant la transaction ; tests d'intégration `account-deletion.integration.test.ts`. Interrupteur `ACCOUNT_DELETION_ENABLED` (404 éteint).
+- **Limite connue** : les messages déjà publiés sur Discord ne sont pas retirés (docs/SUPPRESSION_COMPTE.md).
+- **Preuve réelle à consigner** : suppression d'un compte de test, puis contrôle SQL de lecture seule.
+
+### S11 : contenus utilisateurs — faible
+- **Constat** : aucun `dangerouslySetInnerHTML` ni `innerHTML` ; React échappe les textes et React 19 bloque les liens `javascript:`. Liens saisis par les membres limités à `https:` (`src/lib/community-highlights-input.ts:9-15`, `src/lib/banner-url.ts`). Messages Discord envoyés avec `allowed_mentions: { parse: [] }` ou mentions filtrées (`src/lib/discord-rest.ts:559`, `:810`) : un pseudo ou un titre ne peut pas mentionner @everyone. Seul lien externe non filtré : l'adresse des actualités Steam, reprise telle quelle de l'API (`src/lib/steam-news.ts:48`, rendue `src/app/page.tsx:584`). Pseudos insultants : ligne A18 (hors S11).
+- **Correctif** : seules les adresses `https:` des actualités Steam sont gardées à la lecture de l’API (`src/lib/steam-news.ts`, test `src/lib/steam-news.test.ts`) ; les actualités déjà en cache ne sont pas retouchées (`createMany` sans mise à jour) ; React 19 bloque de toute façon un lien `javascript:`.
+
+### S12 : crons protégés par secret — OK
+- **Constat** : toutes les routes `/api/cron/*`, `/api/backfill/*` et `/api/health` appellent `verifyCronRequest` avant tout traitement : 503 sans secret, 401 si faux, comparaison à temps constant, toujours refusé sur Preview (`src/lib/cron-auth.ts:21-35`) ; garde automatique `src/lib/cron-routes-auth.test.ts` (appel présent, avant tout `await`, secret jamais lu à la main).
+- **Correctif** : aucun.
+- **Preuve réelle à consigner** : `GET /api/cron/notification-executor` sans en-tête : 401.

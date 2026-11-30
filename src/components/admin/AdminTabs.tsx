@@ -48,7 +48,8 @@ const TABS: { key: AdminTabKey; label: string }[] = [
 export function AdminTabs({ active, showCommunities = false }: { active: AdminTabKey; showCommunities?: boolean }) {
   return (
     // Retour à la ligne (jamais de défilement horizontal) : 9 onglets ne tiennent pas sur 320 px, et un onglet caché hors écran
-    // passait inaperçu. Chaque lien garde une cible tactile d’au moins 44 px.
+    // passait inaperçu. Chaque lien garde une cible tactile d’au moins 44 px. `whitespace-nowrap` sur le libellé : à 390 px,
+    // « Messages Discord » se coupait au milieu du mot et devenait illisible (audit visuel du 23/11/2026, A19).
     <nav aria-label="Sections de l’administration" className="flex flex-wrap gap-x-1 border-b border-border">
       {TABS.filter((tab) => showCommunities || tab.key !== "communautes").map((tab) => (
         <TabLink
@@ -56,7 +57,7 @@ export function AdminTabs({ active, showCommunities = false }: { active: AdminTa
           href={`/admin?tab=${tab.key}`}
           active={active === tab.key}
           layoutId="admin-tabs-underline"
-          className="flex min-h-11 items-center"
+          className="flex min-h-11 items-center whitespace-nowrap"
         >
           {tab.label}
         </TabLink>
