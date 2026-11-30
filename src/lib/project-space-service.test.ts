@@ -4,6 +4,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import {
   archiveProjectSpace,
+  deleteProjectThreads,
   provisionProjectSpace,
   syncProjectSpaceMember,
   type ProjectSpaceApi,
@@ -53,6 +54,7 @@ function fakeApi(overrides: Partial<ProjectSpaceApi> = {}) {
     addThreadMember: vi.fn(async (_t: string, id: string) => { calls.push(`add:${id}`); }),
     removeThreadMember: vi.fn(async (_t: string, id: string) => { calls.push(`remove:${id}`); }),
     archiveThread: vi.fn(async (id: string) => { calls.push(`archive:${id}`); }),
+    deleteThread: vi.fn(async (id: string) => { calls.push(`delete:${id}`); }),
     ...overrides,
   };
   return { api, calls };
@@ -67,30 +69,31 @@ describe("provisionProjectSpace", () => {
     expect(calls).toEqual([]);
   });
 
-  it("crée le fil public, le fil privé, puis ajoute organisateur et participants au privé seulement", async () => {
+  it("C083b — ne crée QUE le fil public : le fil privé attend la première validation", async () => {
     const { api, calls } = fakeApi();
     const port = memoryPort(project());
     const result = await provisionProjectSpace({ projectId: "p1", api, port, env: ENV });
-    expect(result).toEqual({ status: "created", publicThreadId: "300000000000000001", privateThreadId: "300000000000000002" });
-    expect(calls).toEqual(["public", "private", `add:${A}`, `add:${B}`]);
+    expect(result).toEqual({ status: "created", publicThreadId: "300000000000000001" });
+    expect(calls).toEqual(["public"]);
+    expect(port.row?.privateThreadId).toBeNull();
   });
 
-  it("rejeu complet : aucun appel Discord", async () => {
+  it("rejeu complet (fil privé déjà créé par une validation) : aucun appel Discord", async () => {
     const { api, calls } = fakeApi();
     const port = memoryPort(project({ publicThreadId: "300000000000000001", privateThreadId: "300000000000000002" }));
     expect((await provisionProjectSpace({ projectId: "p1", api, port, env: ENV })).status).toBe("reused");
     expect(calls).toEqual([]);
   });
 
-  it("reprise après échec du fil privé : le fil public n'est pas recréé", async () => {
+  it("reprise après échec du fil public, puis rejeu sans doublon", async () => {
     const port = memoryPort(project());
-    const failing = fakeApi({ createPrivateThread: vi.fn(async () => { throw new Error("discord_server_error"); }) });
+    const failing = fakeApi({ createPublicThread: vi.fn(async () => { throw new Error("discord_server_error"); }) });
     expect((await provisionProjectSpace({ projectId: "p1", api: failing.api, port, env: ENV })).status).toBe("failed");
-    expect(port.row?.publicThreadId).toBe("300000000000000001");
+    expect(port.row?.publicThreadId).toBeNull();
     const retry = fakeApi();
-    expect((await provisionProjectSpace({ projectId: "p1", api: retry.api, port, env: ENV })).status).toBe("reused");
-    expect(retry.api.createPublicThread).not.toHaveBeenCalled();
-    expect(retry.api.createPrivateThread).toHaveBeenCalledOnce();
+    expect((await provisionProjectSpace({ projectId: "p1", api: retry.api, port, env: ENV })).status).toBe("created");
+    expect(retry.api.createPublicThread).toHaveBeenCalledOnce();
+    expect(retry.api.createPrivateThread).not.toHaveBeenCalled();
   });
 
   it("projet clos, sans salon configuré ou introuvable : rien", async () => {
@@ -110,9 +113,23 @@ describe("syncProjectSpaceMember", () => {
     await syncProjectSpaceMember({ projectId: "p1", discordId: "200000000000000009", api, port: live(), env: ENV });
     expect(calls).toEqual([`add:${B}`, "remove:200000000000000009"]);
   });
-  it("sans fil privé ou projet archivé : aucun appel", async () => {
+  it("C083b — la première validation d'un participant crée le fil privé et y ajoute tout le monde", async () => {
     const { api, calls } = fakeApi();
-    await syncProjectSpaceMember({ projectId: "p1", discordId: A, api, port: memoryPort(project()), env: ENV });
+    const port = memoryPort(project({ publicThreadId: "300000000000000001" }));
+    const result = await syncProjectSpaceMember({ projectId: "p1", discordId: B, api, port, env: ENV });
+    expect(result).toEqual({ status: "created", privateThreadId: "300000000000000002" });
+    expect(calls).toEqual(["private", `add:${A}`, `add:${B}`]);
+    expect(port.row?.privateThreadId).toBe("300000000000000002");
+  });
+
+  it("un non-participant ne crée jamais le fil privé", async () => {
+    const { api, calls } = fakeApi();
+    await syncProjectSpaceMember({ projectId: "p1", discordId: "200000000000000009", api, port: memoryPort(project()), env: ENV });
+    expect(calls).toEqual([]);
+  });
+
+  it("projet archivé : aucun appel", async () => {
+    const { api, calls } = fakeApi();
     await syncProjectSpaceMember({ projectId: "p1", discordId: A, api, port: memoryPort(project({ status: "ARCHIVED", privateThreadId: "3" })), env: ENV });
     expect(calls).toEqual([]);
   });
@@ -147,9 +164,25 @@ describe("archiveProjectSpace", () => {
   });
 });
 
+describe("deleteProjectThreads (C083b)", () => {
+  it("supprime le fil privé puis le fil public", async () => {
+    const { api, calls } = fakeApi();
+    const result = await deleteProjectThreads({ publicThreadId: "300000000000000001", privateThreadId: "300000000000000002", api, env: ENV });
+    expect(result.status).toBe("deleted");
+    expect(calls).toEqual(["delete:300000000000000002", "delete:300000000000000001"]);
+  });
+
+  it("projet sans fil ou flag éteint : rien", async () => {
+    const { api, calls } = fakeApi();
+    expect((await deleteProjectThreads({ api, env: ENV })).status).toBe("nothing_to_do");
+    expect((await deleteProjectThreads({ publicThreadId: "1", api, env: {} })).status).toBe("disabled");
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("fromProjectSpaceStatus", () => {
   it("succès, rejouable, définitif", () => {
-    for (const status of ["created", "reused", "updated", "archived", "nothing_to_do", "not_open", "not_due"]) expect(fromProjectSpaceStatus(status).ok).toBe(true);
+    for (const status of ["created", "reused", "updated", "archived", "deleted", "nothing_to_do", "not_open", "not_due"]) expect(fromProjectSpaceStatus(status).ok).toBe(true);
     const failed = fromProjectSpaceStatus("failed");
     expect(!failed.ok && failed.retryable).toBe(true);
     for (const status of ["disabled", "not_configured", "not_found"]) {
