@@ -13,7 +13,7 @@ CREATE TABLE "UserGameRank" (
     "profileUrl" VARCHAR(500),
     "fetchedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "UserGameRank_pkey" PRIMARY KEY ("userId", "gameId", "provider")
+    CONSTRAINT "UserGameRank_pkey" PRIMARY KEY ("userId", "gameCode", "provider")
 );
 
 CREATE INDEX "UserGameRank_gameCode_rank_idx" ON "UserGameRank"("gameCode", "rank");
