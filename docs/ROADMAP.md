@@ -297,7 +297,7 @@ Décisions fonctionnelles : `docs/DECISIONS_BOOSTER_20261116.md`.
 ### P6-01 — `/boost` et avantages Booster (v1 logique livrée)
 
 - **Objectif :** reconnaître les boosters depuis le statut Discord (`premium_since`) et leur offrir des avantages esthétiques ou d'accès, sans créer de second système.
-- **Critères d'acceptation :** statut lu à la source (aucune table « booster »); avantages limités à bannière, distinction, présentation, personnalisation d'équipe encadrée et salons réservés; aucun droit d'administration/modération, aucun poids de vote, aucun multiplicateur d'étages, aucun avantage de classement; révocation automatique des avantages exclusifs, données et historique conservés.
+- **Critères d'acceptation :** statut lu à la source (aucune table « booster »); avantages limités à bannière, distinction, présentation, personnalisation d'équipe encadrée et salons réservés; aucun droit d'administration/modération, aucun poids de vote, aucun multiplicateur d'étages (seul bonus de jeu : +10 % d'XP, décision du 30/11/2026), aucun avantage de classement; révocation automatique des avantages exclusifs, données et historique conservés.
 - **Tests attendus :** `src/lib/boost-perks.test.ts` (règles et interdits), `src/lib/discord-community-commands.test.ts` (`/boost` actif/inactif/indisponible), garde d'enregistrement de la commande.
 - **Dépendances / suivi :** #400 (accord d'enregistrement), #370/#408 pour l'application effective de la personnalisation d'équipe.
 - **Bloqué :** historique persistant Booster (badge permanent, périodes) — migration, accord explicite requis; application UI web et espaces d'équipe — lots dédiés.
