@@ -7,7 +7,8 @@ import { formatDateTimeFr } from "@/lib/wallclock";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
-import { applyToProjectAction, closeProjectAction, decideProjectEntryAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
+import { ConfirmSubmitButton } from "@/components/projets/ConfirmSubmitButton";
+import { applyToProjectAction, closeProjectAction, decideProjectEntryAction, deleteProjectAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
 
 export const metadata = pageMetadata("Projet");
 
@@ -17,6 +18,7 @@ const RESULTS: Record<string, string> = {
   pending: "Tu as déjà une candidature en attente.", member: "Tu participes déjà.", declined_final: "Ta candidature a été refusée.",
   own: "Tu es l'organisateur de ce projet.", full: "Le projet est complet.", forbidden: "Seul l'organisateur peut décider.",
   not_pending: "Cette candidature a déjà été traitée.", rate: "Trop de demandes, réessaie dans une minute.", invalid: "Message trop long (300 caractères maximum).",
+  deleted: "Projet supprimé, avec ses fils Discord.",
 };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string }> }) {
@@ -41,11 +43,21 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </p>
       </header>
       {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p>}
+      {!open && (
+        <p role="status" className="rounded-lg border border-border bg-surface-hover p-3 text-sm font-medium text-foreground">
+          Clôturé : plus de participants.
+        </p>
+      )}
       <Card><p className="whitespace-pre-wrap text-sm text-foreground">{project.description}</p></Card>
 
       <Card className="grid gap-2">
         <h2 className="font-semibold text-foreground">Participants ({project.participants.length}{project.maxEntries ? `/${project.maxEntries}` : ""})</h2>
         <p className="text-sm text-muted">{project.participants.map((participant) => participant.name).join(", ") || "Aucun participant validé pour l'instant."}</p>
+        {open && (
+          <p className="text-xs text-muted">
+            L&apos;espace privé sera créé dès le premier participant validé (toi et les participants validés y aurez accès).
+          </p>
+        )}
       </Card>
 
       {!project.isOrganizer && open && (
@@ -109,10 +121,19 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           {open && (
             <form action={closeProjectAction}>
               <input type="hidden" name="projectId" value={project.id} />
-              <Button type="submit" variant="destructive" size="sm">Clôturer le projet maintenant</Button>
+              <ConfirmSubmitButton message="Clôturer ce projet ? Plus aucune candidature ne sera acceptée.">
+                Clôturer le projet maintenant
+              </ConfirmSubmitButton>
               <p className="mt-1 text-xs text-muted">Les fils Discord sont archivés 7 jours après la clôture.</p>
             </form>
           )}
+          <form action={deleteProjectAction}>
+            <input type="hidden" name="projectId" value={project.id} />
+            <ConfirmSubmitButton message="Supprimer définitivement ce projet et ses fils Discord ? Cette action est irréversible.">
+              Supprimer le projet
+            </ConfirmSubmitButton>
+            <p className="mt-1 text-xs text-muted">Supprime aussi les fils Discord publics et privés du projet.</p>
+          </form>
         </>
       )}
     </main>

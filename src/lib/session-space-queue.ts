@@ -62,6 +62,7 @@ export async function enqueueSessionSpaceSync(
       channel: "DISCORD_CHANNEL",
       transport: "BOT",
       operation: "SEND",
+      rearm: true,
       recipientKey: `session:${input.sessionId}`,
       targetSlot: slotFor(destination.guildId, input.sessionId, input.intent, input.discordId),
     });

@@ -42,4 +42,6 @@ Maxime — responsable de GameNight
 
 **À compléter par Maxime avant envoi :** URL de politique de confidentialité validée, nom public/contact de l’éditeur, régions visées et URL de démonstration du parcours. Cette lettre n’a pas été envoyée.
 
+Le dossier de préparation associé est [`docs/cles-api/riot-production/`](cles-api/riot-production/README.md). Il ne contient et ne doit contenir aucune clé : la clé obtenue doit être ajoutée uniquement comme variable sensible de Production dans Vercel, quand l’accès Riot sera approuvé.
+
 Documentation officielle consultée le 30/11/2026 : [Riot Developer Portal](https://developer.riotgames.com/docs/portal), [Riot VALORANT / RSO](https://developer.riotgames.com/docs/valorant), [FACEIT API Keys](https://docs.faceit.com/getting-started/authentication/api-keys/), [Hypixel Public API](https://api.hypixel.net/), [Steam IPlayerService](https://partner.steamgames.com/doc/webapi/iplayerservice).
