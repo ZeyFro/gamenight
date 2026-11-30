@@ -143,6 +143,11 @@ jobs:
 
       - run: npm run lint
 
+      # S08 (docs/SECURITE.md) : une vulnérabilité haute ou critique des dépendances de production bloque la PR,
+      # sans attendre le passage hebdomadaire de Dependabot.
+      - name: npm audit (production, haute et critique)
+        run: npm audit --omit=dev --audit-level=high
+
   build:
     name: build
     runs-on: ubuntu-latest
