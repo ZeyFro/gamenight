@@ -44,8 +44,6 @@ import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 import { getCommunityTeamsCommunityId, listMemberCommunityTeamOptions } from "@/lib/community-teams";
 import { pickCreationCommunityId } from "@/lib/community-channels";
 import { getDefaultCommunityId } from "@/lib/default-community";
-import { isFriendsEnabled } from "@/lib/friends-rules";
-import { listFriendIds } from "@/lib/friends";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 
 export const metadata = pageMetadata("Soirées");
@@ -123,8 +121,8 @@ export default async function SessionsPage({
   // Sprint 3 (FEATURE 6) — sélection groupée par tag dans `NotifyRecipientsField`.
   const potes = potesRaw.map((p) => ({ ...p, tagIds: p.userTags.map((t) => t.tagId) }));
   const tagOptions = tags.map((t) => ({ id: t.id, name: t.name, color: tagColor(t.name) }));
-  // Personne n'est prévenu par défaut (MP seulement pour ce qui vise personnellement le joueur) ; Potes = amis allumé : les amis le sont.
-  const initialGuestIds = isFriendsEnabled() ? await listFriendIds(user.id) : [];
+  // Personne n'est prévenu par défaut (MP seulement pour ce qui vise personnellement le joueur),
+  // quel que soit l'utilisateur connecté : aucune case n'est pré-cochée, même quand Potes = amis est allumé (A13).
 
   const scopedDb = await getActiveScopedPrisma(user.id);
   const dueSessions = await scopedDb.session.findMany({
@@ -280,7 +278,7 @@ export default async function SessionsPage({
               </div>
             )}
 
-            <SessionPlanningFields potes={potes} tags={tagOptions} minDate={toDateInputValue(todayDateOnly())} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={initialGuestIds} />
+            <SessionPlanningFields potes={potes} tags={tagOptions} minDate={toDateInputValue(todayDateOnly())} initialDate={prefillDate} initialTime={prefillTime} />
 
             <div className="flex flex-col gap-1">
               <label className="text-xs text-muted" htmlFor="deadline-offset">
