@@ -4,7 +4,7 @@
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
 <<<<<<< HEAD
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 28 · ❌ 9 · ⬜ 36**
+**Compteurs : ✅ 110 / 186 (hors 🚫 5) · 🟡 33 · ❌ 7 · ⬜ 36**
 =======
 **Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 34**
 >>>>>>> origin/main
