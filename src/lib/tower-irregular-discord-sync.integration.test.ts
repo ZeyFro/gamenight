@@ -46,8 +46,12 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
     progress = await import("./tower-personal-progress");
     irregular = await import("./tower-irregular");
   });
+  // Base partagée : rien ne doit rester pour les suites suivantes (elles comptent le journal Irregular global).
+  const reset = () => db.$executeRawUnsafe(`TRUNCATE "TowerIrregularGrant", "TowerIrregularLog", "BoosterSupport", "BoosterSupportSpace", "NotificationDelivery", "NotificationEvent", "Membership", "User", "Community" CASCADE`);
   afterAll(async () => {
-    await db?.$disconnect();
+    if (!db) return;
+    await reset();
+    await db.$disconnect();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -55,7 +59,7 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
   });
 
   beforeEach(async () => {
-    await db.$executeRawUnsafe(`TRUNCATE "TowerIrregularGrant", "TowerIrregularLog", "BoosterSupport", "BoosterSupportSpace", "NotificationDelivery", "NotificationEvent", "Membership", "User", "Community" CASCADE`);
+    await reset();
     communityId = (await db.community.create({ data: { slug: "the-tower", name: "The Tower", status: "ACTIVE", discordGuildId: GUILD, towerChallengesEnabled: true } })).id;
     for (const [key, role] of [["melah", "MEMBER"], ["manual", "MEMBER"], ["owner", "OWNER"]] as const) {
       ids[key] = (await db.user.create({ data: { discordId: DISCORD[key], discordName: key } })).id;
