@@ -42,7 +42,8 @@ export async function fetchGameNews(steamAppId: number): Promise<SteamNewsItem[]
   const items = data.appnews?.newsitems ?? [];
 
   return items
-    .filter((item) => item.title && item.url)
+    // S11 (docs/SECURITE.md) : l'adresse vient d'un tiers et devient un lien de l'accueil, seul https est accepté.
+    .filter((item) => item.title && URL.canParse(item.url) && new URL(item.url).protocol === "https:")
     .map((item) => ({
       title: item.title,
       url: item.url,

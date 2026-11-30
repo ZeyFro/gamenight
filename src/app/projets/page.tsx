@@ -18,6 +18,7 @@ const RESULTS: Record<string, string> = {
   too_far: "La date de fin ne peut pas dépasser un an.",
   member_required: "Tu dois être membre actif de la communauté.",
   rate: "Trop de demandes, réessaie dans une minute.",
+  deleted: "Projet supprimé, avec ses fils Discord.",
 };
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {

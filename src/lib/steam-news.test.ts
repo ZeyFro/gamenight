@@ -69,6 +69,17 @@ describe("fetchGameNews", () => {
     expect(await fetchGameNews(1)).toEqual([]);
   });
 
+  it("écarte les adresses non https (javascript:, http:, invalides) : S11", async () => {
+    const item = (url: string) => ({ title: url, url, feedlabel: "x", date: 1 });
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        appnews: { newsitems: ["javascript:alert(1)", "http://x/1", "data:text/html,x", "pas une url", "https://x/ok"].map(item) },
+      }),
+    });
+    expect((await fetchGameNews(1)).map((news) => news.url)).toEqual(["https://x/ok"]);
+  });
+
   it("jette sur réponse non-ok", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 503 });
     await expect(fetchGameNews(1)).rejects.toThrow("503");

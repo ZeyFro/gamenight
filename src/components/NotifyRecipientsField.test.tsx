@@ -53,6 +53,9 @@ describe("création de soirée : personne n'est prévenu d'office, vocabulaire s
       expect(source).not.toMatch(/Deadline de vote|rappel custom|rappel perso\b/);
     }
     expect(page).toContain("Fin des votes");
-    expect(page).toContain("{pote}");
+    // Audit visuel A13 (30/11) : l'aide du rappel ne montre plus les variables {pote} / {jeu} / {heure},
+    // elle donne une phrase d'exemple en français.
+    expect(page).not.toContain("{pote}");
+    expect(page).toContain("ce soir on joue à Valheim à 21 h");
   });
 });
