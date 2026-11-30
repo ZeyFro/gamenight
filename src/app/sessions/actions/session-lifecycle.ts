@@ -7,6 +7,7 @@ import { resumeCreation } from "@/lib/creation-resume";
 import { MAX_MESSAGE_TEXT_LENGTH, normalizeMessageText } from "@/lib/message-templates";
 
 import { createOnce, creationKey } from "@/lib/creation-intent";
+import { parseSessionName } from "@/lib/session-name";
 import { createVotingSessionInTransaction } from "@/lib/session-creation";
 import { canAttachSessionToTeam } from "@/lib/community-teams";
 import { getDefaultCommunityId } from "@/lib/default-community";
@@ -28,6 +29,7 @@ import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityAndRecipients }
 import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { isRealDiscordFailure } from "@/lib/discord";
 import {
+  enqueueSessionGamePing,
   enqueueSessionThreadDelete,
 } from "@/lib/session-announce";
 import { awardXp } from "@/lib/xp-actions";
@@ -35,6 +37,7 @@ import { XP_AMOUNTS } from "@/lib/xp";
 import {
   cancelSession,
   cancelRecurringSessions,
+  chooseSessionGame,
   closeSession,
   markSessionDone,
   resendSessionAnnouncement,
@@ -106,6 +109,9 @@ export async function createSession(formData: FormData) {
     : [date];
   const recurrenceGroupId = recurrenceValue && isRecurringSeriesCancellationEnabled() ? randomUUID() : null;
 
+  const sessionName = parseSessionName(formData.get("name"));
+  if (sessionName === undefined) redirect(`/sessions?error=${VALIDATION_ERROR_KEY}`);
+
   const customReminderMessage =
     normalizeMessageText(String(formData.get("customReminderMessage") ?? "")) || null;
   if (customReminderMessage && customReminderMessage.length > MAX_MESSAGE_TEXT_LENGTH) redirect(`/sessions?error=${VALIDATION_ERROR_KEY}`);
@@ -166,6 +172,7 @@ export async function createSession(formData: FormData) {
           customReminderMessage,
           reminderTimings,
           notifiedUserIds,
+          name: sessionName,
           createdById: user.id,
           announceViaBot,
           communityId,
@@ -198,13 +205,18 @@ export async function createSession(formData: FormData) {
   // pas empêcher la création de la session.
   const preselectedGameId = String(formData.get("gameId") ?? "").trim();
   if (preselectedGameId) {
+    let proposed = false;
     try {
       await prisma.proposal.create({
         data: { sessionId: session.id, gameId: preselectedGameId, proposedById: user.id },
       });
+      proposed = true;
     } catch {
       // Jeu inexistant, ou contrainte unique — on ignore, la session reste utilisable.
     }
+    // B01 : le ping du rôle de jeu est enfilé à la création, AVANT que ce jeu existe (le jeu unique était alors introuvable).
+    // On le (ré)enfile ici, une fois la proposition écrite ; idempotent (même créneau de livraison).
+    if (proposed && announceViaBot && !replayed) await enqueueSessionGamePing(session.id, prisma, session.communityId);
   }
 
   // Jamais les deux chemins à la fois : une session bot n'appelle jamais
@@ -363,6 +375,28 @@ export async function closeSessionAction(formData: FormData) {
 }
 
 /**
+ * B03 — l'organisateur retient un jeu proposé quand le vote est clos sans vote et que plusieurs jeux sont en lice.
+ * Autorisation créateur revérifiée côté serveur (`chooseSessionGame` la revérifie aussi).
+ */
+export async function chooseSessionGameAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  if (!checkRateLimit(user.id, "chooseSessionGame")) return;
+
+  const sessionId = String(formData.get("sessionId") ?? "");
+  const gameId = String(formData.get("gameId") ?? "");
+  if (!sessionId || !gameId) return;
+
+  const scopedDb = await getScopedPrisma(user.id);
+  const session = await scopedDb.session.findUnique({ where: { id: sessionId }, select: { createdById: true } });
+  if (!session || session.createdById !== user.id) return;
+
+  await chooseSessionGame(sessionId, user.id, gameId);
+  revalidatePath(`/sessions/${sessionId}`);
+  revalidatePath("/sessions");
+}
+
+/**
  * Réservé au créateur de la session (même contrainte que
  * `cancelSessionAction` juste en dessous) OU à un admin (PR "Accès &
  * secrets" — jusqu'ici n'importe quel pote connecté pouvait renvoyer
@@ -439,6 +473,8 @@ export async function cancelRecurringSessionsAction(
  * session, et comme les rappels F7 sont un simple champ JSON sur la ligne
  * Session elle-même (`remindersSent`), rien à nettoyer séparément pour eux.
  *
+ * B05 : le nettoyage du fil est enfilé dans TOUS les cas (plus de condition `announceViaBot`).
+ *
  * Chantier nettoyage réel du stockage (V2) — jusqu'ici AUCUNE notification
  * Discord n'accompagnait cette suppression (contrairement à l'annulation,
  * annoncée via F6), volontairement décrit comme "ménage silencieux" : ça
@@ -466,16 +502,16 @@ export async function deleteSessionAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },
-    select: { createdById: true, announceViaBot: true },
+    select: { createdById: true },
   });
   if (!session || session.createdById !== user.id) return;
   const galleryPaths = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
     const paths = (await tx.sessionGalleryMedia.findMany({ where: { sessionId }, select: { pathname: true } }))
       .map((media) => media.pathname);
-    if (session.announceViaBot) {
-      await enqueueSessionThreadDelete(sessionId, tx);
-    }
+    // B05 : TOUJOURS enfilé, jamais conditionné à `announceViaBot` (figé à la création, il ne dit pas si un fil existe).
+    // Le résolveur ne supprime que le fil réellement enregistré (livraison `thread` SENT) ; sans fil, la livraison expire sans effet.
+    await enqueueSessionThreadDelete(sessionId, tx);
     await tx.session.delete({ where: { id: sessionId } });
     return paths;
   });

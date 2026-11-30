@@ -191,6 +191,8 @@
 - Une soirée « publique » apparaît dans « Soirées ouvertes » ; son fil et son vocal privés sont créés 30 min avant.
 - Un booster reçoit le rôle « Soutien de la Tour » ; `/soutiens` le liste.
 
+**Soirée publique : ce qui est vraiment posté dans #soirées (B01, constat du 29/11, aucun interrupteur modifié).** La seule publication dans le salon est le **ping du rôle de jeu** (Q19) ; l'annonce détaillée reste dans le fil privé. Elle part seulement si **toutes** ces conditions sont réunies : `NOTIFICATION_CENTER_ENABLED` et `SESSION_VISIBILITY_ENABLED` à `true` (déjà le cas en Production), soirée « Publique » ou « Sur candidature », **un seul jeu** (proposé ou retenu), **au moins un abonné opt-in** à ce jeu, et un **rôle Discord existant et unique** pour ce jeu. Sans abonné ou sans rôle, aucun message dans #soirées : c'est voulu (Q19), pas une panne. Cause du constat : le ping n'était enfilé qu'à la création, avant l'ajout du jeu ; il l'est désormais aussi à l'ajout d'un jeu, au tirage et à la clôture du vote. À vérifier en réel : une soirée publique avec un seul jeu ayant un abonné opt-in et un rôle.
+
 **Retour arrière** : supprimer les 10 variables, Redeploy. Les rôles et salons déjà créés restent : les supprimer à la main si besoin, rien n'est supprimé automatiquement.
 
 ### Lot G2 — Autres commandes Discord (7)

@@ -259,19 +259,20 @@ describe.skipIf(!TEST_DATABASE_URL)("archivage immédiat des fils à la fin (Pos
       expect(archive.status).toBe("PENDING");
     });
 
-    it("closeSession sans proposition (annulée) : archivage enqueue-é", async () => {
+    it("B03 — closeSession sans aucune proposition : la soirée reste VOTING (confirmation de l'organisateur), aucun archivage", async () => {
       enableCloseOnEnd();
       const creator = await makeUser();
       const session = await makeSession(creator.id);
       await markThreadCreated("SESSION", session.id, "thread-empty");
 
-      await sessionsLib.closeSession(session.id);
+      const result = await sessionsLib.closeSession(session.id);
 
-      expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).toBe("CANCELLED");
-      expect(await slotRows(sessionAnnounce.sessionThreadCleanupSlots(session.id).archive)).toHaveLength(1);
+      expect(result).toEqual({ discord: null, pending: "confirm_cancel" });
+      expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).toBe("VOTING");
+      expect(await slotRows(sessionAnnounce.sessionThreadCleanupSlots(session.id).archive)).toHaveLength(0);
     });
 
-    it("closeSession : proposition jouable mais aucun vote (annulation silencieuse) : archivage enqueue-é aussi", async () => {
+    it("B03 — closeSession : un seul jeu jouable mais aucun vote : le jeu est retenu (SCHEDULED), pas d'archivage", async () => {
       enableCloseOnEnd();
       const creator = await makeUser();
       const session = await makeSession(creator.id);
@@ -288,9 +289,11 @@ describe.skipIf(!TEST_DATABASE_URL)("archivage immédiat des fils à la fin (Pos
 
       const result = await sessionsLib.closeSession(session.id);
 
-      expect(result).toEqual({ discord: null });
-      expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).toBe("CANCELLED");
-      expect(await slotRows(sessionAnnounce.sessionThreadCleanupSlots(session.id).archive)).toHaveLength(1);
+      expect(result?.pending).toBeUndefined();
+      const stored = await db.session.findUniqueOrThrow({ where: { id: session.id } });
+      expect(stored.status).toBe("SCHEDULED");
+      expect(stored.decidedGameId).toBe(game.id);
+      expect(await slotRows(sessionAnnounce.sessionThreadCleanupSlots(session.id).archive)).toHaveLength(0);
     });
 
     it("fil pas encore créé : rien n'est enqueue-é maintenant (jamais un refus définitif), le cron l'archive ensuite", async () => {

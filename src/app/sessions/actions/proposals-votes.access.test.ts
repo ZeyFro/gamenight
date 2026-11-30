@@ -16,6 +16,7 @@ const {
   revalidatePath,
   awardXp,
   checkVotesCastBadges,
+  enqueueSessionGamePing,
 } = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   checkRateLimit: vi.fn(),
@@ -34,6 +35,7 @@ const {
   revalidatePath: vi.fn(),
   awardXp: vi.fn(),
   checkVotesCastBadges: vi.fn(),
+  enqueueSessionGamePing: vi.fn(),
 }));
 
 vi.mock("@/lib/current-user", () => ({ getCurrentUser }));
@@ -42,6 +44,7 @@ vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/sessions", () => ({ isVotingOpen }));
 vi.mock("@/lib/session-access", () => ({ canAccessSession }));
+vi.mock("@/lib/session-announce", () => ({ enqueueSessionGamePing }));
 vi.mock("@/lib/xp-actions", () => ({ awardXp }));
 vi.mock("@/lib/xp", () => ({ XP_AMOUNTS: { VOTE: 1 } }));
 vi.mock("@/lib/badges", () => ({ checkVotesCastBadges }));
@@ -103,6 +106,25 @@ describe("proposeGame / toggleVote — réservés au créateur et aux invités a
       data: { sessionId: "session-reelle", gameId: "game-1", proposedById: "invite-actif" },
     });
     expect(result).toEqual({ ok: true });
+  });
+
+  it("proposeGame : sur une soirée annoncée par le bot, le ping du rôle de jeu est enfilé DANS la transaction (B01) ; jamais sur le chemin webhook", async () => {
+    getCurrentUser.mockResolvedValue({ id: "invite-actif" });
+    canAccessSession.mockResolvedValue(true);
+    proposalCreate.mockResolvedValue({});
+    proposalCount.mockResolvedValue(0);
+    const fd = new FormData();
+    fd.set("sessionId", "session-reelle");
+    fd.set("gameId", "game-1");
+
+    sessionFindUnique.mockResolvedValue({ status: "VOTING", date: new Date(), votingDeadline: null, announceViaBot: true, communityId: "c1" });
+    await proposeGame(fd);
+    expect(enqueueSessionGamePing).toHaveBeenCalledWith("session-reelle", expect.objectContaining({ proposal: expect.anything() }), "c1");
+
+    enqueueSessionGamePing.mockClear();
+    sessionFindUnique.mockResolvedValue({ status: "VOTING", date: new Date(), votingDeadline: null, announceViaBot: false, communityId: null });
+    await proposeGame(fd);
+    expect(enqueueSessionGamePing).not.toHaveBeenCalled();
   });
 
   it("proposeGame : la 10ᵉ proposition passe (9 existantes), la 11ᵉ (10 existantes) est refusée avec un message français", async () => {
