@@ -14,12 +14,12 @@
 | --- | --- | --- | --- |
 | S01 | Autorisation des routes API et pages admin | OK | Gardes automatiques en place ; preuve réelle attendue |
 | S02 | IDOR (soirées, équipes, profils masqués, exports) | OK | Preuve réelle attendue |
-| S03 | Signature des interactions Discord | Faible | Correctif proposé (fraîcheur centralisée) |
+| S03 | Signature des interactions Discord | Faible | Corrigé (fraîcheur centralisée), preuve attendue |
 | S04 | OAuth : state, scopes, refus | OK | Preuve réelle attendue |
 | S05 | Limites de débit | Moyenne | Accepté pour l'ouverture, à revoir |
 | S06 | CSP et en-têtes | Moyenne | Correctif proposé après l'ouverture |
 | S07 | Secrets dans le dépôt et l'historique | Faible | Aucun secret trouvé ; garde CI proposée |
-| S08 | npm audit + Dependabot | Faible | 0 vulnérabilité ; contrôle CI proposé |
+| S08 | npm audit + Dependabot | Faible | 0 vulnérabilité ; audit en CI ajouté |
 | S09 | SQL brut (injection) | OK | — |
 | S10 | Suppression et export de compte | OK | Preuve réelle attendue |
 | S11 | Contenus utilisateurs : XSS, liens, pseudos | Faible | Correctif proposé (liens d'actualités Steam) |
@@ -43,7 +43,7 @@
 ### S03 : signature des interactions Discord — faible
 - **Constat** : signature Ed25519 vérifiée sur le corps brut avant toute lecture, clé absente = 503 (`src/lib/discord-signature.ts:26-37`, `src/lib/discord-interactions.ts:88-104`). La fraîcheur de l'horodatage (anti-rejeu, ±300 s) est contrôlée chemin par chemin (`src/lib/discord-interactions.ts:166`, `:185`, `:242-243`, `:266-267`) mais pas dans le vérificateur commun : le webhook d'événements (`src/lib/discord-webhook-events.ts:45`) accepte un corps signé ancien, et tout nouveau chemin oublierait le contrôle. Effet d'un rejeu aujourd'hui : création idempotente d'une communauté PENDING.
 - **Correctif proposé** : contrôle de fraîcheur dans `verifyDiscordSignature` (un seul endroit), test unitaire.
-- **Statut** : PR dédiée.
+- **Statut** : corrigé sur la branche `claude/securite-signature-fraicheur` (`MAX_SIGNATURE_AGE_SECONDS`, test `src/lib/discord-signature.test.ts`).
 
 ### S04 : OAuth — OK
 - **Constat** : Auth.js v5 (state/PKCE gérés par la bibliothèque), scopes minimaux `identify email guilds` (`src/auth.ts:23`), refus sans le scope `guilds` (`src/auth.ts:46-47`), refus ou erreur = retour à l'accueil sans détail (`src/auth.ts:204-205`, `src/lib/safe-auth-error-type.ts`). Scope `connections` seulement après consentement et jeton non conservé (`src/auth.ts:162-163`). Liaison Steam : `state` à usage unique en cookie HttpOnly vérifié au retour (`src/app/api/steam/callback/route.ts:32-33`).
@@ -65,7 +65,7 @@
 
 ### S08 : npm audit + Dependabot — faible
 - **Constat** : `npm audit` le 30/11 : 0 vulnérabilité (production et développement). Dependabot npm hebdomadaire configuré (`.github/dependabot.yml`), montées majeures de Next et Prisma ignorées volontairement. La CI ne lance pas `npm audit` : une vulnérabilité publiée entre deux passages de Dependabot passerait inaperçue.
-- **Correctif proposé** : étape `npm audit --omit=dev --audit-level=high` dans la CI (aucune dépendance).
+- **Correctif** : étape `npm audit --omit=dev --audit-level=high` dans le job `lint` de la CI (aucune dépendance), gardée par `src/lib/ci-npm-audit.test.ts`.
 - **À vérifier par Maxime** : alertes et mises à jour de sécurité Dependabot activées dans GitHub (Settings → Code security).
 
 ### S09 : SQL brut — OK
