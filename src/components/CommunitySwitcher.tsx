@@ -7,17 +7,35 @@ import { changeCommunityAction } from "@/app/serveurs/actions";
 import type { PickableCommunity } from "@/lib/community-picker";
 
 /**
- * Icône du serveur : l’image Discord seulement si elle charge. Un `iconHash` périmé (icône changée ou supprimée côté Discord)
- * donnait une image cassée à côté du sélecteur sur toutes les pages (audit de la production du 23/11/2026) : sur erreur de
- * chargement, repli sur l’initiale du serveur dans un rond, sans image cassée. Aucun appel réseau supplémentaire côté serveur.
+ * Icône du serveur : l’initiale est TOUJOURS dessinée, l’image Discord passe par-dessus seulement quand elle a fini de
+ * charger. Un `iconHash` périmé (icône changée ou supprimée côté Discord) ou un premier chargement lent donnait l’icône
+ * cassée du navigateur le temps de l’hydratation, puis la lettre du serveur (audit visuel du 23/11/2026, A07). Ici,
+ * aucun état ne peut afficher une image cassée : tant que `onLoad` n’a pas parlé, on voit l’initiale. Aucun appel réseau
+ * supplémentaire côté serveur et aucune vérification d’URL au rendu.
  */
 export function CommunityIcon({ src, name }: { src: string | null; name: string }) {
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const initial = (name.trim().charAt(0) || "?").toUpperCase();
-  if (src && failedSrc !== src) {
-    return <Image src={src} alt="" width={24} height={24} unoptimized className="rounded-full" onError={() => setFailedSrc(src)} />;
-  }
-  return <span aria-hidden="true" data-testid="community-icon-fallback" className="gn-community-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-foreground">{initial}</span>;
+  const showImage = Boolean(src) && failedSrc !== src;
+  const visible = Boolean(src) && loadedSrc === src && failedSrc !== src;
+  return (
+    <span className="gn-community-icon relative flex h-6 w-6 shrink-0 items-center justify-center" aria-hidden="true">
+      <span data-testid="community-icon-fallback" className="absolute inset-0 flex items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-foreground">{initial}</span>
+      {showImage && src && (
+        <Image
+          src={src}
+          alt=""
+          width={24}
+          height={24}
+          unoptimized
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => setFailedSrc(src)}
+          className={`absolute inset-0 rounded-full transition-opacity duration-150 ${visible ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+    </span>
+  );
 }
 
 export function CommunitySwitcher({ communities, currentId }: { communities: PickableCommunity[]; currentId: string | null }) {
