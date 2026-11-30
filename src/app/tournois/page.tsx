@@ -1,3 +1,4 @@
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import Link from "next/link";
 import { isTournamentTeamsEnabled } from "@/lib/tournament-teams-rules";
 import { privateTeamTournamentWhere } from "@/lib/tournament-team-guards";
@@ -57,7 +58,7 @@ export default async function TournoisPage({
   const tournamentsAll = await prisma.tournament.findMany({
     // Multi-communautés (PR4) : uniquement les tournois des communautés de
     // l'utilisateur (aucun filtre si l'isolation est éteinte).
-    where: { status: statusForTab[activeTab], ...communityIdFilter(await resolveActiveCommunityScope(user.id)), ...privateTeamTournamentWhere(user.id) },
+    where: { status: statusForTab[activeTab], ...communityIdFilter(await resolveActiveCommunityScope(user.id)), ...privateTeamTournamentWhere(user.id), AND: [tournamentVisibleWhere(user.id)] },
     orderBy: { createdAt: "desc" },
     include: {
       game: { select: { name: true, coverUrl: true } },

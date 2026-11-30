@@ -1,3 +1,4 @@
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -70,7 +71,7 @@ export default async function TournoiDetailPage({
   // Multi-communautés (PR4) : un tournoi d'une autre communauté est
   // indistinct d'un tournoi inexistant (aucun filtre si l'isolation est éteinte).
   const tournament = await prisma.tournament.findFirst({
-    where: { id, ...communityIdFilter(await getIsolationScope(user.id)) },
+    where: { id, ...communityIdFilter(await getIsolationScope(user.id)), AND: [tournamentVisibleWhere(user.id)] },
     include: {
       game: { select: { name: true, coverUrl: true } },
       createdBy: { select: { discordName: true } },

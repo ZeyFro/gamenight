@@ -23,6 +23,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/cron/retention-cleanup` | GET | Nettoyage de rétention |
 | `/api/cron/steam-library-full-sync` | GET, POST | Synchronisation Steam complète |
 | `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale |
+| `/api/cron/game-rank-import` | GET | Import borné des rangs déclarés via Riot LoL/TFT, FACEIT et Hypixel, plus niveau Steam ; OFF si `GAME_RANK_IMPORT_ENABLED` absent ; aucun cron créé |
 | `/api/cron/booster-sync` | GET | Lecture REST de `premium_since` (soutiens Nitro) et des `roles` du membre (grade Irregular synchronisé depuis Discord, C008, `TOWER_IRREGULAR_DISCORD_ROLE_ID`) ; OFF si `DISCORD_BOOSTERS_ENABLED` absent ; aucun cron créé |
 | `/api/cron/hosting-usage` | GET | Alerte avant saturation de l'hébergement gratuit (taille de la base ; 200 sous 70 %, 503 au-delà, le moniteur externe prévient par e-mail) ; OFF si `HOSTING_ALERT_ENABLED` absent ; lecture seule ; aucun cron créé |
 | `/api/cron/team-captain-handover` | GET | Passation des capitaines d’équipe inactifs ; OFF et dry-run par défaut |
