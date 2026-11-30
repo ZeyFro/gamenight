@@ -12,10 +12,10 @@
 
 | ID | Sujet | Gravité | Statut |
 | --- | --- | --- | --- |
-| S01 | Autorisation des routes API et pages admin | OK | Gardes automatiques en place ; preuve réelle attendue |
-| S02 | IDOR (soirées, équipes, profils masqués, exports) | OK | Preuve réelle attendue |
+| S01 | Autorisation des routes API et pages admin | OK | Code livré (gardes + 404 non-admin) ; preuve réelle attendue |
+| S02 | IDOR (soirées, équipes, profils masqués, exports) | OK | Code livré (contrôles présents) ; preuve réelle attendue |
 | S03 | Signature des interactions Discord | Faible | Corrigé (fraîcheur centralisée), preuve attendue |
-| S04 | OAuth : state, scopes, refus | OK | Preuve réelle attendue |
+| S04 | OAuth : state, scopes, refus | OK | Code livré (state, scopes, refus) ; preuve réelle attendue |
 | S05 | Limites de débit | Moyenne | Accepté pour l'ouverture, à revoir |
 | S06 | CSP et en-têtes | Moyenne | Correctif proposé après l'ouverture |
 | S07 | Secrets dans le dépôt et l'historique | Faible | Aucun secret trouvé ; garde CI proposée |
@@ -31,23 +31,23 @@
 
 ### S01 : autorisation de chaque route API et page admin — OK
 - **Constat** : les 42 routes `src/app/api/**/route.ts` sont couvertes par deux gardes automatiques : `src/lib/api-routes-auth.test.ts` (session, `requireAdmin`, secret cron ou jeton iCal ; exceptions publiques listées avec leur raison : Auth.js, rapport CSP, `force-relogin` à secret dédié, deux webhooks Discord signés) et `src/lib/cron-routes-auth.test.ts`. Les 9 fichiers d'actions `src/app/admin/*/actions.ts` appellent `requireAdmin` avant toute lecture (`src/app/admin/admin-guards.test.ts:23-41`). Les pages `/admin/*` appellent `requireAdmin` (ex. `src/app/admin/page.tsx:39`) ou, pour Tower, un contrôle de rôle communautaire avec `notFound()` (`src/app/admin/tower-irregular/page.tsx:27-30`, `src/lib/tower-irregular.ts:80`) ; trois pages ne sont que des redirections vers `/admin` (`src/app/admin/messages/page.tsx:7`). Les 81 fichiers `"use server"` (228 actions) appellent tous `getCurrentUser`, `requireAdmin` ou un assistant local qui le fait (relevé par script).
-- **Écart mineur** : un non-admin est renvoyé vers `/` (pas un 404/403) ; aucune donnée n'est rendue.
-- **Correctif** : aucun.
+- **Écart mineur réduit** : la page `/admin` renvoie désormais un 404 (`notFound()`) à un non-admin, sans confirmer son existence (PR #731, test `src/app/admin/admin-guards.test.ts`) ; les sous-pages existantes (`/admin/journal`, `/admin/erreurs`) conservent la redirection vers `/` et ne rendent aucune donnée.
+- **Correctif** : aucun autre.
 - **Preuve réelle à consigner** : avec Melah<3 (non admin), ouvrir `/admin`, `/admin/journal`, `/admin/erreurs` (retour à l'accueil) et appeler `GET /api/admin/tower-preflight` (401/404).
 
 ### S02 : IDOR — OK
 - **Constat** : soirées lues avec `getSessionAccessRole` / `accessibleSessionWhereFor` et le client scopé (`src/app/api/sessions/[sessionId]/media/[mediaId]/route.ts:17-27`, `src/app/api/calendrier/export/route.ts:13-19`) ; fiches de profil et sous-pages derrière `canViewPote` (`src/app/potes/[id]/page.tsx:40`, `src/lib/community-isolation.ts:116`) ; « Jouer maintenant » refuse un identifiant hors communauté avant tout effet (`src/lib/instant-sessions.ts:583-585`) ; actions d'équipe, rivalités, projets et tournois par équipes : assistant `authorized*` puis contrôle du rôle dans `src/lib` ; export de compte : la personne seule (`src/lib/account-export.ts`).
-- **Correctif** : aucun.
+- **Livré dans le code** : contrôles ci-dessus présents aux emplacements cités (client scopé, `getSessionAccessRole`, `canViewPote`, assistants `authorized*`) ; aucun correctif nécessaire.
 - **Preuve réelle à consigner** : Melah<3 ouvre l'adresse d'une soirée privée dont elle n'est pas invitée (404) et la fiche d'un profil masqué (404).
 
 ### S03 : signature des interactions Discord — faible
 - **Constat** : signature Ed25519 vérifiée sur le corps brut avant toute lecture, clé absente = 503 (`src/lib/discord-signature.ts:26-37`, `src/lib/discord-interactions.ts:88-104`). La fraîcheur de l'horodatage (anti-rejeu, ±300 s) est contrôlée chemin par chemin (`src/lib/discord-interactions.ts:166`, `:185`, `:242-243`, `:266-267`) mais pas dans le vérificateur commun : le webhook d'événements (`src/lib/discord-webhook-events.ts:45`) accepte un corps signé ancien, et tout nouveau chemin oublierait le contrôle. Effet d'un rejeu aujourd'hui : création idempotente d'une communauté PENDING.
 - **Correctif proposé** : contrôle de fraîcheur dans `verifyDiscordSignature` (un seul endroit), test unitaire.
-- **Statut** : corrigé sur la branche `claude/securite-signature-fraicheur` (`MAX_SIGNATURE_AGE_SECONDS`, test `src/lib/discord-signature.test.ts`).
+- **Livré dans le code** : `MAX_SIGNATURE_AGE_SECONDS = 300` est appliqué dans `verifyDiscordSignature` (`src/lib/discord-signature.ts:18,34`) ; test `src/lib/discord-signature.test.ts` (bornes ±300 s).
 
 ### S04 : OAuth — OK
 - **Constat** : Auth.js v5 (state/PKCE gérés par la bibliothèque), scopes minimaux `identify email guilds` (`src/auth.ts:23`), refus sans le scope `guilds` (`src/auth.ts:46-47`), refus ou erreur = retour à l'accueil sans détail (`src/auth.ts:204-205`, `src/lib/safe-auth-error-type.ts`). Scope `connections` seulement après consentement et jeton non conservé (`src/auth.ts:162-163`). Liaison Steam : `state` à usage unique en cookie HttpOnly vérifié au retour (`src/app/api/steam/callback/route.ts:32-33`).
-- **Correctif** : aucun.
+- **Livré dans le code** : state/PKCE Auth.js, scopes minimaux et refus sans `guilds` (`src/auth.ts`), `state` Steam à usage unique en cookie HttpOnly (`src/app/api/steam/callback/route.ts`) ; aucun correctif nécessaire.
 - **Preuve réelle à consigner** : annuler la connexion Discord (retour à l'accueil, aucune session) ; rejouer une adresse de retour Steam déjà utilisée (refus).
 
 ### S05 : limites de débit — moyenne
