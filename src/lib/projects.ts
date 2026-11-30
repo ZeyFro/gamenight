@@ -116,7 +116,10 @@ async function loadForActor(userId: string, communityId: string, projectId: stri
   const scopedDb = await getScopedPrisma(userId);
   const project = await scopedDb.project.findFirst({
     where: { id: projectId, communityId },
-    select: { id: true, name: true, status: true, endsAt: true, organizerId: true, maxEntries: true, communityId: true },
+    select: {
+      id: true, name: true, status: true, endsAt: true, organizerId: true, maxEntries: true, communityId: true,
+      publicThreadId: true, privateThreadId: true,
+    },
   });
   return { scopedDb, project };
 }
@@ -210,6 +213,27 @@ export async function renewProject(
     data: { endsAt },
   });
   return updated.count === 1 ? { ok: true, endsAt } : { ok: false, reason: "conflict" };
+}
+
+/**
+ * Suppression par l'organisateur (C083b) : la demande de suppression des fils Discord est mise en
+ * file AVANT la suppression de la ligne (elle fige les identifiants des fils, seuls nécessaires
+ * ensuite), puis le projet et ses candidatures disparaissent.
+ */
+export async function deleteProject(actorId: string, communityId: string, projectId: string): Promise<ProjectResult> {
+  if (!projectOrganizerEnabled()) return { ok: false, reason: "disabled" };
+  const { scopedDb, project } = await loadForActor(actorId, communityId, projectId);
+  if (!project) return { ok: false, reason: "missing" };
+  if (project.organizerId !== actorId) return { ok: false, reason: "forbidden" };
+  await enqueueProjectSync({
+    intent: "delete",
+    projectId,
+    communityId,
+    publicThreadId: project.publicThreadId,
+    privateThreadId: project.privateThreadId,
+  });
+  await scopedDb.project.delete({ where: { id: projectId } });
+  return { ok: true };
 }
 
 /** Clôture anticipée par l'organisateur ; l'archivage des fils suit 7 jours plus tard. */
