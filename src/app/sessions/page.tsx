@@ -343,12 +343,12 @@ export default async function SessionsPage({
                 name="customReminderMessage"
                 rows={2}
                 maxLength={MAX_MESSAGE_TEXT_LENGTH}
-                placeholder="Ex. : Yo {pote}, dans 30 min c'est {jeu} à {heure} !"
+                placeholder="Ex. : Yo, ce soir on joue à Valheim à 21 h, tu viens ?"
                 aria-describedby="custom-reminder-help"
                 className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               />
               <p id="custom-reminder-help" className="text-xs text-muted">
-                Ce message remplace le message tiré au hasard. Dans le texte, <b>{"{pote}"}</b> devient le pseudo de la personne qui reçoit le rappel (ex. Alice), <b>{"{jeu}"}</b> le nom du jeu retenu (ex. Valheim) et <b>{"{heure}"}</b> l&apos;heure de la soirée (ex. 20 h 30).
+                Ce message remplace le texte habituel du rappel. Exemple : « Yo, ce soir on joue à Valheim à 21 h, tu viens ? »
               </p>
             </div>
 
