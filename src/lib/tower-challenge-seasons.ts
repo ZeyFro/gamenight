@@ -33,6 +33,20 @@ export function getTowerSchoolSeason(now = new Date()): TowerSchoolSeason {
   return season(`S3 · ${year}`, [year, 9, 1], [year, 12, 1], true);
 }
 
+/**
+ * Libellé UNIQUE de la saison en cours (audit visuel du 23/11/2026, A04) : l'accueil affichait « S3 · 2026 » pendant
+ * qu'un palmarès montrait « Été · 2026 », et rien ne disait laquelle était la saison en cours. Toute page qui parle de la
+ * saison EN COURS passe par cette fonction ; une saison terminée passe par `pastSeasonHeading`.
+ */
+export function currentSeasonHeading(name: string): string {
+  return `Saison en cours : ${name}`;
+}
+
+/** Une saison terminée et son palmarès ne peuvent plus être pris pour la saison en cours. */
+export function pastSeasonHeading(name: string): string {
+  return `Palmarès · ${name} · saison terminée`;
+}
+
 export function daysLeftInTowerSeason(now = new Date()): number {
   const { endAt } = getTowerSchoolSeason(now);
   return Math.max(0, Math.ceil((endAt.getTime() - now.getTime()) / 86400000));

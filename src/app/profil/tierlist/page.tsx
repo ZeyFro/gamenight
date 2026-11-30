@@ -5,7 +5,7 @@ import { TierlistBoard } from "@/components/TierlistBoard";
 import { pageMetadata } from "@/lib/page-title";
 import { dedupeTierlistGames } from "@/lib/tierlist";
 
-export const metadata = pageMetadata("Ma tier list");
+export const metadata = pageMetadata("Mon classement de jeux");
 
 /**
  * Onglet "Tierlist" — voir `../layout.tsx` pour l'en-tête. Fix UX (après
