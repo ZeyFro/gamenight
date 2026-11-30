@@ -7,6 +7,49 @@
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
+## Arrêt de Claude Code pour le code (30/11/2026, 15:00)
+Décision de Maxime : Claude Code n'ouvre plus de PR et ne fusionne plus rien. Les PR ci-dessous restent ouvertes (brouillons). La config des sous-agents non fusionnée (#714) est fermée ; celle de #684 était déjà fusionnée.
+
+**Fait (fusionné le 30/11)**
+- #674 : B01 à B05 (annonce #soirées, carte unique, clôture sans vote, nom, nettoyage du fil), **migration `session_name` appliquée en Production**, déploiement OK.
+- #680 et #683 (relevés, fin de session), #681 (C008 synchro Irregular par booster-sync), #682 (C089/D15, +10 % d'XP, B06), #684 (config Claude).
+- #693 (B07 textes +10 %), #686 (A16/A17), #687 (A08), #689 (A04), #692 (A19), #694 (C050/C052 test de fin de saison), #696 (B02 : un seul SEND par slot d'espace de soirée), #698 (rapport S01-S12, docs/SECURITE.md), #701 (S03 fraîcheur de signature Discord + S08 npm audit en CI ; contient #699, fermée automatiquement), #702 (S11 liens https Steam). Aucune de ces PR après #674 ne porte de migration.
+
+**PR ouvertes (CI au 30/11 15:00 ; ordre de fusion conseillé)**
+
+| Ordre | PR | Sujet | CI | Migration |
+|---|---|---|---|---|
+| 1 | #700 | ETAT : relevé ZeyFro 10:40-10:58, compte rendu Codex (+ ce bilan) | verte (conflit à résoudre : lignes A13/A16 déjà modifiées par #686, garder le relevé testeur) | non |
+| 2 | #697 | C020 repassée 🟡 + test etat-compteur | en cours (relancée par une mise à jour sur main) | non |
+| 3 | #713 | C059 : règle d'échéance du vote (docs) | verte | non |
+| 4 | #707 | B09 : conditions du vocal privé à T-30 (docs) | verte | non |
+| 5 | #715 | B02 : SEND multiples d'invitations sans second message (docs, brouillon) | en cours | non |
+| 6 | #704 | B05 : script d'archivage des fils orphelins (dry-run par défaut ; appelle l'API Discord directement) | verte | non |
+| 7 | #706 | B01 : carte publique unique éditée dans #soirées, neutralisée à la sortie du public | verte | non |
+| 8 | #710 | C053/C080 : vote = présence, raison précise du manque de joueurs (**règle produit à valider par Maxime**) | verte | non |
+| 9 | #705 puis #712 | C083 : suppression d'un projet, puis état clôturé + confirmation (#712 contient #705) — Freebuff | verte | non |
+| 10 | #709 | C008 : synchro Irregular à la connexion et au palmarès — Freebuff | verte | non |
+| 11 | #708 | C043 : annonce du tournoi éditée au fil des inscriptions — Freebuff | verte | non |
+| 12 | #711 | C043 : tournoi privé sur invitation — Freebuff, **INACHEVÉE** (agent arrêté en cours de travail) | verte | **oui** |
+| — | #703 | C043 : lien vers les tournois d'équipes — remplacée par #708/#711, à fermer | aucune | non |
+| 13 | #691 | C102 import des rangs (Codex) — après validation en préproduction | verte | **oui** (`imported_game_ranks`) |
+| — | #685 | A13 aide du rappel (Freebuff) | verte | non |
+| — | #690, #688 | A18, A07 (Freebuff) | **rouge** | non |
+| — | #695 | C095 traduction navigateur (Freebuff) | aucune | non |
+| — | #672 | état opérateur (Codex) | **rouge** | non |
+
+Les migrations se fusionnent une par une, avec le run « Migrations Production » vert et une fumée en production avant la suivante. Chaque PR modifie la ligne « Compteurs » : relancer `npm run etat:compteur` après chaque fusion.
+
+**Reste**
+- Preuves réelles du testeur : B01-B05, B09 (soirée PRIVÉE planifiée, ≥ 2 personnes), C089/D15, C008 (vérifier d'abord que `TOWER_IRREGULAR_GRANTS_ENABLED` existe sur Vercel : absente du relevé du 30/11), C078/C079, C020, C053/C080 après #710, S01, S02, S04, S10, S12 (avec Melah<3).
+- Réenregistrer les commandes Discord (/admin/discord-commands, mode execute).
+- C043 : relevé Neon des lignes `announce`/`thread` du tournoi cmx2atot (requête dans la ligne C043) ; fin de #711.
+- B02 : cause des doublons de MP de tournoi non établie (Freebuff, avec C043).
+- C056 reste 🟡 : la procédure exige les quatre grades, le relevé n'en couvre qu'un.
+- Relevés du testeur NON encore reportés ligne par ligne : ✅ C109 (règlement relu, lien /bienvenue OK), A01, A17 (confirmation avant retrait de jeu), A02 (permission Koya refusée dans #bienvenue, ~30 messages supprimés) ; 🟡 C123 (AutoMod 3/5).
+- Sécurité : bot Discord encore Administrateur (action humaine) ; S07 (hôte d'une URL de test de l'historique, commit 9952f525) et S08 (alertes Dependabot) à confirmer par Maxime ; S05 et S06 moyens, après l'ouverture (Freebuff).
+- C099/C100 : aucune PR (Codex). PR Dependabot #675-#678 non traitées (#676 = TypeScript 7, majeure).
+
 ## Session Claude Code A du 30/11
 - Bloc 0 vérifié : #670, #659, #639, #649, #642, #646, #640, #650, #658, #660 et #661 déjà fusionnées ; #673 fermée et sa branche supprimée.
 - Fusionnées le 30/11 : #680 (relevés), #674 (B01-B05, migration session_name appliquée en Production, déploiement OK), #681 (C008 : grade Irregular synchronisé depuis le rôle Discord par booster-sync), #682 (C089/D15, B07 +10 % d’XP, B06). #671 fermée. Reste ouverte : #672 (docs Codex, non traitée).
