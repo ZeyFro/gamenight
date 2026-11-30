@@ -164,6 +164,12 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 
 **Essai ciblé en production — 25/11/2026, Melah<3 (Régulars)** : `/aide`, `/profil`, `/boost`, `/tower defi`, `/tower progression` et `/tower classement` ont répondu en privé et en français. Le bouton « Déposer ma preuve » a ouvert le formulaire (lien, code/description, consentement). Le formulaire a été fermé sans envoi ; aucun vote ni preuve n'a été soumis. Cela confirme seulement ces contrôles ciblés, pas le critère C059 : aucun défi n'a été réalisé, et les étapes de preuve publique, vote avec un second membre, résultat et requête SQL restent non vérifiées. Les captures de l'essai ne sont pas conservées dans le dépôt.
 
+**Règle de l'échéance d'un vote de preuve (relevé 30/11/2026, code : `src/lib/tower-challenge-voting.ts`, `src/lib/tower-challenges.ts`)** :
+- L'échéance se compte depuis le **dépôt de la preuve** (`submittedAt`, instant réel), pas depuis `/tower defi` ni l'attribution : `submittedAt` + 24 h.
+- À l'échéance, moins de 3 votants distincts (hors auteur et coéquipiers) = **une seule prolongation** : `voteExtendedAt` est posé, l'échéance devient `submittedAt` + 48 h et le message public est réédité avec la nouvelle heure. Encore moins de 3 = rejet sans pénalité (une resoumission, 48 h).
+- Avec au moins 3 votants : majorité stricte des ✅ = validé ; égalité ou majorité de ❌ = refusé. L'heure affichée est un horodatage Discord (`<t:epoch:f>`), donc l'heure locale du lecteur ; aucun décalage de fuseau côté code (`now()` = `Date.now()` réel, aucune conversion « horloge murale » dans ce chemin).
+- Exemple chiffré : preuve déposée le 29/11 à 22:14 → échéance initiale 30/11 22:14 ; sans quorum, prolongée au 1/12 22:14, qui est l'affichage « 1 déc. 22:14 » constaté. Le « 30/11 22:36 » attendu venait de l'heure de `/tower defi` de Melah<3 le 29/11 à 22:36 (ligne C020) + 24 h : ce n'est pas l'heure de dépôt de la preuve. L'écart de 22 minutes n'est donc pas un bug de calcul ni de fuseau, mais une mauvaise base de départ ; la ligne de dépôt reste à confirmer avec `SELECT "submittedAt", "voteExtendedAt" FROM "TowerChallengeAttempt" WHERE status = 'SUBMITTED';` (attendu : `voteExtendedAt` = `submittedAt` + 24 h).
+
 ## C093 : écritures Discord par la file et l'executor, jamais en direct
 
 - **Ce qu'on prouve** : aucune action GameNight n'écrit sur Discord sans passer par `NotificationEvent` / `NotificationDelivery`.
