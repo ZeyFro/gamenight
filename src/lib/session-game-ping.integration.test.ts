@@ -93,6 +93,28 @@ describe.skipIf(!TEST_DATABASE_URL)("ping du rôle de jeu sur une nouvelle soir�
     expect(await db.notificationEvent.count({ where: { eventType: "SESSION_GAME_PING" } })).toBe(1);
   });
 
+  it("B01 : soirée créée SANS jeu (rien à pinguer), puis jeu ajouté : le ping part au moment où le jeu unique existe, une seule fois", async () => {
+    await db.proposal.delete({ where: { id: "p" } });
+    await announce.enqueueSessionGamePing("s", db);
+    expect(await deliveries()).toHaveLength(0);
+
+    await db.proposal.create({ data: { id: "p2", sessionId: "s", gameId: "g", proposedById: "host" } });
+    await announce.enqueueSessionGamePing("s", db);
+    await announce.enqueueSessionGamePing("s", db);
+    expect(await deliveries()).toHaveLength(1);
+  });
+
+  it("B01 : soirée à plusieurs jeux sans ping, puis jeu retenu (decidedGameId) : le ping part pour le jeu retenu", async () => {
+    await db.game.create({ data: { id: "g2", name: "Autre", source: "MANUAL", addedById: "host" } });
+    await db.proposal.create({ data: { id: "p3", sessionId: "s", gameId: "g2", proposedById: "host" } });
+    await announce.enqueueSessionGamePing("s", db);
+    expect(await deliveries()).toHaveLength(0);
+
+    await db.session.update({ where: { id: "s" }, data: { status: "SCHEDULED", decidedGameId: "g" } });
+    await announce.enqueueSessionGamePing("s", db);
+    expect(await deliveries()).toHaveLength(1);
+  });
+
   it("à l'envoi : rôle absent, ambigu ou sensible = aucun ping ; abonné parti, soirée devenue privée ou terminée = aucun ping", async () => {
     await announce.enqueueSessionGamePing("s", db);
     listGuildRoles.mockResolvedValue({ ok: true, data: { roles: [] } });

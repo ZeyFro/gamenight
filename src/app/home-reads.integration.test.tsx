@@ -59,6 +59,10 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
       date: new Date(Date.now() - 2 * 3600_000), votingDeadline: new Date(Date.now() - 3 * 3600_000),
       status: "VOTING", createdById: userId, communityId,
     } });
+    // B03 : une soirée SANS aucune proposition reste en vote (l'organisateur confirme l'annulation) ; la clôture automatique
+    // se vérifie donc avec une proposition non jouable (aucun possesseur disponible), qui annule comme avant.
+    const game = await db.game.create({ data: { name: "Jeu injouable", source: "MANUAL", addedById: userId, minPlayers: 4 } });
+    await db.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: userId } });
     const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
     expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).not.toBe("VOTING");
     expect(rendered).not.toContain("Vote en cours");
