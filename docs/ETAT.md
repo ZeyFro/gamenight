@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 34**
+**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 32 · ❌ 7 · ⬜ 33**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -211,7 +211,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A11 | TempVoice non fonctionnel, catégories en anglais et en double | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : message TempVoice en anglais dans #comment-gravir-la-tour | À faire par ZeyFro sur Discord (section dédiée) |
 | A12 | /notifications en 404 | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | A13 | Création de soirée : tout le monde coché par défaut, jargon (« Deadline de vote », « session », « rappel custom », {pote} {jeu} {heure}) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Aide du rappel réécrite sans jeton : une phrase et un exemple concret ; les cases de participants ne sont plus cochées par défaut ; Tests verts : `src/app/sessions/rappel-personnalise-aide.test.ts` | Recontrôle testeur du formulaire de création de soirée (aide + participants) |
-| A14 | Aucun salon indiqué pour le bot dans /aide | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | — | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
+| A14 | Aucun salon indiqué pour le bot dans /aide | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | La réponse de /aide commence maintenant par le salon où taper les commandes (🤖・commandes-bot, ou le fil privé d’une soirée) ; Tests verts : `src/lib/discord-community-commands.test.ts` | Recontrôle testeur : taper /aide dans Discord et lire le salon indiqué |
 | A15 | « Guide » flottant, « Se déconnecter » en bas de l'accueil | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : « Découvrir GameNight » et « ? » flottants | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A16 | Anglicismes (streak, wishlist, Tierlist, IGDB, « Animations activées », « À vérifier 108 ») | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Restes corrigés : accueil et accueil-v2 « Meilleure série en cours », classement des jeux titré en français (« Mon classement de jeux » au lieu de « Ma tierlist ») ; bibliothèque française depuis #568 ; Tests verts : `src/lib/vocabulaire-francais.test.ts`, `src/components/bibliotheque-vocabulaire.test.tsx` | Recontrôle testeur de l'accueil, de /tierlist et de /wishlist |
 | A17 | Poubelle sur chaque jaquette de la Bibliothèque (confirmation obligatoire) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Constat absent du code : confirmation `RemoveGameConfirmDialog` livrée par #568 (aucun formulaire de retrait direct dans la grille) ; Tests verts : `src/components/bibliotheque-vocabulaire.test.tsx` (4 tests de la confirmation) | Recontrôle testeur : un clic sur la poubelle ouvre « Retirer <jeu> ? », « Annuler » ne retire rien |
