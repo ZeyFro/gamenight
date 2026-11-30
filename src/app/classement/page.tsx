@@ -13,6 +13,7 @@ import {
   type ScoreboardPeriod,
 } from "@/lib/scoreboard";
 import { RankAvatar } from "@/components/RankAvatar";
+import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { ColorDot } from "@/components/ColorDot";
 import { PodiumSpot } from "@/components/PodiumSpot";
 import { PodiumConfetti } from "@/components/PodiumConfetti";
@@ -100,7 +101,13 @@ function ScoreboardRow({
             <span className="truncate">
               {xpLevelLabel(entry.level)} · {entry.title} · {entry.rank.name}
             </span>
+            {entry.towerRank ? <TowerRankBadge rank={entry.towerRank} className="shrink-0" /> : null}
           </p>
+          {entry.masked && (
+            <Link href="/guide#pseudo-injurieux" className="text-xs font-medium text-accent underline-offset-4 hover:underline">
+              Signaler ce pseudo au staff
+            </Link>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-sm font-semibold tabular-nums text-foreground">{entry.periodXp} XP</p>

@@ -16,6 +16,16 @@
 6. **Vérifier** pendant 30 minutes : les contrôles du lot, et Vercel → Logs (aucune erreur 500).
 7. **Retour arrière** (identique pour tous les lots) : supprimer les variables du lot (ou mettre `false`), puis Redeploy. Aucune donnée n'est perdue : une fonction éteinte garde ses données en base.
 
+## C102 — Import des rangs compétitifs
+
+**État du code :** route `/api/cron/game-rank-import`, désactivée par défaut avec `GAME_RANK_IMPORT_ENABLED` absent/vide. Elle exige `CRON_SECRET`. Elle traite les comptes que le membre a déclarés dans `/profil/parametres`, par lots limités ; les profils sont chargés seulement à l’affichage, jamais à chaque appel de page.
+
+**Variables de Production :** ne rien ajouter avant d’avoir vérifié les clés et la preuve sur préproduction. Noms à obtenir : `RIOT_LOL_API_KEY`, `RIOT_TFT_API_KEY`, `RIOT_VALORANT_API_KEY`, `RIOT_RSO_CLIENT_ID`, `RIOT_RSO_CLIENT_SECRET`, `FACEIT_API_KEY`, `HYPIXEL_API_KEY`. `STEAM_API_KEY` est déjà utilisée par le projet. Paramètres Riot sans secret : `RIOT_PLATFORM_REGION` (défaut `euw1`) et `RIOT_ROUTING_REGION` (défaut `europe`). L’import VALORANT reste désactivé en attendant l’approbation Riot Production et le parcours RSO obligatoire d’opt-in. Voir [CLES_API.md](CLES_API.md) pour les procédures, limites et la demande de clé Riot à compléter par Maxime.
+
+**Cadence conseillée après validation :** cron-job.org, `/api/cron/game-rank-import`, une fois par jour, en-tête `Authorization: Bearer <CRON_SECRET>`. Aucun cron n’est créé automatiquement par le code.
+
+**Prérequis avant allumage :** clés de Production valides, confidentialité et consentement vérifiés, tests de préproduction avec comptes de test, et contrôle des quotas fournisseurs. Le repli est le niveau déclaratif ; une erreur d’API ne remplace pas un rang par une valeur vide.
+
 ## Avant le lot A1 (prérequis communs)
 
 | # | Geste | Qui | Fait ? |
@@ -179,7 +189,7 @@
 
 **Prérequis** : P4 (plus aucun bot Administrateur, GameNight avec ses 13 permissions, dont « Mentionner @everyone, @here et tous les rôles ») ; **suppression des 134 rôles « Étage »** confirmée (déjà faite le 20/11) ; un salon staff privé pour les signalements.
 
-**Variables (10)** : `DISCORD_REPORT_COMMAND_ENABLED`, `DISCORD_ROLE_COMMAND_ENABLED`, `DISCORD_ROLE_AUTOCREATE_ENABLED`, `DISCORD_PROFILE_COMMAND_ENABLED`, `DISCORD_PROJECT_COMMAND_ENABLED`, `DISCORD_PROJECT_WRITE_ENABLED`, `DISCORD_TEAM_SPACES_ENABLED`, `SESSION_VISIBILITY_ENABLED`, `DISCORD_BOOSTERS_ENABLED`, `TOWER_ONBOARDING_PANEL_ENABLED`. Plus deux identifiants non secrets : `DISCORD_REPORT_STAFF_CHANNEL_ID` (salon staff) et `TOWER_DISCORD_WELCOME_CHANNEL_ID` (salon d'accueil).
+**Variables (11)** : `DISCORD_REPORT_COMMAND_ENABLED`, `DISCORD_ROLE_COMMAND_ENABLED`, `DISCORD_ROLE_AUTOCREATE_ENABLED`, `DISCORD_PROFILE_COMMAND_ENABLED`, `DISCORD_PROFILE_VISUALS_ENABLED`, `DISCORD_PROJECT_COMMAND_ENABLED`, `DISCORD_PROJECT_WRITE_ENABLED`, `DISCORD_TEAM_SPACES_ENABLED`, `SESSION_VISIBILITY_ENABLED`, `DISCORD_BOOSTERS_ENABLED`, `TOWER_ONBOARDING_PANEL_ENABLED`. Plus deux identifiants non secrets : `DISCORD_REPORT_STAFF_CHANNEL_ID` (salon staff) et `TOWER_DISCORD_WELCOME_CHANNEL_ID` (salon d'accueil).
 
 **Hors Vercel** : sur cron-job.org, ajouter `/api/cron/booster-sync` une fois par heure.
 
