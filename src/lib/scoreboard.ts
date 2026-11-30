@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { levelForXp, rankForLevel, titleForLevel, xpForLevel, type Rank } from "@/lib/xp";
+import { blockedWords, isOffensiveName, publicPlayerName } from "@/lib/public-name";
 
 const WEEK_DELTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVE_STREAK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -12,7 +13,7 @@ export type ScoreboardPeriod = (typeof SCOREBOARD_PERIODS)[number];
 export interface FunLeaderboards {
   gamesByPlayTime: { gameId: string; name: string; coverUrl: string | null; totalPlayMinutes: number }[];
   gamesByPlayCount: { gameId: string; name: string; playCount: number }[];
-  playersByStreak: { userId: string; discordName: string; discordAvatar: string | null; color: string; streakCount: number }[];
+  playersByStreak: { userId: string; discordName: string; discordAvatar: string | null; color: string; streakCount: number; masked: boolean }[];
 }
 
 export interface ScoreboardEntry {
@@ -35,6 +36,8 @@ export interface ScoreboardEntry {
   weekDeltaPosition: number | null;
   /** XP dans le niveau courant / XP requis pour le niveau suivant (0-1). */
   levelProgress: number;
+  /** Pseudo injurieux masqué à l'affichage (« Joueur masqué », A18) : le nom réel n'est jamais rendu. */
+  masked: boolean;
 }
 
 /**
@@ -145,13 +148,16 @@ export async function getScoreboard(
     users.map((u) => [u.id, u.xpTotal - (xpGainedLast7DaysMap.get(u.id) ?? 0)])
   );
 
+  // Audit visuel du 23/11/2026 (A18) : un pseudo injurieux ne s'affiche plus au classement ni sur ses podiums.
+  const words = blockedWords();
   const entries: Omit<ScoreboardEntry, "weekDeltaPosition">[] = users.map((user) => {
     const level = levelForXp(user.xpTotal);
     const currentLevelXp = xpForLevel(level);
     const nextLevelXp = xpForLevel(level + 1);
     return {
       userId: user.id,
-      discordName: user.discordName,
+      discordName: publicPlayerName(user.discordName, words),
+      masked: isOffensiveName(user.discordName, words),
       discordAvatar: user.discordAvatar,
       color: user.color,
       level,
@@ -221,6 +227,12 @@ export async function getFunLeaderboards(options: { communityId?: string | null 
   return {
     gamesByPlayTime: games.map((game) => ({ gameId: game.gameId, name: game.game.name, coverUrl: game.game.coverUrl, totalPlayMinutes: game.totalPlayMinutes })),
     gamesByPlayCount: gamesByPlayCount.map((game) => ({ gameId: game.gameId, name: game.game.name, playCount: game.playCount })),
-    playersByStreak: players.map((player) => ({ userId: player.userId, ...player.user, streakCount: player.streakCount })),
+    playersByStreak: players.map((player) => ({
+      userId: player.userId,
+      ...player.user,
+      discordName: publicPlayerName(player.user.discordName),
+      masked: isOffensiveName(player.user.discordName),
+      streakCount: player.streakCount,
+    })),
   };
 }

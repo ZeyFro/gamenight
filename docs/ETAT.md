@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 27 · ❌ 9 · ⬜ 37**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 28 · ❌ 9 · ⬜ 36**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -215,7 +215,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | A15 | « Guide » flottant, « Se déconnecter » en bas de l'accueil | AUDIT_VISUEL_20261123 | ❌ | 29-30/11/2026 | Testeur navigateur | — | Encore présent : « Découvrir GameNight » et « ? » flottants | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A16 | Anglicismes (streak, wishlist, Tierlist, IGDB, « Animations activées », « À vérifier 108 ») | AUDIT_VISUEL_20261123 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Partiel : « streak » encore présent | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A17 | Poubelle sur chaque jaquette de la Bibliothèque (confirmation obligatoire) | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | Non testé au relevé testeur des 29-30/11 | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
-| A18 | Pseudo insultant visible au classement (filtre de pseudos + signalement) | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | Non testé au relevé testeur des 29-30/11 | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
+| A18 | Pseudo insultant visible au classement (filtre de pseudos + signalement) | AUDIT_VISUEL_20261123 | 🟡 | 30/11/2026 | Freebuff | — | Masquage livré : liste de mots par défaut + `PUBLIC_NAME_BLOCKED_WORDS`, « Joueur masqué » au classement, podiums, séries et Potes ; lien « Signaler ce pseudo au staff » vers la marche à suivre du guide (commande Discord « Signaler ») ; Tests verts : `src/lib/public-name.test.ts` | Recontrôle testeur : un pseudo insultant apparaît « Joueur masqué » au classement et dans Potes, le lien mène au guide |
 | A19 | Onglets admin qui débordent sur mobile | AUDIT_VISUEL_20261123 | ⬜ | — | — | — | Non testé au relevé testeur des 29-30/11 | Vérifier dans le code si le constat est encore présent, corriger, consigner la preuve (Code) |
 | A20 | Titre « Ce soir, on joue à quoi ? » dupliqué | AUDIT_VISUEL_20261123 | ✅ | 29-30/11/2026 | Testeur navigateur | — | Corrigé : constat absent au relevé testeur | — |
 | S01 | Autorisation de chaque route API et page admin (non-admin = 404/403) | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
