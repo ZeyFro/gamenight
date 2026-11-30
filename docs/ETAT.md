@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 34**
+**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 32 · ❌ 7 · ⬜ 33**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -226,7 +226,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | S06 | CSP et en-têtes de sécurité | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | Moyenne : CSP bloquante et en-têtes complets, reste script-src unsafe-inline (docs/SECURITE.md § S06) | CSP à nonce après l’ouverture ; relever les en-têtes réellement servis en Production |
 | S07 | Secrets dans le dépôt et l'historique (gitleaks) | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | Faible : aucun secret réel sur HEAD ni dans les 2 825 commits (recherche par expressions, gitleaks absent) (docs/SECURITE.md § S07) | Maxime : confirmer que l’hôte d’une URL de test historique n’est pas la base réelle ; gitleaks en CI à décider |
 | S08 | npm audit + Dependabot | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | Faible : npm audit 0 vulnérabilité le 30/11, Dependabot hebdomadaire ; pas d’audit en CI (docs/SECURITE.md § S08) | Correctif livré (branche claude/securite-npm-audit-ci) : npm audit --omit=dev --audit-level=high dans le job lint de la CI, test ci-npm-audit.test.ts ; Maxime : vérifier les alertes Dependabot dans GitHub |
-| S09 | Requêtes SQL brutes (injection) | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | OK : aucun SQL brut non paramétré dans l’application (docs/SECURITE.md § S09) | — |
+| S09 | Requêtes SQL brutes (injection) | SECURITE | 🟡 | 30/11/2026 | freebuff | — | Plus aucun SQL brut non paramétré dans l’application : `set_config('lock_timeout', $1, true)` remplace `SET LOCAL` concaténé (src/lib/xp-shop.ts), garde automatique src/lib/sql-safety.test.ts (docs/SECURITE.md § S09) | Recontrôle : CI verte de la PR |
 | S10 | Suppression et export de compte : données réellement effacées | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | OK : chaque relation vers User classée et gardée par account-deletion-plan.test.ts (docs/SECURITE.md § S10) | Preuve réelle : suppression d’un compte de test puis contrôle SQL en lecture seule |
 | S11 | Contenus utilisateurs : XSS, liens, pseudos | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | Faible : aucun HTML brut, liens membres limités à https, mentions Discord filtrées ; liens d’actualités Steam non filtrés (docs/SECURITE.md § S11) | Correctif livré (branche claude/securite-liens-steam) : seules les adresses https des actualités Steam sont gardées, test steam-news.test.ts ; preuve attendue : actualités toujours affichées sur l’accueil |
 | S12 | Crons publics protégés par secret | SECURITE | ⬜ | 30/11/2026 | securite (Claude) | — | OK : verifyCronRequest fail-closed, temps constant, Preview refusée, garde cron-routes-auth (docs/SECURITE.md § S12) | Preuve réelle : GET /api/cron/notification-executor sans en-tête = 401 |
