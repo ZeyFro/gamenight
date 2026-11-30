@@ -41,6 +41,7 @@ import { CancelRecurringSessionsDialog } from "@/components/sessions/CancelRecur
 import { isRecurringSeriesCancellationEnabled } from "@/lib/session-recurrence";
 import { EditSessionDialog } from "@/components/EditSessionDialog";
 import { DrawSessionGameDialog } from "@/components/sessions/DrawSessionGameDialog";
+import { ConfirmSubmitButton } from "@/components/sessions/ConfirmSubmitButton";
 import { WithdrawProposalDialog } from "@/components/WithdrawProposalDialog";
 import { ProposeGameForm } from "@/components/ProposeGameForm";
 import { PronosticForm } from "@/components/PronosticForm";
@@ -48,6 +49,7 @@ import { XpBetForm } from "@/components/XpBetForm";
 import { ChatMessages } from "@/components/chat/ChatMessages";
 import {
   cancelSessionAction,
+  chooseSessionGameAction,
   closeSessionAction,
   markSessionDoneAction,
   resendDiscordAction,
@@ -352,8 +354,8 @@ export default async function SessionDetailPage({
           ← Soirées
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold text-foreground capitalize sm:text-2xl">
-            {formatDateTimeFr(session.date)}
+          <h1 className={`text-xl font-semibold text-foreground sm:text-2xl ${session.name ? "" : "capitalize"}`}>
+            {session.name ?? formatDateTimeFr(session.date)}
           </h1>
           <span
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
@@ -361,6 +363,7 @@ export default async function SessionDetailPage({
             {status.label}
           </span>
         </div>
+        {session.name && <p className="mt-1 text-sm capitalize text-muted">{formatDateTimeFr(session.date)}</p>}
         {voiceChannelUrl && (
           <a className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 font-medium text-background hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={voiceChannelUrl} target="_blank" rel="noopener noreferrer">
             Rejoindre le vocal (ouvre Discord)
@@ -596,6 +599,33 @@ export default async function SessionDetailPage({
         </form>
       )}
 
+      {/* B03 : vote clos sans aucun vote — jamais d'annulation automatique, l'organisateur tranche. */}
+      {session.status === "VOTING" && isCreator && votingClosesAt(session) <= wallClockNow() &&
+        session.proposals.every((proposal) => proposal.votes.length === 0) && (
+        <Card className="flex flex-col gap-3">
+          {session.proposals.length === 0 ? (
+            <p className="text-sm text-muted">
+              Le vote est terminé et aucun jeu n&apos;a été proposé. La soirée n&apos;est pas annulée automatiquement : propose un jeu, ou annule-la toi-même.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-muted">
+                Le vote est terminé sans aucun vote. La soirée n&apos;est pas annulée automatiquement : choisis le jeu à retenir.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {session.proposals.map((proposal) => (
+                  <form key={proposal.id} action={chooseSessionGameAction}>
+                    <input type="hidden" name="sessionId" value={session.id} />
+                    <input type="hidden" name="gameId" value={proposal.gameId} />
+                    <Button type="submit" size="sm">Retenir {proposal.game.name}</Button>
+                  </form>
+                ))}
+              </div>
+            </>
+          )}
+        </Card>
+      )}
+
       {session.status === "VOTING" && isCreator && (
         <div className="flex flex-wrap gap-3">
           {canEdit && (
@@ -627,9 +657,13 @@ export default async function SessionDetailPage({
           />
           <form action={cancelSessionAction}>
             <input type="hidden" name="sessionId" value={session.id} />
-            <Button type="submit" variant="destructive" size="sm">
+            <ConfirmSubmitButton
+              message={session.proposals.length === 0
+                ? "Aucun jeu n'est proposé. Annuler définitivement cette soirée ?"
+                : "Annuler définitivement cette soirée ?"}
+            >
               Annuler la soirée
-            </Button>
+            </ConfirmSubmitButton>
           </form>
         </div>
       )}

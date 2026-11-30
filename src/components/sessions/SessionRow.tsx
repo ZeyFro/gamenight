@@ -58,7 +58,7 @@ export function SessionRow({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-medium text-foreground leading-tight first-letter:uppercase">
-              {formatDateTimeFr(session.date)}
+              {session.name ? `${session.name} · ${formatDateTimeFr(session.date)}` : formatDateTimeFr(session.date)}
             </p>
             <p className="truncate text-sm text-muted">
               {session.decidedGame

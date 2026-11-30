@@ -87,6 +87,18 @@ describe("/api/cron/close-sessions — budget de temps", () => {
     expect(mocks.logger.warn).toHaveBeenCalled();
   });
 
+  it("B03 : une soirée à 0 vote laissée en attente de l'organisateur n'est pas comptée comme clôturée", async () => {
+    mocks.closeSession
+      .mockResolvedValueOnce({ discord: null, pending: "choose_game" })
+      .mockResolvedValueOnce({ discord: { ok: true } })
+      .mockResolvedValueOnce({ discord: null, pending: "confirm_cancel" });
+
+    const body = await (await GET(req())).json();
+
+    expect(body.closed).toEqual(["s2"]);
+    expect(body.skipped).toEqual(["s1", "s3"]);
+  });
+
   it("TIME_BUDGET_MS laisse une marge sous maxDuration", async () => {
     const { maxDuration } = await import("./route");
     expect(TIME_BUDGET_MS).toBeLessThan(maxDuration * 1000 - 10_000);

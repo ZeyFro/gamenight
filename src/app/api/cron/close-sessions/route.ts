@@ -129,12 +129,19 @@ export async function GET(request: Request) {
       continue;
     }
 
-    closed.push(session.id);
-    if (!result.discord) {
+    if (result.pending) {
+      // B03 : 0 vote — rien n'est décidé ni annulé automatiquement, l'organisateur tranche depuis la page de la soirée.
+      skipped.push(session.id);
       logger.info(
         "cron:close-sessions",
-        `Session ${session.id} annulée en silence (0 votant) — pas d'annonce Discord.`
+        `Session ${session.id} laissée en vote (0 vote, ${result.pending === "choose_game" ? "choix du jeu" : "confirmation de l'annulation"} par l'organisateur).`
       );
+      continue;
+    }
+
+    closed.push(session.id);
+    if (!result.discord) {
+      logger.info("cron:close-sessions", `Session ${session.id} clôturée sans annonce Discord.`);
     } else if (!result.discord.ok) {
       logger.error(
         "cron:close-sessions",
