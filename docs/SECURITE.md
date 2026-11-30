@@ -19,7 +19,7 @@
 | S05 | Limites de débit | Moyenne | Accepté pour l'ouverture, à revoir |
 | S06 | CSP et en-têtes | Moyenne | Correctif proposé après l'ouverture |
 | S07 | Secrets dans le dépôt et l'historique | Faible | Aucun secret trouvé ; garde CI proposée |
-| S08 | npm audit + Dependabot | Faible | 0 vulnérabilité ; contrôle CI proposé |
+| S08 | npm audit + Dependabot | Faible | 0 vulnérabilité ; audit en CI ajouté |
 | S09 | SQL brut (injection) | OK | — |
 | S10 | Suppression et export de compte | OK | Preuve réelle attendue |
 | S11 | Contenus utilisateurs : XSS, liens, pseudos | Faible | Correctif proposé (liens d'actualités Steam) |
@@ -65,7 +65,7 @@
 
 ### S08 : npm audit + Dependabot — faible
 - **Constat** : `npm audit` le 30/11 : 0 vulnérabilité (production et développement). Dependabot npm hebdomadaire configuré (`.github/dependabot.yml`), montées majeures de Next et Prisma ignorées volontairement. La CI ne lance pas `npm audit` : une vulnérabilité publiée entre deux passages de Dependabot passerait inaperçue.
-- **Correctif proposé** : étape `npm audit --omit=dev --audit-level=high` dans la CI (aucune dépendance).
+- **Correctif** : étape `npm audit --omit=dev --audit-level=high` dans le job `lint` de la CI (aucune dépendance), gardée par `src/lib/ci-npm-audit.test.ts`.
 - **À vérifier par Maxime** : alertes et mises à jour de sécurité Dependabot activées dans GitHub (Settings → Code security).
 
 ### S09 : SQL brut — OK
