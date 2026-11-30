@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { resolveActiveCommunityId } from "@/lib/community-isolation";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+const disabled = () => process.env.DISCORD_GAME_VOTE_ACTIVITY_ENABLED !== "true";
+const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function context(request: Request) {
+  if (disabled()) return null;
+  const accessToken = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!accessToken || accessToken.length > 4096) return null;
+  const identityResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!identityResponse.ok) return null;
+  const identity: unknown = await identityResponse.json();
+  const discordId = typeof identity === "object" && identity !== null && "id" in identity && typeof identity.id === "string" ? identity.id : "";
+  if (!discordId) return null;
+  const user = await prisma.user.findUnique({ where: { discordId }, select: { id: true } });
+  if (!user) return null;
+  const userId = user.id;
+  const communityId = await resolveActiveCommunityId(userId);
+  if (!communityId) return null;
+  const membership = await prisma.membership.findFirst({ where: { userId, communityId, status: "ACTIVE" }, select: { id: true } });
+  return membership ? { userId, communityId } : null;
+}
+
+export async function GET(request: Request) {
+  const actor = await context(request);
+  if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
+  const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
+  if (!instanceId) return json({ error: "missing_activity" }, 400);
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await prisma.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
+  const games = await prisma.game.findMany({ where: { isCoop: true }, select: { id: true, name: true, coverUrl: true }, orderBy: { name: "asc" }, take: 40 });
+  const votes = await prisma.discordActivityGameVote.groupBy({ by: ["gameId"], where: { communityId: actor.communityId, instanceId, updatedAt: { gte: since } }, _count: { _all: true } });
+  const counts = new Map(votes.map((vote) => [vote.gameId, vote._count._all]));
+  const own = await prisma.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId, userId: actor.userId } }, select: { gameId: true } });
+  return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null });
+}
+
+export async function POST(request: Request) {
+  const actor = await context(request);
+  if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
+  let body: unknown;
+  try { body = await request.json(); } catch { return json({ error: "invalid_request" }, 400); }
+  const gameId = typeof body === "object" && body !== null && "gameId" in body && typeof body.gameId === "string" ? body.gameId : "";
+  if (!gameId || gameId.length > 100) return json({ error: "invalid_game" }, 400);
+  const game = await prisma.game.findFirst({ where: { id: gameId, isCoop: true }, select: { id: true } });
+  if (!game) return json({ error: "invalid_game" }, 400);
+  const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
+  if (!instanceId) return json({ error: "missing_activity" }, 400);
+  // One active vote per person and activity instance. The instance ID scopes only the activity room.
+  await prisma.discordActivityGameVote.upsert({
+    where: { instanceId_userId: { instanceId, userId: actor.userId } },
+    create: { instanceId, communityId: actor.communityId, userId: actor.userId, gameId },
+    update: { gameId, communityId: actor.communityId },
+  });
+  return json({ ok: true });
+}

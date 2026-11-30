@@ -141,6 +141,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   // Contenus communautaires
   "CommunityQuickPoll.createdById": keep(CATALOGUE),
   "CommunityQuickPollVote.userId": del("votes de la personne aux sondages éclair"),
+  "DiscordActivityGameVote.userId": del("votes de jeux dans les Discord Activities"),
   "CommunityGameEpitaph.createdById": keep(CATALOGUE),
   "CommunityExpression.createdById": keep(CATALOGUE),
   "CommunityHighlight.createdById": keep(CATALOGUE),

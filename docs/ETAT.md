@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 33 · ❌ 7 · ⬜ 32**
+**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 34 · ❌ 7 · ⬜ 31**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -148,7 +148,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C096 | Concierge IA | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C097 | IA pour les contenus | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C098 | Validation IA des preuves | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
-| C099 | Discord Activities | CAHIER_FINAL | ⬜ | — | — | — | — | Rien avant le lancement |
+| C099 | Discord Activities | CAHIER_FINAL | 🟡 | 30/11/2026 | Codex | — | Activity Discord de vote coopératif, SDK officiel, OAuth Discord côté serveur, compte déjà lié à GameNight + adhésion active, votes par instance anonymes et expirés après 24 h ; flag vide/éteint. Migration additive. | Déploiement de migration et essai réel dans Discord à faire avant activation ; aucun Gateway permanent requis. |
 | C100 | Améliorations visuelles Discord (tags, bannières, styles avancés) | CAHIER_FINAL | 🟡 | 30/11/2026 | Codex | — | `/profil` affiche les tags, la couleur, la bannière validée et les cosmétiques de profil déjà équipés sous `DISCORD_PROFILE_VISUALS_ENABLED` (fermé par défaut). Sans migration ni Gateway permanent. | Code dans la PR C100 ; les deux flags `/profil` et visuels restent à éteindre tant qu’aucune validation Discord réelle n’est faite. |
 | C101 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C102 | Rangs importés via API officielles (Riot, FACEIT, Steam, Hypixel) | CAHIER_FINAL | 🟡 | 30/11/2026 | Codex | — | Import sous `GAME_RANK_IMPORT_ENABLED` (fermé par défaut) : Riot LoL/TFT, FACEIT CS2, Hypixel et niveau de profil Steam ; champs de comptes, profil et filtre joueurs ; tests simulés ; migration additive `20261130120000_imported_game_ranks` ; documentation `docs/CLES_API.md` et `docs/cles-api/riot-production/`. | Code livré dans la PR #691 ; clés vides, aucun cron ni flag configuré. Validation réelle en préproduction et import par API en attente ; Steam fournit un niveau de profil, pas un rang compétitif. |

@@ -15,6 +15,7 @@
     "etat:compteur": "node --experimental-strip-types scripts/etat-compteur.ts"
   },
   "dependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
     "@dnd-kit/core": "^6.3.1",
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/adapter-neon": "^6.19.3",

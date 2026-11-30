@@ -51,6 +51,7 @@ model User {
   boosterSupports BoosterSupport[]
   gameLevels UserGameLevel[]
   importedGameRanks UserGameRank[]
+  discordActivityGameVotes DiscordActivityGameVote[]
   teamApplications TeamApplication[] @relation("TeamApplicant")
   teamApplicationsDecided TeamApplication[] @relation("TeamApplicationDecider")
   tournamentMatchReports TournamentMatchReport[] @relation("TournamentMatchReporter")
@@ -416,6 +417,7 @@ model Game {
   pingOptIns GamePingOptIn[]
   epitaphs CommunityGameEpitaph[]
   userLevels UserGameLevel[]
+  discordActivityGameVotes DiscordActivityGameVote[]
   // Relevé de préparation déclaré, indépendant des prix Steam consultés.
   preparationCost       String? @db.VarChar(10)
   preparationPrice      String? @db.VarChar(120)
@@ -3186,6 +3188,7 @@ model Community {
   towerSeasonVoteBallots TowerSeasonVoteBallot[]
   quickPolls CommunityQuickPoll[]
   quickPollVotes CommunityQuickPollVote[]
+  discordActivityGameVotes DiscordActivityGameVote[]
   gameEpitaphs CommunityGameEpitaph[]
   expressions CommunityExpression[]
   highlights CommunityHighlight[]
@@ -3817,6 +3820,23 @@ model CommunityQuickPollVote {
 
   @@unique([pollId, userId])
   @@index([communityId, pollId])
+}
+
+// Votes anonymisés par instance Discord Activity, conservés 24 h maximum.
+model DiscordActivityGameVote {
+  instanceId String @db.VarChar(100)
+  communityId String
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId String
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([instanceId, userId])
+  @@index([communityId, instanceId, updatedAt])
+  @@index([updatedAt])
 }
 
 model CommunityGameEpitaph {
