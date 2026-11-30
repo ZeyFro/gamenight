@@ -6,7 +6,7 @@ Trois décisions confirmées consignées dans `docs/DECISIONS_BOOSTER_20261116.m
 3. XP d'équipe — progression collective indépendante ; XP individuelle et étages permanents conservés en cas de changement d'équipe.
 
 ## Ce qui est livré
-- `src/lib/boost-perks.ts` : avantages Booster (bannière, distinction, présentation, personnalisation d'équipe encadrée 300 caractères, salons réservés) et **liste d'interdits testée** (aucun droit admin/modération, aucun poids de vote, aucun multiplicateur d'étages/XP, aucun avantage de classement, aucun rôle sensible, aucune création illimitée).
+- `src/lib/boost-perks.ts` : avantages Booster (bannière, distinction, présentation, personnalisation d'équipe encadrée 300 caractères, salons réservés) et **liste d'interdits testée** (aucun droit admin/modération, aucun poids de vote, aucun multiplicateur d'étages, seul bonus +10 % d'XP (30/11/2026), aucun avantage de classement, aucun rôle sensible, aucune création illimitée).
 - `src/lib/discord-boost.ts` + `getGuildMemberProfile` : statut lu à la source Discord (`premium_since`), sans table parallèle.
 - `/boost` : réponse privée, guild-only, éteinte par défaut (`DISCORD_BOOSTER_ENABLED`), n'affirme jamais « tu ne boosts pas » si Discord est injoignable.
 - `/aide` reflète l'état réel de `/boost`.
