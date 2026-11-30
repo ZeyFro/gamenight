@@ -7,7 +7,7 @@ import { isTournamentPredictionsEnabled, canPredictTournamentTarget } from "./to
 export async function submitTournamentPrediction(userId: string, tournamentId: string, target: string, predictedUserId: string): Promise<boolean> {
   if (!isTournamentPredictionsEnabled()) return false;
   const scopedDb = await getScopedPrisma(userId);
-  const visible = await scopedDb.tournament.findFirst({ where: { id: tournamentId, AND: [tournamentVisibleWhere(userId)] }, select: { communityId: true, format: true } });
+  const visible = await scopedDb.tournament.findUnique({ where: { id: tournamentId, AND: [tournamentVisibleWhere(userId)] }, select: { communityId: true, format: true } });
   if (!visible || visible.format !== "INDIVIDUAL") return false;
   const communityId = await statsCommunityIdForSession(visible.communityId);
   return prisma.$transaction(async (tx) => {

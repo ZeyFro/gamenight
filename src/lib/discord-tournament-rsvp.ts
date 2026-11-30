@@ -17,7 +17,7 @@ export async function respondToTournamentRsvp(
   if (!checkRateLimit(user.id, "discord-tournament-rsvp", { limit: 12 })) return RATE_LIMIT_MESSAGE;
 
   const scopedDb = await getScopedPrisma(user.id);
-  const tournament = await scopedDb.tournament.findFirst({ where: { id: tournamentId, AND: [tournamentVisibleWhere(user.id)] }, select: { id: true, status: true, communityId: true, discordGuildId: true, discordChannelId: true } });
+  const tournament = await scopedDb.tournament.findUnique({ where: { id: tournamentId, AND: [tournamentVisibleWhere(user.id)] }, select: { id: true, status: true, communityId: true, discordGuildId: true, discordChannelId: true } });
   if (!tournament || tournament.status !== "REGISTRATION" || tournament.discordGuildId !== origin.guildId || tournament.discordChannelId !== origin.channelId) return "Les inscriptions à ce tournoi sont fermées ou cette annonce n’est plus accessible.";
   const community = await prisma.community.findUnique({ where: tournament.communityId ? { id: tournament.communityId } : { slug: "default" }, select: { id: true, slug: true, status: true } });
   if (!community || community.status !== "ACTIVE") return "Cette annonce n’est plus accessible.";
