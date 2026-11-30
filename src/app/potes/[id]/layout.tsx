@@ -24,6 +24,8 @@ import { loadProfilePresentation } from "@/lib/profile-customization";
 import { BadgeShowcase, ProfileBanner, ProfileCosmeticsRoot, ProfileTitle, StyledName } from "@/components/ProfileCosmetics";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
+import { loadMemberBoosterState } from "@/lib/booster-profile";
 
 /**
  * En-tête + onglets partagés par les 5 sous-routes de `/potes/[id]`
@@ -79,6 +81,10 @@ export default async function PoteLayout({
   const tower = await getTowerProgressForProfile(user.id, id);
   // Titres et cadres saisonniers Tower (cosmétiques, limités dans le temps) et badges à vie ; vides tant que leur drapeau est éteint.
   const towerHonours = await getTowerSeasonHonoursForProfile(user.id, id);
+  // Distinction et halo Booster (C089/D15) : lus après le contrôle d'accès ci-dessus, dans BoosterSupport seulement.
+  const booster = communityId
+    ? await loadMemberBoosterState({ userId: id, communityId })
+    : ({ kind: "DISABLED" } as const);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -101,11 +107,14 @@ export default async function PoteLayout({
         </Link>
         <ProfileBanner view={presentation} />
         <div className="mt-2 flex items-center gap-3">
-          <RankAvatar src={pote.discordAvatar} alt={pote.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} size={48} />
+          <div className={boosterRingClass(booster)}>
+            <RankAvatar src={pote.discordAvatar} alt={pote.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} size={48} />
+          </div>
           <div>
             <h1 className="flex items-center gap-2 text-xl font-semibold text-foreground sm:text-2xl">
               <StyledName name={pote.discordName} view={presentation} />
               <ColorDot color={cosmetics.COLOR?.value ?? pote.color} title={`Couleur de ${pote.discordName}`} />
+              <BoosterBadge state={booster} />
             </h1>
             <div className="flex flex-wrap items-center gap-2">
               <span

@@ -347,7 +347,7 @@
   {
     "name": "boost",
     "type": 1,
-    "description": "Tes avantages Booster Discord",
+    "description": "Tes avantages Booster : distinction, halo et +10 % d’XP",
     "default_member_permissions": null,
     "integration_types": [
       0

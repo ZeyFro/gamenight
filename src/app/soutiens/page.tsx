@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { findActiveMembership } from "@/lib/community-access";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { boostersEnabled, loadSupportWall } from "@/lib/booster-support";
-import { BOOSTER_BADGE_LABEL, BOOSTER_FORBIDDEN } from "@/lib/boost-perks";
+import { BOOSTER_BADGE_LABEL, BOOSTER_FORBIDDEN, BOOSTER_XP_BONUS_LABEL } from "@/lib/boost-perks";
 import { formatDateFr } from "@/lib/wallclock";
 import { Avatar } from "@/components/ui/Avatar";
 import { Card } from "@/components/ui/Card";
@@ -12,7 +12,7 @@ import { pageMetadata } from "@/lib/page-title";
 
 export const metadata = pageMetadata("Mur des soutiens");
 
-/** Mur des soutiens : reconnaissance cosmétique des membres qui boostent le serveur Discord. */
+/** Mur des soutiens : reconnaissance des membres qui boostent le serveur Discord (cosmétique + 10 % d'XP). */
 export default async function SupportWallPage() {
   if (!boostersEnabled()) notFound();
   const user = await getCurrentUser();
@@ -28,7 +28,7 @@ export default async function SupportWallPage() {
       <div>
         <h1 className="text-xl font-semibold text-foreground sm:text-2xl">💜 Mur des soutiens</h1>
         <p className="mt-1 text-sm text-muted">
-          Merci aux membres qui boostent le serveur Discord. Distinction « {BOOSTER_BADGE_LABEL} », rôle « Soutien de la Tour » et salons réservés : uniquement de la reconnaissance, aucun avantage de jeu.
+          Merci aux membres qui boostent le serveur Discord. Distinction « {BOOSTER_BADGE_LABEL} » visible sur leur profil, halo, exclusifs de personnalisation, rôle « Soutien de la Tour » et salons réservés. Seul avantage de jeu : {BOOSTER_XP_BONUS_LABEL.replace("tant que tu boostes", "tant que le boost dure")}, jamais rétroactif ; aucun étage Tower, vote ni classement modifié autrement que par cette XP.
         </p>
       </div>
       {wall.length === 0 ? (

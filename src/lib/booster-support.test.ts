@@ -204,7 +204,7 @@ describe("mur et état stocké", () => {
     mocks.support.findMany.mockResolvedValue([{ userId: "u1", since: new Date(SINCE), user: { discordName: "Sarah", discordAvatar: null } }]);
     expect(await loadSupportWall("c1")).toEqual([{ userId: "u1", name: "Sarah", image: null, since: new Date(SINCE) }]);
     expect(mocks.support.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ boosting: true, user: expect.objectContaining({ profileVisibility: { is: null } }) }) })
+      expect.objectContaining({ where: expect.objectContaining({ boosting: true, user: expect.objectContaining({ NOT: { profileVisibility: { is: { visibility: "HIDDEN" } } } }) }) })
     );
   });
   it("état stocké : null fermé, sinon la ligne ; table absente : null", async () => {

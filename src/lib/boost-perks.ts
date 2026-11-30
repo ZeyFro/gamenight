@@ -15,7 +15,8 @@
  * Interdits tenus ici et vérifiés par test :
  * - aucun droit d'administration ou de modération ;
  * - aucune influence sur les votes de validation des preuves ;
- * - aucun multiplicateur d'étages ni d'XP ;
+ * - aucun multiplicateur d'étages Tower ; seul bonus de jeu : +10 % d'XP (décision du propriétaire du
+ *   30/11/2026, `DISCORD_BOOSTERS_ENABLED` exactement `true`, voir `applyBoosterXpBonus`) ;
  * - aucun avantage compétitif (classements, quotas de défis) ;
  * - aucune attribution automatique de rôle sensible ;
  * - aucune création illimitée de rôles ou de salons.
@@ -23,6 +24,27 @@
  * Aucun historique de boost n'est conservé (pas de table, pas de migration) :
  * rien n'est permanent, et aucun texte ne promet le contraire.
  */
+
+/** Bonus d'XP des boosters, en pourcentage (décision du propriétaire du 30/11/2026). */
+export const BOOSTER_XP_BONUS_PERCENT = 10;
+
+/** Libellé partagé par `/boost`, le Mur des soutiens et l'aide. */
+export const BOOSTER_XP_BONUS_LABEL = "+10 % d’XP sur chaque gain d’XP tant que tu boostes (arrondi à l’entier le plus proche)";
+
+/** Le bonus d'XP suit l'interrupteur des soutiens Nitro (`BoosterSupport`), valeur exacte `true`. */
+export function boosterXpBonusEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.DISCORD_BOOSTERS_ENABLED === "true";
+}
+
+/**
+ * Gain d'XP d'un booster : montant + 10 % arrondi à l'entier le plus proche, demi vers le haut
+ * (4 → 4, 5 → 6, 10 → 11, 15 → 17, 20 → 22). Un montant nul ou négatif (pénalité) n'est jamais modifié.
+ * Pur : appliqué une seule fois, dans `awardXp`, au moment du gain (jamais rétroactif).
+ */
+export function applyBoosterXpBonus(amount: number): number {
+  if (!Number.isInteger(amount) || amount <= 0) return amount;
+  return amount + Math.floor((amount * BOOSTER_XP_BONUS_PERCENT + 50) / 100);
+}
 
 /** État réel d'un avantage dans le produit, pas une intention marketing. */
 export type BoosterPerkAvailability = "APPLIED" | "PREPARING";
@@ -103,7 +125,7 @@ export function preparingBoosterPerks(): readonly BoosterPerkDefinition[] {
 export const BOOSTER_FORBIDDEN = [
   "permissions d’administration ou de modération",
   "poids supplémentaire dans les votes de validation des preuves",
-  "multiplicateur d’étages ou d’XP",
+  "multiplicateur d’étages Tower (le seul bonus est +10 % d’XP)",
   "avantage de classement ou quota de défis supplémentaire",
   "attribution automatique de rôle sensible",
   "création illimitée de rôles ou de salons",
@@ -125,11 +147,15 @@ export function describeBoosterStatus(input: BoosterStatusInput): string {
   return `Tu boosts le serveur depuis <t:${Math.floor(since / 1000)}:D>. Statut Booster vérifié.`;
 }
 
-/** Contenu de `/boost` (pur). `enabled` vient de `DISCORD_BOOSTER_ENABLED`. */
+/**
+ * Contenu de `/boost` (pur). `enabled` vient de `DISCORD_BOOSTER_ENABLED` ; `xpBonus` de
+ * `DISCORD_BOOSTERS_ENABLED` (le bonus n'est annoncé que s'il est réellement appliqué).
+ */
 export function renderBoosterAdvantages(input: {
   active: boolean;
   since: string | null;
   enabled: boolean;
+  xpBonus?: boolean;
 }): string {
   if (!input.enabled) {
     return [
@@ -146,6 +172,7 @@ export function renderBoosterAdvantages(input: {
     "",
     "**Déjà appliqué dans GameNight**",
     ...applied.map((perk) => `• ${perk.label}`),
+    ...(input.xpBonus ? [`• ${BOOSTER_XP_BONUS_LABEL}, jamais rétroactif ; aucun étage Tower, vote ni classement modifié autrement que par cette XP`] : []),
     "",
     input.active
       ? "**En préparation — pas encore actif, même en boostant**"

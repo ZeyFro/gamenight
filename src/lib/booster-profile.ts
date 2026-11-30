@@ -71,3 +71,18 @@ export async function loadViewerBoosterState(input: {
     return { kind: "UNKNOWN" };
   }
 }
+
+/**
+ * Statut Booster d'un AUTRE membre, pour sa fiche `/potes/[id]` (C089/D15, 30/11/2026) : la distinction et le halo
+ * annoncés « visibles par la communauté » n'étaient rendus que sur son propre profil. Lu UNIQUEMENT dans
+ * `BoosterSupport` (tenu par le cron `booster-sync`), jamais par un appel Discord à chaque visite. L'appelant
+ * l'invoque seulement après le contrôle d'accès de la fiche (`getPoteAccess` / `canViewPote`) : un profil masqué
+ * ou d'une autre communauté n'arrive jamais ici.
+ */
+export async function loadMemberBoosterState(input: { userId: string; communityId: string }): Promise<ViewerBoosterState> {
+  const { boostersEnabled, readStoredBoosterState } = await import("@/lib/booster-support");
+  if (!boostersEnabled()) return { kind: "DISABLED" };
+  const stored = await readStoredBoosterState(input);
+  if (stored?.boosting) return { kind: "ACTIVE", since: stored.since ? stored.since.toISOString() : null };
+  return { kind: "INACTIVE" };
+}

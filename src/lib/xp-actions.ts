@@ -10,6 +10,7 @@ import { createNotification } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
 import { attemptDefaultRewardDelivery, persistRewardNotice, type RewardNotice } from "@/lib/reward-notifications";
 import { absencePenaltyAmount } from "@/lib/session-attendance";
+import { applyBoosterXpBonus, boosterXpBonusEnabled } from "@/lib/boost-perks";
 
 export function isUniqueConstraintViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
@@ -80,7 +81,12 @@ export async function awardXp(
         if (await sessionVoteCapReached(scopedDb, id, userId, votedSession)) return null;
       }
       const stats = await scopedDb.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId: id, userId } } });
-      const amount = computeAwardedAmount(baseAmount, stats.streakCount, applyStreak);
+      const streakAmount = computeAwardedAmount(baseAmount, stats.streakCount, applyStreak);
+      // B07 (décision du 30/11/2026) : +10 % pour un booster ACTIF dans cette communauté (BoosterSupport tenu par le cron
+      // booster-sync), lu au moment du gain : rien de rétroactif, plus rien dès la fin du boost. Point UNIQUE d'attribution.
+      const boosting = boosterXpBonusEnabled() && streakAmount > 0
+        && (await scopedDb.boosterSupport.findFirst({ where: { communityId: id, userId, boosting: true }, select: { id: true } })) !== null;
+      const amount = boosting ? applyBoosterXpBonus(streakAmount) : streakAmount;
       let rewardCreditId: string | undefined;
       if (rewardNotice) {
         const created = await scopedDb.xpEvent.createMany({ data: [{ communityId: id, userId, reason, sourceId, amount }], skipDuplicates: true });

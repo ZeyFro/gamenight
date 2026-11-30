@@ -38,7 +38,10 @@ export function isEntitlementActive(row: Pick<EntitlementRow, "startsAt" | "expi
   return !row.expiresAt || row.expiresAt.getTime() > now.getTime();
 }
 
-/** Drapeau d'éligibilité aux exclusifs boosters (lecture seule : l'attribution vient d'une autre PR). */
+/**
+ * Drapeau d'éligibilité aux exclusifs boosters par droit explicite (`booster-support`, source BOOSTER). Le boost
+ * actif tenu par `BoosterSupport` (cron `booster-sync`) rend aussi éligible : voir `boosterActive` ci-dessous.
+ */
 export function hasBoosterEligibility(entitlements: readonly EntitlementRow[], now: Date): boolean {
   return entitlements.some((row) => row.key === BOOSTER_ELIGIBILITY_KEY && row.source === "BOOSTER" && isEntitlementActive(row, now));
 }
@@ -48,9 +51,11 @@ export function hasBoosterEligibility(entitlements: readonly EntitlementRow[], n
  * (droit actif), exclusifs boosters tant que le drapeau d'éligibilité est actif. Un élément gagné ou
  * exclusif ne peut JAMAIS être obtenu par achat, même si un achat figurait en base.
  */
-export function resolveOwnedIds(input: { purchasedIds: Iterable<string>; entitlements: readonly EntitlementRow[]; now: Date }): Set<string> {
+export function resolveOwnedIds(input: { purchasedIds: Iterable<string>; entitlements: readonly EntitlementRow[]; now: Date; boosterActive?: boolean }): Set<string> {
   const purchased = new Set(input.purchasedIds);
-  const booster = hasBoosterEligibility(input.entitlements, input.now);
+  // C089/D15 (30/11/2026) : aucun code n'attribuait le droit `booster-support` ; le boost actif (BoosterSupport) suffit
+  // donc, et s'éteint avec lui (fin de boost = exclusifs non affichés, choix conservés en base).
+  const booster = input.boosterActive === true || hasBoosterEligibility(input.entitlements, input.now);
   const active = new Set(input.entitlements.filter((row) => row.source !== "BOOSTER" && isEntitlementActive(row, input.now)).map((row) => row.key));
   const owned = new Set<string>();
   for (const item of PROFILE_COSMETICS) {
@@ -125,6 +130,13 @@ export function hasAnyPresentation(view: ProfilePresentation): boolean {
 
 // ─── Lecture ─────────────────────────────────────────────────────────────────
 
+/** Boost actif tenu par le cron (DISCORD_BOOSTERS_ENABLED exactement `true`), sans appel Discord. */
+async function readBoosterActive(userId: string, communityId: string): Promise<boolean> {
+  if (process.env.DISCORD_BOOSTERS_ENABLED !== "true") return false;
+  const { readStoredBoosterState } = await import("@/lib/booster-support");
+  return (await readStoredBoosterState({ userId, communityId }))?.boosting === true;
+}
+
 async function loadOwnerData(userId: string, communityId: string, now: Date) {
   const scopedDb = await scopedPrismaForCommunityId(communityId);
   const [customization, purchased, entitlements, unlocked] = await Promise.all([
@@ -133,9 +145,10 @@ async function loadOwnerData(userId: string, communityId: string, now: Date) {
     scopedDb.profileEntitlement.findMany({ where: { communityId, userId }, select: { key: true, source: true, startsAt: true, expiresAt: true, revokedAt: true } }),
     scopedDb.userBadge.findMany({ where: { communityId, userId }, select: { badge: { select: { id: true, name: true, icon: true } } } }),
   ]);
-  const owned = resolveOwnedIds({ purchasedIds: purchased.map((row) => row.itemId), entitlements, now });
+  const boosterActive = await readBoosterActive(userId, communityId);
+  const owned = resolveOwnedIds({ purchasedIds: purchased.map((row) => row.itemId), entitlements, now, boosterActive });
   const unlockedBadges = new Map<string, ShowcaseBadge>(unlocked.map((row) => [row.badge.id, row.badge]));
-  return { customization, owned, unlockedBadges, entitlements };
+  return { customization, owned, unlockedBadges, entitlements, boosterActive };
 }
 
 export async function getEffectsPreference(userId: string): Promise<boolean> {
@@ -184,7 +197,7 @@ export async function getCustomizationState(userId: string, communityId: string,
   return {
     customization: owner.customization,
     owned: owner.owned,
-    boosterEligible: hasBoosterEligibility(owner.entitlements, now),
+    boosterEligible: owner.boosterActive || hasBoosterEligibility(owner.entitlements, now),
     unlockedBadges: [...owner.unlockedBadges.values()],
     effectsEnabled,
   };
