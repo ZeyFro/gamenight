@@ -26,7 +26,6 @@ import {
   enqueueTournamentThreadClose,
   enqueueTournamentThreadDelete,
   isTournamentAnnounceSent,
-  skipPendingTournamentCreationDeliveries,
 } from "@/lib/tournament-announce";
 
 /**
@@ -821,12 +820,6 @@ export async function deleteTournament(tournamentId: string, actorUserId: string
     if (!current || current.status !== "REGISTRATION") return; // course perdue — déjà lancé entre-temps
 
     if (tournament.announceViaBot) {
-      // C043(b) : annuler d'abord les créations encore en attente (fil,
-      // invitations, membres). Sinon la suppression du message d'annonce
-      // peut précéder la création du fil depuis ce message (404 définitif)
-      // et les livraisons dépendantes finissent FAILED sans avoir rien tenté
-      // — constat du tournoi cmx2atot (29/11).
-      await skipPendingTournamentCreationDeliveries(tournamentId, tx);
       if (await isTournamentAnnounceSent(tournamentId, tx)) {
         await enqueueTournamentAnnounceDelete(tournamentId, tx);
         await enqueueTournamentThreadDelete(tournamentId, tx);

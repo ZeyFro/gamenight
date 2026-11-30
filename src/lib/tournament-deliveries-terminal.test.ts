@@ -59,7 +59,7 @@ vi.mock("@/lib/discord-dm", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { skipPendingTournamentCreationDeliveries, tournamentAnnounceResolver } from "./tournament-announce";
+import { tournamentAnnounceResolver } from "./tournament-announce";
 
 const event = { sourceId: "tournament-1", communityId: "community-1", category: "TOURNAMENT" } as never;
 
@@ -117,24 +117,5 @@ describe("dépendance de fil terminale", () => {
     );
     const result = await tournamentAnnounceResolver.resolve({ delivery: delivery("match-result:match-1"), event, now: new Date() });
     expect(result).toEqual({ eligible: false, reason: "dependency_not_ready" });
-  });
-});
-
-describe("skipPendingTournamentCreationDeliveries", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    deliveryUpdateMany.mockResolvedValue({ count: 4 });
-  });
-
-  it("abandonne les SEND de création encore PENDING du seul tournoi supprimé", async () => {
-    const count = await skipPendingTournamentCreationDeliveries("tournament-1");
-    expect(count).toBe(4);
-    const call = deliveryUpdateMany.mock.calls[0][0];
-    expect(call.where.operation).toBe("SEND");
-    expect(call.where.status).toBe("PENDING");
-    expect(call.where.OR[0].targetSlot.in).toContain("default-guild:TOURNAMENT:tournament-1:thread");
-    expect(call.where.OR[1].targetSlot.startsWith).toBe("default-guild:TOURNAMENT:tournament-1:member:");
-    expect(call.data.status).toBe("SKIPPED");
-    expect(call.data.errorClass).toBe("tournament:deleted_before_send");
   });
 });

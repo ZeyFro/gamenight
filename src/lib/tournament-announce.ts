@@ -171,52 +171,6 @@ export function isTerminalTournamentStatus(status: string): boolean {
   return status === "DONE" || status === "CANCELLED";
 }
 
-/**
- * C043(b) — annule les créations encore EN ATTENTE quand le tournoi est
- * supprimé. Sans ça, `deleteTournament` enfile `announce-delete` et
- * `thread-delete` immédiatement : le message d'annonce peut être effacé
- * AVANT que le SEND `thread` n'ait créé le fil depuis ce message (404
- * définitif), et les livraisons dépendantes (`thread-invite`, `member:*`,
- * `thread-delete`) brûlent leurs huit tentatives en attendant un fil qui
- * n'existera jamais — d'où des lignes FAILED pour des messages jamais
- * tentés (constat du tournoi cmx2atot, 29/11). Les livraisons RESERVED
- * (en vol) ne sont pas touchées : leur résolveur verra la ligne supprimée
- * et rendra `expired` de lui-même.
- */
-export async function skipPendingTournamentCreationDeliveries(
-  tournamentId: string,
-  db?: NotificationDb
-): Promise<number> {
-  const client = db ?? prisma;
-  const result = await client.notificationDelivery.updateMany({
-    where: {
-      operation: "SEND",
-      status: "PENDING",
-      OR: [
-        {
-          targetSlot: {
-            in: [
-              announceSlot(tournamentId),
-              threadSlot(tournamentId),
-              threadInviteSlot(tournamentId),
-              threadSummarySlot(tournamentId),
-            ],
-          },
-        },
-        { targetSlot: { startsWith: `${GUILD_SLOT_PREFIX}:TOURNAMENT:${tournamentId}:member:` } },
-        { targetSlot: { startsWith: `${GUILD_SLOT_PREFIX}:TOURNAMENT:${tournamentId}:match-result:` } },
-      ],
-    },
-    data: {
-      status: "SKIPPED",
-      errorClass: "tournament:deleted_before_send",
-      lastError: "Tournoi supprimé avant l'envoi — création abandonnée.",
-      nextAttemptAt: null,
-    },
-  });
-  return result.count;
-}
-
 /** Jamais de mention sur ce chantier — aucun `users`/`roles`, voir le
  * commentaire de fichier. Une seule constante partagée : aucun risque
  * qu'un futur ajout oublie de la vider sur un des deux call sites
