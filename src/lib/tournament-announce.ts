@@ -171,6 +171,52 @@ export function isTerminalTournamentStatus(status: string): boolean {
   return status === "DONE" || status === "CANCELLED";
 }
 
+/**
+ * C043(b) — annule les créations encore EN ATTENTE quand le tournoi est
+ * supprimé. Sans ça, `deleteTournament` enfile `announce-delete` et
+ * `thread-delete` immédiatement : le message d'annonce peut être effacé
+ * AVANT que le SEND `thread` n'ait créé le fil depuis ce message (404
+ * définitif), et les livraisons dépendantes (`thread-invite`, `member:*`,
+ * `thread-delete`) brûlent leurs huit tentatives en attendant un fil qui
+ * n'existera jamais — d'où des lignes FAILED pour des messages jamais
+ * tentés (constat du tournoi cmx2atot, 29/11). Les livraisons RESERVED
+ * (en vol) ne sont pas touchées : leur résolveur verra la ligne supprimée
+ * et rendra `expired` de lui-même.
+ */
+export async function skipPendingTournamentCreationDeliveries(
+  tournamentId: string,
+  db?: NotificationDb
+): Promise<number> {
+  const client = db ?? prisma;
+  const result = await client.notificationDelivery.updateMany({
+    where: {
+      operation: "SEND",
+      status: "PENDING",
+      OR: [
+        {
+          targetSlot: {
+            in: [
+              announceSlot(tournamentId),
+              threadSlot(tournamentId),
+              threadInviteSlot(tournamentId),
+              threadSummarySlot(tournamentId),
+            ],
+          },
+        },
+        { targetSlot: { startsWith: `${GUILD_SLOT_PREFIX}:TOURNAMENT:${tournamentId}:member:` } },
+        { targetSlot: { startsWith: `${GUILD_SLOT_PREFIX}:TOURNAMENT:${tournamentId}:match-result:` } },
+      ],
+    },
+    data: {
+      status: "SKIPPED",
+      errorClass: "tournament:deleted_before_send",
+      lastError: "Tournoi supprimé avant l'envoi — création abandonnée.",
+      nextAttemptAt: null,
+    },
+  });
+  return result.count;
+}
+
 /** Jamais de mention sur ce chantier — aucun `users`/`roles`, voir le
  * commentaire de fichier. Une seule constante partagée : aucun risque
  * qu'un futur ajout oublie de la vider sur un des deux call sites
@@ -866,8 +912,8 @@ async function resolveTournamentDirectMessageFallback(
   if (!parsed || parsed.kind !== "announce") return { eligible: false, reason: "unresolvable" };
   // Secours réservé au créateur (les joueurs sont déjà mentionnés dans le fil).
   if (parsed.userId !== tournament.createdById) return { eligible: false, reason: "unresolvable" };
-  const thread = await findSentDelivery(threadSlot(tournament.id));
-  if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
+  const thread = await resolveThreadReference(tournament.id);
+  if (!("threadId" in thread)) return { eligible: false, reason: thread.reason };
   if (tournament.status !== "REGISTRATION") return { eligible: false, reason: "expired" };
 
   const recipient = await prisma.user.findUnique({ where: { id: parsed.userId } });
@@ -878,7 +924,7 @@ async function resolveTournamentDirectMessageFallback(
 
   const action: ResolvedAction = {
     kind: "send_thread_message",
-    threadId: thread.discordThreadId,
+    threadId: thread.threadId,
     message: {
       content: `<@${recipient.discordId}> 🏆 Tournoi ${tournament.name} — inscriptions ouvertes (MP impossible) — ${absoluteTournamentUrl(tournament.id)}`,
       allowedMentions: { ...NO_MENTIONS, users: [recipient.discordId] },
@@ -910,6 +956,30 @@ function buildMessageContent(embed: DiscordRestEmbed, mentionedUsers: { discordI
     // rôle (`NO_MENTIONS`/`parse: []` de base, jamais élargi).
     allowedMentions: { ...NO_MENTIONS, users: userIds },
   };
+}
+
+/**
+ * Référence du fil du tournoi, ou raison d'attendre/renoncer.
+ *
+ * Une dépendance TERMINALE (SEND `thread` FAILED/SKIPPED) ne doit jamais être
+ * retentée huit fois : les livraisons qui en dépendent (`thread-invite`,
+ * `member:*`, `thread-summary`, `match-result`) échouent alors définitivement
+ * (`expired` → SKIPPED) au lieu de finir en FAILED après avoir épuisé leur
+ * propre budget de tentatives sans jamais appeler Discord — c'est ce qui
+ * produisait les lignes FAILED du tournoi cmx2atot (29/11).
+ */
+async function resolveThreadReference(
+  tournamentId: string
+): Promise<{ threadId: string } | { reason: "dependency_not_ready" | "expired" }> {
+  const sent = await findSentDelivery(threadSlot(tournamentId));
+  if (sent?.discordThreadId) return { threadId: sent.discordThreadId };
+  const latest = await prisma.notificationDelivery.findFirst({
+    where: { targetSlot: threadSlot(tournamentId), operation: "SEND" },
+    orderBy: { sequence: "desc" },
+    select: { status: true },
+  });
+  if (latest && (latest.status === "FAILED" || latest.status === "SKIPPED")) return { reason: "expired" };
+  return { reason: "dependency_not_ready" };
 }
 
 async function findSentDelivery(targetSlot: string) {
@@ -1045,8 +1115,8 @@ async function enqueueCreatorDirectMessageFallback(input: TerminalDiscordFailure
  * tant que les inscriptions sont ouvertes.
  */
 async function resolveThreadInvite(tournamentId: string, tournament: TournamentWithMatches): Promise<Resolution> {
-  const thread = await findSentDelivery(threadSlot(tournamentId));
-  if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
+  const thread = await resolveThreadReference(tournamentId);
+  if (!("threadId" in thread)) return { eligible: false, reason: thread.reason };
   if (tournament.status !== "REGISTRATION") return { eligible: false, reason: "expired" };
 
   const rendering = resolveTournamentAnnounceRendering(tournament);
@@ -1057,8 +1127,8 @@ async function resolveThreadInvite(tournamentId: string, tournament: TournamentW
     : [];
   const mentions = buildMessageContent(rendering.embed, eligible);
   const action: ResolvedAction = {
-    kind: "send_thread_message",
-    threadId: thread.discordThreadId,
+          kind: "send_thread_message",
+    threadId: thread.threadId,
     message: {
       ...mentions,
       content: [`🏆 Tournoi ${tournament.name} — inscriptions ouvertes`, mentionContent(eligible).text]
@@ -1083,8 +1153,8 @@ async function resolveThreadInvite(tournamentId: string, tournament: TournamentW
  */
 async function resolveThreadMembership(tournamentId: string, userId: string, communityId: string | null): Promise<Resolution> {
   if (!(await isMemberOfCommunity(userId, communityId))) return { eligible: false, reason: "expired" };
-  const thread = await findSentDelivery(threadSlot(tournamentId));
-  if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
+  const thread = await resolveThreadReference(tournamentId);
+  if (!("threadId" in thread)) return { eligible: false, reason: thread.reason };
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { discordId: true } });
   // Défensif — ne devrait jamais se produire (aucune suppression de compte
@@ -1093,7 +1163,7 @@ async function resolveThreadMembership(tournamentId: string, userId: string, com
 
   const action: ResolvedAction = {
     kind: "add_thread_member",
-    threadId: thread.discordThreadId,
+    threadId: thread.threadId,
     discordUserId: user.discordId,
   };
   return { eligible: true, action };
@@ -1203,6 +1273,15 @@ async function resolveAnnounceDelivery(
   // dépend que de l'id, jamais d'une lecture de la ligne `Tournament`.
   const sent = await findSentDelivery(announceSlot(tournamentId));
   if (!sent?.discordMessageId || !sent.discordChannelId) {
+    // Un SEND d'annonce TERMINAL (FAILED/SKIPPED) ne deviendra jamais SENT :
+    // une EDIT qui attendrait sa référence brûlerait ses tentatives pour
+    // finir en FAILED. Rien à éditer → refus définitif.
+    const latest = await prisma.notificationDelivery.findFirst({
+      where: { targetSlot: announceSlot(tournamentId), operation: "SEND" },
+      orderBy: { sequence: "desc" },
+      select: { status: true },
+    });
+    if (latest && (latest.status === "FAILED" || latest.status === "SKIPPED")) return { eligible: false, reason: "expired" };
     return { eligible: false, reason: "dependency_not_ready" };
   }
 
@@ -1350,8 +1429,8 @@ async function resolveThreadSummary(
   tournamentId: string,
   tournament: TournamentWithMatches
 ): Promise<Resolution> {
-  const thread = await findSentDelivery(threadSlot(tournamentId));
-  if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
+  const thread = await resolveThreadReference(tournamentId);
+  if (!("threadId" in thread)) return { eligible: false, reason: thread.reason };
 
   if (tournament.status !== "DONE" || !(tournament.championId || tournament.championTeamId)) {
     // Résumé enqueue avant que la finalisation n'ait (encore) committé la
@@ -1405,7 +1484,7 @@ async function resolveThreadSummary(
 
   const action: ResolvedAction = {
     kind: "send_thread_message",
-    threadId: thread.discordThreadId,
+    threadId: thread.threadId,
     message: buildMessageContent(embed),
   };
   return { eligible: true, action };
@@ -1413,8 +1492,8 @@ async function resolveThreadSummary(
 
 async function resolveMatchResult(matchId: string, tournament: TournamentWithMatches): Promise<Resolution> {
   if (tournament.status !== "IN_PROGRESS" && tournament.status !== "DONE") return { eligible: false, reason: "expired" };
-  const thread = await findSentDelivery(threadSlot(tournament.id));
-  if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
+  const thread = await resolveThreadReference(tournament.id);
+  if (!("threadId" in thread)) return { eligible: false, reason: thread.reason };
 
   const match = tournament.matches.find((candidate) => candidate.id === matchId);
   const teamMode = tournament.format === "TEAMS";
@@ -1433,7 +1512,7 @@ async function resolveMatchResult(matchId: string, tournament: TournamentWithMat
       eligible: true,
       action: {
         kind: "send_thread_message",
-        threadId: thread.discordThreadId,
+        threadId: thread.threadId,
         message: {
           content: `🏆 ${tournament.name} — manche ${match.round}, match ${match.position + 1} : ${winner.name} ${result}${score}.`,
           allowedMentions: NO_MENTIONS,
@@ -1454,7 +1533,7 @@ async function resolveMatchResult(matchId: string, tournament: TournamentWithMat
     eligible: true,
     action: {
       kind: "send_thread_message",
-      threadId: thread.discordThreadId,
+      threadId: thread.threadId,
       message: {
         content: `🏆 ${tournament.name} — manche ${match.round}, match ${match.position + 1} : ${winner.discordName} ${result}${score}.`,
         allowedMentions: NO_MENTIONS,
