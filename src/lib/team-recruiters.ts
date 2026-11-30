@@ -1,3 +1,4 @@
+import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { Prisma } from "@prisma/client";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
@@ -192,7 +193,7 @@ export async function listGuestInviteOptions(userId: string, communityId: string
   if (await getTeamRecruitersCommunityId(userId) !== communityId) return { tournaments: [], players: [] };
   const scopedDb = await getScopedPrisma(userId);
   const [tournaments, players] = await Promise.all([
-    scopedDb.tournament.findMany({ where: { communityId, status: "REGISTRATION" }, select: { id: true, name: true }, orderBy: { createdAt: "desc" }, take: 25 }),
+    scopedDb.tournament.findMany({ where: { communityId, status: "REGISTRATION", AND: [tournamentVisibleWhere(userId)] }, select: { id: true, name: true }, orderBy: { createdAt: "desc" }, take: 25 }),
     prisma.user.findMany({
       where: { memberships: { some: { communityId, status: "ACTIVE" } }, communityTeamMemberships: { none: { teamId } } },
       select: { id: true, discordName: true }, orderBy: { discordName: "asc" }, take: 200,

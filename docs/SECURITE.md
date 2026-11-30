@@ -69,8 +69,8 @@
 - **À vérifier par Maxime** : alertes et mises à jour de sécurité Dependabot activées dans GitHub (Settings → Code security).
 
 ### S09 : SQL brut — OK
-- **Constat** : aucun `$queryRawUnsafe` / `$executeRawUnsafe` dans le code de l'application, sauf `src/lib/xp-shop.ts:16` (constante numérique). Les requêtes brutes passent par les gabarits paramétrés de Prisma ; `Prisma.raw` n'est utilisé qu'avec des noms de tables et colonnes tirés de listes constantes (`src/lib/account-deletion.ts:221-228`). Les `…Unsafe` restants sont dans des scripts d'exploitation et des tests.
-- **Correctif** : aucun.
+- **Constat** : plus aucun `$queryRawUnsafe` / `$executeRawUnsafe` dans `src/` (le dernier, `src/lib/xp-shop.ts`, est remplacé par un gabarit paramétré `SELECT set_config('lock_timeout', $1, true)`). Les requêtes brutes passent par les gabarits paramétrés de Prisma ; `Prisma.raw` n'est utilisé qu'avec des noms de tables et colonnes tirés de listes constantes (`src/lib/account-deletion.ts`). Les `…Unsafe` restants sont dans des scripts d'exploitation et des tests.
+- **Correctif** : garde automatique `src/lib/sql-safety.test.ts` — échoue si un `$queryRawUnsafe`/`$executeRawUnsafe` réapparaît dans `src/` ou si `Prisma.raw` sort du plan de suppression. Test de la boutique mis à jour (`src/lib/xp-shop.test.ts` : la valeur part en paramètre lié).
 
 ### S10 : suppression et export de compte — OK
 - **Constat** : chaque relation vers `User` est classée (supprimer, anonymiser, conserver) dans `src/lib/account-deletion-plan.ts`, et `src/lib/account-deletion-plan.test.ts:85-175` échoue si une relation ou un identifiant sans clé étrangère n'est pas classé ; pseudo neutralisé dans les textes d'autres lignes (`src/lib/account-deletion.ts:217-240`) ; fichiers Blob supprimés avant la transaction ; tests d'intégration `account-deletion.integration.test.ts`. Interrupteur `ACCOUNT_DELETION_ENABLED` (404 éteint).

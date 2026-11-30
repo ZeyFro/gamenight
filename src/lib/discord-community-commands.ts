@@ -70,6 +70,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
   const flags = commandStates(env);
   return [
     "🎮 **GameNight — commandes disponibles**",
+    "Ces commandes se tapent dans le salon 🤖・commandes-bot du serveur (ou dans le fil privé d’une soirée).",
     "**Pour toi**",
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
