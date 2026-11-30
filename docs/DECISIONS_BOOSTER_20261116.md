@@ -62,7 +62,7 @@ cache persistant : le statut ne peut pas diverger de Discord.
 
 - Aucun droit d'administration ou de modération.
 - Aucun poids supplémentaire dans les votes de validation des preuves.
-- Aucun multiplicateur d'étages ou d'XP.
+- Aucun multiplicateur d'étages ; aucun multiplicateur d'XP autre que le +10 % décidé le 30/11/2026 (B07).
 - Aucun avantage de classement ni quota de défis supplémentaire.
 - Aucune attribution automatique de rôle sensible.
 - Aucune création illimitée de rôles ou de salons.
