@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 27 · ❌ 9 · ⬜ 37**
+**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 35 · ❌ 9 · ⬜ 29**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -222,14 +222,14 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | S02 | IDOR : soirées, équipes, profils masqués, exports | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
 | S03 | Signature des interactions Discord | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
 | S04 | OAuth : state, scopes, refus | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S05 | Limites de débit | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S06 | CSP et en-têtes de sécurité | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S07 | Secrets dans le dépôt et l'historique (gitleaks) | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S08 | npm audit + Dependabot | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S09 | Requêtes SQL brutes (injection) | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S10 | Suppression et export de compte : données réellement effacées | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S11 | Contenus utilisateurs : XSS, liens, pseudos | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
-| S12 | Crons publics protégés par secret | SECURITE | ⬜ | — | — | — | — | Tester, consigner la preuve dans docs/SECURITE.md, corriger tout constat élevé ou critique (PR séparée) |
+| S05 | Limites de débit | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S05 : 176 appels à `checkRateLimit` (fenêtre glissante 10/min), routes publiques sensibles couvertes (IGDB après auth, push, csp-report, interactions Discord vérifiées par signature Ed25519) | Gravité moyenne : compteurs en mémoire par instance serverless, pas de limite pré-auth générique — recommandation WAF/Upstash consignée |
+| S06 | CSP et en-têtes de sécurité | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S06 : CSP bloquante, `nosniff`, `DENY`, HSTS 2 ans ; `'unsafe-eval'` absent en production (test `lib/csp-policy.test.ts`) | Gravité moyenne : `'unsafe-inline'` sur `script-src` ; recommandation nonces CSP consignée |
+| S07 | Secrets dans le dépôt et l'historique (gitleaks) | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S07 : aucun `.env` suivi, exemples sans secret (test `lib/env-example-no-secrets.test.ts`), aucune clé en dur | Limite : gitleaks absent de l'environnement, historique non scanné ici ; brancher gitleaks ou GitHub Secret Scanning en CI |
+| S08 | npm audit + Dependabot | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S08 : `npm audit` = 0 vulnérabilité (prod et dev) ; 4 PR Dependabot ouvertes (#675–#678) | #676 TypeScript 7 est majeur : ne pas fusionner sans migration ; #675/#677 après CI verte |
+| S09 | Requêtes SQL brutes (injection) | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S09 : 211 requêtes brutes, toutes en template Prisma paramétré ; une seule `$executeRawUnsafe` (`xp-shop.ts`, constante interne de verrou) | Gravité faible ; recommandation : interdire toute concaténation dans les requêtes unsafe |
+| S10 | Suppression et export de compte : données réellement effacées | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S10 : suppression réelle (fichiers, notifications, défis solo, équipes vidées, anonymisation pierre tombale, refus dernier OWNER), export complet | Gravité faible ; preuve automatisée `account-deletion*`/`account-export*` |
+| S11 | Contenus utilisateurs : XSS, liens, pseudos | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S11 : aucun `dangerouslySetInnerHTML`, échappement React, liens externes `rel=noreferrer`, pseudos injurieux masqués (A18) | Gravité faible ; conserver l'interdiction de HTML utilisateur en revue |
+| S12 | Crons publics protégés par secret | SECURITE | 🟡 | 30/11/2026 | Freebuff | — | `docs/SECURITE.md` §S12 : toutes les routes `api/cron` et `api/backfill` appellent `verifyCronRequest` (503 sans secret, 401 sinon, comparaison à temps constant, 503 en prévisualisation) | Gravité faible ; aucun cron créé dans `vercel.json`, cadence externe documentée |
 | A21 | Défi expiré affiché « À réaliser » sur /tower | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | Corrigé et fusionné (PR #666) ; à constater en réel avec Melah |
 | A22 | Preuve Tower : 400 nu sur lien invalide | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | Corrigé dans la PR #668 (CI verte, à fusionner) ; à constater en réel dans Discord |
 | A23 | Cron tower-steam-autovalidate : « Transaction not found » | CONSTAT_20261129 | 🟡 | 29/11/2026 | — | — | — | Corrigé et fusionné (PR #663) ; à constater au prochain passage du cron |
