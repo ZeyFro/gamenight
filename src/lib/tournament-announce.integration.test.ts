@@ -948,17 +948,20 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const editSlot = `default-guild:TOURNAMENT:${tournament.id}:announce`;
         expect(await db.notificationDelivery.count({ where: { targetSlot: editSlot, operation: "EDIT" } })).toBe(2);
 
-        mockSendOk("chan-tournois");
-        expect((await processOne())?.outcome).toBe("sent");
-        const [, init] = fetchMock.mock.calls.at(-1)!;
-        expect(JSON.stringify(JSON.parse(String(init.body)).embeds)).toContain("2 / 8");
-        expect(await processOne()).toBeNull(); // la 1re édition est regroupée (SKIPPED)
+        // Les livraisons de fil (ajout des inscrits) passent aussi : on draine tout puis on lit la dernière édition d'embed.
+        fetchMock.mockImplementation(async () => jsonResponse(200, { id: "msg-announce", channel_id: "chan-tournois" }));
+        const lastEmbeds = async () => {
+          fetchMock.mockClear();
+          for (let i = 0; i < 10 && (await processOne()); i++);
+          const bodies = fetchMock.mock.calls.map(([, init]) => String(init?.body ?? "")).filter((body) => body.includes("embeds"));
+          return bodies.at(-1) ?? "";
+        };
+        expect(await lastEmbeds()).toContain("2 / 8");
+        const edits = await db.notificationDelivery.findMany({ where: { targetSlot: editSlot, operation: "EDIT" } });
+        expect(edits.filter((d) => d.status === "SENT")).toHaveLength(1); // la 1re édition est regroupée (SKIPPED)
 
         expect(await unregisterTournamentParticipant(b.id, tournament.id)).toBe(true);
-        mockSendOk("chan-tournois");
-        await processOne();
-        const [, init2] = fetchMock.mock.calls.at(-1)!;
-        expect(JSON.stringify(JSON.parse(String(init2.body)).embeds)).toContain("1 / 8");
+        expect(await lastEmbeds()).toContain("1 / 8");
         expect(await db.notificationDelivery.count({ where: { targetSlot: editSlot, operation: "SEND" } })).toBe(1);
       });
     });
