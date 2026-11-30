@@ -166,6 +166,9 @@ function inviteSlot(sessionId: string, inviteId: string): string {
 function creatorMemberSlot(sessionId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:creator-member`;
 }
+function publicCardSlot(sessionId: string): string {
+  return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:public-card`;
+}
 function gamePingSlot(sessionId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:game-ping`;
 }
@@ -432,7 +435,30 @@ export async function enqueueSessionCreationDeliveries(
   await enqueueSessionCreatorThreadMembership(sessionId, db, communityId);
   // Q19 : ping du rôle de jeu, SEULEMENT pour une nouvelle soirée OUVERTE (jamais une soirée privée) et un jeu qui a des abonnés opt-in.
   // Une soirée issue d'une roulette différée n'est pas annoncée ici (la `Session` naît plus tard, par le cron).
-  if (!sourceRouletteId) await enqueueSessionGamePing(sessionId, db, communityId);
+  if (!sourceRouletteId) {
+    await enqueueSessionGamePing(sessionId, db, communityId);
+    await syncSessionPublicCard(sessionId, db, communityId);
+  }
+}
+
+/**
+ * B01 : carte publique UNIQUE d'une soirée PUBLIC dans le salon des soirées. Un seul SEND par soirée (`targetSlot` fixe, `skipDuplicates`),
+ * puis chaque changement ÉDITE ce message (jamais de repost). Sans effet si l'interrupteur est éteint ou la soirée non publique.
+ */
+export async function syncSessionPublicCard(sessionId: string, db: NotificationDb & Pick<typeof prisma, "session"> = prisma, communityId?: string | null): Promise<void> {
+  if (!sessionVisibilityEnabled()) return;
+  const session = await db.session.findUnique({ where: { id: sessionId }, select: { visibility: true, status: true, announceViaBot: true } });
+  if (!session || !session.announceViaBot || session.visibility !== "PUBLIC") return;
+  const base = { channel: "DISCORD_CHANNEL" as const, transport: "BOT" as const, recipientKey: "channel", targetSlot: publicCardSlot(sessionId) };
+  if (session.status === "VOTING" || session.status === "SCHEDULED") {
+    const event = await createNotificationEvent({ category: "SESSION", eventType: "SESSION_PUBLIC_CARD", sourceId: sessionId, communityId }, db);
+    const created = await db.notificationDelivery.createMany({ data: [{ ...base, eventId: event.id, operation: "SEND" as const }], skipDuplicates: true });
+    if (created.count > 0) kickNotificationExecutor();
+  }
+  const sent = await db.notificationDelivery.findFirst({ where: { targetSlot: base.targetSlot, operation: "SEND" }, select: { id: true } });
+  if (!sent) return;
+  const edit = await createNotificationEvent({ category: "SESSION", eventType: "SESSION_MODIFIED", sourceId: sessionId, occurrence: randomUUID(), communityId }, db);
+  await enqueueDelivery({ ...base, eventId: edit.id, operation: "EDIT" }, db);
 }
 
 /** Jeu unique d'une soirée : le jeu retenu, sinon l'unique proposition. Plusieurs candidats = aucun jeu (un seul rôle pingable, jamais de devinette). */
@@ -581,6 +607,7 @@ export async function enqueueSessionAnnounceUpdate(sessionId: string, db?: Notif
     db
   );
   await enqueueSessionDirectMessageEdits(sessionId, db);
+  await syncSessionPublicCard(sessionId, db as (NotificationDb & Pick<typeof prisma, "session">) | undefined);
 }
 
 /**
@@ -1453,6 +1480,9 @@ export const sessionAnnounceResolver: DeliveryResolver = {
       session.deferredRoulette = Boolean((initial?.payload as { sourceRouletteId?: string } | null)?.sourceRouletteId);
     }
 
+    if (role === "public-card") {
+      return resolvePublicCard(delivery, session, config);
+    }
     if (role === "game-ping") {
       return resolveGamePing(session, config);
     }
@@ -1772,6 +1802,21 @@ async function resolveAnnounceDelivery(
     message: { ...message, embeds: [rendering.embed], components: sessionRsvpComponents(session) },
   };
   return { eligible: true, action };
+}
+
+/** Carte publique (B01) : SEND seulement si encore à venir et PUBLIC ; EDIT = l'état courant (annulée, terminée incluses), sans mention ni nom du créateur. */
+async function resolvePublicCard(delivery: ClaimedDelivery, session: SessionWithVotes, config: { channelId: string }): Promise<Resolution> {
+  if (!sessionVisibilityEnabled() || session.visibility !== "PUBLIC" || session.deferredRoulette) return { eligible: false, reason: "expired" };
+  const embed = { ...resolveAnnounceRendering(session).embed };
+  if (session.status === "VOTING") embed.description = `${formatDateTimeFr(session.date)} — vote en cours`;
+  const message: ResolvedMessageContent = { content: "", embeds: [embed], allowedMentions: { parse: [] } };
+  if (delivery.operation === "SEND") {
+    if (session.status !== "VOTING" && session.status !== "SCHEDULED") return { eligible: false, reason: "expired" };
+    return { eligible: true, action: { kind: "send_channel_message", channelId: config.channelId, message } };
+  }
+  const sent = await findSentDelivery(publicCardSlot(session.id));
+  if (!sent?.discordMessageId || !sent.discordChannelId) return { eligible: false, reason: "dependency_not_ready" };
+  return { eligible: true, action: { kind: "edit_channel_message", channelId: sent.discordChannelId, messageId: sent.discordMessageId, message } };
 }
 
 /**
