@@ -9,6 +9,8 @@ vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: mocks.co
 vi.mock("@/lib/tower-season-podium", () => ({ getTowerSeasonPodium: mocks.podium }));
 vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mocks.progress }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("@/lib/booster-support", () => ({ syncMemberIrregularNow: vi.fn() }));
 import Page from "./page";
 beforeEach(() => {
   vi.clearAllMocks();
