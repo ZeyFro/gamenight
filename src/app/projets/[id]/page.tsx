@@ -6,6 +6,7 @@ import { projectOrganizerEnabled } from "@/lib/projects-rules";
 import { formatDateTimeFr } from "@/lib/wallclock";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmSubmitButton } from "@/components/sessions/ConfirmSubmitButton";
 import { pageMetadata } from "@/lib/page-title";
 import { applyToProjectAction, closeProjectAction, deleteProjectAction, decideProjectEntryAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
 
@@ -41,6 +42,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </p>
       </header>
       {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p>}
+      {!open && <p role="status" className="rounded-lg border border-border bg-surface p-3 text-sm font-medium text-foreground">Clôturé : plus de nouveaux participants</p>}
       <Card><p className="whitespace-pre-wrap text-sm text-foreground">{project.description}</p></Card>
 
       <Card className="grid gap-2">
@@ -109,7 +111,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           {open && (
             <form action={closeProjectAction}>
               <input type="hidden" name="projectId" value={project.id} />
-              <Button type="submit" variant="destructive" size="sm">Clôturer le projet maintenant</Button>
+              <ConfirmSubmitButton message="Clôturer ce projet maintenant ? Plus aucun participant ne pourra le rejoindre.">Clôturer le projet maintenant</ConfirmSubmitButton>
               <p className="mt-1 text-xs text-muted">Les fils Discord sont archivés 7 jours après la clôture.</p>
             </form>
           )}
