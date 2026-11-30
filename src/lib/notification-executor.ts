@@ -259,6 +259,9 @@ export type ResolvedAction =
       projectId: string;
       communityId: string;
       discordId?: string;
+      /** C083b — suppression du projet : la ligne n'existe plus, les fils viennent du payload. */
+      publicThreadId?: string | null;
+      privateThreadId?: string | null;
     }
   | {
       /** Rôle de jeu demandé par /role (DISCORD_ROLE_AUTOCREATE_ENABLED) : création SANS
@@ -702,7 +705,14 @@ export async function performDiscordAction(
     case "sync_project_space": {
       return mapDiscordResult(
         await runProjectSpaceAction(
-          { intent: action.intent, projectId: action.projectId, communityId: action.communityId, discordId: action.discordId },
+          {
+            intent: action.intent,
+            projectId: action.projectId,
+            communityId: action.communityId,
+            discordId: action.discordId,
+            publicThreadId: action.publicThreadId,
+            privateThreadId: action.privateThreadId,
+          },
           deadline
         ),
         () => ({})
