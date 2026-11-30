@@ -119,6 +119,23 @@ describe("présentation", () => {
   it("garde la préférence d'effets du spectateur", () => {
     expect(buildPresentation({ customization: null, owned, unlockedBadges: badges, effectsEnabled: false }).effectsEnabled).toBe(false);
   });
+
+  it("C089 : un booster sans cadre choisi reçoit le cadre Soutien", () => {
+    const boosterOwned = new Set([...owned, "frame-nitro"]);
+    const view = buildPresentation({ customization: { ...customization, frameFxId: null }, owned: boosterOwned, unlockedBadges: badges, effectsEnabled: true, boosterActive: true });
+    expect(view.frameFx?.id).toBe("frame-nitro");
+  });
+
+  it("C089 : un cadre choisi explicitement l'emporte sur le cadre Soutien", () => {
+    const boosterOwned = new Set([...owned, "frame-nitro"]);
+    const view = buildPresentation({ customization, owned: boosterOwned, unlockedBadges: badges, effectsEnabled: true, boosterActive: true });
+    expect(view.frameFx?.id).toBe("frame-orbit");
+  });
+
+  it("C089 : sans boost actif, aucun cadre par défaut", () => {
+    const view = buildPresentation({ customization: { ...customization, frameFxId: null }, owned, unlockedBadges: badges, effectsEnabled: true });
+    expect(view.frameFx).toBeNull();
+  });
 });
 
 describe("loadProfilePresentation : visibilité", () => {

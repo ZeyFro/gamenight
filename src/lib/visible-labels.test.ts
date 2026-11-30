@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { badgeLabel, groupAchievementLabel } from "./visible-labels";
+
+/**
+ * A16 — les libellés anglais visibles sur l'accueil sont traduits à
+ * l'affichage. Les clés techniques (`GroupAchievement.key`, `Badge.name`)
+ * restent celles du schéma et des lignes déjà seedées.
+ */
+describe("libellés affichés (A16)", () => {
+  it("traduit les trophées de groupe anglicismes, sans toucher à la clé", () => {
+    expect(groupAchievementLabel({ key: "squad", name: "Squad" })).toBe("Escouade");
+    expect(groupAchievementLabel({ key: "century", name: "Century" })).toBe("Centenaire");
+    expect(groupAchievementLabel({ key: "full-house", name: "Full House" })).toBe("Tout le groupe");
+  });
+
+  it("laisse tel quel un trophée déjà en français ou inconnu", () => {
+    expect(groupAchievementLabel({ key: "legendaire", name: "Légendaire" })).toBe("Légendaire");
+    expect(groupAchievementLabel({ key: "trophee-futur", name: "Nouveau" })).toBe("Nouveau");
+  });
+
+  it("traduit le badge « Community leader », conserve les autres noms", () => {
+    expect(badgeLabel("Community leader")).toBe("Pilier de la communauté");
+    expect(badgeLabel("Meneur")).toBe("Meneur");
+    expect(badgeLabel("First Blood")).toBe("First Blood");
+  });
+});
