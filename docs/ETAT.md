@@ -3,7 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 109 / 182 (hors 🚫 5) · 🟡 27 · ❌ 9 · ⬜ 37**
+**Compteurs : ✅ 111 / 182 (hors 🚫 5) · 🟡 26 · ❌ 9 · ⬜ 36**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -99,9 +99,9 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C047 | Classements individuel, saisonnier, permanent, historique, distinctions | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C047 (statut du cahier : ✅ Fait) | — |
 | C048 | Classement d'équipes | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C048 (statut du cahier : ✅ Fait) | — |
 | C049 | Réinitialisation saisonnière, étages conservés, historique, pas de salon par saison | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C049 (statut du cahier : ✅ Fait) | — |
-| C050 | Récompenses : badges, titres, grades cosmétiques, distinctions de saison, Hall of Fame, p… | CAHIER_FINAL + RECETTE_61 | ⬜ | — | — | — | Preuve automatisée partielle : `lib/tower-season-awards.integration.test.ts`, `lib/profile-customization.inte… | Hall of Fame permanent et podium figé ([#658](https://github.com/ZeyFro/gamenight/pull/658)) ; annonce sur approbation… |
+| C050 | Récompenses : badges, titres, grades cosmétiques, distinctions de saison, Hall of Fame, p… | CAHIER_FINAL + RECETTE_61 | ✅ | 30/11/2026 | Test automatisé (CI) | — | Décision de Maxime du 30/11/2026 (issue #679) : preuve par test automatisé de la fin de saison simulée, `lib/tower-season-end-simulation.integration.test.ts` (CI) : attribution du podium, titres/cadres/badges, annonce soumise à approbation, rôle champion (octroi et retrait), droit du premier, Hall of Fame ; complété par `lib/tower-season-awards.integration.test.ts`, `lib/profile-customization.inte… | — |
 | C051 | Aucun droit d'administration par récompense ; aucun cadeau payant sans budget | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C051 (statut du cahier : ✅ Fait) | — |
-| C052 | Le Sommet : classements, Hall of Fame, Rankers, défis entre équipes, distinctions, exploi… | CAHIER_FINAL + RECETTE_61 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Salons du Sommet lisibles ; Hall of Fame vide (normal avant le 01/04/2027) ; Capture après allumage | Hall of Fame à constater après le 01/04/2027 |
+| C052 | Le Sommet : classements, Hall of Fame, Rankers, défis entre équipes, distinctions, exploi… | CAHIER_FINAL + RECETTE_61 | ✅ | 30/11/2026 | Test automatisé (CI) | — | Décision de Maxime du 30/11/2026 (issue #679) : preuve par test automatisé de la fin de saison simulée, `lib/tower-season-end-simulation.integration.test.ts` (CI) : attribution du podium, titres/cadres/badges, annonce soumise à approbation, rôle champion (octroi et retrait), droit du premier, Hall of Fame ; salons du Sommet lisibles (testeur 29-30/11) | — |
 | C053 | Salons vocaux : groupes de jeu, équipes, événements, vocaux temporaires | CAHIER_FINAL + RECETTE_61 | 🟡 ⏳ | 29-30/11/2026 | Testeur navigateur | Melah<3 | Fil privé créé, Melah<3 « Synchronisé sur Discord », aucun vocal privé à T-30 ; Capture Discord datée ; procédure : PROCEDURES_PREUVES.md § C053 | ⏳ Test non concluant (pas de jeu retenu, Melah<3 n'avait pas accepté) : à refaire ; 30/11 : vocal privé de soirée à T-30 non vu (B09) : conditions à établir par le code, reste à faire |
 | C054 | Permissions cohérentes, administrateurs vérifiés, salons privés protégés | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C054 (statut du cahier : ✅ Fait) | — |
 | C055 | Journalisation des opérations sensibles | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C055 (statut du cahier : ✅ Fait) | — |
