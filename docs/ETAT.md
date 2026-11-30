@@ -3,11 +3,7 @@
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-<<<<<<< HEAD
 **Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 32 · ❌ 7 · ⬜ 33**
-=======
-**Compteurs : ✅ 110 / 182 (hors 🚫 5) · 🟡 31 · ❌ 7 · ⬜ 34**
->>>>>>> origin/main
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
