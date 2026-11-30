@@ -3,10 +3,9 @@ import { assertDailyCreationQuota } from "@/lib/creation-quota";
 import { randomUUID } from "crypto";
 import { REMINDER_SCHEDULE_PREFIX } from "@/lib/reminders";
 import { prisma } from "@/lib/prisma";
-import { isPlayerCountCompatible } from "@/lib/player-count";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
-import { isAvailableAt } from "@/lib/availability";
-import { sameUtcDate, wallClockNow } from "@/lib/wallclock";
+import { getProposalAvailability } from "@/lib/proposal-availability";
+import { wallClockNow } from "@/lib/wallclock";
 import { getWeekStart } from "@/lib/calendar-dates";
 import { announceSessionResult } from "@/lib/discord-announce";
 import {
@@ -18,7 +17,7 @@ import {
   enqueueSessionValidated,
 } from "@/lib/session-announce";
 import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityId } from "@/lib/community-channels";
-import { communityMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/community-isolation";
+import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { inviteToSession } from "@/lib/session-access";
 import { awardXp } from "@/lib/xp-actions";
 import { XP_AMOUNTS } from "@/lib/xp";
@@ -361,7 +360,8 @@ export async function closeSession(
   const availability = await getProposalAvailability(
     session.date,
     session.proposals.map((p) => p.game),
-    session.communityId
+    session.communityId,
+    session.id
   );
   const decision = await claimSessionCloseWithAnnounce(
     session,
@@ -489,7 +489,8 @@ export async function drawSessionGame(
   const availability = await getProposalAvailability(
     session.date,
     session.proposals.map((p) => p.game),
-    session.communityId
+    session.communityId,
+    session.id
   );
   const jouableProposals = session.proposals.filter((p) => availability.get(p.gameId)?.jouable);
   const announceViaBot = session.announceViaBot;
@@ -913,57 +914,4 @@ export async function resendSessionAnnouncement(
   return { ok: false, error: "session_pas_encore_cloturee" };
 }
 
-export interface ProposalAvailability {
-  owners: User[];
-  availableOwners: User[];
-  jouable: boolean;
-}
-
-/**
- * Pour une session et une liste de gameId proposés, calcule par jeu qui le
- * possède dans sa communauté active (quand l'isolation est activée) et qui, parmi ces possesseurs, est dispo à
- * la date/heure de la session (WeeklyAvailability croisée avec
- * AvailabilityOverride). "Jouable" = nombre de dispos-possesseurs dans la
- * fourchette [minPlayers, maxPlayers] du jeu (spec §6 F5).
- */
-export async function getProposalAvailability(
-  sessionDate: Date,
-  games: Pick<Game, "id" | "minPlayers" | "maxPlayers">[],
-  communityId: string | null
-): Promise<Map<string, ProposalAvailability>> {
-  const gameIds = games.map((g) => g.id);
-  if (gameIds.length === 0) return new Map();
-
-  const ownerRows = await prisma.userGame.findMany({
-    where: { gameId: { in: gameIds }, owned: true, user: await communityMemberUserWhere(communityId) },
-    include: {
-      user: {
-        include: { weeklyAvailability: true, availabilityOverrides: true },
-      },
-    },
-  });
-
-  const result = new Map<string, ProposalAvailability>();
-
-  for (const game of games) {
-    const owners = ownerRows
-      .filter((row) => row.gameId === game.id)
-      .map((row) => row.user);
-
-    const availableOwners = owners.filter((owner) => {
-      const override = owner.availabilityOverrides.find((o) =>
-        sameUtcDate(o.date, sessionDate)
-      );
-      return isAvailableAt(sessionDate, owner.weeklyAvailability, override);
-    });
-
-    // 2 par défaut si non renseigné (cohérent avec l'ajout manuel et
-    // l'import Steam) — évite qu'un jeu importé sans minPlayers connu
-    // (ex. Steam avant enrichissement) s'affiche comme jouable à 1 joueur.
-    const jouable = isPlayerCountCompatible(game.minPlayers, game.maxPlayers, availableOwners.length);
-
-    result.set(game.id, { owners, availableOwners, jouable });
-  }
-
-  return result;
-}
+export { getProposalAvailability, type ProposalAvailability } from "@/lib/proposal-availability";
