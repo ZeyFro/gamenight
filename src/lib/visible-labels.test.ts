@@ -25,8 +25,12 @@ describe("libellés affichés (A16)", () => {
     expect(badgeLabel("First Blood")).toBe("First Blood");
   });
 
-  it("la vitrine de badges (personnalisation et profil) passe par badgeLabel", () => {
+  it("la vitrine et la grille de badges (profil et pote) passent par badgeLabel", () => {
     expect(readFileSync("src/app/profil/personnalisation/page.tsx", "utf8")).toContain("badgeLabel(badge.name)");
     expect(readFileSync("src/components/ProfileCosmetics.tsx", "utf8")).toContain("badgeLabel(badge.name)");
+    // A16 restant : « Community leader » s'affichait encore en anglais dans la grille « Mes badges »
+    // et dans les badges d'un pote — les deux écrans passent maintenant par la même table.
+    expect(readFileSync("src/app/profil/badges/page.tsx", "utf8")).toContain("badgeLabel(badge.name)");
+    expect(readFileSync("src/app/potes/[id]/badges/page.tsx", "utf8")).toContain("badgeLabel(badge.name)");
   });
 });
