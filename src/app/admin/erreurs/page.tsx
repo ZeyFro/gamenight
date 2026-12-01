@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { ERROR_RETENTION_DAYS, listServerErrors } from "@/lib/error-log";
+import { ERROR_RETENTION_DAYS, listServerErrors, summarizeServerErrors } from "@/lib/error-log";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 
@@ -20,14 +20,27 @@ export default async function ServerErrorsPage() {
   const admin = await requireAdmin();
   if (!admin) redirect("/");
   const rows = await listServerErrors(100);
+  const summary = summarizeServerErrors(rows);
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <Link href="/admin" className="text-sm text-accent underline-offset-4 hover:underline">← Administration</Link>
       <header>
         <h1 className="text-2xl font-semibold text-foreground">Erreurs serveur</h1>
         <p className="mt-1 text-sm text-muted">
-          Les 100 dernières erreurs des tâches planifiées, du bot Discord et des envois, regroupées par type : une erreur répétée
-          augmente son compteur. Conservées {ERROR_RETENTION_DAYS} jours. Aucune donnée personnelle, aucun secret.
+          {rows.length === 0 ? (
+            <>
+              Aucune erreur enregistrée sur les {ERROR_RETENTION_DAYS} derniers jours. Les erreurs des tâches planifiées, du bot
+              Discord et des envois apparaîtront ici, regroupées par type : une ligne par type d’erreur (même empreinte), pas par
+              événement. Aucune donnée personnelle, aucun secret.
+            </>
+          ) : (
+            <>
+              {summary.groups} {summary.groups > 1 ? "groupes" : "groupe"} d’erreurs pour {summary.occurrences}{" "}
+              {summary.occurrences > 1 ? "occurrences cumulées" : "occurrence cumulée"} : une ligne = un type d’erreur (même
+              empreinte), pas un événement, et la colonne « Fois » donne son nombre d’occurrences. Liste limitée aux 100 groupes
+              les plus récents, conservés {ERROR_RETENTION_DAYS} jours. Aucune donnée personnelle, aucun secret.
+            </>
+          )}
         </p>
       </header>
       <Card>

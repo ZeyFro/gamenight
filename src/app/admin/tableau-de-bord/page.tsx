@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { adminDashboardV2Enabled, loadAdminDashboardV2, type Capacity } from "@/lib/admin-dashboard-v2";
+import { DASHBOARD_FAILED_LIMIT, adminDashboardV2Enabled, loadAdminDashboardV2, type Capacity } from "@/lib/admin-dashboard-v2";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 
@@ -43,7 +43,7 @@ export default async function AdminDashboardV2Page() {
       <section aria-label="Résumé" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           ["Candidatures en attente", totals.pendingApplications],
-          ["Opérations Discord échouées", totals.failedOperations],
+          ["Échecs d’envoi Discord (total)", totals.failedOperations],
           ["Espaces à nettoyer", totals.archivedSpaces],
           ["Contestations ouvertes", totals.openAppeals],
           ["… dont en retard", totals.overdueAppeals],
@@ -74,7 +74,7 @@ export default async function AdminDashboardV2Page() {
           <ul>
             <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Candidatures d’équipe en attente</span><span>{community.pendingApplications}</span></li>
             <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Contestations Tower ouvertes (en retard)</span><span>{community.openAppeals} ({community.overdueAppeals})</span></li>
-            <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Opérations Discord échouées</span><span>{community.failedOperations}</span></li>
+            <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Échecs d’envoi Discord (total)</span><span>{community.failedOperations}</span></li>
             <CapacityLine label="Rôles Discord" capacity={community.roles} />
             <CapacityLine label="Salons Discord" capacity={community.channels} />
           </ul>
@@ -96,7 +96,7 @@ export default async function AdminDashboardV2Page() {
       ))}
 
       <section>
-        <h2 className="font-semibold">{dashboard.failedOperations.length} dernières opérations Discord échouées</h2>
+        <h2 className="font-semibold">{dashboard.failedOperations.length} échecs d’envoi Discord les plus récents (liste limitée à {DASHBOARD_FAILED_LIMIT})</h2>
         {dashboard.failedOperations.length === 0 ? (
           <p className="text-sm text-muted">Aucun échec retrouvé ; cela ne garantit pas une livraison réussie.</p>
         ) : (

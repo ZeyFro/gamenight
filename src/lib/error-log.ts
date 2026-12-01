@@ -129,6 +129,15 @@ export async function listServerErrors(limit = 100) {
   return (await db()).serverErrorLog.findMany({ orderBy: { lastAt: "desc" }, take: limit });
 }
 
+/**
+ * Deux nombres différents vivent dans ce journal : le nombre de LIGNES (une par empreinte, donc par type d'erreur) et la somme
+ * des occurrences (`count`, incrémenté à chaque répétition). Les afficher séparément évite de lire « 212 » à côté d'une liste de
+ * 25 lignes sans comprendre l'écart.
+ */
+export function summarizeServerErrors(rows: Array<{ count: number }>): { groups: number; occurrences: number } {
+  return { groups: rows.length, occurrences: rows.reduce((total, row) => total + row.count, 0) };
+}
+
 /** Purge à 30 jours (cron quotidien `monthly-tasks`, qui tourne même interrupteurs éteints). */
 export async function purgeServerErrors(now = new Date(), days = ERROR_RETENTION_DAYS): Promise<number> {
   const result = await (await db()).serverErrorLog.deleteMany({ where: { lastAt: { lt: new Date(now.getTime() - days * 86_400_000) } } });
