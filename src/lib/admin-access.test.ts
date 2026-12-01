@@ -6,10 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * AVANT l'envoi de la réponse, sinon `src/app/loading.tsx` a déjà streamé un
  * HTTP 200 et le `redirect()` de la page ne change plus le statut.
  */
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), userFindUnique: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), userFindUnique: vi.fn(), userUpdate: vi.fn(), userUpsert: vi.fn(), userCreate: vi.fn() }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
-vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.userFindUnique } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    user: {
+      findUnique: mocks.userFindUnique,
+      update: mocks.userUpdate,
+      upsert: mocks.userUpsert,
+      create: mocks.userCreate,
+    },
+  },
+}));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/force-relogin", () => ({
   shouldForceRelogin: (forceReloginAt: Date | null, sessionCreatedAt: number | undefined) =>
@@ -79,6 +88,15 @@ describe("S01 — refus admin avant l'envoi de la réponse", () => {
   it("une reconnexion forcée annule l'accès admin", async () => {
     mocks.userFindUnique.mockResolvedValue({ discordId: "admin-env", role: "ADMIN", forceReloginAt: new Date(Date.now() + 60_000) });
     await expect(hasAdminAccess()).resolves.toBe(false);
+  });
+
+  it("une visite refusée n'enregistre aucune activité (lecture seule)", async () => {
+    await hasAdminAccess();
+    await proxy();
+    expect(mocks.userFindUnique).toHaveBeenCalled();
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
+    expect(mocks.userUpsert).not.toHaveBeenCalled();
+    expect(mocks.userCreate).not.toHaveBeenCalled();
   });
 
   it("le proxy ne couvre que /admin (aucune autre route)", () => {
