@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
+import { badgeLabel } from "@/lib/visible-labels";
 import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
@@ -135,7 +136,7 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
               {state.unlockedBadges.map((badge) => (
                 <label key={badge.id} className="flex items-center gap-2 text-sm text-foreground">
                   <input type="checkbox" name="showcase" value={badge.id} defaultChecked={showcase.has(badge.id)} />
-                  <span aria-hidden>{badge.icon}</span> {badge.name}
+                  <span aria-hidden>{badge.icon}</span> {badgeLabel(badge.name)}
                 </label>
               ))}
             </div>

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { badgeLabel, groupAchievementLabel } from "./visible-labels";
 
@@ -22,5 +23,10 @@ describe("libellés affichés (A16)", () => {
     expect(badgeLabel("Community leader")).toBe("Pilier de la communauté");
     expect(badgeLabel("Meneur")).toBe("Meneur");
     expect(badgeLabel("First Blood")).toBe("First Blood");
+  });
+
+  it("la vitrine de badges (personnalisation et profil) passe par badgeLabel", () => {
+    expect(readFileSync("src/app/profil/personnalisation/page.tsx", "utf8")).toContain("badgeLabel(badge.name)");
+    expect(readFileSync("src/components/ProfileCosmetics.tsx", "utf8")).toContain("badgeLabel(badge.name)");
   });
 });
