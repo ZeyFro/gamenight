@@ -29,10 +29,26 @@ const SANS_LIEN: Record<string, string> = {
 /** Un nom de page cité dans un commentaire n’est pas un lien. */
 const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
+/**
+ * Contenu nettoyé lu UNE fois par fichier. Sans ce cache, `cited()` relisait chaque source
+ * pour chaque route (≈ 130 routes × 900 fichiers) : ~8 s en local, au-delà du délai par
+ * défaut de 5 s du test, qui échouait donc sans qu’aucune page ne soit réellement orpheline.
+ */
+const cleanedSources = new Map<string, string>();
+function sourceText(file: string): string {
+  const cached = cleanedSources.get(file);
+  if (cached !== undefined) return cached;
+  const text = withoutComments(readFileSync(file, "utf8"));
+  cleanedSources.set(file, text);
+  return text;
+}
+
+const routePattern = (route: string) => new RegExp(`["'\`]${route.replace(/[/.-]/g, "\\$&")}(?=["'\`?#/]|\\$\\{)`);
+
 function cited(route: string): string[] {
   const own = `src/app${route}/`;
-  const pattern = new RegExp(`["'\`]${route.replace(/[/.-]/g, "\\$&")}(?=["'\`?#/]|\\$\\{)`);
-  return sources.filter((file) => !file.startsWith(own) && pattern.test(withoutComments(readFileSync(file, "utf8"))));
+  const pattern = routePattern(route);
+  return sources.filter((file) => !file.startsWith(own) && pattern.test(sourceText(file)));
 }
 
 describe("aucune page livrée sans lien d'accès", () => {
