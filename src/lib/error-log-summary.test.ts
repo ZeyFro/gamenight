@@ -16,10 +16,13 @@ describe("compteurs d'administration — groupes et occurrences", () => {
   });
 
   it("/admin/erreurs affiche les deux nombres et la limite de la liste", () => {
-    const page = readFileSync("src/app/admin/erreurs/page.tsx", "utf8");
+    // JSX reflue le texte : on normalise les espaces avant de chercher une phrase.
+    const page = readFileSync("src/app/admin/erreurs/page.tsx", "utf8").replace(/\s+/g, " ");
     expect(page).toContain("summary.groups");
     expect(page).toContain("summary.occurrences");
     expect(page).toContain("100 groupes les plus récents");
+    // État vide : pas de « 0 groupe pour 0 occurrence », une phrase dédiée à la place.
+    expect(page).toContain("Aucune erreur enregistrée sur les");
   });
 
   it("/admin/tableau-de-bord dit que le chiffre est un total et que la liste est limitée", () => {

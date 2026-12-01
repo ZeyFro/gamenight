@@ -27,10 +27,20 @@ export default async function ServerErrorsPage() {
       <header>
         <h1 className="text-2xl font-semibold text-foreground">Erreurs serveur</h1>
         <p className="mt-1 text-sm text-muted">
-          {summary.groups} {summary.groups > 1 ? "groupes" : "groupe"} d’erreurs pour {summary.occurrences}{" "}
-          {summary.occurrences > 1 ? "occurrences cumulées" : "occurrence cumulée"} : une ligne = un type d’erreur (même empreinte),
-          pas un événement, et la colonne « Fois » donne son nombre d’occurrences. Liste limitée aux 100 groupes les plus récents,
-          conservés {ERROR_RETENTION_DAYS} jours. Aucune donnée personnelle, aucun secret.
+          {rows.length === 0 ? (
+            <>
+              Aucune erreur enregistrée sur les {ERROR_RETENTION_DAYS} derniers jours. Les erreurs des tâches planifiées, du bot
+              Discord et des envois apparaîtront ici, regroupées par type : une ligne par type d’erreur (même empreinte), pas par
+              événement. Aucune donnée personnelle, aucun secret.
+            </>
+          ) : (
+            <>
+              {summary.groups} {summary.groups > 1 ? "groupes" : "groupe"} d’erreurs pour {summary.occurrences}{" "}
+              {summary.occurrences > 1 ? "occurrences cumulées" : "occurrence cumulée"} : une ligne = un type d’erreur (même
+              empreinte), pas un événement, et la colonne « Fois » donne son nombre d’occurrences. Liste limitée aux 100 groupes
+              les plus récents, conservés {ERROR_RETENTION_DAYS} jours. Aucune donnée personnelle, aucun secret.
+            </>
+          )}
         </p>
       </header>
       <Card>
