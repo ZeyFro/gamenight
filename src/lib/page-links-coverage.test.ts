@@ -22,6 +22,8 @@ const SANS_LIEN: Record<string, string> = {
   "/admin/superlatifs": "ancienne adresse conservée : redirige vers l’onglet correspondant de /admin",
   "/admin/tower-layout": "outil du propriétaire Tower, ouvert par son adresse ; écriture suspendue (audit V4-25)",
   "/admin/tower-onboarding-panel": "console du propriétaire Tower, sans lien membre ; publication manuelle protégée (C006)",
+  "/discord/activity": "page ouverte uniquement depuis l'activité Discord (iframe du SDK), aucun lien depuis le site",
+
 };
 
 /** Un nom de page cité dans un commentaire n’est pas un lien. */
