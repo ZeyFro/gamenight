@@ -57,9 +57,9 @@ describe("calcul des compteurs", () => {
     // Régression : ETAT.md ne contient plus aucune ligne ✅ (toutes dans ETAT_VERT.md) ;
     // écrire le compteur depuis ETAT.md seul afficherait « 0 / 64 ».
     const file = `**Compteurs : ✅ 0 / 64 (hors 🚫 0) · 🟡 0 · ❌ 0 · ⬜ 0**\n${sample}`;
-    const both = { green: 118, total: 182, partial: 36, ko: 6, untested: 22, removed: 5 };
-    expect(withCounters(file, both)).toContain("**Compteurs : ✅ 118 / 182 (hors 🚫 5) · 🟡 36 · ❌ 6 · ⬜ 22**");
-    expect(parseDisplayedCounters(withCounters(file, both))).toEqual({ green: 118, total: 182 });
+    const both = { green: 119, total: 179, partial: 32, ko: 6, untested: 22, removed: 8 };
+    expect(withCounters(file, both)).toContain("**Compteurs : ✅ 119 / 179 (hors 🚫 8) · 🟡 32 · ❌ 6 · ⬜ 22**");
+    expect(parseDisplayedCounters(withCounters(file, both))).toEqual({ green: 119, total: 179 });
   });
   it("refuse un statut inconnu", () => {
     expect(() => parseEtatRows("| C001 | a | s | OK | d | a | c | p | r |")).toThrow(/Statut inconnu/);
