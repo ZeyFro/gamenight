@@ -71,8 +71,12 @@ describe.skipIf(!TEST_DATABASE_URL)("Activity Discord : la soirée du jour (C099
 
   it("sans capacité activée, les inscrits sont les votants distincts du vote de jeu", async () => {
     await session({ date: todayAt(21, 30) });
-    await db.proposal.create({ data: { id: "p", sessionId: "s", gameId: "coop", proposedById: "alice" } });
-    await db.vote.createMany({ data: ["alice", "bob", "bob"].map((userId) => ({ proposalId: "p", userId })) });
+    await db.proposal.createMany({ data: [
+      { id: "p1", sessionId: "s", gameId: "coop", proposedById: "alice" },
+      { id: "p2", sessionId: "s", gameId: "solo", proposedById: "bob" },
+    ] });
+    // Bob vote deux fois (deux propositions) : les inscrits restent des personnes distinctes.
+    await db.vote.createMany({ data: [{ proposalId: "p1", userId: "alice" }, { proposalId: "p1", userId: "bob" }, { proposalId: "p2", userId: "bob" }] });
     const { body } = await call("bob");
     expect(body.todaySession).toEqual({ id: "s", title: "Soirée du jour", time: "21:30", gameName: null, registeredPlayers: 2 });
   });
