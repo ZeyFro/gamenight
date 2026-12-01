@@ -13,6 +13,9 @@ export function OnboardingPrompt({ userId, progress }: { userId: string; progres
   const needsSteam = !progress.steamLinked && !progress.steamSkipped;
   const incomplete = needsSteam || !progress.planningReady || !progress.guideCompleted;
   const workingOnSetup = path === "/bienvenue" || path === "/disponibilites" || path === "/serveurs" || path?.startsWith("/profil/parametres");
+  // A15 (audit visuel du 23/11/2026) : plus de bouton flottant « Découvrir GameNight » sur l'accueil,
+  // où il se superposait au contenu. L'écran de bienvenue automatique reste, et le bouton existe ailleurs.
+  const onHome = path === "/" || path === "/accueil-v2";
   const key = onboardingSnoozeKey(userId);
   useEffect(() => {
     if (!incomplete || workingOnSetup) return;
@@ -29,7 +32,7 @@ export function OnboardingPrompt({ userId, progress }: { userId: string; progres
   }
   if (!incomplete || workingOnSetup) return null;
   return <>
-    <Button size="sm" onClick={() => setOpen(true)} className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 min-h-11 max-w-[calc(100%-6rem)] shadow-lg lg:bottom-5 lg:left-[17rem] lg:min-h-0 lg:max-w-none">{needsSteam || !progress.planningReady ? "Compléter mon profil" : "Découvrir GameNight"}</Button>
+    {!onHome && <Button size="sm" onClick={() => setOpen(true)} className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 min-h-11 max-w-[calc(100%-6rem)] shadow-lg lg:bottom-5 lg:left-[17rem] lg:min-h-0 lg:max-w-none">{needsSteam || !progress.planningReady ? "Compléter mon profil" : "Découvrir GameNight"}</Button>}
     <Dialog.Root open={open} onOpenChange={value => value ? setOpen(true) : close()}>
       <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-[111] max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border-2 border-accent/40 bg-surface p-6 shadow-2xl">
