@@ -4,7 +4,7 @@
 // la ligne affichée reste en tête d'ETAT.md et couvre les deux fichiers.
 import { readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — l'extension .ts est requise par `node --experimental-strip-types` (non autorisée par tsc)
-import { countEtat, parseDisplayedCounters, parseEtatRows, withComputedCounters } from "../src/lib/etat-compteur.ts";
+import { countEtat, parseDisplayedCounters, parseEtatRows, withCounters } from "../src/lib/etat-compteur.ts";
 
 const path = new URL("../docs/ETAT.md", import.meta.url);
 const markdown = readFileSync(path, "utf8");
@@ -18,6 +18,6 @@ if (process.argv.includes("--check")) {
   }
   console.log(`Compteur juste : ✅ ${counts.green} / ${counts.total}`);
 } else {
-  writeFileSync(path, withComputedCounters(markdown));
+  writeFileSync(path, withCounters(markdown, counts));
   console.log(`docs/ETAT.md mis à jour : ✅ ${counts.green} / ${counts.total} (hors 🚫 ${counts.removed})`);
 }

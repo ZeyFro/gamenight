@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { countEtat, formatEtatCounters, parseDisplayedCounters, parseEtatRows, withComputedCounters } from "./etat-compteur";
+import { countEtat, formatEtatCounters, parseDisplayedCounters, parseEtatRows, withComputedCounters, withCounters } from "./etat-compteur";
 
 const etat = readFileSync(new URL("../../docs/ETAT.md", import.meta.url), "utf8");
 const vert = readFileSync(new URL("../../docs/ETAT_VERT.md", import.meta.url), "utf8");
@@ -52,6 +52,14 @@ describe("calcul des compteurs", () => {
     const fixed = withComputedCounters(wrong);
     expect(parseDisplayedCounters(fixed)).toEqual({ green: 1, total: 4 });
     expect(fixed).toContain(formatEtatCounters(countEtat(parseEtatRows(sample))));
+  });
+  it("écrit les compteurs calculés sur ETAT.md + ETAT_VERT.md, pas ceux du seul ETAT.md", () => {
+    // Régression : ETAT.md ne contient plus aucune ligne ✅ (toutes dans ETAT_VERT.md) ;
+    // écrire le compteur depuis ETAT.md seul afficherait « 0 / 64 ».
+    const file = `**Compteurs : ✅ 0 / 64 (hors 🚫 0) · 🟡 0 · ❌ 0 · ⬜ 0**\n${sample}`;
+    const both = { green: 118, total: 182, partial: 36, ko: 6, untested: 22, removed: 5 };
+    expect(withCounters(file, both)).toContain("**Compteurs : ✅ 118 / 182 (hors 🚫 5) · 🟡 36 · ❌ 6 · ⬜ 22**");
+    expect(parseDisplayedCounters(withCounters(file, both))).toEqual({ green: 118, total: 182 });
   });
   it("refuse un statut inconnu", () => {
     expect(() => parseEtatRows("| C001 | a | s | OK | d | a | c | p | r |")).toThrow(/Statut inconnu/);
