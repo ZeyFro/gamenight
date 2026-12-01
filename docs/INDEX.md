@@ -1,4 +1,6 @@
-# Index de la documentation
+# Index de la documentation (ancien index thématique)
+
+> **Index de référence : [docs/README.md](README.md).** Ce fichier-ci est l'ancien index thématique, conservé pour ses liens vers les guides de fonction ; en cas de doute, c'est README.md (fichier | rôle | qui le lit | source de vérité ?) qui fait foi. L'état d'avancement, lui, est dans [ETAT.md](ETAT.md).
 
 ## Démarrer et développer
 
@@ -10,7 +12,7 @@
 - [Phase de test avant l’annonce](PHASE_TEST.md) — six groupes d’activation du moins au plus risqué, tests Discord et application, vocal temporaire, droits minimaux du bot (retrait d’Administrateur) et valeurs à renseigner avant les pages légales.
 - [Lancement : textes Discord](LANCEMENT_DISCORD.md), [conditions de réussite](CONDITIONS_REUSSITE_LANCEMENT.md) et [présentation de recrutement](PRESENTATION_RECRUTEMENT.md) — étiquetés disponible / après activation / prévue.
 - [.env.example](../.env.example) — noms des variables et interrupteurs ; aucune valeur réelle.
-- [Brief initial](../SPEC-gamenight.md) — intention de départ, document historique qui ne décrit pas tout l’état actuel.
+- [Brief initial (archive)](archive/SPEC-gamenight.md) — intention de départ, document historique qui ne décrit pas tout l’état actuel.
 
 ## Guides de fonctions
 
@@ -53,7 +55,7 @@
 - [Réconciliation sécurité du travail de Claude](SECURITE_CLAUDE.md) — constats, preuves, correctifs et limites restant à vérifier.
 - [Déploiement multi-communautés](COMMUNITY_ROLLOUT.md) — ordre de configuration et limites opérationnelles.
 - [Feuille de route GameNight et The Tower 2.0](ROADMAP.md) — suivi vivant et découpage en PR.
-- [État factuel Neon Test et pile Tower](NEON_TEST_ETAT_20261117.md) — constats du 17/11 et opérations soumises à autorisation.
+- [État factuel Neon Test et pile Tower (archive)](archive/NEON_TEST_ETAT_20261117.md) — constats du 17/11 et opérations soumises à autorisation.
 - [Plan J-14 vers le 1er décembre](PLAN-J14-20261201.md) — périmètre, calendrier et chemin critique du sprint.
 - [Guide de modération](GUIDE_MODERATION.md) — brouillon : rôles réels (application et Discord), échelle de sanctions, escalade, contestations Tower, contenu illégal, mineurs, journal des décisions.
 - [Semaine 1 du lancement](SEMAINE_1.md) — brouillon : calendrier du 30 novembre au 6 décembre 2026, vagues d'invités, points de contrôle, critères d'arrêt et go/no-go.
