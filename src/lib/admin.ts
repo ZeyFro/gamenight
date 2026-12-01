@@ -1,5 +1,4 @@
 import type { User } from "@prisma/client";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { shouldForceRelogin } from "@/lib/force-relogin";
@@ -39,6 +38,8 @@ export async function requireAdmin(): Promise<User | null> {
  * La page continue d'appeler `requireAdmin` : refus décidé deux fois.
  */
 export async function hasAdminAccess(): Promise<boolean> {
+  // Le proxy charge Auth.js à la demande. Les gardes existantes passent par getCurrentUser.
+  const { auth } = await import("@/auth");
   const session = await auth();
   const discordId = session?.user?.discordId;
   if (!discordId) return false;
