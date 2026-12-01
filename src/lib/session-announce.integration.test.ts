@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { wallClockNow } from "@/lib/wallclock";
+import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
 
 /**
  * Chantier annonces Discord bot (salons #🎮-soirées/#🏆-tournois et fils par
@@ -287,6 +287,70 @@ describe.skipIf(!TEST_DATABASE_URL)(
           where: { targetSlot: `default-guild:SESSION:${session.id}:thread` },
         });
         expect(threadRow.discordThreadId).toBe("thread-1");
+      });
+
+      it("C093 — SENT avec discordMessageId, un seul SEND par targetSlot, message posté conforme à l'événement de la soirée", async () => {
+        const creator = await makeUser({ discordName: "createur-c093" });
+        const session = await makeSession(creator.id, { date: futureDate() });
+        await announceLib.enqueueSessionCreationDeliveries(session.id);
+
+        // Client Discord simulé : réponse par route, jamais un appel réseau.
+        fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+          const target = String(url);
+          const method = init?.method ?? "GET";
+          if (method === "POST" && target.endsWith("/channels/chan-sessions/threads")) {
+            return jsonResponse(200, { id: "thread-c093", parent_id: "chan-sessions" });
+          }
+          if (method === "GET" && target.endsWith("/channels/thread-c093")) {
+            return jsonResponse(200, { id: "thread-c093", type: 12 });
+          }
+          if (method === "POST" && target.endsWith("/channels/thread-c093/messages")) {
+            return jsonResponse(200, { id: "msg-c093", channel_id: "thread-c093" });
+          }
+          if (method === "PUT" || method === "DELETE") return emptyResponse(204);
+          throw new Error(`appel Discord non prévu par le test : ${method} ${target}`);
+        });
+
+        // Traite toutes les livraisons de la soirée (fil, annonce, membre créateur…).
+        for (let i = 0; i < 6; i += 1) {
+          if (!(await processOne())) break;
+        }
+
+        const announce = await db.notificationDelivery.findFirstOrThrow({
+          where: { targetSlot: `default-guild:SESSION:${session.id}:announce`, operation: "SEND" },
+          include: { event: true },
+        });
+        expect(announce.status).toBe("SENT");
+        expect(announce.discordMessageId).toBe("msg-c093");
+        expect(announce.discordChannelId).toBe("thread-c093");
+        expect(announce.sentAt).toBeInstanceOf(Date);
+        expect(announce.event).toMatchObject({
+          category: "SESSION",
+          eventType: "SESSION_CREATED",
+          sourceId: session.id,
+        });
+
+        // Un seul SEND par targetSlot : jamais deux messages pour la même cible.
+        const sends = await db.notificationDelivery.groupBy({
+          by: ["targetSlot"],
+          where: { operation: "SEND", event: { sourceId: session.id } },
+          _count: { _all: true },
+        });
+        expect(sends.map((s) => s.targetSlot)).toEqual(
+          expect.arrayContaining([
+            `default-guild:SESSION:${session.id}:thread`,
+            `default-guild:SESSION:${session.id}:announce`,
+          ])
+        );
+        expect(sends.filter((s) => s._count._all !== 1)).toEqual([]);
+
+        // Le message réellement posté porte la date de CETTE soirée.
+        const announceCall = fetchMock.mock.calls.find(([url, init]) =>
+          String(url).endsWith("/channels/thread-c093/messages") && String((init as RequestInit | undefined)?.body ?? "").includes("embeds")
+        );
+        expect(announceCall).toBeDefined();
+        const posted = JSON.stringify(JSON.parse(String((announceCall?.[1] as RequestInit).body)));
+        expect(posted).toContain(formatDateTimeFr(session.date));
       });
     });
 
