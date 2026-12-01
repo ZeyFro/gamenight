@@ -32,8 +32,13 @@ describe.skipIf(!TEST_DATABASE_URL)("liaison facultative soirée-équipe : Postg
     await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: ids.team, userId: ids.leader } });
   });
 
+  // `listCommunityTeams` ne montre que les soirées à venir (`date >= wallClockNow()`), donc la
+  // fixture ne peut pas figer un instant : une date en dur finit toujours par passer et le test
+  // échoue sans qu'aucun code produit n'ait changé.
+  const sessionDate = () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
   const create = (createdById: string, communityId: string | null, communityTeamId?: string) => db.$transaction((tx) => createVotingSessionInTransaction(tx, {
-    date: new Date("2026-12-01T20:00:00Z"), votingDeadline: new Date("2026-12-01T14:00:00Z"),
+    date: sessionDate(), votingDeadline: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
     customReminderMessage: null, reminderTimings: [1440, 120], notifiedUserIds: [], createdById,
     announceViaBot: false, communityId, ...(communityTeamId ? { communityTeamId } : {}),
   } as Parameters<typeof createVotingSessionInTransaction>[1]));

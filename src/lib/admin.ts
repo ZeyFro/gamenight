@@ -1,5 +1,7 @@
 import type { User } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { shouldForceRelogin } from "@/lib/force-relogin";
 import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 
 export { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
@@ -26,4 +28,26 @@ export async function requireAdmin(): Promise<User | null> {
   if (!user) return null;
   const adminIds = parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS);
   return isAdminUser(user, adminIds) ? user : null;
+}
+
+/**
+ * Même décision que `requireAdmin`, en LECTURE SEULE (S01) : sert à `src/proxy.ts`,
+ * qui doit statuer avant l'envoi de la réponse. `getCurrentUser` écrit (série de
+ * jours, badges, rattachement de communauté) : l'appeler aussi dans le proxy
+ * doublerait ces écritures à chaque visite d'une page d'administration.
+ * La page continue d'appeler `requireAdmin` : refus décidé deux fois.
+ */
+export async function hasAdminAccess(): Promise<boolean> {
+  // Le proxy charge Auth.js à la demande. Les gardes existantes passent par getCurrentUser.
+  const { auth } = await import("@/auth");
+  const session = await auth();
+  const discordId = session?.user?.discordId;
+  if (!discordId) return false;
+  const user = await prisma.user.findUnique({
+    where: { discordId },
+    select: { discordId: true, role: true, forceReloginAt: true },
+  });
+  if (!user) return false;
+  if (shouldForceRelogin(user.forceReloginAt, session.user.sessionCreatedAt)) return false;
+  return isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS));
 }

@@ -27,6 +27,16 @@ describe("(A18) pseudos injurieux masqués", () => {
     expect(isOffensiveName("Pseudo tranquille", words)).toBe(false);
   });
 
+  it("masque « PAPED LeKurwaFaché » et garde le lien de signalement (A18)", () => {
+    expect(isOffensiveName("PAPED LeKurwaFaché", words)).toBe(true);
+    expect(publicPlayerName("PAPED LeKurwaFaché", words)).toBe(MASKED_PLAYER_NAME);
+    for (const variant of ["Kurwa", "KURWY_42", "kurwo", "Kurva", "LeKurwaFache"]) {
+      expect(publicPlayerName(variant, words), variant).toBe(MASKED_PLAYER_NAME);
+    }
+    expect(publicPlayerName("Kurt", words)).toBe("Kurt");
+    expect(readFileSync("src/app/classement/page.tsx", "utf8")).toContain("Signaler ce pseudo au staff");
+  });
+
   it("rend « Joueur masqué » à la place du pseudo", () => {
     expect(publicPlayerName("Salope", words)).toBe(MASKED_PLAYER_NAME);
     expect(publicPlayerName("Melah<3", words)).toBe("Melah<3");
