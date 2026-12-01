@@ -3,16 +3,19 @@ import { describe, expect, it } from "vitest";
 import { countEtat, formatEtatCounters, parseDisplayedCounters, parseEtatRows, withComputedCounters } from "./etat-compteur";
 
 const etat = readFileSync(new URL("../../docs/ETAT.md", import.meta.url), "utf8");
+const vert = readFileSync(new URL("../../docs/ETAT_VERT.md", import.meta.url), "utf8");
 const cahier = readFileSync(new URL("../../docs/CAHIER_FINAL.md", import.meta.url), "utf8");
+/** Les lignes vivent dans ETAT.md (non ✅) et ETAT_VERT.md (✅) : le compteur lit les deux. */
+const rows = () => [...parseEtatRows(etat), ...parseEtatRows(vert)];
 
 describe("docs/ETAT.md : seule source de vérité", () => {
   it("le compteur affiché en tête est celui qui est calculé depuis les lignes (échoue sinon : npm run etat:compteur)", () => {
-    const counts = countEtat(parseEtatRows(etat));
+    const counts = countEtat(rows());
     expect(parseDisplayedCounters(etat)).toEqual({ green: counts.green, total: counts.total });
   });
 
   it("chaque ID est unique et les 148 éléments du cahier y figurent tous", () => {
-    const ids = parseEtatRows(etat).map((row) => row.id);
+    const ids = rows().map((row) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
     const cahierIds = [...cahier.matchAll(/^\| ([CD]\d+) \|/gm)].map((match) => match[1]);
     expect(cahierIds).toHaveLength(148);
@@ -20,16 +23,21 @@ describe("docs/ETAT.md : seule source de vérité", () => {
   });
 
   it("les constats d'audit A01–A20 et les tests de sécurité S01–S12 ont leur ligne", () => {
-    const ids = parseEtatRows(etat).map((row) => row.id);
+    const ids = rows().map((row) => row.id);
     for (let n = 1; n <= 20; n++) expect(ids).toContain(`A${String(n).padStart(2, "0")}`);
     for (let n = 1; n <= 12; n++) expect(ids).toContain(`S${String(n).padStart(2, "0")}`);
   });
 
   it("les vingt lignes vertes du 29/11 sont ✅, C059, C078 (votes) et C020 (bouton « Remplacer ») sont 🟡", () => {
-    const status = new Map(parseEtatRows(etat).map((row) => [row.id, row.status]));
+    const status = new Map(rows().map((row) => [row.id, row.status]));
     for (const id of "C001 C007 C021 C030 C031 C035 C036 C037 C038 C039 C040 C044 C076 C077 C081 C084 C090 C091 C104 C128".split(" ")) expect(status.get(id), id).toBe("✅");
     // C020 : 🟡 tant que le bouton « Remplacer » n'a pas été observé (règle 3 : ✅ seulement si le résultat attendu est vu en entier).
     for (const id of ["C059", "C078", "C020"]) expect(status.get(id), id).toBe("🟡");
+  });
+
+  it("la séparation est étanche : ETAT.md ne contient que des lignes non ✅, ETAT_VERT.md que des ✅", () => {
+    expect(parseEtatRows(etat).filter((row) => row.status === "✅")).toEqual([]);
+    expect(parseEtatRows(vert).filter((row) => row.status !== "✅")).toEqual([]);
   });
 });
 
