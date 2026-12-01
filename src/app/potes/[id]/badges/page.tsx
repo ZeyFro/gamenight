@@ -6,6 +6,7 @@ import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { BadgeGrid, type BadgeGridItem } from "@/components/BadgeGrid";
 import { pageMetadata } from "@/lib/page-title";
+import { badgeLabel } from "@/lib/visible-labels";
 
 export const metadata = pageMetadata("Badges d'un pote");
 
@@ -35,7 +36,7 @@ export default async function PoteBadgesPage({
   const items: BadgeGridItem[] = badges.map((badge) => ({
     id: badge.id,
     icon: badge.icon,
-    name: badge.name,
+    name: badgeLabel(badge.name),
     description: badge.description,
     category: badge.category,
     rarity: badge.rarity,
