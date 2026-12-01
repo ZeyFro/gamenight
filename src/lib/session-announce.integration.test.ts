@@ -322,7 +322,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
         });
         expect(announce.status).toBe("SENT");
         expect(announce.discordMessageId).toBe("msg-c093");
-        expect(announce.discordChannelId).toBe("thread-c093");
+        // Un message posté DANS un fil stocke son salon dans `discordThreadId`
+        // (`send_thread_message_verified`), jamais dans `discordChannelId`.
+        expect(announce.discordChannelId).toBeNull();
+        expect(announce.discordThreadId).toBe("thread-c093");
         expect(announce.sentAt).toBeInstanceOf(Date);
         expect(announce.event).toMatchObject({
           category: "SESSION",
