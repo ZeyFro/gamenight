@@ -628,7 +628,7 @@ Correctif en attente de preuve réelle (jamais ✅ sans elle) : après déploiem
 
 ### D15
 
-Correctif en attente de preuve réelle (jamais ✅ sans elle) : après déploiement et un passage du cron booster-sync, Melah<3 ouvre /potes/<id ZeyFro> et voit badge « Booster The Tower » + halo ; ZeyFro équipe « Cadre Soutien » dans /profil/personnalisation et Melah le voit ; /soutiens liste ZeyFro et AlexGG ; ZeyFro gagne une XP (ex. vote) et l’historique XP (/profil/historique ou XpEvent) montre +10 % (15 → 17). /boost : réenregistrer les commandes (description modifiée)
+Correctif en attente de preuve réelle (jamais ✅ sans elle) : après déploiement et un passage du cron booster-sync, Melah<3 ouvre /potes/<id ZeyFro> et voit badge « Booster The Tower » + halo ; ZeyFro équipe « Cadre Soutien » dans /profil/personnalisation et Melah le voit ; /soutiens liste ZeyFro et AlexGG ; ZeyFro gagne une XP (ex. vote) et l’historique XP (/profil/historique ou XpEvent) montre +10 % (15 → 17). /boost : réenregistrer les commandes (description modifiée). Preuve automatisée des cosmétiques ajoutée le 01/12 : `lib/booster-cosmetics-removal.test.ts` (5 tests) — boost terminé ⇒ plus aucun exclusif possédé ⇒ cadre « Soutien » plus rendu, choix conservé en base et réaffiché au retour du boost.
 
 ### S03
 
