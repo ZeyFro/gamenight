@@ -10,14 +10,14 @@
 ## Suivi hebdomadaire et seuil d’ouverture
 
 - Total du cahier : **148 lignes**.
-- Seuil d’ouverture : **61 lignes actives vertes sur 61**.
+- Seuil d’ouverture : **61 lignes actives vertes sur 61** — le nombre de lignes vertes n’est **pas** recopié ici : il est tenu par [ETAT.md](ETAT.md) (compteur en tête, vérifié par la CI) et les lignes ✅ sont dans [ETAT_VERT.md](ETAT_VERT.md).
 - Hors lancement : **5 lignes retirées (🚫 : C096, C097, C098, C101, C103)** et **2 lignes reportées (C099, C100)**.
 - Pour chaque relevé hebdomadaire, indiquer la date, le nombre de lignes vertes sur 148, le nombre de lignes bloquées et leurs identifiants. Une ligne compte verte avec une preuve datée et consignée, selon la règle amendée du 27/11 (ZeyFro ou Melah ; scénario automatisé accepté à partir de 3 comptes ; Discord vérifié en réel).
 - **Relevé du 27/11/2026 : recalculé** selon cette règle de preuve (voir le résumé ci-dessous).
 
 ## Résumé — relevé du 29/11/2026
 
-Les nombres ci-dessous sont **recomptés ligne par ligne** depuis le tableau « Les éléments » (148 lignes). Les scénarios automatisés sont une preuve de code, mais ne remplacent pas le test non-admin demandé par D1 et l’amendement 3. Les preuves réelles du 29/11 font passer C091 au vert ; C037, C039, C043, C044 et C076 restent partielles ; les autres lignes couvertes seulement par CI restent en attente du contrôle réel. **Lignes actives : 61, dont 16 vertes** (décision de Maxime du 29/11) : C035, C036, C037, C038, C039, C044, C090 et C128 passent au vert par l'essai réel du 29/11/2026 en Production (Melah non-admin + ZeyFro). Lignes partielles inchangées : C017 C020 C040 C043 C076 C078 C080 C083 C125.
+**Aucun statut n’est recopié dans ce document.** Le statut de chaque ligne, sa date et sa preuve sont dans [ETAT.md](ETAT.md) (non ✅) et [ETAT_VERT.md](ETAT_VERT.md) (✅) ; le compteur d’ouverture y est affiché en tête et calculé par `npm run etat:compteur`. Le tableau « Les éléments » ci-dessous garde les **exigences** (ce qui est demandé), pas l’avancement.
 
 | Statut | Nombre |
 | --- | ---: |
