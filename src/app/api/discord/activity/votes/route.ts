@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { scopedPrismaForCommunity } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
+import { wallClockNow } from "@/lib/wallclock";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,7 +39,37 @@ export async function GET(request: Request) {
   const votes = await scopedDb.discordActivityGameVote.groupBy({ by: ["gameId"], where: { instanceId, updatedAt: { gte: since } }, _count: { _all: true } });
   const counts = new Map(votes.map((vote) => [vote.gameId, vote._count._all]));
   const own = await scopedDb.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId, userId: actor.userId } }, select: { gameId: true } });
-  return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null });
+  return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null, todaySession: await todaySession(scopedDb) });
+}
+
+/**
+ * C099 — « la soirée du jour » affichée en tête de l'Activity, avant les jeux à
+ * voter. Une seule soirée : la première du jour (horloge murale de Paris, même
+ * convention que `Session.date`) encore ouverte au vote ou planifiée. Les
+ * inscrits sont les places CONFIRMED quand la capacité est activée, sinon les
+ * votants distincts du vote de jeu — la règle déjà utilisée pour les résultats
+ * (docs/SESSION_PLACES.md). Aucune écriture, aucune donnée d'une autre communauté.
+ */
+async function todaySession(scopedDb: ReturnType<typeof scopedPrismaForCommunity>) {
+  const now = wallClockNow();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const session = await scopedDb.session.findFirst({
+    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: start, lt: new Date(start.getTime() + 24 * 60 * 60 * 1000) } },
+    orderBy: { date: "asc" },
+    select: { id: true, name: true, date: true, decidedTime: true, attendanceCapacity: true, decidedGame: { select: { name: true } } },
+  });
+  if (!session) return null;
+  const registeredPlayers = session.attendanceCapacity === null
+    ? (await scopedDb.vote.findMany({ where: { proposal: { sessionId: session.id } }, select: { userId: true }, distinct: ["userId"] })).length
+    : await scopedDb.sessionSeat.count({ where: { sessionId: session.id, status: "CONFIRMED" } });
+  const time = session.decidedTime ?? session.date;
+  return {
+    id: session.id,
+    title: session.name ?? "Soirée du jour",
+    time: `${String(time.getUTCHours()).padStart(2, "0")}:${String(time.getUTCMinutes()).padStart(2, "0")}`,
+    gameName: session.decidedGame?.name ?? null,
+    registeredPlayers,
+  };
 }
 
 export async function POST(request: Request) {
