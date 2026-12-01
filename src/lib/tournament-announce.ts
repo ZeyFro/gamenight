@@ -1081,7 +1081,7 @@ async function resolveThreadInvite(tournamentId: string, tournament: TournamentW
     : [];
   const mentions = buildMessageContent(rendering.embed, eligible);
   const action: ResolvedAction = {
-          kind: "send_thread_message",
+    kind: "send_thread_message",
     threadId: thread.threadId,
     message: {
       ...mentions,
