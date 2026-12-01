@@ -7,6 +7,7 @@
 - Vercel : `TOWER_CHALLENGES_ENABLED=true` et `TOWER_SEASON_AWARDS_ENABLED=true`, toutes deux Plain ; aucune variable modifiée. Recherche des journaux `notification-executor` sur les trente dernières minutes : aucun résultat. Les journaux de 00:15/00:30 sont hors rétention Hobby au moment du contrôle : le déclenchement de cette nuit n'est pas prouvé par ce relevé.
 - C050 et C052 restent dans leur état canonique existant, fondé sur la décision du 30/11 et les tests de simulation. Ce contrôle ne les revalide pas et n'invente aucune récompense réelle.
 - #658, #660 et #661 n'ont pas été refusionnées. Aucune récompense créée, aucune écriture Neon ou Discord, aucun secret affiché. La seule automatisation C050 est supprimée après ce relevé différé ; les autres routines sont conservées.
+- Blocage de publication de ce relevé : la CI de la PR documentaire #735 échoue dans le job `lint`, étape `npm audit --omit=dev --audit-level=high`, sur `cross-spawn` (avis GHSA-ghv9-86vm-4v8m, sévérité critical selon npm). La PR ne modifie que ce document : aucune correction de dépendance ni suppression du contrôle de sécurité dans cette reprise C050, aucune fusion avec CI rouge. Résultat conservé dans le run `46590707090`.
 
 > Mis à jour le 30/11/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
