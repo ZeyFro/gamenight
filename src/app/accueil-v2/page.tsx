@@ -7,6 +7,7 @@ import { isHomeV2Enabled } from "@/lib/home-v2";
 import { loadHomeData } from "@/lib/home-data";
 import { pageMetadata } from "@/lib/page-title";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
+import { getActiveTournamentStatusLabel } from "@/lib/tournaments";
 import { formatDateTimeFr, formatDurationFr } from "@/lib/wallclock";
 import { setDebtGageAction, markDebtPaidAction } from "@/app/dettes/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -343,7 +344,7 @@ export default async function AccueilV2Page() {
                   <Card className="card-glow flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">
-                        🏆 Tournoi en cours : {d.activeTournament.name}
+                        🏆 {getActiveTournamentStatusLabel(d.activeTournament.status)} : {d.activeTournament.name}
                       </p>
                       <p className="truncate text-xs text-muted">{d.activeTournament.gameName}</p>
                     </div>
