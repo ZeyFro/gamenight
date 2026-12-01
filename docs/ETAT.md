@@ -3,7 +3,7 @@
 > Mis à jour le 01/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 119 / 182 (hors 🚫 5) · 🟡 35 · ❌ 6 · ⬜ 22**
+**Compteurs : ✅ 119 / 179 (hors 🚫 8) · 🟡 32 · ❌ 6 · ⬜ 22**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -25,7 +25,7 @@
 - Date, agent et compte sont « — » tant que la source ne les donne pas : ne jamais les inventer.
 
 ## Hors cahier : après le serveur maison (🚫)
-VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'activité Discord et du vocal (C101). Restent DANS le cahier : traduction (C095) et import automatique des rangs par API officielles gratuites (C102). Boosters Nitro : +10 % d'XP en plus du cosmétique (le futur VIP devra rester au-dessus).
+VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'activité Discord et du vocal (C101), bannière du serveur Discord (C108, C111, C112 — décision Maxime du 01/12 : dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint). Restent DANS le cahier : traduction (C095) et import automatique des rangs par API officielles gratuites (C102). Boosters Nitro : +10 % d'XP en plus du cosmétique (le futur VIP devra rester au-dessus).
 
 ## À faire par le testeur ZeyFro (Discord, pas de code)
 - A02 : retirer les messages de départ Koya dans #bienvenue.
@@ -66,10 +66,10 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C101 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C102 | Rangs importés via API officielles (Riot, Hypixel) | CAHIER_FINAL | ⬜ | — | — | — | — | Livré derrière un interrupteur éteint : cron `api/cron/game-rank-import`, fournisseurs Riot (LoL/TFT/Valorant), Faceit (CS2), Steam et Hypixel, `docs/CLES_API.md` avec les noms exacts des variables. Reste : fournir les clés, passer `GAME_RANK_IMPORT_ENABLED` à `true` et vérifier un import réel |
 | C103 | VIP payant cosmétique et confort | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
-| C108 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | CAHIER_FINAL + RECETTE_61 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Noms, emojis, icône OK ; Capture datée (procédure : PLAN_TESTS.md) | Bannière impossible : niveau 2 requis (4 boosts sur 7) |
+| C108 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
+| C111 | Direction artistique (Tower of God, science-fiction, holographique, humour) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
+| C112 | Éléments visuels à harmoniser (icône, bannière, cartes, classements, annonces) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
 | C109 | Règlement et validation d'accès : vérifier le rôle Régulars, tester comme un vrai nouveau… | CAHIER_FINAL + RECETTE_61 | ⬜ | 01/12/2026 | Recette / IA MAIN | Melah<3 | Aucun compte neuf disponible pendant la recette. Relevé précédent : Capture datée (procédure : PLAN_TESTS.md) | Observer le règlement, la validation YAGPDB et l’attribution de Régulars avec un compte neuf. |
-| C111 | Direction artistique (Tower of God, science-fiction, holographique, humour) | CAHIER_FINAL + RECETTE_61 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Noms, emojis, icône OK ; Capture datée (procédure : PLAN_TESTS.md) | Bannière impossible : niveau 2 requis (4 boosts sur 7) |
-| C112 | Éléments visuels à harmoniser (icône, bannière, cartes, classements, annonces) | CAHIER_FINAL + RECETTE_61 | 🟡 | 29-30/11/2026 | Testeur navigateur | — | Noms, emojis, icône OK ; Capture datée (procédure : PLAN_TESTS.md) | Bannière impossible : niveau 2 requis (4 boosts sur 7) |
 | C115 | Pas de deux sources concurrentes (arrêt de l'attribution d'étages d'Atlas) | CAHIER_FINAL + RECETTE_61 | ⬜ | 01/12/2026 | Recette / IA MAIN | Melah<3 | Trois résultats de recherche « Atlas », datés de 2021 ou 2023 ; aucune activité d’attribution observée. La session Discord de ZeyFro demandait une reconnexion. Relevé précédent : Capture datée (procédure : PLAN_TESTS.md) | Contrôler les bots et le journal Discord côté admin, puis constater une attribution d’étage sans intervention d’Atlas. |
 | C118 | YAGPDB : préserver et moderniser la validation et la sélection de rôles | CAHIER_FINAL + RECETTE_61 | 🟡 | 01/12/2026 | Recette / IA MAIN | Melah<3 | Dans #choisir-ses-rôles, réaction YAGPDB 📊 ajoutée (14 → 15) : le salon Sondages devient visible. Réaction retirée : salon masqué, état initial rétabli. Relevé précédent : Réaction 📊 → salon « sondages » visible, puis masqué au retrait ; Capture datée (procédure : PLAN_TESTS.md) | Vérifier les permissions du rôle et la validation d’accès du compte neuf (C109). |
 | C120 | Ticket Tool : réparer et réutiliser le panneau d'assistance | CAHIER_FINAL + RECETTE_61 | 🟡 | 29-30/11/2026 | Testeur navigateur | Melah<3 + ZeyFro | #ticket-0039 créé par Melah<3 (« Demander de l'aide ») ; ZeyFro ne le retrouve pas (catégorie TICKETS vide) ; Capture datée (procédure : PLAN_TESTS.md) | Retrouver le ticket côté staff et le fermer (fermeture par le staff) |
