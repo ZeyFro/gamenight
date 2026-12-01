@@ -1,6 +1,6 @@
 # Procédures de preuve : rendre vérifiable ce qui est codé ou fait côté Discord
 
-Chaque section dit comment **prouver** un élément du [cahier final](CAHIER_FINAL.md) : prérequis, actions numérotées, résultat attendu, ce qu'il faut capturer, critère OK ou KO, retour arrière. Rédigé pour que ChatGPT ou Maxime puissent l'exécuter sans connaître le code. Les 17 éléments : C002, C003, C005, C010, C011, C045, C053, C056, C059, C093, C094, D01, D14, D15, D16, D18, D19.
+Chaque section dit comment **prouver** un élément du [cahier final](CAHIER_FINAL.md) : prérequis, actions numérotées, résultat attendu, ce qu'il faut capturer, critère OK ou KO, retour arrière. Rédigé pour que ChatGPT ou Maxime puissent l'exécuter sans connaître le code. Les 17 éléments : C002, C003, C005, C010, C011, C045, C053, C056, C059, C093, C094, D01, D14, D15, D16, D18, D19. S'y ajoutent les six sections « Rendre vérifiable » du 30/11 : C109, C115, C123, C125, C127 et la section Discord A02 (action de ZeyFro).
 
 **Règle de validation fonctionnelle** : une ligne passe au vert lorsque le résultat attendu est observé en Production et consigné dans le journal de [ALLUMAGES.md](ALLUMAGES.md) (date, compte, résultat, sans secret). Une capture aide à garder une trace, mais son archivage ne bloque pas un résultat directement observé. Les tests automatisés prouvent le code ; les essais réels prouvent le comportement du service.
 
@@ -287,6 +287,129 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 
 ---
 
+## C109 : règlement et validation d'accès (rôle Régulars)
+
+- **Ce qu'on prouve** : un vrai nouveau membre lit le règlement, obtient le rôle **Régulars** par le mécanisme de validation, accède aux salons prévus et à aucun salon staff, sans pouvoir écrire dans `#règlement`.
+- **Preuves dans le dépôt** : [PLAN_SERVEUR_DISCORD.md](PLAN_SERVEUR_DISCORD.md) § 1 (droits par zone) et § 4.3 (le rôle Régulars existant est celui du règlement, ne pas en créer un second ; YAGPDB = validation du règlement, § 6) ; message publié de `#règlement` dans [MESSAGES_SALONS.md](MESSAGES_SALONS.md) ; C118 suit le panneau YAGPDB.
+- **Comptes nécessaires** : un **compte Discord neuf** (jamais membre du serveur, pas administrateur) pour le parcours réel ; ZeyFro (accès aux rôles et aux permissions) pour vérifier le rôle attribué ; le compte de test habituel n'est pas utilisable ici (il a déjà Régulars).
+- **Actions** :
+  1. Depuis une fenêtre de navigation privée, ouvrir l'invitation officielle du site (bouton Discord de l'accueil ou lien DISBOARD) avec le compte neuf. Capturer l'arrivée sur `#bienvenue`.
+  2. Lire `#règlement` en entier, puis valider le règlement par le mécanisme affiché (bouton ou réaction YAGPDB). Capturer l'écran de validation et sa confirmation.
+  3. ZeyFro : Paramètres du serveur → **Membres**, rechercher le compte neuf et capturer son rôle **Régulars**. Relever aussi le temps écoulé depuis la validation.
+  4. Avec le compte neuf, parcourir la colonne des salons : zones 1 à 4 et 6 visibles, `#rankers` et tout salon staff invisibles. Capturer la liste des salons.
+  5. Essayer d'écrire dans `#règlement` : l'envoi doit être refusé (permission « Envoyer des messages » absente). Capturer le refus.
+  6. Taper `/aide` dans `#commandes-bot` : la réponse arrive en privé (« Visible uniquement par toi »). Capturer.
+- **Résultat attendu** : rôle Régulars obtenu automatiquement après validation ; zones 1 à 4 et 6 visibles ; aucun salon staff ; écriture refusée dans `#règlement` ; `/aide` répond en privé.
+- **Ce qui prouve ✅ / 🟡 / ❌** : **✅** si les six constats sont observés et capturés (rôle, zones, absence de salons staff, refus d'écriture, `/aide` privé, date et compte notés). **🟡** si le rôle est obtenu mais qu'un contrôle manque (par exemple la vérification ZeyFro du rôle, ou le refus d'écriture non testé). **❌** si le rôle n'est pas attribué, si un salon staff est visible, ou si le compte peut écrire dans `#règlement`.
+- **Retour arrière** : retirer le rôle Régulars au compte neuf et le retirer du serveur (action humaine de ZeyFro).
+- **BLOC ETAT à renvoyer** (recopier tel quel, en remplaçant les valeurs observées) :
+
+  ```
+  | C109 | Règlement et validation d'accès : vérifier le rôle Régulars, tester comme un vrai nouveau… | CAHIER_FINAL + RECETTE_61 | ✅ | <JJ/MM/AAAA> | Testeur navigateur | <compte neuf> | Rôle Régulars obtenu après validation du règlement (YAGPDB) ; zones 1 à 4 et 6 visibles, aucun salon staff, écriture refusée dans #règlement, /aide répondu en privé ; captures datées | — |
+  ```
+
+## C115 : une seule source pour les étages (arrêt de l'attribution Atlas)
+
+- **Ce qu'on prouve** : les étages The Tower ne viennent plus que de GameNight (défi déposé puis voté) ; Atlas n'en attribue plus, et un gain d'étage ne crée aucun rôle Étage.
+- **Preuves dans le dépôt** : [TOWER_ATLAS_ARRET.md](TOWER_ATLAS_ARRET.md) (audit préalable, plan de pause sans retrait des rôles, retour arrière) ; [PLAN_SERVEUR_DISCORD.md](PLAN_SERVEUR_DISCORD.md) décisions § 26 (rangs calculés dans l'app uniquement) ; C119 couvre la préparation.
+- **Comptes nécessaires** : ZeyFro (journal d'audit, intégrations, rôles) ; le compte de test membre (défi et progression). Aucun droit d'écriture demandé.
+- **Actions** :
+  1. ZeyFro : **Paramètres du serveur → Intégrations → Atlas** : relever l'état de l'attribution automatique (active, en pause, ou absente) et capturer l'écran (sans jeton ni URL secrète).
+  2. **Paramètres du serveur → Rôles** : compter les rôles « Étage N » restants et capturer la liste. Les rôles peuvent rester (C115 ne les supprime pas) : c'est leur **attribution** qui doit être arrêtée.
+  3. **Journal d'audit** → filtre « Membre mis à jour » (rôles) sur les **7 derniers jours** : relever chaque ajout d'un rôle Étage et son auteur (Atlas, autre bot, humain). Capturer le journal.
+  4. Avec le compte de test : `/tower progression` puis `/profil` — les étages affichés correspondent à ceux validés dans GameNight. Capturer.
+  5. Faire gagner un étage au compte de test par la voie normale (preuve déposée, vote validé) ; recompter les rôles du serveur et relire le journal d'audit. Capturer avant/après.
+- **Résultat attendu** : aucune attribution d'étage par Atlas sur la période ; le compte de test voit ses étages GameNight ; aucun rôle Étage n'est ajouté après le gain ; les rôles Étage existants ne sont pas supprimés par cette procédure.
+- **Ce qui prouve ✅ / 🟡 / ❌** : **✅** si l'état Atlas est capturé **et** que le journal ne montre aucune attribution Atlas sur 7 jours **et** qu'un gain d'étage n'ajoute aucun rôle. **🟡** si tout est conforme mais que l'état d'Atlas n'est pas lisible dans les intégrations (« aucun événement récent » n'est pas une preuve d'arrêt, cf. TOWER_ATLAS_ARRET.md). **❌** si une attribution Atlas apparaît dans le journal ou si Atlas est encore actif.
+- **Retour arrière** : sans objet (lecture seule ; aucun rôle retiré).
+- **BLOC ETAT à renvoyer** :
+
+  ```
+  | C115 | Pas de deux sources concurrentes (arrêt de l'attribution d'étages d'Atlas) | CAHIER_FINAL + RECETTE_61 | ✅ | <JJ/MM/AAAA> | ZeyFro + testeur | <compte de test> | Atlas en pause (capture Intégrations) ; journal d'audit sur 7 jours sans attribution de rôle Étage par Atlas ; un gain d'étage validé dans GameNight n'ajoute aucun rôle ; captures datées | — |
+  ```
+
+## C123 : anti-raid, anti-spam et contrôle des bots et applications
+
+- **Ce qu'on prouve** : le serveur a des protections actives contre le raid et le spam, et tous les bots/applications présents sont connus, listés et sans droit excessif.
+- **Preuves dans le dépôt** : [PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md) (droits attendus par bot) ; [GUIDE_MODERATION.md](GUIDE_MODERATION.md) (qui peut quoi, escalade) ; [AUDIT_DISCORD.md](AUDIT_DISCORD.md) (inventaire) ; C005/C056 excluent les droits sensibles pour les grades.
+- **Comptes nécessaires** : ZeyFro (paramètres, journal d'audit, intégrations) ; le compte de test membre pour l'essai anti-spam (prévoir qu'il peut être exclu temporairement).
+- **Actions** :
+  1. **Paramètres du serveur → Sécurité** (ou « Modération » selon l'interface) : relever le niveau de vérification, le filtrage du contenu médias explicites et l'exigence de 2FA pour la modération. Capturer.
+  2. **Paramètres du serveur → AutoMod** : relever chaque règle active (spam, mots interdits, mentions massives), son déclencheur et son action (bloquer, alerter, exclure). Capturer la liste complète.
+  3. **Paramètres du serveur → Intégrations** : lister les bots et applications, leurs commandes, et signaler tout bot inconnu ou portant **Administrateur**. Recouper avec [PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md). Capturer.
+  4. **Journal d'audit** → filtres « Bot ajouté » et « Commande d'application » sur 30 jours : relever les ajouts et les auteurs. Capturer.
+  5. Essai contrôlé : avec le compte de test, envoyer 5 messages identiques en moins de 10 secondes dans un salon de test. Noter la réaction (message supprimé, alerte AutoMod, exclusion temporaire) et capturer. Attendre la fin de l'éventuelle exclusion avant de continuer.
+- **Résultat attendu** : vérification et filtrage réglés, au moins une règle AutoMod active, aucun bot inconnu avec Administrateur, et une réaction observée au spam.
+- **Ce qui prouve ✅ / 🟡 / ❌** : **✅** si les cinq constats sont capturés, essai anti-spam compris. **🟡** si les réglages sont présents mais que l'essai anti-spam n'a rien déclenché (noter la règle et son seuil : le test peut être trop faible). **❌** si un bot inconnu a Administrateur, si aucune protection n'est réglée, ou si le spam passe sans réaction.
+- **Retour arrière** : ne rien modifier sans décision de Maxime ; si le compte de test a été exclu, attendre la fin de l'exclusion (aucune action requise).
+- **BLOC ETAT à renvoyer** :
+
+  ```
+  | C123 | Protection anti-raid, anti-spam serveur et contrôle des bots et applications | CAHIER_FINAL + RECETTE_61 | ✅ | <JJ/MM/AAAA> | ZeyFro + testeur | ZeyFro + <compte de test> | Niveau de vérification et filtrage réglés, règles AutoMod actives et action observée sur un spam de test ; intégrations recoupées avec PERMISSIONS_BOTS.md, aucun bot inconnu administrateur ; captures datées | — |
+  ```
+
+## C125 : exigences générales (testable, documenté, vérifiable, mobile, isolé)
+
+- **Ce qu'on prouve** : une exigence du cahier est **testable** (un test la couvre), **documentée** (une procédure permet de la vérifier), **mobile** (les pages tiennent à 390 px) et **sans effet sur les autres communautés**.
+- **Preuves dans le dépôt** : `src/lib/etat-compteur.test.ts` (les compteurs d'ETAT.md sont recalculés, pas saisis) ; ce fichier même (procédures) ; `src/lib/community-scope.test.ts` et `src/lib/community-scoped-client.ts` (modèles isolés par communauté) ; `src/components/touch-targets.test.ts` (cibles ≥ 44 px).
+- **Comptes nécessaires** : un membre de la communauté A (isolé), ZeyFro (pour connaître l'identifiant de la communauté B). Aucun droit d'écriture.
+- **Actions** :
+  1. Lancer `npm run etat:compteur` puis `npx vitest run src/lib/etat-compteur.test.ts` : la ligne « Compteurs » se recalcule et le test passe. Capturer la sortie.
+  2. Ouvrir ce fichier et retrouver la procédure de l'élément contrôlé (par exemple C109) : la preuve est documentée, pas seulement codée.
+  3. À 390 px de large (outils de développement du navigateur), ouvrir `/`, `/classement` et `/profil/personnalisation` : aucun défilement horizontal, aucun texte coupé, cibles tactiles ≥ 44 px. Capturer les trois pages.
+  4. Avec le compte de la communauté A, appeler `/classement?communaute=<id de la communauté B>` : refus (404 ou redirection), aucune donnée de B affichée. Capturer.
+  5. Lancer `npx vitest run src/lib/community-scope.test.ts src/components/touch-targets.test.ts` : vert. Capturer.
+- **Résultat attendu** : compteurs recalculés, procédure trouvée, trois pages mobiles sans débordement, accès inter-communautés refusé, tests verts.
+- **Ce qui prouve ✅ / 🟡 / ❌** : **✅** si les cinq étapes sont observées. **🟡** si un contrôle manque (typiquement l'isolation entre deux communautés réelles, faute d'une seconde communauté de test). **❌** si une page déborde à 390 px, si une donnée d'une autre communauté est visible, ou si le test d'isolation échoue.
+- **Retour arrière** : sans objet (lecture seule, aucune donnée modifiée).
+- **BLOC ETAT à renvoyer** :
+
+  ```
+  | C125 | Exigences générales (testable, documenté, vérifiable, mobile, sans effet sur les autres c… | CAHIER_FINAL + RECETTE_61 | ✅ | <JJ/MM/AAAA> | Freebuff + testeur | <compte communauté A> | Compteurs recalculés par `npm run etat:compteur` et test vert ; procédure de preuve documentée ; /, /classement et /profil/personnalisation sans débordement à 390 px ; accès à ?communaute=<B> refusé ; captures datées | — |
+  ```
+
+## C127 : développement communautaire (soirées hebdomadaires, créateurs, partenariats, réseaux)
+
+- **Ce qu'on prouve** : la communauté vit par elle-même — au moins une soirée par semaine, plusieurs créateurs (pas seulement le staff), des partenariats tracés et des réseaux sociaux tenus.
+- **Preuves dans le dépôt** : page `/sessions` et `/calendrier` (soirées créées par les membres) ; [LANCEMENT_DISCORD.md](LANCEMENT_DISCORD.md) et [MESSAGES_LANCEMENT.md](MESSAGES_LANCEMENT.md) (annonces de lancement) ; `/profil/historique` pour l'activité par joueur.
+- **Comptes nécessaires** : ZeyFro (accès aux annonces et aux comptes officiels) ; un membre non staff ayant créé une soirée sur la période.
+- **Actions** :
+  1. Relever sur **4 semaines** les soirées terminées sur `/sessions` (date, jeu, organisateur). Capturer le tableau ou la liste.
+  2. Dans Discord, `/soiree liste` : vérifier que les mêmes soirées existent et qu'au moins une par semaine a été annoncée dans `#annonces-gamenight`. Capturer.
+  3. Compter les **organisateurs distincts** sur la période : au moins deux, dont au moins un membre non staff. Capturer les profils concernés (pseudos masqués si besoin).
+  4. Partenariats : relever dans `docs/` les partenariats annoncés, puis vérifier pour chacun une trace publique (message dans `#annonces`, page ou publication). Capturer la trace ; si aucun partenariat n'existe, l'écrire explicitement (c'est un écart, pas une preuve).
+  5. Réseaux sociaux : relever les comptes officiels et la date de leur dernière publication ; capturer.
+- **Résultat attendu** : ≥ 1 soirée par semaine sur 4 semaines, ≥ 2 organisateurs distincts (dont un non staff), partenariats tracés ou absence documentée, réseaux sociaux actifs.
+- **Ce qui prouve ✅ / 🟡 / ❌** : **✅** si les cinq constats sont observés sur toute la période. **🟡** si l'activité est réelle mais qu'un volet manque (souvent les partenariats ou les réseaux) : l'écart est noté, la ligne reste partielle. **❌** si moins d'une soirée par semaine, un seul organisateur, ou aucune trace publique.
+- **Retour arrière** : sans objet (lecture seule).
+- **BLOC ETAT à renvoyer** :
+
+  ```
+  | C127 | Développement communautaire (soirées hebdomadaires, créateurs, partenariats, réseaux soci… | CAHIER_FINAL + RECETTE_61 | ✅ | <JJ/MM/AAAA> | ZeyFro + testeur | ZeyFro + <membre organisateur> | <N> soirées sur 4 semaines (≥ 1/semaine), <N> organisateurs distincts dont un non staff ; partenariats et réseaux relevés avec leur dernière publication ; captures datées | <écart éventuel> |
+  ```
+
+## A02 : #bienvenue — retirer les messages de départ Koya (action de ZeyFro)
+
+- **Ce qu'on prouve** : `#bienvenue` ne montre plus les messages de départ « Koya » (visibles des Régulars), et le salon reste en **lecture seule** pour les membres, avec un message d'accueil présent.
+- **Preuves dans le dépôt** : message d'accueil prévu dans [MESSAGES_SALONS.md](MESSAGES_SALONS.md) § 👋 bienvenue ; droits de la zone 1 dans [PLAN_SERVEUR_DISCORD.md](PLAN_SERVEUR_DISCORD.md) § 1 (« Lecture pour tous, écriture staff/bots seulement ») ; relevé A02 d'ETAT.md (« messages de départ Koya encore présents »).
+- **Comptes nécessaires** : ZeyFro (droits de gestion des messages ; **c'est lui qui agit**, aucune automatisation) ; un membre non staff (compte de test) pour vérifier la lecture seule.
+- **Actions** (action humaine explicite, aucune requête API du dépôt) :
+  1. ZeyFro ouvre `#bienvenue` et fait défiler l'historique. Repérer les messages de départ dont l'auteur est **Koya** (« a quitté le serveur »). Capturer **avant** (pseudos d'autres membres masqués).
+  2. Pour chacun : clic droit → **Supprimer le message**, en confirmant. Ne rien supprimer d'autre (surtout pas le message d'accueil ni les messages de membres).
+  3. Paramètres du salon → **Permissions** : pour `@everyone` et pour **Régulars**, « Voir le salon » autorisé, « Envoyer des messages » refusé ; staff et bots conservent l'écriture. Capturer.
+  4. Avec le compte de test membre, ouvrir `#bienvenue` : le salon est lisible, l'envoi est refusé. Capturer le refus.
+  5. ZeyFro recharge `#bienvenue` et capture **après** : plus aucun message de départ Koya, message d'accueil toujours présent. Publier ou vérifier le message d'accueil de [MESSAGES_SALONS.md](MESSAGES_SALONS.md) § 👋 bienvenue si le salon est vide.
+- **Résultat attendu** : zéro message de départ Koya, salon lisible mais non inscriptible pour les membres, message d'accueil présent.
+- **Ce qui prouve ✅ / 🟡 / ❌** : **✅** si les captures avant/après montrent la disparition des messages **et** le refus d'écriture du compte de test. **🟡** si les messages sont supprimés mais que les permissions n'ont pas été revérifiées (ou l'inverse). **❌** s'il reste un message Koya, si le salon est vide, ou si un membre peut écrire.
+- **Retour arrière** : un message supprimé ne se restaure pas ; ne supprimer que les messages Koya, jamais ceux des membres. Les permissions se rétablissent dans le même écran (Paramètres du salon → Permissions).
+- **BLOC ETAT à renvoyer** :
+
+  ```
+  | A02 | #bienvenue vide pour Régulars, messages Koya de départ | AUDIT_VISUEL_20261123 | ✅ | <JJ/MM/AAAA> | ZeyFro | ZeyFro + <compte de test> | Messages de départ Koya supprimés (captures avant/après) ; #bienvenue lisible par Régulars mais écriture refusée au compte de test ; message d'accueil présent | — |
+  ```
+
+---
+
 ## Tableau récapitulatif
 
 | Id | Section | Qui | Preuve dans le dépôt | Preuve à capturer |
@@ -308,3 +431,9 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 | D16 | D16 | Maxime | documentation | Portail développeur |
 | D18 | D18 | Maxime | `tower-etage-roles.test.ts` | Inventaire à 0 |
 | D19 | D19 | ChatGPT | `env-example-no-secrets.test.ts` | Liste Vercel |
+| C109 | C109 | Testeur + ZeyFro | — | Parcours d'un compte neuf jusqu'à Régulars |
+| C115 | C115 | ZeyFro + testeur | — | Intégrations Atlas, journal d'audit |
+| C123 | C123 | ZeyFro + testeur | — | Sécurité, AutoMod, intégrations, spam test |
+| C125 | C125 | Freebuff + testeur | `etat-compteur.test.ts`, `community-scope.test.ts`, `touch-targets.test.ts` | Compteurs, 390 px, isolation |
+| C127 | C127 | ZeyFro + testeur | — | 4 semaines de soirées, partenariats, réseaux |
+| A02 | A02 | ZeyFro | — | `#bienvenue` avant/après, refus d'écriture |
