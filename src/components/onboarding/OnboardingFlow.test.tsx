@@ -90,6 +90,7 @@ describe("guide assisté : pas de validation fictive", () => {
 
 describe("popup de connexion", () => {
   it("s'ouvre pour un ancien compte ayant passé le guide mais un profil incomplet", async () => {
+    mocks.path = "/profil";
     render(<OnboardingPrompt userId="a" progress={{ ...empty, guideCompleted: true }} />);
     await screen.findByRole("dialog");
     expect(screen.getByRole("link", { name: "Lier Steam maintenant" })).toBeTruthy();
@@ -122,6 +123,15 @@ describe("popup de connexion", () => {
     localStorage.setItem("gn:onboarding-snooze:a", String(Date.now() + 86_400_000));
     render(<OnboardingPrompt userId="a" progress={empty} />);
     await screen.findByRole("dialog");
+  });
+  it("sur l'accueil : l'écran automatique reste, sans bouton flottant (A15)", async () => {
+    const home = render(<OnboardingPrompt userId="a" progress={empty} />);
+    await screen.findByRole("dialog");
+    expect(screen.queryByRole("button", { name: "Compléter mon profil" })).toBeNull();
+    home.unmount();
+    mocks.path = "/classement";
+    render(<OnboardingPrompt userId="b" progress={empty} />);
+    expect(screen.getByRole("button", { name: "Compléter mon profil" })).toBeTruthy();
   });
   it("profil complet : plus d'écran, même sans clic « Plus tard » ni stockage", () => {
     render(<OnboardingPrompt userId="b" progress={{ ...empty, steamSkipped: true, planningReady: true, guideCompleted: true }} />);
