@@ -66,13 +66,18 @@ async function oauthHarness() {
 }
 
 describe("S04 — sécurité du retour OAuth Discord", () => {
-  it("refuse un state OAuth absent ou falsifié avant tout échange de code", async () => {
+  it.each([
+    ["absent", undefined],
+    ["falsifié", "state-falsifie"],
+  ])("refuse un state OAuth %s avant tout échange de code", async (_kind, returnedState) => {
     const { request, begin, http, signIn } = await oauthHarness();
     const authorization = await begin();
     const expectedState = authorization.searchParams.get("state");
     expect(expectedState).toBeTruthy();
 
-    const callback = await request("callback/discord?" + new URLSearchParams({ code: "simulated-code", state: "state-falsifie" }));
+    const params = new URLSearchParams({ code: "simulated-code" });
+    if (returnedState !== undefined) params.set("state", returnedState);
+    const callback = await request("callback/discord?" + params);
 
     expect(callback.headers.get("location")).not.toBe("https://app.example/");
     expect(signIn).not.toHaveBeenCalled();
