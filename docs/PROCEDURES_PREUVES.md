@@ -15,6 +15,15 @@ Chaque section dit comment **prouver** un élément du [cahier final](CAHIER_FIN
 7. **Critère** : OK seulement si le **résultat attendu** est observé exactement ; sinon KO, noter l'écart observé, ne rien corriger à la main, prévenir Maxime.
 8. **Retour arrière** : retirer la variable d'environnement concernée (ChatGPT, Vercel) et redéployer ; les données déjà écrites restent en base (aucune n'est dangereuse).
 
+### Vote d'une preuve Tower : 3 votants distincts, jamais l'auteur
+
+Une preuve de défi Tower n'est **jamais** validée par un seul vote. Règle du code (`src/lib/tower-challenge-voting.ts`, `TOWER_CHALLENGE_VOTE_QUORUM = 3`) :
+
+- **Quorum : 3 votants distincts**, l'auteur du défi exclu ; un même membre ne compte qu'une fois.
+- **Sous le quorum à la clôture** (24 h) : le vote est **prolongé une seule fois de 24 h**. Encore sous le quorum à la fin de la prolongation : `NO_QUORUM`, défi **rejeté sans pénalité**, une seule resoumission autorisée. Aucun étage n'est attribué : le défi est « échu », ce n'est pas une validation manquée.
+- **Avec le quorum** : approbations > rejets ⇒ preuve validée ; égalité ou majorité de rejets ⇒ rejetée.
+- Donc **un seul vote ✅ (même celui de ZeyFro) ne valide rien** : c'est le comportement attendu, pas un bug. Pour qu'une preuve passe, il faut trois membres distincts qui votent avant la clôture, l'auteur ne pouvant pas voter pour lui-même (vérifié par `src/lib/tower-challenge-voting.test.ts` et `src/lib/tower-challenge-proof-rules.test.ts`).
+
 ### Requêtes SQL de lecture seule réutilisées
 
 Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colonne `Community.id`, obtenu par `SELECT id, name, status FROM "Community" ORDER BY "createdAt";`).
