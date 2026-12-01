@@ -411,7 +411,7 @@ async function HomeContent({
                       {groupStats.mostPlayedGame.name}
                     </p>
                     <p className="text-xs text-muted">
-                      Jeu le plus joué · {groupStats.mostPlayedGame.count} fois
+                      Joué lors de {groupStats.mostPlayedGame.count} {plural(groupStats.mostPlayedGame.count, "soirée")}
                     </p>
                   </div>
                 </div>
