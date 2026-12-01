@@ -1,6 +1,6 @@
 # Procédures de preuve : rendre vérifiable ce qui est codé ou fait côté Discord
 
-Chaque section dit comment **prouver** un élément du [cahier final](CAHIER_FINAL.md) : prérequis, actions numérotées, résultat attendu, ce qu'il faut capturer, critère OK ou KO, retour arrière. Rédigé pour que ChatGPT ou Maxime puissent l'exécuter sans connaître le code. Les 17 éléments : C002, C003, C005, C010, C011, C045, C053, C056, C059, C093, C094, D01, D14, D15, D16, D18, D19. S'y ajoutent les six sections « Rendre vérifiable » du 30/11 : C109, C115, C123, C125, C127 et la section Discord A02 (action de ZeyFro).
+Chaque section dit comment **prouver** un élément du [cahier final](CAHIER_FINAL.md) : prérequis, actions numérotées, résultat attendu, ce qu'il faut capturer, critère OK ou KO, retour arrière. Rédigé pour que ChatGPT ou Maxime puissent l'exécuter sans connaître le code. Les 17 éléments : C002, C003, C005, C010, C011, C045, C053, C056, C059, C093, C094, D01, D14, D15, D16, D18, D19. S'y ajoutent les six sections « Rendre vérifiable » du 30/11 : C109, C115, C123, C125, C127 et la section Discord A02 (action de ZeyFro), puis les neuf sections de preuve réelle du 1/12 : C017, C029, C043, C079, C086, C087, C089, D01 et D15.
 
 **Règle de validation fonctionnelle** : une ligne passe au vert lorsque le résultat attendu est observé en Production et consigné dans le journal de [ALLUMAGES.md](ALLUMAGES.md) (date, compte, résultat, sans secret). Une capture aide à garder une trace, mais son archivage ne bloque pas un résultat directement observé. Les tests automatisés prouvent le code ; les essais réels prouvent le comportement du service.
 
@@ -454,3 +454,83 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 | C125 | C125 | Freebuff + testeur | `etat-compteur.test.ts`, `community-scope.test.ts`, `touch-targets.test.ts` | Compteurs, 390 px, isolation |
 | C127 | C127 | ZeyFro + testeur | — | 4 semaines de soirées, partenariats, réseaux |
 | A02 | A02 | ZeyFro | — | `#bienvenue` avant/après, refus d'écriture |
+
+---
+
+## Sections du 1er décembre : C017, C029, C043, C079, C086, C087, C089, D01, D15
+
+Ces neuf éléments ont déjà leur code et leurs tests. Ce qui manque est un **résultat observé en Production**, pas une correction. Chaque bloc donne le compte requis, les pages, l'action, le résultat attendu et la preuve à rendre.
+
+**Ce qu'un test local prouve et ne prouve pas** : les tests unitaires ci-dessous ont été exécutés le 1/12/2026 (`npx vitest run` sur 9 fichiers, **93 tests verts**). Ils prouvent la logique pure (libellés, permissions construites, états, lecture des données). Ils ne prouvent ni un appel Discord réel, ni une écriture en base, ni un affichage navigateur : c'est exactement ce que la preuve réelle ajoute. Les fichiers `*.integration.test.ts` demandent une base Postgres jetable (`npm run test:postgres`) et n'ont **pas** pu être lancés ici (ni Docker, ni `psql` dans cet environnement).
+
+### C017 : défi d'équipe quotidien automatique, éligibilité et anti-abus
+
+- **Compte requis** : Melah<3 (membre actif) et ZeyFro (admin) ; communauté The Tower.
+- **Pages / lieux** : `/tower` → onglet du défi du jour ; Discord `commandes-bot` pour `/tower defi`.
+- **Actions** : 1) Melah<3 ouvre `/tower` et lit le défi quotidien affiché. 2) Elle tape `/tower defi` : la réponse doit citer **le même** défi. 3) ZeyFro lance la requête SQL de lecture des attributions du jour.
+- **Attendu** : un seul défi par membre et par jour ; le même défi côté page et côté Discord ; aucune deuxième attribution le même jour même après rechargement ou nouvelle commande.
+- **Preuve à rendre** : capture datée de `/tower` + réponse Discord + sortie SQL (une ligne par membre et par jour, aucun doublon).
+- **KO si** : deux défis différents le même jour pour le même membre, ou aucun défi alors que la synchronisation du matin est passée.
+- **Laisse hors périmètre** : l'anti-abus multi-comptes (règle de modération, pas de code ici).
+
+### C029 : animations (réussites marquantes, exploits, distinctions humoristiques, résultats)
+
+- **Compte requis** : ZeyFro (admin) ; un défi validé récent est nécessaire.
+- **Pages / lieux** : `/` (bloc « À la une » / temps forts) et `/saisons`.
+- **Actions** : 1) après un défi validé, ouvrir `/` et lire le bloc des temps forts. 2) Ouvrir `/saisons` et vérifier que l'exploit figure au récapitulatif de la semaine. 3) Recharger deux fois : le même exploit ne doit pas apparaître deux fois.
+- **Attendu** : l'exploit réel s'affiche sur `/` (ou l'état vide explicite s'il n'y a rien), une seule fois, avec le bon pseudo et la bonne date.
+- **Preuve à rendre** : capture datée de `/` montrant l'exploit **et** le défi correspondant dans `/tower`.
+- **Tests locaux verts** : `community-highlights.test.ts` (11), `community-highlights.authorization.test.ts` (1).
+- **Tests non lancés ici** : `community-highlights.integration.test.ts`, `tower-weekly-recap.integration.test.ts` (Postgres requis).
+
+### C043 : tournois (inscriptions, règles, participants, résultats, annonces, classement)
+
+- **Compte requis** : organisateur (ZeyFro) + deux inscrits (Melah<3 et un compte de test).
+- **Pages / lieux** : `/tournois`, la page d'un tournoi, Discord `#tournois`.
+- **Actions** : 1) l'organisateur crée un tournoi de test et publie les règles. 2) Les deux inscrits s'inscrivent depuis la page. 3) L'organisateur saisit un résultat. 4) Consulter le classement et le fil Discord.
+- **Attendu** : inscriptions visibles des deux côtés, règles publiées dans le fil, classement mis à jour après le résultat, une seule annonce par événement (pas de doublon).
+- **Preuve à rendre** : captures datées (page d'inscription, fil Discord, classement) + absence de doublon dans le fil.
+- **Tests locaux verts** : `discord-tournament-commands.test.ts`, `discord-tournament-rsvp.test.ts` (3), `discord-tournament-autocomplete.test.ts` (6).
+- **Test non lancé ici** : `tournament-c043.integration.test.ts` (Postgres requis) — il couvre inscriptions, résultats, classement et XP côté GameNight, **pas** les annonces Discord réelles.
+
+### C079 : validation automatique Steam, repli sur le vote, « Signaler un doute »
+
+- **Compte requis** : ZeyFro (Steam lié, bibliothèque publique) ; Melah<3 pour voter.
+- **Prérequis** : commandes réenregistrées ; un défi **mesurable** attribué (`/tower-admin ajouter-mesure titre:[TEST] Steam — 30 minutes consigne:[TEST] …`).
+- **Pages / lieux** : `/tower`, Discord `#preuves-tour`.
+- **Actions** : 1) ZeyFro dépose une capture conforme au défi mesurable. 2) Constater la mesure automatique (ou le repli sur vote si la mesure est impossible). 3) Cliquer « Signaler un doute » sur une preuve.
+- **Attendu** : mesure lue depuis Steam quand le jeu est mesurable ; sinon vote à 3 votants sur 3 jours ; le signalement crée une entrée staff **sans** valider ni refuser la preuve.
+- **Preuve à rendre** : capture de la preuve avec son état final + capture du signalement côté staff.
+- **Test non lancé ici** : `tower-steam-measure.integration.test.ts` (5 tests, API simulée, Postgres requis).
+
+### C086 et D01 : console OAuth — scope `connections` demandé avec consentement explicite
+
+- **Compte requis** : **ZeyFro** (Melah<3 n'a aucun compte lié : son relevé ne prouve rien pour cette ligne).
+- **Pages / lieux** : `/parametres/connexions` (ou l'écran de consentement Discord), `/profil`.
+- **Actions** : 1) Se connecter normalement : l'écran Discord ne doit demander que `identify`, `email`, `guilds`. 2) Dans la console, demander l'import des connexions : l'écran de consentement doit s'afficher **à ce moment-là**. 3) Refuser : rien ne doit être importé et aucune erreur ne doit s'afficher. 4) Recommencer et accepter : la liste des comptes liés doit apparaître.
+- **Attendu** : le scope `connections` n'apparaît qu'après un clic explicite ; un refus laisse la console intacte sans message d'erreur ; une acceptation affiche les comptes liés.
+- **Preuve à rendre** : capture de l'écran de consentement (avant/après) + capture de la console après refus, puis après acceptation.
+- **Tests locaux verts** : `discord-connections.test.ts` (dans les 93 tests du 1/12).
+
+### C087 : niveau par jeu et matchmaking
+
+- **Compte requis** : ZeyFro (admin) + deux membres actifs avec des niveaux différents.
+- **Pages / lieux** : `/sessions/new` (formulaire d'annonce), `/joueurs`, la page d'une soirée.
+- **Actions** : 1) Créer une annonce en renseignant un niveau par jeu. 2) Consulter `/joueurs` avec un compte d'un autre niveau. 3) Vérifier le matchmaking proposé.
+- **Attendu** : le niveau saisi est enregistré et relu ; le matchmaking propose des joueurs du même palier (Débutant / Intermédiaire / Confirmé / Compétitif) ; aucun palier inventé.
+- **Preuve à rendre** : capture du formulaire rempli + capture de `/joueurs` avec le palier affiché.
+- **Test non lancé ici** : `game-levels-matchmaking.integration.test.ts` (4 utilisateurs, Postgres requis).
+
+### C089 et D15 : boosters (rôle sans permission, badge, mur des soutiens, salons)
+
+- **Compte requis** : ZeyFro (booster actif) + Melah<3 (non booster).
+- **Pages / lieux** : `/boost`, `/soutiens`, `/profil`, Discord (rôle « Soutien de la Tour », salons boosters).
+- **Actions** : 1) ZeyFro ouvre `/boost` et lit son état. 2) Vérifier dans Discord que le rôle « Soutien de la Tour » **n'a aucune permission** et que les salons boosters sont visibles. 3) Melah<3 ouvre `/soutiens` et `/profil` : elle voit le mur des soutiens mais pas les salons ni le badge.
+- **Attendu** : badge visible par le booster sur son profil et par les autres sur le mur ; salons réservés aux boosters ; rôle sans permission d'administration ni de modération.
+- **Preuve à rendre** : capture Discord des permissions du rôle (aucune cochée en gestion) + captures `/boost`, `/soutiens` et `/profil` des deux comptes.
+- **Tests locaux verts** : `booster-support.test.ts` (18), `booster-support-runner.test.ts` (13), `booster-profile.test.ts`.
+- **Tests non lancés ici** : `booster-support.integration.test.ts`, `booster-public-xp.integration.test.ts` (Postgres requis).
+
+### Distinction à conserver pour C093
+
+Le correctif de la PR #743 ne prouve que les **libellés** : « Échecs d’envoi Discord (total) », « N groupes … M occurrences cumulées », l'état vide et la limite de liste annoncée. Il ne prouve **pas** une livraison. La preuve C093 reste une **livraison suivie jusqu'au message reçu** : déclencher une écriture Discord, suivre sa ligne `NotificationDelivery` jusqu'à `SENT`, puis constater le message dans le salon. Les deux preuves sont séparées et ne se remplacent pas.
