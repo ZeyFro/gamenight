@@ -107,6 +107,22 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 - **Critère OK** : tableau capturé et les quatre grades sans droit sensible ; KO sinon (noter le rôle fautif, ne rien modifier sans décision de Maxime).
 - **Retour arrière** : sans objet (lecture seule).
 
+## C020 : défi Tower à jeu exigé et bouton « Remplacer » (deux comptes)
+
+- **Ce qu'on prouve** : `/tower-admin ajouter` accepte un jeu Steam exigé (`jeu:<appid>`), et un joueur qui n'a pas ce jeu voit sur `/tower` l'offre « Remplacer ce défi », limitée une fois et sans perte de quota ; le défi de remplacement a le même nombre d'étages.
+- **Tests existants** : `src/lib/tower-challenge-replacement.integration.test.ts` (dont B06 : jeu exigé, offre « Remplacer »), `src/lib/tower-challenge-replacement.test.ts` (équivalence par `rewardFloors`, refus si le jeu est possédé).
+- **Prérequis** : deux comptes Discord — un admin (commandes `/tower-admin`) et un joueur ; Tower et les défis allumés pour la communauté ; le joueur a lié Steam (bibliothèque lue pour savoir s'il possède le jeu) et possède au moins un jeu du serveur pour tirer un défi.
+- **Actions** :
+  1. Avec le compte admin, créer DEUX défis solo de même nombre d'étages, par exemple `etages:2` :
+     - `/tower-admin ajouter titre:[TEST] C020 — jeu non possédé consigne:[TEST] Joue une partie du jeu demandé. etages:2 jeu:<appid Steam d'un jeu que le joueur NE possède PAS>` ;
+     - `/tower-admin ajouter titre:[TEST] C020 — remplacement consigne:[TEST] Défi libre équivalent. etages:2` (sans `jeu:`, donc sans jeu exigé).
+  2. Avec le compte joueur, lancer `/tower defi` (tirage aléatoire : relancer si l'autre défi sort), puis ouvrir `/tower`.
+  3. Constater sur `/tower` : le défi affiché demande le jeu absent de la bibliothèque, le texte le nomme, et le bouton « Remplacer ce défi » apparaît.
+  4. Cliquer « Remplacer ce défi » : le défi est remplacé par un défi actif de même `etages` (2), le quota n'est pas perdu, et un deuxième remplacement est refusé.
+- **Résultat attendu** : bouton présent uniquement pour un jeu non possédé ; remplacement par un défi de même nombre d'étages ; une seule fois.
+- **Critère OK** : les étapes 2 à 4 observées avec captures datées (nom du jeu, bouton, nouveau défi) ; KO si le bouton manque pour un jeu absent, apparaît pour un jeu possédé, ou si les étages changent.
+- **Retour arrière** : supprimer les défis `[TEST] C020` depuis `/tower-admin`.
+
 ## C045 : saisons accessibles aux arrivants tardifs
 
 - **Ce qu'on prouve** : un membre arrivé en cours de saison joue la saison courante, sans rattrapage ni blocage.
@@ -296,6 +312,7 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 | C005 | C005 | ChatGPT + Maxime | `tower-layout-dryrun.test.ts` | Inventaire et vue du compte de test |
 | C010 | C010 | Maxime | `tower-etage-roles.test.ts` | Compte de rôles avant/après |
 | C011 | C011 | Maxime | : | Tableau des rôles |
+| C020 | C020 | ChatGPT + Maxime | `tower-challenge-replacement.integration.test.ts` | Deux comptes, bouton « Remplacer », même nombre d'étages |
 | C045 | C045 | Maxime | `tower-season-rules.test.ts` | `/tower` d'un arrivant, 1ᵉʳ décembre |
 | C053 | C053 | ChatGPT + Maxime | tests des espaces | Salons d'équipe et de soirée |
 | C056 | C056 | Maxime | `tower-layout-permissions.test.ts` | Sortie du diff |

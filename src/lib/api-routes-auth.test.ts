@@ -22,6 +22,10 @@ const PUBLIC_EXCEPTIONS: Record<string, string> = {
     "webhook Discord : authentifiée par signature Ed25519 (discord-signature.ts), 503 sans clé publique, 401 si invalide",
   "discord/interactions":
     "interactions Discord (/gamenight setup) : authentifiée par signature Ed25519 (discord-signature.ts), 503 sans clé publique, 401 si invalide",
+  "discord/activity/auth":
+    "échange de code OAuth Discord de l'Activité : pas de session (un iframe Discord n'en a pas) ; même origine exigée (403), code borné, identifiants serveur, 503 si non configurée",
+  "discord/activity/votes":
+    "votes de l'Activité Discord : authentifiés par le jeton OAuth Discord (Bearer vérifié auprès de discord.com/api/users/@me), puis utilisateur lié, communauté active et adhésion ACTIVE exigés ; 404 si l'activité est désactivée, 401 sinon",
 };
 
 function walk(dir: string): string[] {
