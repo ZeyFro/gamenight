@@ -47,6 +47,8 @@ export async function listPlayerClassifieds(userId: string, communityId: string,
       durationMinutes: true,
       game: { select: { id: true, name: true } },
       createdBy: { select: { id: true, discordName: true, discordAvatar: true, color: true } },
+      forumThreadId: true,
+      community: { select: { discordGuildId: true } },
     },
     orderBy: { createdAt: "desc" },
   });
