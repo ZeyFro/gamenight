@@ -24,7 +24,11 @@ concurrency:
 
 jobs:
   recette:
-    runs-on: ubuntu-latest
+    # Playwright 1.56 ne supporte pas encore ubuntu-latest = Ubuntu 26.04
+    # (échec immédiat : "does not support chromium on ubuntu26.04-x64").
+    # Ce job dédié fixe une image supportée ; les contrôles existants
+    # (verify, immutable, CI) restent sur ubuntu-latest.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:
