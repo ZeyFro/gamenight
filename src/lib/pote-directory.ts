@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { creationMemberUserWhere } from "@/lib/community-isolation";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
-import { friendPairKey, normalizeFriendSearch, relationFor, type FriendRelation } from "@/lib/friends-rules";
+import { friendPairKey, normalizeFriendSearch, relationFor, type FriendRelation, FRIEND_SEARCH_MIN_LENGTH } from "@/lib/friends-rules";
 import { isPoteFavoritesEnabled, directoryPageCount, directorySkip, normalizeDirectoryPage, POTE_DIRECTORY_PAGE_SIZE } from "@/lib/pote-favorites-rules";
 
 /**
@@ -32,15 +32,25 @@ export interface DirectoryPage {
 const EMPTY: DirectoryPage = { query: "", page: 1, pageCount: 1, pageSize: POTE_DIRECTORY_PAGE_SIZE, total: 0, hits: [] };
 
 export async function searchCommunityMembers(viewerId: string, rawQuery: unknown, rawPage: unknown = 1): Promise<DirectoryPage> {
-  const query = normalizeFriendSearch(rawQuery);
-  if (!query) return EMPTY;
+  const raw = typeof rawQuery === "string" ? rawQuery.replace(/\s+/g, " ").trim() : "";
+  if (!raw) return EMPTY;
+  // Le pseudo Discord est normalisé (longueur bornée, insensible à la casse).
+  const nameQuery = normalizeFriendSearch(raw);
+  // L'identifiant Discord complet (flocon, 17-20 chiffres en prod ; chaîne libre en test)
+  // est accepté tel quel, sans limite de longueur côté recherche exacte.
+  const discordIdQuery = raw.length >= FRIEND_SEARCH_MIN_LENGTH ? raw : null;
+  if (!nameQuery && !discordIdQuery) return EMPTY;
+  const query = nameQuery ?? raw;
   const page = normalizeDirectoryPage(rawPage);
+  const orConditions: Prisma.UserWhereInput[] = [];
+  if (nameQuery) orConditions.push({ discordName: { contains: nameQuery, mode: "insensitive" } });
+  if (discordIdQuery) orConditions.push({ discordId: discordIdQuery });
   const where: Prisma.UserWhereInput = {
     AND: [
       { id: { not: viewerId } },
       await creationMemberUserWhere(viewerId),
       profileVisibilityWhere(),
-      { OR: [{ discordName: { contains: query, mode: "insensitive" } }, { discordId: query }] },
+      { OR: orConditions },
     ],
   };
   const [total, users] = await Promise.all([
