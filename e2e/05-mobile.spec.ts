@@ -12,7 +12,7 @@ test.describe("interface mobile", () => {
     test(`pas de débordement horizontal sur ${route}`, async ({ page, login }) => {
       await login("admin");
       await page.goto(route);
-      await expect(page.locator("main")).toBeVisible();
+      await expect(page.locator("main").last()).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );

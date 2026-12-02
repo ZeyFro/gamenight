@@ -63,6 +63,7 @@ jobs:
       PROFILE_CUSTOMIZATION_ENABLED: "true"
       PROJECT_ORGANIZER_ENABLED: "true"
       SESSION_VISIBILITY_ENABLED: "true"
+      RECETTE_E2E: "true"
       RECETTE_PORT: "3100"
       CI: "true"
     steps:

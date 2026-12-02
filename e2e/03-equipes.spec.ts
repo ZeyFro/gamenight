@@ -10,7 +10,7 @@ test.describe("équipes", () => {
     await login("pote");
     await page.goto("/equipes");
 
-    const card = page.locator("main");
+    const card = page.locator("main").last();
     await expect(card).toContainText("Les Recrues de Recette");
 
     await page.getByRole("button", { name: "Rejoindre l’équipe" }).first().click();

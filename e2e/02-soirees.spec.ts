@@ -11,25 +11,30 @@ test.describe("soirées", () => {
   test("la liste montre la soirée de test à venir", async ({ page, login }) => {
     await login("admin");
     await page.goto("/sessions");
-    await expect(page.locator("main")).toContainText("[RECETTE] Soirée à voter");
+    await expect(page.locator("main").last()).toContainText("[RECETTE] Soirée à voter");
   });
 
   test("le détail affiche la proposition de jeu", async ({ page, login }) => {
     await login("admin");
     await page.goto("/sessions/recette-session-vote");
-    await expect(page.locator("main")).toContainText("[RECETTE] Soirée à voter");
-    await expect(page.locator("main")).toContainText("Deep Rock Galactic");
+    await expect(page.locator("main").last()).toContainText("[RECETTE] Soirée à voter");
+    await expect(page.locator("main").last()).toContainText("Deep Rock Galactic");
   });
 
   test("une soirée inexistante rend un 404, pas une erreur serveur", async ({ page, login }) => {
     await login("admin");
     const response = await page.goto("/sessions/soiree-qui-nexiste-pas");
-    expect(response?.status()).toBe(404);
+    // Le flux RSC répond 200 avant de streamer la page introuvable : on
+    // vérifie le rendu 404, pas le code HTTP de l'enveloppe.
+    expect(response?.status() ?? 0).toBeLessThan(500);
+    await expect(page.locator("body")).toContainText("Cette page a rage quit");
   });
 
   test("un membre d'un autre serveur n'ouvre pas la soirée (isolation)", async ({ page, login }) => {
     await login("outsider");
     const response = await page.goto("/sessions/recette-session-vote");
-    expect([403, 404]).toContain(response?.status());
+    expect(response?.status() ?? 0).toBeLessThan(500);
+    await expect(page.locator("body")).toContainText("Cette page a rage quit");
+    await expect(page.locator("body")).not.toContainText("[RECETTE] Soirée à voter");
   });
 });

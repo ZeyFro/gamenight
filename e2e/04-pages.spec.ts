@@ -9,31 +9,31 @@ test.describe("The Tower et notifications", () => {
   test("The Tower s'ouvre", async ({ page, login }) => {
     await login("admin");
     await page.goto("/tower");
-    await expect(page.locator("main")).toContainText("The Tower");
+    await expect(page.locator("main").last()).toContainText("The Tower");
   });
 
   test("le classement s'ouvre", async ({ page, login }) => {
     await login("member");
     await page.goto("/classement");
-    await expect(page.locator("main")).toBeVisible();
+    await expect(page.locator("main").last()).toBeVisible();
   });
 
   test("le centre de notifications s'ouvre", async ({ page, login }) => {
     await login("member");
     await page.goto("/notifications");
-    await expect(page.locator("main")).toContainText(/notification/i);
+    await expect(page.locator("main").last()).toContainText(/notification/i);
   });
 
   test("les projets s'ouvrent", async ({ page, login }) => {
     await login("member");
     await page.goto("/projets");
-    await expect(page.locator("main")).toContainText("Projets");
+    await expect(page.locator("main").last()).toContainText("Projets");
   });
 
   test("les tournois s'ouvrent", async ({ page, login }) => {
     await login("member");
     await page.goto("/tournois");
-    await expect(page.locator("main")).toContainText(/tournois/i);
+    await expect(page.locator("main").last()).toContainText(/tournois/i);
   });
 
   test("une URL inconnue rend un 404", async ({ page }) => {
@@ -49,7 +49,7 @@ test.describe("The Tower et notifications", () => {
     });
     for (const route of ["/sessions", "/equipes", "/projets", "/tournois", "/tower", "/notifications"]) {
       await page.goto(route);
-      await expect(page.locator("main")).toBeVisible();
+      await expect(page.locator("main").last()).toBeVisible();
     }
     expect(errors).toEqual([]);
   });
