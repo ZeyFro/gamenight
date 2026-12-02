@@ -19,8 +19,17 @@ npm run recette:e2e                       # ou : npx playwright test --project=d
 ```
 
 Le workflow `.github/workflows/recette-e2e.yml` fait exactement cela sur
-`ubuntu-latest`, avec `postgres:16` en service et publication des rapports
-(`recette/junit.xml`, `recette/html`, `test-results`) en artifact.
+**`ubuntu-24.04`** (Playwright 1.56 refuse Ubuntu 26.04, l'image actuelle de
+`ubuntu-latest` : « Playwright does not support chromium on ubuntu26.04-x64 »),
+avec `postgres:16` en service et publication des rapports (`recette/junit.xml`,
+`recette/html`, `test-results`) en artifact. Les contrôles `verify`, `immutable`
+et `CI` restent, eux, sur `ubuntu-latest`.
+
+`next start` impose `NODE_ENV=production` : le client Prisma ne bascule sur le
+PostgreSQL local que si `RECETTE_E2E=true` **et** que l'URL est locale
+(`src/lib/prisma.ts`, verrouillé par `src/lib/prisma.test.ts`). Sans cette
+dérogation, il utilise Neon — jamais la base de test. La communauté de recette
+active `communityTeamsEnabled`, sinon `/equipes` reste fermée.
 
 `webServer` construit et démarre l'application (`next build` + `next start`)
 si `RECETTE_BASE_URL` n'est pas fourni. `npm run recette:e2e:list` liste les
@@ -51,7 +60,7 @@ Auth.js, illisible en Production (secret différent, jamais dans le dépôt).
 | Équipes : rejoindre / quitter | `03-equipes.spec.ts` | réel navigateur |
 | The Tower, classement, notifications, projets, tournois | `04-pages.spec.ts` | réel navigateur (rendu, pas d'écriture) |
 | 404 et erreurs serveur | `02-soirees.spec.ts`, `04-pages.spec.ts` | réel navigateur |
-| Interface mobile (débordement, pages) | `05-mobile.spec.ts` (projet `mobile`) | réel navigateur |
+| Interface mobile (débordement, pages) | `05-mobile.spec.ts` (projet `mobile`, Chromium) | réel navigateur |
 | Commandes Discord `/aide` … `/role` | Vitest (`discord-*.test.ts`, manifest) | simulation, aucun réseau |
 | `/projet liste` → « Équipes qui recrutent » | Vitest `discord-project-command.test.ts` | simulation |
 

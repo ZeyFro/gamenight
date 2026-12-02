@@ -19,10 +19,9 @@ test.describe("équipes", () => {
     await page.getByRole("button", { name: "Quitter l’équipe" }).first().click();
     // Le départ renvoie sur la liste avec un bandeau de confirmation : on
     // recharge pour lire l'état réellement enregistré, pas le rendu en cache.
-    // Le bouton « Rejoindre » ne revient pas tout de suite (délai de 7 jours
-    // après un départ) : l'absence de « Quitter » prouve la sortie effective.
+    // Le capitaine reste membre, donc l'équipe survit au départ de Pote.
     await page.goto("/equipes");
-    await expect(page.locator("main").last()).not.toContainText("Quitter l’équipe");
-    await expect(page.getByRole("button", { name: "Rejoindre l’équipe" })).toHaveCount(0);
+    await expect(page.locator("main").last()).toContainText("Membres (1)");
+    await expect(page.getByRole("button", { name: "Quitter l’équipe" })).toHaveCount(0);
   });
 });

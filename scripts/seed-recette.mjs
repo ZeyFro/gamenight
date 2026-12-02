@@ -156,6 +156,17 @@ async function main() {
     },
     update: { isRecruiting: true, communityId: community.id, gameId: games.deadlock.id },
   });
+  // Le capitaine doit aussi être membre : sinon le premier joueur qui rejoint
+  // devient « dernier membre » et ne peut plus partir sans dissoudre l'équipe.
+  await db.communityTeamMember.upsert({
+    where: { teamId_userId: { teamId: "recette-team-recrute", userId: users.member.id } },
+    create: {
+      communityId: community.id,
+      teamId: "recette-team-recrute",
+      userId: users.member.id,
+    },
+    update: {},
+  });
 
   console.log(
     `[seed-recette] OK — communauté ${community.id}, ${Object.keys(users).length} utilisateurs de test, 3 jeux, 1 soirée en vote, 1 équipe qui recrute.`
