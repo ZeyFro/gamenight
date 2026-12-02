@@ -1,0 +1,79 @@
+name: Recette E2E (navigateur, environnement isolé)
+
+# Aucun accès Production : PostgreSQL de service jetable, sessions Auth.js
+# signées avec un secret de test, aucun appel Discord. Ne remplace ni ne
+# désactive `verify` ni `immutable`.
+on:
+  pull_request:
+    paths:
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "scripts/seed-recette.mjs"
+      - "src/**"
+      - "prisma/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/recette-e2e.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: recette-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gamenight_recette
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/gamenight_recette
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/gamenight_recette
+      AUTH_SECRET: recette-e2e-secret-local-uniquement
+      AUTH_TRUST_HOST: "true"
+      NEXTAUTH_URL: http://127.0.0.1:3100
+      ADMIN_DISCORD_IDS: e2e-zeyfro
+      COMMUNITY_ISOLATION_ENABLED: "true"
+      COMMUNITY_PICKER_ENABLED: "true"
+      RECETTE_PORT: "3100"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Schéma sur la base jetable
+        run: npx prisma migrate deploy
+      - name: Données de recette isolées
+        run: node scripts/seed-recette.mjs
+      - name: Navigateur Chromium et dépendances système
+        run: npx playwright install --with-deps chromium
+      - name: Recette navigateur
+        run: npx playwright test
+      - name: Journaux et captures en cas d'échec
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recette-e2e-${{ github.run_attempt }}
+          path: |
+            recette/html
+            recette/junit.xml
+            test-results
+          retention-days: 7
+          if-no-files-found: ignore
