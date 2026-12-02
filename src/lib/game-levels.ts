@@ -52,14 +52,41 @@ export async function listVisibleGameLevels(viewerId: string, poteId: string): P
   return readLevels(poteId);
 }
 
-/** Jeux proposables dans le formulaire : ceux de sa bibliothèque, plus ceux déjà notés (liste dédoublonnée). */
-export async function listGameLevelChoices(userId: string): Promise<{ id: string; name: string }[]> {
-  if (!isGameLevelsEnabled()) return [];
-  const games = await prisma.game.findMany({
-    where: { OR: [{ userGames: { some: { userId, owned: true } } }, { userLevels: { some: { userId } } }] },
-    select: { id: true, name: true },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    take: 300,
-  });
-  return games;
+/**
+ * Nombre de jeux proposés d'un coup dans le sélecteur.
+ *
+ * La liste est volontairement bornée (une bibliothèque Steam dépasse facilement
+ * 300 jeux et le `<select>` ne peut pas se paginer), mais elle n'est plus
+ * tronquée en silence : `total` donne le nombre réel de correspondances et
+ * `query` permet de retrouver un jeu hors de la première page.
+ */
+export const GAME_LEVEL_CHOICES_LIMIT = 200;
+
+export interface GameLevelChoices {
+  choices: { id: string; name: string }[];
+  total: number;
+}
+
+/** Jeux proposables dans le formulaire : ceux de sa bibliothèque, plus ceux déjà notés (sans doublon). */
+export async function listGameLevelChoices(
+  userId: string,
+  options: { query?: string; limit?: number } = {},
+): Promise<GameLevelChoices> {
+  if (!isGameLevelsEnabled()) return { choices: [], total: 0 };
+  const query = options.query?.trim();
+  const scope = {
+    OR: [{ userGames: { some: { userId, owned: true } } }, { userLevels: { some: { userId } } }],
+  };
+  const where = query ? { AND: [scope, { name: { contains: query, mode: "insensitive" as const } }] } : scope;
+  const limit = Math.min(Math.max(options.limit ?? GAME_LEVEL_CHOICES_LIMIT, 1), 1000);
+  const [choices, total] = await Promise.all([
+    prisma.game.findMany({
+      where,
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: limit,
+    }),
+    prisma.game.count({ where }),
+  ]);
+  return { choices, total };
 }
