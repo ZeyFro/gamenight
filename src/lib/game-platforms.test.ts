@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({ prisma: { game: { findMany: vi.fn() } } }));
-vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: vi.fn() }));
+const mocks = vi.hoisted(() => ({ groupBy: vi.fn(), findMany: vi.fn(), resolveCommunity: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({ prisma: { game: { findMany: mocks.findMany }, userGame: { groupBy: mocks.groupBy } } }));
+vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: mocks.resolveCommunity }));
 
 import {
   crossplayLabel,
@@ -10,10 +11,11 @@ import {
   isGamePlatformsEnabled,
   isPlayableByGroup,
   isPlayableOnPlayerPlatforms,
+  listPopularGamesForFamily,
   platformFamily,
 } from "@/lib/game-platforms";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 describe("flag", () => {
   it("OFF par défaut, exactement `true`", () => {
@@ -78,5 +80,58 @@ describe("saisie fiche jeu", () => {
     expect(crossplayLabel(null)).toMatch(/inconnu/);
     expect(crossplayLabel(true)).toMatch(/Crossplay/);
     expect(crossplayLabel(false)).toMatch(/Pas de/);
+  });
+});
+
+describe("jeux populaires par plateforme", () => {
+  it("classe en base par possesseurs de la communauté, sans échantillon arbitraire", async () => {
+    mocks.resolveCommunity.mockResolvedValue("community-1");
+    mocks.groupBy.mockResolvedValue([
+      { gameId: "rare", _count: { gameId: 2 } },
+      { gameId: "populaire", _count: { gameId: 9 } },
+    ]);
+    mocks.findMany.mockResolvedValue([
+      { id: "rare", name: "Rare", coverUrl: null, crossplay: null },
+      { id: "populaire", name: "Populaire", coverUrl: null, crossplay: false },
+    ]);
+
+    const games = await listPopularGamesForFamily("viewer", "PC");
+
+    expect(games.map((game) => game.id)).toEqual(["populaire", "rare"]);
+    expect(games.map((game) => game.owners)).toEqual([9, 2]);
+    const query = mocks.groupBy.mock.calls[0][0];
+    expect(query.orderBy).toEqual({ _count: { gameId: "desc" } });
+    expect(query.where).toMatchObject({
+      owned: true,
+      user: { memberships: { some: { communityId: "community-1", status: "ACTIVE" } } },
+      game: { platforms: { hasSome: ["WINDOWS", "MACOS", "LINUX"] }, userGames: { none: { userId: "viewer", owned: true } } },
+    });
+    expect(query.take).toBeGreaterThanOrEqual(100);
+  });
+
+  it("respecte la limite demandée après tri", async () => {
+    mocks.resolveCommunity.mockResolvedValue("community-1");
+    mocks.groupBy.mockResolvedValue([
+      { gameId: "a", _count: { gameId: 3 } },
+      { gameId: "b", _count: { gameId: 3 } },
+      { gameId: "c", _count: { gameId: 1 } },
+    ]);
+    mocks.findMany.mockResolvedValue([
+      { id: "c", name: "Charlie", coverUrl: null, crossplay: null },
+      { id: "b", name: "Bravo", coverUrl: null, crossplay: null },
+      { id: "a", name: "Alpha", coverUrl: null, crossplay: null },
+    ]);
+
+    const games = await listPopularGamesForFamily("viewer", "XBOX", 2);
+
+    expect(games.map((game) => game.name)).toEqual(["Alpha", "Bravo"]);
+  });
+
+  it("aucune communauté active : aucun résultat et aucune lecture", async () => {
+    mocks.resolveCommunity.mockResolvedValue(null);
+
+    expect(await listPopularGamesForFamily("viewer", "PC")).toEqual([]);
+    expect(mocks.groupBy).not.toHaveBeenCalled();
+    expect(mocks.findMany).not.toHaveBeenCalled();
   });
 });

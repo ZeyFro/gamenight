@@ -70,13 +70,13 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
   const flags = commandStates(env);
   return [
     "🎮 **GameNight — commandes disponibles**",
-    "Ces commandes se tapent dans le salon 🤖・commandes-bot du serveur (ou dans le fil privé d’une soirée).",
+    "Ces commandes se tapent dans le salon 🤖・commandes-bot du serveur (ou dans le fil privé d’une soirée), sauf `/tower` : les défis se jouent dans le salon ⚡・épreuves.",
     "**Pour toi**",
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
     `• \`/boost\` — tes avantages Booster : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
-    `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}).`,
+    `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans le salon ⚡・épreuves.`,
     "• `/equipe` — `liste`, `moi`, `rejoindre` (selon l’activation des équipes sur ton serveur).",
     `• \`/projet\` — projets d’équipe : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `creer`, `recrutement`, `espace`" : ""} (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
     `• \`/soiree\` — soirées : \`liste\`, \`voir\`, \`creer\`, \`rejoindre\`, \`quitter\` (${state(flags.sessions)}).`,

@@ -166,7 +166,7 @@ describe("enqueueBoosterSync", () => {
     open();
     expect(await enqueueBoosterSync({ communityId: "c1", guildId: GUILD, intent: "member", discordId: U1 })).toBe(true);
     expect(mocks.event).toHaveBeenCalledWith(expect.objectContaining({ category: "ADMIN", eventType: "BOOSTER_SUPPORT_SYNC", sourceId: "c1" }));
-    expect(mocks.delivery).toHaveBeenCalledWith(expect.objectContaining({ transport: "BOT", targetSlot: `${GUILD}:ADMIN:c1:booster-member-${U1}` }));
+    expect(mocks.delivery).toHaveBeenCalledWith(expect.objectContaining({ transport: "BOT", rearm: true, targetSlot: `${GUILD}:ADMIN:c1:booster-member-${U1}` }));
   });
   it("refuse un identifiant de membre invalide et renvoie false si la file échoue", async () => {
     open();

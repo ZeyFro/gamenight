@@ -78,19 +78,32 @@ export async function listPopularGamesForFamily(userId: string, family: Platform
   const communityId = await resolveActiveCommunityId(userId);
   if (!communityId) return [];
   const platforms = PLATFORM_FAMILIES.find((entry) => entry.key === family)!.platforms as readonly string[];
-  const games = await prisma.game.findMany({
+  // Le classement se fait en base, sur le nombre de possesseurs de la communauté.
+  // Avant, `take: 300` sans tri prenait un sous-ensemble arbitraire du catalogue :
+  // les jeux réellement populaires du serveur pouvaient manquer à l'appel.
+  const ranked = await prisma.userGame.groupBy({
+    by: ["gameId"],
     where: {
-      platforms: { hasSome: [...platforms] },
-      userGames: { none: { userId, owned: true } },
+      owned: true,
+      user: { memberships: { some: { communityId, status: "ACTIVE" } } },
+      game: {
+        platforms: { hasSome: [...platforms] },
+        userGames: { none: { userId, owned: true } },
+      },
     },
-    select: {
-      id: true, name: true, coverUrl: true, crossplay: true,
-      userGames: { where: { owned: true, user: { memberships: { some: { communityId, status: "ACTIVE" } } } }, select: { userId: true } },
-    },
-    take: 300,
+    _count: { gameId: true },
+    orderBy: { _count: { gameId: "desc" } },
+    // Marge pour départager les ex æquo par nom sans perdre un jeu à égalité au seuil.
+    take: Math.max(limit * 5, 100),
+  });
+  if (ranked.length === 0) return [];
+  const counts = new Map(ranked.map((row) => [row.gameId, row._count.gameId]));
+  const games = await prisma.game.findMany({
+    where: { id: { in: [...counts.keys()] } },
+    select: { id: true, name: true, coverUrl: true, crossplay: true },
   });
   return games
-    .map((game) => ({ id: game.id, name: game.name, coverUrl: game.coverUrl, crossplay: game.crossplay, owners: game.userGames.length }))
+    .map((game) => ({ id: game.id, name: game.name, coverUrl: game.coverUrl, crossplay: game.crossplay, owners: counts.get(game.id) ?? 0 }))
     .sort((a, b) => b.owners - a.owners || a.name.localeCompare(b.name, "fr"))
     .slice(0, limit);
 }
