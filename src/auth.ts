@@ -22,6 +22,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Discord({
       issuer: "https://discord.com",
+      checks: ["pkce", "state"],
       authorization: { params: { scope: "identify email guilds" } },
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
