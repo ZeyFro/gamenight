@@ -26,6 +26,20 @@ describe("musée : rendu serveur", () => {
     expect(html).not.toContain('name="creationKey"');
   });
 
+  it("affiche un exploit comme trophée du Hall of Fame", async () => {
+    list.mockResolvedValue({ communityId: "a", communityName: "Serveur A", canModerate: false, items: [{
+      ...item,
+      kind: "FAME",
+      title: "Sauvetage au dernier instant",
+      mediaUrl: null,
+    }], hasNext: false });
+
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+
+    expect(html).toContain("🏆 Sauvetage au dernier instant");
+    expect(html).not.toContain("🙈 Sauvetage au dernier instant");
+  });
+
   it("ne propose pas d'édition à un ancien auteur sans rôle de modération", async () => {
     currentUser.mockResolvedValue({ id: "other" });
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
