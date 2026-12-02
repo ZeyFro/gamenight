@@ -78,6 +78,9 @@ export async function enqueueTeamSpaceSync(
       channel: "DISCORD_CHANNEL",
       transport: "BOT",
       operation: "SEND",
+      // B02/C003 : même créneau = un seul SEND, ré-armé. « Rejoint puis quitte » reste couvert : le résolveur relit
+      // l'état courant (join/leave) à l'exécution, donc ré-armer réapplique bien le retrait sur la ligne existante.
+      rearm: true,
       recipientKey: `team:${input.teamId}`,
       targetSlot: slotFor(community.discordGuildId, input.teamId, input.intent, input.discordId),
     });
