@@ -53,6 +53,16 @@ jobs:
       ADMIN_DISCORD_IDS: e2e-zeyfro
       COMMUNITY_ISOLATION_ENABLED: "true"
       COMMUNITY_PICKER_ENABLED: "true"
+      # Fonctionnalités couvertes par la recette : activées uniquement dans ce
+      # job isolé (jamais de variable de Production modifiée).
+      LAUNCH_TEXTS_ENABLED: "true"
+      NAV_TOWER_ENABLED: "true"
+      NOTIFICATION_CENTER_ENABLED: "true"
+      TOWER_CHALLENGES_ENABLED: "true"
+      PROFILE_VISIBILITY_ENABLED: "true"
+      PROFILE_CUSTOMIZATION_ENABLED: "true"
+      PROJECT_ORGANIZER_ENABLED: "true"
+      SESSION_VISIBILITY_ENABLED: "true"
       RECETTE_PORT: "3100"
       CI: "true"
     steps:
@@ -66,8 +76,8 @@ jobs:
         run: npx prisma migrate deploy
       - name: Données de recette isolées
         run: node scripts/seed-recette.mjs
-      # L'image `ubuntu-latest` peut précéder le support de `install-deps`
-      # (constat du 02/12 : Ubuntu 26.04, échec immédiat de `--with-deps`).
+      # Image fixée en 24.04 : Playwright 1.56 refuse Ubuntu 26.04
+      # (« Playwright does not support chromium on ubuntu26.04-x64 »).
       # Les images GitHub embarquent déjà les bibliothèques de Chrome/Edge ;
       # on tente quand même l'installation des dépendances sans bloquer.
       - name: Navigateur Chromium et dépendances système

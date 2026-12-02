@@ -6,13 +6,20 @@ import { expect, test } from "./support/fixtures";
  * garde admin). Aucune preuve Production n'est revendiquée ici.
  */
 test.describe("authentification et autorisations", () => {
-  for (const route of ["/sessions", "/potes", "/equipes", "/notifications", "/admin"]) {
+  for (const route of ["/sessions", "/potes", "/equipes", "/notifications"]) {
     test(`visiteur non connecté redirigé depuis ${route}`, async ({ page }) => {
       const response = await page.goto(route);
       expect(response?.status() ?? 0).toBeLessThan(500);
       await expect(page).toHaveURL(/\/$/);
     });
   }
+
+  test("visiteur non connecté : l'administration répond 404", async ({ page }) => {
+    // Le proxy refuse /admin aux non-admins sans révéler la route (404, pas 403).
+    const response = await page.goto("/admin");
+    expect(response?.status()).toBe(404);
+    await expect(page.locator("body")).not.toContainText("Administration GameNight");
+  });
 
   test("une session signée ouvre les soirées", async ({ page, login }) => {
     await login("admin");

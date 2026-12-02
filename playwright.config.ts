@@ -37,8 +37,12 @@ export default defineConfig({
     timezoneId: "Europe/Paris",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["iPhone 13"], browserName: "chromium" } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /05-mobile\.spec\.ts/ },
+    {
+      name: "mobile",
+      use: { ...devices["iPhone 13"], browserName: "chromium" },
+      testMatch: /05-mobile\.spec\.ts/,
+    },
   ],
   webServer: process.env.RECETTE_BASE_URL
     ? undefined

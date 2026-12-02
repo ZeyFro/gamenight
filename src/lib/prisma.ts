@@ -1,7 +1,10 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 
-const testDatabaseUrl = process.env.NODE_ENV !== "production" ? process.env.TEST_DATABASE_URL : undefined;
+// Tests de recette : un PostgreSQL local réel remplace Neon, y compris sous
+// `next start` (NODE_ENV=production). La garde ci-dessous interdit toute URL
+// non locale, et la Production Vercel ne définit jamais TEST_DATABASE_URL.
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 if (testDatabaseUrl) {
   const url = new URL(testDatabaseUrl);
   if (!["postgres:", "postgresql:"].includes(url.protocol) || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
