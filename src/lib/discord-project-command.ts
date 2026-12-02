@@ -92,17 +92,21 @@ export function findProject(teams: Team[], query: string): { kind: "FOUND"; team
 
 export function renderProjectList(teams: Team[]): string {
   const open = teams.filter((team) => team.isRecruiting && team._count.members < team.maxMembers);
-  if (open.length === 0) return "Aucun projet ne recrute pour le moment.";
-  return `🗂️ Projets qui recrutent :\n${open
+  // `/projet` est une façade sur les ÉQUIPES (`CommunityTeam`). Une équipe sans ligne `Project`
+  // n'est donc pas un projet à organisateur : ne jamais la présenter comme telle (constat Production
+  // du 02/12/2026 : « TEST RECETTE — équipe temporaire » affichée comme projet recrutant).
+  const hint = "ℹ️ Les projets à organisateur (date de fin, candidatures validées) sont sur GameNight : /projets.";
+  if (open.length === 0) return `Aucune équipe ne recrute pour le moment.\n${hint}`;
+  return `🛡️ Équipes qui recrutent :\n${open
     .slice(0, 12)
     .map((team) => `• ${clean(team.name)} — ${team.game.name} · ${clean(team.platform)} · ${team._count.members}/${team.maxMembers} · ID ${team.id}`)
-    .join("\n")}`.slice(0, MAX_CONTENT);
+    .join("\n")}\n${hint}`.slice(0, MAX_CONTENT);
 }
 
 export function renderProjectDetail(team: Team): string {
   const captain = team.captain?.discordName ?? team.createdBy.discordName;
   return [
-    `🗂️ **${clean(team.name)}** — ${team.game.name} · ${clean(team.platform)}`,
+    `🛡️ Équipe **${clean(team.name)}** — ${team.game.name} · ${clean(team.platform)}`,
     `Objectif : ${clean(team.description ?? "")}`.slice(0, 600),
     `Places : ${team._count.members}/${team.maxMembers} · ${team.isRecruiting ? "recrute" : "ne recrute pas"}`,
     `Capitaine : ${clean(captain)}`,
