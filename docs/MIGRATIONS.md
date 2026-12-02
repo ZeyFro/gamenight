@@ -180,7 +180,53 @@ La garde est livrée en **mode rapport** : sans `MIGRATION_GATE_ENFORCE=true` el
 
 Si l'une des preuves échoue (migration en attente, base illisible, rôle refusé), ne pas activer : corriger d'abord.
 
-## Vérification de restauration Neon (lecture seule, sans toucher à Production)
+
+## Migration en attente de fusion de #772 : 20261202090000_potes_favoris
+
+**Statut** : PR #772 ouverte, migration non appliquée en Production, en attente de l'accord du propriétaire (fusion = accord).
+
+### Objet
+Création de la table `PoteFavorite` (favoris personnels de Potes), plafond 200 par propriétaire, idempotent, gardes communauté/profil masqué. Migration additive uniquement (table + index + clés étrangères, aucune donnée existante touchée).
+
+### SQL appliqué (prisma/migrations/20261202090000_potes_favoris/migration.sql)
+```sql
+CREATE TABLE "PoteFavorite" (
+    "id" TEXT NOT NULL,
+    "ownerId" TEXT NOT NULL,
+    "targetId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PoteFavorite_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "PoteFavorite_ownerId_targetId_key" ON "PoteFavorite"("ownerId", "targetId");
+CREATE INDEX "PoteFavorite_targetId_idx" ON "PoteFavorite"("targetId");
+ALTER TABLE "PoteFavorite" ADD CONSTRAINT "PoteFavorite_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "PoteFavorite" ADD CONSTRAINT "PoteFavorite_targetId_fkey" FOREIGN KEY ("targetId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+```
+
+### Rollback manuel (prisma/rollbacks/20261202090000_potes_favoris.sql)
+```sql
+DROP TABLE IF EXISTS "PoteFavorite";
+```
+À exécuter uniquement sur décision du propriétaire, dans la console SQL Neon, branche `production`.
+
+### Contrôle après application
+1. `prisma migrate status` doit indiquer « Database schema is up to date » et lister `20261202090000_potes_favoris` parmi les migrations appliquées.
+2. Vérifier que la table `PoteFavorite` existe avec les deux index et les deux contraintes de clé étrangère.
+3. Lancer la suite d'intégration PostgreSQL locale : `TEST_DATABASE_URL=... npm run test:postgres -- src/lib/pote-directory.integration.test.ts src/lib/pote-invites.integration.test.ts` → 13/13 verts.
+4. Vérifier que le code applicatif démarre sans erreur Prisma (`poteFavorite` disponible sur le client).
+
+### Sauvegarde
+Avant la fusion, créer une branche Neon datée depuis `production` (point de restauration) et noter l'heure UTC. Ne jamais supprimer les branches de sauvegarde existantes.
+
+### Procédure de récupération
+1. Revenir au code précédent (Instant Rollback Vercel) en laissant la migration en place (suffit presque toujours).
+2. Si la migration elle-même pose problème : exécuter `prisma/rollbacks/20261202090000_potes_favoris.sql` dans la console SQL Neon, puis `npx prisma migrate resolve --rolled-back 20261202090000_potes_favoris`.
+3. Les données écrites dans la table supprimée depuis la migration sont perdues.
+
+### Risques
+- Migration additive : l'ancien code ignore la table en plus. Aucun changement de schéma existant.
+- Fenêtre « nouveau code, ancien schéma » : le build Production échoue volontairement (garde de build) si la migration n'est pas appliquée ; l'ancien déploiement reste servi.
+
 
 Objectif : prouver qu'une restauration à un instant donné fonctionne dans ce projet, avant la première migration.
 
