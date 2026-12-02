@@ -638,3 +638,8 @@ La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditio
 Ne pas publier de valeur de serveur dans `.env.example`.
 
 **Relais forum des annonces de joueurs (D3, [#639](https://github.com/ZeyFro/gamenight/pull/639))** : `PLAYER_CLASSIFIED_FORUM_RELAY_ENABLED` ne peut être allumé **qu'après la fusion de #639** ET une **vérification propre du profil masqué** (un profil masqué n'est jamais relayé sur le forum). La permission « Gérer les fils » doit aussi être accordée avant ([PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md)). Avant ces deux conditions : éteint.
+
+
+### Recette technique A23 — 2 décembre 2026 (lecture seule)
+
+Vercel Production, déploiement `dpl_ChX4MEo2JxTZVzomYDTRiPCVmkS1`, relevé ChatGPT du 02/12 à 22:57 Paris. Trois exécutions naturelles de `GET /api/cron/tower-steam-autovalidate` : 22:30:50 (37 ms), 22:40:34 (771 ms), 22:50:33 (55 ms). Les trois journaux de fin indiquent `enabled:true`, `checked:0`, `failed:0`, sans erreur « Transaction not found ». Le contrôle demandé pour A23 après #663 est satisfait ; il ne valide pas le traitement d'un défi mesurable (C079), absent de ces passages. Aucun cron déclenché manuellement, aucune écriture de recette en Production.
