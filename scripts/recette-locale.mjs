@@ -55,7 +55,7 @@ try {
       const name = "authjs.session-token";
       const value = await encode({ secret: process.env.AUTH_SECRET, salt: name, maxAge: 3600, token: { discordId: user.discordId, sessionCreatedAt: Date.now() } });
       await context.addCookies([{ name, value, url: origin, httpOnly: true, sameSite: "Lax" }]);
-      await context.addInitScript(id => sessionStorage.setItem(`gn:onboarding-prompt:${id}`, "later"), user.id);
+      // Le rappel utilise désormais localStorage et gn:onboarding-snooze (3 jours).\n      await context.addInitScript(id => localStorage.setItem(`gn:onboarding-snooze:${id}`, String(Date.now())), user.id);
     }
     const page = await context.newPage();
     page.setDefaultTimeout(30_000);
