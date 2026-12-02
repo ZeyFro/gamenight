@@ -17,6 +17,9 @@ test.describe("équipes", () => {
     await expect(page.getByRole("button", { name: "Quitter l’équipe" }).first()).toBeVisible();
 
     await page.getByRole("button", { name: "Quitter l’équipe" }).first().click();
+    // Le départ renvoie sur la liste avec un bandeau de confirmation : on
+    // recharge pour lire l'état réellement enregistré, pas le rendu en cache.
+    await page.goto("/equipes");
     await expect(page.getByRole("button", { name: "Rejoindre l’équipe" }).first()).toBeVisible();
   });
 });
