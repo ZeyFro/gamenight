@@ -68,7 +68,10 @@ describe("Discord OAuth issuer (real Auth.js callback, simulated HTTP)", () => {
     expect(location.origin).toBe("https://discord.com");
     expect(location.searchParams.get("scope")?.split(" ")).toEqual(["identify", "email", "guilds"]);
     expect(location.searchParams.get("code_challenge_method")).toBe("S256");
-    const params = new URLSearchParams({ code: "simulated-code" });
+    const params = new URLSearchParams({
+      code: "simulated-code",
+      state: location.searchParams.get("state") ?? "",
+    });
     if (issuer !== undefined) params.set("iss", issuer);
     const callback = await request(`callback/discord?${params}`);
     expect(callback.status).toBe(302);
