@@ -79,7 +79,9 @@ jobs:
       - name: Générer le secret Auth.js éphémère
         shell: bash
         run: |
-          echo "AUTH_SECRET=$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')" >> "$GITHUB_ENV"
+          secret=$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')
+          echo "::add-mask::$secret"
+          echo "AUTH_SECRET=$secret" >> "$GITHUB_ENV"
 
       - name: Appliquer les migrations uniquement sur Postgres jetable
         run: npx prisma migrate deploy
