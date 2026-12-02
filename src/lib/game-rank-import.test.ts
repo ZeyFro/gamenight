@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({ findFirst: vi.fn(), upsert: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { game: { findFirst: db.findFirst }, userGameRank: { upsert: db.upsert } } }));
 
-import { importRanksForUser, isGameRankImportEnabled } from "@/lib/game-rank-import";
+import { importRanksForUser, isGameRankImportEnabled, hypixelPackageLabel } from "@/lib/game-rank-import";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
@@ -91,5 +91,84 @@ describe("C102 — import des rangs", () => {
     const result = await importRanksForUser({ id: "user", riotId: "Pseudo#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
     expect(result.imported).toBe(0);
     expect(db.upsert).not.toHaveBeenCalled();
+  });
+
+  it("choisit la file TFT classée, pas le Double Up", async () => {
+    vi.stubEnv("GAME_RANK_IMPORT_ENABLED", "true");
+    vi.stubEnv("RIOT_LOL_API_KEY", "test-riot-lol-key");
+    vi.stubEnv("RIOT_TFT_API_KEY", "test-riot-tft-key");
+    db.findFirst.mockResolvedValue({ id: "game-id" });
+    db.upsert.mockResolvedValue({});
+    const fixtures = [
+      { puuid: "puuid" },
+      { id: "summoner-id" },
+      [],
+      [
+        { queueType: "RANKED_TFT_DOUBLE_UP", tier: "IRON", rank: "IV", leaguePoints: 1 },
+        { queueType: "RANKED_TFT", tier: "DIAMOND", rank: "III", leaguePoints: 44 },
+      ],
+    ];
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(fixtures.shift() ?? []), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    expect(result.imported).toBe(1);
+    expect(db.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ gameCode: "tft", rank: "DIAMOND", division: "III", points: 44 }),
+    }));
+  });
+
+  it("garde le rang League of Legends quand seule l'API TFT échoue", async () => {
+    vi.stubEnv("GAME_RANK_IMPORT_ENABLED", "true");
+    vi.stubEnv("RIOT_LOL_API_KEY", "test-riot-lol-key");
+    vi.stubEnv("RIOT_TFT_API_KEY", "test-riot-tft-key");
+    db.findFirst.mockResolvedValue({ id: "game-id" });
+    db.upsert.mockResolvedValue({});
+    const fixtures = [
+      { puuid: "puuid" },
+      { id: "summoner-id" },
+      [{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", rank: "II", leaguePoints: 75 }],
+    ];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/tft/league/")) return new Response("{}", { status: 503 });
+      return new Response(JSON.stringify(fixtures.shift() ?? []), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    expect(result.imported).toBe(1);
+    expect(db.upsert).toHaveBeenCalledTimes(1);
+    expect(db.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ gameCode: "league", rank: "GOLD" }),
+    }));
+  });
+
+  it("affiche MVP++ d'après monthlyPackageRank au lieu de l'ancien MVP+", () => {
+    expect(hypixelPackageLabel("SUPERSTAR")).toBe("MVP++");
+    expect(hypixelPackageLabel("MVP_PLUS")).toBe("MVP_PLUS");
+    expect(hypixelPackageLabel("NONE")).toBeUndefined();
+    expect(hypixelPackageLabel(undefined)).toBeUndefined();
+  });
+
+  it("importe MVP++ depuis monthlyPackageRank quand newPackageRank est périmé", async () => {
+    vi.stubEnv("GAME_RANK_IMPORT_ENABLED", "true");
+    vi.stubEnv("HYPIXEL_API_KEY", "test-hypixel-key");
+    db.findFirst.mockResolvedValue({ id: "game-id" });
+    db.upsert.mockResolvedValue({});
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = url.includes("minecraftservices.com")
+        ? { id: "hypixel-uuid" }
+        : { player: { newPackageRank: "MVP_PLUS", monthlyPackageRank: "SUPERSTAR" } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await importRanksForUser({ id: "user", riotId: null, faceitNickname: null, hypixelUsername: "hypixel-player", steamId64: null });
+    expect(result.imported).toBe(1);
+    expect(db.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ gameCode: "hypixel", rank: "MVP++" }),
+    }));
   });
 });

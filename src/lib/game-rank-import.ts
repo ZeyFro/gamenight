@@ -23,6 +23,11 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.length ? value : undefined; }
 function integer(value: unknown): number | undefined { return typeof value === "number" && Number.isSafeInteger(value) ? value : undefined; }
+/** Rang Hypixel lisible : `SUPERSTAR` est la valeur API de MVP++. */
+export function hypixelPackageLabel(value: string | undefined): string | undefined {
+  if (!value || value === "NONE") return undefined;
+  return value === "SUPERSTAR" ? "MVP++" : value;
+}
 function riotParts(value: string): [string, string] | null {
   const index = value.lastIndexOf("#");
   return index > 0 && index < value.length - 1 ? [value.slice(0, index), value.slice(index + 1)] : null;
@@ -43,14 +48,20 @@ async function riotRanks(riotId: string): Promise<RankResult[]> {
   const lolKey = process.env.RIOT_LOL_API_KEY;
   const tftKey = process.env.RIOT_TFT_API_KEY;
   if (!lolKey && !tftKey) return [];
-  const [lol, tft] = await Promise.all([
+  // Une file en erreur ne doit pas annuler l'autre : un incident sur l'API TFT ne
+  // doit pas empêcher la mise à jour du rang League of Legends déjà obtenu.
+  const [lolSettled, tftSettled] = await Promise.allSettled([
     lolKey ? getJson(`https://${platform}.api.riotgames.com/lol/league/v4/entries/by-summoner/${encodeURIComponent(summonerId)}`, { "X-Riot-Token": lolKey }) : Promise.resolve([]),
     tftKey ? getJson(`https://${platform}.api.riotgames.com/tft/league/v1/entries/by-summoner/${encodeURIComponent(summonerId)}`, { "X-Riot-Token": tftKey }) : Promise.resolve([]),
-  ]).catch(() => [[], []] as unknown as [Json, Json]);
+  ]);
+  const lol = lolSettled.status === "fulfilled" ? lolSettled.value : [];
+  const tft = tftSettled.status === "fulfilled" ? tftSettled.value : [];
   const entries = (value: unknown): RiotLeagueEntry[] => Array.isArray(value) ? value as RiotLeagueEntry[] : [];
-  const best = (rows: RiotLeagueEntry[]) => rows.find(row => row.queueType === "RANKED_SOLO_5x5") ?? rows[0];
-  const lolEntry = best(entries(lol));
-  const tftEntry = best(entries(tft));
+  // La file attendue dépend du jeu : sans ça, un joueur TFT inscrit aussi en
+  // Double Up pouvait voir le rang Double Up à la place du rang TFT classé.
+  const best = (rows: RiotLeagueEntry[], queueType: string) => rows.find(row => row.queueType === queueType) ?? rows[0];
+  const lolEntry = best(entries(lol), "RANKED_SOLO_5x5");
+  const tftEntry = best(entries(tft), "RANKED_TFT");
   return [
     ...(lolEntry?.tier ? [{ game: "league", provider: "RIOT", rank: lolEntry.tier, division: lolEntry.rank, points: lolEntry.leaguePoints, profileUrl: "https://www.leagueoflegends.com/" }] : []),
     ...(tftEntry?.tier ? [{ game: "tft", provider: "RIOT", rank: tftEntry.tier, division: tftEntry.rank, points: tftEntry.leaguePoints, profileUrl: "https://teamfighttactics.leagueoflegends.com/" }] : []),
@@ -77,7 +88,9 @@ async function hypixelRank(username: string): Promise<RankResult[]> {
   if (!uuid) return [];
   const response = await getJson(`https://api.hypixel.net/v2/player?uuid=${encodeURIComponent(uuid)}`, { "API-Key": key });
   const player = response.player && typeof response.player === "object" ? response.player as Json : {};
-  const rank = text(player.rank) ?? text(player.newPackageRank) ?? text(player.packageRank);
+  // `monthlyPackageRank` porte MVP++ (`SUPERSTAR`) : sans lui, un MVP++ était affiché
+  // avec son ancien `newPackageRank` (MVP+). `rank` reste prioritaire (rôle staff).
+  const rank = text(player.rank) ?? hypixelPackageLabel(text(player.monthlyPackageRank)) ?? text(player.newPackageRank) ?? text(player.packageRank);
   return rank ? [{ game: "hypixel", provider: "HYPIXEL", rank, profileUrl: `https://plancke.io/hypixel/player/${encodeURIComponent(username)}` }] : [];
 }
 

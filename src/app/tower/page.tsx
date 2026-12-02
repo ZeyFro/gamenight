@@ -20,6 +20,7 @@ import { plural } from "@/lib/plural";
 import { expiredSoloChallengeMessage, isChallengeExpired } from "@/lib/tower-challenge-expiry";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
+import { publicPlayerName } from "@/lib/public-name";
 
 export const metadata = pageMetadata("The Tower");
 
@@ -81,7 +82,8 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   const names = leaderboard.status === "LEADERBOARD" && leaderboard.entries.length
     ? await prisma.user.findMany({ where: { discordId: { in: leaderboard.entries.map(entry => entry.discordId) } }, select: { discordId: true, discordName: true } })
     : [];
-  const nameByDiscordId = new Map(names.map(member => [member.discordId, member.discordName]));
+  // A18 : le classement Tower est public — le pseudo passe par le même filtre que /classement.
+  const nameByDiscordId = new Map(names.map(member => [member.discordId, publicPlayerName(member.discordName)]));
   const discordChannel = community?.discordGuildId && process.env.TOWER_DISCORD_CHANNEL_ID
     ? `https://discord.com/channels/${community.discordGuildId}/${process.env.TOWER_DISCORD_CHANNEL_ID}` : null;
 
