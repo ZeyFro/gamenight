@@ -58,4 +58,10 @@ describe("(A18) pseudos injurieux masqués", () => {
     expect(classement).toContain("/guide#pseudo-injurieux");
     expect(readFileSync("src/app/guide/page.tsx", "utf8")).toContain('id="pseudo-injurieux"');
   });
+
+  it("le classement Tower, son palmarès et le récapitulatif hebdomadaire masquent aussi (A18)", () => {
+    expect(readFileSync("src/app/tower/page.tsx", "utf8")).toContain("publicPlayerName(");
+    expect(readFileSync("src/lib/tower-season-podium.ts", "utf8")).toContain("publicPlayerName(");
+    expect(readFileSync("src/lib/tower-weekly-recap.ts", "utf8")).toContain("publicPlayerName(");
+  });
 });
