@@ -135,13 +135,14 @@ export default async function ProfilParametresPage({
     identifiants?: string;
     connexions?: string;
     niveaux?: string;
+    q?: string;
     style?: string;
   }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
 
-  const { steam, count, upload, family, new: newCount, notifications, gouts, materiel, habitudes, identifiants, connexions, niveaux, style } = await searchParams;
+  const { steam, count, upload, family, new: newCount, notifications, gouts, materiel, habitudes, identifiants, connexions, niveaux, q, style } = await searchParams;
   const connectionsEnabled = isDiscordConnectionsScopeEnabled();
   const suggestions = connectionsEnabled
     ? await prisma.platformConnectionSuggestion.findMany({ where: { userId: user.id }, select: { platform: true, value: true } })
@@ -216,7 +217,7 @@ export default async function ProfilParametresPage({
           </div>}
         </Card>
       </StaggerItem>}
-      {isGameLevelsEnabled() && <StaggerItem><GameLevelsSettings userId={user.id} feedback={niveaux} /></StaggerItem>}
+      {isGameLevelsEnabled() && <StaggerItem><GameLevelsSettings userId={user.id} feedback={niveaux} query={q} /></StaggerItem>}
       <StaggerItem>
         <Card className="flex flex-col gap-4">
           <h2 className="font-semibold">Mes identifiants de jeu</h2>
