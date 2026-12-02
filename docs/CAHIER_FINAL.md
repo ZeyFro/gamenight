@@ -1,8 +1,8 @@
 # Cahier des charges — la ligne d'arrivée
 
-> Relevé éditorial mis à jour le 29 novembre 2026. **Aucune date de lancement fixe** : l’ouverture intervient lorsque les **61 lignes actives** sont toutes vertes. Cinq lignes (C096, C097, C098, C101, C103) sont retirées du cahier (🚫, après le serveur maison) ; C099 et C100 restent reportées après le lancement ; C095 (traduction) et C102 (import des rangs) restent à coder. **L'état courant de chaque ligne est dans [ETAT.md](ETAT.md)**, seule source de vérité. Le présent tableau et [LANCEMENT_GO.md](LANCEMENT_GO.md) forment la ligne d’arrivée.
+> Relevé éditorial mis à jour le 29 novembre 2026. **Aucune date de lancement fixe** : l’ouverture intervient lorsque les **58 lignes actives** sont toutes vertes. Huit lignes (C096, C097, C098, C101, C103, C108, C111, C112) sont retirées du cahier (🚫) ; C099 et C100 restent reportées après le lancement ; C095 (traduction) et C102 (import des rangs) restent à coder. **L'état courant de chaque ligne est dans [ETAT.md](ETAT.md)**, seule source de vérité. Le présent tableau et [LANCEMENT_GO.md](LANCEMENT_GO.md) forment la ligne d’arrivée.
 >
-> **Périmètre** : 148 lignes au total. Le jalon d’ouverture couvre 61 lignes actives ; cinq lignes sont retirées (🚫) et C099, C100 sont reportées après le lancement (décisions du 29/11). Les états plus anciens ci-dessous ne valent pas validation actuelle : une ligne ne passe au vert que selon la règle de preuve amendée ci-dessous.
+> **Périmètre** : 148 lignes au total. Le jalon d’ouverture couvre 58 lignes actives ; huit lignes sont retirées (🚫) et C099, C100 sont reportées après le lancement (décisions du 29/11 et 01/12). Les états plus anciens ci-dessous ne valent pas validation actuelle : une ligne ne passe au vert que selon la règle de preuve amendée ci-dessous.
 >
 > **Plan d'allumage** : [ALLUMAGES.md](ALLUMAGES.md), lots A à H, faits par ChatGPT dans Vercel, un lot à la fois. **Questions** : [QUESTIONS_MAXIME.md](QUESTIONS_MAXIME.md). **Lots de code** : section « Lots de code » en fin de page.
 > **Règle de preuve (amendée le 27/11/2026)** : les comptes **ZeyFro ou Melah** sont acceptés. L’**accès, la visibilité, la confidentialité et l’arrivée** se vérifient avec **Melah**. Pour les lignes qui demandent **3 comptes ou plus**, un **scénario automatisé multi-utilisateurs**, daté et consigné, est accepté ; les **éléments Discord** sont vérifiés en réel. Un flag activé, une page affichée ou un test automatisé seul ne valide pas une exigence fonctionnelle. Aucun flag ne sera allumé sans accord explicite de Maxime.
@@ -10,14 +10,14 @@
 ## Suivi hebdomadaire et seuil d’ouverture
 
 - Total du cahier : **148 lignes**.
-- Seuil d’ouverture : **61 lignes actives vertes sur 61**.
-- Hors lancement : **5 lignes retirées (🚫 : C096, C097, C098, C101, C103)** et **2 lignes reportées (C099, C100)**.
+- Seuil d’ouverture : **61 lignes actives vertes sur 61** — le nombre de lignes vertes n’est **pas** recopié ici : il est tenu par [ETAT.md](ETAT.md) (compteur en tête, vérifié par la CI) et les lignes ✅ sont dans [ETAT_VERT.md](ETAT_VERT.md).
+- Hors lancement : **8 lignes retirées (🚫 : C096, C097, C098, C101, C103, C108, C111, C112)** et **2 lignes reportées (C099, C100)**.
 - Pour chaque relevé hebdomadaire, indiquer la date, le nombre de lignes vertes sur 148, le nombre de lignes bloquées et leurs identifiants. Une ligne compte verte avec une preuve datée et consignée, selon la règle amendée du 27/11 (ZeyFro ou Melah ; scénario automatisé accepté à partir de 3 comptes ; Discord vérifié en réel).
 - **Relevé du 27/11/2026 : recalculé** selon cette règle de preuve (voir le résumé ci-dessous).
 
 ## Résumé — relevé du 29/11/2026
 
-Les nombres ci-dessous sont **recomptés ligne par ligne** depuis le tableau « Les éléments » (148 lignes). Les scénarios automatisés sont une preuve de code, mais ne remplacent pas le test non-admin demandé par D1 et l’amendement 3. Les preuves réelles du 29/11 font passer C091 au vert ; C037, C039, C043, C044 et C076 restent partielles ; les autres lignes couvertes seulement par CI restent en attente du contrôle réel. **Lignes actives : 61, dont 16 vertes** (décision de Maxime du 29/11) : C035, C036, C037, C038, C039, C044, C090 et C128 passent au vert par l'essai réel du 29/11/2026 en Production (Melah non-admin + ZeyFro). Lignes partielles inchangées : C017 C020 C040 C043 C076 C078 C080 C083 C125.
+**Aucun statut n’est recopié dans ce document.** Le statut de chaque ligne, sa date et sa preuve sont dans [ETAT.md](ETAT.md) (non ✅) et [ETAT_VERT.md](ETAT_VERT.md) (✅) ; le compteur d’ouverture y est affiché en tête et calculé par `npm run etat:compteur`. Le tableau « Les éléments » ci-dessous garde les **exigences** (ce qui est demandé), pas l’avancement.
 
 | Statut | Nombre |
 | --- | ---: |
@@ -31,7 +31,7 @@ Les nombres ci-dessous sont **recomptés ligne par ligne** depuis le tableau « 
 | Sans code (action humaine ou Discord) | 12 |
 | Non fait (C095 traduction, C102 rangs) | 2 |
 | Reporté après le lancement (C099, C100) | 2 |
-| 🚫 Hors cahier : après le serveur maison (C096, C097, C098, C101, C103) | 5 |
+| 🚫 Hors cahier : après le serveur maison (C096, C097, C098, C101, C103) et bannière du serveur Discord (C108, C111, C112) | 8 |
 | **Total** | **148** |
 
 > **C050** : statut « Codé, éteint » maintenu, ligne non verte ; la fusion de [#658](https://github.com/ZeyFro/gamenight/pull/658), [#660](https://github.com/ZeyFro/gamenight/pull/660) et [#661](https://github.com/ZeyFro/gamenight/pull/661) est prise en compte. Preuve acceptée (décision de Maxime du 29/11) : test automatisé `tower-season-hall-of-fame.integration.test.ts` (6 comptes, fin de S1 simulée) + vérification Discord réelle de l'annonce du podium et du rôle Champion ; premier palmarès réel : S1 2026-2027, clôture le 31 mars 2027. Le compte des lignes vertes ne change pas.
@@ -65,6 +65,8 @@ Fiches détaillées recopiées dans RECETTE_61_LIGNES.md ; source : PREUVES_REEL
 ## Hors cahier : après le serveur maison (🚫)
 
 Décisions de Maxime du 29/11/2026 : sont retirés du cahier (statut 🚫, repris après le serveur maison) le **VIP payant** (C103), l'**IA du bot** (C096 concierge, C097 contenus, C098 validation des preuves) et le **bot permanent** : détection d'activité Discord et du vocal (C101).
+
+Décision de Maxime du 01/12/2026 : sont aussi retirés (statut 🚫) la **bannière du serveur Discord** (C108, C111, C112), dépendante des boosts du serveur (niveau 2 non atteint : 4 boosts sur 7), à reprendre si le niveau 2 est atteint.
 
 Restent **DANS le cahier** : la **traduction** (C095) et l'**import automatique des rangs** par API officielles gratuites (C102), tous deux « Non fait ». **Boosters Nitro** (C089) : désormais **+10 % d'XP** en plus du cosmétique (à coder) ; le futur VIP devra rester au-dessus. **« 100 % »** = tous les éléments restants du cahier en ✅ ; l'état courant est dans [ETAT.md](ETAT.md).
 
@@ -180,11 +182,11 @@ Restent **DANS le cahier** : la **traduction** (C095) et l'**import automatique 
 | C105 | 1.2 | Multigaming : aucun jeu imposé | aucun | ✅ Fait | — | — | Production le 25/11 : `/ce-soir` propose une liste de jeux sans choix prérempli (919 options observées) et laisse les jeux supplémentaires facultatifs ; aucune plateforme ni licence payante n’est imposée. |
 | C106 | 1.3 | Lancement prioritairement francophone | aucun | ✅ Fait | — | — | Contrôle Production le 25/11 : navigation et contenus GameNight vérifiés en français ; les noms des jeux restent dans leur titre officiel. Les panneaux et salons The Tower consultés sont également en français. |
 | C107 | 1.3 | Ne pas annoncer le lancement comme terminé avant validation | aucun | ✅ Fait | Règle appliquée ; recontrôler juste avant le message de lancement | — | Décision de Maxime : un seul lancement, aucun message aux amis ni invitation tant que CAHIER_FINAL.md et LANCEMENT_GO.md ne sont pas entièrement verts ; aucune annonce de lancement n'a été envoyée dans cette recette. |
-| C108 | 3.2 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | aucun | Sans code (action humaine ou Discord) | Rendre vérifiable (procédure de capture) | Maxime + ChatGPT | Capture datée (procédure : PLAN_TESTS.md) |
+| C108 | 3.2 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | aucun | 🚫 Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) | Rien : retiré du cahier par décision de Maxime (01/12), repris si le niveau 2 de boosts est atteint | Maxime | — |
 | C109 | 4.3 | Règlement et validation d'accès : vérifier le rôle Régulars, tester comme un vrai nouveau membre | aucun | Sans code (action humaine ou Discord) | Rendre vérifiable (procédure de capture) | Maxime + ChatGPT | Capture datée (procédure : PLAN_TESTS.md) |
 | C110 | 4.4 | Onboarding natif Discord (option) | aucun | ✅ Fait | Aucune : l'arrivée combine l'onboarding Discord (« Processus d'accueil » natif, activé : contrôle du 25/11) ET le guide GameNight (écran de première connexion dans l'application, [#640](https://github.com/ZeyFro/gamenight/pull/640)). Le parcours d'un nouveau membre reste couvert par C109. | — | Contrôle Discord du 25/11 dans les paramètres du serveur : « Processus d’accueil » affiché activé. Guide GameNight : [#640](https://github.com/ZeyFro/gamenight/pull/640) (écran de première connexion ; « Plus tard » le masque 3 jours tant que le profil est incomplet, décision du 28/11). L'essai d'un nouveau membre reste couvert par C109. |
-| C111 | 5.1 | Direction artistique (Tower of God, science-fiction, holographique, humour) | aucun | Sans code (action humaine ou Discord) | Rendre vérifiable (procédure de capture) | Maxime + ChatGPT | Capture datée (procédure : PLAN_TESTS.md) |
-| C112 | 5.2 | Éléments visuels à harmoniser (icône, bannière, cartes, classements, annonces) | aucun | Sans code (action humaine ou Discord) | Rendre vérifiable (procédure de capture) | Maxime + ChatGPT | Capture datée (procédure : PLAN_TESTS.md) |
+| C111 | 5.1 | Direction artistique (Tower of God, science-fiction, holographique, humour) | aucun | 🚫 Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) | Rien : retiré du cahier par décision de Maxime (01/12), repris si le niveau 2 de boosts est atteint | Maxime | — |
+| C112 | 5.2 | Éléments visuels à harmoniser (icône, bannière, cartes, classements, annonces) | aucun | 🚫 Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) | Rien : retiré du cahier par décision de Maxime (01/12), repris si le niveau 2 de boosts est atteint | Maxime | — |
 | C113 | 5.3 | Ton communautaire (convivial, bienveillant, sans humiliation) | aucun | ✅ Fait | — | — | Contrôle Production le 25/11 : le guide emploie des formulations d’entraide et de remerciement (« préviens les potes », « bien joué », « remercier les potes ») ; le salon des épreuves appelle au fair-play et à l’entraide. |
 | C114 | 6.3 | Suppression des 134 rôles Étage | aucun | ✅ Fait | — | — | Inventaire du 27/10 : 134 anciens rôles. Vérification du 25/11 avec !!ZeyFro dans Paramètres du serveur → Rôles : 46 rôles affichés, aucun résultat pour « Etage » et « Étage ». |
 | C115 | 7.2 | Pas de deux sources concurrentes (arrêt de l'attribution d'étages d'Atlas) | aucun | Sans code (action humaine ou Discord) | Rendre vérifiable (procédure de capture) | Maxime + ChatGPT | Capture datée (procédure : PLAN_TESTS.md) |

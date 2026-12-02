@@ -99,6 +99,15 @@ describe("annonces The Tower", () => {
     expect(result.action.message.content).not.toContain(description);
   });
 
+  it("C078 : le vote d'une preuve propose toujours ✅ ET ❌, y compris sans jeu imposé", async () => {
+    // L'essai ne porte aucun jeu exigé : les deux boutons viennent de `voteButtons`, jamais d'un jeu optionnel.
+    const result = await towerChallengeAnnounceResolver.resolve(input("proof"));
+    if (!result.eligible || result.action.kind !== "send_channel_message_verified") throw new Error("Annonce de preuve attendue.");
+    const ids = result.action.message.components?.flatMap((row) => row.components.map((component) => component.custom_id)) ?? [];
+    expect(ids).toContain(`gn:tower:vote:${attemptId}:yes`);
+    expect(ids).toContain(`gn:tower:vote:${attemptId}:no`);
+  });
+
   it("ne partage pas une tentative sans consentement", async () => {
     mocks.attempt.mockResolvedValueOnce(makeAttempt({ publicationConsent: false }));
     const result = await towerChallengeAnnounceResolver.resolve(input("success"));

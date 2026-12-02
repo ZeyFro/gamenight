@@ -2,14 +2,17 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * Garde-fou de dérive : chaque variable citée dans la section « Switches
- * d'environnement » de CLAUDE.md doit exister dans `.env.example` (active ou
- * commentée). Sans lui, la doc des drapeaux dérive du code.
+ * Garde-fou de dérive : chaque variable citée dans l'inventaire des interrupteurs
+ * de `docs/ALLUMAGES.md` doit exister dans `.env.example` (active ou commentée).
+ * Sans lui, la doc des drapeaux dérive du code.
+ *
+ * L'inventaire était dans CLAUDE.md jusqu'au 01/12/2026 (déplacement documentaire,
+ * aucun changement de comportement) ; la garde suit le texte qui fait foi.
  */
 
 function switchesSection(): string {
-  const md = readFileSync("CLAUDE.md", "utf8");
-  const start = md.indexOf("## Switches d'environnement");
+  const md = readFileSync("docs/ALLUMAGES.md", "utf8");
+  const start = md.indexOf("## Inventaire des interrupteurs — référence exhaustive");
   if (start === -1) return "";
   const rest = md.slice(start + 1);
   const next = rest.search(/^## /m);
@@ -24,7 +27,7 @@ const cited = new Set(
   [...switchesSection().matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`/g)].map((m) => m[1])
 );
 
-describe("CLAUDE.md « Switches d'environnement » ↔ .env.example", () => {
+describe("docs/ALLUMAGES.md, inventaire des interrupteurs ↔ .env.example", () => {
   it("trouve bien des variables dans la section (garde contre un scan vide)", () => {
     expect(cited.size).toBeGreaterThan(10);
   });

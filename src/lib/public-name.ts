@@ -29,6 +29,14 @@ export const DEFAULT_BLOCKED_WORDS = [
   "fdp",
   "ntm",
   "pd",
+  // Insulte polonaise et variantes courantes (A18 : « PAPED LeKurwaFaché » était affiché en clair).
+  "kurwa",
+  "kurwy",
+  "kurwo",
+  "kurwie",
+  "kurva",
+  "kurvy",
+  "kurvo",
 ] as const;
 
 /** Mots de 4 lettres et plus : comparaison par préfixe (attrape les suffixes et les chiffres collés). */
@@ -55,8 +63,15 @@ export function blockedWords(env: Record<string, string | undefined> = process.e
 
 /** Le pseudo contient-il un mot bloqué ? `words` permet de réutiliser une liste déjà calculée. */
 export function isOffensiveName(name: string, words: Set<string> = blockedWords()): boolean {
-  const tokens = normalizePublicName(name).split(" ").filter(Boolean);
-  return tokens.some((token) =>
+  // Un pseudo colle souvent les mots en gardant des majuscules (« LeKurwaFaché ») : on ajoute les
+  // frontières des majuscules comme séparateurs, sans changer `normalizePublicName` ni l'affichage.
+  const camelTokens = name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(" ")
+    .map((token) => normalizePublicName(token))
+    .filter(Boolean);
+  const tokens = new Set([...normalizePublicName(name).split(" ").filter(Boolean), ...camelTokens]);
+  return [...tokens].some((token) =>
     [...words].some((word) =>
       word.length >= PREFIX_MATCH_MIN_LENGTH ? token.startsWith(word) : token === word,
     ),

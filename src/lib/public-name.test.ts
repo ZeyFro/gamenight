@@ -27,6 +27,16 @@ describe("(A18) pseudos injurieux masqués", () => {
     expect(isOffensiveName("Pseudo tranquille", words)).toBe(false);
   });
 
+  it("masque « PAPED LeKurwaFaché » et garde le lien de signalement (A18)", () => {
+    expect(isOffensiveName("PAPED LeKurwaFaché", words)).toBe(true);
+    expect(publicPlayerName("PAPED LeKurwaFaché", words)).toBe(MASKED_PLAYER_NAME);
+    for (const variant of ["Kurwa", "KURWY_42", "kurwo", "Kurva", "LeKurwaFache"]) {
+      expect(publicPlayerName(variant, words), variant).toBe(MASKED_PLAYER_NAME);
+    }
+    expect(publicPlayerName("Kurt", words)).toBe("Kurt");
+    expect(readFileSync("src/app/classement/page.tsx", "utf8")).toContain("Signaler ce pseudo au staff");
+  });
+
   it("rend « Joueur masqué » à la place du pseudo", () => {
     expect(publicPlayerName("Salope", words)).toBe(MASKED_PLAYER_NAME);
     expect(publicPlayerName("Melah<3", words)).toBe("Melah<3");
@@ -47,5 +57,11 @@ describe("(A18) pseudos injurieux masqués", () => {
     expect(classement).toContain("entry.masked");
     expect(classement).toContain("/guide#pseudo-injurieux");
     expect(readFileSync("src/app/guide/page.tsx", "utf8")).toContain('id="pseudo-injurieux"');
+  });
+
+  it("le classement Tower, son palmarès et le récapitulatif hebdomadaire masquent aussi (A18)", () => {
+    expect(readFileSync("src/app/tower/page.tsx", "utf8")).toContain("publicPlayerName(");
+    expect(readFileSync("src/lib/tower-season-podium.ts", "utf8")).toContain("publicPlayerName(");
+    expect(readFileSync("src/lib/tower-weekly-recap.ts", "utf8")).toContain("publicPlayerName(");
   });
 });
