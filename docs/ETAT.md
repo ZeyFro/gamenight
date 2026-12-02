@@ -131,3 +131,10 @@ prévue le 03/12 avec ZeyFro et Melah. Ces lignes restent donc 🟡/❌/⬜ ; le
 | A18 | Classement de saison `/tower`, `/tower/palmares` et récapitulatif hebdomadaire masquent les pseudos via `publicPlayerName` | #764 | Un pseudo bloqué s'affiche « Joueur masqué » sur ces trois surfaces |
 | A14 | `/aide` indique que `/tower` se joue dans ⚡・épreuves, au lieu d'annoncer commandes-bot pour tout | #763 | Lecture de `/aide` dans Discord |
 | A16 | La grille de badges traduit elle-même via `badgeLabel` (« Community leader » → « Pilier de la communauté ») | #763 | Grille « Mes badges » et badges d'un pote |
+
+## Refonte Potes — code livré le 02/12/2026 (évolution au-delà de C128)
+
+Favoris personnels persistants (`PoteFavorite`), recherche paginée côté serveur (20/page), invitations directes à une soirée sans amitié, combinés aux gardes de communauté et de visibilité. Migration additive `20261202090000_potes_favoris` (création de table + index + FK cascade), rollback manuel fourni. Tests unitaires verts (`pote-favorites-rules`, `account-deletion-plan`, `community-scope`). Tests d'intégration PostgreSQL skippés (pas de `TEST_DATABASE_URL` dans cet environnement ; pas de sudo pour installer PostgreSQL). tsc et eslint verts.
+
+- PR #771 corrigée (retrait des imports sociaux) et poussée : commit `da880201`. Branche mise à jour avec `main` pour satisfaire la policy stricte du ruleset.
+- Diagnostic GitHub : les deux contrôles requis par le ruleset 27102401 sont `verify` et `immutable` (strict policy). Les jobs actuels (`build`, `lint`, `typage`, `tests Postgres`) ne portent pas ces noms : la mise à jour des branches déclenche les checks.
