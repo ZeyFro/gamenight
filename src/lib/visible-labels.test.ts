@@ -32,5 +32,7 @@ describe("libellés affichés (A16)", () => {
     // et dans les badges d'un pote — les deux écrans passent maintenant par la même table.
     expect(readFileSync("src/app/profil/badges/page.tsx", "utf8")).toContain("badgeLabel(badge.name)");
     expect(readFileSync("src/app/potes/[id]/badges/page.tsx", "utf8")).toContain("badgeLabel(badge.name)");
+    // A16 : la grille elle-même traduit, donc un futur écran qui l'alimente sans table ne réaffiche pas l'anglais.
+    expect(readFileSync("src/components/BadgeGrid.tsx", "utf8")).toContain("badgeLabel(badge.name)");
   });
 });

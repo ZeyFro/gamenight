@@ -71,6 +71,10 @@ export async function enqueueProjectSync(
       channel: "DISCORD_CHANNEL",
       transport: "BOT",
       operation: "SEND",
+      // B02/C003 : une synchronisation répétable (même intention, même fil) ne crée jamais un 2e SEND sur son créneau —
+      // la ligne terminée est ré-armée et le résolveur relit l'état courant. Sans ça, chaque fenêtre de 10 min et chaque
+      // réconciliation ajoutaient une ligne SEND de plus pour le même `targetSlot` (cas relevé sur session-space).
+      rearm: true,
       recipientKey: `project:${input.projectId}`,
       targetSlot: slotFor(destination.guildId, input.projectId, input.intent, input.discordId),
     });
