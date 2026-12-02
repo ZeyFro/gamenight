@@ -114,9 +114,14 @@ try {
   console.log("OK suggestions : refus explicite et catégorie exclus sans assouplissement");
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Débordement horizontal mobile des suggestions");
-  for (const path of ["/calendrier", "/guide", "/profil/parametres"]) {
+  for (const [path, heading] of [
+    ["/calendrier", page.getByRole("heading", { name: "Le calendrier", exact: true })],
+    ["/guide", page.locator("h1").first()],
+    ["/profil/parametres", page.getByRole("heading", { name: "Mon style de jeu en équipe", exact: true })],
+  ]) {
+    console.log(`Vérification navigation : ${path}`);
     assert.equal((await page.goto(`${origin}${path}`)).status(), 200);
-    await page.locator("h1").first().waitFor();
+    await heading.waitFor({ state: "visible" });
     assert.equal(new URL(page.url()).pathname, path);
   }
   const authSession = await page.request.get(`${origin}/api/auth/session`);
