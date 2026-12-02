@@ -50,7 +50,7 @@ describe.skipIf(!url)("Potes : invitations directes (Postgres)", () => {
   afterAll(async () => {
     if (db) { await clean(); await db.$disconnect(); }
     vi.unstubAllEnvs();
-  });
+  }, 30_000);
 
   beforeEach(async () => {
     vi.stubEnv("POTES_FRIENDS_ENABLED", "true");
@@ -64,7 +64,7 @@ describe.skipIf(!url)("Potes : invitations directes (Postgres)", () => {
       await db.membership.create({ data: { userId: id(name), communityId: community, status: "ACTIVE" } });
     }
     await db.membership.create({ data: { userId: id("outsider"), communityId: otherCommunity, status: "ACTIVE" } });
-  });
+  }, 30_000);
 
   async function makeSession(creator: string, overrides: Record<string, unknown> = {}) {
     return db.session.create({

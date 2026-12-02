@@ -56,7 +56,7 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
   afterAll(async () => {
     if (db) { await clean(); await db.$disconnect(); }
     vi.unstubAllEnvs();
-  });
+  }, 120_000);
 
   beforeEach(async () => {
     vi.stubEnv("POTES_FRIENDS_ENABLED", "true");
@@ -78,7 +78,7 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
     }
     await db.membership.create({ data: { userId: id("outsider"), communityId: otherCommunity, status: "ACTIVE" } });
     await db.userProfileVisibility.create({ data: { userId: id("hidden"), visibility: "HIDDEN" } });
-  });
+  }, 120_000);
 
   it("5 amis et 5 favoris retrouvés parmi 5 644 membres, sans jamais charger les 5 644 lignes", async () => {
     const rulers = Array.from({ length: FILLERS }, (_, index) => ({
@@ -148,7 +148,7 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
     expect(await favorites.addPoteFavorite(id("me"), id("outsider"))).toBe("not_found");
     expect(await favorites.addPoteFavorite(id("me"), id("hidden"))).toBe("not_found");
     await favorites.addPoteFavorite(id("me"), id("third"));
-    await db.userProfileVisibility.update({ where: { userId: id("third") }, data: { visibility: "HIDDEN" } });
+    await db.userProfileVisibility.upsert({ where: { userId: id("third") }, create: { userId: id("third"), visibility: "HIDDEN" }, update: { visibility: "HIDDEN" } });
     expect(await favorites.listPoteFavoriteIds(id("me"))).toEqual([]);
     expect(await favorites.listPoteFavorites(id("me"))).toEqual([]);
   });
