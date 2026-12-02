@@ -65,6 +65,8 @@ describe("enqueueTeamSpaceSync", () => {
       channel: "DISCORD_CHANNEL",
       transport: "BOT",
       operation: "SEND",
+      // C003/B02 : créneau fixe ré-armé, jamais un 2e SEND pour le même fil.
+      rearm: true,
       recipientKey: "team:team-1",
       targetSlot: `${GUILD}:ADMIN:team-1:team-space-member-${DISCORD}`,
     });

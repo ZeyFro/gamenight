@@ -5,6 +5,7 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import type { TowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { getLastCompletedTowerSeason } from "@/lib/tower-season-podium-rules";
 import { groupCoWinners } from "@/lib/tower-standings";
+import { publicPlayerName } from "@/lib/public-name";
 
 const actorSchema = z.object({ userId: z.string().min(1).max(191), communityId: z.string().min(1).max(191) });
 
@@ -85,7 +86,8 @@ export async function getTowerSeasonPodium(input: unknown, current = new Date())
       /** Administrateur de la communauté : peut consulter la proposition de palmarès (/admin/tower-palmares). */
       canReview: access[0].role === "ADMIN" || access[0].role === "OWNER",
       entries: groups.flatMap(group => group.members.map(member => ({
-        rank: group.startRank, exAequo: group.members.length > 1, displayName: names.get(member.userId) ?? "",
+        // A18 : le palmarès est public — un pseudo injurieux y est masqué comme au classement.
+        rank: group.startRank, exAequo: group.members.length > 1, displayName: publicPlayerName(names.get(member.userId) ?? ""),
         rewardFloors: member.floors.toString(), difficultWins: String(member.hardWins), reachedAt: member.reachedAt,
       }))),
     } as const;
