@@ -116,3 +116,18 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 
 Dans [docs/ETAT_VERT.md](ETAT_VERT.md), même format, avec leur preuve intégrale. Le compteur en tête
 de ce fichier les compte : `npm run etat:compteur` lit ETAT.md **et** ETAT_VERT.md.
+
+## Code terminé le 02/12/2026 — recette restante
+
+Aucun statut ci-dessus n'est passé à ✅ : la règle 3 exige une preuve réelle datée, et la recette est
+prévue le 03/12 avec ZeyFro et Melah. Ces lignes restent donc 🟡/❌/⬜ ; leur code est prêt et testé.
+
+| ID | Code livré | PR | Ce qu'il reste à constater |
+| --- | --- | --- | --- |
+| C003 | File de projet/équipe/Soutien : un seul SEND par créneau, ré-armé (`rearm`), au lieu d'une ligne par fenêtre de 10 min | #763 | Relevé Neon : plus d'accumulation de SEND sur un même `targetSlot` de synchronisation |
+| C003 / B01 | La carte publique de #🎮・soirées est enfilée aux trois transitions `VOTING → SCHEDULED` (clôture, tirage, choix de l'organisateur), pas seulement à la création | #765 | Soirée publique « Prévue » sans jeu → jeu retenu → carte visible une seule fois dans #soirées |
+| C085 | `neutralizeEveryoneText` réellement appliqué à l'envoi, et `createForumPost` repasse par `toDiscordAllowedMentions` (plus de `allowed_mentions` brut) | #763 | Aucun `@everyone` affiché ni pingué dans une annonce ou un MP |
+| C078 | Vérifié par lecture et verrouillé par un test : ✅ et ❌ viennent du même `voteButtons`, sans condition sur un jeu imposé | #763 | Vote réel sur une preuve sans jeu exigé : les deux boutons sont présents |
+| A18 | Classement de saison `/tower`, `/tower/palmares` et récapitulatif hebdomadaire masquent les pseudos via `publicPlayerName` | #764 | Un pseudo bloqué s'affiche « Joueur masqué » sur ces trois surfaces |
+| A14 | `/aide` indique que `/tower` se joue dans ⚡・épreuves, au lieu d'annoncer commandes-bot pour tout | #763 | Lecture de `/aide` dans Discord |
+| A16 | La grille de badges traduit elle-même via `badgeLabel` (« Community leader » → « Pilier de la communauté ») | #763 | Grille « Mes badges » et badges d'un pote |
