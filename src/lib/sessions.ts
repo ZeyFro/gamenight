@@ -15,6 +15,7 @@ import {
   enqueueSessionInviteSyncForNewInvites,
   enqueueSessionDateChange,
   enqueueSessionValidated,
+  syncSessionPublicCard,
 } from "@/lib/session-announce";
 import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityId } from "@/lib/community-channels";
 import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
@@ -305,6 +306,9 @@ async function claimSessionCloseWithAnnounce(
         await enqueueSessionValidated(sessionId, tx);
         // B01 : le jeu vient d'être retenu — seul moment où le ping du rôle de jeu peut partir pour une soirée créée sans jeu unique.
         await enqueueSessionGamePing(sessionId, tx, session.communityId);
+        // B01 : la carte publique de #soirées naît (ou s'édite) au moment où le jeu est retenu — c'est ce que le testeur
+        // ne voyait jamais pour une soirée « Prévue » créée sans jeu unique.
+        await syncSessionPublicCard(sessionId, tx, session.communityId);
       }
     }
     return { kind: "decided" as const, winner, tie: winner !== null && candidates.filter((p) => p.votes.length === winner.votes.length).length > 1 };
@@ -519,6 +523,8 @@ export async function drawSessionGame(
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
+      // B01 : même raison que la clôture — le jeu retenu rend la soirée publique annonçable dans #soirées.
+      await syncSessionPublicCard(sessionId, tx, session.communityId);
     }
     return { kind: "committed" as const, winner, candidateGameIds: candidates.map((p) => p.gameId) };
   });
@@ -598,6 +604,8 @@ export async function chooseSessionGame(
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
+      // B01 : le choix manuel d'un jeu publie aussi la carte publique de #soirées.
+      await syncSessionPublicCard(sessionId, tx, session.communityId);
     }
     return { kind: "committed" as const, voterIds: proposal.votes.map((vote) => vote.userId) };
   });
