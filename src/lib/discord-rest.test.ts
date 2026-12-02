@@ -647,6 +647,9 @@ describe("discord-rest", () => {
       });
       const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
       expect(body.allowed_mentions.parse).toEqual(["users"]);
+      // C085 : le texte lui-même est neutralisé (espace de largeur nulle) — un « @everyone » visible ne doit jamais partir.
+      expect(body.content).not.toContain("@everyone");
+      expect(body.content).toContain("\u200b");
     });
 
     it("retire toute mention de rôle qui ne vient pas d'un ping de jeu opt-in, et parse=roles (lot 5, Q19)", async () => {

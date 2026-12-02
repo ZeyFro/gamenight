@@ -80,6 +80,9 @@ export async function enqueueBoosterSync(
       channel: "DISCORD_CHANNEL",
       transport: "BOT",
       operation: "SEND",
+      // B02/C003 : la synchro Soutien est répétable (fenêtre de 10 min) — un seul SEND par créneau, ré-armé ; le
+      // résolveur relit `BoosterSupport` et l'état Discord avant d'agir.
+      rearm: true,
       recipientKey: `booster:${input.communityId}`,
       targetSlot: slotFor(input.guildId, input.communityId, input.intent, input.discordId),
     });
