@@ -40,6 +40,22 @@ describe("destination Prisma de recette locale", () => {
     expect(mocks.client).toHaveBeenCalledWith({ adapter: expect.anything() });
   });
 
+  it("accepte la base locale en production seulement pour la recette E2E", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RECETTE_E2E", "true");
+    vi.stubEnv("TEST_DATABASE_URL", "postgresql://127.0.0.1/test");
+    await import("./prisma");
+    expect(mocks.client).toHaveBeenCalledWith({ datasourceUrl: "postgresql://127.0.0.1/test" });
+    expect(mocks.neon).not.toHaveBeenCalled();
+  });
+
+  it("refuse une base de recette non locale même avec RECETTE_E2E", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RECETTE_E2E", "true");
+    vi.stubEnv("TEST_DATABASE_URL", "postgresql://remote.invalid/test");
+    await expect(import("./prisma")).rejects.toThrow();
+  });
+
   it("conserve Neon sans base de recette explicite", async () => {
     await import("./prisma");
     expect(mocks.neon).toHaveBeenCalledWith({ connectionString: "postgresql://unused.invalid/app" });

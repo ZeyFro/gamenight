@@ -1,7 +1,14 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 
-const testDatabaseUrl = process.env.NODE_ENV !== "production" ? process.env.TEST_DATABASE_URL : undefined;
+// `next start` impose NODE_ENV=production : la recette navigatrice a donc
+// besoin d'une dérogation explicite pour viser son PostgreSQL jetable. Elle
+// exige RECETTE_E2E=true (posé uniquement par le harnais Playwright, jamais
+// par Vercel) et ne vaut que pour une URL locale, vérifiée ci-dessous.
+const recetteDatabaseUrl =
+  process.env.RECETTE_E2E === "true" ? process.env.TEST_DATABASE_URL : undefined;
+const testDatabaseUrl =
+  process.env.NODE_ENV !== "production" ? process.env.TEST_DATABASE_URL : recetteDatabaseUrl;
 if (testDatabaseUrl) {
   const url = new URL(testDatabaseUrl);
   if (!["postgres:", "postgresql:"].includes(url.protocol) || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {

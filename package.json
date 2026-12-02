@@ -12,7 +12,10 @@
     "backfill-coop": "node prisma/backfill-coop.mjs",
     "backfill-steam-coop": "node prisma/backfill-steam-coop.mjs",
     "postinstall": "prisma generate",
-    "etat:compteur": "node --experimental-strip-types scripts/etat-compteur.ts"
+    "etat:compteur": "node --experimental-strip-types scripts/etat-compteur.ts",
+    "recette:seed": "node scripts/seed-recette.mjs",
+    "recette:e2e": "playwright test",
+    "recette:e2e:list": "playwright test --list"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",
@@ -34,6 +37,7 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
