@@ -46,6 +46,23 @@ export async function removeProfileDirectory(
   return false;
 }
 
+/**
+ * Budget du handshake WebSocket CDP. Sur un runner 2 vCPU chargé, Chrome écrit DevToolsActivePort
+ * avant d'accepter la connexion : 5 s étaient trop justes et ont fait échouer la CI de façon
+ * transitoire (même test vert sur d'autres PR au même moment). Budget borné, avec une reprise.
+ */
+const CDP_CONNECT_TIMEOUT_MS = 15_000;
+const CDP_CONNECT_ATTEMPTS = 2;
+
+function openCdpSocket(url: string): Promise<WebSocket> {
+  const socket = new WebSocket(url);
+  return new Promise<WebSocket>((resolve, reject) => {
+    const timer = setTimeout(() => { socket.close(); reject(new Error("Connexion CDP locale expirée")); }, CDP_CONNECT_TIMEOUT_MS);
+    socket.addEventListener("open", () => { clearTimeout(timer); resolve(socket); }, { once: true });
+    socket.addEventListener("error", () => { clearTimeout(timer); socket.close(); reject(new Error("Connexion CDP locale refusée")); }, { once: true });
+  });
+}
+
 /** Chromium local via CDP natif Node22 : aucune dépendance ni navigation distante. */
 export class LocalChromium {
   private process: ChildProcess;
@@ -93,7 +110,14 @@ export class LocalChromium {
       }
       const [port, path] = endpoint;
       console.info(`Navigateur tactile : ${executable}`);
-      browser.socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+      const socketUrl = `ws://127.0.0.1:${port}${path}`;
+      for (let attempt = 1; attempt <= CDP_CONNECT_ATTEMPTS; attempt += 1) {
+        try { browser.socket = await openCdpSocket(socketUrl); break; }
+        catch (error) {
+          if (attempt === CDP_CONNECT_ATTEMPTS) throw error;
+          await delay(500);
+        }
+      }
       browser.socket.addEventListener("message", event => {
         const message = JSON.parse(String(event.data));
         const pending = browser.pending.get(message.id);
@@ -102,11 +126,6 @@ export class LocalChromium {
         browser.pending.delete(message.id);
         if (message.error) pending.reject(new Error(message.error.message));
         else pending.resolve(message.result);
-      });
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Connexion CDP locale expirée")), 5000);
-        browser.socket.addEventListener("open", () => { clearTimeout(timer); resolve(); }, { once: true });
-        browser.socket.addEventListener("error", () => { clearTimeout(timer); reject(new Error("Connexion CDP locale refusée")); }, { once: true });
       });
       const target = await browser.command("Target.createTarget", { url: "about:blank" }) as { targetId: string };
       const attached = await browser.command("Target.attachToTarget", { targetId: target.targetId, flatten: true }) as { sessionId: string };
