@@ -32,7 +32,7 @@ test.describe("authentification et autorisations", () => {
     await login("member");
     await page.goto("/admin");
     // 404 (jamais une redirection qui confirmerait l'existence de la route).
-    await expect(page.locator("body")).toContainText("Cette page a rage quit");
+    await expect(page.locator("body")).toContainText("Page introuvable");
     await expect(page.locator("body")).not.toContainText("Administration GameNight");
   });
 

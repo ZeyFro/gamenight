@@ -44,8 +44,10 @@ async function main() {
       name: "Serveur Recette",
       status: "ACTIVE",
       fairPlayCharter: "Charte de recette : respect, fair-play, aucune insulte.",
+      // Les parcours « équipes » de la recette exigent la fonction activée.
+      communityTeamsEnabled: true,
     },
-    update: { status: "ACTIVE" },
+    update: { status: "ACTIVE", communityTeamsEnabled: true },
   });
   const other = await db.community.upsert({
     where: { slug: "recette-other" },
