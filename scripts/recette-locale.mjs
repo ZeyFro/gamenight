@@ -41,7 +41,10 @@ try {
   }
   await db.userGameRefusal.create({ data: { userId: guest.id, gameId: games[1].id } });
   await db.user.update({ where: { id: guest.id }, data: { refusedGameCategories: ["HORROR"] } });
-  browser = await chromium.launch({ channel: "msedge", headless: true });
+  // Edge est conservé pour la recette Windows historique ; Chromium est installé
+  // uniquement par le workflow GitHub Actions isolé.
+  const browserOptions = process.env.RECETTE_BROWSER === "chromium" ? { headless: true } : { channel: "msedge", headless: true };
+  browser = await chromium.launch(browserOptions);
   async function pageFor(user) {
     const context = await browser.newContext();
     await context.route("**/*", route => {
