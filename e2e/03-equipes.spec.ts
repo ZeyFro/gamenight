@@ -20,9 +20,11 @@ test.describe("équipes", () => {
     // serveur exige la confirmation de dissolution, proposée à tout membre.
     await page.getByLabel(/Confirmer la dissolution/).check();
     await page.getByRole("button", { name: "Quitter l’équipe" }).first().click();
+    // La redirection porte le résultat de l'action : c'est la preuve que le
+    // serveur a bien traité le départ (et non un simple rendu local).
+    await expect(page).toHaveURL(/\/equipes\?result=(left|dissolved_last_member)/);
 
-    // Le départ renvoie sur la liste avec un bandeau de confirmation : on
-    // recharge pour lire l'état réellement enregistré, pas le rendu en cache.
+    // On recharge ensuite pour lire l'état réellement enregistré.
     await page.goto("/equipes");
     await expect(page.locator("main").last()).not.toContainText("Les Recrues de Recette");
     await expect(page.getByRole("button", { name: "Quitter l’équipe" })).toHaveCount(0);
