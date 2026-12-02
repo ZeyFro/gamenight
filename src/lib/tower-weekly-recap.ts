@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { publicPlayerName } from "@/lib/public-name";
 
 const actorSchema = z.object({ userId: z.string().min(1).max(191), communityId: z.string().min(1).max(191) });
 
@@ -60,7 +61,8 @@ export async function getTowerWeeklyRecap(input: unknown, current = new Date()) 
       until: current,
       totalWins: rows.reduce((sum, row) => sum + row.wins, 0),
       totalFloors: rows.reduce((sum, row) => sum + row.floors, 0),
-      activePlayers: sorted.slice(0, TOWER_WEEKLY_RECAP_TOP),
+      // A18 : mise en avant publique — même masquage que le classement.
+      activePlayers: sorted.slice(0, TOWER_WEEKLY_RECAP_TOP).map((row) => ({ ...row, displayName: publicPlayerName(row.displayName) })),
     };
     return { status: "RECAP", recap } as const;
   }, { isolationLevel: "RepeatableRead", timeout: 5000, maxWait: 1000 });

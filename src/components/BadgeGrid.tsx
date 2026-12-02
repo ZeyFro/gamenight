@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import type { BadgeCategory, BadgeRarity } from "@prisma/client";
 import { RARITY_LABELS } from "@/lib/badge-rarity";
 import { formatDateFr } from "@/lib/wallclock";
+import { badgeLabel } from "@/lib/visible-labels";
 import { Card } from "@/components/ui/Card";
 import { Stagger, StaggerItem } from "@/components/motion";
 
@@ -69,7 +70,8 @@ function BadgeTile({ badge }: { badge: BadgeGridItem }) {
       <p
         className={`text-sm font-medium ${locked ? "text-muted" : "text-foreground"}`}
       >
-        {badge.name}
+        {/* A16 : la grille traduit elle-même, pour qu'aucun nouvel appelant ne puisse réafficher « Community leader ». */}
+        {badgeLabel(badge.name)}
       </p>
       <p className="text-xs text-faint">{badge.description}</p>
       <p className="mt-1 text-[11px] font-medium text-muted">

@@ -34,7 +34,12 @@ describe("lecture ciblée d'une preuve Discord", () => {
   it("édite une réponse privée avec boutons sans autoriser de mentions", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: messageId, channel_id: channelId }), { status: 200 }));
     await editSetupResponse({ applicationId: "100000000000000001", token: "simulated", content: "@everyone", components: [], deadline: new Date(Date.now() + 10000) });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ content: "@everyone", components: [], allowed_mentions: { parse: [] } });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({ components: [], allowed_mentions: { parse: [] } });
+    // C085 : le contenu est neutralisé au point d'envoi (espace de largeur nulle) — la mention
+    // reste lisible mais ne peut plus pinguer ; aucune forme brute « @everyone » n'est transmise.
+    expect(body.content).toBe("@\u200beveryone");
+    expect(body.content).not.toMatch(/@everyone/i);
     expect(new Headers(fetchMock.mock.calls[0][1].headers).has("Authorization")).toBe(false);
   });
 });
