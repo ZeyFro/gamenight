@@ -115,8 +115,15 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
                 Confirmer la dissolution si je suis le dernier membre
               </label>
               <Button type="submit" size="sm">Quitter l’équipe</Button>
-            </form></div> : isMember ? <form action={leaveCommunityTeamAction}>
-              <input type="hidden" name="teamId" value={team.id} /><Button type="submit" size="sm">Quitter l’équipe</Button>
+            </form></div> : isMember ? <form action={leaveCommunityTeamAction} className="flex flex-col gap-2">
+              <input type="hidden" name="teamId" value={team.id} />
+              {/* D5 : le dernier membre ACTIF (capitaine ou non) doit pouvoir confirmer la dissolution,
+                  sinon un membre seul dans une équipe dont le capitaine est inactif ne peut jamais partir. */}
+              <label className="flex items-center gap-2 text-xs text-muted">
+                <input type="checkbox" name="confirm" value="dissolution" />
+                Confirmer la dissolution si je suis le dernier membre
+              </label>
+              <Button type="submit" size="sm">Quitter l’équipe</Button>
             </form> : team.isRecruiting && team._count.members < team.maxMembers ? <form action={joinCommunityTeamAction}>
               <input type="hidden" name="teamId" value={team.id} /><Button type="submit" size="sm" variant="primary">Rejoindre l’équipe</Button>
             </form> : null}
