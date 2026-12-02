@@ -220,6 +220,18 @@ export default async function PlayerClassifiedsPage({
                     )}
                   </div>
                   <p className="text-sm text-foreground">{listing.message}</p>
+                  {listing.forumThreadId && listing.community?.discordGuildId && (
+                    <p className="text-xs">
+                      <a
+                        href={`https://discord.com/channels/${listing.community.discordGuildId}/${listing.forumThreadId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent underline"
+                      >
+                        Voir l’annonce sur Discord →
+                      </a>
+                    </p>
+                  )}
                   {(listing.platform || listing.microphoneRequirement || listing.partyType) && (
                     <p className="text-xs text-muted">
                       {listing.platform && PLAYER_PLATFORMS.find(option => option.key === listing.platform)?.label}

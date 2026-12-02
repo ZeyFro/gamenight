@@ -690,7 +690,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
         expect(sent?.outcome).toBe("sent");
         expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("/channels/thread-1/messages");
         const body = JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body));
-        expect(body.content).toContain("@everyone joueur");
+        // C085 : le pseudo reste lisible mais sa mention est neutralisée (espace de largeur nulle) :
+        // aucun « @everyone » brut n'est envoyé, et `allowed_mentions` ci-dessous reste sans parse.
+        expect(body.content).toContain("@\u200beveryone joueur");
+        expect(body.content).not.toMatch(/@everyone/i);
         expect(body.content).toContain(`bat ${opponent!.discordName}`);
         expect(body.content).toContain("3–1");
         expect(body.allowed_mentions).toEqual({ parse: [] });
