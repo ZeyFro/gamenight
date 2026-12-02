@@ -16,17 +16,16 @@ test.describe("équipes", () => {
     await page.getByRole("button", { name: "Rejoindre l’équipe" }).first().click();
     await expect(page.getByRole("button", { name: "Quitter l’équipe" }).first()).toBeVisible();
 
-    // Pote est le dernier membre ACTIF (le capitaine ne l'est pas) : le
-    // serveur exige la confirmation de dissolution, proposée à tout membre.
-    await page.getByLabel(/Confirmer la dissolution/).check();
     await page.getByRole("button", { name: "Quitter l’équipe" }).first().click();
     // La redirection porte le résultat de l'action : c'est la preuve que le
-    // serveur a bien traité le départ (et non un simple rendu local).
-    await expect(page).toHaveURL(/\/equipes\?result=(left|dissolved_last_member)/);
+    // serveur a traité le départ (et non un simple rendu local). Attendre cette
+    // navigation avant de recharger, sinon l'action en cours est interrompue.
+    await expect(page).toHaveURL(/\/equipes\?result=left/);
 
     // On recharge ensuite pour lire l'état réellement enregistré.
     await page.goto("/equipes");
-    await expect(page.locator("main").last()).not.toContainText("Les Recrues de Recette");
+    await expect(page.locator("main").last()).toContainText("Membres (1)");
+    await expect(page.locator("main").last()).not.toContainText("Pote Recette");
     await expect(page.getByRole("button", { name: "Quitter l’équipe" })).toHaveCount(0);
   });
 });
