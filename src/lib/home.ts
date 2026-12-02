@@ -182,7 +182,7 @@ export async function getGroupStats(viewerId: string): Promise<GroupStats> {
   const communityId = await writeCommunityIdForUser(viewerId);
   const progressCommunity = { communityId: { in: communityId ? [communityId] : [] } };
 
-  const [sessionStats, liveDoneSessions, topGameStats, playTimeStats, gamePlayTimes, bestStreakUser, activePlayers, memberCounts] = await Promise.all([
+  const [sessionStats, liveDoneSessions, topGameStats, playTimeStats, gameOccurrences, gamePlayTimes, bestStreakUser, activePlayers, memberCounts] = await Promise.all([
     scopedDb.groupSessionStats.aggregate({ where: progressCommunity, _sum: { totalSessionsPlayed: true } }),
     // Production du 24/11/2026 : « 0 soirée jouée » alors que 28 soirées terminées existaient. Le compteur durable peut être absent ou en
     // retard pour la communauté affichée ; les soirées terminées encore présentes sont la seconde source (jamais additionnées : on garde le plus grand).
@@ -195,6 +195,9 @@ export async function getGroupStats(viewerId: string): Promise<GroupStats> {
       take: 1,
     }),
     scopedDb.groupGameStat.aggregate({ where: progressCommunity, _sum: { totalPlayMinutes: true } }),
+    // A08 : la somme des occurrences de jeux (toutes lignes) est un plancher plus honnête que le seul jeu le plus joué
+    // quand plusieurs jeux totalisent plus de soirées que le compteur `GroupSessionStats` (compteurs divergents).
+    scopedDb.groupGameStat.aggregate({ where: progressCommunity, _sum: { playCount: true } }),
     scopedDb.groupGameStat.findMany({
       where: { ...progressCommunity, totalPlayMinutes: { gt: 0 } },
       orderBy: { totalPlayMinutes: "desc" },
@@ -222,7 +225,7 @@ export async function getGroupStats(viewerId: string): Promise<GroupStats> {
 
   // Une seule lecture cohérente : jamais « 0 soirée jouée » à côté d’un jeu joué 8 fois, jamais plus de joueurs actifs que de membres.
   const coherent = reconcileGroupStats(
-    { totalSessionsPlayed: Math.max(sessionStats._sum.totalSessionsPlayed ?? 0, liveDoneSessions), mostPlayedCount: topGameStats[0]?._sum.playCount ?? null, activePlayers },
+    { totalSessionsPlayed: Math.max(sessionStats._sum.totalSessionsPlayed ?? 0, liveDoneSessions), mostPlayedCount: topGameStats[0]?._sum.playCount ?? null, totalGameOccurrences: gameOccurrences._sum.playCount ?? 0, activePlayers },
     memberCounts.members,
   );
   return {

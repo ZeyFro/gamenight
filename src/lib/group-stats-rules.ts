@@ -11,6 +11,11 @@ import { plural } from "@/lib/plural";
 export interface RawGroupStats {
   totalSessionsPlayed: number;
   mostPlayedCount: number | null;
+  /**
+   * Somme des occurrences de jeux (`GroupGameStat.playCount`), toutes lignes confondues. Facultative : les appelants
+   * qui ne la fournissent pas gardent l'ancien comportement (borne au seul jeu le plus joué).
+   */
+  totalGameOccurrences?: number | null;
   activePlayers: number;
 }
 
@@ -22,17 +27,22 @@ export interface CoherentGroupStats {
 }
 
 /**
- * Un jeu ne peut pas avoir été joué plus de fois qu'il n'y a eu de soirées : si le compteur de soirées (`GroupSessionStats`) est
- * plus petit que celui du jeu le plus joué (`GroupGameStat`), il est en retard (ligne absente ou remise à zéro) ; on affiche alors
- * au moins ce plus petit nombre cohérent plutôt que « 0 soirée jouée » à côté de « Deadlock · 8 fois ». Les joueurs actifs ne
- * dépassent jamais le nombre de membres.
+ * Un jeu ne peut pas avoir été joué plus de fois qu'il n'y a eu de soirées : si le compteur de soirées (`GroupSessionStats`)
+ * est plus petit que celui du jeu le plus joué (`GroupGameStat`), ou plus petit que la SOMME des occurrences de tous les jeux,
+ * il est en retard (ligne absente ou remise à zéro) ; on affiche alors au moins ce plus petit nombre cohérent plutôt que
+ * « 4 soirées jouées » à côté de « Deadlock · 9 fois » ou de 18 occurrences réparties sur plusieurs jeux. Les joueurs actifs
+ * ne dépassent jamais le nombre de membres.
+ *
+ * Une soirée terminée retient un seul jeu : dans une base saine, somme des `playCount` ≤ soirées terminées. Toute valeur
+ * supérieure prouve une divergence des deux compteurs durables, et le plus grand nombre est le plancher honnête.
  */
 export function reconcileGroupStats(raw: RawGroupStats, members: number): CoherentGroupStats {
   const sessions = Math.max(0, Math.floor(raw.totalSessionsPlayed));
   const gameCount = Math.max(0, Math.floor(raw.mostPlayedCount ?? 0));
-  const raised = gameCount > sessions;
+  const occurrences = Math.max(0, Math.floor(raw.totalGameOccurrences ?? 0));
+  const raised = gameCount > sessions || occurrences > sessions;
   return {
-    totalSessionsPlayed: raised ? gameCount : sessions,
+    totalSessionsPlayed: Math.max(sessions, gameCount, occurrences),
     activePlayers: Math.min(Math.max(0, Math.floor(raw.activePlayers)), Math.max(0, members)),
     sessionsRaisedToGameCount: raised,
   };
