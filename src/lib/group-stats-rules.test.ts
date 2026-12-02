@@ -49,4 +49,34 @@ describe("les pages utilisent les définitions communes", () => {
     expect(home).toContain("reconcileGroupStats(");
     expect(home).toContain("getGroupMemberCounts(viewerId)");
   });
+
+  it("(A08) le total de soirées est réconcilié avec la somme des occurrences de jeux", () => {
+    // Relevé du 30/11/2026 chez ZeyFro : accueil « 4 soirées jouées » + « Deadlock · 9 fois », classement 9 à 18.
+    expect(
+      reconcileGroupStats({ totalSessionsPlayed: 4, mostPlayedCount: 9, totalGameOccurrences: 9, activePlayers: 3 }, 10),
+    ).toMatchObject({ totalSessionsPlayed: 9, sessionsRaisedToGameCount: true });
+    // Plusieurs jeux cumulant 18 occurrences prouvent au moins 18 soirées terminées.
+    expect(
+      reconcileGroupStats({ totalSessionsPlayed: 4, mostPlayedCount: 9, totalGameOccurrences: 18, activePlayers: 3 }, 10),
+    ).toMatchObject({ totalSessionsPlayed: 18, sessionsRaisedToGameCount: true });
+    // Base saine : rien n'est gonflé.
+    expect(
+      reconcileGroupStats({ totalSessionsPlayed: 18, mostPlayedCount: 9, totalGameOccurrences: 18, activePlayers: 3 }, 10),
+    ).toMatchObject({ totalSessionsPlayed: 18, sessionsRaisedToGameCount: false });
+    // Appelant sans la somme (ancien contrat) : comportement inchangé.
+    expect(reconcileGroupStats({ totalSessionsPlayed: 4, mostPlayedCount: 2, activePlayers: 3 }, 10)).toMatchObject({
+      totalSessionsPlayed: 4,
+      sessionsRaisedToGameCount: false,
+    });
+  });
+
+  it("(A08) l'accueil branche la somme des occurrences et les libellés distinguent temps et soirées", () => {
+    const home = readFileSync("src/lib/home.ts", "utf8");
+    expect(home).toContain("totalGameOccurrences:");
+    const page = readFileSync("src/app/page.tsx", "utf8");
+    expect(page).toContain("Joué lors de");
+    const classement = readFileSync("src/app/classement/page.tsx", "utf8");
+    expect(classement).toContain("Temps de jeu par jeu");
+    expect(classement).toContain("Soirées terminées par jeu");
+  });
 });
