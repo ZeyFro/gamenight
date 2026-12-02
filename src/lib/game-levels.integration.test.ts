@@ -80,7 +80,42 @@ describe.skipIf(!TEST_DATABASE_URL)("niveaux par jeu : PostgreSQL isolé", () =>
   it("propose les jeux de la bibliothèque et ceux déjà notés, sans doublon", async () => {
     await lib.setUserGameLevel(ids.me, ids.game2, "CONFIRME");
     await lib.setUserGameLevel(ids.me, ids.game, "CONFIRME");
-    expect((await lib.listGameLevelChoices(ids.me)).map((game) => game.name)).toEqual(["Apex", "Valheim"]);
+    const result = await lib.listGameLevelChoices(ids.me);
+    expect(result.choices.map((game) => game.name)).toEqual(["Apex", "Valheim"]);
+    expect(result.total).toBe(2);
+  });
+
+  it("au-delà de la limite, la recherche retrouve un jeu hors de la première page", async () => {
+    const bulk = Array.from({ length: 240 }, (_, index) => ({
+      id: `bulk-${String(index).padStart(3, "0")}`,
+      name: `Bulk ${String(index).padStart(3, "0")}`,
+      source: "MANUAL" as const,
+      addedById: ids.me,
+    }));
+    await db.game.createMany({ data: bulk });
+    await db.userGame.createMany({ data: bulk.map((game) => ({ userId: ids.me, gameId: game.id, owned: true })) });
+
+    const page = await lib.listGameLevelChoices(ids.me);
+    // Le sélecteur reste borné, mais le total est exposé : plus de troncature silencieuse.
+    expect(page.choices).toHaveLength(lib.GAME_LEVEL_CHOICES_LIMIT);
+    expect(page.total).toBe(241); // 240 jeux « Bulk » + Valheim
+    expect(page.choices.some((game) => game.name === "Bulk 239")).toBe(false);
+
+    const found = await lib.listGameLevelChoices(ids.me, { query: "BULK 239" });
+    expect(found.choices.map((game) => game.name)).toEqual(["Bulk 239"]);
+    expect(found.total).toBe(1);
+  });
+
+  it("la recherche ne sort jamais du périmètre du membre", async () => {
+    const strangerGame = await db.game.create({ data: { name: "Zelda secret", source: "MANUAL", addedById: ids.friend } });
+    await db.userGame.create({ data: { userId: ids.friend, gameId: strangerGame.id, owned: true } });
+
+    const mine = await lib.listGameLevelChoices(ids.me, { query: "zelda" });
+    expect(mine.choices).toEqual([]);
+    expect(mine.total).toBe(0);
+
+    const theirs = await lib.listGameLevelChoices(ids.friend, { query: "zelda" });
+    expect(theirs.choices.map((game) => game.name)).toEqual(["Zelda secret"]);
   });
 
   it("la suppression du jeu ou de l'utilisateur supprime ses niveaux en cascade", async () => {

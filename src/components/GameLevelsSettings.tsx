@@ -14,7 +14,8 @@ const FEEDBACK: Record<string, string> = {
 /** Section « Mes niveaux de jeu » de /profil/parametres. Rien n'est rendu (ni lu) flag éteint. */
 export async function GameLevelsSettings({ userId, feedback }: { userId: string; feedback?: string }) {
   if (!isGameLevelsEnabled()) return null;
-  const [levels, choices] = await Promise.all([listOwnGameLevels(userId), listGameLevelChoices(userId)]);
+  const [levels, choicesResult] = await Promise.all([listOwnGameLevels(userId), listGameLevelChoices(userId)]);
+  const choices = choicesResult.choices;
   return <Card className="flex flex-col gap-4">
     <h2 className="font-semibold">Mes niveaux de jeu</h2>
     <p className="text-sm text-muted">Niveau de jeu auto-déclaré, facultatif, visible par les membres autorisés à consulter ta fiche. Si tu masques ton profil, tes niveaux de jeu ne sont pas visibles non plus.</p>
