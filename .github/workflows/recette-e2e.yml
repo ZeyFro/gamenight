@@ -62,8 +62,15 @@ jobs:
         run: npx prisma migrate deploy
       - name: Données de recette isolées
         run: node scripts/seed-recette.mjs
+      # L'image `ubuntu-latest` peut précéder le support de `install-deps`
+      # (constat du 02/12 : Ubuntu 26.04, échec immédiat de `--with-deps`).
+      # Les images GitHub embarquent déjà les bibliothèques de Chrome/Edge ;
+      # on tente quand même l'installation des dépendances sans bloquer.
       - name: Navigateur Chromium et dépendances système
-        run: npx playwright install --with-deps chromium
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "install-deps indisponible sur cette image ; bibliothèques de l'image utilisées"
+          npx playwright --version
       - name: Recette navigateur
         run: npx playwright test
       - name: Journaux et captures en cas d'échec
