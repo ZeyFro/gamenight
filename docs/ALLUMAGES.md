@@ -643,3 +643,10 @@ Ne pas publier de valeur de serveur dans `.env.example`.
 ### Recette technique A23 — 2 décembre 2026 (lecture seule)
 
 Vercel Production, déploiement `dpl_ChX4MEo2JxTZVzomYDTRiPCVmkS1`, relevé ChatGPT du 02/12 à 22:57 Paris. Trois exécutions naturelles de `GET /api/cron/tower-steam-autovalidate` : 22:30:50 (37 ms), 22:40:34 (771 ms), 22:50:33 (55 ms). Les trois journaux de fin indiquent `enabled:true`, `checked:0`, `failed:0`, sans erreur « Transaction not found ». Le contrôle demandé pour A23 après #663 est satisfait ; il ne valide pas le traitement d'un défi mesurable (C079), absent de ces passages. Aucun cron déclenché manuellement, aucune écriture de recette en Production.
+
+
+### Recette technique A25 et contrôle complémentaire S07 — 2 décembre 2026
+
+A25 : le [journal opérateur du 30/11](journal/2026-11-30-operateur.md) consigne la suppression réelle des six anciens fils, chacun identifié par SQL et nom UI, avec confirmation individuelle. Le 02/12, contrôle Neon SELECT par préfixe : cmx2a0kh, cmx29yr0, cmx29wxd, cmx24ifu, cmx0z0ll n'ont aucun SessionDiscordSpace ; cmwuswnq possède exactement un espace courant avec le threadId que le journal dit avoir préservé. Ce contrôle confirme l'état applicatif, pas un nouvel inventaire Discord. La suppression des fils ciblés est prouvée par le journal de l'opération réelle. B05 reste ouvert : le cycle futur de suppression automatique n'est pas prouvé par ce nettoyage historique.
+
+S07 : comparaison sans divulgation de l'URL de test du diff du commit 9952f525 : deux hôtes de forme Neon, aucun ne correspond aux six endpoints actuels du projet GameNight, même après normalisation du suffixe pooler et comparaison du préfixe d'endpoint. Aucun secret extrait ni imprimé. Ce contrôle ne prouve pas l'absence de secrets nouveaux depuis l'audit du 30/11 ; S07 reste non vert, gitleaks non exécuté.
