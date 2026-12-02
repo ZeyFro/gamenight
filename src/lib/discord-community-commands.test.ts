@@ -60,8 +60,9 @@ describe("/aide", () => {
   it("reflète l'état réel des variables, sans promettre une commande inactive", () => {
     const off = buildHelpContent({} as NodeJS.ProcessEnv);
     expect(off).toContain("/role");
-    // A14 : /aide doit dire dans quel salon taper les commandes.
+    // A14 : /aide doit dire dans quel salon taper les commandes, et que /tower se joue dans #épreuves.
     expect(off).toContain("🤖・commandes-bot");
+    expect(off).toContain("⚡・épreuves");
     expect(off).toContain("en attente d’activation");
     expect(off).not.toContain("actif");
 
