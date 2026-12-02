@@ -60,10 +60,28 @@ async function main() {
     const active = key === "outsider" ? other.id : community.id;
     users[key] = await db.user.upsert({
       where: { discordId: data.discordId },
-      create: { ...data, activeCommunityId: active },
-      update: { discordName: data.discordName, activeCommunityId: active },
+      // Steam factice + onboarding terminé : le panneau d'accueil ne doit pas
+      // recouvrir les parcours testés (aucun compte Steam réel n'est lié).
+      create: {
+        ...data,
+        activeCommunityId: active,
+        steamId64: `7656119000000${String(Object.keys(USERS).indexOf(key)).padStart(4, "0")}`,
+        onboardingCompleted: true,
+      },
+      update: {
+        discordName: data.discordName,
+        activeCommunityId: active,
+        steamId64: `7656119000000${String(Object.keys(USERS).indexOf(key)).padStart(4, "0")}`,
+        onboardingCompleted: true,
+      },
       select: { id: true, discordId: true },
     });
+    const availability = await db.weeklyAvailability.count({ where: { userId: users[key].id } });
+    if (availability === 0) {
+      await db.weeklyAvailability.create({
+        data: { userId: users[key].id, dayOfWeek: 3, startTime: "20:00", endTime: "23:00" },
+      });
+    }
   }
 
   const memberships = [
