@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { listGameLevelChoices, listOwnGameLevels } from "@/lib/game-levels";
+import { plural } from "@/lib/plural";
 import { GAME_LEVELS, GAME_LEVEL_LABELS, isGameLevelsEnabled, MAX_GAME_LEVELS_PER_USER } from "@/lib/game-levels-rules";
 import { removeGameLevelAction, setGameLevelAction } from "@/app/profil/game-level-actions";
 import { RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
@@ -37,7 +38,7 @@ export async function GameLevelsSettings({ userId, feedback, query }: { userId: 
       {query && <Link href="/profil/parametres" className="text-sm text-accent hover:underline">Effacer</Link>}
     </form>
     {total > choices.length && <p role="status" className="text-xs text-muted">
-      {choices.length} jeu{choices.length > 1 ? "x" : ""} sur {total} affiché{choices.length > 1 ? "s" : ""} : précise la recherche pour retrouver les autres.
+      {choices.length} {plural(choices.length, "jeu", "jeux")} sur {total} {plural(total, "affiché", "affichés")} : précise la recherche pour retrouver les autres.
     </p>}
     {query && choices.length === 0 && <p className="text-xs text-muted">Aucun jeu de ta bibliothèque ne correspond à « {query} ».</p>}
     <form action={setGameLevelAction} className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
