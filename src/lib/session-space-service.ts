@@ -112,13 +112,16 @@ export function createPrismaSessionSpaceSource(): SessionSpaceSource {
         select: {
           id: true, visibility: true, status: true, date: true, communityId: true, createdById: true, coOrganizerId: true, attendanceCapacity: true,
           invites: { orderBy: { createdAt: "asc" }, select: { userId: true, status: true } },
-          seats: { where: { status: "CONFIRMED" }, select: { userId: true } },
+          seats: { select: { userId: true, status: true } },
         },
       });
       if (!session) return null;
       const communityId = session.communityId ?? (await getDefaultCommunityId());
-      const confirmed = new Set(session.seats.map((seat) => seat.userId));
-      const activeInvites = session.invites.filter((invite) => invite.status === "ACTIVE");
+      const confirmed = new Set(session.seats.filter((seat) => seat.status === "CONFIRMED").map((seat) => seat.userId));
+      // Un désistement explicite retire l'accès, même sans capacité : sinon un
+      // invité DECLINED garderait le fil et le vocal privés de la soirée.
+      const declined = new Set(session.seats.filter((seat) => seat.status === "DECLINED").map((seat) => seat.userId));
+      const activeInvites = session.invites.filter((invite) => invite.status === "ACTIVE").filter((invite) => !declined.has(invite.userId));
       const invited = activeInvites.map((invite) => invite.userId).filter((id) => session.attendanceCapacity === null || confirmed.has(id));
       const orderedIds = [...new Set([session.createdById, ...(session.coOrganizerId ? [session.coOrganizerId] : []), ...invited])];
       const cleanupIds = [...new Set([
