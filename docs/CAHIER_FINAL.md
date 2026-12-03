@@ -5,6 +5,8 @@
 > **Périmètre** : 148 lignes au total. Le jalon d’ouverture couvre 58 lignes actives ; huit lignes sont retirées (🚫) et C099, C100 sont reportées après le lancement (décisions du 29/11 et 01/12). Les états plus anciens ci-dessous ne valent pas validation actuelle : une ligne ne passe au vert que selon la règle de preuve amendée ci-dessous.
 >
 > **Plan d'allumage** : [ALLUMAGES.md](ALLUMAGES.md), lots A à H, faits par ChatGPT dans Vercel, un lot à la fois. **Questions** : [QUESTIONS_MAXIME.md](QUESTIONS_MAXIME.md). **Lots de code** : section « Lots de code » en fin de page.
+> **Quorum des preuves Tower (amendé le 03/12/2026)** : un seul votant distinct de l'auteur suffit (validation possible à deux comptes) ; l'auteur ne vote jamais pour sa preuve et un même membre ne compte qu'une fois.
+>
 > **Règle de preuve (amendée le 27/11/2026)** : les comptes **ZeyFro ou Melah** sont acceptés. L’**accès, la visibilité, la confidentialité et l’arrivée** se vérifient avec **Melah**. Pour les lignes qui demandent **3 comptes ou plus**, un **scénario automatisé multi-utilisateurs**, daté et consigné, est accepté ; les **éléments Discord** sont vérifiés en réel. Un flag activé, une page affichée ou un test automatisé seul ne valide pas une exigence fonctionnelle. Aucun flag ne sera allumé sans accord explicite de Maxime.
 
 ## Suivi hebdomadaire et seuil d’ouverture
@@ -97,7 +99,7 @@ Restent **DANS le cahier** : la **traduction** (C095) et l'**import automatique 
 | C021 | 8.7 | Propositions de défis par les grades élevés (≥ Ranker) | `TOWER_CHALLENGE_PROPOSALS_ENABLED` (allumé, Vercel 27/11) | ✅ Fait (preuve automatisée multi-utilisateurs, décision du 27/11) | — | ChatGPT (Vercel) + Maxime | [PREUVES_AUTOMATISEES.md](PREUVES_AUTOMATISEES.md) § C021 : 9 tests, 6 utilisateurs distincts (Ranker, High Ranker, Régulars, staff, autre communauté) ; tests verts `lib/tower-challenge-proposals.integration.test.ts`. |
 | C022 | 9.1 | Dépôt de preuve postérieur à l'attribution, avec code de preuve et consentement de publication | `TOWER_CHALLENGES_ENABLED` (allumé) | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-proof-rules.test.ts`, `lib/tower-challenges.integration.test.ts` |
 | C023 | 9.1 | Les défis qui autorisent des preuves anciennes doivent l'indiquer explicitement | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-categories.test.ts` (PR #525 fusionnée) |
-| C024 | 9.2 | Vote 24 h, 3 votants distincts, majorité stricte, pas d'auto-vote, égalité = refus, sans quorum : prolongation | `TOWER_CHALLENGES_ENABLED` (allumé) | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
+| C024 | 9.2 | Vote 24 h, 1 votant distinct de l'auteur, majorité stricte, pas d'auto-vote, égalité = refus, sans quorum : prolongation | `TOWER_CHALLENGES_ENABLED` (allumé) | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
 | C025 | 9.3 | Contestations publiques et anti-abus (votes multiples, rejeux, non autorisés, double récompense, abus d'équipe | `TOWER_CHALLENGES_ENABLED` (allumé) | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-appeal-rules.test.ts`, `lib/tower-challenges.integration.test.ts` |
 | C026 | 9.4 | Aucune IA ne valide une preuve | aucun | ✅ Fait | — | — | Scénario exécuté : dépendances IA dans package.json : « aucune » ; fichiers de src/ (hors  |
 | C027 | 10.1 | Annonce automatique des réussites (joueur ou équipe, défi, preuve publiable, difficulté, récompense, étage) | `TOWER_DISCORD_ANNOUNCE_ENABLED` (allumé) | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-announcements.test.ts` |
@@ -140,7 +142,7 @@ Restent **DANS le cahier** : la **traduction** (C095) et l'**import automatique 
 | C064 | 22.2 | Test : expiration des défis à 48 h | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-rules.test.ts` |
 | C065 | 22.2 | Test : deux réussites maximum par jour | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-rules.test.ts` |
 | C066 | 22.2 | Test : votes de 24 h | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
-| C067 | 22.2 | Test : minimum de trois votants | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
+| C067 | 22.2 | Test : minimum d'un votant distinct de l'auteur | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
 | C068 | 22.2 | Test : majorité réelle | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
 | C069 | 22.2 | Test : égalités et absence de quorum | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-voting.test.ts` |
 | C070 | 22.2 | Test : contestations | aucun | ✅ Fait | — | — | Tests verts : `lib/tower-challenge-appeal-rules.test.ts`, `lib/tower-challenges.integration.test.ts` |

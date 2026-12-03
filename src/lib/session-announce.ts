@@ -1928,7 +1928,7 @@ async function resolveThreadSummary(sessionId: string, session: SessionWithVotes
   const action: ResolvedAction = {
     kind: "send_thread_message_verified",
     threadId: thread.discordThreadId,
-    message: { ...message, embeds: [rendering.embed], components: sessionRsvpComponents(session) },
+    message: { ...message, embeds: [rendering.embed] },
   };
   return { eligible: true, action };
 }
@@ -1957,7 +1957,11 @@ async function resolveThreadValidated(sessionId: string, session: SessionWithVot
     "validated",
     false
   );
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, components: sessionRsvpComponents(session) } };
+  // C003 — une SEULE carte avec boutons par fil (l'annonce, éditée) : un
+  // message de mention qui s'ajoute ne porte jamais de boutons RSVP
+  // (constat de recette du 03/12/2026 : « Soirée validée » postait une
+  // deuxième carte avec « Je viens / Je viens pas »).
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message };
   return { eligible: true, action };
 }
 
@@ -1997,7 +2001,9 @@ async function resolveThreadDateChange(
     `date:${changeId}`,
     false
   );
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, components: sessionRsvpComponents(session) } };
+  // C003 — même règle que « Soirée validée » : la mention « Date modifiée »
+  // ne doit pas ajouter une seconde carte à boutons RSVP dans le fil.
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message };
   return { eligible: true, action };
 }
 
@@ -2146,6 +2152,8 @@ async function resolveThreadReminder(
     `reminder:${reminderOccurrence(minutes, session.remindersSent)}`
     // Rappel : mention dans le fil ET MP à chaque invité, créateur inclus (MP, pas de mention).
   );
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, components: sessionRsvpComponents(session) } };
+  // C003 — le rappel est une mention, pas une carte : seuls l'annonce du fil
+  // (et le MP d'invitation) portent les boutons RSVP.
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message };
   return { eligible: true, action };
 }

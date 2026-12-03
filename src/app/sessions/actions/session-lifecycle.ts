@@ -14,7 +14,7 @@ import { getDefaultCommunityId } from "@/lib/default-community";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getScopedPrisma } from "@/lib/community-scoped-client";
+import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { getCurrentUser } from "@/lib/current-user";
@@ -26,12 +26,13 @@ import { canManageSession, effectiveVisibility } from "@/lib/session-visibility"
 import { announceSessionCreated } from "@/lib/discord-session-created";
 import { announceSessionModified } from "@/lib/discord-session-modified";
 import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityAndRecipients } from "@/lib/community-channels";
-import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
+import { getIsolationScope, isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { isRealDiscordFailure } from "@/lib/discord";
 import {
   enqueueSessionGamePing,
   enqueueSessionThreadDelete,
 } from "@/lib/session-announce";
+import { enqueueSessionSpaceSync } from "@/lib/session-space-queue";
 import { awardXp } from "@/lib/xp-actions";
 import { XP_AMOUNTS } from "@/lib/xp";
 import {
@@ -502,7 +503,7 @@ export async function deleteSessionAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },
-    select: { createdById: true },
+    select: { createdById: true, communityId: true },
   });
   if (!session || session.createdById !== user.id) return;
   const galleryPaths = await prisma.$transaction(async (tx) => {
@@ -512,6 +513,17 @@ export async function deleteSessionAction(formData: FormData) {
     // B05 : TOUJOURS enfilé, jamais conditionné à `announceViaBot` (figé à la création, il ne dit pas si un fil existe).
     // Le résolveur ne supprime que le fil réellement enregistré (livraison `thread` SENT) ; sans fil, la livraison expire sans effet.
     await enqueueSessionThreadDelete(sessionId, tx);
+    // Vocal et fil privés éventuels de l'espace de soirée, enfilés AVANT la
+    // suppression de la ligne. La cascade emporte SessionDiscordSpace : les
+    // identifiants des canaux voyagent donc dans le payload du nettoyage.
+    const scopedDb = scopedTransactionPrisma(tx, await getIsolationScope(user.id, tx));
+    const space = await scopedDb.sessionDiscordSpace.findUnique({
+      where: { sessionId }, select: { threadId: true, voiceChannelId: true },
+    });
+    await enqueueSessionSpaceSync({
+      intent: "cleanup", sessionId, communityId: session.communityId,
+      threadId: space?.threadId, voiceChannelId: space?.voiceChannelId,
+    }, Date.now(), tx);
     await tx.session.delete({ where: { id: sessionId } });
     return paths;
   });
