@@ -52,6 +52,28 @@ describe.skipIf(!TEST_DATABASE_URL)("disponibilité des possesseurs limitée à 
     expect(availability.get(game.id)?.jouable).toBe(false);
   });
 
+  it("soirée PRIVÉE : seuls le créateur et les invités ACTIVE comptent comme possesseurs", async () => {
+    const game = await db.game.findFirstOrThrow({ where: { name: "Coop" }, select: { id: true, minPlayers: true, maxPlayers: true } });
+    const guest = await db.user.create({ data: { discordId: `availability-guest-${++serial}`, discordName: "Invité" } });
+    const stranger = await db.user.create({ data: { discordId: `availability-stranger-${++serial}`, discordName: "Autre membre" } });
+    await db.membership.createMany({ data: [
+      { communityId: communityA.id, userId: guest.id, status: "ACTIVE" },
+      { communityId: communityA.id, userId: stranger.id, status: "ACTIVE" },
+    ] });
+    const sessionDate = new Date("2026-10-25T20:00:00.000Z");
+    await db.userGame.createMany({ data: [guest, stranger].map(user => ({ userId: user.id, gameId: game.id })) });
+    await db.weeklyAvailability.createMany({ data: [guest, stranger].map(user => ({ userId: user.id, dayOfWeek: sessionDate.getUTCDay(), startTime: "19:00", endTime: "21:00" })) });
+    const session = await db.session.create({
+      data: { date: sessionDate, createdById: ownerA.id, communityId: communityA.id, visibility: "PRIVATE" },
+    });
+    await db.sessionInvite.create({ data: { sessionId: session.id, userId: guest.id, invitedById: ownerA.id, status: "ACTIVE" } });
+
+    const availability = await getProposalAvailability(sessionDate, [game], communityA.id, session.id);
+    // Le membre non invité (Autre membre) est écarté : seuls le créateur et l'invité comptent.
+    expect(availability.get(game.id)?.owners.map(user => user.discordName).sort()).toEqual(["Invité", "Membre A"]);
+    expect(availability.get(game.id)?.availableOwners.map(user => user.discordName).sort()).toEqual(["Invité", "Membre A"]);
+  });
+
   it("OFF : une soirée sans communauté reste limitée aux membres ACTIVE de default", async () => {
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "false");
     const game = await db.game.findFirstOrThrow({ where: { name: "Coop" }, select: { id: true, minPlayers: true, maxPlayers: true } });
