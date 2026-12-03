@@ -194,7 +194,7 @@ Ce que cela prouve : la restauration à un instant donné ouvre une base lisible
 
 ## Runbook — `20261202090000_potes_favoris` (en attente de l'accord du propriétaire)
 
-Migration **additive** de la refonte Potes (PR #772) : création de la table `PoteFavorite`, de son index unique `(ownerId, favoriteId)` et de ses clés étrangères en cascade vers `User`. Aucune colonne existante modifiée, aucun `DROP`, aucune donnée réécrite. Le code de la PR lit cette table : la fenêtre « nouveau code, ancien schéma » produit des `P2021` (table absente) tant que la migration n'est pas appliquée, d'où l'ordre ci-dessous.
+Migration **additive** de la refonte Potes (PR #772) : création de la table `PoteFavorite`, de son index unique `(ownerId, targetId)` et de ses clés étrangères en cascade vers `User`. Aucune colonne existante modifiée, aucun `DROP`, aucune donnée réécrite. Le code de la PR lit cette table : la fenêtre « nouveau code, ancien schéma » produit des `P2021` (table absente) tant que la migration n'est pas appliquée, d'où l'ordre ci-dessous.
 
 ### 1. Avant la fusion (propriétaire, Production)
 
@@ -216,7 +216,7 @@ Migration **additive** de la refonte Potes (PR #772) : création de la table `Po
 1. `prisma migrate status` : « Database schema is up to date » et `20261202090000_potes_favoris` listée comme appliquée.
 2. Table et index présents :
    `SELECT to_regclass('public."PoteFavorite"') IS NOT NULL;` → `true`
-   `SELECT indexname FROM pg_indexes WHERE tablename = 'PoteFavorite';` → index unique `(ownerId, favoriteId)` présent.
+   `SELECT indexdef FROM pg_indexes WHERE tablename = 'PoteFavorite';` → index unique `(ownerId, targetId)` présent (`PoteFavorite_ownerId_targetId_key`), plus l'index `PoteFavorite_targetId_idx` sur `(targetId)`.
 3. Contraintes : `SELECT conname, confdeltype FROM pg_constraint WHERE conrelid = 'public."PoteFavorite"'::regclass;` → deux FK en `c` (cascade).
 4. Données : `SELECT count(*) FROM "PoteFavorite";` → `0` attendu juste après application (table neuve).
 5. Empreinte après migration : les compteurs métier sont **identiques** à E1 (aucune donnée touchée) et `migrations_terminees` vaut E1 + 1.

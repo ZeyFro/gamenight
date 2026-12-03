@@ -221,7 +221,7 @@ export type SaveCustomizationStatus =
  */
 export async function saveCustomization(userId: string, communityId: string, input: SaveCustomizationInput, now: Date = new Date()): Promise<SaveCustomizationStatus> {
   if (!isProfileCustomizationEnabled()) return "disabled";
-  const { owned, unlockedBadges } = await loadOwnerData(userId, communityId, now);
+  const { owned, unlockedBadges, customization } = await loadOwnerData(userId, communityId, now);
   const data: Record<string, string | string[] | null> = {};
   for (const [kind, field] of Object.entries(PROFILE_KIND_FIELD) as [ProfileCosmeticKind, ProfileCustomizationField][]) {
     if (!(field in input)) continue;
@@ -229,7 +229,11 @@ export async function saveCustomization(userId: string, communityId: string, inp
     if (value !== null) {
       const item = getProfileCosmetic(value);
       if (!item || item.kind !== kind) return "invalid";
-      if (!owned.has(item.id)) return "not_owned";
+      // C089 (constat du 03/12/2026) : un choix DÉJÀ enregistré mais momentanément non éligible (fin de boost,
+      // synchro du soutien en cours) ne doit pas être effacé par l'enregistrement d'un autre champ du même
+      // formulaire — c'était la cause du « Cadre Soutien » qui revenait à « Aucun » au rechargement. Un NOUVEAU
+      // choix non possédé reste refusé.
+      if (!owned.has(item.id) && customization?.[field] !== item.id) return "not_owned";
     }
     data[field] = value;
   }
