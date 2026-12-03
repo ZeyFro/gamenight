@@ -51,3 +51,6 @@ next-env.d.ts
 logs/
 
 tower-discord-backup-*.json
+recette/
+test-results/
+playwright-report/
