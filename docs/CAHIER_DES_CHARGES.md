@@ -482,9 +482,11 @@ La validation est assurée par un système de vote communautaire piloté par le 
 Règles initiales :
 
 - Durée du vote : 24 heures.
-- Minimum de trois votants distincts.
+- Minimum de deux votants distincts.
 - Majorité favorable obligatoire.
 - Interdiction de voter pour sa propre preuve.
+
+**Amendement du 03/12/2026 (décision de Maxime)** : le minimum est d'un votant distinct de l'auteur ; la validation est possible à deux comptes.
 
 Une égalité ne vaut pas validation.
 
@@ -1003,7 +1005,7 @@ Les tests doivent notamment couvrir :
 - Expiration des défis à 48 heures.
 - Deux réussites maximum par jour.
 - Votes de 24 heures.
-- Minimum de trois votants.
+- Minimum de deux votants.
 - Majorité réelle.
 - Égalités et absence de quorum.
 - Contestations.

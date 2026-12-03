@@ -65,7 +65,7 @@ Constantes relevées dans `src/lib/tower-challenge-rules.ts`, `tower-challenge-v
 | Attribution d'un défi solo | **1 par 12 h** au plus | idem | Oui |
 | Récompenses validées par jour (Paris) | **2** (solo + équipe) | idem | Oui |
 | Durée du vote | **24 h** | 24 h | Oui |
-| Quorum | **3** votants distincts (`TOWER_CHALLENGE_VOTE_QUORUM`) | 3 | Oui |
+| Quorum | **2** votants distincts (`TOWER_CHALLENGE_VOTE_QUORUM`) | 2 | Oui |
 | Quorum non atteint | **une** prolongation de 24 h, puis rejet **sans pénalité** | idem | Oui |
 | Fenêtre de contestation | **48 h** | 48 h | Oui |
 

@@ -19,6 +19,9 @@ export interface SessionSpaceActionInput {
   communityId: string;
   /** Requis pour `member`. */
   discordId?: string;
+  /** Nettoyage après suppression : canaux relevés avant la cascade. */
+  threadId?: string;
+  voiceChannelId?: string;
 }
 
 const retryable = (message: string): DiscordRestFailure => ({ ok: false, kind: "server_error", message, retryable: true });
@@ -54,7 +57,11 @@ export async function runSessionSpaceAction(
 ): Promise<DiscordRestResult<Record<string, never>>> {
   try {
     if (input.intent === "provision") return fromSessionSpaceStatus((await provisionSessionSpace({ sessionId: input.sessionId, api })).status);
-    if (input.intent === "cleanup") return fromSessionSpaceStatus((await cleanupSessionSpace({ sessionId: input.sessionId, api })).status);
+    if (input.intent === "cleanup") return fromSessionSpaceStatus((await cleanupSessionSpace({
+      sessionId: input.sessionId,
+      api,
+      channels: { threadId: input.threadId, voiceChannelId: input.voiceChannelId },
+    })).status);
     if (!input.discordId) return definitive("Membre Discord manquant pour la synchronisation d'accès.");
     return fromSessionSpaceStatus((await syncSessionSpaceMember({ sessionId: input.sessionId, discordId: input.discordId, api })).status);
   } catch (error) {

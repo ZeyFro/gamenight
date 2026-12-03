@@ -67,6 +67,25 @@ export function sameUtcDate(a: Date, b: Date): boolean {
 
 const GROUP_TIME_ZONE = "Europe/Paris";
 
+/**
+ * Formate un INSTANT réel (horodatage Postgres type `createdAt`, stocké en
+ * UTC) à l'heure de Paris. À ne PAS confondre avec `formatDateTimeFr`
+ * ci-dessus, réservé aux dates « horloge murale » déjà stockées en UTC :
+ * lui passer un instant réel l'affichait en UTC (Vercel tourne en UTC),
+ * d'où une notification reçue à 19:46 affichée « 18:46 » (recette du
+ * 03/12/2026).
+ */
+export function formatInstantFr(instant: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: GROUP_TIME_ZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(instant);
+}
+
 const NOW_PARTS_FORMATTER = new Intl.DateTimeFormat("en-US", {
   timeZone: GROUP_TIME_ZONE,
   year: "numeric",

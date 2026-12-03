@@ -140,14 +140,24 @@ describe("getRecentGameNews", () => {
     expect(prisma.gameNews.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { publishedAt: "desc" }, take: 60 }));
   });
 
-  it("masque l'anglais et le russe, ne garde que le français", async () => {
+  it("affiche aussi l'anglais (S11) mais classe les actualités françaises en tête", async () => {
     prisma.gameNews.findMany.mockResolvedValue([
       row("en", "Patch Notes 1.2"),
       row("ru", "Обновление 1.2: новые карты"),
       row("fr", "Le patch de l'été arrive demain"),
       row("en2", "Summer Sale is live now"),
     ]);
-    expect((await getRecentGameNews()).map(item => item.id)).toEqual(["fr"]);
+    // Le russe reste écarté (alphabet non latin) ; l'anglais s'affiche, le français passe devant.
+    expect((await getRecentGameNews()).map(item => item.id)).toEqual(["fr", "en", "en2"]);
+  });
+
+  it("rejette un lien qui n'est pas en https (S11)", async () => {
+    prisma.gameNews.findMany.mockResolvedValue([
+      { ...row("clair", "Summer Sale is live now"), url: "http://x/clair" },
+      { ...row("script", "Patch Notes 1.2"), url: "javascript:alert(1)" },
+      row("ok", "Patch Notes 1.3"),
+    ]);
+    expect((await getRecentGameNews()).map(item => item.id)).toEqual(["ok"]);
   });
 
   it("respecte une limite explicite sur les actualités françaises", async () => {
@@ -157,8 +167,13 @@ describe("getRecentGameNews", () => {
     expect((await getRecentGameNews(2)).map(item => item.id)).toEqual(["a", "b"]);
   });
 
-  it("aucune actualité française : liste vide (la card n'est pas affichée)", async () => {
-    prisma.gameNews.findMany.mockResolvedValue([row("en", "Patch Notes 1.2"), row("ru", "Новости игры")]);
+  it("actualités uniquement anglaises : la card est alimentée (S11, plus de carte vide)", async () => {
+    prisma.gameNews.findMany.mockResolvedValue([row("en", "Patch Notes 1.2"), row("en2", "Summer Sale is live now")]);
+    expect((await getRecentGameNews()).map(item => item.id)).toEqual(["en", "en2"]);
+  });
+
+  it("aucune actualité lisible : liste vide (la card n'est pas affichée)", async () => {
+    prisma.gameNews.findMany.mockResolvedValue([row("ru", "Новости игры"), row("zh", "游戏更新")]);
     expect(await getRecentGameNews()).toEqual([]);
   });
 });

@@ -139,7 +139,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
             <p className="text-sm font-semibold text-foreground">Code de preuve : <code>{currentChallenge.proofCode}</code></p>
             <p className="mt-1 text-xs text-muted">Inscris-le dans le jeu si possible. Sinon, ajoute-le à la composition GameNight qui accompagne la capture. Il associe les éléments de preuve, mais ne prouve pas la date de la capture.</p>
           </div>}
-          <p className="text-xs text-muted">{soloExpired ? "Échu le" : "Échéance :"} {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
+          <p className="text-xs text-muted">{soloExpired ? "Expiré le" : "Échéance :"} {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
           {soloExpired && <p role="status" className="rounded-lg bg-surface-hover p-3 text-sm text-foreground">Ce défi a expiré : plus aucune preuve ne peut être déposée. {expiredSoloChallengeMessage(currentChallenge.assignedAt, renderedAt)}</p>}
           {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex flex-col gap-2 rounded-lg bg-surface-hover p-3">
             <p className="text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
