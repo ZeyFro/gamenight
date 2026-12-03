@@ -1164,8 +1164,10 @@ export async function addSoloTowerChallengeDefinition(input: unknown) {
 
 /**
  * `/tower-admin attribuer` : attribue un défi SOLO précis du catalogue à un membre, sans tirage ni filtre de
- * possession/plateforme. Mêmes échéances qu'une attribution normale (48 h), journalisée. Refusé si le membre a déjà
- * une tentative solo en cours non expirée ; le rejeu de la même interaction (requestKey) ne crée pas de doublon.
+ * possession/plateforme. L'option `membre` reçue de Discord est un snowflake : il est résolu en `User.id` avant
+ * l'appartenance, la progression et la tentative. Mêmes échéances qu'une attribution normale (48 h), journalisée.
+ * Refusé si le membre a déjà une tentative solo en cours non expirée ; le rejeu de la même interaction (requestKey)
+ * ne crée pas de doublon.
  */
 export async function assignSoloTowerChallengeDefinition(input: unknown) {
   const parsed = assignSoloSchema.safeParse(input);
@@ -1186,29 +1188,37 @@ export async function assignSoloTowerChallengeDefinition(input: unknown) {
     });
     if (!definition) return { status: "NOT_FOUND" } as const;
     if (!definition.active) return { status: "ALREADY_INACTIVE" } as const;
+    // L'option Discord « membre » est un snowflake : `User.id` est interne et
+    // peut différer. On résout d'abord l'utilisateur, puis on n'utilise plus
+    // que son identifiant interne pour l'appartenance et la tentative.
+    const user = await tx.user.findUnique({
+      where: { discordId: memberId }, select: { id: true },
+    });
+    if (!user) return { status: "MEMBER_NOT_FOUND" } as const;
     const member = await scopedDb.membership.findFirst({
-      where: { communityId, userId: memberId, status: "ACTIVE" }, select: { userId: true },
+      where: { communityId, userId: user.id, status: "ACTIVE" }, select: { userId: true },
     });
     if (!member) return { status: "MEMBER_NOT_FOUND" } as const;
-    await scopedDb.towerChallengeProgress.createMany({ data: [{ communityId, userId: memberId }], skipDuplicates: true });
+    const memberUserId = member.userId;
+    await scopedDb.towerChallengeProgress.createMany({ data: [{ communityId, userId: memberUserId }], skipDuplicates: true });
     await scopedDb.$queryRaw`
       SELECT "userId" FROM "TowerChallengeProgress"
-      WHERE "communityId" = ${communityId} AND "userId" = ${memberId} FOR UPDATE
+      WHERE "communityId" = ${communityId} AND "userId" = ${memberUserId} FOR UPDATE
     `;
     const replay = await scopedDb.towerChallengeAttempt.findUnique({
-      where: { communityId_userId_requestKey: { communityId, userId: memberId, requestKey } },
+      where: { communityId_userId_requestKey: { communityId, userId: memberUserId, requestKey } },
       select: { id: true, title: true, expiresAt: true },
     });
     if (replay) return { status: "ASSIGNED", attemptId: replay.id, replayed: true,
       title: replay.title, expiresAt: replay.expiresAt.getTime() } as const;
     const busy = await scopedDb.towerChallengeAttempt.findFirst({
-      where: { communityId, userId: memberId, teamId: null, status: "ASSIGNED", expiresAt: { gt: now() } },
+      where: { communityId, userId: memberUserId, teamId: null, status: "ASSIGNED", expiresAt: { gt: now() } },
       select: { id: true, title: true },
     });
     if (busy) return { status: "MEMBER_BUSY", attemptId: busy.id, title: busy.title } as const;
     const assignedAt = now();
     const attempt = await scopedDb.towerChallengeAttempt.create({
-      data: { communityId, userId: memberId, requestKey, definitionId: definition.id, title: definition.title,
+      data: { communityId, userId: memberUserId, requestKey, definitionId: definition.id, title: definition.title,
         instructions: definition.instructions, rewardFloors: definition.rewardFloors, assignedAt,
         expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
         ...(definition.measureKind ? { measureKind: definition.measureKind, measureAppId: definition.measureAppId,
@@ -1216,7 +1226,7 @@ export async function assignSoloTowerChallengeDefinition(input: unknown) {
       select: { id: true },
     });
     await recordSensitiveOperation({
-      actorId: adminUserId, action: "tower.admin_assign", communityId, target: memberId, outcome: "ok",
+      actorId: adminUserId, action: "tower.admin_assign", communityId, target: memberUserId, outcome: "ok",
     });
     return { status: "ASSIGNED", attemptId: attempt.id, replayed: false, title: definition.title,
       expiresAt: assignedAt.getTime() + 48 * 3600000 } as const;

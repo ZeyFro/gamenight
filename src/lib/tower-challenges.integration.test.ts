@@ -73,6 +73,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   let api: typeof import("./tower-challenges");
   const author = { communityId: "tower-a", userId: "tower-author" };
   const members = ["tower-author", "tower-a1", "tower-a2", "tower-a3", "tower-a4", "tower-outsider"];
+  const discordMemberUserId = "tower-discord-member";
+  const discordMemberDiscordId = "333333333333333333";
   const claimInput = (n = 1) => ({ ...author, requestKey: "tower-claim-key-" + String(n).padStart(8, "0") });
   const proof = async (attemptId: string) => {
     const [row] = await db.$queryRaw<{ proofCode: string | null }[]>`
@@ -117,6 +119,11 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       communityId: userId === "tower-outsider" ? "tower-b" : "tower-a", userId, status: "ACTIVE",
       joinedAt: new Date("2020-01-01T00:00:00Z"), // votants : plus de 3 jours d'ancienneté (appliqué même interrupteur éteint)
     })) });
+    await db.user.create({ data: { id: discordMemberUserId, discordId: discordMemberDiscordId, discordName: "Membre Discord" } });
+    await db.membership.create({ data: {
+      communityId: "tower-a", userId: discordMemberUserId, status: "ACTIVE",
+      joinedAt: new Date("2020-01-01T00:00:00Z"),
+    } });
     await db.towerChallengeDefinition.createMany({ data: ["tower-a", "tower-b"].map(communityId => ({
       id: communityId + "-easy", communityId, title: "Création libre",
       instructions: "Réalise une création dans le jeu de ton choix.", rewardFloors: 1, active: true,
@@ -387,23 +394,27 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     const assign = (definitionId: string, memberId: string, requestKey: string) =>
       api.assignSoloTowerChallengeDefinition({ guildId: towerTestGuildId, definitionId, memberId, adminUserId: "tower-author", requestKey });
 
-    const assigned = await assign("tower-a-manual", "tower-a1", "admin-assign-000001");
+    // `membre` est un snowflake Discord, distinct de l'identifiant interne User.id.
+    const assigned = await assign("tower-a-manual", discordMemberDiscordId, "admin-assign-000001");
     expect(assigned).toMatchObject({ status: "ASSIGNED", replayed: false, title: "Défi ciblé", expiresAt: expectedExpiry.getTime() });
     if (assigned.status !== "ASSIGNED") throw new Error("Attribution attendue");
     const row = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: assigned.attemptId } });
-    expect(row).toMatchObject({ communityId: "tower-a", userId: "tower-a1", definitionId: "tower-a-manual", status: "ASSIGNED", rewardFloors: 2 });
+    expect(row).toMatchObject({ communityId: "tower-a", userId: discordMemberUserId, definitionId: "tower-a-manual", status: "ASSIGNED", rewardFloors: 2 });
     expect(row.expiresAt).toEqual(expectedExpiry);
-    expect(await db.sensitiveOperationLog.findFirst({ where: { action: "tower.admin_assign", target: "tower-a1" } }))
+    expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: discordMemberUserId } } })).not.toBeNull();
+    expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: discordMemberDiscordId } } })).toBeNull();
+    expect(await db.sensitiveOperationLog.findFirst({ where: { action: "tower.admin_assign", target: discordMemberUserId } }))
       .toMatchObject({ actorId: "tower-author", communityRef: "tower-a", outcome: "ok" });
 
     // Rejeu de la même interaction : aucune seconde tentative.
-    expect(await assign("tower-a-manual", "tower-a1", "admin-assign-000001")).toMatchObject({ status: "ASSIGNED", replayed: true });
-    expect(await db.towerChallengeAttempt.count({ where: { communityId: "tower-a", userId: "tower-a1" } })).toBe(1);
+    expect(await assign("tower-a-manual", discordMemberDiscordId, "admin-assign-000001")).toMatchObject({ status: "ASSIGNED", replayed: true });
+    expect(await db.towerChallengeAttempt.count({ where: { communityId: "tower-a", userId: discordMemberUserId } })).toBe(1);
     // Un autre défi est refusé tant que la tentative en cours n'est pas expirée.
-    expect(await assign("tower-a-easy", "tower-a1", "admin-assign-000002")).toMatchObject({ status: "MEMBER_BUSY" });
-    // Défi inconnu, membre hors communauté.
+    expect(await assign("tower-a-easy", discordMemberDiscordId, "admin-assign-000002")).toMatchObject({ status: "MEMBER_BUSY" });
+    // Défi inconnu, membre hors communauté, snowflake sans compte GameNight.
     expect(await assign("absent", "tower-a2", "admin-assign-000003")).toMatchObject({ status: "NOT_FOUND" });
     expect(await assign("tower-a-manual", "tower-outsider", "admin-assign-000004")).toMatchObject({ status: "MEMBER_NOT_FOUND" });
+    expect(await assign("tower-a-manual", "999999999999999999", "admin-assign-000005")).toMatchObject({ status: "MEMBER_NOT_FOUND" });
   });
 
   it("permet une preuve sans consentement au partage général", async () => {
