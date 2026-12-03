@@ -62,9 +62,34 @@ export function describeMissingPlayers(missing: MissingPlayer[]): string | null 
 }
 
 /**
+ * Soirée PRIVÉE : seuls le créateur et ses invités `ACTIVE` participent.
+ * Sans ce filtre, la disponibilité était calculée sur TOUTE la communauté
+ * active — un membre non invité apparaissait dans « N dispos et possède le
+ * jeu » et comptait pour le badge JOUABLE (recette du 03/12/2026 : 4
+ * possesseurs listés dans une soirée où une seule personne était invitée).
+ * Renvoie `null` pour une soirée publique/ouverte : le comportement y est
+ * inchangé (toute la communauté).
+ */
+async function privateSessionParticipantIds(sessionId: string): Promise<string[] | null> {
+  const session = await prisma.session.findUnique({
+    where: { id: sessionId },
+    select: {
+      visibility: true,
+      createdById: true,
+      invites: { where: { status: "ACTIVE" }, select: { userId: true } },
+    },
+  });
+  if (!session || session.visibility !== "PRIVATE") return null;
+  return [session.createdById, ...session.invites.map((invite) => invite.userId)];
+}
+
+/**
  * Pour une session et une liste de jeux proposés, calcule par jeu qui le
  * possède dans sa communauté active et qui est compté comme joueur (cf.
- * `resolveProposalAvailability`). `sessionId` permet de compter les votants.
+ * `resolveProposalAvailability`). `sessionId` permet de compter les votants
+ * et, pour une soirée privée, de restreindre les possesseurs aux
+ * participants (créateur + invités `ACTIVE`, voir
+ * `privateSessionParticipantIds`).
  */
 export async function getProposalAvailability(
   sessionDate: Date,
@@ -75,8 +100,14 @@ export async function getProposalAvailability(
   const gameIds = games.map((g) => g.id);
   if (gameIds.length === 0) return new Map();
 
+  const participantIds = sessionId ? await privateSessionParticipantIds(sessionId) : null;
   const ownerRows = await prisma.userGame.findMany({
-    where: { gameId: { in: gameIds }, owned: true, user: await communityMemberUserWhere(communityId) },
+    where: {
+      gameId: { in: gameIds },
+      owned: true,
+      ...(participantIds ? { userId: { in: participantIds } } : {}),
+      user: await communityMemberUserWhere(communityId),
+    },
     include: { user: { include: { weeklyAvailability: true, availabilityOverrides: true } } },
   });
   const voteRows = sessionId
