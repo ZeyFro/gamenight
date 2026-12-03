@@ -158,6 +158,13 @@ export default async function TournoiDetailPage({
         <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{errorMessage}</p>
       )}
 
+      {tournament.rules && (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-semibold text-foreground">Règles</h2>
+          <p className="whitespace-pre-line text-sm text-muted">{tournament.rules}</p>
+        </Card>
+      )}
+
       {predictionsEnabled && <TournamentPredictions tournament={tournament} predictions={predictions} />}
       {tournament.format === "TEAMS" && isTournamentPredictionsEnabled() && (
         <p className="text-xs text-muted">Les pronostics individuels ne sont pas proposés pour les tournois en équipes.</p>
