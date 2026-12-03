@@ -180,53 +180,7 @@ La garde est livrée en **mode rapport** : sans `MIGRATION_GATE_ENFORCE=true` el
 
 Si l'une des preuves échoue (migration en attente, base illisible, rôle refusé), ne pas activer : corriger d'abord.
 
-
-## Migration en attente de fusion de #772 : 20261202090000_potes_favoris
-
-**Statut** : PR #772 ouverte, migration non appliquée en Production, en attente de l'accord du propriétaire (fusion = accord).
-
-### Objet
-Création de la table `PoteFavorite` (favoris personnels de Potes), plafond 200 par propriétaire, idempotent, gardes communauté/profil masqué. Migration additive uniquement (table + index + clés étrangères, aucune donnée existante touchée).
-
-### SQL appliqué (prisma/migrations/20261202090000_potes_favoris/migration.sql)
-```sql
-CREATE TABLE "PoteFavorite" (
-    "id" TEXT NOT NULL,
-    "ownerId" TEXT NOT NULL,
-    "targetId" TEXT NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "PoteFavorite_pkey" PRIMARY KEY ("id")
-);
-CREATE UNIQUE INDEX "PoteFavorite_ownerId_targetId_key" ON "PoteFavorite"("ownerId", "targetId");
-CREATE INDEX "PoteFavorite_targetId_idx" ON "PoteFavorite"("targetId");
-ALTER TABLE "PoteFavorite" ADD CONSTRAINT "PoteFavorite_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "PoteFavorite" ADD CONSTRAINT "PoteFavorite_targetId_fkey" FOREIGN KEY ("targetId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-```
-
-### Rollback manuel (prisma/rollbacks/20261202090000_potes_favoris.sql)
-```sql
-DROP TABLE IF EXISTS "PoteFavorite";
-```
-À exécuter uniquement sur décision du propriétaire, dans la console SQL Neon, branche `production`.
-
-### Contrôle après application
-1. `prisma migrate status` doit indiquer « Database schema is up to date » et lister `20261202090000_potes_favoris` parmi les migrations appliquées.
-2. Vérifier que la table `PoteFavorite` existe avec les deux index et les deux contraintes de clé étrangère.
-3. Lancer la suite d'intégration PostgreSQL locale : `TEST_DATABASE_URL=... npm run test:postgres -- src/lib/pote-directory.integration.test.ts src/lib/pote-invites.integration.test.ts` → 13/13 verts.
-4. Vérifier que le code applicatif démarre sans erreur Prisma (`poteFavorite` disponible sur le client).
-
-### Sauvegarde
-Avant la fusion, créer une branche Neon datée depuis `production` (point de restauration) et noter l'heure UTC. Ne jamais supprimer les branches de sauvegarde existantes.
-
-### Procédure de récupération
-1. Revenir au code précédent (Instant Rollback Vercel) en laissant la migration en place (suffit presque toujours).
-2. Si la migration elle-même pose problème : exécuter `prisma/rollbacks/20261202090000_potes_favoris.sql` dans la console SQL Neon, puis `npx prisma migrate resolve --rolled-back 20261202090000_potes_favoris`.
-3. Les données écrites dans la table supprimée depuis la migration sont perdues.
-
-### Risques
-- Migration additive : l'ancien code ignore la table en plus. Aucun changement de schéma existant.
-- Fenêtre « nouveau code, ancien schéma » : le build Production échoue volontairement (garde de build) si la migration n'est pas appliquée ; l'ancien déploiement reste servi.
-
+## Vérification de restauration Neon (lecture seule, sans toucher à Production)
 
 Objectif : prouver qu'une restauration à un instant donné fonctionne dans ce projet, avant la première migration.
 
@@ -237,3 +191,41 @@ Objectif : prouver qu'une restauration à un instant donné fonctionne dans ce p
 5. Consigner dans l'issue #400 : nom de la branche, T0, T1, E0, E1. Aucune URL.
 
 Ce que cela prouve : la restauration à un instant donné ouvre une base lisible qui contient les données et les migrations attendues. Ce que cela ne prouve pas : la durée maximale de conservation de l'historique (à lire dans les réglages Neon) ni le temps d'une vraie restauration de Production.
+
+## Runbook — `20261202090000_potes_favoris` (en attente de l'accord du propriétaire)
+
+Migration **additive** de la refonte Potes (PR #772) : création de la table `PoteFavorite`, de son index unique `(ownerId, targetId)` et de ses clés étrangères en cascade vers `User`. Aucune colonne existante modifiée, aucun `DROP`, aucune donnée réécrite. Le code de la PR lit cette table : la fenêtre « nouveau code, ancien schéma » produit des `P2021` (table absente) tant que la migration n'est pas appliquée, d'où l'ordre ci-dessous.
+
+### 1. Avant la fusion (propriétaire, Production)
+
+1. Accord explicite donné pour **cette** migration (la fusion vaut accord, cf. « Cycle » ; sans accord, ne pas fusionner #772).
+2. Sauvegarde : dans Neon, créer une branche depuis `production` à l'instant T0 et noter T0 (UTC). Ne jamais restaurer `production` ni supprimer les branches de sauvegarde existantes.
+3. Empreinte : lancer le précontrôle (Actions → « Précontrôle Production (lecture seule) »), noter l'empreinte **E1**, son heure UTC **T1** et les compteurs qu'elle contient.
+4. Vérifier que le secret `PRODUCTION_MIGRATION_DATABASE_URL` est l'URL **directe** (sans `-pooler`) : le workflow refuse sinon.
+5. Vérifier qu'aucun autre run « Migrations Production » n'est en cours (le `concurrency` sérialise, mais une fusion groupée brouille le diagnostic).
+
+### 2. Fusion et application
+
+1. Fusionner **#772 seule** (squash), sans autre PR à migration dans le même push.
+2. Ouvrir immédiatement le run « Migrations Production » : le résumé doit afficher « Point de restauration Neon » (heure UTC), l'état avant, puis l'application.
+3. **Attendre le run vert** avant toute autre fusion. Un run rouge = arrêt complet, aucune fusion suivante.
+4. Relever dans le résumé : heure UTC du point de restauration, `prisma migrate status` final, et l'absence de `P3009`.
+
+### 3. Contrôles après application (lecture seule)
+
+1. `prisma migrate status` : « Database schema is up to date » et `20261202090000_potes_favoris` listée comme appliquée.
+2. Table et index présents :
+   `SELECT to_regclass('public."PoteFavorite"') IS NOT NULL;` → `true`
+   `SELECT indexdef FROM pg_indexes WHERE tablename = 'PoteFavorite';` → index unique `(ownerId, targetId)` présent (`PoteFavorite_ownerId_targetId_key`), plus l'index `PoteFavorite_targetId_idx` sur `(targetId)`.
+3. Contraintes : `SELECT conname, confdeltype FROM pg_constraint WHERE conrelid = 'public."PoteFavorite"'::regclass;` → deux FK en `c` (cascade).
+4. Données : `SELECT count(*) FROM "PoteFavorite";` → `0` attendu juste après application (table neuve).
+5. Empreinte après migration : les compteurs métier sont **identiques** à E1 (aucune donnée touchée) et `migrations_terminees` vaut E1 + 1.
+6. Application : `/potes` s'ouvre, ajouter puis retirer un favori, vérifier la persistance après rechargement, et `/potes/<id>` reste accessible. Aucun `P2021`/`P2022` dans les journaux Vercel.
+7. Rollback disponible, **non exécuté** : `prisma/rollbacks/20261202090000_potes_favoris.sql` (fourni dans #772) supprime la table et ses dépendances. À n'utiliser que sur décision du propriétaire, après sauvegarde, jamais via `migrate resolve` seul.
+
+### 4. Récupération en cas d'échec
+
+- **Échec pendant l'application** : Postgres exécute le SQL en transaction, donc aucun état partiel. Prisma peut néanmoins marquer la migration en échec (`P3009`) et bloquer les suivantes. Contrôler la base en lecture seule, puis `prisma migrate resolve --rolled-back 20261202090000_potes_favoris` et corriger par une **nouvelle** migration : ne jamais modifier celle-ci.
+- **Code déployé sans table (P2021 persistant)** : appliquer la migration depuis le workflow (`workflow_dispatch` sur `main`) ; si l'échec est structurel, restaurer la branche Neon à l'heure UTC du résumé, puis redéployer le commit précédent.
+- **Données incohérentes après application** : restauration Neon à l'heure UTC notée, sur décision du propriétaire uniquement, puis nouvelle migration additive correctrice. La perte éventuelle se limite aux favoris créés après l'application (table neuve, aucune donnée métier existante touchée).
+- **Journal** : consigner dans #772 l'heure UTC, le SHA fusionné, le résultat du run, E1/après et les contrôles 3 et 6. Aucune URL, aucun secret.
