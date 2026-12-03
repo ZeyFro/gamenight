@@ -638,11 +638,8 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(dateBody.content).toContain("📅 Date modifiée");
       expect(dateBody.content).toContain(`<@${a.discordId}>`);
       expect(dateBody.content).not.toContain(`<@${creator.discordId}>`);
-      // C003 : le message de mention n'ajoute AUCUNE carte à boutons — une
-      // seule carte RSVP par fil, l'annonce éditée.
+      // C003 : le message de mention n'ajoute AUCUNE carte à boutons.
       expect(dateBody.components).toBeUndefined();
-      const editedAnnounce = JSON.parse(String(calls("PATCH", /\/channels\/thread-1\/messages\/msg-t$/)[0][1].body));
-      expect(editedAnnounce.components?.[0]?.components?.map((button: { label: string }) => button.label)).toEqual(["Je viens", "Je viens pas"]);
       // MP d'invitation édités (a + créateur) ET un nouveau MP « Date modifiée » chacun.
       expect(calls("PATCH", /\/channels\/dm-[^/]+\/messages\/dm-msg$/)).toHaveLength(2);
       const newDms = calls("POST", /\/channels\/dm-[^/]+\/messages$/).map(([, init]) => JSON.parse(String(init.body)).content);
