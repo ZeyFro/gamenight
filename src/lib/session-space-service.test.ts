@@ -146,6 +146,19 @@ describe("provisionSessionSpace", () => {
     expect(retry.api.createVoiceChannel).toHaveBeenCalledOnce();
   });
 
+  it("réutilise le fil d'annonce existant au lieu d'en créer un second à T-30", async () => {
+    const { api, calls } = fakeApi();
+    const store = memoryStore();
+    const result = await provisionSessionSpace({
+      sessionId: "s1", api, store, env: ENV, now: BEFORE_START,
+      source: memorySource(makeSession({ announceThreadId: "300000000000000009" })),
+    });
+    expect(result).toMatchObject({ status: "created", threadId: "300000000000000009" });
+    expect(api.createPrivateThread).not.toHaveBeenCalled();
+    expect(calls).toEqual([`thread-add:${A}`, `thread-add:${B}`, `voice:${A},${B}`]);
+    expect(store.row?.threadId).toBe("300000000000000009");
+  });
+
   it("un espace déjà nettoyé n'est jamais recréé", async () => {
     const { api, calls } = fakeApi();
     const result = await provisionSessionSpace({ sessionId: "s1", api, store: memoryStore(fullLink({ cleanedAt: new Date() })), source: memorySource(makeSession()), env: ENV, now: BEFORE_START });
@@ -237,6 +250,16 @@ describe("cleanupSessionSpace", () => {
     expect(store.row?.cleanedAt).toBeNull();
     // La coupure a réussi : la reprise ne la rejoue pas, elle retente seulement la lecture/suppression.
     expect(store.row?.accessRevokedAt).toBeInstanceOf(Date);
+  });
+
+  it("soirée supprimée : la cascade a effacé le lien, les canaux du payload sont quand même supprimés", async () => {
+    const { api, calls } = fakeApi();
+    const result = await cleanupSessionSpace({
+      sessionId: "s1", api, store: memoryStore(), source: memorySource(null), env: ENV, now: AFTER_END,
+      channels: { threadId: "300000000000000001", voiceChannelId: "400000000000000001" },
+    });
+    expect(result.status).toBe("cleaned");
+    expect(calls).toEqual(["delete:400000000000000001", "delete:300000000000000001"]);
   });
 
   it("sans espace ou flag éteint : rien", async () => {

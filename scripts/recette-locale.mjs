@@ -41,7 +41,10 @@ try {
   }
   await db.userGameRefusal.create({ data: { userId: guest.id, gameId: games[1].id } });
   await db.user.update({ where: { id: guest.id }, data: { refusedGameCategories: ["HORROR"] } });
-  browser = await chromium.launch({ channel: "msedge", headless: true });
+  // Edge est conservé pour la recette Windows historique ; Chromium est installé
+  // uniquement par le workflow GitHub Actions isolé.
+  const browserOptions = process.env.RECETTE_BROWSER === "chromium" ? { headless: true } : { channel: "msedge", headless: true };
+  browser = await chromium.launch(browserOptions);
   async function pageFor(user) {
     const context = await browser.newContext();
     await context.route("**/*", route => {
@@ -52,7 +55,8 @@ try {
       const name = "authjs.session-token";
       const value = await encode({ secret: process.env.AUTH_SECRET, salt: name, maxAge: 3600, token: { discordId: user.discordId, sessionCreatedAt: Date.now() } });
       await context.addCookies([{ name, value, url: origin, httpOnly: true, sameSite: "Lax" }]);
-      await context.addInitScript(id => sessionStorage.setItem(`gn:onboarding-prompt:${id}`, "later"), user.id);
+      // Le rappel utilise désormais localStorage et gn:onboarding-snooze (3 jours).
+      await context.addInitScript(id => localStorage.setItem(`gn:onboarding-snooze:${id}`, String(Date.now())), user.id);
     }
     const page = await context.newPage();
     page.setDefaultTimeout(30_000);
@@ -110,9 +114,14 @@ try {
   console.log("OK suggestions : refus explicite et catégorie exclus sans assouplissement");
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Débordement horizontal mobile des suggestions");
-  for (const path of ["/calendrier", "/guide", "/profil/parametres"]) {
+  for (const [path, heading] of [
+    ["/calendrier", page.getByRole("heading", { name: "Le calendrier", exact: true })],
+    ["/guide", page.locator("h1").first()],
+    ["/profil/parametres", page.getByRole("heading", { name: "Mon style de jeu en équipe", exact: true })],
+  ]) {
+    console.log(`Vérification navigation : ${path}`);
     assert.equal((await page.goto(`${origin}${path}`)).status(), 200);
-    await page.locator("h1").first().waitFor();
+    await heading.waitFor({ state: "visible" });
     assert.equal(new URL(page.url()).pathname, path);
   }
   const authSession = await page.request.get(`${origin}/api/auth/session`);

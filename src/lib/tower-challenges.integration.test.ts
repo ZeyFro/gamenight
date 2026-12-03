@@ -73,6 +73,10 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   let api: typeof import("./tower-challenges");
   const author = { communityId: "tower-a", userId: "tower-author" };
   const members = ["tower-author", "tower-a1", "tower-a2", "tower-a3", "tower-a4", "tower-outsider"];
+  const discordMemberUserId = "tower-discord-member";
+  const discordMemberDiscordId = "424242424242424242";
+  const discordAdminUserId = "tower-discord-admin";
+  const discordAdminDiscordId = "515151515151515151";
   const claimInput = (n = 1) => ({ ...author, requestKey: "tower-claim-key-" + String(n).padStart(8, "0") });
   const proof = async (attemptId: string) => {
     const [row] = await db.$queryRaw<{ proofCode: string | null }[]>`
@@ -108,7 +112,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.towerChallengeProgress.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.membership.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.community.deleteMany({ where: { id: { in: ["tower-a", "tower-b"] } } });
-    await db.user.deleteMany({ where: { OR: [{ id: { in: members } }, { discordId: "333333333333333333" }] } });
+    await db.user.deleteMany({ where: { OR: [{ id: { in: members } }, { discordId: { in: ["333333333333333333", discordMemberDiscordId, discordAdminDiscordId] } }] } });
     await db.community.createMany({ data: ["tower-a", "tower-b"].map(id => ({
       id, slug: id, name: id, status: "ACTIVE", towerChallengesEnabled: true,
     })) });
@@ -117,6 +121,12 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       communityId: userId === "tower-outsider" ? "tower-b" : "tower-a", userId, status: "ACTIVE",
       joinedAt: new Date("2020-01-01T00:00:00Z"), // votants : plus de 3 jours d'ancienneté (appliqué même interrupteur éteint)
     })) });
+    await db.user.create({ data: { id: discordMemberUserId, discordId: discordMemberDiscordId, discordName: "Membre Discord" } });
+    await db.user.create({ data: { id: discordAdminUserId, discordId: discordAdminDiscordId, discordName: "Admin Discord" } });
+    await db.membership.create({ data: {
+      communityId: "tower-a", userId: discordMemberUserId, status: "ACTIVE",
+      joinedAt: new Date("2020-01-01T00:00:00Z"),
+    } });
     await db.towerChallengeDefinition.createMany({ data: ["tower-a", "tower-b"].map(communityId => ({
       id: communityId + "-easy", communityId, title: "Création libre",
       instructions: "Réalise une création dans le jeu de ton choix.", rewardFloors: 1, active: true,
@@ -378,6 +388,38 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect(await settle(id)).toMatchObject({ status: "APPROVED", rewardFloors: 1 });
     expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).title).toBe("Création libre");
   });
+  it("attribue un défi précis du catalogue, refuse un membre déjà occupé et journalise", async () => {
+    await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId } });
+    await db.towerChallengeDefinition.create({ data: {
+      id: "tower-a-manual", communityId: "tower-a", title: "Défi ciblé", instructions: "Consigne ciblée.", rewardFloors: 2, active: true,
+    } });
+    const expectedExpiry = new Date(clock.now.getTime() + 48 * 3600000);
+    const assign = (definitionId: string, memberId: string, requestKey: string) =>
+      api.assignSoloTowerChallengeDefinition({ guildId: towerTestGuildId, definitionId, memberId, adminUserId: discordAdminDiscordId, requestKey });
+
+    // `membre` est un snowflake Discord, distinct de l'identifiant interne User.id.
+    const assigned = await assign("tower-a-manual", discordMemberDiscordId, "admin-assign-000001");
+    expect(assigned).toMatchObject({ status: "ASSIGNED", replayed: false, title: "Défi ciblé", expiresAt: expectedExpiry.getTime() });
+    if (assigned.status !== "ASSIGNED") throw new Error("Attribution attendue");
+    const row = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: assigned.attemptId } });
+    expect(row).toMatchObject({ communityId: "tower-a", userId: discordMemberUserId, definitionId: "tower-a-manual", status: "ASSIGNED", rewardFloors: 2 });
+    expect(row.expiresAt).toEqual(expectedExpiry);
+    expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: discordMemberUserId } } })).not.toBeNull();
+    expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: discordMemberDiscordId } } })).toBeNull();
+    expect(await db.sensitiveOperationLog.findFirst({ where: { action: "tower.admin_assign", target: discordMemberUserId } }))
+      .toMatchObject({ actorId: discordAdminUserId, communityRef: "tower-a", outcome: "ok" });
+
+    // Rejeu de la même interaction : aucune seconde tentative.
+    expect(await assign("tower-a-manual", discordMemberDiscordId, "admin-assign-000001")).toMatchObject({ status: "ASSIGNED", replayed: true });
+    expect(await db.towerChallengeAttempt.count({ where: { communityId: "tower-a", userId: discordMemberUserId } })).toBe(1);
+    // Un autre défi est refusé tant que la tentative en cours n'est pas expirée.
+    expect(await assign("tower-a-easy", discordMemberDiscordId, "admin-assign-000002")).toMatchObject({ status: "MEMBER_BUSY" });
+    // Défi inconnu, membre hors communauté, snowflake sans compte GameNight.
+    expect(await assign("absent", "tower-a2", "admin-assign-000003")).toMatchObject({ status: "NOT_FOUND" });
+    expect(await assign("tower-a-manual", "tower-outsider", "admin-assign-000004")).toMatchObject({ status: "MEMBER_NOT_FOUND" });
+    expect(await assign("tower-a-manual", "999999999999999999", "admin-assign-000005")).toMatchObject({ status: "MEMBER_NOT_FOUND" });
+  });
+
   it("permet une preuve sans consentement au partage général", async () => {
     const id = await claim();
     expect(await api.submitTowerChallengeProof({ ...(await proof(id)), publicationConsent: false })).toMatchObject({ status: "SUBMITTED", replayed: false });
@@ -919,11 +961,10 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       });
     });
   });
-  it("laisse une preuve en attente après 24 h si le quorum de trois votes manque", async () => {
+  it("laisse une preuve en attente après 24 h si aucun votant ne s’est prononcé", async () => {
     const id = await submitted();
-    await vote(id, "tower-a1", true); await vote(id, "tower-a2", false);
     clock.now = new Date("2026-10-29T12:00:00Z");
-    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 1, rejections: 1 });
+    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 0, rejections: 0 });
     expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).status).toBe("SUBMITTED");
     expect((await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).floorsClimbed).toBe(BigInt(0));
   });
@@ -1109,19 +1150,18 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   });
   const floors = async () => (await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).floorsClimbed;
   const attemptRow = (id: string) => db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } });
-  it("prolonge une seule fois de 24 h sans quorum, accepte les votes de la prolongation puis décide à 48 h", async () => {
+  it("prolonge une seule fois de 24 h sans votant, accepte un vote de la prolongation puis décide à 48 h", async () => {
     const id = await submitted();
-    await vote(id, "tower-a1", true); await vote(id, "tower-a2", false);
     clock.now = new Date("2026-10-29T12:00:00Z");
-    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 1, rejections: 1 });
+    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 0, rejections: 0 });
     expect((await attemptRow(id)).voteExtendedAt).toEqual(clock.now);
     clock.now = new Date("2026-10-29T18:00:00Z");
-    expect((await vote(id, "tower-a3", true)).status).toBe("VOTED");
+    expect((await vote(id, "tower-a1", true)).status).toBe("VOTED");
     expect(await settle(id)).toMatchObject({ status: "OPEN" });
     expect((await attemptRow(id)).voteExtendedAt).toEqual(new Date("2026-10-29T12:00:00Z"));
     clock.now = new Date("2026-10-30T12:00:00Z");
-    expect((await vote(id, "tower-a4", true)).status).toBe("CLOSED");
     expect(await settle(id)).toMatchObject({ status: "APPROVED", rewardFloors: 1 });
+    expect((await vote(id, "tower-a3", true)).status).toBe("CLOSED");
     expect(await floors()).toBe(BigInt(1));
   });
   it("enregistre la prolongation dès le premier vote tardif sans quorum, même sans passage de la clôture", async () => {
@@ -1129,8 +1169,11 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     clock.now = new Date("2026-10-29T13:00:00Z");
     expect((await vote(id, "tower-a1", true)).status).toBe("VOTED");
     expect((await attemptRow(id)).voteExtendedAt).toEqual(new Date("2026-10-29T12:00:00Z"));
+    clock.now = new Date("2026-10-29T18:00:00Z");
+    expect((await vote(id, "tower-a2", true)).status).toBe("VOTED");
     clock.now = new Date("2026-10-30T12:00:00Z");
-    expect((await vote(id, "tower-a2", true)).status).toBe("CLOSED");
+    expect(await settle(id)).toMatchObject({ status: "APPROVED" });
+    expect((await vote(id, "tower-a3", true)).status).toBe("CLOSED");
   });
   it("à 48 h sans quorum : rejet sans pénalité, état réinitialisé, une resoumission puis rejet définitif", async () => {
     vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
@@ -1139,9 +1182,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     const claimedAt = (await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).lastSoloClaimAt;
     const assignedAt = (await attemptRow(id)).assignedAt;
     const oldCode = (await attemptRow(id)).proofCode;
-    await vote(id, "tower-a1", true); await vote(id, "tower-a2", true);
     clock.now = new Date("2026-10-29T12:00:00Z");
-    expect(await settle(id)).toMatchObject({ status: "OPEN" });
+    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 0 });
     clock.now = new Date("2026-10-30T12:00:00Z");
     const first = await settle(id);
     expect(first).toMatchObject({ status: "NO_QUORUM_RESUBMIT" });
@@ -1162,8 +1204,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect((await api.submitTowerChallengeProof(stale)).status).toBe("PROOF_CODE_REQUIRED");
     expect((await api.submitTowerChallengeProof(await proof(id))).status).toBe("SUBMITTED");
     expect((await attemptRow(id)).submittedAt).toEqual(clock.now);
-    // Second vote sans quorum : rejet définitif, sans pénalité, pas de seconde resoumission.
-    await vote(id, "tower-a3", false);
+    // Second dépôt sans aucun votant : rejet définitif, sans pénalité, pas de seconde resoumission.
     clock.now = new Date("2026-10-31T12:00:00Z");
     expect(await settle(id)).toMatchObject({ status: "OPEN" });
     clock.now = new Date("2026-11-01T12:00:00Z");
@@ -1202,10 +1243,9 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   });
   it("une égalité à 48 h reste non validée et n'ouvre pas de resoumission", async () => {
     const id = await submitted();
-    await vote(id, "tower-a1", true);
     clock.now = new Date("2026-10-29T12:00:00Z");
     expect(await settle(id)).toMatchObject({ status: "OPEN" });
-    await vote(id, "tower-a2", false); await vote(id, "tower-a3", true); await vote(id, "tower-a4", false);
+    await vote(id, "tower-a1", true); await vote(id, "tower-a2", false); await vote(id, "tower-a3", true); await vote(id, "tower-a4", false);
     clock.now = new Date("2026-10-30T12:00:00Z");
     expect(await settle(id)).toMatchObject({ status: "REJECTED" });
     expect(await attemptRow(id)).toMatchObject({ status: "REJECTED", quorumResubmissions: 0 });
