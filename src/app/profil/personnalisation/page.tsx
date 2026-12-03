@@ -20,6 +20,7 @@ import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { UnsavedChangesHint } from "@/components/UnsavedChangesHint";
 
 export const metadata = pageMetadata("Personnalisation du profil");
 
@@ -88,7 +89,7 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           <h3 className="font-semibold text-foreground">Distinctions de saison The Tower</h3>
           <p className="text-sm text-muted">
             Attribuées automatiquement au podium de chaque saison, jamais achetables. Le titre et le cadre restent jusqu’à la fin de la
-            saison suivante ; le badge et l’entrée au <Link href="/tower/hall-of-fame" className="text-accent hover:underline">Hall of Fame</Link> sont gardés à vie.
+            saison suivante ; le badge et l’entrée au <Link href="/tower/hall-of-fame" className="text-accent hover:underline">Panthéon</Link> sont gardés à vie.
           </p>
           {towerHonours.badges.length === 0 ? (
             <p className="mt-2 text-sm text-muted">Aucune distinction pour l’instant : termine une saison sur le podium.</p>
@@ -107,13 +108,19 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           const current = state.customization?.[field] ?? "";
           const owned = PROFILE_COSMETICS.filter((item) => item.kind === kind && state.owned.has(item.id));
           const locked = PROFILE_COSMETICS.filter((item) => item.kind === kind && !state.owned.has(item.id));
+          // C089 : un choix enregistré (ex. « Cadre Soutien ») reste affiché même si le droit n'est pas actif à cet
+          // instant (fin de boost, synchro en cours) — sinon le menu retombait sur « Aucun » à chaque rechargement
+          // et le prochain enregistrement effaçait le choix.
+          const paused = locked.find((item) => item.id === current) ?? null;
+          const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (
             <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border border-border p-4">
               <legend className="px-1 text-base font-semibold text-foreground">{PROFILE_KIND_LABELS[kind]}</legend>
               <label className="text-sm text-muted" htmlFor={`pc-${field}`}>Équipé</label>
-              <select id={`pc-${field}`} name={field} defaultValue={owned.some((item) => item.id === current) ? current : ""} className="rounded-lg border border-border bg-surface px-3 py-2 text-foreground">
+              <select id={`pc-${field}`} name={field} defaultValue={selected} className="rounded-lg border border-border bg-surface px-3 py-2 text-foreground">
                 <option value="">Aucun</option>
                 {owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {paused && <option value={paused.id}>{paused.name} (en pause : droit non actif)</option>}
               </select>
               {locked.length > 0 && (
                 <ul className="mt-1 flex flex-col gap-1 text-sm text-muted">
@@ -143,7 +150,10 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           )}
         </fieldset>
 
-        <div><Button type="submit">Enregistrer</Button></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit">Enregistrer</Button>
+          <UnsavedChangesHint savedMessage={query.status === "saved" ? STATUS_MESSAGES.saved : undefined} />
+        </div>
       </form>
     </section>
   );

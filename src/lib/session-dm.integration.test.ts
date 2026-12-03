@@ -638,6 +638,8 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(dateBody.content).toContain("📅 Date modifiée");
       expect(dateBody.content).toContain(`<@${a.discordId}>`);
       expect(dateBody.content).not.toContain(`<@${creator.discordId}>`);
+      // C003 : le message de mention n'ajoute AUCUNE carte à boutons.
+      expect(dateBody.components).toBeUndefined();
       // MP d'invitation édités (a + créateur) ET un nouveau MP « Date modifiée » chacun.
       expect(calls("PATCH", /\/channels\/dm-[^/]+\/messages\/dm-msg$/)).toHaveLength(2);
       const newDms = calls("POST", /\/channels\/dm-[^/]+\/messages$/).map(([, init]) => JSON.parse(String(init.body)).content);
@@ -691,6 +693,9 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(body.content).toContain(`<@${a.discordId}>`);
       expect(body.content).not.toContain(`<@${b.discordId}>`);
       expect(body.content).not.toContain(`<@${creator.discordId}>`);
+      // C003 : ce message de mention ne porte pas les boutons RSVP (seule
+      // l'annonce du fil, éditée, reste une carte à boutons).
+      expect(body.components).toBeUndefined();
       // MP : le joueur du jeu retenu (a) et le créateur ; pas b (n'a pas voté pour ce jeu).
       const dms = calls("POST", /\/channels\/dm-[^/]+\/messages$/);
       expect(dms).toHaveLength(2);

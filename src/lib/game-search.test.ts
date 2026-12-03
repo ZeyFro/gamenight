@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeForSearch, filterLocalGames, excludeLocalIgdbIds, uniqueGameOptions, equivalentGameIds } from "@/lib/game-search";
+import { normalizeForSearch, filterLocalGames, excludeLocalIgdbIds, uniqueGameOptions, uniqueLibraryGames, equivalentGameIds } from "@/lib/game-search";
 
 describe("normalizeForSearch (sélecteur de jeu, création de tournoi)", () => {
   it("aplatit la casse", () => {
@@ -140,5 +140,36 @@ describe("equivalentGameIds (filtres qui couvrent une ligne repliée)", () => {
 
   it("id inconnu : renvoie seulement l'id demandé, jamais un autre jeu", () => {
     expect(equivalentGameIds(games, "inconnu")).toEqual(["inconnu"]);
+  });
+});
+
+describe("uniqueLibraryGames (doublons de la bibliothèque)", () => {
+  it("replie la fiche IGDB sur la fiche Steam du même jeu, même si l'IGDB arrive en premier", () => {
+    const games = [
+      { id: "igdb-aimlabs", name: "Aimlabs", steamAppId: null, igdbId: 205903 },
+      { id: "steam-aimlabs", name: "Aimlabs", steamAppId: 714010, igdbId: null },
+      { id: "steam-apex", name: "Apex Legends", steamAppId: 1172470, igdbId: 112657 },
+    ];
+
+    expect(uniqueLibraryGames(games).map((game) => game.id)).toEqual(["steam-aimlabs", "steam-apex"]);
+    // Aucune modification de la liste reçue.
+    expect(games.map((game) => game.id)).toEqual(["igdb-aimlabs", "steam-aimlabs", "steam-apex"]);
+  });
+
+  it("garde deux jeux différents et deux éditions réellement distinctes", () => {
+    const games = [
+      { id: "parsecs", name: "60 Parsecs!", steamAppId: 646810, igdbId: null },
+      { id: "seconds", name: "60 Seconds!", steamAppId: 368360, igdbId: null },
+      { id: "reatomized", name: "60 Seconds! Reatomized", steamAppId: 1019370, igdbId: null },
+    ];
+    expect(uniqueLibraryGames(games).map((game) => game.id)).toEqual(["parsecs", "seconds", "reatomized"]);
+  });
+
+  it("laisse intacte une bibliothèque déjà sans doublon, dans son ordre d'affichage", () => {
+    const games = [
+      { id: "a", name: "Valheim", steamAppId: 892970, igdbId: 126513 },
+      { id: "b", name: "Hades II", steamAppId: 1145350, igdbId: null },
+    ];
+    expect(uniqueLibraryGames(games)).toEqual(games);
   });
 });
