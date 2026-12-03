@@ -32,6 +32,7 @@ import {
   enqueueSessionGamePing,
   enqueueSessionThreadDelete,
 } from "@/lib/session-announce";
+import { enqueueSessionSpaceSync } from "@/lib/session-space-queue";
 import { awardXp } from "@/lib/xp-actions";
 import { XP_AMOUNTS } from "@/lib/xp";
 import {
@@ -502,7 +503,7 @@ export async function deleteSessionAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },
-    select: { createdById: true },
+    select: { createdById: true, communityId: true },
   });
   if (!session || session.createdById !== user.id) return;
   const galleryPaths = await prisma.$transaction(async (tx) => {
@@ -512,6 +513,16 @@ export async function deleteSessionAction(formData: FormData) {
     // B05 : TOUJOURS enfilé, jamais conditionné à `announceViaBot` (figé à la création, il ne dit pas si un fil existe).
     // Le résolveur ne supprime que le fil réellement enregistré (livraison `thread` SENT) ; sans fil, la livraison expire sans effet.
     await enqueueSessionThreadDelete(sessionId, tx);
+    // Vocal et fil privés éventuels de l'espace de soirée, enfilés AVANT la
+    // suppression de la ligne. La cascade emporte SessionDiscordSpace : les
+    // identifiants des canaux voyagent donc dans le payload du nettoyage.
+    const space = await tx.sessionDiscordSpace.findUnique({
+      where: { sessionId }, select: { threadId: true, voiceChannelId: true },
+    });
+    await enqueueSessionSpaceSync({
+      intent: "cleanup", sessionId, communityId: session.communityId,
+      threadId: space?.threadId, voiceChannelId: space?.voiceChannelId,
+    }, Date.now(), tx);
     await tx.session.delete({ where: { id: sessionId } });
     return paths;
   });

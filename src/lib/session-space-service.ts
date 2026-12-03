@@ -64,6 +64,8 @@ export interface SessionSpaceSession {
   roster: string[];
   /** Tout participant ayant pu recevoir un accès historique ; sert au retrait final. */
   cleanupRoster?: string[];
+  /** Fil d'annonce déjà créé pour cette soirée : réutilisé, jamais dupliqué. */
+  announceThreadId?: string | null;
 }
 
 export interface SessionSpaceSource {
@@ -125,12 +127,16 @@ export function createPrismaSessionSpaceSource(): SessionSpaceSource {
         ...session.seats.map((seat) => seat.userId),
       ])];
       // Seuls les membres encore actifs de la communauté de la soirée reçoivent un accès.
-      const [users, cleanupUsers] = await Promise.all([
+      const [users, cleanupUsers, announceThread] = await Promise.all([
         prisma.user.findMany({
           where: { id: { in: orderedIds }, ...(await communityMemberUserWhere(session.communityId)) },
           select: { id: true, discordId: true },
         }),
         prisma.user.findMany({ where: { id: { in: cleanupIds } }, select: { id: true, discordId: true } }),
+        prisma.notificationDelivery.findFirst({
+          where: { targetSlot: `default-guild:SESSION:${session.id}:thread`, operation: "SEND", status: "SENT", discordThreadId: { not: null } },
+          select: { discordThreadId: true },
+        }),
       ]);
       const discordById = new Map(users.map((user) => [user.id, user.discordId]));
       const cleanupDiscordById = new Map(cleanupUsers.map((user) => [user.id, user.discordId]));
@@ -143,6 +149,7 @@ export function createPrismaSessionSpaceSource(): SessionSpaceSource {
         destination: await resolveSessionAnnounceConfig(session.communityId),
         roster: selectSpaceMembers(orderedIds.map((id) => discordById.get(id))),
         cleanupRoster: selectSpaceMembers(cleanupIds.map((id) => cleanupDiscordById.get(id))),
+        announceThreadId: announceThread?.discordThreadId ?? null,
       };
     },
   };
@@ -187,10 +194,14 @@ export async function provisionSessionSpace(input: {
       parentChannelId: session.destination.channelId,
     };
     const names = spaceNames(session);
-    let threadId = existing?.threadId ?? null;
+    // Réutilise le fil d'annonce de la soirée : le T-30 ne doit jamais créer
+    // un second fil « Soirée … » à côté de celui déjà visible par les invités.
+    let threadId = existing?.threadId ?? session.announceThreadId ?? null;
     let voiceChannelId = existing?.voiceChannelId ?? null;
     if (!threadId) {
       threadId = await input.api.createPrivateThread(base.parentChannelId, names.thread);
+      await store.save({ ...base, threadId });
+    } else if (!existing?.threadId) {
       await store.save({ ...base, threadId });
     }
     for (const discordId of session.roster) await input.api.addThreadMember(threadId, discordId);
@@ -258,6 +269,8 @@ export async function cleanupSessionSpace(input: {
   source?: SessionSpaceSource;
   env?: Record<string, string | undefined>;
   now?: Date;
+  /** Canaux enregistrés dans la demande de nettoyage : la cascade a pu supprimer SessionDiscordSpace. */
+  channels?: { threadId?: string | null; voiceChannelId?: string | null };
 }): Promise<SessionSpaceResult> {
   const env = input.env ?? process.env;
   if (!sessionVisibilityEnabled(env)) return { status: "disabled" };
@@ -265,9 +278,27 @@ export async function cleanupSessionSpace(input: {
   const source = input.source ?? createPrismaSessionSpaceSource();
   try {
     const link = await store.find(input.sessionId);
-    if (!link || link.cleanedAt) return { status: "nothing_to_do" };
+    if (link?.cleanedAt) return { status: "nothing_to_do" };
+    const threadId = link?.threadId ?? input.channels?.threadId ?? null;
+    const voiceChannelId = link?.voiceChannelId ?? input.channels?.voiceChannelId ?? null;
+    if (!threadId && !voiceChannelId) return { status: "nothing_to_do" };
     const session = await source.load(input.sessionId);
-    if (!session) return { status: "not_found" };
+    if (!session) {
+      // Soirée supprimée : la ligne Session n'existe plus (et la cascade a
+      // emporté SessionDiscordSpace). Les identifiants du payload restent la
+      // seule référence : supprimer le vocal ET le fil, sans rien attendre.
+      if (voiceChannelId) await input.api.deleteChannel(voiceChannelId);
+      if (threadId) await input.api.deleteChannel(threadId);
+      if (link) await store.save({ sessionId: link.sessionId, communityId: link.communityId, guildId: link.guildId, parentChannelId: link.parentChannelId, cleanedAt: new Date() });
+      return { status: "cleaned" };
+    }
+    if (!link) {
+      // Lien déjà absent alors qu'une Session subsiste : nettoyage explicite
+      // demandé, on retire les canaux enregistrés dans le payload.
+      if (voiceChannelId) await input.api.deleteChannel(voiceChannelId);
+      if (threadId) await input.api.deleteChannel(threadId);
+      return { status: "cleaned" };
+    }
     const now = input.now ?? wallClockNow();
     // PUBLIC : l'espace privé doit disparaître même avant la date de fin.
     if (session.visibility !== "PUBLIC" && !sessionEndedAt(session, now)) return { status: "not_ended" };
