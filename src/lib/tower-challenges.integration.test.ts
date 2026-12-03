@@ -75,6 +75,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   const members = ["tower-author", "tower-a1", "tower-a2", "tower-a3", "tower-a4", "tower-outsider"];
   const discordMemberUserId = "tower-discord-member";
   const discordMemberDiscordId = "424242424242424242";
+  const discordAdminUserId = "tower-discord-admin";
+  const discordAdminDiscordId = "515151515151515151";
   const claimInput = (n = 1) => ({ ...author, requestKey: "tower-claim-key-" + String(n).padStart(8, "0") });
   const proof = async (attemptId: string) => {
     const [row] = await db.$queryRaw<{ proofCode: string | null }[]>`
@@ -110,7 +112,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.towerChallengeProgress.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.membership.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.community.deleteMany({ where: { id: { in: ["tower-a", "tower-b"] } } });
-    await db.user.deleteMany({ where: { OR: [{ id: { in: members } }, { discordId: { in: ["333333333333333333", discordMemberDiscordId] } }] } });
+    await db.user.deleteMany({ where: { OR: [{ id: { in: members } }, { discordId: { in: ["333333333333333333", discordMemberDiscordId, discordAdminDiscordId] } }] } });
     await db.community.createMany({ data: ["tower-a", "tower-b"].map(id => ({
       id, slug: id, name: id, status: "ACTIVE", towerChallengesEnabled: true,
     })) });
@@ -120,6 +122,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       joinedAt: new Date("2020-01-01T00:00:00Z"), // votants : plus de 3 jours d'ancienneté (appliqué même interrupteur éteint)
     })) });
     await db.user.create({ data: { id: discordMemberUserId, discordId: discordMemberDiscordId, discordName: "Membre Discord" } });
+    await db.user.create({ data: { id: discordAdminUserId, discordId: discordAdminDiscordId, discordName: "Admin Discord" } });
     await db.membership.create({ data: {
       communityId: "tower-a", userId: discordMemberUserId, status: "ACTIVE",
       joinedAt: new Date("2020-01-01T00:00:00Z"),
@@ -392,7 +395,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     } });
     const expectedExpiry = new Date(clock.now.getTime() + 48 * 3600000);
     const assign = (definitionId: string, memberId: string, requestKey: string) =>
-      api.assignSoloTowerChallengeDefinition({ guildId: towerTestGuildId, definitionId, memberId, adminUserId: "tower-author", requestKey });
+      api.assignSoloTowerChallengeDefinition({ guildId: towerTestGuildId, definitionId, memberId, adminUserId: discordAdminDiscordId, requestKey });
 
     // `membre` est un snowflake Discord, distinct de l'identifiant interne User.id.
     const assigned = await assign("tower-a-manual", discordMemberDiscordId, "admin-assign-000001");
@@ -404,7 +407,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: discordMemberUserId } } })).not.toBeNull();
     expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: discordMemberDiscordId } } })).toBeNull();
     expect(await db.sensitiveOperationLog.findFirst({ where: { action: "tower.admin_assign", target: discordMemberUserId } }))
-      .toMatchObject({ actorId: "tower-author", communityRef: "tower-a", outcome: "ok" });
+      .toMatchObject({ actorId: discordAdminUserId, communityRef: "tower-a", outcome: "ok" });
 
     // Rejeu de la même interaction : aucune seconde tentative.
     expect(await assign("tower-a-manual", discordMemberDiscordId, "admin-assign-000001")).toMatchObject({ status: "ASSIGNED", replayed: true });

@@ -1200,6 +1200,10 @@ export async function assignSoloTowerChallengeDefinition(input: unknown) {
     });
     if (!member) return { status: "MEMBER_NOT_FOUND" } as const;
     const memberUserId = member.userId;
+    // Même correction pour l'auteur du journal : Discord fournit son snowflake.
+    const admin = await tx.user.findUnique({
+      where: { discordId: adminUserId }, select: { id: true },
+    });
     await scopedDb.towerChallengeProgress.createMany({ data: [{ communityId, userId: memberUserId }], skipDuplicates: true });
     await scopedDb.$queryRaw`
       SELECT "userId" FROM "TowerChallengeProgress"
@@ -1226,7 +1230,7 @@ export async function assignSoloTowerChallengeDefinition(input: unknown) {
       select: { id: true },
     });
     await recordSensitiveOperation({
-      actorId: adminUserId, action: "tower.admin_assign", communityId, target: memberUserId, outcome: "ok",
+      actorId: admin?.id ?? adminUserId, action: "tower.admin_assign", communityId, target: memberUserId, outcome: "ok",
     });
     return { status: "ASSIGNED", attemptId: attempt.id, replayed: false, title: definition.title,
       expiresAt: assignedAt.getTime() + 48 * 3600000 } as const;
