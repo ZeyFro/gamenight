@@ -1129,8 +1129,10 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     clock.now = new Date("2026-10-29T13:00:00Z");
     expect((await vote(id, "tower-a1", true)).status).toBe("VOTED");
     expect((await attemptRow(id)).voteExtendedAt).toEqual(new Date("2026-10-29T12:00:00Z"));
-    clock.now = new Date("2026-10-30T12:00:00Z");
+    clock.now = new Date("2026-10-29T18:00:00Z");
     expect((await vote(id, "tower-a2", true)).status).toBe("VOTED");
+    clock.now = new Date("2026-10-30T12:00:00Z");
+    expect(await settle(id)).toMatchObject({ status: "APPROVED" });
     expect((await vote(id, "tower-a3", true)).status).toBe("CLOSED");
   });
   it("à 48 h sans quorum : rejet sans pénalité, état réinitialisé, une resoumission puis rejet définitif", async () => {
