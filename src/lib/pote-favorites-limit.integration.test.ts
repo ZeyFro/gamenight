@@ -68,7 +68,8 @@ describe.skipIf(!url)("Potes : plafond de 200 favoris sous concurrence (Postgres
     await db.poteFavorite.createMany({
       data: targets.slice(0, 199).map((targetId) => ({ ownerId: owner, targetId })),
     });
-    const results = await Promise.all(targets.slice(199).map((targetId) => favorites.addPoteFavorite(owner, targetId)));
+    // Six cibles distinctes, une seule place restante : exactement un ajout doit aboutir.
+    const results = await Promise.all(targets.slice(199, 205).map((targetId) => favorites.addPoteFavorite(owner, targetId)));
     expect(await count()).toBe(200);
     expect(results.filter((result) => result === "added")).toHaveLength(1);
     expect(results.filter((result) => result === "limit")).toHaveLength(5);
