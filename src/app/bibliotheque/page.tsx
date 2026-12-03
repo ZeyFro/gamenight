@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { getGameOwnerCounts, getTotalUserCount, toFilterableGame } from "@/lib/game-library";
+import { uniqueLibraryGames } from "@/lib/game-search";
 import { collectAvailableGenres, matchesGameFilters, parseGameFilters } from "@/lib/game-filters";
 import { BibliothequeGrid } from "@/components/BibliothequeGrid";
 import { LibraryTabs } from "@/components/LibraryTabs";
@@ -34,7 +35,10 @@ export default async function BibliothequePage({
     getTotalUserCount(user.id),
   ]);
 
-  const allGames = userGames.map(({ game }) => game);
+  // 7 (constat du 03/12/2026) : une même personne voyait deux cartes pour un jeu (fiche IGDB + fiche Steam).
+  // On replie les doublons À LA LECTURE, en préférant la fiche reliée à Steam ; aucune ligne n'est supprimée
+  // en base (un vrai dédoublonnage demanderait une migration, proposée en tête de PR).
+  const allGames = uniqueLibraryGames(userGames.map(({ game }) => game));
   // PR "Import biblio Steam Family" — comment CE user possède chaque jeu
   // (Steam perso / famille copier-coller / manuel), pour le badge
   // "Familial" et le filtre "Provenance" ci-dessous.

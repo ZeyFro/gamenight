@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFrenchNewsTitle } from "./news-language";
+import { isFrenchNewsTitle, isLatinScriptNewsTitle } from "./news-language";
 
 describe("isFrenchNewsTitle", () => {
   it("accepte des titres français", () => {
@@ -41,5 +41,17 @@ describe("isFrenchNewsTitle", () => {
 
   it("un titre mixte où l'anglais domine reste masqué", () => {
     expect(isFrenchNewsTitle("Update 1.2 and the new season is live")).toBe(false);
+  });
+
+  it("S11 : un titre anglais reste affichable (alphabet latin)", () => {
+    for (const title of ["Patch Notes 1.2", "Summer Sale is live now", "Actualización de la temporada"]) {
+      expect(isLatinScriptNewsTitle(title), title).toBe(true);
+    }
+  });
+
+  it("S11 : les alphabets non latins et les titres vides restent écartés", () => {
+    for (const title of ["Обновление 1.2", "新版本更新公告", "", "   "]) {
+      expect(isLatinScriptNewsTitle(title), JSON.stringify(title)).toBe(false);
+    }
   });
 });
