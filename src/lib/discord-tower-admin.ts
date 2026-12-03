@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { logger } from "@/lib/logger";
-import { addSoloTowerChallengeDefinition, deactivateSoloTowerChallengeDefinition, importSoloTowerChallengeStarterPack, importTeamTowerChallengeStarterPack, listSoloTowerChallengeDefinitions } from "@/lib/tower-challenges";
+import { addSoloTowerChallengeDefinition, assignSoloTowerChallengeDefinition, deactivateSoloTowerChallengeDefinition, importSoloTowerChallengeStarterPack, importTeamTowerChallengeStarterPack, listSoloTowerChallengeDefinitions } from "@/lib/tower-challenges";
 
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 const values = z.array(z.object({
@@ -26,7 +26,7 @@ const inputSchema = z.object({
     name: z.literal("tower-admin"),
     options: z.array(z.object({
       type: z.literal(1),
-      name: z.enum(["ajouter", "ajouter-mesure", "defis", "desactiver", "importer", "importer-equipe"]),
+      name: z.enum(["ajouter", "ajouter-mesure", "attribuer", "defis", "desactiver", "importer", "importer-equipe"]),
       options: values.optional(),
     })).length(1),
   }),
@@ -46,6 +46,7 @@ const addMeasuredSchema = addSchema.extend({
   succes: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
 }).refine(input => input.mesure === "succes" || input.succes === undefined, { message: "Un nom de succès exige la mesure « succes »" });
 const deactivateSchema = z.object({ id: z.string().min(1).max(64) });
+const assignSchema = z.object({ defi: z.string().min(1).max(64), membre: z.string().regex(/^[0-9]{16,20}$/) }).strict();
 const MANAGE_GUILD = BigInt(0x20);
 const ADMINISTRATOR = BigInt(0x8);
 const EPHEMERAL = 64;
@@ -69,6 +70,8 @@ function messageFor(status: string): string {
     case "DEACTIVATED": return "Défi désactivé pour les prochaines attributions. Les tentatives en cours restent intactes.";
     case "ALREADY_INACTIVE": return "Ce défi est déjà désactivé.";
     case "NOT_FOUND": return "Aucun défi solo correspondant à cet ID dans ce serveur.";
+    case "MEMBER_BUSY": return "Ce membre a déjà un défi solo en cours non expiré.";
+    case "MEMBER_NOT_FOUND": return "Ce membre n’est pas un membre actif de ce serveur.";
     case "UNAVAILABLE": return "Aucune communauté GameNight active n’est configurée pour ce serveur.";
     default: return "La demande est invalide ou n’a pas pu être traitée.";
   }
@@ -95,6 +98,9 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
   } else if (command.name === "ajouter-mesure") {
     const input = addMeasuredSchema.safeParse(parsedArgs);
     if (!input.success || args.length < 6 || args.some(option => option.type !== 3 && option.type !== 4)) return { status: 400 };
+  } else if (command.name === "attribuer") {
+    const input = assignSchema.safeParse(parsedArgs);
+    if (!input.success || args.length !== 2 || args.some(option => option.name === "defi" ? option.type !== 3 : option.name === "membre" ? option.type !== 6 : true)) return { status: 400 };
   } else if (command.name === "desactiver") {
     const input = deactivateSchema.safeParse(parsedArgs);
     if (!input.success || args.length !== 1 || args[0].type !== 3) return { status: 400 };
@@ -125,6 +131,16 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
         });
         content = result.status === "CREATED"
           ? "✅ Défi mesurable Steam ajouté. Il n’est proposé qu’aux joueurs avec un compte Steam lié qui possèdent le jeu, et seulement si la validation automatique est activée."
+          : messageFor(result.status);
+      } else if (command.name === "attribuer") {
+        const input = assignSchema.parse(parsedArgs);
+        const result = await assignSoloTowerChallengeDefinition({
+          guildId: interaction.guild_id, definitionId: input.defi, memberId: input.membre,
+          adminUserId: interaction.member.user.id, requestKey: "admin-assign-" + interaction.id,
+        });
+        content = result.status === "ASSIGNED"
+          ? `✅ Défi « ${result.title.slice(0, 80)} » attribué à <@${input.membre}>. Échéance : <t:${Math.floor((result.expiresAt ?? Date.now()) / 1000)}:f>.`
+            + (result.replayed ? " Aucune nouvelle tentative (rejeu)." : "")
           : messageFor(result.status);
       } else if (command.name === "desactiver") {
         const input = deactivateSchema.parse(parsedArgs);
