@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import type { Tournament, TournamentMatch, TournamentParticipant, TournamentTeam, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { neutralizeEveryoneText } from "@/lib/notification-policy";
 import { totalRoundsFor, tournamentBracketSize } from "@/lib/tournaments";
 import { isTournamentDirectMessageEnabled } from "@/lib/discord-bot-config";
 import { resolveTournamentAnnounceConfig } from "@/lib/community-channels";
@@ -673,6 +674,10 @@ function resolveTournamentAnnounceRendering(tournament: TournamentWithMatches | 
   }
 
   const url = absoluteTournamentUrl(tournament.id);
+  // Règles facultatives : un champ Discord est limité à 1024 caractères, la saisie est déjà bornée à 1000.
+  const rulesField = tournament.rules?.trim()
+    ? [{ name: "Règles", value: neutralizeEveryoneText(tournament.rules.trim().slice(0, 1024)) }]
+    : [];
 
   if (tournament.status === "CANCELLED") {
     return {
@@ -711,6 +716,7 @@ function resolveTournamentAnnounceRendering(tournament: TournamentWithMatches | 
         fields: [
           { name: "Participants", value: String(tournament.participants.length), inline: true },
           { name: "Rounds", value: String(totalRounds), inline: true },
+          ...rulesField,
           { name: "Lien", value: url },
         ],
       },
@@ -735,6 +741,7 @@ function resolveTournamentAnnounceRendering(tournament: TournamentWithMatches | 
           value: `${tournament.participants.length} / ${tournament.maxPlayers}`,
           inline: true,
         },
+        ...rulesField,
         { name: "Lien", value: url },
       ],
     },

@@ -132,6 +132,11 @@ export const createTournamentSchema = z.object({
   gameId: idSchema,
   maxPlayers: z.coerce.number().int().refine((n) => [4, 6, 8].includes(n), "4, 6 ou 8 joueurs uniquement."),
   format: z.enum(["INDIVIDUAL", "TEAMS"]).default("INDIVIDUAL"),
+  // Champ facultatif : vide = absent. Texte rendu échappé par React côté page et en clair dans l'embed Discord.
+  rules: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().trim().max(1000, "Règles trop longues (max 1000 caractères).").optional()
+  ),
 });
 
 /** Sprint 5 (Tournois Bracket) — `declareWinnerAction`. */

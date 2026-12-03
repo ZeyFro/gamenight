@@ -23,6 +23,7 @@ import {
   resyncTournamentThreadMembers,
 } from "@/lib/tournament-announce";
 import { postToDiscord, ACCENT_COLOR } from "@/lib/discord";
+import { neutralizeEveryoneText } from "@/lib/notification-policy";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { resolveAbsoluteUrl } from "@/lib/app-url";
 import { pickCreationCommunityId, resolveTournamentAnnounceConfig } from "@/lib/community-channels";
@@ -72,11 +73,12 @@ export async function createTournamentAction(formData: FormData) {
     gameId: String(formData.get("gameId") ?? ""),
     maxPlayers: String(formData.get("maxPlayers") ?? ""),
     format: String(formData.get("format") ?? "INDIVIDUAL"),
+    rules: String(formData.get("rules") ?? ""),
   });
   if (!input.success) {
     redirect(`/tournois/creer?error=${VALIDATION_ERROR_KEY}`);
   }
-  const { name, gameId, maxPlayers, format } = input.data;
+  const { name, gameId, maxPlayers, format, rules } = input.data;
 
   const game = await prisma.game.findUnique({ where: { id: gameId }, select: { name: true } });
   if (!game) redirect(`/tournois/creer?error=${VALIDATION_ERROR_KEY}`);
@@ -149,6 +151,7 @@ export async function createTournamentAction(formData: FormData) {
         gameId,
         maxPlayers,
         format,
+        rules: rules ?? null,
         createdById: user.id,
         announceViaBot,
         communityId,
@@ -201,9 +204,9 @@ export async function createTournamentAction(formData: FormData) {
 
     const result = await postToDiscord({
       title: `🏆 Tournoi ${name} sur ${game.name} — inscriptions ouvertes !`,
-      description: tournamentUrl
-        ? `${maxPlayers} places disponibles. Inscris-toi ici : ${tournamentUrl}`
-        : `${maxPlayers} places disponibles. Inscris-toi sur l'app !`,
+      description: `${maxPlayers} places disponibles. ${rules ? `Règles : ${neutralizeEveryoneText(rules)}\n\n` : ""}${
+        tournamentUrl ? `Inscris-toi ici : ${tournamentUrl}` : "Inscris-toi sur l'app !"
+      }`,
       color: ACCENT_COLOR,
     });
     if (!result.ok) {

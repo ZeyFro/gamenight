@@ -57,6 +57,21 @@ export function TournamentCreateForm({
         />
       </div>
 
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-muted" htmlFor="tournament-rules">
+          Règles (facultatif)
+        </label>
+        <textarea
+          id="tournament-rules"
+          name="rules"
+          rows={4}
+          maxLength={1000}
+          placeholder="Ex. Manches en BO3, cartes imposées, horaires…"
+          className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+        <p className="text-xs text-faint">Affichées sur la page du tournoi et dans l’annonce Discord (1000 caractères max).</p>
+      </div>
+
       <TournamentGameField localGames={localGames} selected={selected} onSelectedChange={setSelected} />
 
       <fieldset className="flex flex-col gap-2">

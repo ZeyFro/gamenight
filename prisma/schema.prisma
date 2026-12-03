@@ -2443,6 +2443,9 @@ model Tournament {
   status      TournamentStatus @default(REGISTRATION)
   maxPlayers  Int
   format      TournamentFormat @default(INDIVIDUAL)
+  // Règles facultatives saisies à la création (texte libre limité, voir createTournamentSchema) :
+  // affichées sur la page du tournoi et dans l'annonce Discord.
+  rules       String?
   createdAt   DateTime         @default(now())
 
   // Dénormalisé, posé par `finalizeTournament` (src/lib/tournaments.ts) en
