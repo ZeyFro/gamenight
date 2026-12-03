@@ -42,7 +42,7 @@ async function actor(label, { xpTotal = 2_000, xpBalance = 1_000 } = {}) {
   const name = "authjs.session-token";
   const value = await encode({ secret, salt: name, maxAge: 3600, token: { discordId: user.discordId, sessionCreatedAt: Date.now() } });
   await context.addCookies([{ name, value, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  await context.addInitScript(id => sessionStorage.setItem(`gn:onboarding-prompt:${id}`, "later"), user.id);
+  await context.addInitScript(id => localStorage.setItem(`gn:onboarding-snooze:${id}`, String(Date.now())), user.id);
   const open = async () => {
     const page = await context.newPage();
     page.setDefaultTimeout(90_000); page.setDefaultNavigationTimeout(120_000);
