@@ -736,7 +736,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
         .find(body => body.embeds?.[0]?.title === "🎮 Soirée validée : Jeu Test");
       expect(validatedEdit).toBeDefined();
       expect(validatedEdit.embeds[0].fields).toContainEqual({ name: "Joueurs", value: "0", inline: true });
-      expect(validatedEdit.content).not.toContain(`<@${a.discordId}>`);
+      expect(validatedEdit.content ?? "").not.toContain(`<@${a.discordId}>`);
       expect(calls("POST", /\/channels\/thread-1\/messages$/)
         .filter(([, init]) => String(init.body).includes("Soirée validée"))).toHaveLength(0);
 
