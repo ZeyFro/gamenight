@@ -18,6 +18,7 @@ import {
 } from "@/lib/tournaments";
 import {
   enqueueTournamentCreationDeliveries,
+  enqueueTournamentPrivateInvites,
   enqueueTournamentThreadMember,
   resyncTournamentThreadMembers,
 } from "@/lib/tournament-announce";
@@ -28,6 +29,7 @@ import { pickCreationCommunityId, resolveTournamentAnnounceConfig } from "@/lib/
 import { communityMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
 import { logger } from "@/lib/logger";
+import { isTournamentPrivateEnabled } from "@/lib/tournament-private";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
 import { registerTournamentParticipant } from "@/lib/tournament-registration";
 import { unregisterTournamentParticipant } from "@/lib/tournament-unregistration";
@@ -127,9 +129,13 @@ export async function createTournamentAction(formData: FormData) {
   // Multi-communautés (PR3) : destination de la communauté du tournoi ; sans
   // `COMMUNITY_CHANNELS_ENABLED`, `communityId` est `null` et la configuration
   // est celle de l'environnement, comme avant.
+  // C043 : tournoi privé (interrupteur éteint = option absente) : au moins un invité, jamais d'annonce publique
+  // (ni salon, ni fil, ni webhook) ; seuls les MP d'invitation partent.
+  const isPrivate = isTournamentPrivateEnabled() && formData.get("private") === "on";
+  if (isPrivate && notifiedUserIds.length === 0) redirect(`/tournois/creer?error=${VALIDATION_ERROR_KEY}`);
   const tournamentAnnounceConfig = await resolveTournamentAnnounceConfig(communityId);
   const announceViaBot =
-    process.env.DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED === "true" && tournamentAnnounceConfig !== null;
+    !isPrivate && process.env.DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED === "true" && tournamentAnnounceConfig !== null;
   await requireCommunityBotAnnouncement(communityId, announceViaBot);
 
   const { result: tournament, replayed } = await createOnce(user.id, "TOURNAMENT", creationKey(formData.get("creationKey"), true), async (tx) => {
@@ -148,9 +154,11 @@ export async function createTournamentAction(formData: FormData) {
         communityId,
         discordGuildId: announceViaBot ? tournamentAnnounceConfig!.guildId : null,
         discordChannelId: announceViaBot ? tournamentAnnounceConfig!.channelId : null,
-        notifiedUserIds,
+        notifiedUserIds: isPrivate ? [] : notifiedUserIds,
+        ...(isPrivate ? { isPrivate: true, inviteeIds: notifiedUserIds } : {}),
       },
     });
+    if (isPrivate) await enqueueTournamentPrivateInvites(created.id, notifiedUserIds, tx);
     if (announceViaBot) {
       await enqueueTournamentCreationDeliveries(created.id, tx);
       // Chantier auto-adhésion aux fils de tournois (V2) — constat remonté
@@ -177,7 +185,7 @@ export async function createTournamentAction(formData: FormData) {
   // (`announceViaBot=false`) : un tournoi bot a déjà enqueue son SEND ci-
   // dessus, jamais les deux transports à la fois (voir le commentaire de
   // fichier de `tournament-announce.ts`).
-  if (!announceViaBot && !replayed) {
+  if (!announceViaBot && !isPrivate && !replayed) {
     const tournamentUrl = resolveAbsoluteUrl(`/tournois/${tournament.id}`, {
       VERCEL_ENV: process.env.VERCEL_ENV,
       VERCEL_URL: process.env.VERCEL_URL,

@@ -9,6 +9,8 @@ vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: mocks.co
 vi.mock("@/lib/tower-season-podium", () => ({ getTowerSeasonPodium: mocks.podium }));
 vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mocks.progress }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("@/lib/booster-support", () => ({ syncMemberIrregularNow: vi.fn() }));
 import Page from "./page";
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,6 +38,17 @@ it("présente le podium calculé et échappe les noms des membres", async () => 
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByRole("heading", { name: /<img src=x>/ })).toBeTruthy();
 });
+it("A16 : le lien du palmarès s'appelle « Panthéon », plus « Hall of Fame »", async () => {
+  vi.stubEnv("TOWER_SEASON_AWARDS_ENABLED", "true");
+  try {
+    render(await Page());
+    expect(screen.getByRole("link", { name: /Panthéon : les podiums de toutes les saisons/ })).toBeTruthy();
+    expect(screen.queryByText(/Hall of Fame : les podiums/)).toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("redirige un visiteur sans lire le palmarès", async () => {
   mocks.user.mockResolvedValueOnce(null);
   await expect(Page()).rejects.toThrow("REDIRECT");

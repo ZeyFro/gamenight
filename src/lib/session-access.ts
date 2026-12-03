@@ -84,6 +84,31 @@ export async function canAccessSession(userId: string, sessionId: string): Promi
 }
 
 /**
+ * Participants d'une soirée PRIVÉE : le créateur et les invités `ACTIVE`.
+ * `null` pour une soirée publique/ouverte (ou introuvable) : l'appelant
+ * garde alors son calcul sur toute la communauté. Utilisé par le calcul de
+ * disponibilité des propositions — une soirée privée ne doit compter que
+ * ses participants (recette du 03/12/2026 : des membres non invités
+ * apparaissaient dans « N dispos et possède le jeu »).
+ *
+ * La lecture de `Session` reste ICI, avec les autres lectures d'accès
+ * (garde-fou `community-scope.test.ts`) : `proposal-availability.ts` n'a
+ * pas à ouvrir un accès direct au modèle `session`.
+ */
+export async function privateSessionParticipantIds(sessionId: string): Promise<string[] | null> {
+  const session = await prisma.session.findUnique({
+    where: { id: sessionId },
+    select: {
+      visibility: true,
+      createdById: true,
+      invites: { where: { status: "ACTIVE" }, select: { userId: true } },
+    },
+  });
+  if (!session || session.visibility !== "PRIVATE") return null;
+  return [session.createdById, ...session.invites.map((invite) => invite.userId)];
+}
+
+/**
  * Liste des invitations actives d'une soirée (créateur exclu — il n'a
  * jamais besoin d'une ligne `SessionInvite`, voir son commentaire dans
  * schema.prisma), pour l'interface de gestion du créateur.

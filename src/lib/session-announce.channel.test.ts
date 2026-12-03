@@ -35,7 +35,7 @@ const event = { sourceId: "session-1", communityId: "community-1", category: "SE
 const delivery = (role: string, operation: "SEND" | "EDIT" = "SEND") => ({
   targetSlot: `default-guild:SESSION:session-1:${role}`,
   operation,
-  channel: role.startsWith("dm-fallback:") ? "DISCORD_CHANNEL" : "DISCORD_DM",
+  channel: role.startsWith("dm-fallback:") || role.startsWith("thread") ? "DISCORD_CHANNEL" : "DISCORD_DM",
 }) as never;
 
 describe("session DM channel preferences", () => {
@@ -49,7 +49,9 @@ describe("session DM channel preferences", () => {
     deliveryFindFirst.mockImplementation(async ({ where }: { where: { targetSlot: string } }) =>
       where.targetSlot.endsWith(":thread")
         ? { discordThreadId: "thread-1" }
-        : { discordMessageId: "message-1", discordChannelId: "dm-1" }
+        : where.targetSlot.endsWith(":thread-validated")
+          ? { discordMessageId: "message-validated", discordChannelId: "thread-1", discordThreadId: "thread-1" }
+          : { discordMessageId: "message-1", discordChannelId: "dm-1" }
     );
     sessionFindUnique.mockResolvedValue({
       id: "session-1", communityId: "community-1", createdById: "creator-1", createdViaRoulette: false,
@@ -72,6 +74,22 @@ describe("session DM channel preferences", () => {
     const result = await sessionAnnounceResolver.resolve({ delivery: delivery("dm:announce:player-1", "EDIT"), event, now: new Date() });
     expect(result).toMatchObject({ eligible: true, action: { kind: "edit_channel_message", messageId: "message-1" } });
     expect(channelFilter).not.toHaveBeenCalled();
+  });
+
+  it("édite la carte « Soirée validée » et son champ Joueurs après une désinscription, sans nouvelle mention", async () => {
+    sessionFindUnique.mockResolvedValue({
+      id: "session-1", communityId: "community-1", createdById: "creator-1", createdViaRoulette: false,
+      deferredRoulette: false, notifiedUserIds: [recipient.id], status: "SCHEDULED", date: new Date("2026-11-10T18:00:00Z"),
+      votingDeadline: new Date("2026-11-10T17:00:00Z"), attendanceCapacity: null, decidedGameId: "game-1",
+      proposals: [{ gameId: "game-1", game: { name: "Jeu Test" }, votes: [] }],
+      seats: [{ userId: recipient.id, status: "DECLINED", user: recipient }],
+      createdBy: { discordName: "Creator" }, invites: [],
+    });
+    const result = await sessionAnnounceResolver.resolve({ delivery: delivery("thread-validated", "EDIT"), event, now: new Date() });
+    if (!result.eligible || result.action.kind !== "edit_channel_message") throw new Error("Édition attendue");
+    expect(result.action).toMatchObject({ channelId: "thread-1", messageId: "message-validated" });
+    expect(result.action.message.embeds?.[0].fields).toContainEqual({ name: "Joueurs", value: "0", inline: true });
+    expect(result.action.message.allowedMentions).toEqual({ parse: [] });
   });
 
   it("refuse le fallback dans le fil dès que DISCORD_MENTION est désactivé", async () => {

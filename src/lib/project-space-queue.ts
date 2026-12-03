@@ -21,8 +21,10 @@ export const PROJECT_SYNC_EVENT = "PROJECT_SYNC";
 const BUCKET_MS = 10 * 60_000;
 
 const payloadSchema = z.object({
-  intent: z.enum(["provision", "member", "archive"]),
+  intent: z.enum(["provision", "member", "archive", "delete"]),
   discordId: z.string().regex(/^[0-9]{16,20}$/).optional(),
+  publicThreadId: z.string().optional(),
+  privateThreadId: z.string().optional(),
 });
 
 export type ProjectEnqueueResult = "queued" | "disabled" | "unavailable";
@@ -35,7 +37,15 @@ const slotFor = (guildId: string, projectId: string, intent: ProjectSpaceIntent,
   `${guildId}:ADMIN:${projectId}:project-${intent}${intent === "member" ? `-${discordId}` : ""}`;
 
 export async function enqueueProjectSync(
-  input: { projectId: string; communityId: string; intent: ProjectSpaceIntent; discordId?: string },
+  input: {
+    projectId: string;
+    communityId: string;
+    intent: ProjectSpaceIntent;
+    discordId?: string;
+    /** C083b — requis pour `delete` : la ligne `Project` est supprimée juste après. */
+    publicThreadId?: string | null;
+    privateThreadId?: string | null;
+  },
   nowMs: number = Date.now()
 ): Promise<ProjectEnqueueResult> {
   if (!projectQueueEnabled()) return "disabled";
@@ -49,13 +59,22 @@ export async function enqueueProjectSync(
       eventType: PROJECT_SYNC_EVENT,
       sourceId: input.projectId,
       occurrence: `${input.intent}:${input.discordId ?? "-"}:${Math.floor(nowMs / BUCKET_MS)}`,
-      payload: { intent: input.intent, ...(input.discordId ? { discordId: input.discordId } : {}) },
+      payload: {
+        intent: input.intent,
+        ...(input.discordId ? { discordId: input.discordId } : {}),
+        ...(input.publicThreadId ? { publicThreadId: input.publicThreadId } : {}),
+        ...(input.privateThreadId ? { privateThreadId: input.privateThreadId } : {}),
+      },
     });
     await enqueueDelivery({
       eventId: event.id,
       channel: "DISCORD_CHANNEL",
       transport: "BOT",
       operation: "SEND",
+      // B02/C003 : une synchronisation répétable (même intention, même fil) ne crée jamais un 2e SEND sur son créneau —
+      // la ligne terminée est ré-armée et le résolveur relit l'état courant. Sans ça, chaque fenêtre de 10 min et chaque
+      // réconciliation ajoutaient une ligne SEND de plus pour le même `targetSlot` (cas relevé sur session-space).
+      rearm: true,
       recipientKey: `project:${input.projectId}`,
       targetSlot: slotFor(destination.guildId, input.projectId, input.intent, input.discordId),
     });
@@ -80,19 +99,27 @@ export const projectSyncResolver: DeliveryResolver = {
     if (event.category !== "ADMIN" || event.eventType !== PROJECT_SYNC_EVENT || !event.communityId) return { eligible: false, reason: "unresolvable" };
     const payload = payloadSchema.safeParse(event.payload);
     if (!payload.success) return { eligible: false, reason: "unresolvable" };
-    const { intent, discordId } = payload.data;
+    const { intent, discordId, publicThreadId, privateThreadId } = payload.data;
     if (!projectOrganizerEnabled()) return { eligible: false, reason: "not_configured" };
     if (!process.env.DISCORD_BOT_TOKEN?.trim()) return { eligible: false, reason: "configuration_unavailable" };
+    const destination = await resolveSessionAnnounceConfig(event.communityId);
+    if (!destination) return { eligible: false, reason: "expired" };
+    const matchesSlot =
+      delivery.operation === "SEND" && delivery.channel === "DISCORD_CHANNEL" && delivery.transport === "BOT" &&
+      delivery.recipientKey === `project:${event.sourceId}` &&
+      delivery.targetSlot === slotFor(destination.guildId, event.sourceId, intent, discordId);
+    if (!matchesSlot) return { eligible: false, reason: "unresolvable" };
+    // C083b : suppression du projet — la ligne `Project` a déjà disparu, on
+    // supprime les fils dont les identifiants ont été figés dans le payload.
+    if (intent === "delete") {
+      return {
+        eligible: true,
+        action: { kind: "sync_project_space", intent, projectId: event.sourceId, communityId: event.communityId, publicThreadId, privateThreadId },
+      };
+    }
     const scopedDb = scopedPrisma(null);
     const project = await scopedDb.project.findUnique({ where: { id: event.sourceId }, select: { communityId: true } });
     if (!project || project.communityId !== event.communityId) return { eligible: false, reason: "expired" };
-    const destination = await resolveSessionAnnounceConfig(project.communityId);
-    if (!destination) return { eligible: false, reason: "expired" };
-    if (delivery.operation !== "SEND" || delivery.channel !== "DISCORD_CHANNEL" || delivery.transport !== "BOT" ||
-      delivery.recipientKey !== `project:${event.sourceId}` ||
-      delivery.targetSlot !== slotFor(destination.guildId, event.sourceId, intent, discordId)) {
-      return { eligible: false, reason: "unresolvable" };
-    }
     return { eligible: true, action: { kind: "sync_project_space", intent, projectId: event.sourceId, communityId: event.communityId, discordId } };
   },
 };

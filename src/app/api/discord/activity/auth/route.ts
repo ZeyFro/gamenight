@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  if (process.env.DISCORD_GAME_VOTE_ACTIVITY_ENABLED !== "true") return NextResponse.json({ error: "unavailable" }, { status: 404 });
+  const appOrigin = new URL(request.url).origin;
+  if (request.headers.get("origin") !== appOrigin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const clientId = process.env.DISCORD_CLIENT_ID?.trim();
+  const clientSecret = process.env.DISCORD_CLIENT_SECRET?.trim();
+  const redirectUri = process.env.DISCORD_ACTIVITY_REDIRECT_URI?.trim();
+  if (!clientId || !clientSecret || !redirectUri) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  let code = "";
+  try {
+    const body: unknown = await request.json();
+    if (typeof body === "object" && body !== null && "code" in body && typeof body.code === "string") code = body.code;
+  } catch { /* invalid body handled below */ }
+  if (!code || code.length > 4096) return NextResponse.json({ error: "invalid_code" }, { status: 400 });
+  const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+  const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+    method: "POST",
+    headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri }),
+    cache: "no-store",
+  });
+  if (!tokenResponse.ok) return NextResponse.json({ error: "authorization_failed" }, { status: 401 });
+  const tokenBody: unknown = await tokenResponse.json();
+  const accessToken = typeof tokenBody === "object" && tokenBody !== null && "access_token" in tokenBody && typeof tokenBody.access_token === "string" ? tokenBody.access_token : "";
+  if (!accessToken) return NextResponse.json({ error: "authorization_failed" }, { status: 401 });
+  return NextResponse.json({ accessToken }, { headers: { "Cache-Control": "no-store" } });
+}

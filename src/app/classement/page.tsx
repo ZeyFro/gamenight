@@ -13,6 +13,7 @@ import {
   type ScoreboardPeriod,
 } from "@/lib/scoreboard";
 import { RankAvatar } from "@/components/RankAvatar";
+import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { ColorDot } from "@/components/ColorDot";
 import { PodiumSpot } from "@/components/PodiumSpot";
 import { PodiumConfetti } from "@/components/PodiumConfetti";
@@ -100,7 +101,13 @@ function ScoreboardRow({
             <span className="truncate">
               {xpLevelLabel(entry.level)} · {entry.title} · {entry.rank.name}
             </span>
+            {entry.towerRank ? <TowerRankBadge rank={entry.towerRank} className="shrink-0" /> : null}
           </p>
+          {entry.masked && (
+            <Link href="/guide#pseudo-injurieux" className="text-xs font-medium text-accent underline-offset-4 hover:underline">
+              Signaler ce pseudo au staff
+            </Link>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-sm font-semibold tabular-nums text-foreground">{entry.periodXp} XP</p>
@@ -218,8 +225,8 @@ export default async function ClassementPage({
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card className="p-4">
-          <h2 className="font-semibold text-foreground">Jeux les plus joués</h2>
-          <p className="mt-1 text-xs text-muted">Temps déclaré par la communauté, cumulatif.</p>
+          <h2 className="font-semibold text-foreground">Temps de jeu par jeu</h2>
+          <p className="mt-1 text-xs text-muted">Minutes déclarées par la communauté, cumulées — ce n’est pas un nombre de soirées.</p>
           {funLeaderboards.gamesByPlayTime.length ? (
             <ol className="mt-3 space-y-2 text-sm">
               {funLeaderboards.gamesByPlayTime.map((game, index) => (
@@ -232,8 +239,8 @@ export default async function ClassementPage({
           ) : <p className="mt-3 text-sm text-muted">Aucune durée déclarée.</p>}
         </Card>
         <Card className="p-4">
-          <h2 className="font-semibold text-foreground">Jeux les plus rejoués</h2>
-          <p className="mt-1 text-xs text-muted">Nombre de soirées terminées par jeu, cumulatif.</p>
+          <h2 className="font-semibold text-foreground">Soirées terminées par jeu</h2>
+          <p className="mt-1 text-xs text-muted">Nombre de soirées terminées où le jeu a été retenu, cumulé.</p>
           {funLeaderboards.gamesByPlayCount.length ? (
             <ol className="mt-3 space-y-2 text-sm">
               {funLeaderboards.gamesByPlayCount.map((game, index) => (

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ProfilePresentation } from "@/lib/profile-customization";
+import { badgeLabel } from "@/lib/visible-labels";
 
 /**
  * Rendu de la personnalisation du profil : composants de présentation, CSS seul (voir
@@ -63,7 +64,7 @@ export function BadgeShowcase({ view }: { view: ProfilePresentation | null }) {
         {view.showcase.map((badge) => (
           <li key={badge.id}>
             <span aria-hidden>{badge.icon}</span>
-            <span>{badge.name}</span>
+            <span>{badgeLabel(badge.name)}</span>
           </li>
         ))}
       </ul>

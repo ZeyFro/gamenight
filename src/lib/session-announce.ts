@@ -22,6 +22,7 @@ import { sessionVisibilityEnabled } from "@/lib/session-visibility";
 import { buildGameRolePing } from "@/lib/notification-policy";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { listGuildRoles } from "@/lib/discord-rest";
+import { describeMissingPlayers, getProposalAvailability } from "@/lib/proposal-availability";
 import {
   createNotificationEvent,
   enqueueDelivery,
@@ -165,6 +166,9 @@ function inviteSlot(sessionId: string, inviteId: string): string {
 }
 function creatorMemberSlot(sessionId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:creator-member`;
+}
+function publicCardSlot(sessionId: string): string {
+  return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:public-card`;
 }
 function gamePingSlot(sessionId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:game-ping`;
@@ -432,7 +436,31 @@ export async function enqueueSessionCreationDeliveries(
   await enqueueSessionCreatorThreadMembership(sessionId, db, communityId);
   // Q19 : ping du rôle de jeu, SEULEMENT pour une nouvelle soirée OUVERTE (jamais une soirée privée) et un jeu qui a des abonnés opt-in.
   // Une soirée issue d'une roulette différée n'est pas annoncée ici (la `Session` naît plus tard, par le cron).
-  if (!sourceRouletteId) await enqueueSessionGamePing(sessionId, db, communityId);
+  if (!sourceRouletteId) {
+    await enqueueSessionGamePing(sessionId, db, communityId);
+    await syncSessionPublicCard(sessionId, db, communityId);
+  }
+}
+
+/**
+ * B01 : carte publique UNIQUE d'une soirée PUBLIC dans le salon des soirées. Un seul SEND par soirée (`targetSlot` fixe, `skipDuplicates`),
+ * puis chaque changement ÉDITE ce message (jamais de repost). Sans effet si l'interrupteur est éteint ou la soirée non publique.
+ */
+export async function syncSessionPublicCard(sessionId: string, db: NotificationDb & Pick<typeof prisma, "session"> = prisma, communityId?: string | null): Promise<void> {
+  if (!sessionVisibilityEnabled()) return;
+  const session = await db.session.findUnique({ where: { id: sessionId }, select: { visibility: true, status: true, announceViaBot: true } });
+  if (!session || !session.announceViaBot) return;
+  const isPublic = session.visibility === "PUBLIC";
+  const base = { channel: "DISCORD_CHANNEL" as const, transport: "BOT" as const, recipientKey: "channel", targetSlot: publicCardSlot(sessionId) };
+  if (isPublic && (session.status === "VOTING" || session.status === "SCHEDULED")) {
+    const event = await createNotificationEvent({ category: "SESSION", eventType: "SESSION_PUBLIC_CARD", sourceId: sessionId, communityId }, db);
+    const created = await db.notificationDelivery.createMany({ data: [{ ...base, eventId: event.id, operation: "SEND" as const }], skipDuplicates: true });
+    if (created.count > 0) kickNotificationExecutor();
+  }
+  const sent = await db.notificationDelivery.findFirst({ where: { targetSlot: base.targetSlot, operation: "SEND" }, select: { id: true } });
+  if (!sent) return;
+  const edit = await createNotificationEvent({ category: "SESSION", eventType: "SESSION_MODIFIED", sourceId: sessionId, occurrence: randomUUID(), communityId }, db);
+  await enqueueDelivery({ ...base, eventId: edit.id, operation: "EDIT" }, db);
 }
 
 /** Jeu unique d'une soirée : le jeu retenu, sinon l'unique proposition. Plusieurs candidats = aucun jeu (un seul rôle pingable, jamais de devinette). */
@@ -580,7 +608,26 @@ export async function enqueueSessionAnnounceUpdate(sessionId: string, db?: Notif
     },
     db
   );
+  // Carte « Soirée validée » DÉJÀ postée : elle porte le champ « Joueurs »,
+  // donc chaque inscription/désinscription la réédite (même événement
+  // SESSION_MODIFIED, aucune nouvelle mention). Tant que son SEND n'est pas
+  // parti, il rendra de toute façon l'état courant au traitement.
+  const validated = await findSentDelivery(threadValidatedSlot(sessionId));
+  if (validated?.discordMessageId) {
+    await enqueueDelivery(
+      {
+        eventId: event.id,
+        channel: "DISCORD_CHANNEL",
+        transport: "BOT",
+        operation: "EDIT",
+        recipientKey: "channel",
+        targetSlot: threadValidatedSlot(sessionId),
+      },
+      db
+    );
+  }
   await enqueueSessionDirectMessageEdits(sessionId, db);
+  await syncSessionPublicCard(sessionId, db as (NotificationDb & Pick<typeof prisma, "session">) | undefined);
 }
 
 /**
@@ -1244,6 +1291,21 @@ function mentionContent(users: { discordId: string }[]): { text: string; userIds
   return { text: users.map((u) => `<@${u.discordId}>`).join(" "), userIds: users.map((u) => u.discordId) };
 }
 
+/** Soirée annulée sans jeu retenu : qui manquait et pourquoi (votants de la soirée seulement, même serveur). */
+async function cancelReason(session: SessionWithVotes): Promise<string | null> {
+  if (session.decidedGameId || session.proposals.length === 0) return null;
+  const availability = await getProposalAvailability(
+    session.date,
+    session.proposals.map((p) => p.game),
+    session.communityId,
+    session.id
+  );
+  const lines = session.proposals
+    .map((p) => ({ name: p.game.name, why: describeMissingPlayers(availability.get(p.gameId)?.missing ?? []) }))
+    .filter((l) => l.why);
+  return lines.length ? `Pas assez de joueurs — ${lines.map((l) => `${l.name} : ${l.why}`).join(" | ")}` : null;
+}
+
 interface AnnounceRendering {
   embed: DiscordRestEmbed;
   /** `null` pour un état qui ne mentionne jamais personne (annulation) —
@@ -1258,12 +1320,12 @@ interface AnnounceRendering {
  * observables : VOTING (création/modification), SCHEDULED/DONE avec
  * gagnant (résultat), CANCELLED (annulée).
  */
-function resolveAnnounceRendering(session: SessionWithVotes): AnnounceRendering {
+async function resolveAnnounceRendering(session: SessionWithVotes): Promise<AnnounceRendering> {
   if (session.status === "CANCELLED") {
     return {
       embed: {
         title: "❌ Soirée annulée",
-        description: formatDateTimeFr(session.date),
+        description: [formatDateTimeFr(session.date), await cancelReason(session)].filter(Boolean).join("\n"),
         color: 0xef4444,
       },
       candidateMentions: null,
@@ -1453,6 +1515,9 @@ export const sessionAnnounceResolver: DeliveryResolver = {
       session.deferredRoulette = Boolean((initial?.payload as { sourceRouletteId?: string } | null)?.sourceRouletteId);
     }
 
+    if (role === "public-card") {
+      return resolvePublicCard(delivery, session, config);
+    }
     if (role === "game-ping") {
       return resolveGamePing(session, config);
     }
@@ -1463,7 +1528,7 @@ export const sessionAnnounceResolver: DeliveryResolver = {
       return resolveAnnounceDelivery(delivery, session);
     }
     if (role === "thread-validated") {
-      return resolveThreadValidated(sessionId, session);
+      return resolveThreadValidated(delivery, sessionId, session);
     }
     if (role.startsWith("thread-date-")) {
       return resolveThreadDateChange(sessionId, session, role.slice("thread-date-".length));
@@ -1583,7 +1648,7 @@ async function resolveSessionDirectMessage(
   if (!recipient) return { eligible: false, reason: "unresolvable" };
   if (!(await isDmRecipientEligible(session, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   let body = subject;
   if (operation === "SEND" && parsed.base === "promotion") {
     body = `${subject} — Ta place est confirmée pour la soirée. ${absoluteSessionUrl(session.id)}`;
@@ -1691,7 +1756,7 @@ async function resolveAnnounceDelivery(
   const thread = await findSentDelivery(threadSlot(session.id));
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   if (session.status === "VOTING" || delivery.operation === "SEND" && session.status === "SCHEDULED") rendering.embed.description = await sessionMessage(session, "created", { creatorName: session.createdBy.discordName });
 
   if (delivery.operation === "SEND") {
@@ -1774,6 +1839,24 @@ async function resolveAnnounceDelivery(
   return { eligible: true, action };
 }
 
+/** Carte publique (B01) : SEND seulement si encore à venir et PUBLIC ; EDIT = l'état courant (annulée, terminée incluses), sans mention ni nom du créateur. */
+async function resolvePublicCard(delivery: ClaimedDelivery, session: SessionWithVotes, config: { channelId: string }): Promise<Resolution> {
+  if (!sessionVisibilityEnabled() || session.deferredRoulette) return { eligible: false, reason: "expired" };
+  const closed = session.visibility !== "PUBLIC" || session.status === "CANCELLED";
+  if (delivery.operation === "SEND" && closed) return { eligible: false, reason: "expired" };
+  // Plus ouverte au public : texte neutre, ni titre, ni date, ni jeu.
+  const embed = closed ? { description: "Cette soirée n'est plus ouverte au public.", color: 0x6b7280 } : { ...(await resolveAnnounceRendering(session)).embed };
+  if (!closed && session.status === "VOTING") embed.description = `${formatDateTimeFr(session.date)} — vote en cours`;
+  const message: ResolvedMessageContent = { content: "", embeds: [embed], allowedMentions: { parse: [] } };
+  if (delivery.operation === "SEND") {
+    if (session.status !== "VOTING" && session.status !== "SCHEDULED") return { eligible: false, reason: "expired" };
+    return { eligible: true, action: { kind: "send_channel_message", channelId: config.channelId, message } };
+  }
+  const sent = await findSentDelivery(publicCardSlot(session.id));
+  if (!sent?.discordMessageId || !sent.discordChannelId) return { eligible: false, reason: "dependency_not_ready" };
+  return { eligible: true, action: { kind: "edit_channel_message", channelId: sent.discordChannelId, messageId: sent.discordMessageId, message } };
+}
+
 /**
  * Crée le fil PRIVÉ lui-même — AUCUNE dépendance (c'est désormais le tout
  * premier appel Discord de la soirée, voir le commentaire de fichier).
@@ -1852,7 +1935,7 @@ async function resolveThreadSummary(sessionId: string, session: SessionWithVotes
   const thread = await findSentDelivery(threadSlot(sessionId));
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   const message = await buildMessageContent(
     session,
     null, // le résumé dans le fil ne re-mentionne personne — la mention a déjà eu lieu sur l'annonce éditée.
@@ -1863,7 +1946,7 @@ async function resolveThreadSummary(sessionId: string, session: SessionWithVotes
   const action: ResolvedAction = {
     kind: "send_thread_message_verified",
     threadId: thread.discordThreadId,
-    message: { ...message, embeds: [rendering.embed], components: sessionRsvpComponents(session) },
+    message: { ...message, embeds: [rendering.embed] },
   };
   return { eligible: true, action };
 }
@@ -1873,18 +1956,19 @@ async function resolveThreadSummary(sessionId: string, session: SessionWithVotes
  * retenu (même ensemble que l'annonce validée, préférences relues), ET en MP à
  * chaque joueur éligible et au créateur (MP oui, mention non). N'a de sens que pour une soirée validée (SCHEDULED/DONE) avec un gagnant.
  */
-async function resolveThreadValidated(sessionId: string, session: SessionWithVotes): Promise<Resolution> {
+async function resolveThreadValidated(delivery: ClaimedDelivery, sessionId: string, session: SessionWithVotes): Promise<Resolution> {
   const thread = await findSentDelivery(threadSlot(sessionId));
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
   if (session.status !== "SCHEDULED" && session.status !== "DONE") return { eligible: false, reason: "expired" };
   const winner = session.proposals.find((p) => p.gameId === session.decidedGameId);
   if (!winner) return { eligible: false, reason: "expired" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   const title = `🎮 Soirée validée : ${winner.game.name}`;
   const message = await buildMessageContent(
     session,
-    rendering.candidateMentions,
+    // Une ÉDITION ne rementionne personne : seules les inscriptions changent.
+    delivery.operation === "EDIT" ? null : rendering.candidateMentions,
     "SESSION_RESULT",
     title,
     title,
@@ -1892,7 +1976,21 @@ async function resolveThreadValidated(sessionId: string, session: SessionWithVot
     "validated",
     false
   );
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, components: sessionRsvpComponents(session) } };
+  if (delivery.operation === "EDIT") {
+    const sent = await findSentDelivery(delivery.targetSlot);
+    if (!sent?.discordMessageId || !(sent.discordThreadId ?? sent.discordChannelId)) return { eligible: false, reason: "dependency_not_ready" };
+    return { eligible: true, action: {
+      kind: "edit_channel_message",
+      channelId: sent.discordThreadId ?? sent.discordChannelId!,
+      messageId: sent.discordMessageId,
+      message: { ...message, embeds: [rendering.embed] },
+    } };
+  }
+  // C003 — une SEULE carte avec boutons par fil (l'annonce, éditée) : un
+  // message de mention qui s'ajoute ne porte jamais de boutons RSVP
+  // (constat de recette du 03/12/2026 : « Soirée validée » postait une
+  // deuxième carte avec « Je viens / Je viens pas »).
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, embeds: [rendering.embed] } };
   return { eligible: true, action };
 }
 
@@ -1919,7 +2017,7 @@ async function resolveThreadDateChange(
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
   if (session.status !== "VOTING" && session.status !== "SCHEDULED") return { eligible: false, reason: "expired" };
 
-  const rendering = resolveAnnounceRendering(session);
+  const rendering = await resolveAnnounceRendering(session);
   const previousDate = await previousDateForChange(sessionId, changeId);
   const body = `📅 Date modifiée — ${await sessionMessage(session, "date", { creatorName: session.createdBy.discordName, previousDate })} — ${absoluteSessionUrl(session.id)}`;
   const message = await buildMessageContent(
@@ -1932,7 +2030,9 @@ async function resolveThreadDateChange(
     `date:${changeId}`,
     false
   );
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, components: sessionRsvpComponents(session) } };
+  // C003 — même règle que « Soirée validée » : la mention « Date modifiée »
+  // ne doit pas ajouter une seconde carte à boutons RSVP dans le fil.
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message };
   return { eligible: true, action };
 }
 
@@ -2081,6 +2181,8 @@ async function resolveThreadReminder(
     `reminder:${reminderOccurrence(minutes, session.remindersSent)}`
     // Rappel : mention dans le fil ET MP à chaque invité, créateur inclus (MP, pas de mention).
   );
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, components: sessionRsvpComponents(session) } };
+  // C003 — le rappel est une mention, pas une carte : seuls l'annonce du fil
+  // (et le MP d'invitation) portent les boutons RSVP.
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message };
   return { eligible: true, action };
 }

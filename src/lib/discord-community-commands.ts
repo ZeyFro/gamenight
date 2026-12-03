@@ -6,6 +6,7 @@ import { editSetupResponse } from "@/lib/discord-rest";
 import { loadCommunityProfile, type CommunityProfileView } from "@/lib/discord-community-profile";
 import { boosterXpBonusEnabled, renderBoosterAdvantages } from "@/lib/boost-perks";
 import { readBoosterStatus } from "@/lib/discord-boost";
+import type { DiscordMessageEmbed } from "@/lib/discord-rest";
 
 /**
  * Commandes Discord de découverte et d'identité, en LECTURE SEULE :
@@ -69,12 +70,14 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
   const flags = commandStates(env);
   return [
     "🎮 **GameNight — commandes disponibles**",
+    "Ces commandes se tapent dans le salon 🤖・commandes-bot du serveur (ou dans le fil privé d’une soirée), sauf `/tower` : les défis se jouent dans le salon ⚡・épreuves.",
     "**Pour toi**",
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
     `• \`/boost\` — tes avantages Booster : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
-    `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}).`,
+    `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans le salon ⚡・épreuves.`,
+    "• Preuve Tower : un seul votant distinct de l’auteur suffit (vote de 24 h, prolongé une fois de 24 h sans votant).",
     "• `/equipe` — `liste`, `moi`, `rejoindre` (selon l’activation des équipes sur ton serveur).",
     `• \`/projet\` — projets d’équipe : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `creer`, `recrutement`, `espace`" : ""} (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
     `• \`/soiree\` — soirées : \`liste\`, \`voir\`, \`creer\`, \`rejoindre\`, \`quitter\` (${state(flags.sessions)}).`,
@@ -104,6 +107,18 @@ export function renderProfile(profile: CommunityProfileView): string {
     lines.push(`Étages gagnés par les défis : ${formatNumber(profile.floorsWon)}`);
   }
   lines.push(`Badges : ${profile.badges} · Jeux dans ta bibliothèque : ${profile.games}`);
+  if (profile.visuals) {
+    if (profile.visuals.color) lines.push(`Couleur de profil : ${profile.visuals.color.toUpperCase()}`);
+    if (profile.visuals.tags.length) lines.push(`Tags : ${profile.visuals.tags.map((tag) => `#${tag}`).join(" · ")}`);
+    const presentation = profile.visuals.presentation;
+    const styles = presentation
+      ? [presentation.title, presentation.nameStyle, presentation.cardTheme, presentation.frameFx, presentation.bannerFx, presentation.effect, presentation.entrance]
+          .filter((item) => item !== null)
+          .map((item) => item.name)
+      : [];
+    if (presentation?.showcase.length) styles.push(...presentation.showcase.map((badge) => badge.name));
+    if (styles.length) lines.push(`Style et vitrine : ${styles.slice(0, 8).join(" · ")}`);
+  }
   if (profile.teams.length === 0) {
     lines.push("Équipes : aucune pour le moment.");
   } else {
@@ -115,6 +130,28 @@ export function renderProfile(profile: CommunityProfileView): string {
     );
   }
   return lines.join("\n");
+}
+
+function buildProfileEmbeds(profile: CommunityProfileView): DiscordMessageEmbed[] | undefined {
+  const visuals = profile.visuals;
+  if (!visuals || (!visuals.bannerUrl && !visuals.color && !visuals.tags.length && !visuals.presentation)) return undefined;
+  const styles = visuals.presentation
+    ? [visuals.presentation.title, visuals.presentation.nameStyle, visuals.presentation.cardTheme, visuals.presentation.frameFx, visuals.presentation.bannerFx, visuals.presentation.effect, visuals.presentation.entrance]
+        .filter((item) => item !== null)
+        .map((item) => item.name)
+    : [];
+  if (visuals.presentation?.showcase.length) styles.push(...visuals.presentation.showcase.map((badge) => badge.name));
+  const fields: NonNullable<DiscordMessageEmbed["fields"]> = [];
+  if (visuals.tags.length) fields.push({ name: "Tags", value: visuals.tags.map((tag) => `#${tag}`).join(" · ").slice(0, 1024) });
+  if (styles.length) fields.push({ name: "Styles", value: styles.slice(0, 8).join(" · ").slice(0, 1024) });
+  const hex = visuals.color?.slice(1);
+  const color = hex ? Number.parseInt(hex, 16) : undefined;
+  return [{
+    title: `Profil de ${profile.displayName}`.slice(0, 256),
+    ...(color === undefined || !Number.isFinite(color) ? {} : { color }),
+    ...(fields.length ? { fields } : {}),
+    ...(visuals.bannerUrl ? { image: { url: visuals.bannerUrl } } : {}),
+  }];
 }
 
 /** Exclusivement appelé après la vérification Ed25519 du corps brut. */
@@ -188,14 +225,17 @@ export function handleSignedCommunityInteraction(body: unknown, timestamp: strin
     body: { type: 5, data: { flags: EPHEMERAL } },
     runCommunity: async () => {
       let content: string;
+      let embeds: DiscordMessageEmbed[] | undefined;
       try {
         const result = await loadCommunityProfile({ guildId, discordId });
-        content =
-          result.status === "PROFILE"
-            ? renderProfile(result.profile)
-            : result.status === "NOT_MEMBER"
-              ? "Ton compte n’est pas encore membre de cette communauté GameNight. Connecte-toi une première fois sur le site de la communauté, puis réessaie."
-              : "Cette demande est invalide. Réessaie depuis le serveur de la communauté.";
+        if (result.status === "PROFILE") {
+          content = renderProfile(result.profile);
+          embeds = buildProfileEmbeds(result.profile);
+        } else {
+          content = result.status === "NOT_MEMBER"
+            ? "Ton compte n’est pas encore membre de cette communauté GameNight. Connecte-toi une première fois sur le site de la communauté, puis réessaie."
+            : "Cette demande est invalide. Réessaie depuis le serveur de la communauté.";
+        }
       } catch (error) {
         logger.warn("discord-community", "Échec du chargement du profil.", {
           errorType: error instanceof Error ? error.name : "unknown",
@@ -206,6 +246,7 @@ export function handleSignedCommunityInteraction(body: unknown, timestamp: strin
         applicationId: interaction.application_id,
         token: interaction.token,
         content: content.slice(0, 1900),
+        embeds,
         deadline: new Date(Date.now() + REPLY_BUDGET_MS),
       });
       if (!sent.ok) logger.error("discord-community", "Réponse privée non livrée.", { kind: sent.kind });

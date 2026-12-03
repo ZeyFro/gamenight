@@ -79,7 +79,8 @@ function isAttemptExpired(attempt: { status: string; expiresAt: Date }, now = ne
 function renderState(state: State) {
   const latest = state.attempts[0];
   const expired = latest ? isAttemptExpired(latest) : false;
-  const history = state.attempts.map(attempt => `**${attempt.title}** — ${attempt.status === "ASSIGNED" ? (isAttemptExpired(attempt) ? "échu" : "à réaliser") : attempt.status === "SUBMITTED" ? "en vote" : attempt.status === "APPROVED" ? "réussi" : "refusé"}`).join("\n");
+  // A21 (03/12/2026) : « Expiré » partout, même mot que le site — « échu » n'était compris de personne.
+  const history = state.attempts.map(attempt => `**${attempt.title}** — ${attempt.status === "ASSIGNED" ? (isAttemptExpired(attempt) ? "expiré" : "à réaliser") : attempt.status === "SUBMITTED" ? "en vote" : attempt.status === "APPROVED" ? "réussi" : "refusé"}`).join("\n");
   const proofCode = latest?.allowsPastProof
     ? `\n${towerProofRuleNotice(true)}`
     : latest?.proofCode
@@ -94,7 +95,7 @@ function renderState(state: State) {
     : "";
   const details = latest
     ? expired
-      ? `\n\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}\nGain :+${latest.rewardFloors} étage(s) · ⏳ Défi échu le <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f> : il n'est plus possible de déposer une preuve.`
+      ? `\n\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}\nGain :+${latest.rewardFloors} étage(s) · ⏳ Défi expiré le <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f> : il n'est plus possible de déposer une preuve.`
       : `\n\n${proofCode}\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}${measure}\nGain :+${latest.rewardFloors} étage(s) · À réaliser avant <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f>.`
     : "\nAucun défi attribué pour le moment.";
   const buttons = [button("Actualiser", "gn:tower:mine")];
@@ -184,15 +185,15 @@ const feedback: Record<string, string> = {
   VOTER_TOO_RECENT: "Pour voter, ton compte GameNight doit être actif depuis au moins 3 jours.",
   VOTER_NOT_ACTIVE: "Seuls les comptes GameNight actifs peuvent voter.",
   SELF_VOTE: "Tu ne peux pas voter pour ta propre preuve.",
-  OPEN: "Le vote est encore ouvert (24 heures, prolongées une fois de 24 heures sans quorum).",
-  NO_QUORUM_RESUBMIT: "Moins de trois votants : preuve rejetée sans pénalité. Tu peux déposer une nouvelle preuve une seule fois, sous 48 heures.",
+  OPEN: "Le vote est encore ouvert (24 heures, prolongées une fois de 24 heures sans votant).",
+  NO_QUORUM_RESUBMIT: "Aucun votant distinct de l’auteur : preuve rejetée sans pénalité. Tu peux déposer une nouvelle preuve une seule fois, sous 48 heures.",
   TEAM_NEEDS_PARTICIPANTS: "Il faut au moins deux membres confirmés avant de déposer la preuve d'équipe.",
   JOINED: "Tu participes à ce défi d'équipe. Le capitaine doit te confirmer pour que tu sois récompensé.",
   CONFIRMED: "Participant confirmé.",
   NOT_CAPTAIN: "Seul le capitaine de l'équipe peut confirmer les participants.",
   DAILY_LIMIT: "Tu as atteint tes deux réussites récompensées pour cette journée.",
   APPROVED: "Défi validé ! Ton étage a été mis à jour.",
-  REJECTED: "La preuve n’a pas obtenu trois votes et une majorité favorable dans le délai de vote.",
+  REJECTED: "La preuve n’a pas obtenu un vote favorable d’un autre membre dans le délai de vote.",
   EXPIRED: "Le délai de 48 heures pour déposer cette preuve est terminé.",
   CONFLICT: "Une autre preuve est déjà enregistrée pour ce défi.",
   CLOSED: "Cette action est fermée pour ce défi.",

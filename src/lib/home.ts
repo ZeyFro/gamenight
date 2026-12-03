@@ -6,9 +6,10 @@ import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { creationMemberUserWhere, memberUserWhereFor } from "@/lib/community-isolation";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
-import { isFrenchNewsTitle } from "@/lib/news-language";
+import { isFrenchNewsTitle, isLatinScriptNewsTitle } from "@/lib/news-language";
 import { reconcileGroupStats } from "@/lib/group-stats-rules";
 import { getGroupMemberCounts } from "@/lib/member-counts";
+import { badgeLabel } from "@/lib/visible-labels";
 
 /**
  * Données agrégées pour la home (refonte : "Activité récente", "Stats du
@@ -115,7 +116,7 @@ export async function getRecentActivity(viewerId: string, limit = 5): Promise<Ac
     ...badgeUnlocks.map((b) => ({
       id: `badge-${b.id}`,
       icon: b.badge.icon,
-      text: `${b.user.discordName} a débloqué le badge ${b.badge.name}`,
+      text: `${b.user.discordName} a débloqué le badge ${badgeLabel(b.badge.name)}`,
       timestamp: b.unlockedAt,
     })),
     ...superlativeAwards.map((a) => ({
@@ -181,7 +182,7 @@ export async function getGroupStats(viewerId: string): Promise<GroupStats> {
   const communityId = await writeCommunityIdForUser(viewerId);
   const progressCommunity = { communityId: { in: communityId ? [communityId] : [] } };
 
-  const [sessionStats, liveDoneSessions, topGameStats, playTimeStats, gamePlayTimes, bestStreakUser, activePlayers, memberCounts] = await Promise.all([
+  const [sessionStats, liveDoneSessions, topGameStats, playTimeStats, gameOccurrences, gamePlayTimes, bestStreakUser, activePlayers, memberCounts] = await Promise.all([
     scopedDb.groupSessionStats.aggregate({ where: progressCommunity, _sum: { totalSessionsPlayed: true } }),
     // Production du 24/11/2026 : « 0 soirée jouée » alors que 28 soirées terminées existaient. Le compteur durable peut être absent ou en
     // retard pour la communauté affichée ; les soirées terminées encore présentes sont la seconde source (jamais additionnées : on garde le plus grand).
@@ -194,6 +195,9 @@ export async function getGroupStats(viewerId: string): Promise<GroupStats> {
       take: 1,
     }),
     scopedDb.groupGameStat.aggregate({ where: progressCommunity, _sum: { totalPlayMinutes: true } }),
+    // A08 : la somme des occurrences de jeux (toutes lignes) est un plancher plus honnête que le seul jeu le plus joué
+    // quand plusieurs jeux totalisent plus de soirées que le compteur `GroupSessionStats` (compteurs divergents).
+    scopedDb.groupGameStat.aggregate({ where: progressCommunity, _sum: { playCount: true } }),
     scopedDb.groupGameStat.findMany({
       where: { ...progressCommunity, totalPlayMinutes: { gt: 0 } },
       orderBy: { totalPlayMinutes: "desc" },
@@ -221,7 +225,7 @@ export async function getGroupStats(viewerId: string): Promise<GroupStats> {
 
   // Une seule lecture cohérente : jamais « 0 soirée jouée » à côté d’un jeu joué 8 fois, jamais plus de joueurs actifs que de membres.
   const coherent = reconcileGroupStats(
-    { totalSessionsPlayed: Math.max(sessionStats._sum.totalSessionsPlayed ?? 0, liveDoneSessions), mostPlayedCount: topGameStats[0]?._sum.playCount ?? null, activePlayers },
+    { totalSessionsPlayed: Math.max(sessionStats._sum.totalSessionsPlayed ?? 0, liveDoneSessions), mostPlayedCount: topGameStats[0]?._sum.playCount ?? null, totalGameOccurrences: gameOccurrences._sum.playCount ?? 0, activePlayers },
     memberCounts.members,
   );
   return {
@@ -250,8 +254,10 @@ export interface GameNewsItem {
 }
 
 const RECENT_NEWS_COUNT = 5;
-/** Lignes lues avant de ne garder que les actualités en français (Steam renvoie aussi de l'anglais, du russe, etc.). */
+/** Lignes lues avant classement (Steam renvoie aussi de l'anglais, du russe, etc.). */
 const NEWS_CANDIDATES = 60;
+/** S11 : un lien de news est affiché dehors, jamais en `http` clair ni en `javascript:`. */
+const SAFE_NEWS_URL = /^https:\/\//i;
 
 /**
  * Card "Actu gaming" (Sprint 3) — lit uniquement le cache `GameNews`,
@@ -275,14 +281,23 @@ export async function getRecentGameNews(limit = RECENT_NEWS_COUNT): Promise<Game
     },
   });
 
-  return news.filter((n) => isFrenchNewsTitle(n.title)).slice(0, limit).map((n) => ({
-    id: n.id,
-    gameName: n.game.name,
-    gameCoverUrl: n.game.coverUrl,
-    title: n.title,
-    url: n.url,
-    publishedAt: n.publishedAt,
-  }));
+  // S11 (décision du 30/11/2026, constat du 03/12/2026) : le site est en français et le navigateur traduit le
+  // reste, donc une actualité anglaise s'affiche au lieu de vider la carte. Steam publie surtout en anglais :
+  // ne garder que les titres français rendait la card muette. Les françaises passent simplement en tête, l'ordre
+  // du cache (plus récent d'abord) est conservé à l'intérieur de chaque groupe.
+  return news
+    .map((n, index) => ({ n, index, french: isFrenchNewsTitle(n.title) }))
+    .filter(({ n }) => isLatinScriptNewsTitle(n.title) && SAFE_NEWS_URL.test(n.url))
+    .sort((a, b) => Number(b.french) - Number(a.french) || a.index - b.index)
+    .slice(0, limit)
+    .map(({ n }) => ({
+      id: n.id,
+      gameName: n.game.name,
+      gameCoverUrl: n.game.coverUrl,
+      title: n.title,
+      url: n.url,
+      publishedAt: n.publishedAt,
+    }));
 }
 
 export interface WeekAvailabilityDay {

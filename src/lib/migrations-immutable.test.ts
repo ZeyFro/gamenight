@@ -162,13 +162,21 @@ describe("garde migrations immuables — dépôts git réels", () => {
     expect(out).toContain(`${LOCK_PATH} : supprimé`);
   });
 
-  it.skip("refuse un changement de casse du chemin", () => {
+  it("refuse un changement de casse du chemin", () => {
     const repo = baseRepo();
-    const { code } = runOnBranch(repo, (cwd) => {
-      rmSync(join(cwd, "prisma/migrations/20260101000000_a"), { recursive: true });
-      put(cwd, "prisma/migrations/20260101000000_A/migration.sql", SQL_A);
-    });
+    const target = "prisma/migrations/20260101000000_A/migration.sql";
+    git(repo, "checkout", "-q", "-b", "pr");
+    // Construire le renommage dans l'index, indépendamment de la casse du disque.
+    const blob = git(repo, "rev-parse", `main:${M_A}`).trim();
+    git(repo, "update-index", "--force-remove", M_A);
+    git(repo, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", `100644,${blob},${target}`);
+    git(repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "casse");
+    const tree = git(repo, "ls-tree", "-r", "--name-only", "pr").split("\n");
+    expect(tree).toContain(target);
+    expect(tree).not.toContain(M_A);
+    const { code, out } = run(repo, "main", "pr");
     expect(code).toBe(1);
+    expect(out).toContain(`${M_A} : déplacé ou renommé vers ${target}`);
   });
 
   it("refuse un changement de mode (bit exécutable)", () => {

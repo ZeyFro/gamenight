@@ -23,7 +23,8 @@ describe("/confidentialite : inventaire des cookies et du stockage local", () =>
     const page = html();
     expect(page).toContain("gamenight:ambient-motion");
     expect(page).toContain("gamenight:cursor-trail-enabled");
-    expect(page).toContain("gn:onboarding-prompt:");
+    expect(page).toContain("gn:onboarding-snooze:");
+    expect(page).toContain("3 jours");
   });
 
   it("n'annonce ni publicité ni suivi", () => {

@@ -35,8 +35,12 @@ export function parseDisplayedCounters(markdown: string): { green: number; total
   return match ? { green: Number(match[1]), total: Number(match[2]) } : null;
 }
 
-/** Remplace la ligne de compteurs par la valeur calculée. */
+/** Remplace la ligne de compteurs par une valeur DÉJÀ calculée (plusieurs fichiers : ETAT.md + ETAT_VERT.md). */
+export function withCounters(markdown: string, counts: EtatCounts): string {
+  return markdown.replace(/^\*\*Compteurs : .*$/m, formatEtatCounters(counts));
+}
+
+/** Remplace la ligne de compteurs par la valeur calculée sur ce seul document. */
 export function withComputedCounters(markdown: string): string {
-  const counters = formatEtatCounters(countEtat(parseEtatRows(markdown)));
-  return markdown.replace(/^\*\*Compteurs : .*$/m, counters);
+  return withCounters(markdown, countEtat(parseEtatRows(markdown)));
 }

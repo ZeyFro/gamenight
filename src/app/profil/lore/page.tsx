@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { FadeInView } from "@/components/ui/FadeInView";
 import { getCurrentUser } from "@/lib/current-user";
 import { listGroupAchievements } from "@/lib/group-achievements";
+import { groupAchievementLabel } from "@/lib/visible-labels";
 import { pageMetadata } from "@/lib/page-title";
 import { formatDateFr } from "@/lib/wallclock";
 import { isSessionChroniclesEnabled } from "@/lib/session-chronicle-input";
@@ -45,7 +46,7 @@ export default async function GroupLorePage() {
           <li key={item.id}>
             <Card className={`flex h-full flex-col items-center gap-2 text-center ${item.unlockedAt ? "" : "opacity-55 grayscale"}`}>
               <span className="text-3xl" aria-hidden="true">{item.icon}</span>
-              <h3 className="text-sm font-semibold text-foreground">{item.name}</h3>
+              <h3 className="text-sm font-semibold text-foreground">{groupAchievementLabel(item)}</h3>
               <p className="text-xs text-muted">{item.description}</p>
               <p className="mt-auto pt-2 text-[11px] text-faint">
                 {item.unlockedAt ? `Débloqué le ${formatDateFr(item.unlockedAt)}` : "À débloquer"}

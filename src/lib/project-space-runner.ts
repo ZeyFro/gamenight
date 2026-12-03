@@ -1,13 +1,13 @@
 import { logger } from "@/lib/logger";
 import type { DiscordRestFailure, DiscordRestResult } from "@/lib/discord-rest";
 import { createDiscordProjectSpaceApi } from "@/lib/project-space-api";
-import { archiveProjectSpace, provisionProjectSpace, syncProjectSpaceMember, type ProjectSpaceApi } from "@/lib/project-space-service";
+import { archiveProjectSpace, deleteProjectThreads, provisionProjectSpace, syncProjectSpaceMember, type ProjectSpaceApi } from "@/lib/project-space-service";
 
 /**
  * Exécution d'une action de fils de projet PAR L'EXECUTOR (action `sync_project_space`) : seul chemin
  * d'écriture Discord pour les projets.
  */
-export type ProjectSpaceIntent = "provision" | "member" | "archive";
+export type ProjectSpaceIntent = "provision" | "member" | "archive" | "delete";
 
 export interface ProjectSpaceActionInput {
   intent: ProjectSpaceIntent;
@@ -15,6 +15,9 @@ export interface ProjectSpaceActionInput {
   communityId: string;
   /** Requis pour `member`. */
   discordId?: string;
+  /** Requis pour `delete` : la ligne `Project` est déjà supprimée quand l'executor traite la demande. */
+  publicThreadId?: string | null;
+  privateThreadId?: string | null;
 }
 
 const retryable = (message: string): DiscordRestFailure => ({ ok: false, kind: "server_error", message, retryable: true });
@@ -27,6 +30,7 @@ export function fromProjectSpaceStatus(status: string): DiscordRestResult<Record
     case "reused":
     case "updated":
     case "archived":
+    case "deleted":
     // Rien à faire : projet fermé, pas encore dû ou sans fil.
     case "nothing_to_do":
     case "not_open":
@@ -47,6 +51,9 @@ export async function runProjectSpaceAction(
   try {
     if (input.intent === "provision") return fromProjectSpaceStatus((await provisionProjectSpace({ projectId: input.projectId, api })).status);
     if (input.intent === "archive") return fromProjectSpaceStatus((await archiveProjectSpace({ projectId: input.projectId, api })).status);
+    if (input.intent === "delete") {
+      return fromProjectSpaceStatus((await deleteProjectThreads({ publicThreadId: input.publicThreadId, privateThreadId: input.privateThreadId, api })).status);
+    }
     if (!input.discordId) return definitive("Membre Discord manquant pour la synchronisation d'accès.");
     return fromProjectSpaceStatus((await syncProjectSpaceMember({ projectId: input.projectId, discordId: input.discordId, api })).status);
   } catch (error) {

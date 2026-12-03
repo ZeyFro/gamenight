@@ -76,7 +76,7 @@ describe("/projet : verrous et validation", () => {
       expect(out.runTeam, sub).toBeUndefined();
       expect(JSON.stringify(out.body)).toContain("pas encore ouvert");
     }
-    expect(await finish(handleSignedProjectCommand(input("liste")))).toContain("Projets qui recrutent");
+    expect(await finish(handleSignedProjectCommand(input("liste")))).toContain("Équipes qui recrutent");
   });
 
   it.each([
@@ -98,7 +98,22 @@ describe("/projet : verrous et validation", () => {
 });
 
 describe("/projet : lecture", () => {
-  it("liste uniquement les projets ouverts avec des places", async () => {
+  it("ne présente jamais une équipe comme un projet (constat Production du 02/12/2026)", async () => {
+    // « TEST RECETTE — équipe temporaire » n'existe que dans CommunityTeam, pas dans Project :
+    // la façade /projet ne doit donc pas l'annoncer comme un projet recrutant.
+    mocks.list.mockResolvedValue([
+      team({ id: "team-recette", name: "TEST RECETTE — équipe temporaire" }),
+      team({ id: "team-pleine", name: "Pleine", _count: { members: 6 } }),
+    ]);
+    const content = await finish(handleSignedProjectCommand(input("liste")));
+    expect(content).toContain("TEST RECETTE — équipe temporaire");
+    expect(content).toContain("Équipes qui recrutent");
+    expect(content).not.toContain("Projets qui recrutent");
+    expect(content).not.toContain("Pleine");
+    expect(content).toContain("/projets");
+  });
+
+  it("liste uniquement les équipes ouvertes avec des places", async () => {
     mocks.list.mockResolvedValue([team(), team({ id: "full", name: "Pleine", _count: { members: 6 } }), team({ id: "closed", name: "Fermée", isRecruiting: false })]);
     const content = await finish(handleSignedProjectCommand(input("liste")));
     expect(content).toContain("Aventure Minecraft");

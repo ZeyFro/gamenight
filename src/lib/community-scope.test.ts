@@ -25,6 +25,7 @@ const COLLECTIVE_MODELS = [
   "CommunityGameEpitaph",
   "CommunityExpression",
   "CommunityHighlight",
+  "DiscordActivityGameVote",
   "FreeGameOffer",
   "SessionPreparation", "Session", "SessionInvite", "SessionSeat", "Proposal", "Vote", "SessionResult", "SessionAttendance", "SessionRating", "Pronostic", "XpBet", "Debt",
   "PlayerClassified",
@@ -119,6 +120,7 @@ const EXISTING_EXCEPTIONS: Record<string, string[]> = {
   "src/lib/session-voice-presence.ts": ["session"],
   // Le daemon balaie les sessions actives multi-communautés pour piloter ses collecteurs; l'upsert revalide l'accès.
   "src/lib/voice-presence-worker-runtime.ts": ["session"],
+  "src/lib/proposal-availability.ts": ["vote"],
   "src/lib/sessions.ts": ["groupActiveWeek", "groupGameStat", "groupSessionStats", "proposal", "session", "vote"],
   "src/lib/superlative-voting.ts": ["proposal", "superlativeCategory", "superlativeVote"],
   "src/lib/tournament-announce.ts": ["tournament", "tournamentParticipant"],

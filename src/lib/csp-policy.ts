@@ -16,9 +16,11 @@ export function isCspReportEnabled(env: Record<string, string | undefined> = pro
 export function buildCsp({
   isDev,
   reportEnabled,
+  frameAncestors = "'none'",
 }: {
   isDev: boolean;
   reportEnabled: boolean;
+  frameAncestors?: string;
 }): string {
   const directives = [
     "default-src 'self'",
@@ -32,7 +34,7 @@ export function buildCsp({
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://discord.com https://steamcommunity.com",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
   ];
   // Hors développement : toute ressource http:// est chargée en https://.
   if (!isDev) directives.push("upgrade-insecure-requests");

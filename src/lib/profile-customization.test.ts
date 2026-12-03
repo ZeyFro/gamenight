@@ -119,6 +119,23 @@ describe("présentation", () => {
   it("garde la préférence d'effets du spectateur", () => {
     expect(buildPresentation({ customization: null, owned, unlockedBadges: badges, effectsEnabled: false }).effectsEnabled).toBe(false);
   });
+
+  it("C089 : un booster sans cadre choisi reçoit le cadre Soutien", () => {
+    const boosterOwned = new Set([...owned, "frame-nitro"]);
+    const view = buildPresentation({ customization: { ...customization, frameFxId: null }, owned: boosterOwned, unlockedBadges: badges, effectsEnabled: true, boosterActive: true });
+    expect(view.frameFx?.id).toBe("frame-nitro");
+  });
+
+  it("C089 : un cadre choisi explicitement l'emporte sur le cadre Soutien", () => {
+    const boosterOwned = new Set([...owned, "frame-nitro"]);
+    const view = buildPresentation({ customization, owned: boosterOwned, unlockedBadges: badges, effectsEnabled: true, boosterActive: true });
+    expect(view.frameFx?.id).toBe("frame-orbit");
+  });
+
+  it("C089 : sans boost actif, aucun cadre par défaut", () => {
+    const view = buildPresentation({ customization: { ...customization, frameFxId: null }, owned, unlockedBadges: badges, effectsEnabled: true });
+    expect(view.frameFx).toBeNull();
+  });
 });
 
 describe("loadProfilePresentation : visibilité", () => {
@@ -250,6 +267,28 @@ describe("attribution et révocation", () => {
   it("révoque sans effacer les choix enregistrés", async () => {
     await revokeProfileEntitlement({ communityId: "c", userId: "u", key: "booster-support", source: "BOOSTER" }, NOW);
     expect(mocks.db.profileEntitlement.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { revokedAt: NOW } }));
+    expect(mocks.db.profileCustomization.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("C089 — un choix enregistré survit à une inéligibilité passagère", () => {
+  it("enregistrer un autre champ ne réécrit pas un cadre Soutien conservé mais non actif", async () => {
+    // Le boost n'est plus lu à cet instant (fin de boost ou synchro du soutien en cours) : « frame-nitro »
+    // sort de `owned`, mais il reste le choix enregistré. Le formulaire renvoie tous les champs : il ne doit
+    // pas transformer « en pause » en « Aucun ».
+    mocks.db.profileCustomization.findUnique.mockResolvedValue({ frameFxId: "frame-nitro" });
+    mocks.db.communityMemberCosmetic.findMany.mockResolvedValue([{ itemId: "name-aurora" }]);
+    expect(await saveCustomization("u", "community", { frameFxId: "frame-nitro", nameStyleId: "name-aurora" }, NOW)).toBe("saved");
+    expect(mocks.db.profileCustomization.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({ frameFxId: "frame-nitro", nameStyleId: "name-aurora" }),
+    }));
+  });
+
+  it("refuse toujours un NOUVEAU cadre non possédé", async () => {
+    mocks.db.profileCustomization.findUnique.mockResolvedValue(null);
+    expect(await saveCustomization("u", "community", { frameFxId: "frame-nitro" }, NOW)).toBe("not_owned");
+    mocks.db.profileCustomization.findUnique.mockResolvedValue({ frameFxId: "frame-solar" });
+    expect(await saveCustomization("u", "community", { frameFxId: "frame-nitro" }, NOW)).toBe("not_owned");
     expect(mocks.db.profileCustomization.upsert).not.toHaveBeenCalled();
   });
 });

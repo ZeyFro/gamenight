@@ -7,6 +7,8 @@ export const GAMING_IDENTIFIER_FIELDS = [
   { key: "epicDisplayName", label: "Pseudo Epic Games" },
   { key: "battleTag", label: "BattleTag Battle.net" },
   { key: "riotId", label: "Riot ID (Riot Games)" },
+  { key: "faceitNickname", label: "Pseudo FACEIT (CS2)" },
+  { key: "hypixelUsername", label: "Pseudo Minecraft (Hypixel)" },
 ] as const;
 
 // Pseudonymes déclarés, pas une validation des règles ou de l'existence d'un
@@ -24,6 +26,8 @@ export const gamingIdentifiersSchema = z.object({
   battleTag: identifier,
   // Facultatif côté formulaire : absent = valeur conservée (anciens formulaires, tests).
   riotId: identifier.optional(),
+  faceitNickname: identifier.optional(),
+  hypixelUsername: identifier.optional(),
 });
 
 export type GamingIdentifiers = z.output<typeof gamingIdentifiersSchema>;

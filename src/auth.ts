@@ -1,4 +1,6 @@
 import NextAuth from "next-auth";
+import { after } from "next/server";
+import { syncMemberIrregularNow } from "@/lib/booster-support";
 import Discord from "next-auth/providers/discord";
 import { prisma } from "@/lib/prisma";
 import { encryptToken, getEncryptionKey } from "@/lib/discord-token-crypto";
@@ -20,6 +22,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Discord({
       issuer: "https://discord.com",
+      checks: ["pkce", "state"],
       authorization: { params: { scope: "identify email guilds" } },
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
@@ -120,6 +123,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // Connexions Discord (sujet J) : lecture unique, seulement si le scope optionnel a été accordé,
       // APRÈS l'admission ci-dessus (aucune garde S0 modifiée) ; ne bloque jamais la connexion.
       await importConnectionSuggestionsAtLogin({ discordId: profile.id as string, accessToken: account?.access_token, scope: account?.scope });
+
+      // Grade Irregular (C008) : relu depuis le rôle Discord en tâche de fond ; n'échoue ni ne retarde la connexion.
+      try {
+        after(() => syncMemberIrregularNow({ discordId: profile.id as string }));
+      } catch {
+        // Hors portée de requête (tests, scripts) : le cron booster-sync prend le relais.
+      }
 
       return true;
     },

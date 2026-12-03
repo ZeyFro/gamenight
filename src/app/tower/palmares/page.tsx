@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { syncMemberIrregularNow } from "@/lib/booster-support";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { getCurrentUser } from "@/lib/current-user";
@@ -27,6 +29,8 @@ export default async function TowerSeasonPodiumPage() {
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
+  // C008 : relit le rôle Irregular après la réponse (au plus toutes les 5 min) ; visible au chargement suivant.
+  after(() => syncMemberIrregularNow({ userId: user.id }));
   const result = communityId ? await getTowerSeasonPodium({ userId: user.id, communityId }) : null;
   const progress = communityId ? await getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId }) : null;
   const teams = communityId ? await getTowerTeamStandings({ userId: user.id, communityId }) : null;
@@ -66,7 +70,7 @@ export default async function TowerSeasonPodiumPage() {
         <h2 className="text-xl font-semibold text-foreground">{pastSeasonHeading(result.season.name)}</h2>
         <p className="mt-2 text-sm text-muted">À partir du {date.format(result.season.startAt)}, jusqu’au {date.format(new Date(result.season.endAt.getTime() - 1))} inclus, heure de Paris.</p>
         <p className="mt-2 text-sm text-muted">Départage : étages remportés, puis défis difficiles réussis, puis premier joueur arrivé à ce total.</p>
-        {isTowerSeasonAwardsEnabled() ? <p className="mt-2 text-sm"><Link href="/tower/hall-of-fame" className="text-accent underline-offset-4 hover:underline">Hall of Fame : les podiums de toutes les saisons</Link></p> : null}
+        {isTowerSeasonAwardsEnabled() ? <p className="mt-2 text-sm"><Link href="/tower/hall-of-fame" className="text-accent underline-offset-4 hover:underline">Panthéon : les podiums de toutes les saisons</Link></p> : null}
         {result.canReview ? <p className="mt-2 text-sm"><Link href="/admin/tower-palmares" className="text-accent underline-offset-4 hover:underline">Proposition de palmarès (administration)</Link></p> : null}
       </Card>
       {result.entries.length ? <ol className="flex flex-col gap-4" aria-label="Podium de la saison terminée">

@@ -2,6 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { levelForXp, rankForLevel, titleForLevel, xpForLevel, type Rank } from "@/lib/xp";
+import { blockedWords, isOffensiveName, publicPlayerName } from "@/lib/public-name";
+import { getTowerPersonalRank, type TowerPersonalRank } from "@/lib/tower-ranks";
+import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
+import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 
 const WEEK_DELTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVE_STREAK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -12,7 +16,7 @@ export type ScoreboardPeriod = (typeof SCOREBOARD_PERIODS)[number];
 export interface FunLeaderboards {
   gamesByPlayTime: { gameId: string; name: string; coverUrl: string | null; totalPlayMinutes: number }[];
   gamesByPlayCount: { gameId: string; name: string; playCount: number }[];
-  playersByStreak: { userId: string; discordName: string; discordAvatar: string | null; color: string; streakCount: number }[];
+  playersByStreak: { userId: string; discordName: string; discordAvatar: string | null; color: string; streakCount: number; masked: boolean }[];
 }
 
 export interface ScoreboardEntry {
@@ -22,6 +26,12 @@ export interface ScoreboardEntry {
   color: string;
   level: number;
   rank: Rank;
+  /**
+   * Grade Tower (Régulars / Irregular / Ranker / High Ranker, C008) — distinct
+   * du rang XP ci-dessus. `null` quand The Tower est éteint pour la
+   * communauté : aucune pastille n'est alors affichée (jamais un faux grade).
+   */
+  towerRank: TowerPersonalRank | null;
   title: string;
   periodXp: number;
   sessionsPlayed: number;
@@ -35,6 +45,8 @@ export interface ScoreboardEntry {
   weekDeltaPosition: number | null;
   /** XP dans le niveau courant / XP requis pour le niveau suivant (0-1). */
   levelProgress: number;
+  /** Pseudo injurieux masqué à l'affichage (« Joueur masqué », A18) : le nom réel n'est jamais rendu. */
+  masked: boolean;
 }
 
 /**
@@ -133,6 +145,26 @@ export async function getScoreboard(
         })
       : null,
   ]);
+  // Grade Tower (C008) : le palmarès l'affichait, pas le classement. Les
+  // étages et les défis de la saison sont lus seulement si The Tower est
+  // allumé ; un grade gagné l'emporte sur Irregular (tower-ranks.ts).
+  const towerEnabled = process.env.TOWER_CHALLENGES_ENABLED === "true";
+  const [towerProgress, towerIrregular, towerSeasonWins] = towerEnabled
+    ? await Promise.all([
+        scopedDb.towerChallengeProgress.findMany({ where: memberFilter, select: { userId: true, floorsClimbed: true } }),
+        isTowerIrregularGrantsEnabled()
+          ? scopedDb.towerIrregularGrant.findMany({ where: { ...memberFilter, revokedAt: null }, select: { userId: true } })
+          : Promise.resolve([]),
+        scopedDb.towerChallengeAttempt.groupBy({
+          by: ["userId"],
+          where: { ...memberFilter, status: "APPROVED" as const, rewardedAt: { gte: getTowerSchoolSeason().startAt, lt: getTowerSchoolSeason().endAt } },
+          _count: { _all: true },
+        }),
+      ])
+    : [[], [], []];
+  const towerFloorsByUser = new Map(towerProgress.map((row) => [row.userId, row.floorsClimbed]));
+  const towerIrregularUsers = new Set(towerIrregular.map((row) => row.userId));
+  const towerSeasonWinsByUser = new Map(towerSeasonWins.map((row) => [row.userId, row._count._all]));
   const statsById = new Map(stats.map((s) => [s.userId, s.xpTotal]));
   const users = usersRaw.map((user) => ({ ...user, xpTotal: statsById.get(user.id) ?? 0 }));
 
@@ -145,17 +177,25 @@ export async function getScoreboard(
     users.map((u) => [u.id, u.xpTotal - (xpGainedLast7DaysMap.get(u.id) ?? 0)])
   );
 
+  // Audit visuel du 23/11/2026 (A18) : un pseudo injurieux ne s'affiche plus au classement ni sur ses podiums.
+  const words = blockedWords();
   const entries: Omit<ScoreboardEntry, "weekDeltaPosition">[] = users.map((user) => {
     const level = levelForXp(user.xpTotal);
     const currentLevelXp = xpForLevel(level);
     const nextLevelXp = xpForLevel(level + 1);
     return {
       userId: user.id,
-      discordName: user.discordName,
+      discordName: publicPlayerName(user.discordName, words),
+      masked: isOffensiveName(user.discordName, words),
       discordAvatar: user.discordAvatar,
       color: user.color,
       level,
       rank: rankForLevel(level),
+      towerRank: towerEnabled
+        ? getTowerPersonalRank(towerFloorsByUser.get(user.id) ?? 0, towerSeasonWinsByUser.get(user.id) ?? 0, {
+            irregularGranted: towerIrregularUsers.has(user.id),
+          })
+        : null,
       title: titleForLevel(level),
       periodXp: period === "global" ? user.xpTotal : (xpMap.get(user.id) ?? 0),
       sessionsPlayed: sessionsMap.get(user.id) ?? 0,
@@ -221,6 +261,12 @@ export async function getFunLeaderboards(options: { communityId?: string | null 
   return {
     gamesByPlayTime: games.map((game) => ({ gameId: game.gameId, name: game.game.name, coverUrl: game.game.coverUrl, totalPlayMinutes: game.totalPlayMinutes })),
     gamesByPlayCount: gamesByPlayCount.map((game) => ({ gameId: game.gameId, name: game.game.name, playCount: game.playCount })),
-    playersByStreak: players.map((player) => ({ userId: player.userId, ...player.user, streakCount: player.streakCount })),
+    playersByStreak: players.map((player) => ({
+      userId: player.userId,
+      ...player.user,
+      discordName: publicPlayerName(player.user.discordName),
+      masked: isOffensiveName(player.user.discordName),
+      streakCount: player.streakCount,
+    })),
   };
 }

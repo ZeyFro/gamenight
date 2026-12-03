@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { AdminTabs, ADMIN_TAB_KEYS, type AdminTabKey } from "@/components/admin/AdminTabs";
 import { MessagesTab } from "@/components/admin/MessagesTab";
@@ -37,7 +37,8 @@ export default async function AdminPage({
   searchParams: Promise<{ tab?: string; r?: string; q?: string; u?: string }>;
 }) {
   const user = await requireAdmin();
-  if (!user) redirect("/");
+  // Non-admin : 404, jamais une redirection qui confirmerait l'existence de /admin.
+  if (!user) notFound();
 
   const { tab: tabRaw, r, q, u } = await searchParams;
   const communitiesEnabled = isCommunityAdminEnabled();

@@ -1,0 +1,94 @@
+import { NextResponse } from "next/server";
+import { resolveActiveCommunityId } from "@/lib/community-isolation";
+import { scopedPrismaForCommunity } from "@/lib/community-scoped-client";
+import { prisma } from "@/lib/prisma";
+import { wallClockNow } from "@/lib/wallclock";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+const disabled = () => process.env.DISCORD_GAME_VOTE_ACTIVITY_ENABLED !== "true";
+const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function context(request: Request) {
+  if (disabled()) return null;
+  const accessToken = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!accessToken || accessToken.length > 4096) return null;
+  const identityResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!identityResponse.ok) return null;
+  const identity: unknown = await identityResponse.json();
+  const discordId = typeof identity === "object" && identity !== null && "id" in identity && typeof identity.id === "string" ? identity.id : "";
+  if (!discordId) return null;
+  const user = await prisma.user.findUnique({ where: { discordId }, select: { id: true } });
+  if (!user) return null;
+  const userId = user.id;
+  const communityId = await resolveActiveCommunityId(userId);
+  if (!communityId) return null;
+  const membership = await prisma.membership.findFirst({ where: { userId, communityId, status: "ACTIVE" }, select: { id: true } });
+  return membership ? { userId, communityId } : null;
+}
+
+export async function GET(request: Request) {
+  const actor = await context(request);
+  if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
+  const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
+  if (!instanceId) return json({ error: "missing_activity" }, 400);
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const scopedDb = scopedPrismaForCommunity(actor.communityId);
+  await scopedDb.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
+  const games = await prisma.game.findMany({ where: { isCoop: true }, select: { id: true, name: true, coverUrl: true }, orderBy: { name: "asc" }, take: 40 });
+  const votes = await scopedDb.discordActivityGameVote.groupBy({ by: ["gameId"], where: { instanceId, updatedAt: { gte: since } }, _count: { _all: true } });
+  const counts = new Map(votes.map((vote) => [vote.gameId, vote._count._all]));
+  const own = await scopedDb.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId, userId: actor.userId } }, select: { gameId: true } });
+  return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null, todaySession: await todaySession(scopedDb) });
+}
+
+/**
+ * C099 — « la soirée du jour » affichée en tête de l'Activity, avant les jeux à
+ * voter. Une seule soirée : la première du jour (horloge murale de Paris, même
+ * convention que `Session.date`) encore ouverte au vote ou planifiée. Les
+ * inscrits sont les places CONFIRMED quand la capacité est activée, sinon les
+ * votants distincts du vote de jeu — la règle déjà utilisée pour les résultats
+ * (docs/SESSION_PLACES.md). Aucune écriture, aucune donnée d'une autre communauté.
+ */
+async function todaySession(scopedDb: ReturnType<typeof scopedPrismaForCommunity>) {
+  const now = wallClockNow();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const session = await scopedDb.session.findFirst({
+    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: start, lt: new Date(start.getTime() + 24 * 60 * 60 * 1000) } },
+    orderBy: { date: "asc" },
+    select: { id: true, name: true, date: true, decidedTime: true, attendanceCapacity: true, decidedGame: { select: { name: true } } },
+  });
+  if (!session) return null;
+  const registeredPlayers = session.attendanceCapacity === null
+    ? (await scopedDb.vote.findMany({ where: { proposal: { sessionId: session.id } }, select: { userId: true }, distinct: ["userId"] })).length
+    : await scopedDb.sessionSeat.count({ where: { sessionId: session.id, status: "CONFIRMED" } });
+  const time = session.decidedTime ?? session.date;
+  return {
+    id: session.id,
+    title: session.name ?? "Soirée du jour",
+    time: `${String(time.getUTCHours()).padStart(2, "0")}:${String(time.getUTCMinutes()).padStart(2, "0")}`,
+    gameName: session.decidedGame?.name ?? null,
+    registeredPlayers,
+  };
+}
+
+export async function POST(request: Request) {
+  const actor = await context(request);
+  if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
+  let body: unknown;
+  try { body = await request.json(); } catch { return json({ error: "invalid_request" }, 400); }
+  const gameId = typeof body === "object" && body !== null && "gameId" in body && typeof body.gameId === "string" ? body.gameId : "";
+  if (!gameId || gameId.length > 100) return json({ error: "invalid_game" }, 400);
+  const game = await prisma.game.findFirst({ where: { id: gameId, isCoop: true }, select: { id: true } });
+  if (!game) return json({ error: "invalid_game" }, 400);
+  const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
+  if (!instanceId) return json({ error: "missing_activity" }, 400);
+  // One active vote per person and activity instance. The instance ID scopes only the activity room.
+  const scopedDb = scopedPrismaForCommunity(actor.communityId);
+  await scopedDb.discordActivityGameVote.upsert({
+    where: { instanceId_userId: { instanceId, userId: actor.userId } },
+    create: { instanceId, communityId: actor.communityId, userId: actor.userId, gameId },
+    update: { gameId },
+  });
+  return json({ ok: true });
+}

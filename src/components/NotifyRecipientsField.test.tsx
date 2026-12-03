@@ -44,8 +44,12 @@ describe("création de soirée : personne n'est prévenu d'office, vocabulaire s
     expect(planning).not.toMatch(/useState\(\(\) => potes\.map\(\(pote\) => pote\.id\)\)/);
     expect(planning).toContain("defaultCheckedIds={initialGuestIds}");
   });
-  it("la page ne pré-coche que les amis (Potes = amis allumé), sinon personne", () => {
-    expect(page).toContain("isFriendsEnabled() ? await listFriendIds(user.id) : []");
+  it("la page ne pré-coche personne, quel que soit l'utilisateur connecté (A13)", () => {
+    // Audit du 30/11 : « !!ZeyFro » apparaissait coché d'avance. Plus aucune source de
+    // pré-sélection (ni les amis de Potes, ni un id en dur) : le formulaire part vide.
+    expect(page).not.toContain("listFriendIds");
+    expect(page).not.toContain("isFriendsEnabled");
+    expect(page).not.toContain("initialGuestIds");
   });
   it("pas de « deadline », « custom » ni « session » dans les textes visibles du formulaire", () => {
     const reminders = readFileSync("src/components/ReminderTimingsField.tsx", "utf8");
@@ -53,6 +57,9 @@ describe("création de soirée : personne n'est prévenu d'office, vocabulaire s
       expect(source).not.toMatch(/Deadline de vote|rappel custom|rappel perso\b/);
     }
     expect(page).toContain("Fin des votes");
-    expect(page).toContain("{pote}");
+    // Audit visuel A13 (30/11) : l'aide du rappel ne montre plus les variables {pote} / {jeu} / {heure},
+    // elle donne une phrase d'exemple en français.
+    expect(page).not.toContain("{pote}");
+    expect(page).toContain("ce soir on joue à Valheim à 21 h");
   });
 });

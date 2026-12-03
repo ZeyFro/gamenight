@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { wallClockNow, wallClockNowMs, wallClockToInstant, toWallClock, formatDurationFr } from "@/lib/wallclock";
+import { wallClockNow, wallClockNowMs, wallClockToInstant, toWallClock, formatDurationFr, formatInstantFr } from "@/lib/wallclock";
 
 describe("wallClockNow", () => {
   beforeEach(() => {
@@ -50,6 +50,23 @@ describe("wallClockNow", () => {
 
     expect(before).toBe(14);
     expect(after).toBe(13);
+  });
+});
+
+describe("formatInstantFr", () => {
+  it("affiche un instant réel (UTC) à l'heure de Paris en hiver — 18:46 UTC → 19:46", () => {
+    // Recette du 03/12/2026 : notification reçue à 19:46 (Discord) affichée « 18:46 ».
+    expect(formatInstantFr(new Date("2026-12-03T18:46:00.000Z"))).toContain("19:46");
+  });
+
+  it("affiche un instant réel (UTC) à l'heure de Paris en été — 17:46 UTC → 19:46", () => {
+    expect(formatInstantFr(new Date("2026-07-01T17:46:00.000Z"))).toContain("19:46");
+  });
+
+  it("bascule de jour : 23:30 UTC le 3 décembre → « jeudi 4 décembre » à 00:30 à Paris", () => {
+    const formatted = formatInstantFr(new Date("2026-12-03T23:30:00.000Z"));
+    expect(formatted).toContain("vendredi 4 décembre");
+    expect(formatted).toContain("00:30");
   });
 });
 

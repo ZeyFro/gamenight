@@ -50,6 +50,8 @@ model User {
   profileCustomizations ProfileCustomization[]
   boosterSupports BoosterSupport[]
   gameLevels UserGameLevel[]
+  importedGameRanks UserGameRank[]
+  discordActivityGameVotes DiscordActivityGameVote[]
   teamApplications TeamApplication[] @relation("TeamApplicant")
   teamApplicationsDecided TeamApplication[] @relation("TeamApplicationDecider")
   tournamentMatchReports TournamentMatchReport[] @relation("TournamentMatchReporter")
@@ -136,6 +138,9 @@ model User {
   epicDisplayName          String?   @db.VarChar(100)
   battleTag                String?   @db.VarChar(100)
   riotId                   String?   @db.VarChar(100)
+  faceitNickname           String?   @db.VarChar(100)
+  hypixelUsername          String?   @db.VarChar(100)
+  gameRankImportCheckedAt  DateTime?
   platformSuggestions      PlatformConnectionSuggestion[]
   steamPublic              Boolean   @default(false)
   preferredGameCategories  String[]  @default([])
@@ -412,6 +417,7 @@ model Game {
   pingOptIns GamePingOptIn[]
   epitaphs CommunityGameEpitaph[]
   userLevels UserGameLevel[]
+  discordActivityGameVotes DiscordActivityGameVote[]
   // Relevé de préparation déclaré, indépendant des prix Steam consultés.
   preparationCost       String? @db.VarChar(10)
   preparationPrice      String? @db.VarChar(120)
@@ -2497,6 +2503,11 @@ model Tournament {
   communityId String?
   community   Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
 
+  // C043 (décision du 18/11) : tournoi privé = visible et rejoignable seulement par son créateur et `inviteeIds`
+  // (ids d'utilisateurs choisis à la création, Json sans FK). Défaut public = comportement historique.
+  isPrivate  Boolean @default(false)
+  inviteeIds Json?
+
   @@index([communityId])
 
   // V2 (notifications maîtrisées + annulation/suppression) — ping sélectif
@@ -3182,6 +3193,7 @@ model Community {
   towerSeasonVoteBallots TowerSeasonVoteBallot[]
   quickPolls CommunityQuickPoll[]
   quickPollVotes CommunityQuickPollVote[]
+  discordActivityGameVotes DiscordActivityGameVote[]
   gameEpitaphs CommunityGameEpitaph[]
   expressions CommunityExpression[]
   highlights CommunityHighlight[]
@@ -3514,6 +3526,25 @@ model UserGameLevel {
   @@index([gameId, level])
 }
 
+// Rangs compétitifs importés depuis des API publiques. Distincts du niveau
+// déclaratif GameLevel et toujours présentés avec leur source et fraîcheur.
+model UserGameRank {
+  userId     String
+  gameCode   String   @db.VarChar(30)
+  provider   String   @db.VarChar(20)
+  rank       String   @db.VarChar(100)
+  division   String?  @db.VarChar(40)
+  points     Int?
+  profileUrl String?  @db.VarChar(500)
+  fetchedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, gameCode, provider])
+  @@index([gameCode, rank])
+  @@index([userId, fetchedAt])
+}
+
 // Objectifs et critères de recrutement structurés d'une équipe (cahier §11.2). Une ligne au plus par équipe,
 // éditée par le capitaine ; pas de ligne = aucun critère renseigné. Aucun envoi de notification.
 enum TeamGoal {
@@ -3794,6 +3825,23 @@ model CommunityQuickPollVote {
 
   @@unique([pollId, userId])
   @@index([communityId, pollId])
+}
+
+// Votes anonymisés par instance Discord Activity, conservés 24 h maximum.
+model DiscordActivityGameVote {
+  instanceId String @db.VarChar(100)
+  communityId String
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId String
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([instanceId, userId])
+  @@index([communityId, instanceId, updatedAt])
+  @@index([updatedAt])
 }
 
 model CommunityGameEpitaph {

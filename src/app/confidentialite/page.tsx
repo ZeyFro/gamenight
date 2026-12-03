@@ -78,7 +78,7 @@ export default function ConfidentialitePage() {
           <tbody>
             <tr><td><code>gamenight:ambient-motion</code> (localStorage)</td><td>Ta préférence pour le fond animé.</td><td>Jusqu’à ce que tu l’effaces.</td></tr>
             <tr><td><code>gamenight:cursor-trail-enabled</code> (localStorage)</td><td>Ta préférence pour la traînée de curseur.</td><td>Jusqu’à ce que tu l’effaces.</td></tr>
-            <tr><td><code>gn:onboarding-prompt:&lt;ton identifiant&gt;</code> (sessionStorage)</td><td>Se souvient que tu as choisi « Plus tard » sur le rappel de profil.</td><td>Jusqu’à la fermeture de l’onglet.</td></tr>
+            <tr><td><code>gn:onboarding-snooze:&lt;ton identifiant&gt;</code> (localStorage)</td><td>Se souvient que tu as choisi « Plus tard » sur le rappel de profil.</td><td>3 jours, ou jusqu’à ce que tu l’effaces.</td></tr>
           </tbody>
         </table>
       </section>

@@ -18,6 +18,7 @@ import { getCurrentWeeklyChallengeForViewer } from "@/lib/weekly-challenges";
 import { getEquippedShopItemsForViewer } from "@/lib/xp-shop";
 import { getActiveDebts, getActiveDebtorIds } from "@/lib/debts";
 import { listGroupAchievements } from "@/lib/group-achievements";
+import { groupAchievementLabel } from "@/lib/visible-labels";
 import { setDebtGageAction, markDebtPaidAction } from "@/app/dettes/actions";
 import { getMonthlyRecap } from "@/lib/monthly-recap";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
@@ -372,7 +373,7 @@ async function HomeContent({
         <StaggerItem className="flex flex-col gap-4">
           <XpProgress xp={user.xpTotal} />
           <Card className="gradient-border">
-            <p className="text-lg font-semibold text-foreground">Stats du groupe</p>
+            <p className="text-lg font-semibold text-foreground">Statistiques du groupe</p>
             <div className="mt-3 grid grid-cols-2 gap-4">
               <div>
                 <CountUp
@@ -410,7 +411,7 @@ async function HomeContent({
                       {groupStats.mostPlayedGame.name}
                     </p>
                     <p className="text-xs text-muted">
-                      Jeu le plus joué · {groupStats.mostPlayedGame.count} fois
+                      Joué lors de {groupStats.mostPlayedGame.count} {plural(groupStats.mostPlayedGame.count, "soirée")}
                     </p>
                   </div>
                 </div>
@@ -546,7 +547,7 @@ async function HomeContent({
             <Link href={`/recap/${recapYear}/${recapMonth}`}>
               <Card className="card-glow flex items-center justify-between gap-3">
                 <p className="text-sm font-medium text-foreground">
-                  📊 Le recap du mois dernier est prêt !
+                  📊 Le récap du mois dernier est prêt !
                 </p>
                 <span className="text-accent">→</span>
               </Card>
@@ -623,13 +624,13 @@ async function HomeContent({
               {groupAchievements.map((a) => (
                 <div
                   key={a.id}
-                  title={`${a.name} — ${a.description}`}
+                  title={`${groupAchievementLabel(a)} — ${a.description}`}
                   className={`flex flex-col items-center gap-1 text-center ${
                     a.unlockedAt ? "" : "opacity-30 grayscale"
                   }`}
                 >
                   <span className="text-2xl">{a.icon}</span>
-                  <span className="w-full truncate text-[10px] text-muted">{a.name}</span>
+                  <span className="w-full truncate text-[10px] text-muted">{groupAchievementLabel(a)}</span>
                 </div>
               ))}
             </div>

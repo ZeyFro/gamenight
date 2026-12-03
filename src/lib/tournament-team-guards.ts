@@ -34,6 +34,7 @@ export function privateTeamTournamentWhere(viewerId: string | null): Prisma.Tour
 
 /** Variante sans lecteur (commandes Discord) : jamais de tournoi privé. */
 export function publicTeamTournamentWhere(): Prisma.TournamentWhereInput {
-  if (!isTournamentTeamsEnabled()) return {};
-  return { NOT: { teamSettings: { is: { isPrivate: true } } } };
+  // `isPrivate: false` : jamais de tournoi individuel privé non plus (C043).
+  if (!isTournamentTeamsEnabled()) return { isPrivate: false };
+  return { isPrivate: false, NOT: { teamSettings: { is: { isPrivate: true } } } };
 }

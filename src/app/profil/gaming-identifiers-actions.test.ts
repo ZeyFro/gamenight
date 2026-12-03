@@ -11,7 +11,7 @@ import { updateGamingIdentifiersAction } from "./gaming-identifiers-actions";
 
 function form() {
   const data = new FormData();
-  for (const key of ["psnId", "xboxGamertag", "switchFriendCode", "epicDisplayName", "battleTag"]) data.set(key, "");
+  for (const key of ["psnId", "xboxGamertag", "switchFriendCode", "epicDisplayName", "battleTag", "riotId", "faceitNickname", "hypixelUsername"]) data.set(key, "");
   data.set("psnId", "  MonPseudo  ");
   return data;
 }
@@ -29,6 +29,7 @@ describe("édition de ses identifiants", () => {
     await expect(updateGamingIdentifiersAction(data)).rejects.toThrow("REDIRECT:/profil/parametres?identifiants=ok");
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({ where: { id: "self" }, data: {
       psnId: "MonPseudo", xboxGamertag: null, switchFriendCode: null, epicDisplayName: null, battleTag: null,
+      riotId: null, faceitNickname: null, hypixelUsername: null,
     } });
     expect(mocks.revalidate).toHaveBeenCalledWith("/potes/self", "layout");
     expect(mocks.revalidate).toHaveBeenCalledWith("/profil/parametres");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { isVercelPreview } from "@/lib/preview-safety";
-import { isApprovedRolePing, stripEveryoneParse } from "@/lib/notification-policy";
+import { isApprovedRolePing, neutralizeEveryoneText, stripEveryoneParse } from "@/lib/notification-policy";
 import { isTombstoneDiscordId } from "@/lib/account-deletion-plan";
 
 /**
@@ -553,7 +553,9 @@ export async function sendRewardWebhook(input: MessageContentInput & { deadline:
 
 function buildMessageBody(input: MessageContentInput) {
   return {
-    content: input.content,
+    // C085 : `parse` retiré de `allowed_mentions` empêche le ping, mais un « @everyone » écrit dans le contenu resterait
+    // affiché comme une mention globale. Neutralisé ici, au point de passage unique de tous les envois de contenu.
+    content: input.content === undefined ? undefined : neutralizeEveryoneText(input.content),
     embeds: input.embeds,
     components: input.components,
     allowed_mentions: toDiscordAllowedMentions(input.allowedMentions),
@@ -805,9 +807,17 @@ export async function editGuildChannel(input: { channelId: string; name: string;
   });
 }
 
-export async function editSetupResponse(input: { applicationId: string; token: string; content: string; components?: DiscordActionRow[]; deadline: Date }) {
+export type DiscordMessageEmbed = {
+  title?: string;
+  description?: string;
+  color?: number;
+  image?: { url: string };
+  fields?: Array<{ name: string; value: string; inline?: boolean }>;
+};
+
+export async function editSetupResponse(input: { applicationId: string; token: string; content: string; components?: DiscordActionRow[]; embeds?: DiscordMessageEmbed[]; deadline: Date }) {
   return discordRequest({ interaction: input, method: "PATCH", path: "", deadline: input.deadline,
-    body: { content: input.content, ...(input.components === undefined ? {} : { components: input.components }), allowed_mentions: { parse: [] } }, parse: parseMessage });
+    body: { content: neutralizeEveryoneText(input.content), ...(input.components === undefined ? {} : { components: input.components }), ...(input.embeds === undefined ? {} : { embeds: input.embeds }), allowed_mentions: { parse: [] } }, parse: parseMessage });
 }
 
 export interface ListBotGuildsInput {
@@ -1101,7 +1111,8 @@ export async function createForumPost(input: {
     body: {
       name: normalizeThreadName(input.name),
       auto_archive_duration: input.autoArchiveDuration ?? 1440,
-      message: { content: input.content, allowed_mentions: input.allowedMentions },
+      // C085 : même politique que `buildMessageBody` — le post de forum ne doit pas contourner le filtre des mentions.
+      message: { content: neutralizeEveryoneText(input.content), allowed_mentions: toDiscordAllowedMentions(input.allowedMentions) },
     },
     deadline: input.deadline,
     now: input.now,

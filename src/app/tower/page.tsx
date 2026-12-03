@@ -18,6 +18,9 @@ import { TOWER_FLOORS_RESET_NOTICE, isLaunchTextsEnabled } from "@/lib/launch-te
 import { towerChallengeCategoryLabel, towerProofRuleNotice } from "@/lib/tower-challenge-categories";
 import { plural } from "@/lib/plural";
 import { expiredSoloChallengeMessage, isChallengeExpired } from "@/lib/tower-challenge-expiry";
+import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
+import { TowerRankBadge } from "@/components/TowerRankBadge";
+import { publicPlayerName } from "@/lib/public-name";
 
 export const metadata = pageMetadata("The Tower");
 
@@ -45,7 +48,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     </main>;
   }
 
-  const [community, membership, stats, challenges, leaderboard, teamStates, appealable, replacementOffer] = await Promise.all([
+  const [community, membership, stats, challenges, leaderboard, teamStates, appealable, replacementOffer, towerProgress] = await Promise.all([
     prisma.community.findUnique({ where: { id: communityId }, select: {
       name: true, towerLevelsPerFloor: true, towerChallengesEnabled: true, communityTeamsEnabled: true, discordGuildId: true,
     } }),
@@ -56,6 +59,9 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     getTowerTeamDailyStates({ communityId, userId: user.id }),
     getTowerChallengeAppealableAttempts({ communityId, userId: user.id }),
     getTowerReplacementOffer({ communityId, userId: user.id }),
+    // C008 : le grade Tower (Irregular compris) doit être visible ici, comme
+    // dans le palmarès, et pas seulement déduit des étages.
+    getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId }),
   ]);
   const ascension = levelProgress(stats?.xpTotal ?? 0);
   // `challenges.floor` est le PROCHAIN étage (gagnés + 1). La carte annonce les
@@ -76,7 +82,8 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   const names = leaderboard.status === "LEADERBOARD" && leaderboard.entries.length
     ? await prisma.user.findMany({ where: { discordId: { in: leaderboard.entries.map(entry => entry.discordId) } }, select: { discordId: true, discordName: true } })
     : [];
-  const nameByDiscordId = new Map(names.map(member => [member.discordId, member.discordName]));
+  // A18 : le classement Tower est public — le pseudo passe par le même filtre que /classement.
+  const nameByDiscordId = new Map(names.map(member => [member.discordId, publicPlayerName(member.discordName)]));
   const discordChannel = community?.discordGuildId && process.env.TOWER_DISCORD_CHANNEL_ID
     ? `https://discord.com/channels/${community.discordGuildId}/${process.env.TOWER_DISCORD_CHANNEL_ID}` : null;
 
@@ -85,6 +92,10 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">GameNight · {community?.name ?? "Communauté"}</p>
       <h1 className="mt-2 text-4xl font-bold text-foreground">The Tower</h1>
       <p className="mt-3 max-w-2xl text-muted">Défis solo et d’équipe, étages personnels, saisons et classement réunis au même endroit.</p>
+      {towerProgress.status === "PROGRESS" ? <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span>Ton grade Tower :</span>
+        <TowerRankBadge rank={towerProgress.rank} />
+      </div> : null}
       {discordChannel && <Link href={discordChannel} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-accent px-4 py-2 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         Ouvrir les défis sur Discord ↗
       </Link>}
@@ -128,7 +139,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
             <p className="text-sm font-semibold text-foreground">Code de preuve : <code>{currentChallenge.proofCode}</code></p>
             <p className="mt-1 text-xs text-muted">Inscris-le dans le jeu si possible. Sinon, ajoute-le à la composition GameNight qui accompagne la capture. Il associe les éléments de preuve, mais ne prouve pas la date de la capture.</p>
           </div>}
-          <p className="text-xs text-muted">{soloExpired ? "Échu le" : "Échéance :"} {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
+          <p className="text-xs text-muted">{soloExpired ? "Expiré le" : "Échéance :"} {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
           {soloExpired && <p role="status" className="rounded-lg bg-surface-hover p-3 text-sm text-foreground">Ce défi a expiré : plus aucune preuve ne peut être déposée. {expiredSoloChallengeMessage(currentChallenge.assignedAt, renderedAt)}</p>}
           {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex flex-col gap-2 rounded-lg bg-surface-hover p-3">
             <p className="text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
