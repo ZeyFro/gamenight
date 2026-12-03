@@ -74,7 +74,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   const author = { communityId: "tower-a", userId: "tower-author" };
   const members = ["tower-author", "tower-a1", "tower-a2", "tower-a3", "tower-a4", "tower-outsider"];
   const discordMemberUserId = "tower-discord-member";
-  const discordMemberDiscordId = "333333333333333333";
+  const discordMemberDiscordId = "424242424242424242";
   const claimInput = (n = 1) => ({ ...author, requestKey: "tower-claim-key-" + String(n).padStart(8, "0") });
   const proof = async (attemptId: string) => {
     const [row] = await db.$queryRaw<{ proofCode: string | null }[]>`
@@ -110,7 +110,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.towerChallengeProgress.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.membership.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.community.deleteMany({ where: { id: { in: ["tower-a", "tower-b"] } } });
-    await db.user.deleteMany({ where: { OR: [{ id: { in: members } }, { discordId: "333333333333333333" }] } });
+    await db.user.deleteMany({ where: { OR: [{ id: { in: members } }, { discordId: { in: ["333333333333333333", discordMemberDiscordId] } }] } });
     await db.community.createMany({ data: ["tower-a", "tower-b"].map(id => ({
       id, slug: id, name: id, status: "ACTIVE", towerChallengesEnabled: true,
     })) });
