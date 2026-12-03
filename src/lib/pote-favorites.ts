@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { creationMemberUserWhere } from "@/lib/community-isolation";
+import { waitBeforeSerializationRetry } from "@/lib/community-teams";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { POTE_FAVORITES_MAX, isPoteFavoritesEnabled } from "@/lib/pote-favorites-rules";
 
@@ -50,6 +51,23 @@ export async function listPoteFavorites(viewerId: string): Promise<PoteFavoriteR
   return rows.map((row) => ({ id: row.target.id, name: row.target.discordName, avatar: row.target.discordAvatar }));
 }
 
+/**
+ * Décompte et insertion dans UNE transaction sérialisable : deux ajouts simultanés au plafond ne peuvent pas lire le
+ * même `199` puis écrire chacun leur ligne (au-delà de 200). PostgreSQL annule l'un des deux (P2034) et la relance
+ * relit le décompte réel, donc renvoie `limit`. Le décompte et l'insertion doivent rester sur la connexion `tx`.
+ */
+async function insertFavoriteWithinLimit(viewerId: string, targetId: string): Promise<FavoriteResult> {
+  return prisma.$transaction(
+    async (tx) => {
+      const count = await tx.poteFavorite.count({ where: { ownerId: viewerId } });
+      if (count >= POTE_FAVORITES_MAX) return "limit";
+      await tx.poteFavorite.create({ data: { ownerId: viewerId, targetId } });
+      return "added";
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+  );
+}
+
 /** Épingler : idempotent, plafonné, et jamais un profil masqué ou d'un autre serveur (indistinct d'un inexistant). */
 export async function addPoteFavorite(viewerId: string, targetId: string): Promise<FavoriteResult> {
   if (!isPoteFavoritesEnabled()) return "disabled";
@@ -60,15 +78,16 @@ export async function addPoteFavorite(viewerId: string, targetId: string): Promi
     select: { id: true },
   });
   if (existing) return "already";
-  const count = await prisma.poteFavorite.count({ where: { ownerId: viewerId } });
-  if (count >= POTE_FAVORITES_MAX) return "limit";
-  try {
-    await prisma.poteFavorite.create({ data: { ownerId: viewerId, targetId } });
-    return "added";
-  } catch (error) {
-    // Double clic simultané : l'autre requête a gagné la course, le favori existe déjà.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "already";
-    throw error;
+  for (let retry = 0; ; retry++) {
+    try {
+      return await insertFavoriteWithinLimit(viewerId, targetId);
+    } catch (error) {
+      // Double clic simultané : l'autre requête a gagné la course, le favori existe déjà.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "already";
+      // Conflit sérialisable : attendre la fin de la transaction concurrente puis relire le décompte.
+      if (await waitBeforeSerializationRetry(error, retry)) continue;
+      throw error;
+    }
   }
 }
 
