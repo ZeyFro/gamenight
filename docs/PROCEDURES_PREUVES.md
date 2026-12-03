@@ -15,14 +15,14 @@ Chaque section dit comment **prouver** un élément du [cahier final](CAHIER_FIN
 7. **Critère** : OK seulement si le **résultat attendu** est observé exactement ; sinon KO, noter l'écart observé, ne rien corriger à la main, prévenir Maxime.
 8. **Retour arrière** : retirer la variable d'environnement concernée (ChatGPT, Vercel) et redéployer ; les données déjà écrites restent en base (aucune n'est dangereuse).
 
-### Vote d'une preuve Tower : 3 votants distincts, jamais l'auteur
+### Vote d'une preuve Tower : 2 votants distincts, jamais l'auteur
 
-Une preuve de défi Tower n'est **jamais** validée par un seul vote. Règle du code (`src/lib/tower-challenge-voting.ts`, `TOWER_CHALLENGE_VOTE_QUORUM = 3`) :
+Une preuve de défi Tower n'est **jamais** validée par un seul vote. Règle du code (`src/lib/tower-challenge-voting.ts`, `TOWER_CHALLENGE_VOTE_QUORUM = 2`) :
 
-- **Quorum : 3 votants distincts**, l'auteur du défi exclu ; un même membre ne compte qu'une fois.
+- **Quorum : 2 votants distincts**, l'auteur du défi exclu ; un même membre ne compte qu'une fois.
 - **Sous le quorum à la clôture** (24 h) : le vote est **prolongé une seule fois de 24 h**. Encore sous le quorum à la fin de la prolongation : `NO_QUORUM`, défi **rejeté sans pénalité**, une seule resoumission autorisée. Aucun étage n'est attribué : le défi est « échu », ce n'est pas une validation manquée.
 - **Avec le quorum** : approbations > rejets ⇒ preuve validée ; égalité ou majorité de rejets ⇒ rejetée.
-- Donc **un seul vote ✅ (même celui de ZeyFro) ne valide rien** : c'est le comportement attendu, pas un bug. Pour qu'une preuve passe, il faut trois membres distincts qui votent avant la clôture, l'auteur ne pouvant pas voter pour lui-même (vérifié par `src/lib/tower-challenge-voting.test.ts` et `src/lib/tower-challenge-proof-rules.test.ts`).
+- Donc **un seul vote ✅ (même celui de ZeyFro) ne valide rien** : c'est le comportement attendu, pas un bug. Pour qu'une preuve passe, il faut deux membres distincts qui votent avant la clôture, l'auteur ne pouvant pas voter pour lui-même (vérifié par `src/lib/tower-challenge-voting.test.ts` et `src/lib/tower-challenge-proof-rules.test.ts`).
 
 ### Requêtes SQL de lecture seule réutilisées
 
@@ -191,7 +191,7 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
   1. L'auteur tape `/tower defi` puis réalise le défi, puis `/tower progression` et dépose la preuve avec consentement de publication. Capturer.
   2. Dans le salon des preuves : le message public avec les boutons ✅ et ❌ et un fil de discussion. Capturer.
   3. Le votant clique ✅ (la preuve d'un autre) : le compteur de votants change, le message est **édité**. Capturer. L'auteur ne peut pas voter pour lui-même : tenter, capturer le refus.
-  4. Attendre le résultat (quorum de 3 votants ou fin de délai) : message mis à jour, boutons retirés, étage crédité, MP de l'auteur envoyé par la file.
+  4. Attendre le résultat (quorum de 2 votants ou fin de délai) : message mis à jour, boutons retirés, étage crédité, MP de l'auteur envoyé par la file.
   5. `SELECT "status", count(*) FROM "NotificationDelivery" WHERE "channel" = 'DISCORD_DM' GROUP BY 1;` : aucun `FAILED` inexpliqué.
 - **Résultat attendu** : parcours complet sans erreur ; un seul message par preuve ; étage crédité une seule fois.
 - **Critère OK** : captures 1 à 4 conformes et SQL sans échec ; KO sinon.
@@ -201,8 +201,8 @@ Remplacer `<ID_COMMUNAUTE>` par l'identifiant de la communauté The Tower (colon
 
 **Règle de l'échéance d'un vote de preuve (relevé 30/11/2026, code : `src/lib/tower-challenge-voting.ts`, `src/lib/tower-challenges.ts`)** :
 - L'échéance se compte depuis le **dépôt de la preuve** (`submittedAt`, instant réel), pas depuis `/tower defi` ni l'attribution : `submittedAt` + 24 h.
-- À l'échéance, moins de 3 votants distincts (hors auteur et coéquipiers) = **une seule prolongation** : `voteExtendedAt` est posé, l'échéance devient `submittedAt` + 48 h et le message public est réédité avec la nouvelle heure. Encore moins de 3 = rejet sans pénalité (une resoumission, 48 h).
-- Avec au moins 3 votants : majorité stricte des ✅ = validé ; égalité ou majorité de ❌ = refusé. L'heure affichée est un horodatage Discord (`<t:epoch:f>`), donc l'heure locale du lecteur ; aucun décalage de fuseau côté code (`now()` = `Date.now()` réel, aucune conversion « horloge murale » dans ce chemin).
+- À l'échéance, moins de 2 votants distincts (hors auteur et coéquipiers) = **une seule prolongation** : `voteExtendedAt` est posé, l'échéance devient `submittedAt` + 48 h et le message public est réédité avec la nouvelle heure. Encore moins de 2 = rejet sans pénalité (une resoumission, 48 h).
+- Avec au moins 2 votants : majorité stricte des ✅ = validé ; égalité ou majorité de ❌ = refusé. L'heure affichée est un horodatage Discord (`<t:epoch:f>`), donc l'heure locale du lecteur ; aucun décalage de fuseau côté code (`now()` = `Date.now()` réel, aucune conversion « horloge murale » dans ce chemin).
 - Exemple chiffré : preuve déposée le 29/11 à 22:14 → échéance initiale 30/11 22:14 ; sans quorum, prolongée au 1/12 22:14, qui est l'affichage « 1 déc. 22:14 » constaté. Le « 30/11 22:36 » attendu venait de l'heure de `/tower defi` de Melah<3 le 29/11 à 22:36 (ligne C020) + 24 h : ce n'est pas l'heure de dépôt de la preuve. L'écart de 22 minutes n'est donc pas un bug de calcul ni de fuseau, mais une mauvaise base de départ ; la ligne de dépôt reste à confirmer avec `SELECT "submittedAt", "voteExtendedAt" FROM "TowerChallengeAttempt" WHERE status = 'SUBMITTED';` (attendu : `voteExtendedAt` = `submittedAt` + 24 h).
 
 ## C093 : écritures Discord par la file et l'executor, jamais en direct
@@ -508,7 +508,7 @@ Ces neuf éléments ont déjà leur code et leurs tests. Ce qui manque est un **
 - **Prérequis** : commandes réenregistrées ; un défi **mesurable** attribué (`/tower-admin ajouter-mesure titre:[TEST] Steam — 30 minutes consigne:[TEST] …`).
 - **Pages / lieux** : `/tower`, Discord `#preuves-tour`.
 - **Actions** : 1) ZeyFro dépose une capture conforme au défi mesurable. 2) Constater la mesure automatique (ou le repli sur vote si la mesure est impossible). 3) Cliquer « Signaler un doute » sur une preuve.
-- **Attendu** : mesure lue depuis Steam quand le jeu est mesurable ; sinon vote à 3 votants sur 3 jours ; le signalement crée une entrée staff **sans** valider ni refuser la preuve.
+- **Attendu** : mesure lue depuis Steam quand le jeu est mesurable ; sinon vote à 2 votants sur 3 jours ; le signalement crée une entrée staff **sans** valider ni refuser la preuve.
 - **Preuve à rendre** : capture de la preuve avec son état final + capture du signalement côté staff.
 - **Test non lancé ici** : `tower-steam-measure.integration.test.ts` (5 tests, API simulée, Postgres requis).
 

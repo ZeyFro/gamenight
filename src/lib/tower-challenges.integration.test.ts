@@ -919,11 +919,11 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       });
     });
   });
-  it("laisse une preuve en attente après 24 h si le quorum de trois votes manque", async () => {
+  it("laisse une preuve en attente après 24 h si le quorum de deux votes manque", async () => {
     const id = await submitted();
-    await vote(id, "tower-a1", true); await vote(id, "tower-a2", false);
+    await vote(id, "tower-a1", true);
     clock.now = new Date("2026-10-29T12:00:00Z");
-    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 1, rejections: 1 });
+    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 1, rejections: 0 });
     expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).status).toBe("SUBMITTED");
     expect((await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).floorsClimbed).toBe(BigInt(0));
   });
@@ -1111,17 +1111,17 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
   const attemptRow = (id: string) => db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } });
   it("prolonge une seule fois de 24 h sans quorum, accepte les votes de la prolongation puis décide à 48 h", async () => {
     const id = await submitted();
-    await vote(id, "tower-a1", true); await vote(id, "tower-a2", false);
+    await vote(id, "tower-a1", true);
     clock.now = new Date("2026-10-29T12:00:00Z");
-    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 1, rejections: 1 });
+    expect(await settle(id)).toMatchObject({ status: "OPEN", approvals: 1, rejections: 0 });
     expect((await attemptRow(id)).voteExtendedAt).toEqual(clock.now);
     clock.now = new Date("2026-10-29T18:00:00Z");
-    expect((await vote(id, "tower-a3", true)).status).toBe("VOTED");
+    expect((await vote(id, "tower-a2", true)).status).toBe("VOTED");
     expect(await settle(id)).toMatchObject({ status: "OPEN" });
     expect((await attemptRow(id)).voteExtendedAt).toEqual(new Date("2026-10-29T12:00:00Z"));
     clock.now = new Date("2026-10-30T12:00:00Z");
-    expect((await vote(id, "tower-a4", true)).status).toBe("CLOSED");
     expect(await settle(id)).toMatchObject({ status: "APPROVED", rewardFloors: 1 });
+    expect((await vote(id, "tower-a3", true)).status).toBe("CLOSED");
     expect(await floors()).toBe(BigInt(1));
   });
   it("enregistre la prolongation dès le premier vote tardif sans quorum, même sans passage de la clôture", async () => {
@@ -1130,7 +1130,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect((await vote(id, "tower-a1", true)).status).toBe("VOTED");
     expect((await attemptRow(id)).voteExtendedAt).toEqual(new Date("2026-10-29T12:00:00Z"));
     clock.now = new Date("2026-10-30T12:00:00Z");
-    expect((await vote(id, "tower-a2", true)).status).toBe("CLOSED");
+    expect((await vote(id, "tower-a2", true)).status).toBe("VOTED");
+    expect((await vote(id, "tower-a3", true)).status).toBe("CLOSED");
   });
   it("à 48 h sans quorum : rejet sans pénalité, état réinitialisé, une resoumission puis rejet définitif", async () => {
     vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
@@ -1139,7 +1140,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     const claimedAt = (await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).lastSoloClaimAt;
     const assignedAt = (await attemptRow(id)).assignedAt;
     const oldCode = (await attemptRow(id)).proofCode;
-    await vote(id, "tower-a1", true); await vote(id, "tower-a2", true);
+    await vote(id, "tower-a1", true);
     clock.now = new Date("2026-10-29T12:00:00Z");
     expect(await settle(id)).toMatchObject({ status: "OPEN" });
     clock.now = new Date("2026-10-30T12:00:00Z");

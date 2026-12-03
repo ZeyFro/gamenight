@@ -130,7 +130,7 @@ describe.skipIf(!url)("votes Discord des preuves Tower", () => {
     expect(threads[0]).toMatchObject({ operation: "SEND", recipientKey: proofChannelId });
   });
 
-  it("C078 — trois votants distincts majoritaires valident la preuve et ne créditent l'étage qu'une fois", async () => {
+  it("C078 — deux votants distincts majoritaires valident la preuve et ne créditent l'étage qu'une fois", async () => {
     await db.towerChallengeProgress.create({ data: { communityId, userId: "dv-author" } });
     expect((await vote("dv-old", true)).status).toBe("VOTED");
     expect((await vote("dv-other", true)).status).toBe("VOTED");

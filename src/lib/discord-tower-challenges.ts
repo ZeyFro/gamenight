@@ -186,7 +186,7 @@ const feedback: Record<string, string> = {
   VOTER_NOT_ACTIVE: "Seuls les comptes GameNight actifs peuvent voter.",
   SELF_VOTE: "Tu ne peux pas voter pour ta propre preuve.",
   OPEN: "Le vote est encore ouvert (24 heures, prolongées une fois de 24 heures sans quorum).",
-  NO_QUORUM_RESUBMIT: "Moins de trois votants : preuve rejetée sans pénalité. Tu peux déposer une nouvelle preuve une seule fois, sous 48 heures.",
+  NO_QUORUM_RESUBMIT: "Moins de deux votants : preuve rejetée sans pénalité. Tu peux déposer une nouvelle preuve une seule fois, sous 48 heures.",
   TEAM_NEEDS_PARTICIPANTS: "Il faut au moins deux membres confirmés avant de déposer la preuve d'équipe.",
   JOINED: "Tu participes à ce défi d'équipe. Le capitaine doit te confirmer pour que tu sois récompensé.",
   CONFIRMED: "Participant confirmé.",

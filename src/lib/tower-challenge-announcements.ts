@@ -141,7 +141,7 @@ async function resolveProofUpdate({ event, delivery, now }: ResolveInput): Promi
   let content: string;
   let components: DiscordActionRow[] = [];
   if (round < attempt.quorumResubmissions) {
-    content = "⌛ **Vote clos sans quorum : " + plain(attempt.title, 120) + "**\n" + who + " : moins de trois votants, preuve rejetée sans pénalité. Une nouvelle preuve peut être déposée une seule fois.";
+    content = "⌛ **Vote clos sans quorum : " + plain(attempt.title, 120) + "**\n" + who + " : moins de deux votants, preuve rejetée sans pénalité. Une nouvelle preuve peut être déposée une seule fois.";
   } else if (attempt.status === "APPROVED" || attempt.status === "REJECTED") {
     const url = proofUrl(destination.guildId, attempt.proofChannelId, attempt.proofMessageId);
     content = (attempt.status === "APPROVED" ? "✅ **Preuve validée : " : "❌ **Preuve refusée : ") + plain(attempt.title, 120) + "**\n" + who
@@ -157,7 +157,7 @@ async function resolveProofUpdate({ event, delivery, now }: ResolveInput): Promi
     content = "🧪 **Preuve à juger : " + plain(attempt.title, 120) + "**\n" + who + " propose sa réalisation au vote :\n"
       + "\n[Voir la preuve](" + url + ")\n"
       + (open
-        ? "Vote jusqu’à <t:" + Math.floor(endsAt / 1000) + ":f> · 3 votants minimum, majorité favorable, aucun vote pour soi. Ton vote reste modifiable jusqu’à l’échéance.\n"
+        ? "Vote jusqu’à <t:" + Math.floor(endsAt / 1000) + ":f> · 2 votants minimum, majorité favorable, aucun vote pour soi. Ton vote reste modifiable jusqu’à l’échéance.\n"
         : "Vote clos, le résultat est en cours de validation.\n")
       + "🗳️ **" + voters + "** votant(s) · le détail reste caché jusqu’au résultat. Discussion dans le fil de ce message.";
     if (open) components = voteButtons(attempt.id);
@@ -237,7 +237,7 @@ export const towerChallengeAnnounceResolver: DeliveryResolver = {
         + (attempt.team ? "L’équipe **" + plain(attempt.team.name, 80) + "** propose sa réalisation au vote :" : plain(attempt.user.discordName, 80) + " propose sa réalisation au vote :") + "\n"
         + (tvHint ? "\n" + tvHint : "")
         + "\n[Voir la preuve](" + url + ")\nVote jusqu’à <t:" + Math.floor(endsAt / 1000)
-        + ":f> · 3 votants minimum, majorité favorable, aucun vote pour soi.";
+        + ":f> · 2 votants minimum, majorité favorable, aucun vote pour soi.";
       components = voteButtons(attempt.id);
     } else if (kind === "rejection") {
       if (attempt.status !== "REJECTED") return { eligible: false, reason: "expired" };

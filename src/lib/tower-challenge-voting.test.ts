@@ -12,21 +12,21 @@ describe("vote communautaire des défis", () => {
   it("n'accorde rien avant la fin des 24 heures même avec une majorité", () => {
     expect(evaluate([vote("a", true), vote("b", true), vote("c", true)], new Date(closedAt.getTime() - 1))).toMatchObject({ status: "OPEN" });
   });
-  it("valide à l'échéance avec trois votants et une majorité favorable", () => {
-    expect(evaluate([vote("a", true), vote("b", true), vote("c", false)])).toEqual({ status: "APPROVED", approvals: 2, rejections: 1 });
+  it("valide à l'échéance avec deux votants et une majorité favorable", () => {
+    expect(evaluate([vote("a", true), vote("b", true)])).toEqual({ status: "APPROVED", approvals: 2, rejections: 0 });
   });
   it("refuse avec une majorité défavorable", () => {
     expect(evaluate([vote("a", false), vote("b", false), vote("c", true)])).toMatchObject({ status: "REJECTED" });
   });
-  it.each([0, 1, 2])("demande l'unique prolongation de 24 h à l'échéance si le quorum de trois votants manque (%i votes)", count => {
+  it.each([0, 1])("demande l'unique prolongation de 24 h à l'échéance si le quorum de deux votants manque (%i votes)", count => {
     expect(evaluate(Array.from({ length: count }, (_,i) => vote(String(i), true)))).toEqual({ status: "EXTEND", approvals: count, rejections: 0 });
   });
   it("ne compte jamais deux fois le même votant pour atteindre le quorum", () => {
     expect(() => evaluate([vote("a", true), vote("a", true), vote("b", true)])).toThrow(RangeError);
   });
-  it("décide dès 24 h avec exactement trois votants et une majorité stricte, sans prolonger", () => {
-    expect(evaluate([vote("a", true), vote("b", true), vote("c", false)])).toMatchObject({ status: "APPROVED" });
-    expect(evaluate([vote("a", false), vote("b", false), vote("c", true)])).toMatchObject({ status: "REJECTED" });
+  it("décide dès 24 h avec exactement deux votants et une majorité stricte, sans prolonger", () => {
+    expect(evaluate([vote("a", true), vote("b", true)])).toMatchObject({ status: "APPROVED" });
+    expect(evaluate([vote("a", false), vote("b", false)])).toMatchObject({ status: "REJECTED" });
   });
   it("refuse à l'échéance si les votes sont à égalité", () => {
     expect(evaluate([vote("a", true), vote("b", true), vote("c", false), vote("d", false)])).toMatchObject({ status: "REJECTED" });
@@ -68,7 +68,7 @@ describe("prolongation unique et rejet sans quorum", () => {
     const late = vote("c", true, new Date(closedAt.getTime() + 3600000));
     expect(evaluateExtended([vote("a", true), vote("b", false), late], extendedEnd)).toMatchObject({ status: "APPROVED" });
   });
-  it.each([0, 1, 2])("rejette sans quorum à 48 h (%i votes), jamais une seconde prolongation", count => {
+  it.each([0, 1])("rejette sans quorum à 48 h (%i votes), jamais une seconde prolongation", count => {
     expect(evaluateExtended(Array.from({ length: count }, (_, i) => vote(String(i), true)), extendedEnd)).toEqual({ status: "NO_QUORUM", approvals: count, rejections: 0 });
   });
   it("traite l'égalité à 48 h comme non validée", () => {
@@ -104,10 +104,10 @@ describe("tower-challenge-voting · p14-vote-echeance", () => {
 
 // Tâche Qwen qwen-p15-vote-votants-manquants — repris du test de preuve loop/checks (node:test) sous vitest.
 describe("tower-challenge-voting · p15-vote-votants-manquants", () => {
-  it('votants manquants pour le quorum de 3', () => {
-    expect(m_p15.missingChallengeVoters(0)).toBe(3);
-    expect(m_p15.missingChallengeVoters(1)).toBe(2);
-    expect(m_p15.missingChallengeVoters(2)).toBe(1);
+  it('votants manquants pour le quorum de 2', () => {
+    expect(m_p15.missingChallengeVoters(0)).toBe(2);
+    expect(m_p15.missingChallengeVoters(1)).toBe(1);
+    expect(m_p15.missingChallengeVoters(2)).toBe(0);
     expect(m_p15.missingChallengeVoters(3)).toBe(0);
     expect(m_p15.missingChallengeVoters(10)).toBe(0);
     expect(() => m_p15.missingChallengeVoters(-1)).toThrow(RangeError);
