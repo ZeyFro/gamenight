@@ -57,7 +57,12 @@ describe("/tower : un défi solo ASSIGNED dont l'échéance est dépassée n'est
     expect(html).toContain("Expiré");
     expect(html).not.toContain("À réaliser");
     expect(html).not.toContain("Code de preuve");
-    expect(html).toContain("Échu le");
+    // A21 : le défi expiré reste VISIBLE sur /tower, avec son titre et le mot « Expiré ».
+    expect(html).toContain("La recette inventée");
+    expect(html).toContain("Expiré le");
+    expect(html).not.toContain("Échu le");
+    // Aucun bouton de dépôt de preuve pour un défi expiré.
+    expect(html).not.toContain("Déposer une preuve");
     expect(html).toContain("Ton prochain défi est disponible");
     expect(html).toContain("plus aucune preuve ne peut être déposée");
   });

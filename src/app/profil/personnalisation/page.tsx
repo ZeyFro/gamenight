@@ -107,13 +107,19 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           const current = state.customization?.[field] ?? "";
           const owned = PROFILE_COSMETICS.filter((item) => item.kind === kind && state.owned.has(item.id));
           const locked = PROFILE_COSMETICS.filter((item) => item.kind === kind && !state.owned.has(item.id));
+          // C089 : un choix enregistré (ex. « Cadre Soutien ») reste affiché même si le droit n'est pas actif à cet
+          // instant (fin de boost, synchro en cours) — sinon le menu retombait sur « Aucun » à chaque rechargement
+          // et le prochain enregistrement effaçait le choix.
+          const paused = locked.find((item) => item.id === current) ?? null;
+          const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (
             <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border border-border p-4">
               <legend className="px-1 text-base font-semibold text-foreground">{PROFILE_KIND_LABELS[kind]}</legend>
               <label className="text-sm text-muted" htmlFor={`pc-${field}`}>Équipé</label>
-              <select id={`pc-${field}`} name={field} defaultValue={owned.some((item) => item.id === current) ? current : ""} className="rounded-lg border border-border bg-surface px-3 py-2 text-foreground">
+              <select id={`pc-${field}`} name={field} defaultValue={selected} className="rounded-lg border border-border bg-surface px-3 py-2 text-foreground">
                 <option value="">Aucun</option>
                 {owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {paused && <option value={paused.id}>{paused.name} (en pause : droit non actif)</option>}
               </select>
               {locked.length > 0 && (
                 <ul className="mt-1 flex flex-col gap-1 text-sm text-muted">
