@@ -163,7 +163,7 @@ jobs:
       - run: npm ci
 
       # Cache de compilation de Next (accélère le build ; une clé périmée ne fausse jamais le résultat).
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.*') }}
