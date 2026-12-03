@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { scopedPrisma } from "@/lib/community-scoped-client";
 import { logger } from "@/lib/logger";
-import { createNotificationEvent, enqueueDelivery } from "@/lib/notification-delivery";
+import { createNotificationEvent, enqueueDelivery, type NotificationDb } from "@/lib/notification-delivery";
 import { resolveSessionAnnounceConfig } from "@/lib/community-channels";
 import { wallClockNow } from "@/lib/wallclock";
 import type { DeliveryResolver } from "@/lib/notification-executor";
@@ -28,6 +28,10 @@ const BUCKET_MS = 10 * 60_000;
 const payloadSchema = z.object({
   intent: z.enum(["provision", "member", "cleanup"]),
   discordId: z.string().regex(/^[0-9]{16,20}$/).optional(),
+  // Nettoyage après suppression : la ligne SessionDiscordSpace a disparu avec
+  // la Session (cascade), ces identifiants permettent de retirer les canaux.
+  threadId: z.string().regex(/^[0-9]{16,20}$/).optional(),
+  voiceChannelId: z.string().regex(/^[0-9]{16,20}$/).optional(),
 });
 
 export type SessionSpaceEnqueueResult = "queued" | "disabled" | "unavailable";
@@ -41,8 +45,9 @@ const slotFor = (guildId: string, sessionId: string, intent: SessionSpaceIntent,
 
 /** Idempotent par fenêtre de 10 min (mêmes intention, soirée et membre). */
 export async function enqueueSessionSpaceSync(
-  input: { sessionId: string; communityId: string | null; intent: SessionSpaceIntent; discordId?: string },
-  nowMs: number = Date.now()
+  input: { sessionId: string; communityId: string | null; intent: SessionSpaceIntent; discordId?: string; threadId?: string | null; voiceChannelId?: string | null },
+  nowMs: number = Date.now(),
+  db?: NotificationDb
 ): Promise<SessionSpaceEnqueueResult> {
   if (!sessionSpaceQueueEnabled()) return "disabled";
   if (input.intent === "member" && !/^[0-9]{16,20}$/.test(input.discordId ?? "")) return "unavailable";
@@ -55,8 +60,13 @@ export async function enqueueSessionSpaceSync(
       eventType: SESSION_SPACE_EVENT,
       sourceId: input.sessionId,
       occurrence: `${input.intent}:${input.discordId ?? "-"}:${Math.floor(nowMs / BUCKET_MS)}`,
-      payload: { intent: input.intent, ...(input.discordId ? { discordId: input.discordId } : {}) },
-    });
+      payload: {
+        intent: input.intent,
+        ...(input.discordId ? { discordId: input.discordId } : {}),
+        ...(input.threadId ? { threadId: input.threadId } : {}),
+        ...(input.voiceChannelId ? { voiceChannelId: input.voiceChannelId } : {}),
+      },
+    }, db);
     await enqueueDelivery({
       eventId: event.id,
       channel: "DISCORD_CHANNEL",
@@ -65,7 +75,7 @@ export async function enqueueSessionSpaceSync(
       rearm: true,
       recipientKey: `session:${input.sessionId}`,
       targetSlot: slotFor(destination.guildId, input.sessionId, input.intent, input.discordId),
-    });
+    }, db);
     return "queued";
   } catch (error) {
     // Jamais bloquant pour l'action métier appelante.
@@ -102,14 +112,16 @@ export const sessionSpaceSyncResolver: DeliveryResolver = {
     if (event.category !== "ADMIN" || event.eventType !== SESSION_SPACE_EVENT) return { eligible: false, reason: "unresolvable" };
     const payload = payloadSchema.safeParse(event.payload);
     if (!payload.success) return { eligible: false, reason: "unresolvable" };
-    const { intent, discordId } = payload.data;
+    const { intent, discordId, threadId, voiceChannelId } = payload.data;
     if (!sessionVisibilityEnabled()) return { eligible: false, reason: "not_configured" };
     if (!process.env.DISCORD_BOT_TOKEN?.trim()) return { eligible: false, reason: "configuration_unavailable" };
     const scopedDb = scopedPrisma(null);
     const session = await scopedDb.session.findUnique({ where: { id: event.sourceId }, select: { communityId: true, status: true, visibility: true } });
-    if (!session) return { eligible: false, reason: "expired" };
-    if (intent === "provision" && session.visibility === "PUBLIC") return { eligible: false, reason: "expired" };
-    const destination = await resolveSessionAnnounceConfig(session.communityId);
+    // Le nettoyage doit fonctionner APRÈS la suppression de la soirée : la
+    // ligne Session a disparu, mais le vocal et le fil persistés restent à retirer.
+    if (!session && intent !== "cleanup") return { eligible: false, reason: "expired" };
+    if (intent === "provision" && session?.visibility === "PUBLIC") return { eligible: false, reason: "expired" };
+    const destination = await resolveSessionAnnounceConfig(session?.communityId ?? event.communityId);
     if (!destination) return { eligible: false, reason: "expired" };
     if (delivery.operation !== "SEND" || delivery.channel !== "DISCORD_CHANNEL" || delivery.transport !== "BOT" ||
       delivery.recipientKey !== `session:${event.sourceId}` ||
@@ -123,7 +135,7 @@ export const sessionSpaceSyncResolver: DeliveryResolver = {
     }
     return {
       eligible: true,
-      action: { kind: "sync_session_space", intent, sessionId: event.sourceId, communityId: event.communityId ?? "", discordId },
+      action: { kind: "sync_session_space", intent, sessionId: event.sourceId, communityId: event.communityId ?? "", discordId, threadId, voiceChannelId },
     };
   },
 };

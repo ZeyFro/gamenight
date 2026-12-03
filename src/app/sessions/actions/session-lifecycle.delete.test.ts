@@ -12,6 +12,8 @@ const {
   queryRaw,
   transactionFn,
   enqueueSessionThreadDelete,
+  enqueueSessionSpaceSync,
+  sessionDiscordSpaceFindUnique,
   transactionCommitted,
   cancelRecurringSessions,
 } = vi.hoisted(() => ({
@@ -28,6 +30,8 @@ const {
   queryRaw: vi.fn(),
   transactionFn: vi.fn(),
   enqueueSessionThreadDelete: vi.fn(),
+  enqueueSessionSpaceSync: vi.fn(),
+  sessionDiscordSpaceFindUnique: vi.fn(),
   transactionCommitted: { value: false },
   cancelRecurringSessions: vi.fn(),
 }));
@@ -48,6 +52,7 @@ vi.mock("@/lib/session-announce", () => ({
   enqueueSessionInviteSyncForNewInvites: vi.fn(),
   enqueueSessionThreadDelete,
 }));
+vi.mock("@/lib/session-space-queue", () => ({ enqueueSessionSpaceSync }));
 vi.mock("@/lib/session-gallery", () => ({ deleteSessionGalleryBlobs }));
 vi.mock("@/lib/xp-actions", () => ({ awardXp: vi.fn() }));
 vi.mock("@/lib/sessions", () => ({
@@ -76,6 +81,11 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/community-scoped-client", () => ({
   getScopedPrisma: async () => ({ session: { findUnique: sessionFindUnique } }),
+  scopedTransactionPrisma: () => ({ sessionDiscordSpace: { findUnique: sessionDiscordSpaceFindUnique } }),
+}));
+vi.mock("@/lib/community-isolation", () => ({
+  getIsolationScope: async () => ({ communityIds: [], includesDefault: true }),
+  isCommunityIsolationEnabled: () => false,
 }));
 
 import { deleteSessionAction } from "./session-lifecycle";
@@ -104,6 +114,7 @@ describe("deleteSessionAction", () => {
       const result = await callback({
         $queryRaw: queryRaw.mockResolvedValue([]),
         session: { delete: sessionDelete },
+        sessionDiscordSpace: { findUnique: sessionDiscordSpaceFindUnique.mockResolvedValue({ threadId: "300000000000000001", voiceChannelId: "400000000000000001" }) },
         sessionGalleryMedia: { findMany: galleryMediaFindMany.mockResolvedValue([]) },
       });
       transactionCommitted.value = true;
@@ -154,6 +165,10 @@ describe("deleteSessionAction", () => {
     expect(deleteSessionGalleryBlobs).toHaveBeenCalledWith([]);
     expect(transactionCommitted.value).toBe(true);
     expect(enqueueSessionThreadDelete).toHaveBeenCalledWith("session-1", expect.anything());
+    expect(enqueueSessionSpaceSync).toHaveBeenCalledWith({
+      intent: "cleanup", sessionId: "session-1", communityId: undefined,
+      threadId: "300000000000000001", voiceChannelId: "400000000000000001",
+    }, expect.any(Number), expect.anything());
     expect(sessionDelete).toHaveBeenCalledWith({ where: { id: "session-1" } });
     // Ordre : l'enqueue AVANT la suppression (jamais l'inverse — voir le
     // commentaire de fonction, deleteSessionAction).
