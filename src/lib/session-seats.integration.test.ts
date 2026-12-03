@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const mocks = vi.hoisted(() => ({ enqueue: vi.fn(), promotionDm: vi.fn() }));
+const mocks = vi.hoisted(() => ({ enqueue: vi.fn(), promotionDm: vi.fn(), spaceSync: vi.fn() }));
 vi.mock("@/lib/prisma", async () => { const { PrismaClient } = await import("@prisma/client"); return { prisma: TEST_DATABASE_URL ? new PrismaClient({ datasourceUrl: TEST_DATABASE_URL }) : {} }; });
 vi.mock("@/lib/session-announce", () => ({ enqueueSessionAnnounceUpdate: mocks.enqueue, enqueueSessionPromotionDm: mocks.promotionDm }));
+vi.mock("@/lib/session-space-queue", () => ({ requestSessionSpaceMemberSyncForUser: mocks.spaceSync }));
 if (!TEST_DATABASE_URL) console.warn("[session-seats.integration] TEST_DATABASE_URL absente — tests Postgres SKIPPÉS.");
 
 describe.skipIf(!TEST_DATABASE_URL)("places : transactions, FIFO et isolation Postgres", () => {
@@ -14,7 +15,7 @@ describe.skipIf(!TEST_DATABASE_URL)("places : transactions, FIFO et isolation Po
   beforeAll(async () => { db = (await import("@/lib/prisma")).prisma as typeof db; ({ changeSessionSeat: change, readSessionSeats: read } = await import("./session-seats")); participants = (await import("./superlative-voting")).getWinningProposalParticipants; });
   afterAll(async () => { await db.$disconnect(); vi.unstubAllEnvs(); });
   beforeEach(async () => {
-    vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true"); vi.stubEnv("COMMUNITY_PICKER_ENABLED", "true"); mocks.enqueue.mockReset(); mocks.promotionDm.mockReset().mockResolvedValue(undefined);
+    vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true"); vi.stubEnv("COMMUNITY_PICKER_ENABLED", "true"); mocks.enqueue.mockReset(); mocks.promotionDm.mockReset().mockResolvedValue(undefined); mocks.spaceSync.mockReset();
     await db.$executeRawUnsafe('TRUNCATE "NotificationEvent", "Community", "User", "Game" CASCADE');
     await db.community.createMany({ data: [{ id: "a", slug: "default", name: "A", status: "ACTIVE" }, { id: "b", slug: "b", name: "B", status: "ACTIVE" }] });
     await db.user.createMany({ data: ["host", "alice", "bob", "outsider", "foreign"].map(id => ({ id, discordId: id, discordName: id, activeCommunityId: id === "foreign" ? "b" : "a" })) });
@@ -43,6 +44,25 @@ describe.skipIf(!TEST_DATABASE_URL)("places : transactions, FIFO et isolation Po
     expect(await db.sessionSeat.findFirst({ where: { userId: "alice" } })).toMatchObject({ status: "CONFIRMED" });
     expect(await db.notification.count({ where: { userId: "alice" } })).toBe(1);
   });
+  it("désinscription : retire l'invité du roster privé et demande la synchronisation de son accès ; réinscription : le rétablit", async () => {
+    await db.session.update({ where: { id: "s" }, data: { visibility: "APPLICATION", attendanceCapacity: null } });
+    const aliceDiscordId = "123456789012345678";
+    await db.user.update({ where: { id: "alice" }, data: { discordId: aliceDiscordId } });
+    const { createPrismaSessionSpaceSource } = await import("./session-space-service");
+    const source = createPrismaSessionSpaceSource();
+
+    expect(await join("alice")).toMatchObject({ ok: true, status: "CONFIRMED" });
+    expect((await source.load("s"))?.roster).toContain(aliceDiscordId);
+    expect(mocks.spaceSync).toHaveBeenLastCalledWith({ sessionId: "s", communityId: "a", userId: "alice" });
+
+    expect(await leave("alice")).toMatchObject({ ok: true, status: "DECLINED" });
+    expect((await source.load("s"))?.roster).not.toContain(aliceDiscordId);
+    expect(mocks.spaceSync).toHaveBeenLastCalledWith({ sessionId: "s", communityId: "a", userId: "alice" });
+
+    expect(await join("alice")).toMatchObject({ ok: true, status: "CONFIRMED" });
+    expect((await source.load("s"))?.roster).toContain(aliceDiscordId);
+  });
+
   it("notifie la promotion dans l'application sans envoyer de DM", async () => {
     await db.session.update({ where: { id: "s" }, data: { announceViaBot: true } });
     await join("alice");

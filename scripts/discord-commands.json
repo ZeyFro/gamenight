@@ -175,6 +175,27 @@
       },
       {
         "type": 1,
+        "name": "attribuer",
+        "description": "Attribue un défi solo précis du catalogue à un membre",
+        "options": [
+          {
+            "type": 3,
+            "name": "defi",
+            "description": "ID affiché par /tower-admin defis",
+            "required": true,
+            "min_length": 1,
+            "max_length": 64
+          },
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Membre à qui attribuer le défi",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
         "name": "defis",
         "description": "Liste une page des défis solo",
         "options": [

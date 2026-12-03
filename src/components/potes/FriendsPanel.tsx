@@ -7,24 +7,22 @@ import {
   respondFriendRequestAction,
   sendFriendRequestAction,
 } from "@/app/potes/friends-actions";
+import { addPoteFavoriteAction } from "@/app/potes/favorites-actions";
 import { FRIEND_RELATION_LABELS, FRIEND_SEARCH_MAX_LENGTH, FRIEND_SEARCH_MIN_LENGTH } from "@/lib/friends-rules";
-import type { FriendRequestRow, FriendSearchHit } from "@/lib/friends";
+import type { FriendRequestRow } from "@/lib/friends";
+import type { DirectoryPage } from "@/lib/pote-directory";
 
-/**
- * Demandes d'ami (reçues, envoyées) et recherche par pseudo, sur `/potes` (POTES_FRIENDS_ENABLED). Composant
- * serveur : les boutons sont des formulaires vers les actions serveur, aucun identifiant du demandeur n'est envoyé.
- */
 export function FriendsPanel({
   incoming,
   outgoing,
-  query,
-  hits,
+  directory,
 }: {
   incoming: FriendRequestRow[];
   outgoing: FriendRequestRow[];
-  query: string;
-  hits: FriendSearchHit[] | null;
+  directory: DirectoryPage | null;
 }) {
+  const query = directory?.query ?? "";
+  const hits = directory?.hits ?? null;
   return (
     <>
       {incoming.length > 0 && (
@@ -94,10 +92,11 @@ export function FriendsPanel({
           </label>
           <Button type="submit" size="sm">Chercher</Button>
         </form>
-        {hits !== null && (
-          hits.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">Aucun membre trouvé pour « {query} ».</p>
-          ) : (
+        {directory && directory.total === 0 && query && (
+          <p className="mt-3 text-sm text-muted">Aucun membre trouvé pour « {query} ».</p>
+        )}
+        {hits && hits.length > 0 && (
+          <>
             <ul className="mt-3 grid gap-3" aria-label="Résultats de la recherche">
               {hits.map((hit) => (
                 <li key={hit.id} className="flex flex-wrap items-center justify-between gap-3">
@@ -105,20 +104,41 @@ export function FriendsPanel({
                     <Avatar src={hit.avatar} alt="" size={32} />
                     <Link href={`/potes/${hit.id}`} className="font-medium hover:underline">{hit.name}</Link>
                   </span>
-                  {hit.relation === "none" ? (
-                    <form action={sendFriendRequestAction}>
-                      <input type="hidden" name="targetId" value={hit.id} />
-                      <Button type="submit" size="sm">Demander en ami</Button>
-                    </form>
-                  ) : hit.relation === "pending_received" ? (
-                    <span className="text-sm text-muted">{FRIEND_RELATION_LABELS.pending_received} : réponds dans « Demandes reçues »</span>
-                  ) : (
-                    <span className="text-sm text-muted">{FRIEND_RELATION_LABELS[hit.relation]}</span>
-                  )}
+                  <span className="flex flex-wrap items-center gap-2">
+                    {hit.relation === "none" ? (
+                      <form action={sendFriendRequestAction}>
+                        <input type="hidden" name="targetId" value={hit.id} />
+                        <Button type="submit" size="sm">Demander en ami</Button>
+                      </form>
+                    ) : hit.relation === "pending_received" ? (
+                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS.pending_received} : réponds dans « Demandes reçues »</span>
+                    ) : (
+                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS[hit.relation]}</span>
+                    )}
+                    {!hit.favorite && (
+                      <form action={addPoteFavoriteAction}>
+                        <input type="hidden" name="targetId" value={hit.id} />
+                        <Button type="submit" size="sm" variant="secondary" aria-label={`Ajouter ${hit.name} aux favoris`}>
+                          ☆ Favori
+                        </Button>
+                      </form>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
-          )
+            {directory && directory.pageCount > 1 && (
+              <nav className="mt-3 flex items-center gap-2 text-sm">
+                {directory.page > 1 && (
+                  <Link href={`/potes?q=${encodeURIComponent(directory.query)}&page=${directory.page - 1}`} className="text-accent">← Précédent</Link>
+                )}
+                <span className="text-muted">Page {directory.page} / {directory.pageCount}</span>
+                {directory.page < directory.pageCount && (
+                  <Link href={`/potes?q=${encodeURIComponent(directory.query)}&page=${directory.page + 1}`} className="text-accent">Suivant →</Link>
+                )}
+              </nav>
+            )}
+          </>
         )}
       </Card>
     </>

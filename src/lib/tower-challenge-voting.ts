@@ -5,7 +5,9 @@ export interface ChallengeVote {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const TOWER_CHALLENGE_VOTE_QUORUM = 3;
+// Décision de Maxime du 03/12/2026 : un seul votant distinct de l'auteur suffit
+// (validation possible à deux comptes, l'auteur ne votant jamais pour lui-même).
+export const TOWER_CHALLENGE_VOTE_QUORUM = 1;
 export const TOWER_CHALLENGE_MAX_QUORUM_RESUBMISSIONS = 1;
 
 type VoteResult =
@@ -70,5 +72,5 @@ export function missingChallengeVoters(distinctVoters: number): number {
   if (typeof distinctVoters !== "number" || !Number.isFinite(distinctVoters) || !Number.isInteger(distinctVoters) || distinctVoters < 0) {
     throw new RangeError("Nombre de votants distincts invalide");
   }
-  return Math.max(0, 3 - distinctVoters);
+  return Math.max(0, TOWER_CHALLENGE_VOTE_QUORUM - distinctVoters);
 }

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  add: vi.fn(), deactivate: vi.fn(), importPack: vi.fn(), list: vi.fn(),
+  add: vi.fn(), assign: vi.fn(), deactivate: vi.fn(), importPack: vi.fn(), list: vi.fn(),
   importTeamPack: vi.fn(),
   edit: vi.fn(), error: vi.fn(), warn: vi.fn(),
 }));
 vi.mock("@/lib/tower-challenges", () => ({
   addSoloTowerChallengeDefinition: mocks.add,
+  assignSoloTowerChallengeDefinition: mocks.assign,
   deactivateSoloTowerChallengeDefinition: mocks.deactivate,
   importSoloTowerChallengeStarterPack: mocks.importPack,
   importTeamTowerChallengeStarterPack: mocks.importTeamPack,
@@ -102,6 +103,36 @@ describe("droits des commandes The Tower", () => {
     expect(mocks.edit).toHaveBeenLastCalledWith(expect.objectContaining({ content: expect.stringContaining("Aucun jeu GameNight n’a cet appid Steam") }));
 
     expect(handleSignedTowerAdminInteraction(ajouter([{ type: 4, name: "autre", value: 1 }]), now).status).toBe(400);
+  });
+
+  it("attribuer : transmet le défi, le membre et l'auteur admin, réponse privée", async () => {
+    const now = String(Math.floor(Date.now() / 1000));
+    const request = body("32") as unknown as { data: { options: { type: number; name: string; options?: unknown[] }[] } };
+    request.data.options[0] = { type: 1, name: "attribuer", options: [
+      { type: 3, name: "defi", value: "cmxdefi" },
+      { type: 6, name: "membre", value: "100000000000000005" },
+    ] };
+    mocks.assign.mockResolvedValue({ status: "ASSIGNED", attemptId: "a1", replayed: false, title: "Défi ciblé", expiresAt: Date.parse("2026-12-05T12:00:00Z") });
+    mocks.edit.mockResolvedValue({ ok: true });
+    const response = handleSignedTowerAdminInteraction(request, now);
+    expect(response.body).toMatchObject({ type: 5, data: { flags: 64 } });
+    await response.runTower?.();
+    expect(mocks.assign).toHaveBeenCalledWith({
+      guildId: guild, definitionId: "cmxdefi", memberId: "100000000000000005",
+      adminUserId: "100000000000000004", requestKey: expect.stringMatching(/^admin-assign-[0-9]{16,20}$/),
+    });
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({
+      content: expect.stringContaining("Défi « Défi ciblé » attribué"),
+    }));
+
+    mocks.assign.mockResolvedValue({ status: "MEMBER_BUSY", attemptId: "a2", title: "En cours" });
+    await handleSignedTowerAdminInteraction(request, now).runTower?.();
+    expect(mocks.edit).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: "Ce membre a déjà un défi solo en cours non expiré.",
+    }));
+
+    request.data.options[0].options = [{ type: 3, name: "defi", value: "cmxdefi" }];
+    expect(handleSignedTowerAdminInteraction(request, now).status).toBe(400);
   });
 
   it.each([

@@ -33,6 +33,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "GameStyleProfile.userId",
   "UserTag.userId",
   "PlatformConnectionSuggestion.userId",
+  "PoteFavorite.ownerId",
   "GamePingOptIn.userId",
   "BoosterSupport.userId",
   // Bibliothèque, disponibilités, tierlist

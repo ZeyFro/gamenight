@@ -77,6 +77,8 @@ model User {
   notificationChannelPreferences UserNotificationChannelPreference[]
   towerSeasonVoteBallots TowerSeasonVoteBallot[] @relation("TowerSeasonVoter")
   towerSeasonVoteCandidates TowerSeasonVoteBallot[] @relation("TowerSeasonCandidate")
+  poteFavoritesOwned PoteFavorite[] @relation("PoteFavoriteOwner")
+  poteFavoritesReceived PoteFavorite[] @relation("PoteFavoriteTarget")
   sessionGalleryMedia SessionGalleryMedia[]
   quickPollsCreated CommunityQuickPoll[]
   quickPollVotes CommunityQuickPollVote[]
@@ -4545,4 +4547,18 @@ model Friendship {
 
   @@index([addresseeId, status])
   @@index([requesterId, status])
+}
+
+
+model PoteFavorite {
+  id        String   @id @default(cuid())
+  ownerId   String
+  targetId  String
+  createdAt DateTime @default(now())
+
+  owner  User @relation("PoteFavoriteOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  target User @relation("PoteFavoriteTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, targetId])
+  @@index([targetId])
 }

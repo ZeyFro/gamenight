@@ -57,7 +57,7 @@ Aucune autre PR de code n'a été ouverte : le point 2 ne touche rien tant que `
 | 8.7 | Propositions de défis par les grades élevés (≥ Ranker) | **oui** | TOWER_CHALLENGE_PROPOSALS_ENABLED | oui | `tower-challenge-proposals.ts`, `tower-challenge-proposal-rules.ts`, `tower-challenge-proposals.integration.test.ts` |
 | 9.1 | Dépôt de preuve postérieur à l'attribution, avec code de preuve et consentement de publication | **oui** | TOWER_CHALLENGES_ENABLED | oui | `tower-challenge-proof-rules.ts`, `tower-challenge-proof-rules.test.ts`, `tower-challenges.integration.test.ts` |
 | 9.1 | Les défis qui autorisent des preuves anciennes doivent l'indiquer explicitement | **non** | aucun | — | — |
-| 9.2 | Vote 24 h, 3 votants distincts, majorité stricte, pas d'auto-vote, égalité = refus, sans quorum : prolongation unique de 24 h puis rejet | **oui** | TOWER_CHALLENGES_ENABLED | oui | `tower-challenge-voting.ts`, `tower-challenge-voting.test.ts` |
+| 9.2 | Vote 24 h, 2 votants distincts, majorité stricte, pas d'auto-vote, égalité = refus, sans quorum : prolongation unique de 24 h puis rejet | **oui** | TOWER_CHALLENGES_ENABLED | oui | `tower-challenge-voting.ts`, `tower-challenge-voting.test.ts` |
 | 9.3 | Contestations publiques et anti-abus (votes multiples, rejeux, non autorisés, double récompense, abus d'équipe) | **oui** | TOWER_CHALLENGES_ENABLED | oui | `tower-challenge-appeal-rules.ts`, `tower-challenge-appeal-rules.test.ts`, `tower-challenges.integration.test.ts` |
 | 9.4 | Aucune IA ne valide une preuve | **oui** | aucun | non | `tower-challenges.ts` |
 | 10.1 | Annonce automatique des réussites (joueur ou équipe, défi, preuve publiable, difficulté, récompense, étage) | **oui** | TOWER_DISCORD_ANNOUNCE_ENABLED | oui | `tower-challenge-announcements.ts`, `tower-challenge-announcements.test.ts` |
@@ -100,7 +100,7 @@ Aucune autre PR de code n'a été ouverte : le point 2 ne touche rien tant que `
 | 22.2 | Test : expiration des défis à 48 h | **oui** | aucun | oui | `tower-challenge-rules.test.ts` |
 | 22.2 | Test : deux réussites maximum par jour | **oui** | aucun | oui | `tower-challenge-rules.test.ts` |
 | 22.2 | Test : votes de 24 h | **oui** | aucun | oui | `tower-challenge-voting.test.ts` |
-| 22.2 | Test : minimum de trois votants | **oui** | aucun | oui | `tower-challenge-voting.test.ts` |
+| 22.2 | Test : minimum de deux votants | **oui** | aucun | oui | `tower-challenge-voting.test.ts` |
 | 22.2 | Test : majorité réelle | **oui** | aucun | oui | `tower-challenge-voting.test.ts` |
 | 22.2 | Test : égalités et absence de quorum | **oui** | aucun | oui | `tower-challenge-voting.test.ts` |
 | 22.2 | Test : contestations | **oui** | aucun | oui | `tower-challenge-appeal-rules.test.ts`, `tower-challenges.integration.test.ts` |
