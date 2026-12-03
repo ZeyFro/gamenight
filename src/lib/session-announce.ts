@@ -608,6 +608,24 @@ export async function enqueueSessionAnnounceUpdate(sessionId: string, db?: Notif
     },
     db
   );
+  // Carte « Soirée validée » DÉJÀ postée : elle porte le champ « Joueurs »,
+  // donc chaque inscription/désinscription la réédite (même événement
+  // SESSION_MODIFIED, aucune nouvelle mention). Tant que son SEND n'est pas
+  // parti, il rendra de toute façon l'état courant au traitement.
+  const validated = await findSentDelivery(threadValidatedSlot(sessionId));
+  if (validated?.discordMessageId) {
+    await enqueueDelivery(
+      {
+        eventId: event.id,
+        channel: "DISCORD_CHANNEL",
+        transport: "BOT",
+        operation: "EDIT",
+        recipientKey: "channel",
+        targetSlot: threadValidatedSlot(sessionId),
+      },
+      db
+    );
+  }
   await enqueueSessionDirectMessageEdits(sessionId, db);
   await syncSessionPublicCard(sessionId, db as (NotificationDb & Pick<typeof prisma, "session">) | undefined);
 }
@@ -1510,7 +1528,7 @@ export const sessionAnnounceResolver: DeliveryResolver = {
       return resolveAnnounceDelivery(delivery, session);
     }
     if (role === "thread-validated") {
-      return resolveThreadValidated(sessionId, session);
+      return resolveThreadValidated(delivery, sessionId, session);
     }
     if (role.startsWith("thread-date-")) {
       return resolveThreadDateChange(sessionId, session, role.slice("thread-date-".length));
@@ -1938,7 +1956,7 @@ async function resolveThreadSummary(sessionId: string, session: SessionWithVotes
  * retenu (même ensemble que l'annonce validée, préférences relues), ET en MP à
  * chaque joueur éligible et au créateur (MP oui, mention non). N'a de sens que pour une soirée validée (SCHEDULED/DONE) avec un gagnant.
  */
-async function resolveThreadValidated(sessionId: string, session: SessionWithVotes): Promise<Resolution> {
+async function resolveThreadValidated(delivery: ClaimedDelivery, sessionId: string, session: SessionWithVotes): Promise<Resolution> {
   const thread = await findSentDelivery(threadSlot(sessionId));
   if (!thread?.discordThreadId) return { eligible: false, reason: "dependency_not_ready" };
   if (session.status !== "SCHEDULED" && session.status !== "DONE") return { eligible: false, reason: "expired" };
@@ -1949,7 +1967,8 @@ async function resolveThreadValidated(sessionId: string, session: SessionWithVot
   const title = `🎮 Soirée validée : ${winner.game.name}`;
   const message = await buildMessageContent(
     session,
-    rendering.candidateMentions,
+    // Une ÉDITION ne rementionne personne : seules les inscriptions changent.
+    delivery.operation === "EDIT" ? null : rendering.candidateMentions,
     "SESSION_RESULT",
     title,
     title,
@@ -1957,11 +1976,21 @@ async function resolveThreadValidated(sessionId: string, session: SessionWithVot
     "validated",
     false
   );
+  if (delivery.operation === "EDIT") {
+    const sent = await findSentDelivery(delivery.targetSlot);
+    if (!sent?.discordMessageId || !(sent.discordThreadId ?? sent.discordChannelId)) return { eligible: false, reason: "dependency_not_ready" };
+    return { eligible: true, action: {
+      kind: "edit_channel_message",
+      channelId: sent.discordThreadId ?? sent.discordChannelId!,
+      messageId: sent.discordMessageId,
+      message: { ...message, embeds: [rendering.embed] },
+    } };
+  }
   // C003 — une SEULE carte avec boutons par fil (l'annonce, éditée) : un
   // message de mention qui s'ajoute ne porte jamais de boutons RSVP
   // (constat de recette du 03/12/2026 : « Soirée validée » postait une
   // deuxième carte avec « Je viens / Je viens pas »).
-  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message };
+  const action: ResolvedAction = { kind: "send_thread_message_verified", threadId: thread.discordThreadId, message: { ...message, embeds: [rendering.embed] } };
   return { eligible: true, action };
 }
 

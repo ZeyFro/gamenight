@@ -707,6 +707,51 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(calls("POST", new RegExp(`/channels/dm-${b.discordId}/`))).toHaveLength(0);
     });
 
+    it("désinscription après validation : la carte « Soirée validée » est éditée, champ Joueurs à jour et aucune nouvelle mention", async () => {
+      const creator = await makeUser();
+      const a = await makeUser();
+      const session = await makeReadySession(creator.id, [a.id]);
+      const game = await db.game.create({ data: { name: "Jeu Test", source: "MANUAL", addedById: creator.id } });
+      const proposal = await db.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: creator.id } });
+      await db.vote.create({ data: { proposalId: proposal.id, userId: a.id } });
+      await db.sessionSeat.create({ data: { sessionId: session.id, userId: a.id, status: "CONFIRMED" } });
+      await drain();
+
+      await db.session.update({
+        where: { id: session.id },
+        data: { status: "SCHEDULED", decidedGameId: game.id, decidedTime: session.date },
+      });
+      await announceLib.enqueueSessionValidated(session.id);
+      await drain();
+      expect(JSON.parse(String(calls("POST", /\/channels\/thread-1\/messages$/).at(-1)![1].body)).embeds[0].fields)
+        .toContainEqual({ name: "Joueurs", value: "1", inline: true });
+      fetchMock.mockClear();
+
+      const { changeSessionSeat } = await import("./session-seats");
+      expect(await changeSessionSeat(a.id, session.id, { kind: "leave" })).toMatchObject({ ok: true, status: "DECLINED" });
+      await drain();
+
+      const validatedEdit = calls("PATCH", /\/channels\/thread-1\/messages\/[^/]+$/)
+        .map(([, init]) => JSON.parse(String(init.body)))
+        .find(body => body.embeds?.[0]?.title === "🎮 Soirée validée : Jeu Test");
+      expect(validatedEdit).toBeDefined();
+      expect(validatedEdit.embeds[0].fields).toContainEqual({ name: "Joueurs", value: "0", inline: true });
+      expect(validatedEdit.content ?? "").not.toContain(`<@${a.discordId}>`);
+      expect(calls("POST", /\/channels\/thread-1\/messages$/)
+        .filter(([, init]) => String(init.body).includes("Soirée validée"))).toHaveLength(0);
+
+      // Nouvelle inscription : la MÊME carte est encore éditée, sans nouveau message.
+      fetchMock.mockClear();
+      expect(await changeSessionSeat(a.id, session.id, { kind: "join" })).toMatchObject({ ok: true, status: "CONFIRMED" });
+      await drain();
+      const rejoinEdit = calls("PATCH", /\/channels\/thread-1\/messages\/[^/]+$/)
+        .map(([, init]) => JSON.parse(String(init.body)))
+        .find(body => body.embeds?.[0]?.title === "🎮 Soirée validée : Jeu Test");
+      expect(rejoinEdit.embeds[0].fields).toContainEqual({ name: "Joueurs", value: "1", inline: true });
+      expect(calls("POST", /\/channels\/thread-1\/messages$/)
+        .filter(([, init]) => String(init.body).includes("Soirée validée"))).toHaveLength(0);
+    });
+
     it("fin de session : MP d'invitation édité (annulée / terminée), aucun nouveau MP ni message", async () => {
       const creator = await makeUser();
       const a = await makeUser();
