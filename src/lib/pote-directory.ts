@@ -4,6 +4,7 @@ import { creationMemberUserWhere } from "@/lib/community-isolation";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { friendPairKey, normalizeFriendSearch, relationFor, type FriendRelation, FRIEND_SEARCH_MIN_LENGTH } from "@/lib/friends-rules";
 import { isPoteFavoritesEnabled, directoryPageCount, directorySkip, normalizeDirectoryPage, POTE_DIRECTORY_PAGE_SIZE } from "@/lib/pote-favorites-rules";
+import { publicPlayerName } from "@/lib/public-name";
 
 /**
  * Recherche de joueurs de `/potes` : TOUJOURS côté serveur et paginée (20 par page), jamais 5 644 membres chargés
@@ -34,8 +35,9 @@ const EMPTY: DirectoryPage = { query: "", page: 1, pageCount: 1, pageSize: POTE_
 export async function searchCommunityMembers(viewerId: string, rawQuery: unknown, rawPage: unknown = 1): Promise<DirectoryPage> {
   const raw = typeof rawQuery === "string" ? rawQuery.replace(/\s+/g, " ").trim() : "";
   if (!raw) return EMPTY;
-  // Le pseudo Discord est normalisé (longueur bornée, insensible à la casse).
-  const nameQuery = normalizeFriendSearch(raw);
+  // Le pseudo Discord est normalisé (longueur bornée, insensible à la casse). Les jokers SQL LIKE (`%` et `_`) sont
+  // retirés : une recherche « % » ne doit pas lister toute la communauté.
+  const nameQuery = normalizeFriendSearch(raw.replace(/[%_]/g, " "));
   // L'identifiant Discord complet (flocon, 17-20 chiffres en prod ; chaîne libre en test)
   // est accepté tel quel, sans limite de longueur côté recherche exacte.
   const discordIdQuery = raw.length >= FRIEND_SEARCH_MIN_LENGTH ? raw : null;
@@ -86,7 +88,7 @@ export async function searchCommunityMembers(viewerId: string, rawQuery: unknown
     total,
     hits: users.map((user) => ({
       id: user.id,
-      name: user.discordName,
+      name: publicPlayerName(user.discordName),
       avatar: user.discordAvatar,
       relation: relationFor(viewerId, user.id, relationByKey.get(friendPairKey(viewerId, user.id)) ?? null),
       favorite: favoriteIds.has(user.id),

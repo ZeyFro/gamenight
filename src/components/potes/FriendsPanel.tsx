@@ -7,6 +7,7 @@ import {
   respondFriendRequestAction,
   sendFriendRequestAction,
 } from "@/app/potes/friends-actions";
+import { addPoteFavoriteAction } from "@/app/potes/favorites-actions";
 import { FRIEND_RELATION_LABELS, FRIEND_SEARCH_MAX_LENGTH, FRIEND_SEARCH_MIN_LENGTH } from "@/lib/friends-rules";
 import type { FriendRequestRow } from "@/lib/friends";
 import type { DirectoryPage } from "@/lib/pote-directory";
@@ -103,16 +104,26 @@ export function FriendsPanel({
                     <Avatar src={hit.avatar} alt="" size={32} />
                     <Link href={`/potes/${hit.id}`} className="font-medium hover:underline">{hit.name}</Link>
                   </span>
-                  {hit.relation === "none" ? (
-                    <form action={sendFriendRequestAction}>
-                      <input type="hidden" name="targetId" value={hit.id} />
-                      <Button type="submit" size="sm">Demander en ami</Button>
-                    </form>
-                  ) : hit.relation === "pending_received" ? (
-                    <span className="text-sm text-muted">{FRIEND_RELATION_LABELS.pending_received} : réponds dans « Demandes reçues »</span>
-                  ) : (
-                    <span className="text-sm text-muted">{FRIEND_RELATION_LABELS[hit.relation]}</span>
-                  )}
+                  <span className="flex flex-wrap items-center gap-2">
+                    {hit.relation === "none" ? (
+                      <form action={sendFriendRequestAction}>
+                        <input type="hidden" name="targetId" value={hit.id} />
+                        <Button type="submit" size="sm">Demander en ami</Button>
+                      </form>
+                    ) : hit.relation === "pending_received" ? (
+                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS.pending_received} : réponds dans « Demandes reçues »</span>
+                    ) : (
+                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS[hit.relation]}</span>
+                    )}
+                    {!hit.favorite && (
+                      <form action={addPoteFavoriteAction}>
+                        <input type="hidden" name="targetId" value={hit.id} />
+                        <Button type="submit" size="sm" variant="secondary" aria-label={`Ajouter ${hit.name} aux favoris`}>
+                          ☆ Favori
+                        </Button>
+                      </form>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

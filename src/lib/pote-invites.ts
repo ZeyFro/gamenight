@@ -3,7 +3,7 @@ import { isFriendsEnabled } from "@/lib/friends-rules";
 import { inviteToSession } from "@/lib/session-access";
 import { enqueueSessionInviteSync } from "@/lib/session-announce";
 import { requestSessionSpaceMemberSyncForUser } from "@/lib/session-space-queue";
-import { canManageSession } from "@/lib/session-visibility";
+import { canManageSession, sessionVisibilityEnabled } from "@/lib/session-visibility";
 import { wallClockNow } from "@/lib/wallclock";
 
 /**
@@ -25,9 +25,12 @@ export interface QuickInviteSession {
 export async function listQuickInviteSessions(userId: string, now: Date = wallClockNow()): Promise<QuickInviteSession[]> {
   if (!isFriendsEnabled()) return [];
   const scopedDb = await getActiveScopedPrisma(userId);
+  // Le coorganisateur ne gère la soirée que si `SESSION_VISIBILITY_ENABLED` est allumé : le filtre doit être en base
+  // AVANT `take`, sinon dix soirées coorganisées sans droit peuvent masquer les soirées du créateur.
+  const coManage = sessionVisibilityEnabled();
   const rows = await scopedDb.session.findMany({
     where: {
-      OR: [{ createdById: userId }, { coOrganizerId: userId }],
+      OR: coManage ? [{ createdById: userId }, { coOrganizerId: userId }] : [{ createdById: userId }],
       status: { in: ["VOTING", "SCHEDULED"] },
       date: { gt: now },
     },
@@ -35,9 +38,7 @@ export async function listQuickInviteSessions(userId: string, now: Date = wallCl
     take: 10,
     select: { id: true, name: true, date: true, createdById: true, coOrganizerId: true },
   });
-  return rows
-    .filter((row) => canManageSession(userId, row))
-    .map((row) => ({ id: row.id, name: row.name, date: row.date }));
+  return rows.map((row) => ({ id: row.id, name: row.name, date: row.date }));
 }
 
 export async function quickInvitePote(viewerId: string, sessionId: string, guestUserId: string): Promise<QuickInviteResult> {
@@ -46,9 +47,13 @@ export async function quickInvitePote(viewerId: string, sessionId: string, guest
   const scopedDb = await getActiveScopedPrisma(viewerId);
   const session = await scopedDb.session.findFirst({
     where: { id: sessionId },
-    select: { createdById: true, coOrganizerId: true, announceViaBot: true, communityId: true },
+    select: { createdById: true, coOrganizerId: true, announceViaBot: true, communityId: true, status: true, date: true },
   });
   if (!session || !canManageSession(viewerId, session)) return "not_allowed";
+  // Une soirée commencée, terminée ou annulée n'accepte plus d'invitation directe (même règle que l'écran d'invitation).
+  if (!["VOTING", "SCHEDULED"].includes(session.status) || session.date.getTime() <= wallClockNow().getTime()) {
+    return "not_allowed";
+  }
   const invite = await inviteToSession(sessionId, viewerId, guestUserId);
   if (!invite) return "not_found";
   // Mêmes files que l'écran d'invitations : aucune notification Discord immédiate, aucun accès sans cette ligne.

@@ -4,6 +4,7 @@ import { creationMemberUserWhere } from "@/lib/community-isolation";
 import { waitBeforeSerializationRetry } from "@/lib/community-teams";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { POTE_FAVORITES_MAX, isPoteFavoritesEnabled } from "@/lib/pote-favorites-rules";
+import { publicPlayerName } from "@/lib/public-name";
 
 /**
  * Favoris personnels de Potes : épingler un membre pour le retrouver vite. Un favori n'envoie AUCUNE demande d'ami,
@@ -48,7 +49,7 @@ export async function listPoteFavorites(viewerId: string): Promise<PoteFavoriteR
     take: POTE_FAVORITES_MAX,
     select: { target: { select: { id: true, discordName: true, discordAvatar: true } } },
   });
-  return rows.map((row) => ({ id: row.target.id, name: row.target.discordName, avatar: row.target.discordAvatar }));
+  return rows.map((row) => ({ id: row.target.id, name: publicPlayerName(row.target.discordName), avatar: row.target.discordAvatar }));
 }
 
 /**
