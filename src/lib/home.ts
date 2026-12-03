@@ -6,7 +6,7 @@ import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { creationMemberUserWhere, memberUserWhereFor } from "@/lib/community-isolation";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
-import { isFrenchNewsTitle } from "@/lib/news-language";
+import { isFrenchNewsTitle, isLatinScriptNewsTitle } from "@/lib/news-language";
 import { reconcileGroupStats } from "@/lib/group-stats-rules";
 import { getGroupMemberCounts } from "@/lib/member-counts";
 import { badgeLabel } from "@/lib/visible-labels";
@@ -254,8 +254,10 @@ export interface GameNewsItem {
 }
 
 const RECENT_NEWS_COUNT = 5;
-/** Lignes lues avant de ne garder que les actualités en français (Steam renvoie aussi de l'anglais, du russe, etc.). */
+/** Lignes lues avant classement (Steam renvoie aussi de l'anglais, du russe, etc.). */
 const NEWS_CANDIDATES = 60;
+/** S11 : un lien de news est affiché dehors, jamais en `http` clair ni en `javascript:`. */
+const SAFE_NEWS_URL = /^https:\/\//i;
 
 /**
  * Card "Actu gaming" (Sprint 3) — lit uniquement le cache `GameNews`,
@@ -279,14 +281,23 @@ export async function getRecentGameNews(limit = RECENT_NEWS_COUNT): Promise<Game
     },
   });
 
-  return news.filter((n) => isFrenchNewsTitle(n.title)).slice(0, limit).map((n) => ({
-    id: n.id,
-    gameName: n.game.name,
-    gameCoverUrl: n.game.coverUrl,
-    title: n.title,
-    url: n.url,
-    publishedAt: n.publishedAt,
-  }));
+  // S11 (décision du 30/11/2026, constat du 03/12/2026) : le site est en français et le navigateur traduit le
+  // reste, donc une actualité anglaise s'affiche au lieu de vider la carte. Steam publie surtout en anglais :
+  // ne garder que les titres français rendait la card muette. Les françaises passent simplement en tête, l'ordre
+  // du cache (plus récent d'abord) est conservé à l'intérieur de chaque groupe.
+  return news
+    .map((n, index) => ({ n, index, french: isFrenchNewsTitle(n.title) }))
+    .filter(({ n }) => isLatinScriptNewsTitle(n.title) && SAFE_NEWS_URL.test(n.url))
+    .sort((a, b) => Number(b.french) - Number(a.french) || a.index - b.index)
+    .slice(0, limit)
+    .map(({ n }) => ({
+      id: n.id,
+      gameName: n.game.name,
+      gameCoverUrl: n.game.coverUrl,
+      title: n.title,
+      url: n.url,
+      publishedAt: n.publishedAt,
+    }));
 }
 
 export interface WeekAvailabilityDay {

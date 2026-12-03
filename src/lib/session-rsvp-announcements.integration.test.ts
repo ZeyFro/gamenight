@@ -57,7 +57,10 @@ describe.skipIf(!TEST_DATABASE_URL)("annonces personnalisées, MP, mentions et b
     await db.session.update({ where: { id: "s" }, data: { customReminderMessage: "PERSO {jeu} à {heure}" } });
     await db.sessionSeat.create({ data: { sessionId: "s", userId: "bob", status: "WAITLIST" } });
     const message = await resolve("thread-reminder-60");
-    expect(message.content).toContain("PERSO Coop"); expect(message.allowedMentions.users).toEqual(["701"]); expect(message.components).toHaveLength(1);
+    expect(message.content).toContain("PERSO Coop"); expect(message.allowedMentions.users).toEqual(["701"]);
+    // C003 : le rappel est une mention, pas une carte — seule l'annonce du fil
+    // (et le MP d'invitation) portent les boutons RSVP.
+    expect(message.components).toBeUndefined();
     await db.userNotificationPreference.create({ data: { userId: "alice", category: "SESSION", enabled: false } });
     expect((await resolve("thread-reminder-30")).allowedMentions.users).toBeUndefined();
   });

@@ -3,6 +3,7 @@ import { isPlayerCountCompatible } from "@/lib/player-count";
 import { isAvailableAt, type OverrideForDate, type WeeklySlot } from "@/lib/availability";
 import { sameUtcDate } from "@/lib/wallclock";
 import { communityMemberUserWhere } from "@/lib/community-isolation";
+import { privateSessionParticipantIds } from "@/lib/session-access";
 import type { Game, User } from "@prisma/client";
 
 export interface MissingPlayer {
@@ -64,7 +65,10 @@ export function describeMissingPlayers(missing: MissingPlayer[]): string | null 
 /**
  * Pour une session et une liste de jeux proposés, calcule par jeu qui le
  * possède dans sa communauté active et qui est compté comme joueur (cf.
- * `resolveProposalAvailability`). `sessionId` permet de compter les votants.
+ * `resolveProposalAvailability`). `sessionId` permet de compter les votants
+ * et, pour une soirée privée, de restreindre les possesseurs aux
+ * participants (créateur + invités `ACTIVE`, voir
+ * `privateSessionParticipantIds`).
  */
 export async function getProposalAvailability(
   sessionDate: Date,
@@ -75,8 +79,14 @@ export async function getProposalAvailability(
   const gameIds = games.map((g) => g.id);
   if (gameIds.length === 0) return new Map();
 
+  const participantIds = sessionId ? await privateSessionParticipantIds(sessionId) : null;
   const ownerRows = await prisma.userGame.findMany({
-    where: { gameId: { in: gameIds }, owned: true, user: await communityMemberUserWhere(communityId) },
+    where: {
+      gameId: { in: gameIds },
+      owned: true,
+      ...(participantIds ? { userId: { in: participantIds } } : {}),
+      user: await communityMemberUserWhere(communityId),
+    },
     include: { user: { include: { weeklyAvailability: true, availabilityOverrides: true } } },
   });
   const voteRows = sessionId

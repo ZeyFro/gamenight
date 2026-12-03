@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const refreshAllDiscordProfiles = vi.fn();
 vi.mock("@/lib/discord-profile", () => ({ refreshAllDiscordProfiles: (...a: unknown[]) => refreshAllDiscordProfiles(...a) }));
+// A07 : le rattrapage d'icône de serveur tourne dans la même passe, avec son propre mock.
+const refreshCommunityGuildIdentities = vi.fn();
+vi.mock("@/lib/community-guild-identity", () => ({
+  refreshCommunityGuildIdentities: (...a: unknown[]) => refreshCommunityGuildIdentities(...a),
+}));
 const logger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger }));
 const afterTasks: Array<() => Promise<void>> = [];
@@ -23,6 +28,7 @@ describe("/api/cron/refresh-discord-profiles", () => {
       oauth: { updated: 1, checked: 2, skipped: 1, failed: 0 },
       bot: { updated: 0, checked: 0 },
     });
+    refreshCommunityGuildIdentities.mockResolvedValue({ checked: 1, updated: 1, failed: 0 });
     vi.stubEnv("CRON_SECRET", "s3cret");
   });
 
@@ -33,6 +39,8 @@ describe("/api/cron/refresh-discord-profiles", () => {
     expect(refreshAllDiscordProfiles).not.toHaveBeenCalled();
     await afterTasks[0]();
     expect(refreshAllDiscordProfiles).toHaveBeenCalledTimes(1);
+    // A07 : la même passe relit l'icône du serveur (c'est elle qui répare l'en-tête « T »).
+    expect(refreshCommunityGuildIdentities).toHaveBeenCalledTimes(1);
   });
 
   it("erreur journalisée, jamais avalée", async () => {
