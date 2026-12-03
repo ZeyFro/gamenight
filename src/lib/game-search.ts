@@ -70,6 +70,17 @@ function gameNameKey(name: string): string {
 }
 
 /**
+ * Bibliothèque d'une personne sans doublon VISIBLE (constat du 03/12/2026 : un même jeu s'y affichait deux
+ * fois, une fiche IGDB et une fiche Steam). Même règle que les sélecteurs — nom normalisé et identifiants
+ * externes compatibles — mais on préfère la fiche reliée à Steam quand les deux existent : elle porte
+ * l'`appid` utilisé par la fiche jeu, les prix et la mesure Tower. Aucune donnée n'est supprimée.
+ */
+export function uniqueLibraryGames<T extends { name: string } & GameExternalIds>(games: readonly T[]): T[] {
+  const steamFirst = [...games].sort((a, b) => Number(b.steamAppId != null) - Number(a.steamAppId != null));
+  return uniqueGameOptions(steamFirst);
+}
+
+/**
  * Options d'un sélecteur de jeux sans doublon VISIBLE : replie les lignes qui
  * désignent le même jeu (même nom normalisé, identifiants externes
  * compatibles) sur la PREMIÈRE rencontrée. C'est son `id` que le formulaire
