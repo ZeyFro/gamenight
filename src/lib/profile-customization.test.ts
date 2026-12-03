@@ -271,6 +271,28 @@ describe("attribution et révocation", () => {
   });
 });
 
+describe("C089 — un choix enregistré survit à une inéligibilité passagère", () => {
+  it("enregistrer un autre champ ne réécrit pas un cadre Soutien conservé mais non actif", async () => {
+    // Le boost n'est plus lu à cet instant (fin de boost ou synchro du soutien en cours) : « frame-nitro »
+    // sort de `owned`, mais il reste le choix enregistré. Le formulaire renvoie tous les champs : il ne doit
+    // pas transformer « en pause » en « Aucun ».
+    mocks.db.profileCustomization.findUnique.mockResolvedValue({ frameFxId: "frame-nitro" });
+    mocks.db.communityMemberCosmetic.findMany.mockResolvedValue([{ itemId: "name-aurora" }]);
+    expect(await saveCustomization("u", "community", { frameFxId: "frame-nitro", nameStyleId: "name-aurora" }, NOW)).toBe("saved");
+    expect(mocks.db.profileCustomization.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({ frameFxId: "frame-nitro", nameStyleId: "name-aurora" }),
+    }));
+  });
+
+  it("refuse toujours un NOUVEAU cadre non possédé", async () => {
+    mocks.db.profileCustomization.findUnique.mockResolvedValue(null);
+    expect(await saveCustomization("u", "community", { frameFxId: "frame-nitro" }, NOW)).toBe("not_owned");
+    mocks.db.profileCustomization.findUnique.mockResolvedValue({ frameFxId: "frame-solar" });
+    expect(await saveCustomization("u", "community", { frameFxId: "frame-nitro" }, NOW)).toBe("not_owned");
+    expect(mocks.db.profileCustomization.upsert).not.toHaveBeenCalled();
+  });
+});
+
 describe("préférence du spectateur", () => {
   it("enregistre la préférence, refusée si le flag est éteint", async () => {
     expect(await setEffectsPreference("u", false)).toBe("saved");
