@@ -22,7 +22,20 @@ describe("libellés affichés (A16)", () => {
   it("traduit le badge « Community leader », conserve les autres noms", () => {
     expect(badgeLabel("Community leader")).toBe("Pilier de la communauté");
     expect(badgeLabel("Meneur")).toBe("Meneur");
-    expect(badgeLabel("First Blood")).toBe("First Blood");
+    expect(badgeLabel("Badge inconnu")).toBe("Badge inconnu");
+  });
+
+  it("traduit les six badges restés en anglais (A16, constat du 03/12/2026)", () => {
+    expect(badgeLabel("First Blood")).toBe("Premier sang");
+    expect(badgeLabel("GOAT")).toBe("Le meilleur de tous");
+    expect(badgeLabel("Challenger")).toBe("Prétendant");
+    expect(badgeLabel("High Roller")).toBe("Gros joueur");
+    expect(badgeLabel("All In")).toBe("Tapis");
+    expect(badgeLabel("Star")).toBe("Étoile");
+  });
+
+  it("ne touche jamais aux grades The Tower (thème Tower of God, volontairement en anglais)", () => {
+    for (const grade of ["Ranker", "High Ranker", "Irregular", "Régulars"]) expect(badgeLabel(grade)).toBe(grade);
   });
 
   it("la vitrine et la grille de badges (profil et pote) passent par badgeLabel", () => {

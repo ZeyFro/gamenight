@@ -43,12 +43,12 @@
       {
         "type": 1,
         "name": "classement",
-        "description": "Consulte le classement du trimestre scolaire"
+        "description": "Consulte le classement de la saison"
       },
       {
         "type": 1,
         "name": "vote",
-        "description": "Vote pour le champion du dernier trimestre"
+        "description": "Vote pour le champion de la dernière saison"
       },
       {
         "type": 1,
