@@ -28,7 +28,16 @@ function words(title: string): string[] {
   return title.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
 }
 
-/** Vrai si le titre est vraisemblablement en français. Sert uniquement à masquer les actualités d'une autre langue. */
+/**
+ * Vrai si le titre est écrit dans un alphabet latin (français, anglais, espagnol…). S11 (03/12/2026) : l'accueil
+ * n'écarte plus les actualités anglaises — le navigateur les traduit — mais une actualité en cyrillique ou en
+ * chinois reste hors sujet pour un site francophone, et son titre ne s'affiche pas correctement.
+ */
+export function isLatinScriptNewsTitle(title: string): boolean {
+  return Boolean(title.trim()) && !NON_LATIN_LETTER.test(title);
+}
+
+/** Vrai si le titre est vraisemblablement en français. Ne sert plus à masquer, seulement à classer (français d'abord). */
 export function isFrenchNewsTitle(title: string): boolean {
   if (!title || NON_LATIN_LETTER.test(title)) return false;
   const tokens = words(title);
