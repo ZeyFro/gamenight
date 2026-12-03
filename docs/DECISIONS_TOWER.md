@@ -7,7 +7,7 @@
 - **Couleurs** : Régulars gris, Irregular violet, Ranker or, High Ranker rouge.
 - **Équipes** : 2 à 8 joueurs, 1 seule équipe principale par joueur et par communauté, délai de 7 jours avant de rejoindre une autre équipe, création libre pour tout membre GameNight actif, le créateur est capitaine.
 - **Défis solo** : 1 attribution max toutes les 12 h, 48 h pour réaliser, max 2 réussites validées par jour (solo + équipe). **Défi d'équipe** : 1 par jour, attribution à 18:00 Europe/Paris.
-- **Votes** : 24 h, min 3 votants distincts, majorité stricte, pas de vote sur sa propre preuve, égalité = non validé. Sans quorum à 24 h : prolongation unique de 24 h, puis rejet sans pénalité (le joueur peut resoumettre une fois).
+- **Votes** : 24 h, min 2 votants distincts, majorité stricte, pas de vote sur sa propre preuve, égalité = non validé. Sans quorum à 24 h : prolongation unique de 24 h, puis rejet sans pénalité (le joueur peut resoumettre une fois).
 - **Contestation** : ouverte 48 h après la décision, tranchée par l'arbitre fixe (#407), 1 contestation par défi.
 - **Saisons** : S1 du 1er décembre 2026 au 31 mars 2027 ; puis avril–juin, saison été juillet–août, septembre–novembre.
   - Mise en œuvre (`src/lib/tower-challenge-seasons.ts`) : S1 = [1er déc. 00:00, 1er avr. 00:00[ Europe/Paris, S2 = [1er avr., 1er juil.[, Été = [1er juil., 1er sept.[, S3 = [1er sept., 1er déc.[ ; chaque année, S1 recommence le 1er décembre. Fins EXCLUSIVES, minuit de Paris avec changement d'heure.
