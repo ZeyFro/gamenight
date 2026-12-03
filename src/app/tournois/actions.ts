@@ -23,6 +23,7 @@ import {
   resyncTournamentThreadMembers,
 } from "@/lib/tournament-announce";
 import { postToDiscord, ACCENT_COLOR } from "@/lib/discord";
+import { neutralizeEveryoneText } from "@/lib/notification-policy";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { resolveAbsoluteUrl } from "@/lib/app-url";
 import { pickCreationCommunityId, resolveTournamentAnnounceConfig } from "@/lib/community-channels";
@@ -203,7 +204,7 @@ export async function createTournamentAction(formData: FormData) {
 
     const result = await postToDiscord({
       title: `🏆 Tournoi ${name} sur ${game.name} — inscriptions ouvertes !`,
-      description: `${maxPlayers} places disponibles. ${rules ? `Règles : ${rules}\n\n` : ""}${
+      description: `${maxPlayers} places disponibles. ${rules ? `Règles : ${neutralizeEveryoneText(rules)}\n\n` : ""}${
         tournamentUrl ? `Inscris-toi ici : ${tournamentUrl}` : "Inscris-toi sur l'app !"
       }`,
       color: ACCENT_COLOR,

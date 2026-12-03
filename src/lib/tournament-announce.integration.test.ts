@@ -227,7 +227,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       it("création : GET de vérification + SEND annonce, puis SEND fil, référençant le message d'annonce", async () => {
         const creator = await makeUser();
         const game = await makeGame(creator.id);
-        const tournament = await makeTournament(creator.id, game.id, { rules: "Manches en BO3, fair-play obligatoire." });
+        const tournament = await makeTournament(creator.id, game.id, { rules: "@everyone Manches en BO3, fair-play obligatoire." });
         await announceLib.enqueueTournamentCreationDeliveries(tournament.id);
 
         mockVerifiedSendOk("chan-tournois");
@@ -248,7 +248,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const [, announceInit] = fetchMock.mock.calls[1];
         const announceBody = JSON.parse(String(announceInit.body));
         expect(announceBody.embeds[0].title).toContain("inscriptions ouvertes");
-        expect(announceBody.embeds[0].fields).toContainEqual({ name: "Règles", value: "Manches en BO3, fair-play obligatoire." });
+        expect(announceBody.embeds[0].fields).toContainEqual({ name: "Règles", value: "@\u200beveryone Manches en BO3, fair-play obligatoire." });
         expect(announceBody.allowed_mentions).toEqual({ parse: [] });
       });
 
