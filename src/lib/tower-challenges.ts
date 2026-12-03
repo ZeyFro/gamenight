@@ -1121,6 +1121,10 @@ export async function settleDueTowerChallenges(deadline: Date) {
 
 const towerGuildId = z.string().regex(/^[0-9]{16,20}$/);
 const towerDefinitionId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+const assignSoloSchema = z.object({
+  guildId: towerGuildId, definitionId: towerDefinitionId, memberId: id, adminUserId: id,
+  requestKey: z.string().regex(/^[a-zA-Z0-9_-]{16,100}$/),
+});
 // `requiredSteamAppId` (B06/C078, 30/11/2026) : jeu exigé, désigné par l'appid Steam d'un jeu DÉJÀ présent dans le catalogue
 // GameNight (table Game, globale) ; il devient `gameId` : le défi n'est proposé qu'aux joueurs qui possèdent ce jeu, et un joueur
 // qui ne le possède plus peut le remplacer une fois (TOWER_CHALLENGE_REPLACEMENT_ENABLED).
@@ -1155,6 +1159,67 @@ export async function addSoloTowerChallengeDefinition(input: unknown) {
       select: { id: true },
     });
     return { status: "CREATED", id: definition.id, gameName: game?.name ?? null } as const;
+  });
+}
+
+/**
+ * `/tower-admin attribuer` : attribue un défi SOLO précis du catalogue à un membre, sans tirage ni filtre de
+ * possession/plateforme. Mêmes échéances qu'une attribution normale (48 h), journalisée. Refusé si le membre a déjà
+ * une tentative solo en cours non expirée ; le rejeu de la même interaction (requestKey) ne crée pas de doublon.
+ */
+export async function assignSoloTowerChallengeDefinition(input: unknown) {
+  const parsed = assignSoloSchema.safeParse(input);
+  if (!parsed.success) return { status: "INVALID" } as const;
+  if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return { status: "DISABLED" } as const;
+  const { guildId, definitionId, memberId, adminUserId, requestKey } = parsed.data;
+  return prisma.$transaction(async tx => {
+    const community = await tx.community.findFirst({
+      where: { discordGuildId: guildId, status: "ACTIVE" }, select: { id: true },
+    });
+    if (!community) return { status: "UNAVAILABLE" } as const;
+    const communityId = community.id;
+    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+    const definition = await scopedDb.towerChallengeDefinition.findFirst({
+      where: { id: definitionId, communityId, mode: "SOLO" },
+      select: { id: true, title: true, instructions: true, rewardFloors: true, active: true,
+        measureKind: true, measureAppId: true, measureTarget: true, measureAchievement: true },
+    });
+    if (!definition) return { status: "NOT_FOUND" } as const;
+    if (!definition.active) return { status: "ALREADY_INACTIVE" } as const;
+    const member = await scopedDb.membership.findFirst({
+      where: { communityId, userId: memberId, status: "ACTIVE" }, select: { userId: true },
+    });
+    if (!member) return { status: "MEMBER_NOT_FOUND" } as const;
+    await scopedDb.towerChallengeProgress.createMany({ data: [{ communityId, userId: memberId }], skipDuplicates: true });
+    await scopedDb.$queryRaw`
+      SELECT "userId" FROM "TowerChallengeProgress"
+      WHERE "communityId" = ${communityId} AND "userId" = ${memberId} FOR UPDATE
+    `;
+    const replay = await scopedDb.towerChallengeAttempt.findUnique({
+      where: { communityId_userId_requestKey: { communityId, userId: memberId, requestKey } },
+      select: { id: true, title: true, expiresAt: true },
+    });
+    if (replay) return { status: "ASSIGNED", attemptId: replay.id, replayed: true,
+      title: replay.title, expiresAt: replay.expiresAt.getTime() } as const;
+    const busy = await scopedDb.towerChallengeAttempt.findFirst({
+      where: { communityId, userId: memberId, teamId: null, status: "ASSIGNED", expiresAt: { gt: now() } },
+      select: { id: true, title: true },
+    });
+    if (busy) return { status: "MEMBER_BUSY", attemptId: busy.id, title: busy.title } as const;
+    const assignedAt = now();
+    const attempt = await scopedDb.towerChallengeAttempt.create({
+      data: { communityId, userId: memberId, requestKey, definitionId: definition.id, title: definition.title,
+        instructions: definition.instructions, rewardFloors: definition.rewardFloors, assignedAt,
+        expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
+        ...(definition.measureKind ? { measureKind: definition.measureKind, measureAppId: definition.measureAppId,
+          measureTarget: definition.measureTarget, measureAchievement: definition.measureAchievement, measureStatus: "WATCHING" } : {}) },
+      select: { id: true },
+    });
+    await recordSensitiveOperation({
+      actorId: adminUserId, action: "tower.admin_assign", communityId, target: memberId, outcome: "ok",
+    });
+    return { status: "ASSIGNED", attemptId: attempt.id, replayed: false, title: definition.title,
+      expiresAt: assignedAt.getTime() + 48 * 3600000 } as const;
   });
 }
 
