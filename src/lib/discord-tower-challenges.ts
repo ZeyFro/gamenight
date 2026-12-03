@@ -79,7 +79,8 @@ function isAttemptExpired(attempt: { status: string; expiresAt: Date }, now = ne
 function renderState(state: State) {
   const latest = state.attempts[0];
   const expired = latest ? isAttemptExpired(latest) : false;
-  const history = state.attempts.map(attempt => `**${attempt.title}** — ${attempt.status === "ASSIGNED" ? (isAttemptExpired(attempt) ? "échu" : "à réaliser") : attempt.status === "SUBMITTED" ? "en vote" : attempt.status === "APPROVED" ? "réussi" : "refusé"}`).join("\n");
+  // A21 (03/12/2026) : « Expiré » partout, même mot que le site — « échu » n'était compris de personne.
+  const history = state.attempts.map(attempt => `**${attempt.title}** — ${attempt.status === "ASSIGNED" ? (isAttemptExpired(attempt) ? "expiré" : "à réaliser") : attempt.status === "SUBMITTED" ? "en vote" : attempt.status === "APPROVED" ? "réussi" : "refusé"}`).join("\n");
   const proofCode = latest?.allowsPastProof
     ? `\n${towerProofRuleNotice(true)}`
     : latest?.proofCode
@@ -94,7 +95,7 @@ function renderState(state: State) {
     : "";
   const details = latest
     ? expired
-      ? `\n\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}\nGain :+${latest.rewardFloors} étage(s) · ⏳ Défi échu le <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f> : il n'est plus possible de déposer une preuve.`
+      ? `\n\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}\nGain :+${latest.rewardFloors} étage(s) · ⏳ Défi expiré le <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f> : il n'est plus possible de déposer une preuve.`
       : `\n\n${proofCode}\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}${measure}\nGain :+${latest.rewardFloors} étage(s) · À réaliser avant <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f>.`
     : "\nAucun défi attribué pour le moment.";
   const buttons = [button("Actualiser", "gn:tower:mine")];
