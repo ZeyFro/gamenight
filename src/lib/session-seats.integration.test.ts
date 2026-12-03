@@ -46,19 +46,21 @@ describe.skipIf(!TEST_DATABASE_URL)("places : transactions, FIFO et isolation Po
   });
   it("désinscription : retire l'invité du roster privé et demande la synchronisation de son accès ; réinscription : le rétablit", async () => {
     await db.session.update({ where: { id: "s" }, data: { visibility: "APPLICATION", attendanceCapacity: null } });
+    const aliceDiscordId = "123456789012345678";
+    await db.user.update({ where: { id: "alice" }, data: { discordId: aliceDiscordId } });
     const { createPrismaSessionSpaceSource } = await import("./session-space-service");
     const source = createPrismaSessionSpaceSource();
 
     expect(await join("alice")).toMatchObject({ ok: true, status: "CONFIRMED" });
-    expect((await source.load("s"))?.roster).toContain("alice");
+    expect((await source.load("s"))?.roster).toContain(aliceDiscordId);
     expect(mocks.spaceSync).toHaveBeenLastCalledWith({ sessionId: "s", communityId: "a", userId: "alice" });
 
     expect(await leave("alice")).toMatchObject({ ok: true, status: "DECLINED" });
-    expect((await source.load("s"))?.roster).not.toContain("alice");
+    expect((await source.load("s"))?.roster).not.toContain(aliceDiscordId);
     expect(mocks.spaceSync).toHaveBeenLastCalledWith({ sessionId: "s", communityId: "a", userId: "alice" });
 
     expect(await join("alice")).toMatchObject({ ok: true, status: "CONFIRMED" });
-    expect((await source.load("s"))?.roster).toContain("alice");
+    expect((await source.load("s"))?.roster).toContain(aliceDiscordId);
   });
 
   it("notifie la promotion dans l'application sans envoyer de DM", async () => {
