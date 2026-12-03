@@ -3,6 +3,7 @@ import { isPlayerCountCompatible } from "@/lib/player-count";
 import { isAvailableAt, type OverrideForDate, type WeeklySlot } from "@/lib/availability";
 import { sameUtcDate } from "@/lib/wallclock";
 import { communityMemberUserWhere } from "@/lib/community-isolation";
+import { privateSessionParticipantIds } from "@/lib/session-access";
 import type { Game, User } from "@prisma/client";
 
 export interface MissingPlayer {
@@ -59,28 +60,6 @@ export function describeMissingPlayers(missing: MissingPlayer[]): string | null 
   return missing
     .map((m) => `${m.name} ${m.reason === "no_game" ? "ne possède pas le jeu" : "n'est pas dispo sur le créneau"}`)
     .join(" ; ");
-}
-
-/**
- * Soirée PRIVÉE : seuls le créateur et ses invités `ACTIVE` participent.
- * Sans ce filtre, la disponibilité était calculée sur TOUTE la communauté
- * active — un membre non invité apparaissait dans « N dispos et possède le
- * jeu » et comptait pour le badge JOUABLE (recette du 03/12/2026 : 4
- * possesseurs listés dans une soirée où une seule personne était invitée).
- * Renvoie `null` pour une soirée publique/ouverte : le comportement y est
- * inchangé (toute la communauté).
- */
-async function privateSessionParticipantIds(sessionId: string): Promise<string[] | null> {
-  const session = await prisma.session.findUnique({
-    where: { id: sessionId },
-    select: {
-      visibility: true,
-      createdById: true,
-      invites: { where: { status: "ACTIVE" }, select: { userId: true } },
-    },
-  });
-  if (!session || session.visibility !== "PRIVATE") return null;
-  return [session.createdById, ...session.invites.map((invite) => invite.userId)];
 }
 
 /**
