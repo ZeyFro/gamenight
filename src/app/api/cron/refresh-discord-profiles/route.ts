@@ -76,11 +76,11 @@ export async function GET(request: Request) {
       logger.info(
         "cron:refresh-discord-profiles",
         `icônes de serveur : ${identity.updated} mis à jour sur ${identity.checked} lu(s), ${identity.failed} échec(s).`,
-        identity
+        { checked: identity.checked, updated: identity.updated, failed: identity.failed }
       );
     } catch (error) {
-      persistServerError("cron:refresh-discord-profiles", error, { route: "cron/refresh-discord-profiles", step: "guild-identity" });
-      logger.error("cron:refresh-discord-profiles", error, { step: "guild-identity" });
+      persistServerError("cron:refresh-discord-profiles", error, { route: "cron/refresh-discord-profiles", code: "guild-identity" });
+      logger.error("cron:refresh-discord-profiles", error, { code: "guild-identity" });
     }
   });
 
