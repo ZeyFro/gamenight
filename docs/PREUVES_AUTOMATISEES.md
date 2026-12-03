@@ -182,15 +182,15 @@ Preuves existantes :
 
 ## C078 — Votes de preuves dans Discord : boutons ✅/❌, fil par preuve, votants ≥ 3 jours
 
-**Exigence** (cahier §27 B, ligne C078) : message public à boutons ✅/❌ mis à jour, un fil par preuve, votants actifs depuis au moins trois jours, ni auto-vote ni double vote, vote modifiable jusqu'à l'échéance, quorum de deux votants distincts, majorité stricte, égalité = refus.
+**Exigence** (cahier §27 B, ligne C078) : message public à boutons ✅/❌ mis à jour, un fil par preuve, votants actifs depuis au moins trois jours, ni auto-vote ni double vote, vote modifiable jusqu'à l'échéance, quorum d’un votant distinct de l’auteur (décision du 03/12/2026), majorité stricte, égalité = refus.
 
 **Verdict : couvert de bout en bout** par :
 
 - `src/lib/tower-discord-votes.integration.test.ts`, deux tests ajoutés :
-  - `C078 — deux votants distincts majoritaires valident la preuve et ne créditent l'étage qu'une fois` : quatre votants distincts (3 ✅, 1 ❌), clôture à 24 h, `settleTowerChallenge` → `APPROVED`, un seul étage crédité, second règlement en rejeu sans double crédit.
+  - `C078 — un votant distinct de l'auteur valide la preuve et ne crédite l'étage qu'une fois` : un votant distinct (✅), clôture à 24 h, `settleTowerChallenge` → `APPROVED`, un seul étage crédité, second règlement en rejeu sans double crédit.
   - `C078 — quatre votants à égalité : preuve refusée, aucun étage crédité` : 2 ✅ / 2 ❌, quorum atteint, `REJECTED`, aucun étage.
   - Tests existants du même fichier : votant de moins de 3 jours refusé (même interrupteur éteint), auto-vote refusé, vote modifiable jusqu'à l'échéance, vote fermé après 24 h, un seul fil par preuve à la soumission (rejeu sans doublon).
-- `src/lib/tower-challenges.integration.test.ts` : quorum de deux votes, majorité, égalité après quorum (4 votants, 2/2 → refus), prolongation unique de 24 h sans quorum, resoumission, votes tardifs et doublons.
+- `src/lib/tower-challenges.integration.test.ts` : quorum d’un vote distinct de l’auteur, majorité, égalité après quorum (4 votants, 2/2 → refus), prolongation unique de 24 h sans votant, resoumission, votes tardifs et doublons.
 - `src/lib/tower-challenge-vote-messages.test.ts` : message public avec boutons `✅ Valider` / `❌ Refuser`, nombre de votants sans détail du sens, ni auteur ni participants d'équipe dans le compteur, `allowedMentions: { parse: [] }`.
 - `src/lib/tower-vote-eligibility.test.ts` : seuil exact de trois jours, compte inactif refusé, interrupteur strictement `true`.
 

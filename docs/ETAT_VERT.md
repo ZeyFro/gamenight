@@ -27,7 +27,7 @@
 | C021 | Propositions de défis par les grades élevés (≥ Ranker) | CAHIER_FINAL + RECETTE_61 | ✅ | 29/11/2026 (ou antérieur) | — | — | CAHIER_FINAL.md ligne C021 (statut du cahier : ✅ Fait (preuve automatisée multi-utilisateurs, décision du…) | — |
 | C022 | Dépôt de preuve postérieur à l'attribution, avec code de preuve et consentement de public… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C022 (statut du cahier : ✅ Fait) | — |
 | C023 | Les défis qui autorisent des preuves anciennes doivent l'indiquer explicitement | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C023 (statut du cahier : ✅ Fait) | — |
-| C024 | Vote 24 h, 3 votants distincts, majorité stricte, pas d'auto-vote, égalité = refus, sans… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C024 (statut du cahier : ✅ Fait) | — |
+| C024 | Vote 24 h, 1 votant distinct de l'auteur, majorité stricte, pas d'auto-vote, égalité = refus, sans… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C024 (statut du cahier : ✅ Fait) | — |
 | C025 | Contestations publiques et anti-abus (votes multiples, rejeux, non autorisés, double réco… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C025 (statut du cahier : ✅ Fait) | — |
 | C026 | Aucune IA ne valide une preuve | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C026 (statut du cahier : ✅ Fait) | — |
 | C027 | Annonce automatique des réussites (joueur ou équipe, défi, preuve publiable, difficulté,… | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C027 (statut du cahier : ✅ Fait) | — |
@@ -64,7 +64,7 @@
 | C064 | Test : expiration des défis à 48 h | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C064 (statut du cahier : ✅ Fait) | — |
 | C065 | Test : deux réussites maximum par jour | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C065 (statut du cahier : ✅ Fait) | — |
 | C066 | Test : votes de 24 h | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C066 (statut du cahier : ✅ Fait) | — |
-| C067 | Test : minimum de trois votants | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C067 (statut du cahier : ✅ Fait) | — |
+| C067 | Test : minimum d'un votant distinct de l'auteur | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C067 (statut du cahier : ✅ Fait) | — |
 | C068 | Test : majorité réelle | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C068 (statut du cahier : ✅ Fait) | — |
 | C069 | Test : égalités et absence de quorum | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C069 (statut du cahier : ✅ Fait) | — |
 | C070 | Test : contestations | CAHIER_FINAL | ✅ | — | — | — | CAHIER_FINAL.md ligne C070 (statut du cahier : ✅ Fait) | — |

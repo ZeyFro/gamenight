@@ -40,7 +40,7 @@ Joueurs qui veulent trouver des partenaires de jeu réguliers, de tous niveaux e
 ## L'Ascension en 30 secondes (règles décidées le 17/11/2026)
 
 - Défi facile +1 étage, moyen +2, difficile +3 ; étages permanents.
-- Preuves jugées par la communauté (24 h, 2 votants minimum, majorité stricte). Aucune IA.
+- Preuves jugées par la communauté (24 h, 1 votant minimum hors auteur, majorité stricte). Aucune IA.
 - Récompenses cosmétiques seulement ; aucun grade ne donne de droit de modération.
 - Saison 1 du 1er décembre 2026 au 31 mars 2027.
 - Ouverture publique : semaine du 1er décembre 2026, sous réserve que les critères de [CONDITIONS_REUSSITE_LANCEMENT.md](CONDITIONS_REUSSITE_LANCEMENT.md) soient remplis ; sinon report daté, pas d'activation partielle présentée comme livrée.

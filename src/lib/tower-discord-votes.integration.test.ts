@@ -130,12 +130,9 @@ describe.skipIf(!url)("votes Discord des preuves Tower", () => {
     expect(threads[0]).toMatchObject({ operation: "SEND", recipientKey: proofChannelId });
   });
 
-  it("C078 — deux votants distincts majoritaires valident la preuve et ne créditent l'étage qu'une fois", async () => {
+  it("C078 — un votant distinct de l'auteur valide la preuve et ne crédite l'étage qu'une fois", async () => {
     await db.towerChallengeProgress.create({ data: { communityId, userId: "dv-author" } });
     expect((await vote("dv-old", true)).status).toBe("VOTED");
-    expect((await vote("dv-other", true)).status).toBe("VOTED");
-    expect((await vote("dv-voter2", true)).status).toBe("VOTED");
-    expect((await vote("dv-voter3", false)).status).toBe("VOTED");
 
     clock.now = new Date("2026-12-11T10:00:00Z"); // 24 h après le dépôt : clôture du vote
     const settled = await api.settleTowerChallenge({ communityId, userId: "dv-author", attemptId });
@@ -149,7 +146,7 @@ describe.skipIf(!url)("votes Discord des preuves Tower", () => {
     expect(await api.settleTowerChallenge({ communityId, userId: "dv-author", attemptId }))
       .toMatchObject({ status: "APPROVED", replayed: true });
     expect(await floors()).toBe(BigInt(1));
-    expect(await db.towerChallengeVote.count({ where: { attemptId } })).toBe(4);
+    expect(await db.towerChallengeVote.count({ where: { attemptId } })).toBe(1);
   });
 
   it("C078 — quatre votants à égalité : preuve refusée, aucun étage crédité", async () => {

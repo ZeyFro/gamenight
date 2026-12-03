@@ -486,6 +486,8 @@ Règles initiales :
 - Majorité favorable obligatoire.
 - Interdiction de voter pour sa propre preuve.
 
+**Amendement du 03/12/2026 (décision de Maxime)** : le minimum est d'un votant distinct de l'auteur ; la validation est possible à deux comptes.
+
 Une égalité ne vaut pas validation.
 
 Sans quorum, la preuve reste en attente ; le mécanisme de relance ou de clôture doit être précisé.

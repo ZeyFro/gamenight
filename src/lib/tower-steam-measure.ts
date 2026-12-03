@@ -211,7 +211,7 @@ const doubtSchema = z.object({ communityId: id, userId: id, attemptId: id, chann
 
 /**
  * « Signaler un doute » : un membre éligible fait passer la validation automatique au vote communautaire.
- * Le défi redevient une preuve classique (message public « Preuve à juger », 2 votants minimum, majorité stricte).
+ * Le défi redevient une preuve classique (message public « Preuve à juger », 1 votant minimum hors auteur, majorité stricte).
  */
 export async function reportTowerChallengeDoubt(input: unknown) {
   const parsed = doubtSchema.safeParse(input);

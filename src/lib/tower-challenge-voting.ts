@@ -5,7 +5,9 @@ export interface ChallengeVote {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const TOWER_CHALLENGE_VOTE_QUORUM = 2;
+// Décision de Maxime du 03/12/2026 : un seul votant distinct de l'auteur suffit
+// (validation possible à deux comptes, l'auteur ne votant jamais pour lui-même).
+export const TOWER_CHALLENGE_VOTE_QUORUM = 1;
 export const TOWER_CHALLENGE_MAX_QUORUM_RESUBMISSIONS = 1;
 
 type VoteResult =
