@@ -20,6 +20,7 @@ import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { UnsavedChangesHint } from "@/components/UnsavedChangesHint";
 
 export const metadata = pageMetadata("Personnalisation du profil");
 
@@ -88,7 +89,7 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           <h3 className="font-semibold text-foreground">Distinctions de saison The Tower</h3>
           <p className="text-sm text-muted">
             Attribuées automatiquement au podium de chaque saison, jamais achetables. Le titre et le cadre restent jusqu’à la fin de la
-            saison suivante ; le badge et l’entrée au <Link href="/tower/hall-of-fame" className="text-accent hover:underline">Hall of Fame</Link> sont gardés à vie.
+            saison suivante ; le badge et l’entrée au <Link href="/tower/hall-of-fame" className="text-accent hover:underline">Panthéon</Link> sont gardés à vie.
           </p>
           {towerHonours.badges.length === 0 ? (
             <p className="mt-2 text-sm text-muted">Aucune distinction pour l’instant : termine une saison sur le podium.</p>
@@ -149,7 +150,10 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           )}
         </fieldset>
 
-        <div><Button type="submit">Enregistrer</Button></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit">Enregistrer</Button>
+          <UnsavedChangesHint savedMessage={query.status === "saved" ? STATUS_MESSAGES.saved : undefined} />
+        </div>
       </form>
     </section>
   );

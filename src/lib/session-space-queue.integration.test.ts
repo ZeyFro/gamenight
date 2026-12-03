@@ -184,6 +184,35 @@ describe.skipIf(!TEST_DATABASE_URL)("file d'espace temporaire de soirée : Postg
     });
   });
 
+  it("autorise le nettoyage après la suppression de la soirée : le vocal et le fil persistés restent retirables", async () => {
+    const session = await makeSession();
+    await db.sessionDiscordSpace.create({
+      data: {
+        sessionId: session.id,
+        communityId: ids.community,
+        guildId: GUILD,
+        parentChannelId: CHANNEL,
+        threadId: "300000000000000001",
+        voiceChannelId: "400000000000000001",
+      },
+    });
+    expect(await queue.enqueueSessionSpaceSync({
+      intent: "cleanup", sessionId: session.id, communityId: ids.community,
+      threadId: "300000000000000001", voiceChannelId: "400000000000000001",
+    })).toBe("queued");
+    await db.session.delete({ where: { id: session.id } });
+    expect(await db.sessionDiscordSpace.findUnique({ where: { sessionId: session.id } })).toBeNull();
+
+    const { result } = await resolveQueued(session.id, "cleanup");
+    expect(result).toEqual({
+      eligible: true,
+      action: {
+        kind: "sync_session_space", intent: "cleanup", sessionId: session.id, communityId: ids.community,
+        threadId: "300000000000000001", voiceChannelId: "400000000000000001",
+      },
+    });
+  });
+
   it("reprend un nettoyage échoué plus de 24 h après la fin, sans abandon", async () => {
     const session = await makeSession("DONE", new Date(START.getTime() - 80 * 3_600_000));
     await db.sessionDiscordSpace.create({

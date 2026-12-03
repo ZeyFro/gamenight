@@ -114,7 +114,7 @@ Preuves : captures de jeu et descriptions. Aucune IA ne valide une preuve : ce s
 🗳️ **L'Ascension — règles (3/4) : votes et contestation**
 
 **Vote d'une preuve**
-• Le vote dure **24 h**. Il faut **au moins 3 votants distincts**.
+• Le vote dure **24 h**. Il faut **au moins 2 votants distincts**.
 • Il faut une **majorité stricte** de « oui ». Égalité = non validé.
 • **Tu ne peux pas voter sur ta propre preuve.**
 • Pas assez de votants à 24 h : **une seule prolongation de 24 h**, puis **rejet sans pénalité**. Tu peux alors **soumettre à nouveau une fois**. [PRÉVUE : le code actuel laisse le vote ouvert]
@@ -191,7 +191,7 @@ Par les défis : facile +1, moyen +2, difficile +3. Les étages sont permanents.
 Un défi solo toutes les 12 h au plus, 48 h pour le réaliser, et au maximum 2 réussites validées par jour (solo + équipe). [DISPONIBLE APRÈS ACTIVATION]
 
 **Qui valide mes preuves ?**
-La communauté : 24 h de vote, au moins 3 votants distincts, majorité stricte, jamais sur sa propre preuve. Aucune IA. [DISPONIBLE APRÈS ACTIVATION pour le vote ; prolongation et rejet sans quorum : PRÉVUE]
+La communauté : 24 h de vote, au moins 2 votants distincts, majorité stricte, jamais sur sa propre preuve. Aucune IA. [DISPONIBLE APRÈS ACTIVATION pour le vote ; prolongation et rejet sans quorum : PRÉVUE]
 
 **Mon vote n'a pas atteint le quorum, que se passe-t-il ?**
 Une prolongation de 24 h, puis rejet sans pénalité, avec une nouvelle soumission possible. [PRÉVUE]
@@ -245,6 +245,6 @@ Pas dans la première version. [PRÉVUE, hors périmètre v1]
 | Contestation | 48 h après décision, arbitre fixe | non livrée (#407) | — |
 | Départage | étages, défis difficiles, date | conforme | `src/lib/tower-standings.ts` |
 | Quotas solo | 12 h, 48 h, 2/jour | conforme | `src/lib/tower-challenge-rules.ts` |
-| Vote | 24 h, 3 votants, majorité stricte, pas son propre vote | conforme | `src/lib/tower-challenge-voting.ts` |
+| Vote | 24 h, 2 votants, majorité stricte, pas son propre vote | conforme | `src/lib/tower-challenge-voting.ts` |
 
 Ces écarts sont **notés, pas corrigés** par cette PR (documentation seulement).
