@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { refreshAllDiscordProfiles } from "@/lib/discord-profile";
+import { refreshCommunityGuildIdentities } from "@/lib/community-guild-identity";
 import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
@@ -26,6 +27,8 @@ import { verifyCronRequest } from "@/lib/cron-auth";
 // Boucle HTTP sur tous les comptes, sans budget propre : 202 + `after()`
 // (cron-job.org coupe à 30 s), résultat dans les logs.
 export const maxDuration = 300;
+// A07 : relève de l'icône/nom du serveur Discord, bornée et indépendante du rafraîchissement des profils.
+const GUILD_IDENTITY_BUDGET_MS = 10_000;
 
 export async function GET(request: Request) {
   // Premier log AVANT toute condition — si cette ligne n'apparaît jamais
@@ -61,8 +64,23 @@ export async function GET(request: Request) {
         result
       );
     } catch (error) {
-      persistServerError("cron:refresh-discord-profiles", error, { route: "cron/refresh-discord-profiles" });
+      persistServerError("cron:refresh-discord-profiles", error, { route: "cron:refresh-discord-profiles" });
       logger.error("cron:refresh-discord-profiles", error, { durationMs: Date.now() - startedAt });
+    }
+
+    // A07 (constat du 03/12/2026) : l'icône du serveur n'était lue qu'au provisionnement. Cette passe
+    // horaire, qui parle déjà à Discord, relit le nom et l'icône de chaque communauté active et n'écrit
+    // que s'ils ont changé. Un échec ici ne doit jamais empêcher le rafraîchissement des profils ci-dessus.
+    try {
+      const identity = await refreshCommunityGuildIdentities({ deadline: new Date(Date.now() + GUILD_IDENTITY_BUDGET_MS) });
+      logger.info(
+        "cron:refresh-discord-profiles",
+        `icônes de serveur : ${identity.updated} mis à jour sur ${identity.checked} lu(s), ${identity.failed} échec(s).`,
+        identity
+      );
+    } catch (error) {
+      persistServerError("cron:refresh-discord-profiles", error, { route: "cron/refresh-discord-profiles", step: "guild-identity" });
+      logger.error("cron:refresh-discord-profiles", error, { step: "guild-identity" });
     }
   });
 
