@@ -52,7 +52,7 @@
 | Irregular | attribué à la main par le staff (prestige, aucun droit) |
 | Barème des défis | facile +1, moyen +2, difficile +3 étages |
 | Défi d'équipe quotidien | attribué à partir de **18:00 Europe/Paris** (le 1er décembre : 17:00 UTC) ; **éteint par défaut** |
-| Preuve, vote, contestation | preuve sous 48 h ; vote 24 h avec 3 votants distincts ; contestation sous 48 h |
+| Preuve, vote, contestation | preuve sous 48 h ; vote 24 h avec 2 votants distincts ; contestation sous 48 h |
 | Quotas | 1 défi solo par 12 h au plus ; 2 réussites validées par jour au plus |
 
 ## Une fois la checklist terminée

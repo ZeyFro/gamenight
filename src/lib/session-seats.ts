@@ -4,6 +4,7 @@ import { getIsolationScope, communityMemberUserWhere } from "@/lib/community-iso
 import { accessibleSessionWhere } from "@/lib/session-access";
 import { lockCreationMembers } from "@/lib/creation-intent";
 import { enqueueSessionAnnounceUpdate } from "@/lib/session-announce";
+import { requestSessionSpaceMemberSyncForUser } from "@/lib/session-space-queue";
 import { wallClockNow } from "@/lib/wallclock";
 import { planSessionSeats, type SeatStatus } from "@/lib/session-seat-plan";
 import { getEligibleUserIdsForNotificationChannel } from "@/lib/notification-channel-preferences";
@@ -40,13 +41,15 @@ export async function readSessionSeats(userId: string, sessionId: string) {
  * SessionSeat hérite de ce parent validé, aucune requête par id de siège reçu. */
 export async function changeSessionSeat(userId: string, sessionId: string, command: SeatCommand, origin?: DiscordSeatOrigin): Promise<SeatResult> {
   const scope = await getIsolationScope(userId);
-  return prisma.$transaction(async tx => {
+  let communityId: string | null = null;
+  const result = await prisma.$transaction<SeatResult>(async tx => {
     const scopedDb = scopedTransactionPrisma(tx, scope);
     const where = { id: sessionId, ...accessibleSessionWhere(userId, scope) };
     if (!await scopedDb.session.findFirst({ where, select: { id: true } })) return { ok: false, error: "access" };
     await scopedDb.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
     const session = await scopedDb.session.findFirst({ where, include: { decidedGame: { select: { maxPlayers: true } } } });
     if (!session) return { ok: false, error: "access" };
+    communityId = session.communityId;
     let receiptWhere;
     if (origin) {
       if (command.kind !== "join" && command.kind !== "leave") return { ok: false, error: "access" };
@@ -133,4 +136,10 @@ export async function changeSessionSeat(userId: string, sessionId: string, comma
     if (receiptWhere) await scopedDb.notificationEvent.create({ data: { ...receiptWhere.category_eventType_sourceId_occurrence, communityId: session.communityId, payload: { userId, kind: command.kind, status: plan.get(userId) ?? "DECLINED" } } });
     return { ok: true, status: plan.get(userId) };
   }, { timeout: 15_000 });
+  // Hors transaction : l'accès au fil/vocal privé est relu à l'exécution depuis
+  // l'état des sièges. Une inscription le rend, une désinscription le retire.
+  if (result.ok && (command.kind === "join" || command.kind === "leave")) {
+    await requestSessionSpaceMemberSyncForUser({ sessionId, communityId, userId });
+  }
+  return result;
 }

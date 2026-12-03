@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { groupNotifications } from "@/lib/notifications";
 import { isNotificationCenterEnabled, listOwnGamePingOptIns, MAX_GAME_PING_OPT_INS } from "@/lib/game-ping-optin";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatInstantFr } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -99,7 +99,7 @@ export default async function NotificationCenterPage({
                     {item.count > 1 && <span className="ml-1.5 text-xs text-muted">×{item.count}</span>}
                   </p>
                   <p className="text-xs text-muted">{item.message}</p>
-                  <p className="text-[10px] text-faint">{formatDateTimeFr(new Date(item.createdAtIso))}</p>
+                  <p className="text-[10px] text-faint">{formatInstantFr(new Date(item.createdAtIso))}</p>
                 </div>
                 {!item.read && (
                   <form action={markNotificationReadAction}>
