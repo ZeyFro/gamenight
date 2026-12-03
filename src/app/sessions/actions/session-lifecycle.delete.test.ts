@@ -81,6 +81,11 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/community-scoped-client", () => ({
   getScopedPrisma: async () => ({ session: { findUnique: sessionFindUnique } }),
+  scopedTransactionPrisma: () => ({ sessionDiscordSpace: { findUnique: sessionDiscordSpaceFindUnique } }),
+}));
+vi.mock("@/lib/community-isolation", () => ({
+  getIsolationScope: async () => ({ communityIds: [], includesDefault: true }),
+  isCommunityIsolationEnabled: () => false,
 }));
 
 import { deleteSessionAction } from "./session-lifecycle";

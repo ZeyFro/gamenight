@@ -14,7 +14,7 @@ import { getDefaultCommunityId } from "@/lib/default-community";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getScopedPrisma } from "@/lib/community-scoped-client";
+import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { getCurrentUser } from "@/lib/current-user";
@@ -26,7 +26,7 @@ import { canManageSession, effectiveVisibility } from "@/lib/session-visibility"
 import { announceSessionCreated } from "@/lib/discord-session-created";
 import { announceSessionModified } from "@/lib/discord-session-modified";
 import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityAndRecipients } from "@/lib/community-channels";
-import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
+import { getIsolationScope, isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { isRealDiscordFailure } from "@/lib/discord";
 import {
   enqueueSessionGamePing,
@@ -516,7 +516,8 @@ export async function deleteSessionAction(formData: FormData) {
     // Vocal et fil privés éventuels de l'espace de soirée, enfilés AVANT la
     // suppression de la ligne. La cascade emporte SessionDiscordSpace : les
     // identifiants des canaux voyagent donc dans le payload du nettoyage.
-    const space = await tx.sessionDiscordSpace.findUnique({
+    const scopedDb = scopedTransactionPrisma(tx, await getIsolationScope(user.id, tx));
+    const space = await scopedDb.sessionDiscordSpace.findUnique({
       where: { sessionId }, select: { threadId: true, voiceChannelId: true },
     });
     await enqueueSessionSpaceSync({
