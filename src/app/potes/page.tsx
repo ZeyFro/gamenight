@@ -3,8 +3,13 @@ import { otherMembersLabel } from "@/lib/group-stats-rules";
 import { publicPlayerName } from "@/lib/public-name";
 import { getGroupMemberCounts } from "@/lib/member-counts";
 import { FriendsPanel } from "@/components/potes/FriendsPanel";
-import { isFriendsEnabled, normalizeFriendSearch } from "@/lib/friends-rules";
-import { listFriendIds, listFriendRequests, searchMembersByName } from "@/lib/friends";
+import { isFriendsEnabled } from "@/lib/friends-rules";
+import { listFriendIds, listFriendRequests } from "@/lib/friends";
+import { FavoritesPanel } from "@/components/potes/FavoritesPanel";
+import { listPoteFavorites } from "@/lib/pote-favorites";
+import { isPoteFavoritesEnabled } from "@/lib/pote-favorites-rules";
+import { searchCommunityMembers } from "@/lib/pote-directory";
+import { listQuickInviteSessions } from "@/lib/pote-invites";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
@@ -103,8 +108,15 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   const memberCounts = await getGroupMemberCounts(user.id);
   const friendIds = friendsEnabled ? await listFriendIds(user.id) : [];
   const friendRequests = friendsEnabled ? await listFriendRequests(user.id) : { incoming: [], outgoing: [] };
+  // Favoris personnels (§ C128, évolution) : mon petit cercle, sans demande d'ami ni permission supplémentaire.
+  const favoritesEnabled = isPoteFavoritesEnabled();
+  const favorites = favoritesEnabled ? await listPoteFavorites(user.id) : [];
+  // Recherche paginée côté serveur (20 par page) : jamais toute la communauté dans le navigateur.
   const searchQuery = friendsEnabled && typeof params.q === "string" ? params.q : "";
-  const searchHits = friendsEnabled && normalizeFriendSearch(searchQuery) ? await searchMembersByName(user.id, searchQuery) : null;
+  const directory = friendsEnabled && searchQuery.trim() ? await searchCommunityMembers(user.id, searchQuery, params.page) : null;
+  // Invitation directe à une de mes soirées, sans amitié GameNight préalable.
+  const invitableSessions = friendsEnabled ? await listQuickInviteSessions(user.id) : [];
+  const inviteSent = friendsEnabled && params.invite === "sent";
 
   const scopedDb = await getActiveScopedPrisma(user.id);
   const rawPotes = await prisma.user.findMany({
@@ -205,7 +217,15 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
         </Card>
       )}
 
-      {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} query={normalizeFriendSearch(searchQuery) ?? ""} hits={searchHits} />}
+      {inviteSent && (
+        <Card>
+          <p role="status" className="text-sm text-foreground">Invitation envoyée : la personne la retrouve dans ses soirées, sans avoir eu besoin de devenir ton ami GameNight.</p>
+        </Card>
+      )}
+
+      {friendsEnabled && <FavoritesPanel favorites={favorites} sessions={invitableSessions} />}
+
+      {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} directory={directory} />}
 
       {(levelsEnabled || importedRanksEnabled || matchingEnabled) && <Card>
         <form action="/potes" method="get" className="flex flex-wrap items-end gap-3">
