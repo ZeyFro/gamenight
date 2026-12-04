@@ -176,6 +176,9 @@ export default async function SessionInvitesPage({
                 </select>
               </label>
               <Button type="submit" variant="secondary" size="sm">Enregistrer</Button>
+              <p className="basis-full text-xs text-muted" data-testid="places-hint">
+                Nombre de places et liste d’attente : bloc « Places et liste d’attente » de la <Link href={`/sessions/${sessionId}`} className="underline">page de la soirée</Link>, disponible une fois le jeu retenu.
+              </p>
             </form>
           ) : (
             <p className="text-sm text-muted">Visibilité : {session.visibility === "PUBLIC" ? "publique" : session.visibility === "APPLICATION" ? "sur candidature" : "privée"}.</p>

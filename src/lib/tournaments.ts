@@ -92,6 +92,33 @@ export function tournamentBracketSize(maxPlayers: number, format: "INDIVIDUAL" |
   return bracketSizeFor(format === "TEAMS" ? maxPlayers / 2 : maxPlayers);
 }
 
+/**
+ * Minimum d'inscrits pour lancer le tournoi avant que toutes les places soient prises : au moins un joueur par match du premier tour
+ * (tableau de 8 places → 4 inscrits, jamais de match entièrement vide) ; par équipes, 4 inscrits, en nombre pair.
+ * Source unique du garde-fou de `buildBracketInTransaction`, du bouton « Lancer le tournoi » et de son message.
+ */
+export function minParticipantsToLaunch(maxPlayers: number, format: "INDIVIDUAL" | "TEAMS"): number {
+  return format === "TEAMS" ? 4 : tournamentBracketSize(maxPlayers, format) / 2;
+}
+
+/** Vrai si le nombre d'inscrits permet de lancer (par équipes : aussi un nombre pair). */
+export function canLaunchTournament(participantCount: number, maxPlayers: number, format: "INDIVIDUAL" | "TEAMS"): boolean {
+  return participantCount >= minParticipantsToLaunch(maxPlayers, format) && (format !== "TEAMS" || participantCount % 2 === 0);
+}
+
+/** Phrase affichée au créateur tant que le lancement est impossible ; null s'il est possible. */
+export function launchBlockedMessage(participantCount: number, maxPlayers: number, format: "INDIVIDUAL" | "TEAMS"): string | null {
+  if (canLaunchTournament(participantCount, maxPlayers, format)) return null;
+  const min = minParticipantsToLaunch(maxPlayers, format);
+  if (participantCount < min) {
+    const missing = min - participantCount;
+    return format === "TEAMS"
+      ? `Il faut au moins ${min} inscrits (en nombre pair) pour lancer le tournoi : il en manque ${missing}.`
+      : `Il faut au moins ${min} inscrits pour lancer ce tournoi (tableau de ${tournamentBracketSize(maxPlayers, format)} places, un joueur au moins par match) : il en manque ${missing}.`;
+  }
+  return "Il faut un nombre pair d'inscrits pour lancer un tournoi par équipes.";
+}
+
 /** Nombre de rounds pour une taille de bracket donnée (4 → 2, 8 → 3). */
 export function totalRoundsFor(bracketSize: number): number {
   return Math.log2(bracketSize);
@@ -311,7 +338,7 @@ export async function buildBracketInTransaction(
   // trop peu de participants pour remplir au moins un joueur par match —
   // no-op plutôt qu'un bracket avec des matchs entièrement vides.
   if (tournament.format === "TEAMS" && !pairTournamentParticipants(participants)) return;
-  if (participants.length < (tournament.format === "TEAMS" ? 4 : matchCount)) return;
+  if (participants.length < minParticipantsToLaunch(tournament.maxPlayers, tournament.format)) return;
 
   const shuffled = shuffle(participants);
 

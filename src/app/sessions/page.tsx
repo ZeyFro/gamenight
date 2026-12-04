@@ -270,7 +270,9 @@ export default async function SessionsPage({
                   Une soirée privée reste invisible à toute personne non invitée. Une soirée
                   publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
                   jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une
-                  fois le vote terminé.
+                  fois le vote terminé. Pour une soirée sur candidature, le nombre de places se
+                  règle sur la page de la soirée, dans le bloc « Places et liste d’attente »,
+                  une fois le jeu retenu : au-delà, les participants passent en liste d’attente.
                 </span>
               </label>
             )}
