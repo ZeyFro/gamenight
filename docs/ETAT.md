@@ -3,7 +3,7 @@
 > Mis à jour le 02/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 146 / 179 (hors 🚫 8) · 🟡 16 · ❌ 5 · ⬜ 12**
+**Compteurs : ✅ 146 / 178 (hors 🚫 9) · 🟡 16 · ❌ 5 · ⬜ 11**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -25,7 +25,7 @@
 - Date, agent et compte sont « — » tant que la source ne les donne pas : ne jamais les inventer.
 
 ## Hors cahier : après le serveur maison (🚫)
-VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'activité Discord et du vocal (C101), bannière du serveur Discord (C108, C111, C112 — décision Maxime du 01/12 : dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint). Restent DANS le cahier : traduction (C095) et import automatique des rangs par API officielles gratuites (C102). Boosters Nitro : +10 % d'XP en plus du cosmétique (le futur VIP devra rester au-dessus).
+VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'activité Discord et du vocal (C101), bannière du serveur Discord (C108, C111, C112 — décision Maxime du 01/12 : dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint). Reste DANS le cahier : traduction (C095). Import automatique des rangs (C102) retiré le 04/12 (décision de Maxime). Boosters Nitro : +10 % d'XP en plus du cosmétique (le futur VIP devra rester au-dessus).
 
 ## À faire par le testeur ZeyFro (Discord, pas de code)
 - A02 : retirer les messages de départ Koya dans #bienvenue.
@@ -59,7 +59,7 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C098 | Validation IA des preuves | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C099 | Discord Activities | CAHIER_FINAL | ⬜ | — | — | — | — | Rien avant le lancement. Version minimale livrée derrière un interrupteur éteint (`DISCORD_GAME_VOTE_ACTIVITY_ENABLED`) : page intégrée `/discord/activity` avec, en tête, la soirée du jour (titre, heure, jeu retenu, joueurs inscrits) avant les jeux à voter, échange OAuth Discord et votes authentifiés. Reste : validation dans le client Discord (aucun compte Discord réel côté agent). Test d’intégration : `src/app/api/discord/activity/votes/today-session.integration.test.ts` (4 cas : confirmés, votants, filtres jour/communauté/annulée, interrupteur éteint) |
 | C101 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
-| C102 | Rangs importés via API officielles (Riot, Hypixel) | CAHIER_FINAL | ⬜ | — | — | — | — | Livré derrière un interrupteur éteint : cron `api/cron/game-rank-import`, fournisseurs Riot (LoL/TFT/Valorant), Faceit (CS2), Steam et Hypixel, `docs/CLES_API.md` avec les noms exacts des variables. Reste : fournir les clés, passer `GAME_RANK_IMPORT_ENABLED` à `true` et vérifier un import réel |
+| C102 | Rangs importés via API officielles (Riot, Hypixel) | CAHIER_FINAL | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 (pas d’agrégateur gratuit couvrant tous les jeux, clés Riot/Hypixel soumises à validation) ; code et interrupteur conservés, non utilisés au lancement. |
 | C103 | VIP payant cosmétique et confort | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C108 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
 | C111 | Direction artistique (Tower of God, science-fiction, holographique, humour) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
