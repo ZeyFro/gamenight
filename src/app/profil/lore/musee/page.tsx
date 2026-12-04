@@ -14,7 +14,7 @@ function Fields({ item }: { item?: { kind: string; title: string; description: s
   const fieldClass = "min-h-11 rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground";
   return <>
     <label className="flex flex-col gap-1 text-sm">Catégorie<select name="kind" className={fieldClass} defaultValue={item?.kind ?? "FAME"}>
-      <option value="FAME">Exploit — Hall of Fame</option><option value="SHAME">Fail — Hall of Shame</option>
+      <option value="FAME">Exploit — Panthéon</option><option value="SHAME">Raté — Panthéon des ratés</option>
     </select></label>
     <label className="flex flex-col gap-1 text-sm">Titre<input name="title" required maxLength={120} className={fieldClass} defaultValue={item?.title} /></label>
     <label className="flex flex-col gap-1 text-sm">Le souvenir<textarea name="description" required maxLength={4000} rows={3} className={fieldClass} defaultValue={item?.description} /></label>

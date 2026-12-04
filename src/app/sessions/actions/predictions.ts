@@ -12,7 +12,7 @@ import { pronosticSchema, xpBetSchema } from "@/lib/validations";
 import type { ToggleVoteResult } from "./proposals-votes";
 
 /**
- * Sprint 4 (Pronostics) — "🔮 Qui va carry ?" sur une soirée `SCHEDULED`.
+ * Sprint 4 (Pronostics) — « 🔮 Qui va faire la différence ? » sur une soirée `SCHEDULED`.
  * Réservée aux mêmes participants que le vote de superlatifs à venir
  * (`getPronosticEligibleUsers`, même définition de présence que partout
  * ailleurs) — pas de sens à prédire pour une soirée à laquelle on ne
