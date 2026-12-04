@@ -4,6 +4,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import {
   applyDecision,
+  canApplyAfterRefusal,
   canManageSession,
   canViewSessionPreview,
   discoverableSessionWhere,
@@ -99,9 +100,17 @@ describe("applyDecision", () => {
     expect(applyDecision(app, "u", "ACTIVE", null, NOW, true)).toEqual({ ok: false, reason: "invited" });
     expect(applyDecision(app, "creator", null, null, NOW, true)).toEqual({ ok: false, reason: "own" });
   });
-  it("une candidature refusée ou un retrait ne se rouvre pas", () => {
-    expect(applyDecision(app, "u", null, "DECLINED", NOW, true)).toEqual({ ok: false, reason: "declined" });
+  it("un invité retiré ne se rouvre jamais seul", () => {
     expect(applyDecision(app, "u", "REVOKED", "ACCEPTED", NOW, true)).toEqual({ ok: false, reason: "declined" });
+  });
+
+  it("après un refus, une seule nouvelle candidature est autorisée ; le second refus est définitif", () => {
+    expect(canApplyAfterRefusal(0)).toBe(true);
+    expect(canApplyAfterRefusal(1)).toBe(true);
+    expect(canApplyAfterRefusal(2)).toBe(false);
+
+    expect(applyDecision(app, "u", null, "DECLINED", NOW, true, 1)).toEqual({ ok: true, reuse: true });
+    expect(applyDecision(app, "u", null, "DECLINED", NOW, true, 2)).toEqual({ ok: false, reason: "declined" });
   });
   it("refuse une soirée fermée", () => {
     expect(applyDecision({ ...app, status: "CANCELLED" }, "u", null, null, NOW, true)).toEqual({ ok: false, reason: "closed" });

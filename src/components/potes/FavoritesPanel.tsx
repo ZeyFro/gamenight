@@ -28,14 +28,14 @@ export function FavoritesPanel({ favorites, sessions }: { favorites: PoteFavorit
           Aucun favori pour l’instant. Utilise l’étoile dans la recherche ou sur la fiche d’un joueur pour l’ajouter ici.
         </p>
       ) : (
-        <ul className="mt-3 grid gap-3" aria-label="Mes favoris">
+        <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3" aria-label="Mes favoris">
           {favorites.map((favorite) => (
-            <li key={favorite.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+            <li key={favorite.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <span className="flex min-w-0 max-w-full items-center gap-2 text-sm text-foreground">
                 <Avatar src={favorite.avatar} alt="" size={32} />
-                <Link href={`/potes/${favorite.id}`} className="truncate font-medium hover:underline">{favorite.name}</Link>
+                <Link href={`/potes/${favorite.id}`} className="min-w-0 truncate font-medium hover:underline">{favorite.name}</Link>
               </span>
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 {sessions.length > 0 ? <QuickInviteForm guestId={favorite.id} sessions={sessions} /> : <NewSessionLink />}
                 <form action={removePoteFavoriteAction}>
                   <input type="hidden" name="targetId" value={favorite.id} />

@@ -252,6 +252,31 @@ describe.skipIf(!TEST_DATABASE_URL)(
         expect(announceBody.allowed_mentions).toEqual({ parse: [] });
       });
 
+      it("fil réclamé par un passage concurrent pendant l'envoi de l'annonce : créé dans le MÊME passage, sans attendre le cron", async () => {
+        const creator = await makeUser();
+        const game = await makeGame(creator.id);
+        const tournament = await makeTournament(creator.id, game.id);
+        await announceLib.enqueueTournamentCreationDeliveries(tournament.id);
+
+        // Pendant le GET de vérification de l'annonce (RESERVED, pas encore
+        // SENT), un second passage (kick `after()` imbriqué) réclame le fil.
+        let concurrentOutcome: Awaited<ReturnType<typeof processOne>> = null;
+        fetchMock.mockImplementationOnce(async () => {
+          concurrentOutcome = await processOne();
+          return jsonResponse(200, { id: "chan-tournois", type: 0, guild_id: "guild-1" });
+        });
+        mockSendOk("chan-tournois");
+        expect((await processOne())?.outcome).toBe("sent");
+        expect(concurrentOutcome).toMatchObject({ outcome: "retrying" });
+
+        // Le passage qui vient de poster l'annonce enchaîne sur le fil, à la
+        // même heure (aucune avance d'horloge).
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-tournois" }));
+        expect((await processOne())?.outcome).toBe("sent");
+        expect(String(fetchMock.mock.calls[2][0])).toContain("/channels/chan-tournois/messages/msg-announce/threads");
+        expect(await announceLib.getTournamentAnnounceStatus(tournament.id)).toEqual({ announce: "sent", thread: "sent" });
+      });
+
       it("lancement (bracket construit) : EDIT de l'annonce reflète l'état « en cours », aucun GET (référence déjà confirmée)", async () => {
         const creator = await makeUser();
         const game = await makeGame(creator.id);
