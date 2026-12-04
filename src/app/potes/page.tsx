@@ -6,6 +6,7 @@ import { FriendsPanel } from "@/components/potes/FriendsPanel";
 import { isFriendsEnabled } from "@/lib/friends-rules";
 import { listFriendIds, listFriendRequests } from "@/lib/friends";
 import { FavoritesPanel } from "@/components/potes/FavoritesPanel";
+import { PotesFilterForm } from "@/components/potes/PotesFilterForm";
 import { listPoteFavorites } from "@/lib/pote-favorites";
 import { isPoteFavoritesEnabled } from "@/lib/pote-favorites-rules";
 import { searchCommunityMembers } from "@/lib/pote-directory";
@@ -40,9 +41,9 @@ import { getProfileVisibility, isProfileVisibilityEnabled, profileVisibilityWher
 import { Button } from "@/components/ui/Button";
 import { setProfileVisibilityAction } from "./visibility-actions";
 import { gameLevelUserWhere, levelKey, loadVisibleLevels, parseGameLevelFilter } from "@/lib/game-level-filter";
-import { GAME_LEVELS, GAME_LEVEL_LABELS, isGameLevelsEnabled } from "@/lib/game-levels-rules";
+import { GAME_LEVEL_LABELS, isGameLevelsEnabled } from "@/lib/game-levels-rules";
 import { uniqueGameOptions, equivalentGameIds } from "@/lib/game-search";
-import { COMMUNITY_PREFERENCES, isPlayerMatchingEnabled, parsePlayerMatchingFilters, PLAY_HABITS, PLAYER_LANGUAGES, playerMatchingUserWhere } from "@/lib/player-matching-rules";
+import { isPlayerMatchingEnabled, parsePlayerMatchingFilters, playerMatchingUserWhere } from "@/lib/player-matching-rules";
 import { loadCompatiblePartners } from "@/lib/player-matching";
 import { isTonightEnabled } from "@/lib/tonight-rules";
 import { GAME_RANK_LABELS, isGameRankImportEnabled } from "@/lib/game-rank-import";
@@ -51,9 +52,9 @@ export const metadata = pageMetadata("Potes");
 
 function QuickStat({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <div className="flex flex-1 flex-col items-center gap-0.5 rounded-lg bg-background px-2 py-2 text-center">
-      <span className="text-sm font-bold text-foreground">{value}</span>
-      <span className="text-[10px] text-muted">{label}</span>
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg bg-background px-2 py-2 text-center">
+      <span className="max-w-full truncate text-sm font-bold text-foreground">{value}</span>
+      <span className="max-w-full truncate text-[10px] text-muted">{label}</span>
     </div>
   );
 }
@@ -227,52 +228,25 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
 
       {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} directory={directory} />}
 
-      {(levelsEnabled || importedRanksEnabled || matchingEnabled) && <Card>
-        <form action="/potes" method="get" className="flex flex-wrap items-end gap-3">
-          {levelsEnabled && <>
-            <label className="grid gap-1 text-sm">Recherche de jeu
-              <input name="gameQuery" type="search" maxLength={100} defaultValue={gameQuery} placeholder="Ex. Valheim" className="rounded-lg border border-border bg-background px-3 py-2 text-base" />
-            </label>
-            <label className="grid gap-1 text-sm">Jeu
-              <select name="gameId" defaultValue={levelFilter.gameId ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Choisir un jeu</option>{levelGames.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}</select>
-            </label>
-            <label className="grid gap-1 text-sm">Niveau de jeu
-              <select name="level" defaultValue={levelFilter.level ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Tous</option>{GAME_LEVELS.map((level) => <option key={level} value={level}>{GAME_LEVEL_LABELS[level]}</option>)}</select>
-            </label>
-            <label className="grid gap-1 text-sm">Comparaison
-              <select name="levelMatch" defaultValue={levelFilter.levelMatch ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Ce niveau ou plus</option><option value="exact">Ce niveau exactement</option></select>
-            </label>
-          </>}
-          {importedRanksEnabled && <label className="grid gap-1 text-sm">Rang importé
-            <input name="rank" type="search" maxLength={100} defaultValue={rankFilter} placeholder="Ex. Gold, FACEIT 8" className="rounded-lg border border-border bg-background px-3 py-2 text-base" />
-          </label>}
-          {matchingEnabled && <>
-            <label className="grid gap-1 text-sm">Langue
-              <select name="language" defaultValue={matchingFilter.language ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Toutes</option>{PLAYER_LANGUAGES.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select>
-            </label>
-            <label className="grid gap-1 text-sm">Habitude
-              <select name="habit" defaultValue={matchingFilter.habit ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Toutes</option>{PLAY_HABITS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select>
-            </label>
-            <label className="grid gap-1 text-sm">Ambiance
-              <select name="preference" defaultValue={matchingFilter.preference ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Toutes</option>{COMMUNITY_PREFERENCES.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select>
-            </label>
-            <label className="grid gap-1 text-sm">Centre d’intérêt
-              <select name="tagId" defaultValue={matchingFilter.tagId ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-base"><option value="">Tous</option>{interestTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</select>
-            </label>
-          </>}
-          <Button type="submit" size="sm">Appliquer les filtres</Button>
-          <Link href="/potes" className="text-sm text-accent">Réinitialiser</Link>
-        </form>
-        {levelFilterInvalid && <p role="alert" className="mt-2 text-sm text-destructive">Choisis un jeu pour filtrer par niveau de jeu.</p>}
-        {matchingFilterInvalid && <p role="alert" className="mt-2 text-sm text-destructive">Choisis parmi les options proposées.</p>}
-        {levelGames.length === 0 && levelsEnabled && <p className="mt-2 text-sm text-muted">Aucun jeu ne correspond à cette recherche.</p>}
-      </Card>}
+      {(levelsEnabled || importedRanksEnabled || matchingEnabled) && <PotesFilterForm
+        levelsEnabled={levelsEnabled}
+        importedRanksEnabled={importedRanksEnabled}
+        matchingEnabled={matchingEnabled}
+        gameQuery={gameQuery}
+        levelGames={levelGames}
+        levelFilter={levelFilter}
+        rankFilter={rankFilter}
+        matchingFilter={matchingFilter}
+        interestTags={interestTags}
+        levelFilterInvalid={levelFilterInvalid}
+        matchingFilterInvalid={matchingFilterInvalid}
+      />}
 
       {partners.length > 0 && <Card>
         <h2 className="font-semibold text-foreground">Partenaires compatibles</h2>
         <p className="mt-1 text-sm text-muted">Proposés parmi les membres affichés d’après vos jeux en commun et vos réponses dans les paramètres. Les profils masqués ne sont jamais proposés.</p>
         <ul className="mt-3 grid gap-2" aria-label="Partenaires compatibles">
-          {partners.map((partner) => <li key={partner.userId} className="text-sm">
+          {partners.map((partner) => <li key={partner.userId} className="break-words text-sm">
             <Link href={`/potes/${partner.userId}`} className="font-medium text-accent hover:underline">{poteNames.get(partner.userId)}</Link>
             <span className="text-muted"> · {partner.reasons.join(" · ")}</span>
           </li>)}

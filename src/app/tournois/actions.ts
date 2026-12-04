@@ -12,6 +12,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { assertDailyCreationQuota, DailyCreationLimitError, TOURNAMENT_QUOTA_ERROR_KEY } from "@/lib/creation-quota";
 import {
   generateBracket,
+  canLaunchTournament,
   declareWinner,
   cancelTournament,
   deleteTournament,
@@ -309,12 +310,13 @@ export async function launchTournamentAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const tournament = await scopedDb.tournament.findUnique({
     where: { id: tournamentId },
-    select: { createdById: true, status: true, format: true, participants: { select: { userId: true } } },
+    select: { createdById: true, status: true, format: true, maxPlayers: true, participants: { select: { userId: true } } },
   });
   if (!tournament || tournament.createdById !== user.id || tournament.status !== "REGISTRATION") {
     return;
   }
-  if (tournament.format === "TEAMS" && (tournament.participants.length < 4 || tournament.participants.length % 2 !== 0)) return;
+  // Refus explicite (jamais silencieux) : le créateur voit pourquoi rien ne change.
+  if (!canLaunchTournament(tournament.participants.length, tournament.maxPlayers, tournament.format)) redirect(`/tournois/${tournamentId}?error=launch_min`);
 
   await generateBracket(tournamentId);
   revalidatePath(`/tournois/${tournamentId}`);

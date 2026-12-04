@@ -11,12 +11,12 @@ import { formatDateTimeFr } from "@/lib/wallclock";
 export function QuickInviteForm({ guestId, sessions }: { guestId: string; sessions: QuickInviteSession[] }) {
   if (sessions.length === 0) return null;
   return (
-    <form action={quickInvitePoteAction} className="flex flex-wrap items-center gap-2">
+    <form action={quickInvitePoteAction} className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <input type="hidden" name="guestUserId" value={guestId} />
       <select
         name="sessionId"
         aria-label="Soirée à laquelle inviter"
-        className="max-w-full rounded-lg border border-border bg-background px-2 py-1 text-xs"
+        className="min-w-0 max-w-full truncate rounded-lg border border-border bg-background px-2 py-1 text-xs"
       >
         {sessions.map((session) => (
           <option key={session.id} value={session.id}>
