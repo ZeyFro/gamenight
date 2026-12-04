@@ -688,8 +688,39 @@ export async function finalizeDeliverySuccess(
       "Finalisation succès orpheline (réservation déjà reprise ou expirée)",
       { id }
     );
+    return false;
   }
-  return result.count === 1;
+  await wakeDeliveriesWaitingOnSameSource(id);
+  return true;
+}
+
+/**
+ * Réveille les livraisons de la MÊME entité (même `category` + `sourceId`
+ * d'événement) reportées faute de dépendance (`resolver:dependency_not_ready`,
+ * backoff de 2 min) dès qu'une livraison de cette entité aboutit : le fil d'un
+ * tournoi attend l'annonce sur un autre `targetSlot`. Sans ce réveil, un
+ * passage concurrent de l'executor (kick `after()` imbriqué, déclenché par les
+ * MP que le résolveur de l'annonce met en file AVANT son appel Discord) qui a
+ * réclamé le fil pendant l'envoi de l'annonce le repoussait de 2 min : le
+ * passage en cours, qui venait de poster l'annonce, ne le voyait plus dû et le
+ * fil n'était créé qu'au passage suivant du cron. Seul `nextAttemptAt` change :
+ * statut, tentatives et ordre (`sequence`) restent ceux de la file.
+ */
+async function wakeDeliveriesWaitingOnSameSource(id: string): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "NotificationDelivery" AS waiting
+    SET "nextAttemptAt" = NULL
+    FROM "NotificationEvent" AS waiting_event, "NotificationDelivery" AS done, "NotificationEvent" AS done_event
+    WHERE done.id = ${id}
+      AND done_event.id = done."eventId"
+      AND waiting."eventId" = waiting_event.id
+      AND waiting_event.category = done_event.category
+      AND waiting_event."sourceId" = done_event."sourceId"
+      AND waiting.id <> done.id
+      AND waiting.status = 'PENDING'
+      AND waiting."errorClass" = 'resolver:dependency_not_ready'
+      AND waiting."nextAttemptAt" IS NOT NULL
+  `;
 }
 
 export interface FinalizeFailureInput {

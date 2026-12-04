@@ -44,7 +44,7 @@ const ANNOUNCE_STATUS_LABELS: Record<"pending" | "sent" | "failed", { text: stri
 };
 
 const THREAD_STATUS_LABELS: Record<"pending" | "sent" | "failed", { text: string; tone: "accent" | "warning" | "neutral" }> = {
-  pending: { text: "⏳ Fil en attente de création", tone: "neutral" },
+  pending: { text: "⏳ Fil en cours de création, quelques minutes", tone: "neutral" },
   sent: { text: "✓ Fil créé", tone: "accent" },
   failed: { text: "⚠️ Échec de création du fil", tone: "warning" },
 };
