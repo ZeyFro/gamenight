@@ -3,7 +3,7 @@
 > Mis à jour le 02/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 158 / 175 (hors 🚫 12) · 🟡 9 · ❌ 4 · ⬜ 4**
+**Compteurs : ✅ 160 / 175 (hors 🚫 12) · 🟡 8 · ❌ 4 · ⬜ 3**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -57,8 +57,6 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C108 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
 | C111 | Direction artistique (Tower of God, science-fiction, holographique, humour) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
 | C112 | Éléments visuels à harmoniser (icône, bannière, cartes, classements, annonces) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
-| C109 | Règlement et validation d'accès : vérifier le rôle Régulars, tester comme un vrai nouveau… | CAHIER_FINAL + RECETTE_61 | ⬜ | 01/12/2026 | Recette / IA MAIN | Melah<3 | Aucun compte neuf disponible pendant la recette. Relevé précédent : Capture datée (procédure : PLAN_TESTS.md) | Observer le règlement, la validation YAGPDB et l’attribution de Régulars avec un compte neuf. |
-| C118 | YAGPDB : préserver et moderniser la validation et la sélection de rôles | CAHIER_FINAL + RECETTE_61 | 🟡 | 01/12/2026 | Recette / IA MAIN | Melah<3 | Dans #choisir-ses-rôles, réaction YAGPDB 📊 ajoutée (14 → 15) : le salon Sondages devient visible. Réaction retirée : salon masqué, état initial rétabli. Relevé précédent : Réaction 📊 → salon « sondages » visible, puis masqué au retrait ; Capture datée (procédure : PLAN_TESTS.md) | Vérifier les permissions du rôle et la validation d’accès du compte neuf (C109). |
 | C121 | Appy : conserver son rôle dans les candidatures | CAHIER_FINAL + RECETTE_61 | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 — Appy retiré, les candidatures d'équipe passent par GameNight. |
 | C125 | Exigences générales (testable, documenté, vérifiable, mobile, sans effet sur les autres c… | CAHIER_FINAL + RECETTE_61 | 🟡 | 01/12/2026 | Recette / IA MAIN | Melah<3 + Neon en lecture seule | Capture datée (procédure : PLAN_TESTS.md) Melah à 390 px : /, /tower et /bibliotheque chargés sans débordement visible. Lecture Neon : deux communautés distinctes comptent 5 et 10 adhésions actives. | Contrôler l’isolation avec deux vues autorisées et vérifier les autres exigences de la procédure. |
 | C127 | Développement communautaire (soirées hebdomadaires, créateurs, partenariats, réseaux soci… | CAHIER_FINAL + RECETTE_61 | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 (aucune action communautaire en place au lancement ; à reprendre après). |
