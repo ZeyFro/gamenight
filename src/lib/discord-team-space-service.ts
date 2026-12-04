@@ -61,6 +61,8 @@ export interface SpaceProvisionResult {
   channelId?: string;
   /** Salon vocal privé permanent (option A). */
   voiceChannelId?: string;
+  /** Vrai si CE passage a créé le salon textuel (jamais pour un salon déjà lié ou retrouvé) : déclenche le message de bienvenue. */
+  channelCreated?: boolean;
   steps?: TeamSpaceApplyResult["steps"];
 }
 
@@ -384,6 +386,7 @@ export async function provisionTeamSpace(input: {
       status: applied.status === "partial" ? "partial" : created ? "created" : "reused",
       channelId: applied.channelId,
       voiceChannelId: applied.voiceChannelId,
+      channelCreated: applied.channelCreated === true,
       steps: applied.steps,
     };
   } catch (error) {

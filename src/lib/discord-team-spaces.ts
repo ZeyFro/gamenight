@@ -558,6 +558,8 @@ export type TeamSpaceApplyResult = {
   /** Identifiants réellement obtenus/créés — à persister par l'appelant. */
   channelId?: string;
   voiceChannelId?: string;
+  /** Vrai si le salon textuel a été créé par cette application du plan (étape « create » réussie). */
+  channelCreated?: boolean;
 };
 
 /**
@@ -587,6 +589,7 @@ export async function applyTeamSpacePlan(
   let voiceFailed = false;
   let channelId: string | undefined;
   let voiceChannelId: string | undefined;
+  let channelCreated = false;
 
   for (const step of plan.steps) {
     // Les membres sont traités après la boucle (le rôle doit exister).
@@ -626,7 +629,7 @@ export async function applyTeamSpacePlan(
           ...(plan.categoryId ? { parentId: plan.categoryId } : {}),
         });
         if (step.channelType === CHANNEL_TYPE_VOICE) voiceChannelId = created.id;
-        else channelId = created.id;
+        else { channelId = created.id; channelCreated = true; }
       }
       steps.push({ key: step.key, kind: step.kind, status: "ok" });
     } catch (error) {
@@ -672,5 +675,5 @@ export async function applyTeamSpacePlan(
   }
 
   const failed = steps.some((step) => step.status === "failed");
-  return { status: failed ? "partial" : "applied", steps, channelId, voiceChannelId };
+  return { status: failed ? "partial" : "applied", steps, channelId, voiceChannelId, channelCreated };
 }
