@@ -543,3 +543,53 @@ Ces neuf éléments ont déjà leur code et leurs tests. Ce qui manque est un **
 ### Distinction à conserver pour C093
 
 Le correctif de la PR #743 ne prouve que les **libellés** : « Échecs d’envoi Discord (total) », « N groupes … M occurrences cumulées », l'état vide et la limite de liste annoncée. Il ne prouve **pas** une livraison. La preuve C093 reste une **livraison suivie jusqu'au message reçu** : déclencher une écriture Discord, suivre sa ligne `NotificationDelivery` jusqu'à `SENT`, puis constater le message dans le salon. Les deux preuves sont séparées et ne se remplacent pas.
+
+---
+
+## Nettoyage des objets « [TEST] » (soirées, tournois, projets, défis, équipe TEST RECETTE)
+
+**Ce qu'on prouve** : les objets créés pour la recette ne restent ni en base ni dans Discord, et aucun objet réel n'est touché.
+
+**Principe** : un objet n'est candidat que s'il porte le marqueur explicite `[TEST]` dans son nom ou son titre, ou si l'équipe s'appelle exactement « TEST RECETTE ». Aucune ressemblance, aucun « test » seul : une vraie soirée nommée « Soirée test » n'est **jamais** listée. L'inventaire est en **lecture seule** (`scripts/inventory-test-objects.mjs`) : il liste ce qui *serait* supprimé et ne supprime rien.
+
+**Prérequis** : un accès `DATABASE_URL` en lecture (console SQL ou variable locale), et pour les suppressions un compte **créateur** de chaque objet (ou administrateur) sur le site ; un accès Discord de modération pour les salons restants.
+
+### Étape 1 — Simulation (obligatoire d'abord)
+
+1. Lancer, sans rien modifier :
+   `DATABASE_URL='<url de lecture>' node scripts/inventory-test-objects.mjs`
+   (ajouter `--community <id>` pour restreindre à un serveur, `--json` pour un rapport machine).
+2. Relever le total et la liste : identifiant, nom, statut, fil et vocal Discord enregistrés.
+3. **Contrôler chaque ligne** : aucun objet sans `[TEST]` ne doit apparaître. Si un objet réel apparaît, **arrêter** et signaler l'écart : ne rien supprimer.
+4. Consigner la sortie (date, compte, nombre par catégorie) dans le journal tenu par Maxime, sans secret.
+
+### Étape 2 — Suppression par les chemins normaux de l'application
+
+Supprimer dans cet ordre, un objet à la fois, en repartant de l'identifiant listé (jamais d'après le nom) :
+
+1. **Soirées** : ouvrir `/sessions/<id>` avec son créateur (ou un administrateur) et utiliser le bouton de suppression. La suppression enfile aussi la suppression du fil (`enqueueSessionThreadDelete`) ; le vocal temporaire est nettoyé par la file.
+2. **Tournois** : la suppression n'est possible qu'en inscription (`REGISTRATION`) depuis la page du tournoi. Un tournoi `[TEST]` déjà lancé se termine ou s'annule par les actions normales ; ne pas inventer de suppression.
+3. **Projets** : ouvrir `/projets/<id>` avec l'organisateur et utiliser la suppression du projet (les fils public et privé sont enfilés pour suppression).
+4. **Défis Tower** : il n'existe **pas** de suppression de défi, seulement la désactivation. Utiliser `/tower-admin desactiver id:<id>` (réservé au propriétaire) : le défi ne sort plus du catalogue, les tentatives et preuves déjà attribuées restent lisibles. Ne jamais supprimer une ligne `TowerChallengeDefinition` à la main : des tentatives y sont rattachées.
+5. **Équipe « TEST RECETTE »** : la dissoudre depuis `/equipes` (le dernier membre déclenche la dissolution et la suppression de ses salons). Archiver au préalable si le bouton le propose : les salons d'équipe sont renommés « archivé », jamais supprimés par le code ; leur suppression réelle se fait à l'étape 3.
+
+### Étape 3 — Discord (fils et vocaux restants)
+
+1. Attendre un passage de l'exécuteur de notifications (2 minutes) après chaque suppression : les fils et vocaux enregistrés sont supprimés par identifiant.
+2. Relancer l'inventaire (étape 1) : les identifiants Discord disparus ne doivent plus apparaître ; un fil ou vocal déjà supprimé laisse `cleanedAt` renseigné.
+3. Pour un salon restant listé par l'inventaire, le supprimer **par identifiant** dans Discord (clic droit → Supprimer le salon), jamais par recherche de nom : un homonyme réel pourrait disparaître.
+4. Ne jamais supprimer un rôle Discord dans cette procédure.
+
+### Résultat attendu
+
+- L'inventaire ne renvoie plus aucun objet `[TEST]` (soirées, tournois, projets, défis) ni l'équipe « TEST RECETTE » : **0 candidat**.
+- Aucun objet réel supprimé : les objets sans marqueur sont toujours présents (contrôle visuel sur `/sessions`, `/tournois`, `/projets`, `/equipes`).
+- Les fils et vocaux listés à l'étape 1 ont disparu de Discord ou sont marqués nettoyés.
+
+### Critère OK
+
+Inventaire à 0 candidat **et** absence de perte d'objet réel constatée. KO si un objet sans `[TEST]` a disparu, ou s'il reste un objet `[TEST]` après nettoyage.
+
+### Retour arrière
+
+La suppression d'une soirée, d'un tournoi, d'un projet ou d'une équipe est **définitive** (aucune corbeille). Avant l'étape 2, exporter si nécessaire la fiche concernée ; ne jamais lancer cette procédure sur un objet dont le nom contient `[TEST]` par hasard sans l'avoir confirmé à l'étape 1. La désactivation d'un défi est réversible (`/tower-admin` peut réactiver un défi) : c'est le seul geste réversible de la procédure.

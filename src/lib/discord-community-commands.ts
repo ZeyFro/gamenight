@@ -75,7 +75,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
-    `• \`/boost\` — tes avantages Booster : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
+    `• \`/boost\` — tes avantages de soutien : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
     `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans le salon ⚡・épreuves.`,
     "• Preuve Tower : un seul votant distinct de l’auteur suffit (vote de 24 h, prolongé une fois de 24 h sans votant).",
     "• `/equipe` — `liste`, `moi`, `rejoindre` (selon l’activation des équipes sur ton serveur).",
@@ -189,7 +189,7 @@ export function handleSignedCommunityInteraction(body: unknown, timestamp: strin
           const boost = await readBoosterStatus({ guildId: boostGuildId, discordId: boostDiscordId });
           content =
             boost.status === "UNAVAILABLE"
-              ? "Impossible de vérifier ton statut Booster pour le moment. Réessaie dans un instant."
+              ? "Impossible de vérifier ton statut de soutien pour le moment. Réessaie dans un instant."
               : renderBoosterAdvantages({
                   enabled: true,
                   xpBonus: boosterXpBonusEnabled(),
@@ -200,7 +200,7 @@ export function handleSignedCommunityInteraction(body: unknown, timestamp: strin
           logger.warn("discord-community", "Échec de la lecture du statut Booster.", {
             errorType: error instanceof Error ? error.name : "unknown",
           });
-          content = "Impossible de vérifier ton statut Booster pour le moment. Réessaie dans un instant.";
+          content = "Impossible de vérifier ton statut de soutien pour le moment. Réessaie dans un instant.";
         }
         const sent = await editSetupResponse({
           applicationId: interaction.application_id,
