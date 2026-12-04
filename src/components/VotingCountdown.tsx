@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { formatDurationFr, wallClockNowMs } from "@/lib/wallclock";
+import { getVotingState } from "@/lib/voting-state";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -14,7 +15,13 @@ const HOUR_MS = 60 * 60 * 1000;
  * (de quelques secondes) entre le rendu serveur et l'hydratation client.
  * Pulse discret + couleur ambre quand il reste moins d'1h.
  */
-export function VotingCountdown({ deadline }: { deadline: string }) {
+export function VotingCountdown({
+  deadline,
+  proposalCount = 1,
+}: {
+  deadline: string;
+  proposalCount?: number;
+}) {
   // `deadline` est une heure murale de Paris (deadline de vote ou date de
   // soirée) : la comparer à `Date.now()` la décalait de 1-2 h. On lit donc
   // « maintenant » dans la même convention que la deadline.
@@ -27,7 +34,12 @@ export function VotingCountdown({ deadline }: { deadline: string }) {
 
   const deadlineMs = new Date(deadline).getTime();
   const diff = deadlineMs - now;
-  const closed = diff <= 0;
+  const state = getVotingState({
+    closesAtMs: deadlineMs,
+    nowMs: now,
+    proposalCount,
+  });
+  const closed = state === "closed" || state === "closed-empty";
   const urgent = !closed && diff < HOUR_MS;
 
   return (
@@ -46,7 +58,7 @@ export function VotingCountdown({ deadline }: { deadline: string }) {
       }
     >
       {closed
-        ? `Vote fermé depuis ${formatDurationFr(-diff)}`
+        ? `Vote fermé depuis ${formatDurationFr(-diff)}${state === "closed-empty" ? " — aucune proposition" : ""}`
         : `Vote fermé dans ${formatDurationFr(diff)}`}
     </motion.p>
   );
