@@ -97,7 +97,7 @@ export function proposalMessage(seasonName: string, winners: readonly PodiumWinn
 export function announcementMessage(seasonName: string, winners: readonly PodiumWinner[]) {
   const users = [...new Set(winners.flatMap(winner => (winner.discordId && SNOWFLAKE.test(winner.discordId) ? [winner.discordId] : [])))];
   return {
-    content: [`🏆 Podium de ${seasonName}`, ...podiumLines(winners, true), "Bravo aux lauréats : leur place est gardée à vie au Hall of Fame."].join("\n"),
+    content: [`🏆 Podium de ${seasonName}`, ...podiumLines(winners, true), "Bravo aux lauréats : leur place est gardée à vie au Panthéon."].join("\n"),
     allowedMentions: { parse: [] as never[], users },
   };
 }

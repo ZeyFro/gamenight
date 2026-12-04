@@ -140,11 +140,11 @@ export interface BoosterStatusInput {
 /** Ligne lisible pour `/boost` et le profil ; horodatage Discord quand il est connu. */
 export function describeBoosterStatus(input: BoosterStatusInput): string {
   if (!input.active) {
-    return "Tu ne boosts pas le serveur en ce moment. Les avantages Booster sont inactifs ; tes données personnelles et tes équipes restent intactes.";
+    return "Tu ne boosts pas le serveur en ce moment. Les avantages de soutien sont inactifs ; tes données personnelles et tes équipes restent intactes.";
   }
   const since = input.since ? Date.parse(input.since) : Number.NaN;
-  if (!Number.isFinite(since)) return "Tu boosts le serveur. Statut Booster vérifié.";
-  return `Tu boosts le serveur depuis <t:${Math.floor(since / 1000)}:D>. Statut Booster vérifié.`;
+  if (!Number.isFinite(since)) return "Tu boosts le serveur. Statut de soutien vérifié.";
+  return `Tu boosts le serveur depuis <t:${Math.floor(since / 1000)}:D>. Statut de soutien vérifié.`;
 }
 
 /**
@@ -159,14 +159,14 @@ export function renderBoosterAdvantages(input: {
 }): string {
   if (!input.enabled) {
     return [
-      "Les avantages Booster ne sont pas encore ouverts sur ce serveur.",
-      "Aucun avantage Booster n’est appliqué pour le moment, et rien n’est promis avant validation.",
+      "Les avantages de soutien ne sont pas encore ouverts sur ce serveur.",
+      "Aucun avantage de soutien n’est appliqué pour le moment, et rien n’est promis avant validation.",
     ].join("\n");
   }
   const applied = appliedBoosterPerks();
   const preparing = preparingBoosterPerks();
   return [
-    "💜 **Avantages Booster The Tower**",
+    "💜 **Avantages de soutien The Tower**",
     describeBoosterStatus({ active: input.active, since: input.since }),
     "Statut lu à la source Discord, côté serveur — jamais depuis ton navigateur. Aucun historique de boost n’est conservé : rien n’est permanent.",
     "",
