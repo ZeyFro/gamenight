@@ -28,7 +28,7 @@ export default async function GroupLorePage() {
       {isSessionChroniclesEnabled() && <Link href="/profil/lore/chroniques" className="inline-flex min-h-11 items-center text-sm text-accent">📖 Chroniques de mes soirées</Link>}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">🏆 Hall of Fame du groupe</h2>
+          <h2 className="text-lg font-semibold text-foreground">🏆 Panthéon du groupe</h2>
           <p className="mt-1 text-sm text-muted">
             {unlockedCount} {plural(unlockedCount, "trophée")} {plural(unlockedCount, "débloqué")} sur {achievements.length}.
           </p>

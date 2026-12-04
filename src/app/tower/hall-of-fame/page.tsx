@@ -7,10 +7,10 @@ import { pageMetadata } from "@/lib/page-title";
 import { getTowerHallOfFame } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 
-export const metadata = pageMetadata("Hall of Fame The Tower");
+export const metadata = pageMetadata("Panthéon The Tower");
 
 /**
- * Hall of Fame permanent (C050) : tous les podiums de saison attribués, avec le classement figé à l'attribution.
+ * Panthéon permanent (C050) : tous les podiums de saison attribués, avec le classement figé à l'attribution.
  * Introuvable tant que `TOWER_CHALLENGES_ENABLED` et `TOWER_SEASON_AWARDS_ENABLED` ne valent pas exactement `true`.
  */
 export default async function TowerHallOfFamePage() {
@@ -22,10 +22,10 @@ export default async function TowerHallOfFamePage() {
   return <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <Link href="/tower/palmares" className="text-sm text-accent underline-offset-4 hover:underline">← Palmarès de la dernière saison</Link>
     <header>
-      <h1 className="text-3xl font-bold text-foreground">Hall of Fame</h1>
+      <h1 className="text-3xl font-bold text-foreground">Panthéon</h1>
       <p className="mt-2 text-muted">Les podiums de toutes les saisons terminées de ton serveur, gardés à vie, avec le classement au moment de l’attribution. Les joueurs strictement à égalité partagent la même place.</p>
     </header>
-    {result?.status === "HALL" ? (result.seasons.length ? <ol className="flex flex-col gap-4" aria-label="Saisons du Hall of Fame">
+    {result?.status === "HALL" ? (result.seasons.length ? <ol className="flex flex-col gap-4" aria-label="Saisons du Panthéon">
       {result.seasons.map(season => <li key={season.seasonStartAt.toISOString()}>
         <Card>
           <h2 className="text-xl font-semibold text-foreground">{season.seasonName}</h2>
@@ -38,6 +38,6 @@ export default async function TowerHallOfFamePage() {
         </Card>
       </li>)}
     </ol> : <Card><p className="text-muted">Aucun podium n’a encore été attribué. Le premier sera celui de la saison S1 · 2026-2027, à sa clôture le 1er avril 2027.</p></Card>)
-      : <Card><p className="text-muted">Le Hall of Fame n’est pas disponible pour la communauté sélectionnée.</p></Card>}
+      : <Card><p className="text-muted">Le Panthéon n’est pas disponible pour la communauté sélectionnée.</p></Card>}
   </main>;
 }

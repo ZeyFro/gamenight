@@ -20,7 +20,7 @@ const ERRORS: Record<string, string> = {
 
 const ERASED = [
   "ton profil : identifiant et pseudo Discord, avatar, bannière (fichier supprimé), couleur, plateformes et identifiants de jeu, Steam, jetons de connexion Discord",
-  "ta bibliothèque, tes jeux refusés, tes niveaux de jeu, tes tags, ta tierlist, tes disponibilités",
+  "ta bibliothèque, tes jeux refusés, tes niveaux de jeu, tes tags, ton classement de jeux, tes disponibilités",
   "tes notifications, abonnements Web Push, abonnements calendrier et préférences",
   "tes messages de chat et tes réactions, tes petites annonces",
   "ta progression : XP, niveaux, badges, statistiques, saisons en cours, personnalisation du profil",

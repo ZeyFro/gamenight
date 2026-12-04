@@ -18,7 +18,7 @@ import {
 const root = join(__dirname, "..", "..");
 const read = (relative: string) => readFileSync(join(root, relative), "utf8");
 
-describe("catalogue des avantages Booster", () => {
+describe("catalogue des avantages de soutien", () => {
   it("déclare un état réel par avantage, jamais une intention vague", () => {
     for (const perk of BOOSTER_PERK_DEFINITIONS) {
       expect(["APPLIED", "PREPARING"]).toContain(perk.availability);
@@ -100,11 +100,11 @@ describe("statut Booster lisible", () => {
   it("affiche une date Discord quand le boost est actif", () => {
     const text = describeBoosterStatus({ active: true, since: "2026-11-01T10:00:00.000Z" });
     expect(text).toMatch(/<t:\d+:D>/);
-    expect(text).toContain("Statut Booster vérifié");
+    expect(text).toContain("Statut de soutien vérifié");
   });
 
   it("reste prudent sur un horodatage inconnu", () => {
-    expect(describeBoosterStatus({ active: true, since: "pas une date" })).toContain("Statut Booster vérifié");
+    expect(describeBoosterStatus({ active: true, since: "pas une date" })).toContain("Statut de soutien vérifié");
   });
 });
 
@@ -114,7 +114,7 @@ describe("/boost — contenu", () => {
   it("reste fermé quand la fonctionnalité n’est pas activée, sans promettre d’avantage", () => {
     const text = renderBoosterAdvantages({ active: false, since: null, enabled: false });
     expect(text).toContain("pas encore ouverts");
-    expect(text).toContain("Aucun avantage Booster n’est appliqué");
+    expect(text).toContain("Aucun avantage de soutien n’est appliqué");
     expect(text).not.toContain("Déjà appliqué");
   });
 
