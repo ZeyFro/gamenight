@@ -443,3 +443,50 @@ describe("parcours Discord The Tower signé", () => {
     });
   });
 });
+
+describe("présentation des défis Discord (requirement 5) : jeu, objectif, preuve, récompense, échéance, sans jargon", () => {
+  it("défi solo lié à un jeu (préfixe déjà posé par le moteur d'attribution) : jeu affiché une seule fois, dans l'ordre", async () => {
+    mocks.state.mockResolvedValue({ status: "STATE", floor: "1", attempts: [{
+      id: "attempt_1", title: "🎮 Lance : Among Us — Gagne une partie en imposteur", instructions: "Gagne une partie en tant qu'imposteur.",
+      status: "ASSIGNED", rewardFloors: 2, proofCode: "TWR-ABCD2345", assignedAt: new Date(), expiresAt: new Date(Date.now() + 48 * 3600000), submittedAt: null,
+    }] });
+    await (await run(payload("gn:tower:mine"))).runTower?.();
+    const content = mocks.edit.mock.calls.at(-1)?.[0].content as string;
+    expect(content.split("🎮 Lance :")).toHaveLength(2);
+    const order = ["🎮 Lance : Among Us", "Gagne une partie en imposteur", "Objectif :", "TWR-ABCD2345", "Gain"];
+    let lastIndex = -1;
+    for (const needle of order) {
+      const index = content.indexOf(needle);
+      expect(index, `« ${needle} » doit apparaître`).toBeGreaterThan(-1);
+      expect(index).toBeGreaterThan(lastIndex);
+      lastIndex = index;
+    }
+    expect(content).not.toContain("measureKind");
+    expect(content).not.toContain("rewardFloors");
+  });
+
+  it("défi legacy sans jeu (ancien catalogue) : aucun préfixe, pas de crash", async () => {
+    mocks.state.mockResolvedValue({ status: "STATE", floor: "1", attempts: [{
+      id: "attempt_1", title: "Invente une recette", instructions: "Invente une recette absurde.",
+      status: "ASSIGNED", rewardFloors: 1, proofCode: null, assignedAt: new Date(), expiresAt: new Date(Date.now() + 48 * 3600000), submittedAt: null,
+    }] });
+    await (await run(payload("gn:tower:mine"))).runTower?.();
+    const content = mocks.edit.mock.calls.at(-1)?.[0].content as string;
+    expect(content).toContain("Invente une recette");
+    expect(content).not.toContain("🎮 Lance :");
+  });
+
+  it("défi d'équipe lié à un jeu : jeu affiché une seule fois dans le texte du bot", async () => {
+    mocks.teamChallenge.mockResolvedValue({ status: "TEAM_CHALLENGE", team: { id: "team_1", name: "Les grimpeurs", memberCount: 3 },
+      attempt: { id: "team_attempt_1", title: "🎮 Lance : Rocket League — Marque un but en tête-à-queue", instructions: "Marquez un but en tête-à-queue.",
+        rewardFloors: 2, status: "ASSIGNED", proofCode: "TWR-TEAM2345", assignedAt: new Date(), expiresAt: new Date(Date.now() + 48 * 3600000), submittedAt: null },
+      participantCount: 1, joined: false, pendingReward: false, isCaptain: false, pendingParticipants: [] });
+    await (await run(payload("gn:tower:team:team_1"))).runTower?.();
+    const content = mocks.edit.mock.calls.at(-1)?.[0].content as string;
+    expect(content.split("🎮 Lance :")).toHaveLength(2);
+    expect(content).toContain("🎮 Lance : Rocket League");
+    expect(content).toContain("Marque un but en tête-à-queue");
+    expect(content.indexOf("🎮 Lance :")).toBeLessThan(content.indexOf("Marque un but en tête-à-queue"));
+    expect(content.indexOf("Objectif :")).toBeLessThan(content.indexOf("TWR-TEAM2345"));
+  });
+});

@@ -21,6 +21,7 @@ import { expiredSoloChallengeMessage, isChallengeExpired } from "@/lib/tower-cha
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { publicPlayerName } from "@/lib/public-name";
+import { TowerChallengeCard } from "@/components/tower/TowerChallengeCard";
 
 export const metadata = pageMetadata("The Tower");
 
@@ -128,25 +129,28 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     <section className="grid gap-4 lg:grid-cols-2" aria-label="Défis en cours">
       <Card className="flex flex-col gap-3">
         <p className="text-sm font-medium text-accent">Défi solo</p>
-        {currentChallenge ? <>
-          <h2 className="text-xl font-semibold text-foreground">{currentChallenge.title}</h2>
-          <p className="text-sm text-muted">{soloExpired ? "Expiré" : challengeStatus[currentChallenge.status] ?? currentChallenge.status} · +{currentChallenge.rewardFloors} étage(s) personnels</p>
-          <p className="whitespace-pre-wrap text-sm text-foreground">{currentChallenge.instructions}</p>
-          {!soloExpired && <p className="text-xs font-medium text-foreground" data-proof-rule={currentChallenge.allowsPastProof ? "ancienne" : "posterieure"}>
-            {towerChallengeCategoryLabel(currentChallenge.category) ? `${towerChallengeCategoryLabel(currentChallenge.category)} · ` : ""}{towerProofRuleNotice(currentChallenge.allowsPastProof)}
-          </p>}
-          {!soloExpired && currentChallenge.proofCode && !currentChallenge.allowsPastProof && <div className="rounded-lg bg-surface-hover p-3">
-            <p className="text-sm font-semibold text-foreground">Code de preuve : <code>{currentChallenge.proofCode}</code></p>
-            <p className="mt-1 text-xs text-muted">Inscris-le dans le jeu si possible. Sinon, ajoute-le à la composition GameNight qui accompagne la capture. Il associe les éléments de preuve, mais ne prouve pas la date de la capture.</p>
-          </div>}
-          <p className="text-xs text-muted">{soloExpired ? "Expiré le" : "Échéance :"} {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(currentChallenge.expiresAt)} (Paris)</p>
-          {soloExpired && <p role="status" className="rounded-lg bg-surface-hover p-3 text-sm text-foreground">Ce défi a expiré : plus aucune preuve ne peut être déposée. {expiredSoloChallengeMessage(currentChallenge.assignedAt, renderedAt)}</p>}
-          {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex flex-col gap-2 rounded-lg bg-surface-hover p-3">
-            <p className="text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
-            <input type="hidden" name="attemptId" value={currentChallenge.id} />
-            <button type="submit" className="min-h-11 self-start rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface">Remplacer ce défi</button>
-          </form>}
-        </> : <p className="text-sm text-muted">{community?.towerChallengesEnabled ? "Aucun défi solo en cours. Choisis-en un avec /tower defi sur Discord." : "Les défis ne sont pas encore activés pour cette communauté."}</p>}
+        {currentChallenge ? <TowerChallengeCard
+          title={currentChallenge.title}
+          instructions={currentChallenge.instructions}
+          rewardFloors={currentChallenge.rewardFloors}
+          expiresAt={currentChallenge.expiresAt}
+          statusLabel={soloExpired ? "Expiré" : challengeStatus[currentChallenge.status] ?? currentChallenge.status}
+          expired={soloExpired}
+          measureKind={currentChallenge.measureKind}
+          proofCode={currentChallenge.allowsPastProof ? null : currentChallenge.proofCode}
+          proofChannelHref={discordChannel}
+          extra={<>
+            {!soloExpired && <p className="min-w-0 break-words text-xs font-medium text-foreground" data-proof-rule={currentChallenge.allowsPastProof ? "ancienne" : "posterieure"}>
+              {towerChallengeCategoryLabel(currentChallenge.category) ? `${towerChallengeCategoryLabel(currentChallenge.category)} · ` : ""}{towerProofRuleNotice(currentChallenge.allowsPastProof)}
+            </p>}
+            {soloExpired && <p role="status" className="min-w-0 break-words rounded-lg bg-surface-hover p-3 text-sm text-foreground">Ce défi a expiré : plus aucune preuve ne peut être déposée. {expiredSoloChallengeMessage(currentChallenge.assignedAt, renderedAt)}</p>}
+            {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex min-w-0 flex-col gap-2 rounded-lg bg-surface-hover p-3">
+              <p className="min-w-0 break-words text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
+              <input type="hidden" name="attemptId" value={currentChallenge.id} />
+              <button type="submit" className="min-h-11 self-start rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface">Remplacer ce défi</button>
+            </form>}
+          </>}
+        /> : <p className="text-sm text-muted">{community?.towerChallengesEnabled ? "Aucun défi solo en cours. Choisis-en un avec /tower defi sur Discord." : "Les défis ne sont pas encore activés pour cette communauté."}</p>}
       </Card>
       {appealableAttempts.length > 0 && <Card className="flex flex-col gap-3 lg:col-span-2">
         <h2 className="text-lg font-semibold text-foreground">Contester un refus</h2>
@@ -158,22 +162,27 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       </Card>}
       <Card className="flex flex-col gap-3">
         <p className="text-sm font-medium text-accent">Défis d’équipe · aujourd’hui</p>
-        {teamStates.status === "TEAM_STATES" && teamStates.teams.length ? teamStates.teams.map(team => <div key={team.id} className="border-t border-border pt-3 first:border-0 first:pt-0">
-          <h2 className="font-semibold text-foreground">{team.name}</h2>
-          {team.attempt ? <>
-            <p className="mt-1 text-sm text-foreground">{team.attempt.title} · {isChallengeExpired(team.attempt, renderedAt) ? "Expiré" : challengeStatus[team.attempt.status] ?? team.attempt.status}</p>
-            <p className="whitespace-pre-wrap text-sm text-muted">{team.attempt.instructions}</p>
-            <p className="text-xs font-medium text-foreground">{towerProofRuleNotice(team.attempt.allowsPastProof)}</p>
-            {team.attempt.proofCode && !team.attempt.allowsPastProof && !isChallengeExpired(team.attempt, renderedAt) && <p className="rounded-lg bg-surface-hover p-3 text-xs text-muted">
-              Code de preuve : <code className="font-semibold text-foreground">{team.attempt.proofCode}</code>. Inscris-le dans le jeu si possible, sinon dans la composition GameNight jointe à la capture. Il associe les éléments, sans prouver la date de capture.
-            </p>}
-            <p className="text-xs text-muted">{team.attempt.participantCount} participant(s) confirmé(s) · +{team.attempt.rewardFloors} étage(s) personnel(s) chacun</p>
-            <p className="text-xs text-muted">{team.attempt.joined
-              ? team.attempt.pendingReward ? "Ta récompense attend la remise à zéro du plafond quotidien."
-                : team.attempt.status === "APPROVED" && team.attempt.userRewarded ? "Tes étages personnels sont crédités."
-                  : "Tu participes à ce défi d’équipe."
-              : "Tu n’as pas encore rejoint ce défi d’équipe."}</p>
-          </> : <p className="mt-1 text-sm text-muted">Défi du jour à ouvrir dans Discord avec /tower equipe.</p>}
+        {teamStates.status === "TEAM_STATES" && teamStates.teams.length ? teamStates.teams.map(team => <div key={team.id} className="min-w-0 border-t border-border pt-3 first:border-0 first:pt-0">
+          <h2 className="min-w-0 break-words font-semibold text-foreground">{team.name}</h2>
+          {team.attempt ? <TowerChallengeCard
+            title={team.attempt.title}
+            instructions={team.attempt.instructions}
+            rewardFloors={team.attempt.rewardFloors}
+            expiresAt={team.attempt.expiresAt}
+            statusLabel={isChallengeExpired(team.attempt, renderedAt) ? "Expiré" : challengeStatus[team.attempt.status] ?? team.attempt.status}
+            expired={isChallengeExpired(team.attempt, renderedAt)}
+            proofCode={team.attempt.allowsPastProof ? null : team.attempt.proofCode}
+            proofChannelHref={discordChannel}
+            extra={<>
+              <p className="min-w-0 break-words text-xs font-medium text-foreground">{towerProofRuleNotice(team.attempt.allowsPastProof)}</p>
+              <p className="text-xs text-muted">{team.attempt.participantCount} participant(s) confirmé(s)</p>
+              <p className="min-w-0 break-words text-xs text-muted">{team.attempt.joined
+                ? team.attempt.pendingReward ? "Ta récompense attend la remise à zéro du plafond quotidien."
+                  : team.attempt.status === "APPROVED" && team.attempt.userRewarded ? "Tes étages personnels sont crédités."
+                    : "Tu participes à ce défi d’équipe."
+                : "Tu n’as pas encore rejoint ce défi d’équipe."}</p>
+            </>}
+          /> : <p className="mt-1 text-sm text-muted">Défi du jour à ouvrir dans Discord avec /tower equipe.</p>}
         </div>) : <p className="text-sm text-muted">{community?.communityTeamsEnabled ? "Aucune équipe active pour ton compte." : "Les équipes ne sont pas activées pour cette communauté."}</p>}
         <p className="text-xs text-muted">Une réussite confirmée ajoute des étages personnels aux participants inscrits ; aucun score ni étage d’équipe supplémentaire n’est créé.</p>
       </Card>
