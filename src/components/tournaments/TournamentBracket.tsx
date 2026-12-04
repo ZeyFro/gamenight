@@ -181,12 +181,14 @@ function MatchCard({ match, canDeclare, showScores }: { match: BracketMatch; can
         player={match.player1}
         isWinner={isDone && match.winnerId === match.player1?.id}
         score={showScores ? match.score1 : null}
+        bye={isDone && !match.player1}
       />
       <div className="h-px bg-border" />
       <PlayerRow
         player={match.player2}
         isWinner={isDone && match.winnerId === match.player2?.id}
         score={showScores ? match.score2 : null}
+        bye={isDone && !match.player2}
       />
 
       {isPlayable && canDeclare && match.player1 && match.player2 && showScores && (
@@ -256,10 +258,13 @@ function PlayerRow({
   player,
   isWinner,
   score = null,
+  bye = false,
 }: {
   player: BracketPlayer | null;
   isWinner: boolean;
   score?: number | null;
+  /** Match déjà tranché sans adversaire : le joueur de l'autre ligne est qualifié d'office. */
+  bye?: boolean;
 }) {
   return (
     <div
@@ -275,7 +280,7 @@ function PlayerRow({
           {isWinner && <span aria-hidden>👑</span>}
         </>
       ) : (
-        <span className="flex-1 truncate text-sm text-faint">En attente…</span>
+        <span className="flex-1 truncate text-sm text-faint">{bye ? "Qualifié d'office (sans adversaire)" : "En attente…"}</span>
       )}
     </div>
   );
