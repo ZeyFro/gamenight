@@ -9,7 +9,7 @@ import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 import { towerRejectionAnnouncementJoin } from "@/lib/tower-rejection-notice";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { canClaimSoloChallenge, canSubmitChallengeProof, canReceiveChallengeReward, canReceiveTeamReward, getTowerParisDayKey, isTowerTeamDailyDue } from "@/lib/tower-challenge-rules";
-import { canResubmitAfterNoQuorum, challengeVoteDeadline, evaluateChallengeVote, TOWER_CHALLENGE_VOTE_QUORUM } from "@/lib/tower-challenge-voting";
+import { canResubmitAfterNoQuorum, challengeVoteDeadline, evaluateChallengeVote, isEarlyVoteCloseEnabled, TOWER_CHALLENGE_VOTE_QUORUM } from "@/lib/tower-challenge-voting";
 import { enqueueTowerChallengeEvent, refreshTowerProofMessage, requeueTowerRejectionNotices } from "@/lib/tower-challenge-announcements";
 import { isTowerDiscordVotesEnabled, towerVoterEligibility } from "@/lib/tower-vote-eligibility";
 import { TOWER_SOLO_IMPORT_PACK, TOWER_TEAM_IMPORT_PACK, towerChallengeDefinitionContentSchema, towerImportDefinitionData } from "@/lib/tower-challenge-import-packs";
@@ -855,7 +855,7 @@ export async function settleTowerChallenge(input: unknown) {
     const votes = await scopedDb.towerChallengeVote.findMany({ where: { attemptId, communityId, ...(participants.length ? { userId: { notIn: participants.map(participant => participant.userId) } } : {}) }, select: { userId: true, approve: true, createdAt: true } });
     const ballots = votes.map(vote => ({ voterId: vote.userId, approve: vote.approve, votedAt: vote.createdAt }));
     let extended = attempt.voteExtendedAt !== null;
-    let result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended });
+    let result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended, earlyClose: isEarlyVoteCloseEnabled() });
     if (result.status === "EXTEND") {
       // Sans quorum à 24 h : une seule prolongation de 24 h, jamais renouvelée.
       await scopedDb.$executeRaw`
@@ -863,7 +863,7 @@ export async function settleTowerChallenge(input: unknown) {
         WHERE id = ${attemptId} AND "communityId" = ${communityId} AND status = 'SUBMITTED' AND "voteExtendedAt" IS NULL
       `;
       extended = true;
-      result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended });
+      result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended, earlyClose: isEarlyVoteCloseEnabled() });
       await refreshTowerProofMessage(scopedDb, communityId, attemptId); // nouvelle échéance affichée
     }
     if (result.status === "OPEN") return result;
@@ -1030,10 +1030,16 @@ export async function settleDueTowerChallenges(deadline: Date) {
         AND v."createdAt" < a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END)
         AND NOT EXISTS (SELECT 1 FROM "TowerChallengeAttemptParticipant" p WHERE p."attemptId" = a.id AND p."communityId" = a."communityId" AND p."userId" = v."userId")
       WHERE a."communityId" = ${community.id} AND a.status = 'SUBMITTED'
-        AND a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END) <= ${current.toISOString()}::timestamp
+        AND (
+          a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END) <= ${current.toISOString()}::timestamp
+          OR (${isEarlyVoteCloseEnabled()}::boolean AND a."voteExtendedAt" IS NULL AND a."submittedAt" + interval '1 hour' <= ${current.toISOString()}::timestamp)
+        )
         AND ((a."teamId" IS NULL AND m.status = 'ACTIVE') OR (a."teamId" IS NOT NULL AND team_member."userId" IS NOT NULL))
       GROUP BY a.id, a."userId", a."communityId", a."teamId", a."submittedAt", team_member."userId"
-      HAVING COUNT(v.id) < 3 OR (
+      HAVING (
+        a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END) <= ${current.toISOString()}::timestamp
+        OR (a."voteExtendedAt" IS NULL AND COUNT(v.id) FILTER (WHERE v.approve) >= ${TOWER_CHALLENGE_VOTE_QUORUM} AND COUNT(v.id) FILTER (WHERE NOT v.approve) = 0)
+      ) AND (COUNT(v.id) < 3 OR (
         COUNT(v.id) FILTER (WHERE v.approve) = COUNT(v.id) FILTER (WHERE NOT v.approve)
         OR COUNT(v.id) FILTER (WHERE NOT v.approve) * 2 > COUNT(v.id)
         OR a."teamId" IS NOT NULL
@@ -1052,7 +1058,7 @@ export async function settleDueTowerChallenges(deadline: Date) {
                 = (${current.toISOString()}::timestamptz AT TIME ZONE 'Europe/Paris')::date
           ) < 2
         )
-      )
+      ))
       ORDER BY a."submittedAt", a.id LIMIT 25
     `;
   }, { timeout: 5000, maxWait: 1000 });
