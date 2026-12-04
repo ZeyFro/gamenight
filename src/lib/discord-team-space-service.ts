@@ -348,12 +348,12 @@ export async function provisionTeamSpace(input: {
     const link = await store.find(team.id);
     // Les ressources complètes ne sont jamais recréées, mais leur persistance
     // ne prouve pas que les accès membres ont tous réussi au premier passage.
-    if (link?.voiceChannelId && !input.dryRun) {
+    if (link?.channelId && !input.dryRun) {
       const reconciled = await reconcileTeamSpace({ ...input, store, env });
       if (reconciled.status !== "consistent" && reconciled.status !== "repaired") {
         return { status: reconciled.status === "unlinked" ? "failed" : reconciled.status };
       }
-      return { status: "reused", roleId: link.roleId ?? undefined, channelId: link.channelId, voiceChannelId: link.voiceChannelId };
+      return { status: "reused", roleId: link.roleId ?? undefined, channelId: link.channelId, voiceChannelId: link.voiceChannelId ?? undefined };
     }
     const links = await store.listByCommunity(team.communityId);
     const snapshot = await input.api.snapshot(team.guildId);
