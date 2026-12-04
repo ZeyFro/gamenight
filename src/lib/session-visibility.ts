@@ -122,7 +122,36 @@ export function joinDecision(
   return { ok: true, alreadyIn: existingInviteStatus === "ACTIVE" };
 }
 
-/** Décision pure de « Candidater ». */
+/**
+ * Une candidature refusée peut être renvoyée UNE fois ; au second refus, plus de recandidature.
+ * Le nombre de refus est déduit des colonnes existantes de `SessionApplication` (sans migration) :
+ * - `decidedById` n'est renseigné que par une décision de l'organisateur (un retrait ne le touche
+ *   pas) et n'est plus effacé une fois la candidature refusée ;
+ * - `decidedAt` garde alors la date du PREMIER refus (ni la recandidature, ni son retrait, ni le
+ *   second refus ne la réécrivent) ;
+ * - `createdAt` est la date de la candidature en cours : la recandidature la réécrit, toujours
+ *   strictement après `decidedAt`.
+ * Refusée avec `createdAt` postérieur à `decidedAt` = la recandidature a été refusée à son tour.
+ */
+export const SESSION_APPLICATION_MAX_DECLINES = 2;
+
+export interface SessionApplicationHistory {
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN";
+  createdAt: Date;
+  decidedAt: Date | null;
+  decidedById: string | null;
+}
+
+export function sessionApplicationDeclines(application: SessionApplicationHistory | null): number {
+  if (!application || application.decidedById === null || application.decidedAt === null) return 0;
+  if (application.status === "DECLINED") {
+    return application.createdAt.getTime() > application.decidedAt.getTime() ? 2 : 1;
+  }
+  // Recandidature en cours (ou retirée) après un premier refus.
+  return application.status === "ACCEPTED" ? 0 : 1;
+}
+
+/** Décision pure de « Candidater ». `declines` absent = fail-closed (aucune recandidature). */
 export function applyDecision(
   session: JoinableSession | null,
   userId: string,
@@ -130,6 +159,7 @@ export function applyDecision(
   existingApplication: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | null,
   now: Date,
   enabled: boolean = sessionVisibilityEnabled(),
+  declines: number = SESSION_APPLICATION_MAX_DECLINES,
 ): { ok: true; reuse: boolean } | { ok: false; reason: ApplyRefusal } {
   if (!enabled) return { ok: false, reason: "disabled" };
   if (!session) return { ok: false, reason: "not_found" };
@@ -139,7 +169,8 @@ export function applyDecision(
     return { ok: false, reason: "closed" };
   }
   if (existingInviteStatus === "ACTIVE") return { ok: false, reason: "invited" };
-  // Refus et retrait par l'organisateur : une candidature refusée ou un invité retiré ne se rouvre pas seul.
-  if (existingApplication === "DECLINED" || existingInviteStatus === "REVOKED") return { ok: false, reason: "declined" };
+  // Un invité retiré par l'organisateur ne revient pas seul ; une candidature refusée se renvoie une seule fois.
+  if (existingInviteStatus === "REVOKED") return { ok: false, reason: "declined" };
+  if (existingApplication === "DECLINED" && declines >= SESSION_APPLICATION_MAX_DECLINES) return { ok: false, reason: "declined" };
   return { ok: true, reuse: existingApplication !== null };
 }

@@ -10,6 +10,7 @@ import {
   isDiscoverableVisibility,
   joinDecision,
   parseSessionVisibility,
+  sessionApplicationDeclines,
   sessionEndedAt,
   sessionSpaceDue,
   sessionVisibilityEnabled,
@@ -98,12 +99,36 @@ describe("applyDecision", () => {
     expect(applyDecision(app, "u", "ACTIVE", null, NOW, true)).toEqual({ ok: false, reason: "invited" });
     expect(applyDecision(app, "creator", null, null, NOW, true)).toEqual({ ok: false, reason: "own" });
   });
-  it("une candidature refusée ou un retrait ne se rouvre pas", () => {
+  it("une candidature refusée deux fois, ou un invité retiré, ne se rouvre pas", () => {
     expect(applyDecision(app, "u", null, "DECLINED", NOW, true)).toEqual({ ok: false, reason: "declined" });
+    expect(applyDecision(app, "u", null, "DECLINED", NOW, true, 2)).toEqual({ ok: false, reason: "declined" });
     expect(applyDecision(app, "u", "REVOKED", "ACCEPTED", NOW, true)).toEqual({ ok: false, reason: "declined" });
+    expect(applyDecision(app, "u", "REVOKED", "DECLINED", NOW, true, 1)).toEqual({ ok: false, reason: "declined" });
+  });
+  it("une candidature refusée une fois peut être renvoyée", () => {
+    expect(applyDecision(app, "u", null, "DECLINED", NOW, true, 1)).toEqual({ ok: true, reuse: true });
   });
   it("refuse une soirée fermée", () => {
     expect(applyDecision({ ...app, status: "CANCELLED" }, "u", null, null, NOW, true)).toEqual({ ok: false, reason: "closed" });
+  });
+});
+
+describe("sessionApplicationDeclines", () => {
+  const t = Date.now();
+  const at = (offsetMs: number) => new Date(t + offsetMs);
+  it("aucune décision (ou simple retrait) : 0 refus", () => {
+    expect(sessionApplicationDeclines(null)).toBe(0);
+    expect(sessionApplicationDeclines({ status: "PENDING", createdAt: at(0), decidedAt: null, decidedById: null })).toBe(0);
+    expect(sessionApplicationDeclines({ status: "WITHDRAWN", createdAt: at(0), decidedAt: at(1_000), decidedById: null })).toBe(0);
+  });
+  it("premier refus, recandidature en cours ou retirée : 1 refus", () => {
+    expect(sessionApplicationDeclines({ status: "DECLINED", createdAt: at(0), decidedAt: at(1_000), decidedById: "orga" })).toBe(1);
+    expect(sessionApplicationDeclines({ status: "DECLINED", createdAt: at(0), decidedAt: at(0), decidedById: "orga" })).toBe(1);
+    expect(sessionApplicationDeclines({ status: "PENDING", createdAt: at(2_000), decidedAt: at(1_000), decidedById: "orga" })).toBe(1);
+    expect(sessionApplicationDeclines({ status: "WITHDRAWN", createdAt: at(2_000), decidedAt: at(1_000), decidedById: "orga" })).toBe(1);
+  });
+  it("recandidature refusée (createdAt après le premier refus) : 2 refus", () => {
+    expect(sessionApplicationDeclines({ status: "DECLINED", createdAt: at(2_000), decidedAt: at(1_000), decidedById: "orga" })).toBe(2);
   });
 });
 

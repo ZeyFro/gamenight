@@ -13,9 +13,12 @@ import {
   discoverableSessionWhere,
   joinDecision,
   parseSessionVisibility,
+  SESSION_APPLICATION_MAX_DECLINES,
+  sessionApplicationDeclines,
   sessionVisibilityEnabled,
   type ApplyRefusal,
   type JoinRefusal,
+  type SessionApplicationHistory,
 } from "@/lib/session-visibility";
 
 /**
@@ -31,6 +34,17 @@ export type JoinResult = { ok: true; seat?: "CONFIRMED" | "WAITLIST" | "DECLINED
 export type ApplyResult = { ok: true } | { ok: false; reason: ApplyRefusal };
 export type DecideResult = { ok: true } | { ok: false; reason: "disabled" | "not_found" | "forbidden" | "not_pending" | "member_required" };
 export type CoOrganizerResult = { ok: true } | { ok: false; reason: "disabled" | "not_found" | "forbidden" | "invalid" };
+
+const APPLICATION_HISTORY_SELECT = { status: true, createdAt: true, decidedAt: true, decidedById: true } as const;
+
+/** Statut affiché sur la carte : un premier refus laisse candidater à nouveau (`DECLINED_CAN_REAPPLY`). */
+function discoverableApplicationStatus(application: SessionApplicationHistory | null): string | null {
+  if (!application) return null;
+  if (application.status === "DECLINED" && sessionApplicationDeclines(application) < SESSION_APPLICATION_MAX_DECLINES) {
+    return "DECLINED_CAN_REAPPLY";
+  }
+  return application.status;
+}
 
 const SESSION_SELECT = {
   id: true, visibility: true, status: true, date: true, createdById: true, coOrganizerId: true,
@@ -74,14 +88,37 @@ export async function applyToSession(userId: string, sessionId: string, message:
   const [invite, application] = session
     ? await Promise.all([
         scopedDb.sessionInvite.findUnique({ where: { sessionId_userId: { sessionId, userId } }, select: { status: true } }),
-        scopedDb.sessionApplication.findUnique({ where: { sessionId_applicantId: { sessionId, applicantId: userId } }, select: { status: true } }),
+        scopedDb.sessionApplication.findUnique({
+          where: { sessionId_applicantId: { sessionId, applicantId: userId } },
+          select: APPLICATION_HISTORY_SELECT,
+        }),
       ])
     : [null, null];
-  const decision = applyDecision(session, userId, invite?.status ?? null, application?.status ?? null, now, enabled);
+  const declines = sessionApplicationDeclines(application);
+  const decision = applyDecision(session, userId, invite?.status ?? null, application?.status ?? null, now, enabled, declines);
   if (!decision.ok) return decision;
   if (!(await isMemberOfCommunity(userId, session!.communityId))) return { ok: false, reason: "member_required" };
   const text = message.trim().slice(0, 300) || null;
   if (application?.status === "PENDING") return { ok: true };
+  if (application && declines > 0) {
+    // Recandidature après un premier refus (ou après le retrait de cette recandidature) :
+    // decidedAt/decidedById restent ceux du premier refus, createdAt passe strictement après.
+    // Mise à jour conditionnée à l'état lu : un double clic ne repasse qu'une fois.
+    const firstDeclinedAt = application.decidedAt!.getTime();
+    const reapplied = await scopedDb.sessionApplication.updateMany({
+      where: { sessionId, applicantId: userId, status: application.status, createdAt: application.createdAt, decidedAt: application.decidedAt },
+      data: { status: "PENDING", message: text, createdAt: new Date(Math.max(Date.now(), firstDeclinedAt + 1)) },
+    });
+    if (reapplied.count !== 1) {
+      const current = await scopedDb.sessionApplication.findUnique({
+        where: { sessionId_applicantId: { sessionId, applicantId: userId } },
+        select: { status: true },
+      });
+      return current?.status === "PENDING" ? { ok: true } : { ok: false, reason: "declined" };
+    }
+    await notifyOrganizers(session!, "Nouvelle candidature", "Un membre a renvoyé sa candidature à ta soirée.");
+    return { ok: true };
+  }
   await scopedDb.sessionApplication.upsert({
     where: { sessionId_applicantId: { sessionId, applicantId: userId } },
     create: { sessionId, applicantId: userId, message: text, status: "PENDING" },
@@ -95,10 +132,16 @@ export async function withdrawApplication(userId: string, sessionId: string): Pr
   if (!sessionVisibilityEnabled()) return false;
   const scopedDb = await getScopedPrisma(userId);
   const result = await scopedDb.sessionApplication.updateMany({
-    where: { sessionId, applicantId: userId, status: "PENDING" },
+    where: { sessionId, applicantId: userId, status: "PENDING", decidedById: null },
     data: { status: "WITHDRAWN", decidedAt: new Date() },
   });
-  return result.count === 1;
+  if (result.count === 1) return true;
+  // Recandidature retirée : la date du premier refus (decidedAt) est conservée.
+  const reapplication = await scopedDb.sessionApplication.updateMany({
+    where: { sessionId, applicantId: userId, status: "PENDING", decidedById: { not: null } },
+    data: { status: "WITHDRAWN" },
+  });
+  return reapplication.count === 1;
 }
 
 async function notifyOrganizers(
@@ -123,7 +166,7 @@ export async function decideSessionApplication(
   const scopedDb = await getScopedPrisma(actorId);
   const application = await scopedDb.sessionApplication.findUnique({
     where: { id: applicationId },
-    select: { id: true, sessionId: true, applicantId: true, status: true, session: { select: SESSION_SELECT } },
+    select: { id: true, sessionId: true, applicantId: true, ...APPLICATION_HISTORY_SELECT, session: { select: SESSION_SELECT } },
   });
   // Un acteur hors de la communauté de la soirée ne voit même pas la candidature.
   const scope = await getIsolationScope(actorId);
@@ -135,9 +178,15 @@ export async function decideSessionApplication(
   let inviteId: string | null = null;
   const outcome = await prisma.$transaction(async (tx) => {
     const scopedDb = scopedTransactionPrisma(tx, scope);
+    // Refus d'une recandidature : decidedAt reste la date du premier refus (voir
+    // `sessionApplicationDeclines`). Premier refus : jamais avant createdAt.
+    const reapplication = application.decidedById !== null;
+    const decidedAt = decision === "DECLINE" && reapplication
+      ? undefined
+      : new Date(Math.max(Date.now(), application.createdAt.getTime()));
     const updated = await scopedDb.sessionApplication.updateMany({
-      where: { id: application.id, status: "PENDING" },
-      data: { status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED", decidedAt: new Date(), decidedById: actorId },
+      where: { id: application.id, status: "PENDING", createdAt: application.createdAt, decidedById: application.decidedById },
+      data: { status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED", decidedAt, decidedById: actorId },
     });
     if (updated.count !== 1) return "not_pending" as const;
     if (decision === "ACCEPT") {
@@ -246,7 +295,7 @@ export async function listDiscoverableSessions(userId: string, now: Date = wallC
       createdBy: { select: { discordName: true } },
       decidedGame: { select: { name: true } },
       seats: { select: { status: true } },
-      applications: { where: { applicantId: userId }, select: { status: true } },
+      applications: { where: { applicantId: userId }, select: APPLICATION_HISTORY_SELECT },
     },
   });
   return rows.map((row) => ({
@@ -259,7 +308,7 @@ export async function listDiscoverableSessions(userId: string, now: Date = wallC
     decidedGameName: row.decidedGame?.name ?? null,
     confirmedCount: row.seats.filter((seat) => seat.status === "CONFIRMED").length,
     waitlistCount: row.seats.filter((seat) => seat.status === "WAITLIST").length,
-    applicationStatus: row.applications[0]?.status ?? null,
+    applicationStatus: discoverableApplicationStatus(row.applications[0] ?? null),
   }));
 }
 

@@ -51,6 +51,9 @@ export function DiscoverableSessions({ sessions }: { sessions: DiscoverableSessi
                 ) : (
                   <form action={applyToSessionAction} className="flex flex-col gap-2">
                     <input type="hidden" name="sessionId" value={session.id} />
+                    {session.applicationStatus === "DECLINED_CAN_REAPPLY" && (
+                      <p className="text-sm text-muted">Candidature non retenue. Tu peux candidater une dernière fois.</p>
+                    )}
                     <textarea
                       name="message"
                       rows={2}
@@ -58,7 +61,9 @@ export function DiscoverableSessions({ sessions }: { sessions: DiscoverableSessi
                       placeholder="Un mot pour l'organisateur (facultatif)"
                       className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-faint"
                     />
-                    <Button type="submit" variant="primary" size="sm">Candidater</Button>
+                    <Button type="submit" variant="primary" size="sm">
+                      {session.applicationStatus === "DECLINED_CAN_REAPPLY" ? "Candidater à nouveau" : "Candidater"}
+                    </Button>
                   </form>
                 )}
               </Card>

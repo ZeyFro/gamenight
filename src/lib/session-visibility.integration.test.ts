@@ -52,7 +52,9 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
   });
 
   let counter = 0;
-  const uniq = (label: string) => `${label}-${++counter}`;
+  // Les communautés ne sont pas vidées entre deux exécutions : slug unique par exécution.
+  const run = Math.random().toString(36).slice(2, 8);
+  const uniq = (label: string) => `${label}-${run}-${++counter}`;
 
   async function defaultCommunityId() {
     const community = await db.community.upsert({
@@ -233,13 +235,68 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
       expect(await db.sessionSeat.findUniqueOrThrow({ where: { sessionId_userId: { sessionId: session.id, userId: stranger.id } } })).toMatchObject({ status: "WAITLIST" });
     });
 
-    it("un refus n'ouvre aucun accès et ne se rouvre pas", async () => {
+    it("un refus n'ouvre aucun accès ; une seule recandidature, refusable à nouveau, puis plus rien", async () => {
       const { creator, stranger, application } = await makeScene();
+      const status = async () => (await apps.listDiscoverableSessions(stranger.id)).find((s) => s.id === application.id)?.applicationStatus;
       await apps.applyToSession(stranger.id, application.id, "");
       const row = await db.sessionApplication.findFirstOrThrow({ where: { sessionId: application.id } });
       expect(await apps.decideSessionApplication(creator.id, row.id, "DECLINE")).toEqual({ ok: true });
       expect(await access.canAccessSession(stranger.id, application.id)).toBe(false);
+      expect(await status()).toBe("DECLINED_CAN_REAPPLY");
+
+      // Recandidature : PENDING, visible de l'organisateur, toujours sans accès.
+      expect(await apps.applyToSession(stranger.id, application.id, "Nouvelle chance ?")).toEqual({ ok: true });
+      expect(await status()).toBe("PENDING");
+      expect((await apps.listPendingSessionApplications(creator.id, application.id)).map((a) => a.id)).toEqual([row.id]);
+      expect(await access.canAccessSession(stranger.id, application.id)).toBe(false);
+
+      // Second refus : plus de recandidature, côté serveur comme sur la carte.
+      expect(await apps.decideSessionApplication(creator.id, row.id, "DECLINE")).toEqual({ ok: true });
+      expect(await status()).toBe("DECLINED");
       expect(await apps.applyToSession(stranger.id, application.id, "")).toEqual({ ok: false, reason: "declined" });
+      expect(await db.sessionApplication.findUniqueOrThrow({ where: { id: row.id }, select: { status: true } })).toEqual({ status: "DECLINED" });
+      expect(await access.canAccessSession(stranger.id, application.id)).toBe(false);
+    });
+
+    it("double clic sur « Candidater à nouveau » : une seule recandidature", async () => {
+      const { creator, stranger, application } = await makeScene();
+      await apps.applyToSession(stranger.id, application.id, "");
+      const row = await db.sessionApplication.findFirstOrThrow({ where: { sessionId: application.id } });
+      await apps.decideSessionApplication(creator.id, row.id, "DECLINE");
+      const notifications = (await import("@/lib/notifications")).createNotification as unknown as ReturnType<typeof vi.fn>;
+      notifications.mockClear();
+      const results = await Promise.all([
+        apps.applyToSession(stranger.id, application.id, "A"),
+        apps.applyToSession(stranger.id, application.id, "B"),
+      ]);
+      expect(results).toEqual([{ ok: true }, { ok: true }]);
+      expect(await db.sessionApplication.count({ where: { sessionId: application.id } })).toBe(1);
+      // Une seule notification « Nouvelle candidature » à l'organisateur.
+      expect(notifications.mock.calls.filter(([n]) => n.title === "Nouvelle candidature")).toHaveLength(1);
+      expect(await apps.decideSessionApplication(creator.id, row.id, "DECLINE")).toEqual({ ok: true });
+      expect(await apps.applyToSession(stranger.id, application.id, "")).toEqual({ ok: false, reason: "declined" });
+    });
+
+    it("retirer puis renvoyer sa recandidature ne rouvre pas une troisième chance", async () => {
+      const { creator, stranger, application } = await makeScene();
+      await apps.applyToSession(stranger.id, application.id, "");
+      const row = await db.sessionApplication.findFirstOrThrow({ where: { sessionId: application.id } });
+      await apps.decideSessionApplication(creator.id, row.id, "DECLINE");
+      expect(await apps.applyToSession(stranger.id, application.id, "")).toEqual({ ok: true });
+      expect(await apps.withdrawApplication(stranger.id, application.id)).toBe(true);
+      expect(await apps.applyToSession(stranger.id, application.id, "")).toEqual({ ok: true });
+      expect(await apps.decideSessionApplication(creator.id, row.id, "DECLINE")).toEqual({ ok: true });
+      expect(await apps.applyToSession(stranger.id, application.id, "")).toEqual({ ok: false, reason: "declined" });
+    });
+
+    it("une recandidature peut être acceptée", async () => {
+      const { creator, stranger, application } = await makeScene();
+      await apps.applyToSession(stranger.id, application.id, "");
+      const row = await db.sessionApplication.findFirstOrThrow({ where: { sessionId: application.id } });
+      await apps.decideSessionApplication(creator.id, row.id, "DECLINE");
+      await apps.applyToSession(stranger.id, application.id, "");
+      expect(await apps.decideSessionApplication(creator.id, row.id, "ACCEPT")).toEqual({ ok: true });
+      expect(await access.canAccessSession(stranger.id, application.id)).toBe(true);
     });
 
     it("ni le candidat ni un tiers ne peuvent décider ; une décision n'est prise qu'une fois", async () => {
