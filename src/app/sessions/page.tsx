@@ -305,6 +305,9 @@ export default async function SessionsPage({
                 <option value="24">24h avant la soirée</option>
                 <option value="48">48h avant la soirée</option>
               </select>
+              <p className="text-xs text-muted">
+                Si la soirée est trop proche pour ce délai, la fin des votes est automatiquement placée 30 min avant la soirée (jamais dans le passé).
+              </p>
             </div>
 
             <details className="text-sm text-muted">
