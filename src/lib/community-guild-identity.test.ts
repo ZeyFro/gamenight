@@ -10,7 +10,9 @@ vi.mock("@/lib/discord-rest", () => ({ getSetupGuild: mocks.guild }));
 
 import { GUILD_IDENTITY_MAX, refreshCommunityGuildIdentities } from "./community-guild-identity";
 
-const deadline = new Date("2026-12-04T00:00:00Z");
+// Échéance relative : une date fixe finit par passer et le rafraîchissement sort
+// immédiatement sans rien vérifier (test devenu rouge le 04/12/2026).
+const deadline = new Date(Date.now() + 60 * 60 * 1000);
 const stored = (over: Record<string, unknown> = {}) => ({ id: "c1", name: "The Tower", iconHash: null, discordGuildId: "123456789012345678", ...over });
 
 beforeEach(() => {

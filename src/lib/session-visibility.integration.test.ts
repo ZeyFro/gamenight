@@ -117,8 +117,31 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
       const { stranger } = await makeScene();
       const [first] = await apps.listDiscoverableSessions(stranger.id);
       expect(Object.keys(first).sort()).toEqual([
-        "applicationStatus", "attendanceCapacity", "confirmedCount", "date", "decidedGameName", "id", "organizerName", "status", "visibility", "waitlistCount",
+        "applicationStatus", "attendanceCapacity", "canApply", "canJoin", "confirmedCount", "date", "decidedGameName", "id", "organizerName", "status", "visibility", "waitlistCount",
       ]);
+    });
+
+    it("lien direct : PUBLIC et SUR CANDIDATURE consultables par un membre non invité, jamais une PRIVÉE", async () => {
+      const { stranger, priv, pub, application } = await makeScene();
+      expect(await apps.getDiscoverableSessionPreview(stranger.id, priv.id)).toBeNull();
+      expect((await apps.getDiscoverableSessionPreview(stranger.id, pub.id))?.visibility).toBe("PUBLIC");
+      expect((await apps.getDiscoverableSessionPreview(stranger.id, application.id))?.visibility).toBe("APPLICATION");
+    });
+
+    it("lien direct : un membre d'une autre communauté ne voit rien", async () => {
+      const { pub } = await makeScene();
+      const other = await db.community.create({ data: { slug: uniq("autre"), name: "Autre", status: "ACTIVE" } });
+      const outsider = await makeUser(other.id);
+      expect(await apps.getDiscoverableSessionPreview(outsider.id, pub.id)).toBeNull();
+    });
+
+    it("lien direct : une soirée terminée reste consultable, commandes fermées", async () => {
+      const creator = await makeUser();
+      const stranger = await makeUser();
+      const done = await makeSession(creator.id, "PUBLIC", { status: "DONE" });
+      const preview = await apps.getDiscoverableSessionPreview(stranger.id, done.id);
+      expect(preview?.canJoin).toBe(false);
+      expect(preview?.canApply).toBe(false);
     });
 
     it("le créateur et un invité actif ne revoient pas la soirée dans « ouvertes »", async () => {
@@ -233,13 +256,23 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
       expect(await db.sessionSeat.findUniqueOrThrow({ where: { sessionId_userId: { sessionId: session.id, userId: stranger.id } } })).toMatchObject({ status: "WAITLIST" });
     });
 
-    it("un refus n'ouvre aucun accès et ne se rouvre pas", async () => {
+    it("un refus n'ouvre aucun accès et autorise une seule nouvelle candidature", async () => {
       const { creator, stranger, application } = await makeScene();
-      await apps.applyToSession(stranger.id, application.id, "");
+      await apps.applyToSession(stranger.id, application.id, "Je peux venir !");
       const row = await db.sessionApplication.findFirstOrThrow({ where: { sessionId: application.id } });
       expect(await apps.decideSessionApplication(creator.id, row.id, "DECLINE")).toEqual({ ok: true });
       expect(await access.canAccessSession(stranger.id, application.id)).toBe(false);
-      expect(await apps.applyToSession(stranger.id, application.id, "")).toEqual({ ok: false, reason: "declined" });
+      expect((await db.sessionApplication.findUniqueOrThrow({ where: { id: row.id } })).refusalCount).toBe(1);
+      expect((await apps.listDiscoverableSessions(stranger.id)).find((session) => session.id === application.id)?.canApply).toBe(true);
+
+      // Une seule nouvelle candidature après le premier refus.
+      expect(await apps.applyToSession(stranger.id, application.id, "Je retente ma chance")).toEqual({ ok: true });
+      expect(await apps.decideSessionApplication(creator.id, row.id, "DECLINE")).toEqual({ ok: true });
+      expect(await access.canAccessSession(stranger.id, application.id)).toBe(false);
+      expect((await db.sessionApplication.findUniqueOrThrow({ where: { id: row.id } })).refusalCount).toBe(2);
+      expect((await apps.listDiscoverableSessions(stranger.id)).find((session) => session.id === application.id)?.canApply).toBe(false);
+      expect(await apps.applyToSession(stranger.id, application.id, "Encore une ?")).toEqual({ ok: false, reason: "declined" });
+      expect((await db.sessionApplication.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("DECLINED");
     });
 
     it("ni le candidat ni un tiers ne peuvent décider ; une décision n'est prise qu'une fois", async () => {

@@ -4,7 +4,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import {
   applyDecision,
+  canApplyAfterRefusal,
   canManageSession,
+  canViewSessionPreview,
   discoverableSessionWhere,
   effectiveVisibility,
   isDiscoverableVisibility,
@@ -98,12 +100,35 @@ describe("applyDecision", () => {
     expect(applyDecision(app, "u", "ACTIVE", null, NOW, true)).toEqual({ ok: false, reason: "invited" });
     expect(applyDecision(app, "creator", null, null, NOW, true)).toEqual({ ok: false, reason: "own" });
   });
-  it("une candidature refusée ou un retrait ne se rouvre pas", () => {
-    expect(applyDecision(app, "u", null, "DECLINED", NOW, true)).toEqual({ ok: false, reason: "declined" });
+  it("un invité retiré ne se rouvre jamais seul", () => {
     expect(applyDecision(app, "u", "REVOKED", "ACCEPTED", NOW, true)).toEqual({ ok: false, reason: "declined" });
+  });
+
+  it("après un refus, une seule nouvelle candidature est autorisée ; le second refus est définitif", () => {
+    expect(canApplyAfterRefusal(0)).toBe(true);
+    expect(canApplyAfterRefusal(1)).toBe(true);
+    expect(canApplyAfterRefusal(2)).toBe(false);
+
+    expect(applyDecision(app, "u", null, "DECLINED", NOW, true, 1)).toEqual({ ok: true, reuse: true });
+    expect(applyDecision(app, "u", null, "DECLINED", NOW, true, 2)).toEqual({ ok: false, reason: "declined" });
   });
   it("refuse une soirée fermée", () => {
     expect(applyDecision({ ...app, status: "CANCELLED" }, "u", null, null, NOW, true)).toEqual({ ok: false, reason: "closed" });
+  });
+});
+
+describe("canViewSessionPreview (lien direct)", () => {
+  it("seule une soirée PUBLIQUE ou SUR CANDIDATURE est consultable ; une PRIVÉE reste en 404", () => {
+    expect(canViewSessionPreview("PRIVATE", true)).toBe(false);
+    expect(canViewSessionPreview("PUBLIC", true)).toBe(true);
+    expect(canViewSessionPreview("APPLICATION", true)).toBe(true);
+    expect(canViewSessionPreview("valeur inconnue", true)).toBe(false);
+  });
+
+  it("flag éteint : aucune visibilité n'est consultable", () => {
+    for (const visibility of ["PRIVATE", "PUBLIC", "APPLICATION"]) {
+      expect(canViewSessionPreview(visibility, false)).toBe(false);
+    }
   });
 });
 
