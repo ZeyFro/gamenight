@@ -117,8 +117,31 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
       const { stranger } = await makeScene();
       const [first] = await apps.listDiscoverableSessions(stranger.id);
       expect(Object.keys(first).sort()).toEqual([
-        "applicationStatus", "attendanceCapacity", "confirmedCount", "date", "decidedGameName", "id", "organizerName", "status", "visibility", "waitlistCount",
+        "applicationStatus", "attendanceCapacity", "canApply", "canJoin", "confirmedCount", "date", "decidedGameName", "id", "organizerName", "status", "visibility", "waitlistCount",
       ]);
+    });
+
+    it("lien direct : PUBLIC et SUR CANDIDATURE consultables par un membre non invité, jamais une PRIVÉE", async () => {
+      const { stranger, priv, pub, application } = await makeScene();
+      expect(await apps.getDiscoverableSessionPreview(stranger.id, priv.id)).toBeNull();
+      expect((await apps.getDiscoverableSessionPreview(stranger.id, pub.id))?.visibility).toBe("PUBLIC");
+      expect((await apps.getDiscoverableSessionPreview(stranger.id, application.id))?.visibility).toBe("APPLICATION");
+    });
+
+    it("lien direct : un membre d'une autre communauté ne voit rien", async () => {
+      const { pub } = await makeScene();
+      const other = await db.community.create({ data: { slug: uniq("autre"), name: "Autre", status: "ACTIVE" } });
+      const outsider = await makeUser(other.id);
+      expect(await apps.getDiscoverableSessionPreview(outsider.id, pub.id)).toBeNull();
+    });
+
+    it("lien direct : une soirée terminée reste consultable, commandes fermées", async () => {
+      const creator = await makeUser();
+      const stranger = await makeUser();
+      const done = await makeSession(creator.id, "PUBLIC", { status: "DONE" });
+      const preview = await apps.getDiscoverableSessionPreview(stranger.id, done.id);
+      expect(preview?.canJoin).toBe(false);
+      expect(preview?.canApply).toBe(false);
     });
 
     it("le créateur et un invité actif ne revoient pas la soirée dans « ouvertes »", async () => {
