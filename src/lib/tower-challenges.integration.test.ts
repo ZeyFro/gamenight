@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOWER_CHALLENGE_APPEAL_WINDOW_MS } from "./tower-challenge-appeal-rules";
 import { TOWER_SOLO_IMPORT_PACK } from "@/lib/tower-challenge-import-packs";
 
@@ -313,6 +313,53 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect(await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).toEqual(row);
     // Règle de 12 h inchangée : le défi expiré ne bloque pas le suivant.
     expect((await api.claimSoloTowerChallenge(claimInput(2))).status).toBe("CLAIMED");
+  });
+  describe("clôture anticipée du vote (proposition TOWER_VOTE_EARLY_CLOSE_ENABLED)", () => {
+    const H = 3600000;
+    const statusOf = async (id: string) => (await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).status;
+    const cron = () => api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000));
+    beforeEach(async () => {
+      vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
+      await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId } });
+    });
+    afterEach(() => { vi.stubEnv("TOWER_VOTE_EARLY_CLOSE_ENABLED", ""); }); // l'interrupteur ne fuit jamais vers les tests suivants
+    async function openedWithVotes(...votes: [string, boolean][]) {
+      const id = await submitted();
+      const openedAt = (await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).submittedAt!;
+      clock.now = new Date(openedAt.getTime() + 10 * 60000);
+      for (const [userId, approve] of votes) expect((await vote(id, userId, approve)).status).toBe("VOTED");
+      return { id, openedAt };
+    }
+    it("éteint (par défaut) : un ✅ sans ❌ n'est validé qu'à l'échéance de 24 h, jamais après 1 h", async () => {
+      const { id, openedAt } = await openedWithVotes(["tower-a1", true]);
+      clock.now = new Date(openedAt.getTime() + 2 * H);
+      expect(await cron()).toMatchObject({ failed: 0 });
+      expect(await statusOf(id)).toBe("SUBMITTED");
+      clock.now = new Date(openedAt.getTime() + 24 * H);
+      await cron();
+      expect(await statusOf(id)).toBe("APPROVED");
+    });
+    it("allumé : un ✅ sans ❌ est validé par le cron dès 1 h, pas avant (59 min 59 s)", async () => {
+      vi.stubEnv("TOWER_VOTE_EARLY_CLOSE_ENABLED", "true");
+      const { id, openedAt } = await openedWithVotes(["tower-a1", true]);
+      clock.now = new Date(openedAt.getTime() + H - 1000);
+      await cron();
+      expect(await statusOf(id)).toBe("SUBMITTED");
+      clock.now = new Date(openedAt.getTime() + H);
+      await cron();
+      expect(await statusOf(id)).toBe("APPROVED");
+    });
+    it("allumé : un seul ❌ garde le vote ouvert après 1 h ; sans quorum, rien non plus", async () => {
+      vi.stubEnv("TOWER_VOTE_EARLY_CLOSE_ENABLED", "true");
+      const withReject = await openedWithVotes(["tower-a1", true], ["tower-a2", false]);
+      clock.now = new Date(withReject.openedAt.getTime() + 2 * H);
+      await cron();
+      expect(await statusOf(withReject.id)).toBe("SUBMITTED");
+      const noVoter = await openedWithVotes();
+      clock.now = new Date(noVoter.openedAt.getTime() + 2 * H);
+      await cron();
+      expect(await statusOf(noVoter.id)).toBe("SUBMITTED");
+    });
   });
   it("ne propose jamais un défi impossible sur les plateformes du joueur (GAME_PLATFORMS_ENABLED)", async () => {
     await db.game.upsert({
