@@ -79,7 +79,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans le salon ⚡・épreuves.`,
     "• Preuve Tower : un seul votant distinct de l’auteur suffit (vote de 24 h, prolongé une fois de 24 h sans votant).",
     "• `/equipe` — `liste`, `moi`, `rejoindre` (selon l’activation des équipes sur ton serveur).",
-    `• \`/projet\` — projets d’équipe : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `creer`, `recrutement`, `espace`" : ""} (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
+    `• \`/projet\` — projets d’équipe : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `creer` (crée une équipe avec ses salons privés), `recrutement`, `espace`" : ""} (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
     `• \`/soiree\` — soirées : \`liste\`, \`voir\`, \`creer\`, \`rejoindre\`, \`quitter\` (${state(flags.sessions)}).`,
     `• \`/tournoi\` — tournois : \`liste\`, \`voir\`, \`inscription\`, \`desinscription\`, \`mes-inscriptions\` (${state(flags.tournaments)}).`,
     `• \`/joueurs\` — recherche de partenaires : \`chercher\`, \`annonces\`, \`mes-annonces\`, \`publier\`, \`retirer\` (${state(flags.players)}).`,
