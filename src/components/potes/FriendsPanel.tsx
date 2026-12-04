@@ -28,12 +28,12 @@ export function FriendsPanel({
       {incoming.length > 0 && (
         <Card>
           <h2 className="font-semibold text-foreground">Demandes reçues</h2>
-          <ul className="mt-3 grid gap-3" aria-label="Demandes d’ami reçues">
+          <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3" aria-label="Demandes d’ami reçues">
             {incoming.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-sm text-foreground">
+              <li key={request.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-foreground">
                   <Avatar src={request.avatar} alt="" size={32} />
-                  <Link href={`/potes/${request.userId}`} className="font-medium hover:underline">{request.name}</Link>
+                  <Link href={`/potes/${request.userId}`} className="min-w-0 truncate font-medium hover:underline">{request.name}</Link>
                   <span className="text-muted">veut devenir ton ami</span>
                 </span>
                 <span className="flex gap-2">
@@ -57,12 +57,12 @@ export function FriendsPanel({
       {outgoing.length > 0 && (
         <Card>
           <h2 className="font-semibold text-foreground">Demandes envoyées</h2>
-          <ul className="mt-3 grid gap-3" aria-label="Demandes d’ami envoyées">
+          <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3" aria-label="Demandes d’ami envoyées">
             {outgoing.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-sm text-foreground">
+              <li key={request.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-foreground">
                   <Avatar src={request.avatar} alt="" size={32} />
-                  <span className="font-medium">{request.name}</span>
+                  <span className="min-w-0 truncate font-medium">{request.name}</span>
                   <span className="text-muted">en attente</span>
                 </span>
                 <form action={cancelFriendRequestAction}>
@@ -79,7 +79,7 @@ export function FriendsPanel({
         <h2 className="font-semibold text-foreground">Trouver un joueur</h2>
         <p className="mt-1 text-sm text-muted">Cherche un membre de ton serveur par pseudo pour lui demander d’être ton ami. Les profils masqués ne sont jamais trouvés.</p>
         <form action="/potes" method="get" className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-sm">Pseudo
+          <label className="grid min-w-0 max-w-full grid-cols-1 gap-1 text-sm">Pseudo
             <input
               type="search"
               name="q"
@@ -87,7 +87,7 @@ export function FriendsPanel({
               minLength={FRIEND_SEARCH_MIN_LENGTH}
               maxLength={FRIEND_SEARCH_MAX_LENGTH}
               autoComplete="off"
-              className="rounded-lg border border-border bg-background px-3 py-2 text-base"
+              className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-base"
             />
           </label>
           <Button type="submit" size="sm">Chercher</Button>
@@ -97,14 +97,14 @@ export function FriendsPanel({
         )}
         {hits && hits.length > 0 && (
           <>
-            <ul className="mt-3 grid gap-3" aria-label="Résultats de la recherche">
+            <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3" aria-label="Résultats de la recherche">
               {hits.map((hit) => (
-                <li key={hit.id} className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="flex items-center gap-2 text-sm text-foreground">
+                <li key={hit.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                  <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-foreground">
                     <Avatar src={hit.avatar} alt="" size={32} />
-                    <Link href={`/potes/${hit.id}`} className="font-medium hover:underline">{hit.name}</Link>
+                    <Link href={`/potes/${hit.id}`} className="min-w-0 truncate font-medium hover:underline">{hit.name}</Link>
                   </span>
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                     {hit.relation === "none" ? (
                       <form action={sendFriendRequestAction}>
                         <input type="hidden" name="targetId" value={hit.id} />

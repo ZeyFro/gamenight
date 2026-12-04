@@ -57,7 +57,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
 
       <Card>
         <h2 className="mb-3 font-semibold text-foreground">Lancer une aventure</h2>
-        <form action={createCommunityTeamAction} className="grid gap-3">
+        <form action={createCommunityTeamAction} className="grid min-w-0 grid-cols-1 gap-3">
           <GamePicker games={games} />
           <label className="grid gap-1 text-sm text-foreground">Nom de l’équipe ou du projet<input name="name" required minLength={3} maxLength={80} placeholder="Expédition Valheim" className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
           <label className="grid gap-1 text-sm text-foreground">Votre objectif<textarea name="description" required minLength={10} maxLength={1000} rows={3} placeholder="Construire une base et explorer ensemble pendant plusieurs semaines…" className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
@@ -78,7 +78,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
           const isLeader = leaderId === user.id;
           return <Card key={team.id} className="grid gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{team.game.name} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
+              <div className="min-w-0 break-words"><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{team.game.name} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
               <span className="text-xs text-muted">{team.isRecruiting ? "Recrutement ouvert" : "Recrutement fermé"}</span>
             </div>
             <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
@@ -94,7 +94,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
               <p className="text-xs text-muted">Somme de l’XP GameNight des membres actuels dans cette communauté.</p>
               <ol className="grid gap-1">
                 {team.xpScore.members.map((member, index) => <li key={member.userId} className="flex justify-between gap-3 text-sm">
-                  <span className="text-foreground">{index + 1}. {member.discordName}</span>
+                  <span className="min-w-0 truncate text-foreground">{index + 1}. {member.discordName}</span>
                   <span className="whitespace-nowrap text-muted">{member.xpTotal.toLocaleString("fr-FR")} XP</span>
                 </li>)}
               </ol>

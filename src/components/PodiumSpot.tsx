@@ -25,7 +25,7 @@ export function PodiumSpot({ entry, place }: { entry: ScoreboardEntry; place: 1 
   const { avatarSize, pedestalHeight, medal, glow } = PODIUM_CONFIG[place];
 
   return (
-    <div className="flex flex-1 flex-col items-center gap-2">
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
       <span className="text-2xl" aria-hidden>
         {medal}
       </span>

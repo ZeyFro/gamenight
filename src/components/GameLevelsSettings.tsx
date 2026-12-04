@@ -26,13 +26,13 @@ export async function GameLevelsSettings({ userId, feedback, query }: { userId: 
     {feedback && FEEDBACK[feedback] && <p role={feedback === "saved" || feedback === "removed" ? "status" : "alert"} className="text-sm">{FEEDBACK[feedback]}</p>}
     {levels.length > 0 && <ul className="grid gap-2">
       {levels.map((entry) => <li key={entry.gameId} className="flex items-center justify-between gap-3 text-sm">
-        <span>{entry.gameName} · <strong>{GAME_LEVEL_LABELS[entry.level]}</strong></span>
+        <span className="min-w-0 break-words">{entry.gameName} · <strong>{GAME_LEVEL_LABELS[entry.level]}</strong></span>
         <form action={removeGameLevelAction}><input type="hidden" name="gameId" value={entry.gameId} /><Button type="submit" size="sm">Retirer</Button></form>
       </li>)}
     </ul>}
     <form method="get" className="flex flex-wrap items-end gap-2" role="search" aria-label="Chercher un jeu de ma bibliothèque">
-      <label className="grid flex-1 gap-1 text-sm">Chercher un jeu
-        <input type="search" name="q" defaultValue={query ?? ""} placeholder="Nom du jeu" className="rounded-lg border border-border bg-background px-3 py-3 text-base" />
+      <label className="grid min-w-0 flex-1 gap-1 text-sm">Chercher un jeu
+        <input type="search" name="q" defaultValue={query ?? ""} placeholder="Nom du jeu" className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" />
       </label>
       <Button type="submit" size="sm" variant="secondary">Chercher</Button>
       {query && <Link href="/profil/parametres" className="text-sm text-accent hover:underline">Effacer</Link>}
@@ -41,11 +41,11 @@ export async function GameLevelsSettings({ userId, feedback, query }: { userId: 
       {choices.length} {plural(choices.length, "jeu", "jeux")} sur {total} {plural(total, "affiché", "affichés")} : précise la recherche pour retrouver les autres.
     </p>}
     {query && choices.length === 0 && <p className="text-xs text-muted">Aucun jeu de ta bibliothèque ne correspond à « {query} ».</p>}
-    <form action={setGameLevelAction} className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-      <label className="grid gap-1 text-sm">Jeu
-        <select name="gameId" required defaultValue="" className="rounded-lg border border-border bg-background px-3 py-3 text-base">
+    <form action={setGameLevelAction} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">Jeu
+        <select name="gameId" required defaultValue="" className="w-full min-w-0 max-w-full truncate rounded-lg border border-border bg-background px-3 py-3 text-base">
           <option value="" disabled>{query ? "Choisir parmi les jeux trouvés" : "Choisir un jeu de ma bibliothèque"}</option>
-          {choices.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}
+          {choices.map((game) => <option key={game.id} value={game.id} title={game.name}>{game.name}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-sm">Niveau de jeu
