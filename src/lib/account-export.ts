@@ -105,6 +105,11 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "Notification.userId",
   { source: "WebPushSubscription.userId", select: { id: true, createdAt: true, updatedAt: true } },
   { source: "CalendarFeedToken.userId", select: { id: true, communityId: true, createdAt: true, revokedAt: true } },
+  // Ajouts récents (S10) : amitiés (sans `pairKey`, qui contient l'identifiant de l'autre membre), rangs importés, votes des Discord Activities
+  { source: "Friendship.requesterId", select: { id: true, requesterId: true, addresseeId: true, status: true, createdAt: true, respondedAt: true } },
+  { source: "Friendship.addresseeId", select: { id: true, requesterId: true, addresseeId: true, status: true, createdAt: true, respondedAt: true } },
+  "UserGameRank.userId",
+  "DiscordActivityGameVote.userId",
   // The Tower
   "TowerChallengeAttempt.userId",
   "TowerChallengeAttemptParticipant.userId",
@@ -116,6 +121,14 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "TowerSeasonVoteBallot.voterUserId",
   "TowerIrregularGrant.userId",
 ];
+
+/**
+ * Relations SUPPRIMÉES à la suppression du compte (action DELETE du classement) mais volontairement ABSENTES de l'export : la personne
+ * y apparaît dans le contenu d'un AUTRE membre. Toute autre relation DELETE doit figurer dans `SECTION_SOURCES` (test de garde).
+ */
+export const EXPORT_EXCLUSIONS: Readonly<Record<string, string>> = {
+  "PoteFavorite.targetId": "apparition de la personne dans les favoris d'un autre membre : choix privé de cet autre membre, jamais exporté",
+};
 
 /** Colonnes jamais exportées, quelle que soit la ligne. */
 const NEVER_EXPORTED = new Set(["notifiedUserIds", "remindersSent", "tokenHash", "endpoint", "p256dh", "auth", "pathname", "discordAccessToken", "discordRefreshToken"]);
@@ -152,6 +165,11 @@ export const EXPORT_NOTICE = [
   "Il ne contient jamais tes jetons de connexion Discord, les clés de tes appareils de notification ni le contenu de tes fichiers (bannière, médias de galerie : seules leurs métadonnées figurent ici).",
   "Les identifiants des autres membres en sont retirés ; les textes de tes notifications peuvent citer leur pseudo.",
 ];
+
+/** Sources `Modèle.champ` exportées (pour les tests de garde). */
+export function exportSectionSources(): string[] {
+  return SECTION_SOURCES.map((section) => (typeof section === "string" ? section : section.source));
+}
 
 /** Noms des sections exportées (pour la documentation et les tests). */
 export function exportSectionModels(): string[] {
