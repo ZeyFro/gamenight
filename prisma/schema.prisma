@@ -506,6 +506,17 @@ model Game {
   @@unique([igdbId])
 }
 
+// Tower : défis « succès Steam » (attribution liée au jeu, PR 1/3). Cache global par appid, même principe que
+// `Game.igdbDetails`/`igdbDetailsFetchedAt` : `ISteamUserStats/GetSchemaForGame` et
+// `GetGlobalAchievementPercentagesForApp` ne sont jamais appelés à chaque attribution, seulement si absent ou
+// périmé (24 h, `TOWER_STEAM_ACHIEVEMENT_CACHE_FRESHNESS_MS`). Pas de communityId : catalogue Steam global, comme `Game`.
+model TowerSteamAchievementCache {
+  appId Int @id
+  // [{ apiName, name, description, percent }], déjà fusionné schéma + taux mondial.
+  achievements Json
+  fetchedAt    DateTime @default(now())
+}
+
 // Sprint 3 — card "Actu gaming" sur la Home. Cache des news Steam
 // (`ISteamNews/GetNewsForApp`) pour les jeux les plus joués du groupe,
 // rafraîchi au maximum 1x/jour par `runGameNewsBackfill`
