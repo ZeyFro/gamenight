@@ -5,6 +5,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 import {
   applyDecision,
   canManageSession,
+  canViewSessionPreview,
   discoverableSessionWhere,
   effectiveVisibility,
   isDiscoverableVisibility,
@@ -104,6 +105,21 @@ describe("applyDecision", () => {
   });
   it("refuse une soirée fermée", () => {
     expect(applyDecision({ ...app, status: "CANCELLED" }, "u", null, null, NOW, true)).toEqual({ ok: false, reason: "closed" });
+  });
+});
+
+describe("canViewSessionPreview (lien direct)", () => {
+  it("seule une soirée PUBLIQUE ou SUR CANDIDATURE est consultable ; une PRIVÉE reste en 404", () => {
+    expect(canViewSessionPreview("PRIVATE", true)).toBe(false);
+    expect(canViewSessionPreview("PUBLIC", true)).toBe(true);
+    expect(canViewSessionPreview("APPLICATION", true)).toBe(true);
+    expect(canViewSessionPreview("valeur inconnue", true)).toBe(false);
+  });
+
+  it("flag éteint : aucune visibilité n'est consultable", () => {
+    for (const visibility of ["PRIVATE", "PUBLIC", "APPLICATION"]) {
+      expect(canViewSessionPreview(visibility, false)).toBe(false);
+    }
   });
 });
 

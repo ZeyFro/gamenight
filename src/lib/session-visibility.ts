@@ -45,6 +45,15 @@ export function isDiscoverableVisibility(visibility: SessionVisibilityValue): bo
 }
 
 /**
+ * Lien direct `/sessions/<id>` d'une soirée dont le visiteur n'est ni créateur ni
+ * invité : consultable seulement pour une soirée PUBLIQUE ou SUR CANDIDATURE.
+ * Une soirée PRIVÉE (ou le flag éteint) reste indiscernable d'une soirée inexistante.
+ */
+export function canViewSessionPreview(visibility: unknown, enabled: boolean = sessionVisibilityEnabled()): boolean {
+  return enabled && isDiscoverableVisibility(parseSessionVisibility(visibility));
+}
+
+/**
  * Créateur et coorganisateur gèrent invitations, candidatures et créneau. Le
  * coorganisateur n'est reconnu que flag allumé ; il ne supprime ni ne transmet jamais la soirée.
  */
