@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { accessibleSessionWhere } from "@/lib/session-access";
+import { sessionVisibilityEnabled } from "@/lib/session-visibility";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { scopedPrismaForCommunity } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
@@ -32,14 +35,18 @@ export async function GET(request: Request) {
   if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
   const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
   if (!instanceId) return json({ error: "missing_activity" }, 400);
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const scopedDb = scopedPrismaForCommunity(actor.communityId);
+  const session = await todaySession(scopedDb, actor.userId);
+  // Même réponse si aucune soirée existe ou si elle est inaccessible.
+  if (!session) return json({ games: [], selectedGameId: null, todaySession: null });
+  const voteInstanceId = sessionVoteInstanceId(actor.communityId, instanceId, session.id);
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   await scopedDb.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
   const games = await prisma.game.findMany({ where: { isCoop: true }, select: { id: true, name: true, coverUrl: true }, orderBy: { name: "asc" }, take: 40 });
-  const votes = await scopedDb.discordActivityGameVote.groupBy({ by: ["gameId"], where: { instanceId, updatedAt: { gte: since } }, _count: { _all: true } });
+  const votes = await scopedDb.discordActivityGameVote.groupBy({ by: ["gameId"], where: { instanceId: voteInstanceId, updatedAt: { gte: since } }, _count: { _all: true } });
   const counts = new Map(votes.map((vote) => [vote.gameId, vote._count._all]));
-  const own = await scopedDb.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId, userId: actor.userId } }, select: { gameId: true } });
-  return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null, todaySession: await todaySession(scopedDb) });
+  const own = await scopedDb.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId: voteInstanceId, userId: actor.userId } }, select: { gameId: true } });
+  return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null, todaySession: session });
 }
 
 /**
@@ -50,12 +57,23 @@ export async function GET(request: Request) {
  * votants distincts du vote de jeu — la règle déjà utilisée pour les résultats
  * (docs/SESSION_PLACES.md). Aucune écriture, aucune donnée d'une autre communauté.
  */
-async function todaySession(scopedDb: ReturnType<typeof scopedPrismaForCommunity>) {
+function sessionVoteInstanceId(communityId: string, instanceId: string, sessionId: string) {
+  // Clé stable de 64 caractères : aucune agrégation entre soirées ou communautés.
+  return createHash("sha256").update(JSON.stringify([communityId, instanceId, sessionId])).digest("hex");
+}
+
+async function todaySession(scopedDb: ReturnType<typeof scopedPrismaForCommunity>, userId: string) {
   const now = wallClockNow();
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const session = await scopedDb.session.findFirst({
-    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: start, lt: new Date(start.getTime() + 24 * 60 * 60 * 1000) } },
-    orderBy: { date: "asc" },
+    where: {
+      status: { in: ["VOTING", "SCHEDULED"] },
+      date: { gte: start, lt: new Date(start.getTime() + 24 * 60 * 60 * 1000) },
+      AND: [sessionVisibilityEnabled()
+        ? { OR: [{ visibility: "PUBLIC" }, accessibleSessionWhere(userId)] }
+        : accessibleSessionWhere(userId)],
+    },
+    orderBy: [{ date: "asc" }, { id: "asc" }],
     select: { id: true, name: true, date: true, decidedTime: true, attendanceCapacity: true, decidedGame: { select: { name: true } } },
   });
   if (!session) return null;
@@ -79,15 +97,19 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return json({ error: "invalid_request" }, 400); }
   const gameId = typeof body === "object" && body !== null && "gameId" in body && typeof body.gameId === "string" ? body.gameId : "";
   if (!gameId || gameId.length > 100) return json({ error: "invalid_game" }, 400);
-  const game = await prisma.game.findFirst({ where: { id: gameId, isCoop: true }, select: { id: true } });
-  if (!game) return json({ error: "invalid_game" }, 400);
   const instanceId = request.headers.get("x-discord-activity-instance")?.slice(0, 100);
   if (!instanceId) return json({ error: "missing_activity" }, 400);
-  // One active vote per person and activity instance. The instance ID scopes only the activity room.
   const scopedDb = scopedPrismaForCommunity(actor.communityId);
+  // Relire les droits à chaque vote ; un écran périmé ou un ID forgé ne peut pas voter.
+  const sessionId = typeof body === "object" && body !== null && "sessionId" in body && typeof body.sessionId === "string" ? body.sessionId : "";
+  const session = await todaySession(scopedDb, actor.userId);
+  if (!session || session.id !== sessionId) return json({ error: "unavailable" }, 404);
+  const game = await prisma.game.findFirst({ where: { id: gameId, isCoop: true }, select: { id: true } });
+  if (!game) return json({ error: "invalid_game" }, 400);
+  const voteInstanceId = sessionVoteInstanceId(actor.communityId, instanceId, session.id);
   await scopedDb.discordActivityGameVote.upsert({
-    where: { instanceId_userId: { instanceId, userId: actor.userId } },
-    create: { instanceId, communityId: actor.communityId, userId: actor.userId, gameId },
+    where: { instanceId_userId: { instanceId: voteInstanceId, userId: actor.userId } },
+    create: { instanceId: voteInstanceId, communityId: actor.communityId, userId: actor.userId, gameId },
     update: { gameId },
   });
   return json({ ok: true });
