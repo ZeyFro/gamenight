@@ -20,8 +20,6 @@ import {
   legacySpaceChannelName,
   legacySpaceVoiceChannelName,
   spaceKey,
-  spaceVoiceChannelName,
-  CHANNEL_TYPE_VOICE,
   GUILD_CHANNEL_LIMIT,
   VIEW_CHANNEL,
   TEXT_CHANNEL_ALLOW,
@@ -67,7 +65,7 @@ describe("identité des espaces", () => {
   it("nomme les salons d'après l'équipe seule, sans identifiant", () => {
     expect(sanitizeChannelName("Aventure  Minecraft — Éco")).toBe("aventure-minecraft-eco");
     expect(spaceChannelName({ name: "Projet Melah" })).toBe("projet-melah");
-    expect(spaceVoiceChannelName({ name: "Projet Melah" })).toBe("🔊 Projet Melah");
+    expect(spaceChannelName({ name: "Apex Squad" })).toBe("apex-squad");
     expect(spaceKey("team_1")).toBe("gn-team-team_1");
   });
 
@@ -112,20 +110,13 @@ describe("identité des espaces", () => {
     expect(resolveSpaceVoiceChannelId(named)).toBe("voice-exact");
   });
 
-  it("ne confond jamais un salon textuel avec le vocal du même nom", () => {
+  it("un salon texte au nouveau nom (sans identifiant) n'est jamais adopté ni confondu avec un vocal", () => {
     const plan = planTeamSpace(
-      input({
-        existing: {
-          channels: [{ id: "chan-trompeur", name: spaceVoiceChannelName(team()), type: 0 }],
-          roles: [],
-        },
-      })
+      input({ existing: { channels: [{ id: "chan-trompeur", name: spaceChannelName(team()), type: 2 }], roles: [] } })
     );
     expect(plan.status).toBe("planned");
     if (plan.status !== "planned") return;
-    expect(plan.steps.filter((step) => step.kind === "channel" && step.channelType === CHANNEL_TYPE_VOICE)[0]).toMatchObject({
-      action: "create",
-    });
+    expect(plan.steps.filter((step) => step.kind === "channel")).toEqual([expect.objectContaining({ action: "create", channelType: 0 })]);
   });
 });
 
@@ -248,7 +239,7 @@ describe("capitaine, membres et permissions", () => {
     expect(sync).toMatchObject({ members: ["100000000000000002", "100000000000000001"], departed: ["100000000000000077"] });
   });
 
-  it("rôle sans permission, deux salons privés, quota par communauté", () => {
+  it("rôle sans permission, salon privé, quota par communauté", () => {
     const plan = planTeamSpace(input());
     expect(plan.status).toBe("planned");
     if (plan.status !== "planned") return;
@@ -274,9 +265,9 @@ describe("capitaine, membres et permissions", () => {
     expect(Number(VOICE_CHANNEL_ALLOW) & 1048576).toBe(1048576);
     expect(Number(VOICE_CHANNEL_ALLOW) & 2097152).toBe(2097152);
     expect(Number(TEXT_CHANNEL_ALLOW) & 1048576).toBe(0);
-    // Les deux salons sont planifiés avec les mêmes overwrites privés.
+    // Un seul salon (texte) est planifié ; les overwrites vocaux ne servent qu'aux vocaux hérités.
     const channels = plan.steps.filter((step) => step.kind === "channel");
-    expect(channels.map((step) => step.kind === "channel" && step.channelType)).toEqual([0, 2]);
+    expect(channels.map((step) => step.kind === "channel" && step.channelType)).toEqual([0]);
     expect(
       planTeamSpace(
         input({
@@ -348,10 +339,10 @@ describe("capacité Discord", () => {
   });
 
   it("signale un seuil d’alerte à 80 % sans bloquer le provisionnement", () => {
-    const plan = planTeamSpace(input({ existing: { channels: channels(398), roles: [] } }));
+    const plan = planTeamSpace(input({ existing: { channels: channels(399), roles: [] } }));
     expect(plan.status).toBe("planned");
     if (plan.status !== "planned") return;
-    // 398 + 2 salons = 400 / 500 = 80 %.
+    // 399 + 1 salon = 400 / 500 = 80 %.
     expect(plan.capacityWarning).toBe(true);
     const quiet = planTeamSpace(input({ existing: { channels: channels(10), roles: [] } }));
     expect(quiet.status === "planned" && quiet.capacityWarning).toBe(false);
@@ -383,25 +374,21 @@ describe("application", () => {
     expect(fake.createChannel).not.toHaveBeenCalled();
   });
 
-  it("crée le salon textuel ET le salon vocal avec le flag ouvert, sans rôle", async () => {
+  it("crée UN SEUL salon textuel avec le flag ouvert, sans rôle ni vocal", async () => {
     vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
     const fake = client();
     const plan = planTeamSpace(input());
     const result = await applyTeamSpacePlan(plan, fake);
     expect(result.status).toBe("applied");
-    expect(fake.createChannel).toHaveBeenNthCalledWith(1, {
+    expect(fake.createChannel).toHaveBeenCalledTimes(1);
+    expect(fake.createChannel).toHaveBeenCalledWith({
       name: spaceChannelName(team()),
       type: 0,
       overwrites: plan.status === "planned" ? plan.textOverwrites : [],
       reason: "gn-team-space",
     });
-    expect(fake.createChannel).toHaveBeenNthCalledWith(2, {
-      name: spaceVoiceChannelName(team()),
-      type: 2,
-      overwrites: plan.status === "planned" ? plan.voiceOverwrites : [],
-      reason: "gn-team-space",
-    });
-    expect(result.voiceChannelId).toBe("new-2-2");
+    expect(result.channelId).toBe("new-0-1");
+    expect(result.voiceChannelId).toBeUndefined();
   });
 
   it("échoue proprement sans salon orphelin si le premier salon échoue", async () => {
@@ -412,26 +399,11 @@ describe("application", () => {
     expect(result.status).toBe("partial");
     expect(result.steps).toEqual([
       expect.objectContaining({ kind: "channel", status: "failed", detail: "missing_permissions" }),
-      expect.objectContaining({ kind: "channel", status: "skipped" }),
       expect.objectContaining({ kind: "members", status: "skipped" }),
     ]);
   });
 
-  it("ne crée pas le vocal si le textuel échoue, et n’ajoute aucun accès", async () => {
-    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
-    const fake = client();
-    fn(fake.createChannel).mockRejectedValue(new Error("missing_manage_channels"));
-    const result = await applyTeamSpacePlan(planTeamSpace(input()), fake);
-    expect(result.status).toBe("partial");
-    expect(fake.createChannel).toHaveBeenCalledTimes(1);
-    expect(result.steps).toEqual([
-      expect.objectContaining({ kind: "channel", status: "failed" }),
-      expect.objectContaining({ kind: "channel", status: "skipped", detail: "text_failed" }),
-      expect.objectContaining({ kind: "members", status: "skipped" }),
-    ]);
-  });
-
-  it("crée seulement le vocal manquant d’un lien antérieur à l’option A", async () => {
+  it("ne crée jamais le vocal manquant d’un lien antérieur à l’option A", async () => {
     vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
     const fake = client();
     const plan = planTeamSpace(
@@ -445,14 +417,10 @@ describe("application", () => {
     );
     expect(plan.status).toBe("planned");
     if (plan.status !== "planned") return;
-    expect(plan.steps.filter((step) => step.kind === "channel")).toMatchObject([
-      { action: "reuse", channelType: 0, targetId: "chan-1" },
-      { action: "create", channelType: 2 },
-    ]);
+    expect(plan.steps.filter((step) => step.kind === "channel")).toMatchObject([{ action: "reuse", channelType: 0, targetId: "chan-1" }]);
     const result = await applyTeamSpacePlan(plan, fake);
     expect(result.status).toBe("applied");
-    expect(fake.createChannel).toHaveBeenCalledTimes(1);
-    expect(fn(fake.createChannel).mock.calls[0][0]).toMatchObject({ type: 2 });
+    expect(fake.createChannel).not.toHaveBeenCalled();
   });
 
   it("est idempotent quand le lien et les deux salons existent", async () => {
@@ -478,59 +446,42 @@ describe("application", () => {
 
 const CATEGORY = "300000000000000009";
 
-describe("noms des salons d'équipe (nom de l'équipe seul)", () => {
-  it("texte = slug Discord, vocal = nom tel quel préfixé, sans identifiant ni préfixe ajouté", () => {
-    expect(computeTeamSpaceNames("Projet Melah")).toEqual({ channelName: "projet-melah", voiceChannelName: "🔊 Projet Melah", suffix: 1 });
+describe("noms du salon d'équipe (nom de l'équipe seul)", () => {
+  it("slug Discord du nom d'équipe, sans identifiant ni préfixe ajouté", () => {
+    expect(computeTeamSpaceNames("Apex Squad")).toEqual({ channelName: "apex-squad", suffix: 1 });
+    expect(computeTeamSpaceNames("Projet Melah").channelName).toBe("projet-melah");
     expect(computeTeamSpaceNames("Melah").channelName).toBe("melah");
   });
 
-  it("retire accents, espaces multiples et caractères non autorisés du slug, garde le nom du vocal", () => {
-    const names = computeTeamSpaceNames("  Les  Épées d'Or !! (été) ");
-    expect(names.channelName).toBe("les-epees-d-or-ete");
-    expect(names.voiceChannelName).toBe("🔊 Les Épées d'Or !! (été)");
+  it("retire accents, espaces multiples et caractères non autorisés", () => {
+    expect(computeTeamSpaceNames("  Les  Épées d'Or !! (été) ").channelName).toBe("les-epees-d-or-ete");
+    expect(computeTeamSpaceNames("Ça_va ? #1").channelName).toBe("ca-va-1");
   });
 
-  it("borne les deux noms à 100 caractères, suffixe compris", () => {
+  it("borne le nom à 100 caractères, suffixe compris", () => {
     const long = "x".repeat(300);
     const first = computeTeamSpaceNames(long);
     expect(first.channelName).toHaveLength(100);
-    expect(Array.from(first.voiceChannelName).length).toBeLessThanOrEqual(100);
     const second = computeTeamSpaceNames(long, [first.channelName]);
     expect(second.channelName).toHaveLength(100);
     expect(second.channelName.endsWith("-2")).toBe(true);
-    expect(Array.from(second.voiceChannelName).length).toBeLessThanOrEqual(100);
-    expect(second.voiceChannelName.endsWith(" 2")).toBe(true);
-    // Un emoji n'est jamais coupé en deux par la troncature.
-    const emojis = computeTeamSpaceNames("🎮".repeat(150));
-    expect(Array.from(emojis.voiceChannelName).length).toBeLessThanOrEqual(100);
-    expect(emojis.voiceChannelName).not.toContain("�");
   });
 
-  it("n'ajoute un suffixe qu'en cas de doublon : -2, -3 au texte, même numéro au vocal", () => {
-    expect(computeTeamSpaceNames("Projet Melah", ["autre-equipe"]).suffix).toBe(1);
-    expect(computeTeamSpaceNames("Projet Melah", ["projet-melah"])).toEqual({
-      channelName: "projet-melah-2",
-      voiceChannelName: "🔊 Projet Melah 2",
-      suffix: 2,
-    });
-    expect(computeTeamSpaceNames("Projet Melah", ["projet-melah", "projet-melah-2"])).toMatchObject({
-      channelName: "projet-melah-3",
-      voiceChannelName: "🔊 Projet Melah 3",
-    });
+  it("n'ajoute un suffixe qu'en cas de doublon : -2, -3, jamais pour le premier", () => {
+    expect(computeTeamSpaceNames("Apex Squad", ["autre-equipe"]).suffix).toBe(1);
+    expect(computeTeamSpaceNames("Apex Squad", ["apex-squad"])).toEqual({ channelName: "apex-squad-2", suffix: 2 });
+    expect(computeTeamSpaceNames("Apex Squad", ["apex-squad", "apex-squad-2"]).channelName).toBe("apex-squad-3");
   });
 
-  it("repli sûr quand le nom est vide après nettoyage", () => {
+  it("repli sûr `equipe` quand le nom est vide après nettoyage", () => {
     expect(computeTeamSpaceNames("🎮🎮").channelName).toBe("equipe");
-    expect(computeTeamSpaceNames("🎮🎮").voiceChannelName).toBe("🔊 🎮🎮");
-    expect(computeTeamSpaceNames("   ")).toMatchObject({ channelName: "equipe", voiceChannelName: "🔊 Équipe" });
+    expect(computeTeamSpaceNames("   ").channelName).toBe("equipe");
     expect(computeTeamSpaceNames("???", ["equipe"]).channelName).toBe("equipe-2");
   });
 
   it("une équipe dont le nom est court reste éligible (plus d'identifiant dans le nom)", () => {
     const plan = planTeamSpace(input({ team: team({ name: "Go" }) }));
-    expect(plan.status).toBe("planned");
-    if (plan.status !== "planned") return;
-    expect(plan.channelName).toBe("go");
+    expect(plan).toMatchObject({ status: "planned", channelName: "go" });
   });
 
   it("le plan suffixe seulement face à un autre espace d'équipe ou un salon de la catégorie", () => {
@@ -538,7 +489,7 @@ describe("noms des salons d'équipe (nom de l'équipe seul)", () => {
     const withLink = planTeamSpace(
       input({ existing: { channels: [other], roles: [] }, managedSpaces: [{ teamId: "team_2", channelId: "chan-other-team" }] })
     );
-    expect(withLink).toMatchObject({ status: "planned", channelName: "aventure-minecraft-2", voiceChannelName: "🔊 Aventure Minecraft 2" });
+    expect(withLink).toMatchObject({ status: "planned", channelName: "aventure-minecraft-2" });
     // Un salon quelconque du même nom, hors espace d'équipe et hors catégorie : pas un doublon.
     expect(planTeamSpace(input({ existing: { channels: [other], roles: [] } }))).toMatchObject({ channelName: "aventure-minecraft" });
     const inCategory = planTeamSpace(
@@ -560,37 +511,48 @@ describe("noms des salons d'équipe (nom de l'équipe seul)", () => {
       team: team({ name: "Nom Changé Depuis" }),
       existing: {
         channels: [
-          { id: "chan-linked", name: "projet-melah-2", type: 0 },
-          { id: "voice-linked", name: "🔊 Projet Melah 2", type: 2 },
+          { id: "chan-linked", name: "apex-squad-2", type: 0 },
           { id: "chan-x", name: "nom-change-depuis", type: 0 },
         ],
         roles: [],
       },
       managedSpaces: [
-        { teamId: "team_1", channelId: "chan-linked", voiceChannelId: "voice-linked" },
+        { teamId: "team_1", channelId: "chan-linked" },
         { teamId: "team_2", channelId: "chan-x" },
       ],
     });
     const plan = planTeamSpace(linked);
-    expect(plan).toMatchObject({ status: "planned", channelName: "projet-melah-2", voiceChannelName: "🔊 Projet Melah 2" });
+    expect(plan).toMatchObject({ status: "planned", channelName: "apex-squad-2", voiceChannelName: null });
     if (plan.status !== "planned") return;
-    expect(plan.steps.filter((step) => step.kind === "channel").map((step) => step.kind === "channel" && step.action)).toEqual(["reuse", "reuse"]);
-    // Rejouer le même plan donne le même résultat.
+    expect(plan.steps.filter((step) => step.kind === "channel").map((step) => step.kind === "channel" && step.action)).toEqual(["reuse"]);
     expect(planTeamSpace(linked)).toEqual(plan);
   });
+});
 
-  it("vocal manquant : il reprend le numéro de suffixe du texte existant", () => {
-    const plan = planTeamSpace(
-      input({
-        team: team({ name: "Projet Melah" }),
-        existing: { channels: [{ id: "chan-linked", name: "projet-melah-2", type: 0 }], roles: [] },
-        managedSpaces: [{ teamId: "team_1", channelId: "chan-linked" }],
-      })
-    );
-    expect(plan).toMatchObject({ status: "planned", channelName: "projet-melah-2", voiceChannelName: "🔊 Projet Melah 2" });
+describe("aucun vocal n'est créé ; un vocal hérité reste géré", () => {
+  it("le plan d'une création n'a qu'un salon texte", () => {
+    const plan = planTeamSpace(input());
+    if (plan.status !== "planned") throw new Error("plan attendu");
+    expect(plan.steps.filter((step) => step.kind === "channel")).toEqual([
+      expect.objectContaining({ action: "create", channelType: 0 }),
+    ]);
+    expect(plan.voiceChannelName).toBeNull();
   });
 
-  it("archivage : le nom actuel est conservé, seul le préfixe archive- va et vient", () => {
+  it("un vocal supprimé à la main ou jamais lié n'est jamais recréé (lien texte seul)", async () => {
+    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
+    const fake = client();
+    const plan = planTeamSpace(
+      input({
+        existing: { channels: [{ id: "chan-1", name: "apex-squad", type: 0 }], roles: [] },
+        managedSpaces: [{ teamId: "team_1", channelId: "chan-1" }],
+      })
+    );
+    await applyTeamSpacePlan(plan, fake);
+    expect(fake.createChannel).not.toHaveBeenCalled();
+  });
+
+  it("un vocal existant lié garde son nom ; archivage : préfixe archive- ajouté une fois, nom conservé", () => {
     const archive = planTeamSpace(
       input({
         team: team({ name: "Nom Différent", members: [] }),
@@ -612,6 +574,27 @@ describe("noms des salons d'équipe (nom de l'équipe seul)", () => {
   });
 });
 
+describe("accès : équipe de 50 membres", () => {
+  const big = (count: number) =>
+    Array.from({ length: count }, (_, n) => member(`user-${n}`, `1000000000000001${String(n).padStart(2, "0")}`));
+
+  it("50 membres reçoivent 50 overwrites (+ @everyone), sous la limite Discord de 100 par salon", async () => {
+    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
+    const plan = planTeamSpace(input({ team: team({ members: big(50) }) }));
+    if (plan.status !== "planned") throw new Error("plan attendu");
+    expect(plan.textOverwrites).toHaveLength(51);
+    expect(plan.textOverwrites.filter((row) => row.target === "member")).toHaveLength(50);
+    expect(plan.textOverwrites.length).toBeLessThanOrEqual(100);
+    const setMemberPermission = vi.fn(async () => undefined);
+    await applyTeamSpacePlan(plan, { ...client(), setMemberPermission });
+    expect(setMemberPermission).toHaveBeenCalledTimes(50);
+  });
+
+  it("le plafond de gestion est de 50 membres : 51 est refusé (invalid_members)", () => {
+    expect(planTeamSpace(input({ team: team({ members: big(51) }) }))).toEqual({ status: "ineligible", reason: "invalid_members" });
+  });
+});
+
 describe("catégorie « LE HALL DES ÉQUIPES »", () => {
   it("teamSpaceCategoryId : snowflake valide seulement, absent ou invalide = null", () => {
     const env = (value?: string) => ({ DISCORD_TEAM_SPACES_CATEGORY_ID: value }) as unknown as NodeJS.ProcessEnv;
@@ -622,21 +605,19 @@ describe("catégorie « LE HALL DES ÉQUIPES »", () => {
     expect(teamSpaceCategoryId(env(""))).toBeNull();
   });
 
-  it("les deux créations (texte ET vocal) reçoivent la catégorie, avec les overwrites complets", async () => {
+  it("le salon texte est créé dans la catégorie, avec les overwrites complets", async () => {
     vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
     const fake = client();
     const plan = planTeamSpace(input({ categoryId: CATEGORY }));
     if (plan.status !== "planned") throw new Error("plan attendu");
     expect(plan.categoryId).toBe(CATEGORY);
     await applyTeamSpacePlan(plan, fake);
-    expect(fake.createChannel).toHaveBeenNthCalledWith(1, expect.objectContaining({ type: 0, parentId: CATEGORY, overwrites: plan.textOverwrites }));
-    expect(fake.createChannel).toHaveBeenNthCalledWith(2, expect.objectContaining({ type: 2, parentId: CATEGORY, overwrites: plan.voiceOverwrites }));
-    // Privés : @everyone ne voit pas, seuls les membres reçoivent un accès explicite.
-    for (const overwrites of [plan.textOverwrites, plan.voiceOverwrites]) {
-      expect(overwrites[0]).toEqual({ target: "everyone", deny: VIEW_CHANNEL });
-      expect(overwrites.slice(1).every((row) => row.target === "member")).toBe(true);
-      expect(overwrites).toHaveLength(1 + members.length);
-    }
+    expect(fake.createChannel).toHaveBeenCalledTimes(1);
+    expect(fake.createChannel).toHaveBeenCalledWith(expect.objectContaining({ type: 0, parentId: CATEGORY, overwrites: plan.textOverwrites }));
+    // Privé : @everyone ne voit pas, seuls les membres reçoivent un accès explicite.
+    expect(plan.textOverwrites[0]).toEqual({ target: "everyone", deny: VIEW_CHANNEL });
+    expect(plan.textOverwrites.slice(1).every((row) => row.target === "member")).toBe(true);
+    expect(plan.textOverwrites).toHaveLength(1 + members.length);
   });
 
   it("sans catégorie ou avec une valeur invalide : aucun parentId, création inchangée", async () => {

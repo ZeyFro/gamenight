@@ -1,10 +1,10 @@
 /**
  * Espaces Discord des équipes — planificateur centralisé, **sans création réelle**.
  *
- * Décision du 18/11/2026 (option A) : chaque équipe admissible obtient **deux
- * salons privés permanents** — un salon textuel et un salon vocal — et un rôle
- * d'accès sans permission. Les deux salons vivent aussi longtemps que l'équipe :
- * jamais de vocal éphémère, jamais de recréation à la demande.
+ * Décision du 05/12/2026 : chaque équipe admissible obtient **un seul salon
+ * textuel privé permanent**, plus aucun vocal n'est créé (l'option A du 18/11
+ * prévoyait aussi un vocal : les vocaux DÉJÀ créés restent gérés — réutilisés,
+ * archivés, restaurés, supprimés à la dissolution — mais jamais recréés).
  *
  * Règle d'or de l'archivage : on ne cible **jamais** un identifiant d'équipe.
  * Une action sur un salon n'est planifiée que si son identifiant Discord a été
@@ -184,7 +184,8 @@ export type TeamSpacePlan =
       spaceKey: string;
       roleName: string;
       channelName: string;
-      voiceChannelName: string;
+      /** Nom du vocal HÉRITÉ d'un ancien espace, `null` sinon (aucun vocal n'est créé). */
+      voiceChannelName: string | null;
       /** Catégorie des salons à CRÉER (jamais appliquée à un salon existant). */
       categoryId: string | null;
       rolePermissions: "0";
@@ -219,11 +220,9 @@ export function spaceKey(teamId: string): string {
 
 /** Repli sûr quand le nom d'équipe ne laisse rien après nettoyage (emoji seul, symboles…). */
 export const FALLBACK_TEXT_CHANNEL_NAME = "equipe";
-export const FALLBACK_VOICE_BASE_NAME = "Équipe";
-export const VOICE_CHANNEL_PREFIX = "🔊 ";
 export const ARCHIVE_PREFIX = "archive-";
 
-/** Troncature par points de code : ne coupe jamais un emoji en deux. */
+/** Troncature par points de code : ne coupe jamais un caractère multi-octets en deux. */
 function truncateCodePoints(value: string, max: number): string {
   return Array.from(value).slice(0, Math.max(0, max)).join("");
 }
@@ -232,39 +231,24 @@ function textSlug(teamName: string): string {
   return sanitizeChannelName(teamName) || FALLBACK_TEXT_CHANNEL_NAME;
 }
 
-function voiceBase(teamName: string): string {
-  const cleaned = teamName.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
-  return cleaned || FALLBACK_VOICE_BASE_NAME;
-}
-
 export interface TeamSpaceNames {
   channelName: string;
-  voiceChannelName: string;
-  /** 1 = nom sans suffixe ; n >= 2 = doublon, suffixe « -n » (texte) et « n » (vocal). */
+  /** 1 = nom sans suffixe ; n >= 2 = doublon, suffixe « -n ». */
   suffix: number;
 }
 
 function composeNames(teamName: string, suffix: number): TeamSpaceNames {
   const textSuffix = suffix > 1 ? `-${suffix}` : "";
-  const voiceSuffix = suffix > 1 ? ` ${suffix}` : "";
   const slug = truncateCodePoints(textSlug(teamName), MAX_CHANNEL_NAME - textSuffix.length).replace(/-+$/g, "");
-  const voiceRoom = MAX_CHANNEL_NAME - Array.from(VOICE_CHANNEL_PREFIX).length - Array.from(voiceSuffix).length;
-  const voice = truncateCodePoints(voiceBase(teamName), voiceRoom).trim();
-  return {
-    channelName: `${slug || FALLBACK_TEXT_CHANNEL_NAME}${textSuffix}`,
-    voiceChannelName: `${VOICE_CHANNEL_PREFIX}${voice || FALLBACK_VOICE_BASE_NAME}${voiceSuffix}`,
-    suffix,
-  };
+  return { channelName: `${slug || FALLBACK_TEXT_CHANNEL_NAME}${textSuffix}`, suffix };
 }
 
 /**
- * Noms des salons d'une équipe, d'après son nom SEUL (fonction pure). Le salon
- * textuel est le slug Discord du nom (minuscules, accents retirés, espaces en
- * tirets, caractères non autorisés retirés, 100 caractères au plus) ; le vocal est
- * le nom tel quel préfixé de « 🔊 ». Premier nom libre sans suffixe ; en cas de
- * doublon avec `takenTextNames` (salons textuels d'espaces d'équipe déjà présents),
- * suffixe « -2 », « -3 »… au texte et le MÊME numéro au vocal (« 🔊 Projet Melah 2 »),
- * pour que les deux salons d'une équipe restent appariés à l'œil.
+ * Nom du salon textuel d'une équipe, d'après son nom SEUL (fonction pure) : le slug Discord
+ * (minuscules, accents retirés, espaces en tirets, caractères non autorisés retirés, 100
+ * caractères au plus), `apex-squad` pour « Apex Squad ». Premier nom libre sans suffixe ; en
+ * cas de doublon avec `takenTextNames` (salons textuels d'espaces d'équipe déjà présents),
+ * suffixe « -2 », « -3 »… Plus aucun salon vocal n'est créé (décision du 05/12/2026).
  */
 export function computeTeamSpaceNames(teamName: string, takenTextNames: Iterable<string> = []): TeamSpaceNames {
   const taken = new Set(takenTextNames);
@@ -278,11 +262,6 @@ export function computeTeamSpaceNames(teamName: string, takenTextNames: Iterable
 /** Nom du salon textuel d'une équipe sans doublon (premier nom libre). */
 export function spaceChannelName(team: { name: string }): string {
   return composeNames(team.name, 1).channelName;
-}
-
-/** Nom du salon vocal d'une équipe sans doublon : « 🔊 » + nom d'équipe. */
-export function spaceVoiceChannelName(team: { name: string }): string {
-  return composeNames(team.name, 1).voiceChannelName;
 }
 
 export function stripArchivePrefix(name: string): string {
@@ -388,29 +367,20 @@ function takenTextNames(input: TeamSpaceInput): string[] {
 /**
  * Noms portés par les étapes. Un salon DÉJÀ vérifié garde son nom actuel (sans le préfixe
  * d'archivage) : un rejeu ou une reprise ne renomme jamais un espace existant et ne crée
- * pas de doublon. Un salon à créer prend le premier nom libre ; si le texte existe déjà
- * et que seul le vocal manque, le vocal reprend le numéro de suffixe du texte.
+ * pas de doublon. Un salon texte à créer prend le premier nom libre. Le vocal (anciens
+ * espaces seulement) garde le sien ; aucun vocal n'est jamais nommé pour une création.
  */
 function resolveStepNames(
   input: TeamSpaceInput,
   channelId: string | null,
   voiceChannelId: string | null
-): { channelName: string; voiceChannelName: string } {
+): { channelName: string; voiceChannelName: string | null } {
   const byId = new Map(input.existing.channels.map((channel) => [channel.id, channel] as const));
   const currentText = channelId ? byId.get(channelId)?.name : undefined;
   const currentVoice = voiceChannelId ? byId.get(voiceChannelId)?.name : undefined;
-  const fresh = computeTeamSpaceNames(input.team.name, takenTextNames(input));
-  if (currentText !== undefined && currentVoice !== undefined) {
-    return { channelName: stripArchivePrefix(currentText), voiceChannelName: stripArchivePrefix(currentVoice) };
-  }
-  if (currentText !== undefined) {
-    const text = stripArchivePrefix(currentText);
-    const suffix = Array.from({ length: 50 }, (_, i) => i + 1).find((n) => composeNames(input.team.name, n).channelName === text) ?? 1;
-    return { channelName: text, voiceChannelName: composeNames(input.team.name, suffix).voiceChannelName };
-  }
   return {
-    channelName: fresh.channelName,
-    voiceChannelName: currentVoice !== undefined ? stripArchivePrefix(currentVoice) : fresh.voiceChannelName,
+    channelName: currentText !== undefined ? stripArchivePrefix(currentText) : computeTeamSpaceNames(input.team.name, takenTextNames(input)).channelName,
+    voiceChannelName: currentVoice !== undefined ? stripArchivePrefix(currentVoice) : null,
   };
 }
 
@@ -441,10 +411,10 @@ export function planTeamSpace(input: TeamSpaceInput): TeamSpacePlan {
   // Archivage impossible sans identifiant vérifié : on refuse au lieu de deviner.
   if (archived && !channelId) return { status: "ineligible", reason: "unmanaged" };
 
-  // Capacité Discord : deux salons par équipe (texte + vocal). Aucun rôle
+  // Capacité Discord : un seul salon texte créé par équipe (plus de vocal). Aucun rôle
   // d'équipe n'est créé, donc la limite de 250 rôles ne s'applique plus ici.
   // Un archivage ne crée rien (renommage seul) : aucune capacité consommée.
-  const channelsToCreate = archived ? 0 : (channelId ? 0 : 1) + (voiceChannelId ? 0 : 1);
+  const channelsToCreate = archived ? 0 : channelId ? 0 : 1;
   const channelLimit = input.limits?.guildChannelLimit ?? GUILD_CHANNEL_LIMIT;
   if (input.existing.channels.length + channelsToCreate > channelLimit) {
     return { status: "ineligible", reason: "capacity" };
@@ -472,35 +442,18 @@ export function planTeamSpace(input: TeamSpaceInput): TeamSpacePlan {
         }
       : { kind: "channel", action: "create", channelType: CHANNEL_TYPE_TEXT, key: spaceKey(team.id), name: channelName };
 
-  // Vocal : archive/restaure seulement s'il est vérifié — un vocal supprimé à la
-  // main n'est jamais recréé ici (la réconciliation le signale).
-  const voiceStep: TeamSpaceStep | null = archived
-    ? voiceChannelId
-      ? {
-          kind: "channel",
-          action: "archive",
-          channelType: CHANNEL_TYPE_VOICE,
-          key: `${spaceKey(team.id)}-voice`,
-          name: voiceChannelName,
-          targetId: voiceChannelId,
-        }
-      : null
-    : voiceChannelId
-      ? {
-          kind: "channel",
-          action: channelAction(voiceChannelId),
-          channelType: CHANNEL_TYPE_VOICE,
-          key: `${spaceKey(team.id)}-voice`,
-          name: voiceChannelName,
-          targetId: voiceChannelId,
-        }
-      : {
-          kind: "channel",
-          action: "create",
-          channelType: CHANNEL_TYPE_VOICE,
-          key: `${spaceKey(team.id)}-voice`,
-          name: voiceChannelName,
-        };
+  // Vocal HÉRITÉ : géré (archive/restaure/réutilise) seulement s'il est vérifié ; aucun vocal
+  // n'est jamais créé (décision du 05/12/2026), ni recréé s'il a été supprimé à la main.
+  const voiceStep: TeamSpaceStep | null = voiceChannelId
+    ? {
+        kind: "channel",
+        action: archived ? "archive" : channelAction(voiceChannelId),
+        channelType: CHANNEL_TYPE_VOICE,
+        key: `${spaceKey(team.id)}-voice`,
+        name: voiceChannelName ?? "",
+        targetId: voiceChannelId,
+      }
+    : null;
 
   const steps: TeamSpaceStep[] = [
     textStep,
@@ -638,7 +591,7 @@ export async function applyTeamSpacePlan(
 
   const memberStep = plan.steps.find((step) => step.kind === "members");
   if (memberStep && memberStep.kind === "members") {
-    const spaceReady = Boolean(channelId) && (Boolean(voiceChannelId) || plan.archived);
+    const spaceReady = Boolean(channelId);
     if (!spaceReady || textFailed || voiceFailed || !client.setMemberPermission) {
       steps.push({ key: plan.spaceKey, kind: "members", status: "skipped" });
     } else {

@@ -22,7 +22,7 @@ import {
   type SpaceLinkStore,
   type TeamSpaceDiscordApi,
 } from "./discord-team-space-service";
-import { DEFAULT_MAX_SPACES_PER_COMMUNITY, legacySpaceChannelName, spaceChannelName, spaceVoiceChannelName, TEXT_CHANNEL_ALLOW, VIEW_CHANNEL, VOICE_CHANNEL_ALLOW } from "./discord-team-spaces";
+import { DEFAULT_MAX_SPACES_PER_COMMUNITY, legacySpaceChannelName, spaceChannelName, TEXT_CHANNEL_ALLOW, VIEW_CHANNEL } from "./discord-team-spaces";
 import { runTeamSpaceAction } from "./discord-team-space-runner";
 
 const GUILD = "100000000000000001";
@@ -100,38 +100,25 @@ describe("provisionTeamSpace", () => {
     expect(calls).toEqual([]);
   });
 
-  it("crée deux salons privés par membre et persiste le lien sans rôle", async () => {
+  it("crée UN SEUL salon texte privé (plus de vocal) et persiste le lien sans rôle", async () => {
     const store = createMemorySpaceLinkStore();
     const { api, calls, ops } = fakeApi();
     const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(result.status).toBe("created");
     expect(result.channelId).toBe("chan-new");
-    expect(result.voiceChannelId).toBe("voice-new");
+    expect(result.voiceChannelId).toBeUndefined();
     expect(ops("createRole")).toHaveLength(0);
-    // Deux salons permanents, privés, avec les mêmes overwrites.
-    // Nom d'équipe seul : aucun identifiant dans les noms.
-    expect(ops("createChannel").map((call) => call.args.slice(1, 3))).toEqual([
-      [spaceChannelName({ name: "Les Dragons" }), 0],
-      [spaceVoiceChannelName({ name: "Les Dragons" }), 2],
-    ]);
-    // Permissions nominatives, sans rôle d'équipe.
+    // Nom d'équipe seul : aucun identifiant ni préfixe dans le nom, aucun vocal.
+    expect(ops("createChannel").map((call) => call.args.slice(1, 3))).toEqual([[spaceChannelName({ name: "Les Dragons" }), 0]]);
+    expect(ops("createChannel")[0].args[1]).toBe("les-dragons");
+    // Permissions nominatives, sans rôle d'équipe : @everyone refusé, membres et bot seulement.
     expect(ops("createChannel")[0].args[3]).toEqual([
       { target: "everyone", deny: VIEW_CHANNEL },
       { target: "member", userId: "100000000000000011", allow: TEXT_CHANNEL_ALLOW },
       { target: "member", userId: "100000000000000012", allow: TEXT_CHANNEL_ALLOW },
     ]);
-    expect(ops("createChannel")[1].args[3]).toEqual([
-      { target: "everyone", deny: VIEW_CHANNEL },
-      { target: "member", userId: "100000000000000011", allow: VOICE_CHANNEL_ALLOW },
-      { target: "member", userId: "100000000000000012", allow: VOICE_CHANNEL_ALLOW },
-    ]);
     expect(ops("addMemberRole")).toHaveLength(0);
-    expect(await store.find(TEAM)).toMatchObject({
-      channelId: "chan-new",
-      voiceChannelId: "voice-new",
-      roleId: null,
-      archived: false,
-    });
+    expect(await store.find(TEAM)).toMatchObject({ channelId: "chan-new", voiceChannelId: null, roleId: null, archived: false });
     // Le salon historique et celui d'une autre équipe ne sont jamais touchés.
     expect(calls.some((call) => call.args.includes("chan-historical"))).toBe(false);
     expect(calls.some((call) => call.args.includes("chan-other"))).toBe(false);
@@ -387,59 +374,51 @@ describe("option A — salon vocal permanent", () => {
       { teamId: TEAM, communityId: "community-1", guildId: GUILD, channelId: "chan-1", voiceChannelId, roleId: "role-1" },
     ]);
 
-  it("complète le vocal manquant d’un lien antérieur sans recréer texte ni rôle", async () => {
+  it("ne crée JAMAIS le vocal manquant d’un lien antérieur : texte seul réutilisé, accès réappliqués", async () => {
     const store = createMemorySpaceLinkStore([
       { teamId: TEAM, communityId: "community-1", guildId: GUILD, channelId: "chan-1", roleId: "role-1" },
     ]);
     const { api, calls, ops } = fakeApi();
-    // Le textuel et le rôle existent déjà côté Discord.
     api.snapshot = async () => ({
       channels: [{ id: "chan-1", name: "les-dragons-team_1", type: 0 }],
       roles: [{ id: "role-1", name: "GN · Les Dragons" }],
     });
     const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(result.status).toBe("reused");
-    expect(result.voiceChannelId).toBe("voice-new");
+    expect(result.voiceChannelId).toBeUndefined();
     expect(ops("createRole")).toHaveLength(0);
-    expect(ops("createChannel")).toHaveLength(1);
-    expect(ops("createChannel")[0].args[2]).toBe(2);
-    expect(calls.filter((call) => call.op === "setMemberPermission")).toHaveLength(4);
-    expect(await store.find(TEAM)).toMatchObject({ channelId: "chan-1", voiceChannelId: "voice-new" });
+    expect(ops("createChannel")).toHaveLength(0);
+    expect(calls.filter((call) => call.op === "setMemberPermission")).toHaveLength(2);
+    const link = await store.find(TEAM);
+    expect(link?.channelId).toBe("chan-1");
+    expect(link?.voiceChannelId ?? null).toBeNull();
   });
 
-  it("échec du vocal : partiel, textuel conservé, rejeu sans doublon", async () => {
+  it("échec de création du salon texte : partiel, aucun lien, le rejeu ne crée qu'un salon", async () => {
     const store = createMemorySpaceLinkStore();
-    const created = {
-      channels: [] as Array<{ id: string; name: string; type: number }>,
-      roles: [] as Array<{ id: string; name: string }>,
-    };
+    const created = { channels: [] as Array<{ id: string; name: string; type: number }> };
     const { api, ops } = fakeApi();
-    api.snapshot = async () => ({ channels: [...created.channels], roles: [...created.roles] });
-    let voiceFailed = false;
+    api.snapshot = async () => ({ channels: [...created.channels], roles: [] });
+    let failed = false;
     api.createChannel = async (_guildId, name, type) => {
-      if (type === 2 && !voiceFailed) {
-        voiceFailed = true;
+      if (!failed) {
+        failed = true;
         throw new Error("discord_server_error");
       }
-      const id = `${type === 2 ? "voice" : "chan"}-${created.channels.length + 1}`;
+      const id = `chan-${created.channels.length + 1}`;
       created.channels.push({ id, name, type });
       return id;
     };
-
     const first = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(first.status).toBe("partial");
-    // Le rôle et le textuel sont persistés : le rejeu ne les recrée pas.
-    expect(await store.find(TEAM)).toMatchObject({ channelId: "chan-1", voiceChannelId: null });
+    expect(await store.find(TEAM)).toBeNull();
     expect(ops("setMemberPermission")).toHaveLength(0);
 
     const second = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
-    expect(second.status).toBe("reused");
-    expect(second.voiceChannelId).toBe("voice-2");
-    expect(created.roles).toHaveLength(0);
-    expect(created.channels.filter((channel) => channel.type === 0)).toHaveLength(1);
-    expect(created.channels.filter((channel) => channel.type === 2)).toHaveLength(1);
-    expect(await store.find(TEAM)).toMatchObject({ channelId: "chan-1", voiceChannelId: "voice-2" });
-    expect(ops("setMemberPermission")).toHaveLength(4);
+    expect(second.status).toBe("created");
+    expect(created.channels).toHaveLength(1);
+    expect(created.channels.every((channel) => channel.type === 0)).toBe(true);
+    expect(ops("setMemberPermission")).toHaveLength(2);
   });
 
   it.each([1, 2])("reprend les accès après %i échec(s) membre sans recréer les salons, et ne confirme pas l'exécution avant réparation", async failures => {
@@ -475,12 +454,12 @@ describe("option A — salon vocal permanent", () => {
       // doit rester retentable, même lorsque les deux salons sont déjà persistés.
       expect(await runTeamSpaceAction(action, deadline, api)).toMatchObject({ ok: false, retryable: true });
       expect(granted.has("100000000000000012")).toBe(false);
-      expect(await store.find(TEAM)).toMatchObject({ roleId: null, channelId: "text-1", voiceChannelId: "voice-2" });
+      expect(await store.find(TEAM)).toMatchObject({ roleId: null, channelId: "text-1", voiceChannelId: null });
     }
     expect(await runTeamSpaceAction(action, deadline, api)).toEqual({ ok: true, data: {} });
     expect([...granted].sort()).toEqual(["100000000000000011", "100000000000000012"]);
     expect(resources.roles).toHaveLength(0);
-    expect(resources.channels.map(channel => channel.type).sort()).toEqual([0, 2]);
+    expect(resources.channels.map(channel => channel.type)).toEqual([0]);
   });
 
   it("refuse explicitement quand le serveur a atteint la limite de salons Discord", async () => {
@@ -555,11 +534,11 @@ describe("catégorie des salons d'équipe", () => {
     return fake;
   };
 
-  it("variable valide et catégorie présente : texte ET vocal créés dans la catégorie, overwrites complets", async () => {
+  it("variable valide et catégorie présente : le salon texte est créé dans la catégorie, overwrites complets", async () => {
     const { api, ops } = apiWithCategory(true);
     const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: withCategory(CATEGORY) });
     expect(result.status).toBe("created");
-    expect(ops("createChannel").map((call) => call.args[4])).toEqual([CATEGORY, CATEGORY]);
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([CATEGORY]);
     // Les accès ne dépendent pas de la catégorie : @everyone refusé + un accès nominatif par membre, sur chaque salon.
     for (const call of ops("createChannel")) {
       const overwrites = call.args[3] as Array<{ target: string; deny?: string }>;
@@ -572,25 +551,25 @@ describe("catégorie des salons d'équipe", () => {
     const { api, ops } = apiWithCategory(true);
     const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: enabled });
     expect(result.status).toBe("created");
-    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null, null]);
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null]);
   });
 
   it("variable invalide : repli sans catégorie, sans échec", async () => {
     const { api, ops } = apiWithCategory(true);
     const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: withCategory("le-hall") });
     expect(result.status).toBe("created");
-    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null, null]);
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null]);
   });
 
   it("catégorie introuvable sur le serveur : repli sans catégorie, sans échec ni nouvelle tentative", async () => {
     const { api, ops } = apiWithCategory(false);
     const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: withCategory(CATEGORY) });
     expect(result.status).toBe("created");
-    expect(ops("createChannel")).toHaveLength(2);
-    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null, null]);
+    expect(ops("createChannel")).toHaveLength(1);
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null]);
   });
 
-  it("deux équipes homonymes : la seconde reçoit le suffixe -2 / 2 ; un rejeu ne crée rien", async () => {
+  it("deux équipes homonymes : la seconde reçoit le suffixe -2 ; un rejeu ne crée rien", async () => {
     const store = createMemorySpaceLinkStore([
       { teamId: "team_2", communityId: "community-1", guildId: GUILD, channelId: "chan-t2", voiceChannelId: "voice-t2", roleId: null, archived: false },
     ]);
@@ -614,9 +593,9 @@ describe("catégorie des salons d'équipe", () => {
     };
     const first = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(first.status).toBe("created");
-    expect(ops("createChannel").map((call) => call.args[1])).toEqual(["les-dragons-2", "🔊 Les Dragons 2"]);
+    expect(ops("createChannel").map((call) => call.args[1])).toEqual(["les-dragons-2"]);
     const replay = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(replay.status).toBe("reused");
-    expect(ops("createChannel")).toHaveLength(2);
+    expect(ops("createChannel")).toHaveLength(1);
   });
 });
