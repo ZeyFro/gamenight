@@ -22,7 +22,7 @@ import {
   type SpaceLinkStore,
   type TeamSpaceDiscordApi,
 } from "./discord-team-space-service";
-import { DEFAULT_MAX_SPACES_PER_COMMUNITY, spaceChannelName, spaceVoiceChannelName, TEXT_CHANNEL_ALLOW, VIEW_CHANNEL, VOICE_CHANNEL_ALLOW } from "./discord-team-spaces";
+import { DEFAULT_MAX_SPACES_PER_COMMUNITY, legacySpaceChannelName, spaceChannelName, spaceVoiceChannelName, TEXT_CHANNEL_ALLOW, VIEW_CHANNEL, VOICE_CHANNEL_ALLOW } from "./discord-team-spaces";
 import { runTeamSpaceAction } from "./discord-team-space-runner";
 
 const GUILD = "100000000000000001";
@@ -49,7 +49,7 @@ function fakeApi() {
       return {
         channels: [
           { id: "chan-historical", name: "les-dragons", type: 0 },
-          { id: "chan-other", name: spaceChannelName({ id: "team_2", name: "Les Dragons" }), type: 0 },
+          { id: "chan-other", name: legacySpaceChannelName({ id: "team_2", name: "Les Dragons" }), type: 0 },
         ],
         roles: [],
       };
@@ -64,8 +64,8 @@ function fakeApi() {
     deleteChannel: async (channelId) => {
       calls.push({ op: "deleteChannel", args: [channelId] });
     },
-    createChannel: async (guildId, name, type, overwrites) => {
-      calls.push({ op: "createChannel", args: [guildId, name, type, overwrites] });
+    createChannel: async (guildId, name, type, overwrites, _roleId, parentId) => {
+      calls.push({ op: "createChannel", args: [guildId, name, type, overwrites, parentId] });
       return type === 2 ? "voice-new" : "chan-new";
     },
     renameChannel: async (channelId, name) => {
@@ -109,9 +109,10 @@ describe("provisionTeamSpace", () => {
     expect(result.voiceChannelId).toBe("voice-new");
     expect(ops("createRole")).toHaveLength(0);
     // Deux salons permanents, privés, avec les mêmes overwrites.
+    // Nom d'équipe seul : aucun identifiant dans les noms.
     expect(ops("createChannel").map((call) => call.args.slice(1, 3))).toEqual([
-      [spaceChannelName({ id: TEAM, name: "Les Dragons" }), 0],
-      [spaceVoiceChannelName({ id: TEAM, name: "Les Dragons" }), 2],
+      [spaceChannelName({ name: "Les Dragons" }), 0],
+      [spaceVoiceChannelName({ name: "Les Dragons" }), 2],
     ]);
     // Permissions nominatives, sans rôle d'équipe.
     expect(ops("createChannel")[0].args[3]).toEqual([
@@ -333,23 +334,29 @@ describe("réconciliation", () => {
     expect(calls.some((call) => call.op === "createChannel" || call.op === "createRole")).toBe(false);
   });
 
-  it("archive ou restaure selon la présence de membres", async () => {
-    const { api, ops } = fakeApi();
+  it("archive ou restaure selon la présence de membres, sans jamais recalculer le nom existant", async () => {
+    const { api, ops, calls } = fakeApi();
+    // Salon historique (nom avec identifiant) : l'archivage ajoute « archive- », la restauration le retire.
+    const names = new Map([["chan-1", "les-dragons-team_1"]]);
     api.snapshot = async () => ({
-      channels: [{ id: "chan-1", name: "les-dragons-team_1", type: 0 }],
+      channels: [...names].map(([id, name]) => ({ id, name, type: 0 })),
       roles: [{ id: "role-1", name: "GN · Les Dragons" }],
     });
+    api.renameChannel = async (channelId, name) => {
+      names.set(channelId, name);
+      calls.push({ op: "renameChannel", args: [channelId, name] });
+    };
     mocks.findTeam.mockResolvedValue(team({ members: [] }));
     const store = linked();
     let result = await reconcileTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(result.status).toBe("repaired");
     expect(result.steps).toContain("archived");
-    expect(ops("renameChannel").at(-1)?.args[1]).toContain("archive-");
+    expect(ops("renameChannel").at(-1)?.args[1]).toBe("archive-les-dragons-team_1");
 
     mocks.findTeam.mockResolvedValue(team());
     result = await reconcileTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
     expect(result.steps).toContain("restored");
-    expect(ops("renameChannel").at(-1)?.args[1]).toBe(spaceChannelName({ id: TEAM, name: "Les Dragons" }));
+    expect(ops("renameChannel").at(-1)?.args[1]).toBe("les-dragons-team_1");
   });
 
   it("signale une ressource disparue sans recréer ni supprimer", async () => {
@@ -532,5 +539,84 @@ describe("option A — salon vocal permanent", () => {
       voiceChannelId: "voice-1",
       archived: false,
     });
+  });
+});
+
+describe("catégorie des salons d'équipe", () => {
+  const CATEGORY = "300000000000000009";
+  const withCategory = (value: string) => ({ ...enabled, DISCORD_TEAM_SPACES_CATEGORY_ID: value }) as unknown as NodeJS.ProcessEnv;
+  const apiWithCategory = (present: boolean) => {
+    const fake = fakeApi();
+    const base = fake.api.snapshot;
+    fake.api.snapshot = async (guildId) => {
+      const snapshot = await base(guildId);
+      return present ? { ...snapshot, channels: [...snapshot.channels, { id: CATEGORY, name: "LE HALL DES ÉQUIPES", type: 4 }] } : snapshot;
+    };
+    return fake;
+  };
+
+  it("variable valide et catégorie présente : texte ET vocal créés dans la catégorie, overwrites complets", async () => {
+    const { api, ops } = apiWithCategory(true);
+    const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: withCategory(CATEGORY) });
+    expect(result.status).toBe("created");
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([CATEGORY, CATEGORY]);
+    // Les accès ne dépendent pas de la catégorie : @everyone refusé + un accès nominatif par membre, sur chaque salon.
+    for (const call of ops("createChannel")) {
+      const overwrites = call.args[3] as Array<{ target: string; deny?: string }>;
+      expect(overwrites[0]).toEqual({ target: "everyone", deny: VIEW_CHANNEL });
+      expect(overwrites.filter((row) => row.target === "member")).toHaveLength(2);
+    }
+  });
+
+  it("variable absente : salons créés sans catégorie, comme avant", async () => {
+    const { api, ops } = apiWithCategory(true);
+    const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: enabled });
+    expect(result.status).toBe("created");
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null, null]);
+  });
+
+  it("variable invalide : repli sans catégorie, sans échec", async () => {
+    const { api, ops } = apiWithCategory(true);
+    const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: withCategory("le-hall") });
+    expect(result.status).toBe("created");
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null, null]);
+  });
+
+  it("catégorie introuvable sur le serveur : repli sans catégorie, sans échec ni nouvelle tentative", async () => {
+    const { api, ops } = apiWithCategory(false);
+    const result = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store: createMemorySpaceLinkStore(), env: withCategory(CATEGORY) });
+    expect(result.status).toBe("created");
+    expect(ops("createChannel")).toHaveLength(2);
+    expect(ops("createChannel").map((call) => call.args[4])).toEqual([null, null]);
+  });
+
+  it("deux équipes homonymes : la seconde reçoit le suffixe -2 / 2 ; un rejeu ne crée rien", async () => {
+    const store = createMemorySpaceLinkStore([
+      { teamId: "team_2", communityId: "community-1", guildId: GUILD, channelId: "chan-t2", voiceChannelId: "voice-t2", roleId: null, archived: false },
+    ]);
+    const { api, ops } = fakeApi();
+    const base = api.snapshot;
+    api.snapshot = async (guildId) => {
+      const snapshot = await base(guildId);
+      return { ...snapshot, channels: [...snapshot.channels, { id: "chan-t2", name: "les-dragons", type: 0 }, { id: "voice-t2", name: "🔊 Les Dragons", type: 2 }] };
+    };
+    const created: Array<{ id: string; name: string; type: number }> = [];
+    const snapshotBefore = api.snapshot;
+    api.snapshot = async (guildId) => {
+      const snapshot = await snapshotBefore(guildId);
+      return { ...snapshot, channels: [...snapshot.channels, ...created] };
+    };
+    const createBefore = api.createChannel;
+    api.createChannel = async (guildId, name, type, overwrites, roleId, parentId) => {
+      const id = await createBefore(guildId, name, type, overwrites, roleId, parentId);
+      created.push({ id, name, type });
+      return id;
+    };
+    const first = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
+    expect(first.status).toBe("created");
+    expect(ops("createChannel").map((call) => call.args[1])).toEqual(["les-dragons-2", "🔊 Les Dragons 2"]);
+    const replay = await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled });
+    expect(replay.status).toBe("reused");
+    expect(ops("createChannel")).toHaveLength(2);
   });
 });

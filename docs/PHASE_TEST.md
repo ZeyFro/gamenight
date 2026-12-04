@@ -166,6 +166,7 @@ Attribution, retrait et création **idempotents** (jamais de doublon), rôle cr�
 | `TEAM_RECRUITMENT_CRITERIA_ENABLED` | Vercel | `true` (critères de recrutement affichés) |
 | `DISCORD_PROJECT_COMMAND_ENABLED` puis `DISCORD_PROJECT_WRITE_ENABLED` | Vercel | `true` (`/projet`) |
 | `DISCORD_TEAM_SPACES_ENABLED` | Vercel | `true` (**en dernier**) ; exige executor, bot (droit « Gérer les salons »), `communityTeamsEnabled` et un serveur relié |
+| `DISCORD_TEAM_SPACES_CATEGORY_ID` | Vercel | optionnel : identifiant de la catégorie « LE HALL DES ÉQUIPES » où créer les nouveaux salons d'équipe ; absent ou invalide = salons sans catégorie. Les salons créés portent le nom de l'équipe seul (texte `projet-melah`, vocal `🔊 Projet Melah`, suffixe `-2` en cas de doublon) |
 | `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY` | Vercel | par défaut 20 espaces **actifs** (les espaces archivés ou supprimés ne comptent plus) : **laisser le défaut**, ou mettre une valeur basse (2 ou 3) pour tester le comportement « quota atteint » |
 
 Migrations : `20261118110000_discord_team_space` puis `20261118110100_discord_team_space_voice` (sans elles, `migration_required` et aucune écriture Discord).

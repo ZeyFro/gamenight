@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   applyTeamSpacePlan,
+  archivedChannelName,
+  computeTeamSpaceNames,
+  stripArchivePrefix,
+  teamSpaceCategoryId,
   planTeamSpace,
   countActiveSpaces,
   teamSpaceLimit,
@@ -13,6 +17,8 @@ import {
   sanitizeChannelName,
   spaceCaptain,
   spaceChannelName,
+  legacySpaceChannelName,
+  legacySpaceVoiceChannelName,
   spaceKey,
   spaceVoiceChannelName,
   CHANNEL_TYPE_VOICE,
@@ -58,30 +64,25 @@ afterEach(() => {
 });
 
 describe("identité des espaces", () => {
-  it("dérive des noms de salons spécifiques à l’équipe, sans collision entre homonymes", () => {
+  it("nomme les salons d'après l'équipe seule, sans identifiant", () => {
     expect(sanitizeChannelName("Aventure  Minecraft — Éco")).toBe("aventure-minecraft-eco");
-    const a = spaceChannelName({ id: "team_a", name: "Guilde" });
-    const b = spaceChannelName({ id: "team_b", name: "Guilde" });
-    expect(a).not.toBe(b);
-    expect(a).toContain("team_a");
-    // Le vocal partage l'identité de l'équipe : jamais de collision entre équipes homonymes.
-    expect(spaceVoiceChannelName({ id: "team_a", name: "Guilde" })).toBe(`vocal-${a}`);
-    expect(spaceVoiceChannelName({ id: "team_b", name: "Guilde" })).not.toBe(spaceVoiceChannelName({ id: "team_a", name: "Guilde" }));
-    expect(spaceVoiceChannelName(team()).length).toBeLessThanOrEqual(100);
+    expect(spaceChannelName({ name: "Projet Melah" })).toBe("projet-melah");
+    expect(spaceVoiceChannelName({ name: "Projet Melah" })).toBe("🔊 Projet Melah");
     expect(spaceKey("team_1")).toBe("gn-team-team_1");
   });
 
-  it("ne résout un salon que par lien persisté ou nom exact dérivé de l’équipe", () => {
+  it("ne résout un salon que par lien persisté ou ancien nom exact (avec identifiant) de l’équipe", () => {
     const historical = input({
       existing: {
         channels: [
           { id: "chan-historical", name: "aventure-minecraft", type: 0 },
-          { id: "chan-other", name: spaceChannelName({ id: "team_9", name: "Aventure Minecraft" }), type: 0 },
+          { id: "chan-other", name: legacySpaceChannelName({ id: "team_9", name: "Aventure Minecraft" }), type: 0 },
         ],
         roles: [],
       },
     });
-    // Ni le salon historique proche, ni celui d'une autre équipe.
+    // Ni un salon au nom proche, ni celui d'une autre équipe, ni un salon qui porte le nouveau nom (sans identifiant).
+    expect(resolveSpaceChannelId(input({ existing: { channels: [{ id: "chan-same-name", name: spaceChannelName(team()), type: 0 }], roles: [] } }))).toBeNull();
     expect(resolveSpaceChannelId(historical)).toBeNull();
     expect(resolveSpaceVoiceChannelId(historical)).toBeNull();
 
@@ -101,8 +102,8 @@ describe("identité des espaces", () => {
     const named = input({
       existing: {
         channels: [
-          { id: "chan-exact", name: spaceChannelName(team()), type: 0 },
-          { id: "voice-exact", name: spaceVoiceChannelName(team()), type: 2 },
+          { id: "chan-exact", name: legacySpaceChannelName(team()), type: 0 },
+          { id: "voice-exact", name: legacySpaceVoiceChannelName(team()), type: 2 },
         ],
         roles: [],
       },
@@ -472,5 +473,202 @@ describe("application", () => {
     const result = await applyTeamSpacePlan(plan, fake);
     expect(result.status).toBe("applied");
     expect(fake.createChannel).not.toHaveBeenCalled();
+  });
+});
+
+const CATEGORY = "300000000000000009";
+
+describe("noms des salons d'équipe (nom de l'équipe seul)", () => {
+  it("texte = slug Discord, vocal = nom tel quel préfixé, sans identifiant ni préfixe ajouté", () => {
+    expect(computeTeamSpaceNames("Projet Melah")).toEqual({ channelName: "projet-melah", voiceChannelName: "🔊 Projet Melah", suffix: 1 });
+    expect(computeTeamSpaceNames("Melah").channelName).toBe("melah");
+  });
+
+  it("retire accents, espaces multiples et caractères non autorisés du slug, garde le nom du vocal", () => {
+    const names = computeTeamSpaceNames("  Les  Épées d'Or !! (été) ");
+    expect(names.channelName).toBe("les-epees-d-or-ete");
+    expect(names.voiceChannelName).toBe("🔊 Les Épées d'Or !! (été)");
+  });
+
+  it("borne les deux noms à 100 caractères, suffixe compris", () => {
+    const long = "x".repeat(300);
+    const first = computeTeamSpaceNames(long);
+    expect(first.channelName).toHaveLength(100);
+    expect(Array.from(first.voiceChannelName).length).toBeLessThanOrEqual(100);
+    const second = computeTeamSpaceNames(long, [first.channelName]);
+    expect(second.channelName).toHaveLength(100);
+    expect(second.channelName.endsWith("-2")).toBe(true);
+    expect(Array.from(second.voiceChannelName).length).toBeLessThanOrEqual(100);
+    expect(second.voiceChannelName.endsWith(" 2")).toBe(true);
+    // Un emoji n'est jamais coupé en deux par la troncature.
+    const emojis = computeTeamSpaceNames("🎮".repeat(150));
+    expect(Array.from(emojis.voiceChannelName).length).toBeLessThanOrEqual(100);
+    expect(emojis.voiceChannelName).not.toContain("�");
+  });
+
+  it("n'ajoute un suffixe qu'en cas de doublon : -2, -3 au texte, même numéro au vocal", () => {
+    expect(computeTeamSpaceNames("Projet Melah", ["autre-equipe"]).suffix).toBe(1);
+    expect(computeTeamSpaceNames("Projet Melah", ["projet-melah"])).toEqual({
+      channelName: "projet-melah-2",
+      voiceChannelName: "🔊 Projet Melah 2",
+      suffix: 2,
+    });
+    expect(computeTeamSpaceNames("Projet Melah", ["projet-melah", "projet-melah-2"])).toMatchObject({
+      channelName: "projet-melah-3",
+      voiceChannelName: "🔊 Projet Melah 3",
+    });
+  });
+
+  it("repli sûr quand le nom est vide après nettoyage", () => {
+    expect(computeTeamSpaceNames("🎮🎮").channelName).toBe("equipe");
+    expect(computeTeamSpaceNames("🎮🎮").voiceChannelName).toBe("🔊 🎮🎮");
+    expect(computeTeamSpaceNames("   ")).toMatchObject({ channelName: "equipe", voiceChannelName: "🔊 Équipe" });
+    expect(computeTeamSpaceNames("???", ["equipe"]).channelName).toBe("equipe-2");
+  });
+
+  it("une équipe dont le nom est court reste éligible (plus d'identifiant dans le nom)", () => {
+    const plan = planTeamSpace(input({ team: team({ name: "Go" }) }));
+    expect(plan.status).toBe("planned");
+    if (plan.status !== "planned") return;
+    expect(plan.channelName).toBe("go");
+  });
+
+  it("le plan suffixe seulement face à un autre espace d'équipe ou un salon de la catégorie", () => {
+    const other = { id: "chan-other-team", name: "aventure-minecraft", type: 0 };
+    const withLink = planTeamSpace(
+      input({ existing: { channels: [other], roles: [] }, managedSpaces: [{ teamId: "team_2", channelId: "chan-other-team" }] })
+    );
+    expect(withLink).toMatchObject({ status: "planned", channelName: "aventure-minecraft-2", voiceChannelName: "🔊 Aventure Minecraft 2" });
+    // Un salon quelconque du même nom, hors espace d'équipe et hors catégorie : pas un doublon.
+    expect(planTeamSpace(input({ existing: { channels: [other], roles: [] } }))).toMatchObject({ channelName: "aventure-minecraft" });
+    const inCategory = planTeamSpace(
+      input({ categoryId: CATEGORY, existing: { channels: [{ ...other, parentId: CATEGORY }], roles: [] } })
+    );
+    expect(inCategory).toMatchObject({ channelName: "aventure-minecraft-2" });
+  });
+
+  it("un espace archivé d'une autre équipe garde son nom en réserve (retour possible sans collision)", () => {
+    const archived = { id: "chan-arch", name: "archive-aventure-minecraft", type: 0 };
+    const plan = planTeamSpace(
+      input({ existing: { channels: [archived], roles: [] }, managedSpaces: [{ teamId: "team_2", channelId: "chan-arch", archived: true }] })
+    );
+    expect(plan).toMatchObject({ channelName: "aventure-minecraft-2" });
+  });
+
+  it("idempotence : un espace déjà lié garde son nom, quel que soit le nom actuel de l'équipe", () => {
+    const linked = input({
+      team: team({ name: "Nom Changé Depuis" }),
+      existing: {
+        channels: [
+          { id: "chan-linked", name: "projet-melah-2", type: 0 },
+          { id: "voice-linked", name: "🔊 Projet Melah 2", type: 2 },
+          { id: "chan-x", name: "nom-change-depuis", type: 0 },
+        ],
+        roles: [],
+      },
+      managedSpaces: [
+        { teamId: "team_1", channelId: "chan-linked", voiceChannelId: "voice-linked" },
+        { teamId: "team_2", channelId: "chan-x" },
+      ],
+    });
+    const plan = planTeamSpace(linked);
+    expect(plan).toMatchObject({ status: "planned", channelName: "projet-melah-2", voiceChannelName: "🔊 Projet Melah 2" });
+    if (plan.status !== "planned") return;
+    expect(plan.steps.filter((step) => step.kind === "channel").map((step) => step.kind === "channel" && step.action)).toEqual(["reuse", "reuse"]);
+    // Rejouer le même plan donne le même résultat.
+    expect(planTeamSpace(linked)).toEqual(plan);
+  });
+
+  it("vocal manquant : il reprend le numéro de suffixe du texte existant", () => {
+    const plan = planTeamSpace(
+      input({
+        team: team({ name: "Projet Melah" }),
+        existing: { channels: [{ id: "chan-linked", name: "projet-melah-2", type: 0 }], roles: [] },
+        managedSpaces: [{ teamId: "team_1", channelId: "chan-linked" }],
+      })
+    );
+    expect(plan).toMatchObject({ status: "planned", channelName: "projet-melah-2", voiceChannelName: "🔊 Projet Melah 2" });
+  });
+
+  it("archivage : le nom actuel est conservé, seul le préfixe archive- va et vient", () => {
+    const archive = planTeamSpace(
+      input({
+        team: team({ name: "Nom Différent", members: [] }),
+        existing: {
+          channels: [
+            { id: "chan-linked", name: "ancien-nom-fige", type: 0 },
+            { id: "voice-linked", name: "🔊 Ancien Nom", type: 2 },
+          ],
+          roles: [],
+        },
+        managedSpaces: [{ teamId: "team_1", channelId: "chan-linked", voiceChannelId: "voice-linked" }],
+      })
+    );
+    if (archive.status !== "planned") throw new Error("plan attendu");
+    expect(archive.steps.map((step) => (step.kind === "channel" ? step.name : ""))).toEqual(["ancien-nom-fige", "🔊 Ancien Nom", ""]);
+    expect(archivedChannelName("ancien-nom-fige")).toBe("archive-ancien-nom-fige");
+    expect(archivedChannelName("archive-ancien-nom-fige")).toBe("archive-ancien-nom-fige");
+    expect(stripArchivePrefix("archive-ancien-nom-fige")).toBe("ancien-nom-fige");
+  });
+});
+
+describe("catégorie « LE HALL DES ÉQUIPES »", () => {
+  it("teamSpaceCategoryId : snowflake valide seulement, absent ou invalide = null", () => {
+    const env = (value?: string) => ({ DISCORD_TEAM_SPACES_CATEGORY_ID: value }) as unknown as NodeJS.ProcessEnv;
+    expect(teamSpaceCategoryId(env(CATEGORY))).toBe(CATEGORY);
+    expect(teamSpaceCategoryId(env(` ${CATEGORY} `))).toBe(CATEGORY);
+    expect(teamSpaceCategoryId({} as NodeJS.ProcessEnv)).toBeNull();
+    expect(teamSpaceCategoryId(env("le-hall"))).toBeNull();
+    expect(teamSpaceCategoryId(env(""))).toBeNull();
+  });
+
+  it("les deux créations (texte ET vocal) reçoivent la catégorie, avec les overwrites complets", async () => {
+    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
+    const fake = client();
+    const plan = planTeamSpace(input({ categoryId: CATEGORY }));
+    if (plan.status !== "planned") throw new Error("plan attendu");
+    expect(plan.categoryId).toBe(CATEGORY);
+    await applyTeamSpacePlan(plan, fake);
+    expect(fake.createChannel).toHaveBeenNthCalledWith(1, expect.objectContaining({ type: 0, parentId: CATEGORY, overwrites: plan.textOverwrites }));
+    expect(fake.createChannel).toHaveBeenNthCalledWith(2, expect.objectContaining({ type: 2, parentId: CATEGORY, overwrites: plan.voiceOverwrites }));
+    // Privés : @everyone ne voit pas, seuls les membres reçoivent un accès explicite.
+    for (const overwrites of [plan.textOverwrites, plan.voiceOverwrites]) {
+      expect(overwrites[0]).toEqual({ target: "everyone", deny: VIEW_CHANNEL });
+      expect(overwrites.slice(1).every((row) => row.target === "member")).toBe(true);
+      expect(overwrites).toHaveLength(1 + members.length);
+    }
+  });
+
+  it("sans catégorie ou avec une valeur invalide : aucun parentId, création inchangée", async () => {
+    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
+    for (const categoryId of [undefined, null, "pas-un-identifiant"]) {
+      const fake = client();
+      const plan = planTeamSpace(input({ categoryId }));
+      if (plan.status !== "planned") throw new Error("plan attendu");
+      expect(plan.categoryId).toBeNull();
+      await applyTeamSpacePlan(plan, fake);
+      for (const call of fn(fake.createChannel).mock.calls) expect(call[0]).not.toHaveProperty("parentId");
+    }
+  });
+
+  it("ne déplace jamais un espace existant : un espace déjà lié n'est ni recréé ni modifié", async () => {
+    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
+    const fake = client();
+    const plan = planTeamSpace(
+      input({
+        categoryId: CATEGORY,
+        existing: {
+          channels: [
+            { id: "chan-linked", name: "aventure-minecraft", type: 0 },
+            { id: "voice-linked", name: "🔊 Aventure Minecraft", type: 2 },
+          ],
+          roles: [],
+        },
+        managedSpaces: [{ teamId: "team_1", channelId: "chan-linked", voiceChannelId: "voice-linked" }],
+      })
+    );
+    await applyTeamSpacePlan(plan, fake);
+    expect(fake.createChannel).not.toHaveBeenCalled();
+    expect(fake.editChannel).not.toHaveBeenCalled();
   });
 });
