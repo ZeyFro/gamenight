@@ -868,6 +868,9 @@ model SessionApplication {
   applicantId String
   message     String?  @db.VarChar(300)
   status      SessionApplicationStatus @default(PENDING)
+  // Nombre de refus prononcés par l'organisateur : une seule nouvelle candidature
+  // est autorisée après un refus, la seconde décision négative est définitive.
+  refusalCount Int     @default(0)
   createdAt   DateTime @default(now())
   decidedAt   DateTime?
   decidedById String?

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { canManageSession } from "@/lib/session-visibility";
+import { canManageSession, canViewSessionPreview } from "@/lib/session-visibility";
 import { notFound, redirect } from "next/navigation";
 import { SessionChronicle } from "@/components/SessionChronicle";
 import { isSessionChroniclesEnabled } from "@/lib/session-chronicle-input";
@@ -21,6 +21,8 @@ import {
 import { getPronosticEligibleUsers } from "@/lib/pronostics";
 import { getChatMessages } from "@/lib/chat";
 import { getSessionAccessRole, listActiveInvites } from "@/lib/session-access";
+import { getDiscoverableSessionPreview } from "@/lib/session-applications";
+import { DiscoverableSessionCard } from "@/components/sessions/DiscoverableSessions";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { formatDateTimeFr, toDateInputValue, toTimeInputValue } from "@/lib/wallclock";
 import { SESSION_SCHEDULE_ERROR_MESSAGES } from "@/lib/session-schedule";
@@ -135,7 +137,34 @@ export default async function SessionDetailPage({
   // "tu n'es pas invité" qui confirmerait son existence). Voir
   // src/lib/session-access.ts, source de vérité unique.
   const accessRole = await getSessionAccessRole(user.id, session.id);
-  if (!accessRole) notFound();
+  if (!accessRole) {
+    // Lien direct d'une soirée PUBLIQUE ou SUR CANDIDATURE : consultable par tout
+    // membre de la communauté, avec les seules informations déjà exposées dans
+    // « Soirées ouvertes » et les commandes pour rejoindre/candidater. Une PRIVÉE
+    // (ou le flag éteint) reste indiscernable d'une soirée inexistante.
+    if (!canViewSessionPreview(session.visibility)) notFound();
+    const preview = await getDiscoverableSessionPreview(user.id, session.id);
+    if (!preview) notFound();
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+        <div>
+          <Link href="/sessions" className="text-sm text-muted hover:text-foreground hover:underline">
+            ← Soirées
+          </Link>
+          <h1 className={`mt-2 text-xl font-semibold text-foreground sm:text-2xl ${session.name ? "" : "capitalize"}`}>
+            {session.name ?? formatDateTimeFr(session.date)}
+          </h1>
+          {session.name && <p className="mt-1 text-sm capitalize text-muted">{formatDateTimeFr(session.date)}</p>}
+          <p className="mt-3 text-sm text-muted">
+            {preview.visibility === "PUBLIC"
+              ? "Soirée publique — rejoins-la pour accéder à son contenu."
+              : "Soirée sur candidature — candidate pour y accéder une fois accepté·e."}
+          </p>
+        </div>
+        <DiscoverableSessionCard session={preview} />
+      </div>
+    );
+  }
   const voicePresence = await readSessionVoicePresence(session.id, user.id);
   const galleryCommunityId = await statsCommunityIdForSession(session.communityId);
   const galleryCommunity = await prisma.community.findUnique({ where: { id: galleryCommunityId }, select: { sessionGalleryEnabled: true } });
