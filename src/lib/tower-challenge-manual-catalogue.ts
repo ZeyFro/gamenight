@@ -127,7 +127,7 @@ export const TOWER_MANUAL_CHALLENGES: readonly TowerManualChallengeEntry[] = [
  * Dédoublonnage par NOM exact (insensible à la casse) — ce catalogue ne connaît pas de
  * `steamAppId` fiable pour chaque jeu, donc jamais de cuid en dur ici. Utilisable par
  * `/tower-admin importer` (ou un script ponctuel équivalent) juste avant la création des
- * `TowerChallengeDefinition`. `client` est le client Prisma de transaction (`tx`) ou `scopedDb`.
+ * `TowerChallengeDefinition`. `client` est le client Prisma de transaction (`tx`) ou le client scopé obtenu via `getScopedPrisma`.
  */
 export async function resolveTowerManualChallengeGameIds(
   client: { game: { findFirst: (args: unknown) => Promise<{ id: string } | null>; create: (args: unknown) => Promise<{ id: string }> } },
