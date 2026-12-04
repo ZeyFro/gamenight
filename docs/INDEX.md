@@ -24,7 +24,7 @@
 - [Réponses Discord aux soirées](DISCORD_REPONSES_SOIREES.md).
 - [Commandes Discord The Tower (403, invitation, enregistrement)](DISCORD_COMMANDES.md).
 - [Messages à publier dans chaque salon Discord](MESSAGES_SALONS.md) — un message court par salon, avec les commandes exactes et les liens du site.
-- [Commandes Discord et salons : recensement des restrictions](COMMANDES_SALONS.md) — par commande : salon autorisé, variable, réponse hors salon, tests, et ce qu’il faudrait toucher pour lever chaque restriction (lecture seule).
+- [Commandes Discord : salons, visibilité des réponses, refus et espaces d’équipe](COMMANDES_DISCORD.md) — par commande et sous-commande : salon autorisé, réponse privée ou publique, message de refus, code et tests ; section Équipes (salons privés) ; décisions à prendre (lecture seule).
 - [Procédures de preuve](PROCEDURES_PREUVES.md) — comment prouver, étape par étape et en lecture seule, les 17 éléments du cahier « non vérifiés en réel » ou « côté Discord ».
 - [Défis Discord The Tower](tower-challenges.md) — lot préparé en brouillon, activation et enregistrement des commandes séparés.
 - [Audit final du 23/11/2026](AUDIT_FINAL.md) — constats, corrections, restants et ce qui n'a pas pu être vérifié ; détails dans [`audit/`](audit/01-securite-owasp.md).
