@@ -21,6 +21,8 @@ import {
 import { getPronosticEligibleUsers } from "@/lib/pronostics";
 import { getChatMessages } from "@/lib/chat";
 import { getSessionAccessRole, listActiveInvites } from "@/lib/session-access";
+import { getDiscoverableSessionPreview } from "@/lib/session-applications";
+import { DiscoverableSessionPreviewView } from "@/components/sessions/DiscoverableSessions";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { formatDateTimeFr, toDateInputValue, toTimeInputValue } from "@/lib/wallclock";
 import { SESSION_SCHEDULE_ERROR_MESSAGES } from "@/lib/session-schedule";
@@ -135,7 +137,15 @@ export default async function SessionDetailPage({
   // "tu n'es pas invité" qui confirmerait son existence). Voir
   // src/lib/session-access.ts, source de vérité unique.
   const accessRole = await getSessionAccessRole(user.id, session.id);
-  if (!accessRole) notFound();
+  if (!accessRole) {
+    // Lien direct d'une soirée PUBLIQUE ou SUR CANDIDATURE : un membre actif de sa
+    // communauté voit la vue d'ouverture (mêmes informations que « Soirées ouvertes ») et
+    // peut rejoindre ou candidater, jamais le contenu des invités. Tout autre cas (privée,
+    // autre communauté, flag éteint) reste le même 404 qu'une soirée inexistante.
+    const preview = await getDiscoverableSessionPreview(user.id, session.id);
+    if (!preview) notFound();
+    return <DiscoverableSessionPreviewView session={preview} />;
+  }
   const voicePresence = await readSessionVoicePresence(session.id, user.id);
   const galleryCommunityId = await statsCommunityIdForSession(session.communityId);
   const galleryCommunity = await prisma.community.findUnique({ where: { id: galleryCommunityId }, select: { sessionGalleryEnabled: true } });

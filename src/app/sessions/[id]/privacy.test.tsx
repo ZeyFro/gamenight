@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getSessionAccessRole: vi.fn(),
   closeSessionIfDue: vi.fn(),
   finalizeSuperlativeVotingIfDue: vi.fn(),
+  getDiscoverableSessionPreview: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -17,6 +18,10 @@ vi.mock("@/lib/prisma", () => ({ prisma: { session: { findUnique: mocks.findSess
 vi.mock("@/lib/session-access", () => ({
   getSessionAccessRole: mocks.getSessionAccessRole,
   listActiveInvites: vi.fn(),
+}));
+vi.mock("@/lib/session-applications", () => ({ getDiscoverableSessionPreview: mocks.getDiscoverableSessionPreview }));
+vi.mock("@/components/sessions/DiscoverableSessions", () => ({
+  DiscoverableSessionPreviewView: (props: { session: { id: string } }) => ({ preview: props.session.id }),
 }));
 vi.mock("@/lib/community-scoped-client", () => ({ getScopedPrisma: vi.fn(), scopedPrisma: vi.fn() }));
 vi.mock("@/lib/sessions", () => ({
@@ -38,6 +43,7 @@ describe("S02 — page de soirée privée", () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "non-invite" });
     mocks.findSession.mockResolvedValue({ id: "private-session", status: "PLANNING", communityId: "community" });
     mocks.getSessionAccessRole.mockResolvedValue(null);
+    mocks.getDiscoverableSessionPreview.mockResolvedValue(null);
   });
 
   it("renvoie le même 404 qu'une soirée inexistante à un non-invité", async () => {
@@ -47,5 +53,17 @@ describe("S02 — page de soirée privée", () => {
     })).rejects.toThrow("NOT_FOUND");
 
     expect(mocks.getSessionAccessRole).toHaveBeenCalledWith("non-invite", "private-session");
+    expect(mocks.getDiscoverableSessionPreview).toHaveBeenCalledWith("non-invite", "private-session");
+  });
+
+  it("lien direct d'une soirée ouverte : vue d'ouverture pour un membre non invité, jamais le contenu", async () => {
+    mocks.getDiscoverableSessionPreview.mockResolvedValue({ id: "private-session", visibility: "APPLICATION" });
+    const page = await SessionDetailPage({
+      params: Promise.resolve({ id: "private-session" }),
+      searchParams: Promise.resolve({}),
+    });
+    const element = page as { type: (props: unknown) => unknown; props: { session: { id: string } } };
+    expect(element.props.session.id).toBe("private-session");
+    expect(element.type(element.props)).toEqual({ preview: "private-session" });
   });
 });

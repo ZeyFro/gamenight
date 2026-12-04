@@ -39,6 +39,7 @@ export async function applyToSessionAction(formData: FormData) {
   if (!sessionId) return;
   await applyToSession(user.id, sessionId, String(formData.get("message") ?? ""));
   revalidatePath("/sessions");
+  revalidatePath(`/sessions/${sessionId}`);
 }
 
 export async function withdrawSessionApplicationAction(formData: FormData) {
@@ -49,6 +50,7 @@ export async function withdrawSessionApplicationAction(formData: FormData) {
   if (!sessionId) return;
   await withdrawApplication(user.id, sessionId);
   revalidatePath("/sessions");
+  revalidatePath(`/sessions/${sessionId}`);
 }
 
 export async function decideSessionApplicationAction(formData: FormData) {

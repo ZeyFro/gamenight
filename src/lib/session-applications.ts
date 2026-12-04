@@ -229,6 +229,39 @@ export interface DiscoverableSession {
   applicationStatus: string | null;
 }
 
+function discoverableSelect(userId: string) {
+  return {
+    id: true, date: true, status: true, visibility: true, attendanceCapacity: true,
+    createdBy: { select: { discordName: true } },
+    decidedGame: { select: { name: true } },
+    seats: { select: { status: true } },
+    applications: { where: { applicantId: userId }, select: { status: true } },
+  } as const;
+}
+
+type DiscoverableRow = {
+  id: string; date: Date; status: string; visibility: string; attendanceCapacity: number | null;
+  createdBy: { discordName: string };
+  decidedGame: { name: string } | null;
+  seats: Array<{ status: string }>;
+  applications: Array<{ status: string }>;
+};
+
+function toDiscoverable(row: DiscoverableRow): DiscoverableSession {
+  return {
+    id: row.id,
+    date: row.date,
+    status: row.status,
+    visibility: row.visibility === "APPLICATION" ? "APPLICATION" : "PUBLIC",
+    attendanceCapacity: row.attendanceCapacity,
+    organizerName: row.createdBy.discordName,
+    decidedGameName: row.decidedGame?.name ?? null,
+    confirmedCount: row.seats.filter((seat) => seat.status === "CONFIRMED").length,
+    waitlistCount: row.seats.filter((seat) => seat.status === "WAITLIST").length,
+    applicationStatus: row.applications[0]?.status ?? null,
+  };
+}
+
 /**
  * Soirées découvrables du demandeur (jamais une soirée PRIVATE). Informations minimales :
  * date, jeu retenu, organisateur, places ; aucun invité, aucun contenu.
@@ -241,26 +274,34 @@ export async function listDiscoverableSessions(userId: string, now: Date = wallC
     where: discoverableSessionWhere(userId, scope, now),
     orderBy: { date: "asc" },
     take: limit,
-    select: {
-      id: true, date: true, status: true, visibility: true, attendanceCapacity: true,
-      createdBy: { select: { discordName: true } },
-      decidedGame: { select: { name: true } },
-      seats: { select: { status: true } },
-      applications: { where: { applicantId: userId }, select: { status: true } },
-    },
+    select: discoverableSelect(userId),
   });
-  return rows.map((row) => ({
-    id: row.id,
-    date: row.date,
-    status: row.status,
-    visibility: row.visibility === "APPLICATION" ? "APPLICATION" : "PUBLIC",
-    attendanceCapacity: row.attendanceCapacity,
-    organizerName: row.createdBy.discordName,
-    decidedGameName: row.decidedGame?.name ?? null,
-    confirmedCount: row.seats.filter((seat) => seat.status === "CONFIRMED").length,
-    waitlistCount: row.seats.filter((seat) => seat.status === "WAITLIST").length,
-    applicationStatus: row.applications[0]?.status ?? null,
-  }));
+  return rows.map(toDiscoverable);
+}
+
+export type DiscoverableSessionPreview = DiscoverableSession & { name: string | null };
+
+/**
+ * Vue d'ouverture d'UNE soirée par son lien direct (`/sessions/[id]`) pour un membre qui n'y a
+ * pas encore accès : exactement les soirées de la liste « ouvertes » (`discoverableSessionWhere` :
+ * PUBLIC ou APPLICATION, à venir, de sa communauté active, ni créateur ni invité actif), avec
+ * les mêmes informations minimales plus le nom facultatif. `null` pour toute autre soirée
+ * (PRIVATE, autre communauté, passée, flag éteint) : l'appelant répond alors le même 404 qu'une
+ * soirée inexistante. N'ouvre jamais `accessibleSessionWhere` ni le contenu des invités.
+ */
+export async function getDiscoverableSessionPreview(
+  userId: string,
+  sessionId: string,
+  now: Date = wallClockNow(),
+): Promise<DiscoverableSessionPreview | null> {
+  if (!sessionVisibilityEnabled()) return null;
+  const scope = await getIsolationScope(userId);
+  const scopedDb = await getScopedPrisma(userId);
+  const row = await scopedDb.session.findFirst({
+    where: { AND: [{ id: sessionId }, discoverableSessionWhere(userId, scope, now)] },
+    select: { ...discoverableSelect(userId), name: true },
+  });
+  return row ? { ...toDiscoverable(row), name: row.name } : null;
 }
 
 export async function listPendingSessionApplications(actorId: string, sessionId: string) {
