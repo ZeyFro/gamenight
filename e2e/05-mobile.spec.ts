@@ -8,7 +8,7 @@ import { expect, test } from "./support/fixtures";
 test.describe("interface mobile", () => {
   test.skip(({ isMobile }) => !isMobile, "Exécuté seulement dans le projet mobile");
 
-  for (const route of ["/", "/sessions", "/equipes", "/tower"]) {
+  for (const route of ["/", "/sessions", "/equipes", "/tower", "/potes", "/profil", "/tournois"]) {
     test(`pas de débordement horizontal sur ${route}`, async ({ page, login }) => {
       await login("admin");
       await page.goto(route);
