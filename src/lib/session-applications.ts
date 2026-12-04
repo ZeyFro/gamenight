@@ -9,6 +9,7 @@ import { createNotification } from "@/lib/notifications";
 import { wallClockNow } from "@/lib/wallclock";
 import {
   applyDecision,
+  canApplyAfterRefusal,
   canManageSession,
   discoverableSessionWhere,
   joinDecision,
@@ -74,10 +75,21 @@ export async function applyToSession(userId: string, sessionId: string, message:
   const [invite, application] = session
     ? await Promise.all([
         scopedDb.sessionInvite.findUnique({ where: { sessionId_userId: { sessionId, userId } }, select: { status: true } }),
-        scopedDb.sessionApplication.findUnique({ where: { sessionId_applicantId: { sessionId, applicantId: userId } }, select: { status: true } }),
+        scopedDb.sessionApplication.findUnique({
+          where: { sessionId_applicantId: { sessionId, applicantId: userId } },
+          select: { status: true, refusalCount: true },
+        }),
       ])
     : [null, null];
-  const decision = applyDecision(session, userId, invite?.status ?? null, application?.status ?? null, now, enabled);
+  const decision = applyDecision(
+    session,
+    userId,
+    invite?.status ?? null,
+    application?.status ?? null,
+    now,
+    enabled,
+    application?.refusalCount ?? 0,
+  );
   if (!decision.ok) return decision;
   if (!(await isMemberOfCommunity(userId, session!.communityId))) return { ok: false, reason: "member_required" };
   const text = message.trim().slice(0, 300) || null;
@@ -137,7 +149,13 @@ export async function decideSessionApplication(
     const scopedDb = scopedTransactionPrisma(tx, scope);
     const updated = await scopedDb.sessionApplication.updateMany({
       where: { id: application.id, status: "PENDING" },
-      data: { status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED", decidedAt: new Date(), decidedById: actorId },
+      data: {
+        status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED",
+        decidedAt: new Date(),
+        decidedById: actorId,
+        // Compteur de refus : une seule nouvelle candidature après le premier refus.
+        ...(decision === "DECLINE" ? { refusalCount: { increment: 1 } } : {}),
+      },
     });
     if (updated.count !== 1) return "not_pending" as const;
     if (decision === "ACCEPT") {
@@ -247,7 +265,7 @@ interface DiscoverableRow {
   createdBy: { discordName: string };
   decidedGame: { name: string } | null;
   seats: { status: string }[];
-  applications: { status: string }[];
+  applications: { status: string; refusalCount: number }[];
 }
 
 /** Projection minimale commune à la liste « ouvertes » et au lien direct : aucun invité, aucun contenu. */
@@ -255,7 +273,8 @@ function toDiscoverableSession(row: DiscoverableRow, now: Date): DiscoverableSes
   const visibility = row.visibility === "APPLICATION" ? "APPLICATION" : "PUBLIC";
   // Soirée encore ouverte aux commandes : même règle que joinDecision/applyDecision.
   const open = ["VOTING", "SCHEDULED"].includes(row.status) && row.date.getTime() > now.getTime();
-  const applicationStatus = row.applications[0]?.status ?? null;
+  const application = row.applications[0];
+  const applicationStatus = application?.status ?? null;
   return {
     id: row.id,
     date: row.date,
@@ -268,8 +287,13 @@ function toDiscoverableSession(row: DiscoverableRow, now: Date): DiscoverableSes
     waitlistCount: row.seats.filter((seat) => seat.status === "WAITLIST").length,
     applicationStatus,
     canJoin: open && visibility === "PUBLIC",
-    // Une candidature en attente se retire ; refusée/acceptée, elle ne se rouvre pas encore ici.
-    canApply: open && visibility === "APPLICATION" && (applicationStatus === null || applicationStatus === "WITHDRAWN"),
+    // En attente : se retire. Refusée : une seule nouvelle candidature. Acceptée : plus de formulaire.
+    canApply:
+      open &&
+      visibility === "APPLICATION" &&
+      (applicationStatus === null ||
+        applicationStatus === "WITHDRAWN" ||
+        (applicationStatus === "DECLINED" && canApplyAfterRefusal(application!.refusalCount))),
   };
 }
 
@@ -285,7 +309,7 @@ export async function listDiscoverableSessions(userId: string, now: Date = wallC
     where: discoverableSessionWhere(userId, scope, now),
     orderBy: { date: "asc" },
     take: limit,
-    select: { ...DISCOVERABLE_SELECT, applications: { where: { applicantId: userId }, select: { status: true } } },
+    select: { ...DISCOVERABLE_SELECT, applications: { where: { applicantId: userId }, select: { status: true, refusalCount: true } } },
   });
   return rows.map((row) => toDiscoverableSession(row, now));
 }
@@ -312,7 +336,7 @@ export async function getDiscoverableSessionPreview(
       invites: { none: { userId, status: "ACTIVE" } },
       ...communityIdFilter(scope),
     },
-    select: { ...DISCOVERABLE_SELECT, applications: { where: { applicantId: userId }, select: { status: true } } },
+    select: { ...DISCOVERABLE_SELECT, applications: { where: { applicantId: userId }, select: { status: true, refusalCount: true } } },
   });
   return row ? toDiscoverableSession(row, now) : null;
 }
