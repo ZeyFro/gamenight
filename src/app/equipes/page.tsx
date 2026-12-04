@@ -14,6 +14,7 @@ import { isTeamApplicationsEnabled } from "@/lib/team-applications-rules";
 import { teamRivalriesEnabled } from "@/lib/team-rivalries-rules";
 import { listTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { TeamCriteriaSummary } from "./TeamCriteria";
+import { loadTeamSpaceNotices } from "@/lib/team-space-notice";
 
 export const metadata = pageMetadata("Équipes et aventures");
 
@@ -41,6 +42,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
     listCommunityTeams(user.id, communityId),
   ]);
   const criteriaByTeam = await listTeamRecruitmentCriteria(user.id, communityId, teams.map((team) => team.id));
+  const spaceNotices = await loadTeamSpaceNotices(user.id, communityId, teams.filter((team) => team.members.some((member) => member.userId === user.id)).map((team) => team.id));
   const hasCaptainedTeam = teams.some((team) => (team.captainId ?? team.createdById) === user.id);
 
   return (
@@ -86,6 +88,13 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
             <p className="text-xs text-muted">Responsable : {leaderName}</p>
             <p className="text-xs text-muted">Membres ({team._count.members}) : {team.members.map((member) => member.user.discordName).join(", ")}</p>
             {teamRivalriesEnabled() && <Link href={`/equipes/${team.id}/rivalites`} className="text-sm text-accent underline-offset-4 hover:underline">⚔️ Rivalités et historique</Link>}
+            {isMember && spaceNotices.get(team.id) && <div className="grid gap-1 rounded-lg bg-accent/10 p-3 text-sm text-foreground">
+              <p>Ton équipe a un salon texte et un vocal privés sur Discord.</p>
+              <p className="flex flex-wrap gap-x-4 gap-y-1">
+                <a href={spaceNotices.get(team.id)!.textUrl} target="_blank" rel="noopener noreferrer" className="break-words text-accent underline-offset-4 hover:underline">Salon texte →</a>
+                {spaceNotices.get(team.id)!.voiceUrl && <a href={spaceNotices.get(team.id)!.voiceUrl!} target="_blank" rel="noopener noreferrer" className="break-words text-accent underline-offset-4 hover:underline">Salon vocal →</a>}
+              </p>
+            </div>}
             {isMember && <div className="grid gap-2 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-medium text-foreground">Score de l’équipe</p>
