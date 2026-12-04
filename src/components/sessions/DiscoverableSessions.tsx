@@ -40,8 +40,8 @@ export function DiscoverableSessionCard({ session }: { session: DiscoverableSess
           <span className="text-sm text-muted">Candidature envoyée, en attente.</span>
           <Button type="submit" variant="secondary" size="sm">Retirer</Button>
         </form>
-      ) : session.applicationStatus === "DECLINED" ? (
-        <p className="text-sm text-muted">Candidature non retenue.</p>
+      ) : session.applicationStatus === "DECLINED" && !session.canApply ? (
+        <p className="text-sm text-muted">Candidature non retenue. Tu ne peux plus candidater à cette soirée.</p>
       ) : session.canApply ? (
         <form action={applyToSessionAction} className="flex flex-col gap-2">
           <input type="hidden" name="sessionId" value={session.id} />
@@ -52,7 +52,9 @@ export function DiscoverableSessionCard({ session }: { session: DiscoverableSess
             placeholder="Un mot pour l'organisateur (facultatif)"
             className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-faint"
           />
-          <Button type="submit" variant="primary" size="sm">Candidater</Button>
+          <Button type="submit" variant="primary" size="sm">
+            {session.applicationStatus === "DECLINED" ? "Candidater à nouveau" : "Candidater"}
+          </Button>
         </form>
       ) : (
         <p className="text-sm text-muted">Les candidatures sont fermées.</p>

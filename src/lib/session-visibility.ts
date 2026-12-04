@@ -101,6 +101,13 @@ export function discoverableSessionWhere(
   };
 }
 
+/** Après un refus, une seule nouvelle candidature est permise ; le second refus est définitif. */
+export const SESSION_APPLICATION_MAX_REFUSALS = 2;
+
+export function canApplyAfterRefusal(refusalCount: number): boolean {
+  return refusalCount < SESSION_APPLICATION_MAX_REFUSALS;
+}
+
 export type JoinRefusal = "disabled" | "not_found" | "closed" | "own" | "removed" | "not_public" | "member_required";
 export type ApplyRefusal = "disabled" | "not_found" | "closed" | "own" | "invited" | "not_application" | "declined" | "member_required";
 
@@ -139,6 +146,7 @@ export function applyDecision(
   existingApplication: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | null,
   now: Date,
   enabled: boolean = sessionVisibilityEnabled(),
+  existingRefusalCount = 0,
 ): { ok: true; reuse: boolean } | { ok: false; reason: ApplyRefusal } {
   if (!enabled) return { ok: false, reason: "disabled" };
   if (!session) return { ok: false, reason: "not_found" };
@@ -148,7 +156,11 @@ export function applyDecision(
     return { ok: false, reason: "closed" };
   }
   if (existingInviteStatus === "ACTIVE") return { ok: false, reason: "invited" };
-  // Refus et retrait par l'organisateur : une candidature refusée ou un invité retiré ne se rouvre pas seul.
-  if (existingApplication === "DECLINED" || existingInviteStatus === "REVOKED") return { ok: false, reason: "declined" };
+  // Retrait par l'organisateur : ne se rouvre jamais seul.
+  if (existingInviteStatus === "REVOKED") return { ok: false, reason: "declined" };
+  // Un refus autorise UNE nouvelle candidature ; le second refus est définitif.
+  if (existingApplication === "DECLINED" && !canApplyAfterRefusal(existingRefusalCount)) {
+    return { ok: false, reason: "declined" };
+  }
   return { ok: true, reuse: existingApplication !== null };
 }
