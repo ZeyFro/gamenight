@@ -255,7 +255,7 @@ export default async function GameDetailPage({
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <Badge>{SOURCE_LABELS[game.source] ?? game.source}</Badge>
-            {game.isCoop && <Badge tone="accent">Coop</Badge>}
+            {game.isCoop && <Badge tone="accent">Coopératif</Badge>}
           </div>
 
           <p className="text-sm text-muted">
