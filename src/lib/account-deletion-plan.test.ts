@@ -236,3 +236,23 @@ describe("neutralisation de texte", () => {
     expect(modelAccessor("TowerChallengeAttempt")).toBe("towerChallengeAttempt");
   });
 });
+
+describe("S10 — l'export couvre tout ce que la suppression efface", () => {
+  it("chaque relation SUPPRIMÉE figure dans l'export, ou dans la liste d'exclusions motivée", async () => {
+    const { exportSectionSources, EXPORT_EXCLUSIONS } = await import("./account-export");
+    const exported = new Set(exportSectionSources());
+    const missing = Object.entries(USER_RELATION_PLAN)
+      .filter(([key, rule]) => rule.action === "DELETE" && !exported.has(key) && !(key in EXPORT_EXCLUSIONS))
+      .map(([key]) => key);
+    expect(missing, `relations effacées mais ni exportées ni exclues : ${missing.join(", ")}`).toEqual([]);
+  });
+  it("les exclusions sont des relations réellement supprimées, avec une raison, et ne sont pas exportées", async () => {
+    const { exportSectionSources, EXPORT_EXCLUSIONS } = await import("./account-export");
+    const exported = new Set(exportSectionSources());
+    for (const [key, reason] of Object.entries(EXPORT_EXCLUSIONS)) {
+      expect(USER_RELATION_PLAN[key]?.action, key).toBe("DELETE");
+      expect(reason.length, key).toBeGreaterThan(10);
+      expect(exported.has(key), key).toBe(false);
+    }
+  });
+});

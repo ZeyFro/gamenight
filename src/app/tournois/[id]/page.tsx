@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { communityIdFilter, getIsolationScope } from "@/lib/community-isolation";
-import { totalRoundsFor, tournamentBracketSize } from "@/lib/tournaments";
+import { canLaunchTournament, launchBlockedMessage, totalRoundsFor, tournamentBracketSize } from "@/lib/tournaments";
 import { getTournamentAnnounceStatus } from "@/lib/tournament-announce";
 import { RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { formatDateTimeFr } from "@/lib/wallclock";
@@ -35,6 +35,7 @@ const TOURNAMENT_ERROR_MESSAGES: Record<string, string> = {
   prediction: "Pronostic refusé : la cible est fermée, déjà choisie ou inaccessible. Actualise la page.",
   rate_limited: RATE_LIMIT_MESSAGE,
   scores: "Scores refusés : renseigne les deux scores, entre 0 et 999, avec le score le plus élevé pour le gagnant.",
+  launch_min: "Lancement impossible : il n'y a pas assez d'inscrits pour ce tableau. Le minimum est indiqué sous les inscriptions.",
 };
 
 const ANNOUNCE_STATUS_LABELS: Record<"pending" | "sent" | "failed", { text: string; tone: "accent" | "warning" | "neutral" }> = {
@@ -270,8 +271,12 @@ export default async function TournoiDetailPage({
               )
             )}
 
-            {isCreator && tournament.participants.length >= (tournament.format === "TEAMS" ? 4 : 2) &&
-              (tournament.format !== "TEAMS" || tournament.participants.length % 2 === 0) && (
+            {isCreator && !canLaunchTournament(tournament.participants.length, tournament.maxPlayers, tournament.format) && (
+              <p role="status" data-testid="launch-blocked" className="flex-1 rounded-lg bg-surface-hover p-3 text-sm text-foreground">
+                {launchBlockedMessage(tournament.participants.length, tournament.maxPlayers, tournament.format)}
+              </p>
+            )}
+            {isCreator && canLaunchTournament(tournament.participants.length, tournament.maxPlayers, tournament.format) && (
               <form action={launchTournamentAction} className="flex-1">
                 <input type="hidden" name="tournamentId" value={tournament.id} />
                 <Button type="submit" variant="secondary" fullWidthOnMobile>
