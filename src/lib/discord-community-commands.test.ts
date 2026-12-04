@@ -261,7 +261,7 @@ describe("/boost", () => {
     const patched = fetchMock.mock.calls.find((call) => (call[1]?.method ?? "").toUpperCase() === "PATCH");
     expect(patched).toBeDefined();
     const content = JSON.parse(String((patched![1] as { body: string }).body)).content as string;
-    expect(content).toContain("Statut Booster vérifié");
+    expect(content).toContain("Statut de soutien vérifié");
     expect(content).toMatch(/<t:\d+:D>/);
     expect(content).toContain("**Déjà appliqué dans GameNight**");
   });
