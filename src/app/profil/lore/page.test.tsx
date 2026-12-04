@@ -27,7 +27,8 @@ describe("/profil/lore", () => {
   it("affiche les trophées débloqués et verrouillés de la communauté active du membre", async () => {
     const html = renderToStaticMarkup(await GroupLorePage());
     expect(mocks.list).toHaveBeenCalledWith("viewer");
-    expect(html).toContain("Hall of Fame du groupe");
+    expect(html).toContain("Panthéon du groupe");
+    expect(html).not.toContain("Hall of Fame");
     expect(html).toContain("Débloqué le");
     expect(html).toContain("À débloquer");
     expect(html).toContain("1 trophée débloqué sur 2");
