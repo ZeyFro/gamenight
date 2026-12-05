@@ -3227,6 +3227,8 @@ model Community {
   playerClassifiedsEnabled Boolean @default(false)
   communityTeamsEnabled Boolean @default(false)
   towerLevelsPerFloor Int @default(10)
+  // Identifiants des rôles Discord EXISTANTS proposés comme « rôles de jeu » sur /profil/roles (vide = repli sur le séparateur « ━━ JEUX ━━ »).
+  gameRoleIds String[] @default([])
 
   // Null seulement pour la communauté par défaut tant que
   // `DISCORD_BOT_GUILD_ID` n'est pas renseignée.
