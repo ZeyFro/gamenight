@@ -99,6 +99,9 @@ describe("/aide", () => {
     const full = buildHelpContent({ DISCORD_PROJECT_COMMAND_ENABLED: "true", DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
     const fullLine = full.split("\n").find((line) => line.includes("/projet")) ?? "";
     for (const name of sub) expect(fullLine).toContain(`\`${name}\``);
+    // Création d'équipe = salons privés (texte + vocal) automatiques ; annoncé seulement quand l'écriture est ouverte.
+    expect(fullLine).toContain("crée une équipe avec ses salons privés");
+    expect(readLine).not.toContain("salons privés");
   });
 
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {
@@ -261,7 +264,7 @@ describe("/boost", () => {
     const patched = fetchMock.mock.calls.find((call) => (call[1]?.method ?? "").toUpperCase() === "PATCH");
     expect(patched).toBeDefined();
     const content = JSON.parse(String((patched![1] as { body: string }).body)).content as string;
-    expect(content).toContain("Statut Booster vérifié");
+    expect(content).toContain("Statut de soutien vérifié");
     expect(content).toMatch(/<t:\d+:D>/);
     expect(content).toContain("**Déjà appliqué dans GameNight**");
   });

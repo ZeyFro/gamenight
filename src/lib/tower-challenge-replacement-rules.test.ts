@@ -42,16 +42,20 @@ describe("remplacement de défi : règles pures", () => {
       { id: "free", rewardFloors: 2, gameId: null },
       { id: "ownedGame", rewardFloors: 2, gameId: "owned" },
     ];
-    it("garde le même nombre d'étages, exclut le défi courant et les jeux non possédés", () => {
+    // Retour de Maxime (PR 1/3) : un défi SANS jeu associé ("free") n'est plus jamais éligible au remplacement.
+    it("garde le même nombre d'étages, exclut le défi courant, les jeux non possédés, et jamais un défi sans jeu", () => {
       const picks = new Set<string>();
-      for (let i = 0; i < 2; i++) picks.add(pickReplacementDefinition(defs, input, () => i)?.id ?? "");
-      expect([...picks].sort()).toEqual(["free", "ownedGame"]);
+      for (let i = 0; i < 2; i++) picks.add(pickReplacementDefinition(defs, input, n => i % n)?.id ?? "");
+      expect([...picks]).toEqual(["ownedGame"]);
     });
     it("préfère un défi jamais tenté", () => {
-      expect(pickReplacementDefinition(defs, { ...input, seenIds: new Set(["free"]) }, first)?.id).toBe("ownedGame");
+      expect(pickReplacementDefinition(defs, { ...input, seenIds: new Set<string>() }, first)?.id).toBe("ownedGame");
     });
     it("se rabat sur un défi déjà tenté plutôt que de ne rien proposer", () => {
-      expect(pickReplacementDefinition(defs, { ...input, seenIds: new Set(["free", "ownedGame"]) }, first)).not.toBeNull();
+      expect(pickReplacementDefinition(defs, { ...input, seenIds: new Set(["ownedGame"]) }, first)).not.toBeNull();
+    });
+    it("ne propose jamais un défi sans jeu associé, même sans alternative possédée", () => {
+      expect(pickReplacementDefinition(defs, { ...input, ownedGameIds: new Set<string>() }, first)).toBeNull();
     });
     it("renvoie null sans équivalent", () => {
       expect(pickReplacementDefinition(defs.filter(def => def.rewardFloors !== 2 || def.id === "cur" || def.id === "unowned"), input, first)).toBeNull();

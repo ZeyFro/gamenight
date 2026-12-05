@@ -75,9 +75,9 @@ export function RecapWrapped({
 
       {data.mvpOfMonth && (
         <WrappedSection>
-          <StatLabel>🏆 MVP du mois</StatLabel>
+          <StatLabel>🏆 Joueur du mois</StatLabel>
           <StatValue>{data.mvpOfMonth.discordName}</StatValue>
-          <p className="text-white/70">{data.mvpOfMonth.count} fois élu MVP</p>
+          <p className="text-white/70">{data.mvpOfMonth.count} fois élu joueur du mois</p>
         </WrappedSection>
       )}
 

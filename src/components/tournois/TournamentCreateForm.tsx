@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import type { LocalGameOption } from "@/lib/game-search";
 import { NotifyRecipientsField, type NotifyRecipientCandidate } from "@/components/NotifyRecipientsField";
 import { TournamentGameField, type SelectedGame } from "./TournamentGameField";
+import { tournamentCreateBlockReason } from "./tournament-create-block";
 import { createTournamentAction } from "@/app/tournois/actions";
 
 /**
@@ -39,6 +40,7 @@ export function TournamentCreateForm({
   potes: NotifyRecipientCandidate[];
 }) {
   const [selected, setSelected] = useState<SelectedGame | null>(null);
+  const blockReason = tournamentCreateBlockReason(selected !== null);
 
   return (
     <CreationForm action={createTournamentAction} className="flex flex-col gap-4">
@@ -127,9 +129,22 @@ export function TournamentCreateForm({
         </div>
       )}
 
-      <Button type="submit" variant="primary" fullWidthOnMobile disabled={!selected}>
-        Créer le tournoi 🏆
-      </Button>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="submit"
+          variant="primary"
+          fullWidthOnMobile
+          disabled={blockReason !== null}
+          aria-describedby={blockReason ? "tournament-create-hint" : undefined}
+        >
+          Créer le tournoi 🏆
+        </Button>
+        {blockReason && (
+          <p id="tournament-create-hint" role="status" className="text-xs text-muted">
+            {blockReason}
+          </p>
+        )}
+      </div>
     </CreationForm>
   );
 }

@@ -14,7 +14,7 @@ export interface PronosticParticipant {
 }
 
 /**
- * Sprint 4 (FEATURE 1, Pronostics) — "🔮 Qui va carry ?" sur une soirée
+ * Sprint 4 (FEATURE 1, Pronostics) — « 🔮 Qui va faire la différence ? » sur une soirée
  * `SCHEDULED`. Même mécanique de sélection (tap un avatar → highlight →
  * un seul bouton "Valider") que `SuperlativeVoteForm`, mais un seul choix
  * au lieu d'une catégorie par superlatif.
