@@ -489,7 +489,7 @@ export default async function SessionDetailPage({
       {pronosticData && (
         <Card className="flex flex-col gap-4">
           <div>
-            <h2 className="font-semibold text-foreground">🔮 Qui va carry ?</h2>
+            <h2 className="font-semibold text-foreground">🔮 Qui va faire la différence ?</h2>
             <p className="text-xs text-muted">
               {pronosticData.submittedCount}/{pronosticData.participants.length} ont
               pronostiqué. Résultat révélé après la soirée.
@@ -505,7 +505,7 @@ export default async function SessionDetailPage({
           <div className="border-t border-border pt-4">
             <h2 className="font-semibold text-foreground">🎲 Paris</h2>
             <p className="mb-3 text-xs text-muted">
-              Mise de l&apos;XP sur qui va carry — double ou rien.
+              Mise de l&apos;XP sur qui fera la différence — double ou rien.
             </p>
             <XpBetForm
               sessionId={session.id}

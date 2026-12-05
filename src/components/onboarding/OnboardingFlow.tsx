@@ -11,6 +11,7 @@ const TOUR = [
   { title: "Ton planning", icon: "🗓️", text: "Indique tes créneaux habituels et tes exceptions. Le calendrier du groupe aide ensuite à choisir une date commune.", actions: [{ href: "/disponibilites", label: "Renseigner mon planning" }] },
   { title: "Jeux, rôles et plateformes", icon: "🎮", text: "Choisis les jeux et rôles qui t'intéressent avec /role dans Discord. Ajoute aussi tes jeux à ta bibliothèque GameNight et indique les plateformes sur lesquelles tu peux jouer.", actions: [
     { href: "/bibliotheque", label: "Ajouter mes jeux" },
+    { href: "/profil/roles", label: "Mes rôles de jeu" },
     { href: "/community-commands", label: "Choisir mes jeux avec /role", external: true },
     { href: "/profil/parametres#player-equipment", label: "Renseigner mes plateformes" },
   ] },

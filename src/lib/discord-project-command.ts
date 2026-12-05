@@ -177,7 +177,7 @@ async function requestSpace(userId: string, communityId: string, team: Team): Pr
     const used = await countTeamSpaces({ communityId });
     const limit = teamSpaceLimit();
     if (used !== null && used >= limit) {
-      return `Capacité des espaces Discord atteinte pour cette communauté (${used}/${limit}) : aucun salon n’a été créé. Le staff doit relever \`DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY\` (limites Discord : 500 salons et 250 rôles par serveur).`;
+      return `Tous les espaces privés de la communauté sont pris pour le moment (${used}/${limit}) : aucun salon n’a été créé pour ton projet. Ton espace sera créé automatiquement dès qu’une place se libère, sans rien refaire de ton côté.`;
     }
   }
 
