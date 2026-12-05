@@ -1,5 +1,7 @@
 // Pack « variété » (cahier §8.5 et §9.1) : défis hors jeu et un défi qui accepte une preuve ancienne.
 // Lu par /tower-admin importer avec les autres packs solo (déduplication sur le titre).
+// OBSOLÈTE (PR « claude-a/tower-catalogue-manuel ») : défis génériques sans jeu précis, désactivés en base par
+// la migration 20261204130000_tower_catalogue_manuel_disable_legacy. Remplacé par tower-challenge-manual-catalogue.ts.
 // `allowsPastProof: true` = preuve antérieure à l'attribution acceptée, affichée explicitement au joueur ;
 // le code de preuve n'est alors pas exigé. Les autres défis gardent la règle : preuve postérieure, code exigé.
 export const TOWER_VARIETY_SOLO_CHALLENGES = [

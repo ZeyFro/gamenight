@@ -22,6 +22,7 @@ const TABS = [
   { href: "/profil/tierlist", label: "Jeux classés" },
   // Sprint 4 (Saisons mensuelles) — résultats passés, saison par saison.
   { href: "/profil/saisons", label: "Saisons" },
+  { href: "/profil/roles", label: "Mes rôles de jeu" },
   { href: "/profil/parametres", label: "Rappels perso" },
 ] as const;
 

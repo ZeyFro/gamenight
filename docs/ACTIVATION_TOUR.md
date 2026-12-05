@@ -284,7 +284,7 @@ Retour arrière : retirer la variable ; la commande reste visible sur Discord ta
 | --- | --- | --- | --- |
 | `TEAM_RECRUITERS_ENABLED` | Recruteurs d'équipe (2 au plus ; MP au capitaine et à eux), relance à 48 h, expiration à 7 jours, invités de tournoi | `TEAM_APPLICATIONS_ENABLED` ; MP : executor et bot | `20261118130000_team_recruiters_guest` |
 | `SESSION_VISIBILITY_ENABLED` | Soirées publique / sur candidature / privée, coorganisateur, liste d'attente, espace temporaire (fil privé + vocal 30 min avant, supprimés vides après la fin) | executor, bot | `20261118130300_session_visibility_waitlist` |
-| `DISCORD_TEAM_SPACES_ENABLED` (+ `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY`, défaut 5) | Espaces d'équipe permanents : rôle sans permission, salon écrit privé, salon vocal privé | executor, bot **au-dessus des rôles d'équipe** | `20261118110000_discord_team_space` puis `20261118110100_discord_team_space_voice` |
+| `DISCORD_TEAM_SPACES_ENABLED` (+ `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY`, défaut 20 espaces actifs) | Espaces d'équipe permanents : salon écrit privé et salon vocal privé, accès posés membre par membre (aucun rôle d'équipe) | executor, bot (droit « Gérer les salons ») | `20261118110000_discord_team_space` puis `20261118110100_discord_team_space_voice` |
 | `DISCORD_BOOSTERS_ENABLED` | Rôle « Soutien de la Tour » (sans permission, retiré à la fin du boost), salons écrit + vocal réservés, Mur des soutiens (`/soutiens`), badge de profil ; cron `booster-sync` | **salons boosters et Mur des soutiens créés d'abord** ; executor, bot | `20261118131200_booster_support` |
 
 Retour arrière : retirer la variable ; les fils, salons et rôles déjà créés **restent sur Discord** (suppression manuelle uniquement, par Maxime, sur ID exact).

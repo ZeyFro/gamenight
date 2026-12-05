@@ -1,4 +1,5 @@
 import { towerProofRuleNotice } from "@/lib/tower-challenge-categories";
+import { splitTowerChallengeGameTitle, towerChallengeRewardLabel } from "@/lib/tower-challenge-presentation";
 import { safeTowerErrorCategory } from "@/lib/discord-tower-error-category";
 import { z } from "zod";
 import type { InteractionOutput } from "@/lib/discord-interactions";
@@ -80,7 +81,7 @@ function renderState(state: State) {
   const latest = state.attempts[0];
   const expired = latest ? isAttemptExpired(latest) : false;
   // A21 (03/12/2026) : « Expiré » partout, même mot que le site — « échu » n'était compris de personne.
-  const history = state.attempts.map(attempt => `**${attempt.title}** — ${attempt.status === "ASSIGNED" ? (isAttemptExpired(attempt) ? "expiré" : "à réaliser") : attempt.status === "SUBMITTED" ? "en vote" : attempt.status === "APPROVED" ? "réussi" : "refusé"}`).join("\n");
+  const history = state.attempts.map(attempt => `**${splitTowerChallengeGameTitle(attempt.title).title}** — ${attempt.status === "ASSIGNED" ? (isAttemptExpired(attempt) ? "expiré" : "à réaliser") : attempt.status === "SUBMITTED" ? "en vote" : attempt.status === "APPROVED" ? "réussi" : "refusé"}`).join("\n");
   const proofCode = latest?.allowsPastProof
     ? `\n${towerProofRuleNotice(true)}`
     : latest?.proofCode
@@ -93,10 +94,15 @@ function renderState(state: State) {
         : "\n🤖 Mesuré automatiquement sur Steam" + (latest.measureKind === "STEAM_PLAYTIME" && latest.measureTarget !== null
           ? " : " + (latest.measureValue ?? 0) + "/" + latest.measureTarget + " min" : "") + ". Garde ton profil Steam public ; aucune preuve à déposer."
     : "";
+  // Jeu déjà préfixé par le moteur d'attribution (PR séparée) dans `title` : affiché une seule fois, jamais dupliqué.
+  const gameLine = latest ? (() => {
+    const { gameName } = splitTowerChallengeGameTitle(latest.title);
+    return gameName ? `\n🎮 Lance : ${gameName}` : "";
+  })() : "";
   const details = latest
     ? expired
-      ? `\n\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}\nGain :+${latest.rewardFloors} étage(s) · ⏳ Défi expiré le <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f> : il n'est plus possible de déposer une preuve.`
-      : `\n\n${proofCode}\n${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}${measure}\nGain :+${latest.rewardFloors} étage(s) · À réaliser avant <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f>.`
+      ? `\n\nObjectif : ${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}\nGain : ${towerChallengeRewardLabel(latest.rewardFloors)} · ⏳ Défi expiré le <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f> : il n'est plus possible de déposer une preuve.`
+      : `\n\nObjectif : ${latest.instructions.slice(0, state.attempts.length === 1 ? 1500 : 900)}${measure}\n${proofCode}\nGain : ${towerChallengeRewardLabel(latest.rewardFloors)} · À réaliser avant <t:${Math.floor(latest.expiresAt.getTime() / 1000)}:f>.`
     : "\nAucun défi attribué pour le moment.";
   const buttons = [button("Actualiser", "gn:tower:mine")];
   if (latest?.status === "ASSIGNED" && !expired) buttons.push(button("Déposer ma preuve", `gn:tower:proof:${latest.id}`, 1));
@@ -106,7 +112,7 @@ function renderState(state: State) {
     button(`Défi ${index + 1} : ${attempt.title.slice(0,60)}`, `gn:tower:view:${attempt.id}`)) });
   // `state.floor` est le PROCHAIN étage (gagnés + 1, lu depuis `floorsClimbed`) : on annonce les étages réellement gagnés, comme /tower.
   const floorsWon = Math.max(0, Number.parseInt(state.floor, 10) - 1);
-  return { content: `🏰 **${floorsWon} ${floorsWon === 1 ? "étage gagné" : "étages gagnés"}** par les défis\n${history}${details}`.slice(0,1900), components };
+  return { content: `🏰 **${floorsWon} ${floorsWon === 1 ? "étage gagné" : "étages gagnés"}** par les défis${gameLine}\n${history}${details}`.slice(0,1900), components };
 }
 type TeamState = Extract<Awaited<ReturnType<typeof getTeamDailyTowerChallenge>>, { status: "TEAM_CHALLENGE" }>;
 function renderTeamState(state: TeamState) {
@@ -129,7 +135,10 @@ function renderTeamState(state: TeamState) {
     ? `\n${towerProofRuleNotice(true)}`
     : attempt.proofCode
     ? `\nCode de preuve : **${attempt.proofCode}**. Inscris-le dans le jeu si possible, sinon dans la composition GameNight qui accompagne la capture. Il ne prouve pas la date de capture.` : "";
-  const details = `🏰 **Défi quotidien · ${team.name}**\n**${attempt.title}** — ${phase}\n${proofCode}\n${attempt.instructions}\n${team.memberCount} membre(s) actif(s) · ${state.participantCount} participant(s) confirmé(s) · +${attempt.rewardFloors} étage(s) personnel(s) chacun après validation.${reward}\nDeux réussites récompensées par jour, solo et équipe confondus. Défi attribué jusqu’au <t:${Math.floor(attempt.expiresAt.getTime() / 1000)}:f>.`;
+  // Jeu déjà préfixé par le moteur d'attribution (PR séparée) dans `title` : affiché une seule fois, jamais dupliqué.
+  const { gameName, title: teamChallengeTitle } = splitTowerChallengeGameTitle(attempt.title);
+  const gameLine = gameName ? `\n🎮 Lance : ${gameName}` : "";
+  const details = `🏰 **Défi quotidien · ${team.name}**${gameLine}\n**${teamChallengeTitle}** — ${phase}\nObjectif : ${attempt.instructions}\n${proofCode}\n${team.memberCount} membre(s) actif(s) · ${state.participantCount} participant(s) confirmé(s) · ${towerChallengeRewardLabel(attempt.rewardFloors)} personnels chacun après validation.${reward}\nDeux réussites récompensées par jour, solo et équipe confondus. Défi attribué jusqu’au <t:${Math.floor(attempt.expiresAt.getTime() / 1000)}:f>.`;
   const rows: { type: 1; components: ReturnType<typeof button>[] }[] = [{ type: 1 as const, components: buttons.slice(0, 5) }];
   // Capitaine : un bouton par participant à confirmer (4 au plus), identifiants de composants existants du bot, rien à enregistrer chez Discord.
   const toConfirm = attempt.status === "APPROVED" || attempt.status === "REJECTED" ? [] : state.pendingParticipants;
@@ -233,8 +242,7 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const seconds = Number(timestamp);
   if (!timestamp || !Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300
     || i.application_id !== process.env.DISCORD_CLIENT_ID || (i.type !== 2 && i.message.author.id !== i.application_id)
-    || i.guild_id !== process.env.TOWER_DISCORD_GUILD_ID || (i.type !== 2 && !towerAllowedChannelIds().includes(i.channel_id))) return { status: 400 };
-  if (!towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
+    || i.guild_id !== process.env.TOWER_DISCORD_GUILD_ID) return { status: 400 };
   const commandName = i.type === 2 ? i.data.options[0].name : null;
   const customId = i.type === 2 ? "gn:tower:" + (commandName === "defi" ? "claim" : commandName === "progression" ? "mine" : commandName === "vote" ? "season-vote" : commandName === "equipe" ? "teams" : "leaderboard") : i.data.custom_id;
   const action = /^gn:tower:(claim|mine|leaderboard|season-vote|teams)$/.exec(customId);
@@ -248,6 +256,8 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const joinTeam = /^gn:tower:join:([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   const confirmTeam = /^gn:tower:confirm:([a-zA-Z0-9_-]{1,64}):([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   if ((!action && !proof && !view && !vote && !doubt && !settle && !seasonBallot && !team && !joinTeam && !confirmTeam) || (i.type === 5 && !proof) || (i.type === 3 && i.data.component_type !== 2)) return { status: 400 };
+  // Mauvais salon (commande ou bouton) : réponse privée qui dit où l’utiliser, jamais un 400 nu.
+  if (!towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return quiet("Les défis de la Tour ne sont pas encore ouverts.");
   if (i.type === 3 && proof) return { status: 200, body: proofModal(proof[1]) };
   const messageId = i.type === 3 ? i.message.id : null;
