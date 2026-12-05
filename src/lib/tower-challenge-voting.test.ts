@@ -115,3 +115,39 @@ describe("tower-challenge-voting · p15-vote-votants-manquants", () => {
     expect(() => m_p15.missingChallengeVoters(NaN)).toThrow(RangeError);
   });
 });
+
+describe("clôture anticipée en validation (proposition, interrupteur éteint par défaut)", () => {
+  const HOUR = 3_600_000;
+  const at = (hours: number) => new Date(openedAt.getTime() + hours * HOUR);
+  const early = (votes: ChallengeVote[], now: Date, extra: { extended?: boolean; earlyClose?: boolean } = {}) =>
+    evaluateChallengeVote({ authorId: "author", openedAt, votes, now, earlyClose: true, ...extra });
+
+  it("éteint (par défaut) : un ✅ sans ❌ reste ouvert jusqu'à 24 h, comme avant", () => {
+    expect(evaluateChallengeVote({ authorId: "author", openedAt, votes: [vote("a", true, at(0.5))], now: at(5) }).status).toBe("OPEN");
+    expect(early([vote("a", true, at(0.5))], at(5), { earlyClose: false }).status).toBe("OPEN");
+  });
+  it("allumé : quorum (1 votant distinct) sans ❌ : ouvert à 59 min 59, validé dès 1 h exactement", () => {
+    const votes = [vote("a", true, at(0.25))];
+    expect(early(votes, new Date(at(1).getTime() - 1)).status).toBe("OPEN");
+    expect(early(votes, at(1))).toMatchObject({ status: "APPROVED", approvals: 1, rejections: 0 });
+    expect(early(votes, at(12)).status).toBe("APPROVED");
+  });
+  it("allumé : un seul ❌, même après un ✅, garde le vote ouvert jusqu'aux 24 h", () => {
+    const votes = [vote("a", true, at(0.25)), vote("b", false, at(0.5))];
+    expect(early(votes, at(1)).status).toBe("OPEN");
+    expect(early(votes, at(23.9)).status).toBe("OPEN");
+    expect(early(votes, closedAt).status).toBe("REJECTED"); // égalité : rejet à l'échéance, règle inchangée
+  });
+  it("allumé : sans votant, jamais de validation anticipée (aucun quorum)", () => {
+    expect(early([], at(2)).status).toBe("OPEN");
+  });
+  it("allumé : jamais pendant la prolongation de 24 h", () => {
+    const votes = [vote("a", true, at(25))];
+    expect(early(votes, at(26), { extended: true }).status).toBe("OPEN");
+    expect(early(votes, new Date(openedAt.getTime() + 48 * HOUR), { extended: true }).status).toBe("APPROVED"); // échéance normale
+  });
+  it("allumé : plusieurs ✅ sans ❌, validé dès 1 h ; l'auteur ne compte jamais (vote refusé)", () => {
+    expect(early([vote("a", true, at(0.1)), vote("b", true, at(0.2))], at(1)).status).toBe("APPROVED");
+    expect(() => early([vote("author", true, at(0.1))], at(2))).toThrow(RangeError);
+  });
+});

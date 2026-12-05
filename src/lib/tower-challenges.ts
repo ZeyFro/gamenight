@@ -9,7 +9,7 @@ import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 import { towerRejectionAnnouncementJoin } from "@/lib/tower-rejection-notice";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { canClaimSoloChallenge, canSubmitChallengeProof, canReceiveChallengeReward, canReceiveTeamReward, getTowerParisDayKey, isTowerTeamDailyDue } from "@/lib/tower-challenge-rules";
-import { canResubmitAfterNoQuorum, challengeVoteDeadline, evaluateChallengeVote, TOWER_CHALLENGE_VOTE_QUORUM } from "@/lib/tower-challenge-voting";
+import { canResubmitAfterNoQuorum, challengeVoteDeadline, evaluateChallengeVote, isEarlyVoteCloseEnabled, TOWER_CHALLENGE_VOTE_QUORUM } from "@/lib/tower-challenge-voting";
 import { enqueueTowerChallengeEvent, refreshTowerProofMessage, requeueTowerRejectionNotices } from "@/lib/tower-challenge-announcements";
 import { isTowerDiscordVotesEnabled, towerVoterEligibility } from "@/lib/tower-vote-eligibility";
 import { TOWER_SOLO_IMPORT_PACK, TOWER_TEAM_IMPORT_PACK, towerChallengeDefinitionContentSchema, towerImportDefinitionData } from "@/lib/tower-challenge-import-packs";
@@ -19,6 +19,13 @@ import { createTowerChallengeProofCode, towerProofSatisfiesCodeRule } from "@/li
 import { isCoherentMeasure, isTowerSteamAutovalidateEnabled, towerChallengeMeasureSchema } from "@/lib/tower-steam-measure-rules";
 import { getPendingProofAgingAction } from "@/lib/tower-challenge-aging-rules";
 import { canReviewTowerChallengeAppeal, isTowerChallengeAppealWindowOpen, TOWER_CHALLENGE_APPEAL_WINDOW_MS } from "@/lib/tower-challenge-appeal-rules";
+import { buildTowerChallengeTitle } from "@/lib/tower-challenge-title";
+import { selectTeamChallengeDefinition } from "@/lib/tower-team-game-selection";
+import { getPlayerAchievements } from "@/lib/steam";
+import { getCachedSteamAchievementCatalogue } from "@/lib/tower-steam-achievement-catalogue";
+import {
+  buildSteamAchievementChallengeTitle, buildSteamAchievementObjective, pickEligibleSteamAchievement, towerFloorsForAchievementRarity,
+} from "@/lib/tower-steam-achievement-rules";
 
 const id = z.string().min(1).max(191).regex(/^[a-zA-Z0-9_-]+$/);
 const actorSchema = z.object({ communityId: id, userId: id });
@@ -195,6 +202,50 @@ async function towerMeasurableAppIds(transaction: Prisma.TransactionClient, scop
   return new Set(ownedGames.flatMap(row => row.game.steamAppId === null ? [] : [row.game.steamAppId]));
 }
 
+/**
+ * Génère au plus UN défi « succès Steam » (PR 1/3) pour un jeu Steam possédé par le joueur qui n'en a pas encore, avant de
+ * choisir parmi les définitions candidates. Best effort : jamais bloquant (délais Steam courts, cache 24 h), toute
+ * erreur est journalisée puis ignorée — l'attribution retombe alors sur le catalogue existant pour ce jeu.
+ */
+async function ensureSteamAchievementChallenge(scopedDb: Prisma.TransactionClient, transaction: Prisma.TransactionClient, communityId: string, userId: string) {
+  if (!isTowerSteamAutovalidateEnabled() || !process.env.STEAM_API_KEY) return;
+  const user = await transaction.user.findUnique({ where: { id: userId }, select: { steamId64: true } });
+  if (!user?.steamId64) return;
+  const ownedSteamGames = await scopedDb.userGame.findMany({
+    where: { userId, owned: true, game: { steamAppId: { not: null } } },
+    select: { gameId: true, game: { select: { steamAppId: true } } },
+    take: 25,
+  });
+  // Un seul jeu essayé par attribution : borne les appels Steam, reste imperceptible pour `/tower défi`.
+  const candidate = ownedSteamGames.find((row) => row.game.steamAppId !== null);
+  if (!candidate?.game.steamAppId) return;
+  const existing = await scopedDb.towerChallengeDefinition.findFirst({
+    where: { communityId, mode: "SOLO", active: true, gameId: candidate.gameId, measureKind: "STEAM_ACHIEVEMENT" }, select: { id: true },
+  });
+  if (existing) return;
+  try {
+    const catalogue = await getCachedSteamAchievementCatalogue(candidate.game.steamAppId, now());
+    if (!catalogue?.length) return;
+    const achievements = await getPlayerAchievements(user.steamId64, candidate.game.steamAppId, { signal: AbortSignal.timeout(6000) });
+    const unlocked = new Set(achievements.ok ? achievements.achievements.filter((achievement) => achievement.achieved).map((achievement) => achievement.apiname) : []);
+    const picked = pickEligibleSteamAchievement(catalogue, unlocked);
+    if (!picked) return;
+    await scopedDb.towerChallengeDefinition.create({
+      data: {
+        communityId, mode: "SOLO", active: true, gameId: candidate.gameId,
+        title: buildSteamAchievementChallengeTitle(picked.name),
+        instructions: buildSteamAchievementObjective(picked.description),
+        rewardFloors: towerFloorsForAchievementRarity(picked.percent),
+        measureKind: "STEAM_ACHIEVEMENT", measureAppId: candidate.game.steamAppId, measureTarget: 1, measureAchievement: picked.apiname,
+      },
+    });
+  } catch (error) {
+    logger.warn("tower:steam-succes", "Défi succès Steam non généré, l'attribution retombe sur le catalogue existant.", {
+      userId, errorType: error instanceof Error ? error.name : "inconnue",
+    });
+  }
+}
+
 export async function claimSoloTowerChallenge(input: unknown) {
   const parsed = claimSchema.safeParse(input);
   if (!parsed.success) return { status: "INVALID" } as const;
@@ -211,12 +262,15 @@ export async function claimSoloTowerChallenge(input: unknown) {
     }
     const assignedAt = now();
     if (!canClaimSoloChallenge(progress.lastSoloClaimAt, assignedAt)) return { status: "COOLDOWN" } as const;
+    await ensureSteamAchievementChallenge(scopedDb, transaction, communityId, userId);
     const owned = await scopedDb.userGame.findMany({ where: { userId, owned: true }, select: { gameId: true } });
-    const allCandidates = await scopedDb.towerChallengeDefinition.findMany({
-      where: { communityId, active: true, mode: "SOLO", OR: [{ gameId: null }, { gameId: { in: owned.map(game => game.gameId) } }] },
+    // Retour de Maxime (« défis super nuls ») : un défi SANS jeu associé n'est plus jamais proposé — un défi n'est
+    // attribué que pour un jeu de la bibliothèque possédée du joueur (Steam ou ajout manuel, les deux comptent).
+    const allCandidates = owned.length ? await scopedDb.towerChallengeDefinition.findMany({
+      where: { communityId, active: true, mode: "SOLO", gameId: { in: owned.map(game => game.gameId) } },
       select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true,
         measureKind: true, measureAppId: true, measureTarget: true, measureAchievement: true },
-    });
+    }) : [];
     // Un défi mesurable Steam n'est proposé qu'à un joueur dont le compte Steam est lié et qui possède le jeu mesuré,
     // jamais quand la validation automatique est éteinte : il ne peut pas être « impossible » pour lui.
     const measuredAppIds = allCandidates.flatMap(candidate => candidate.measureAppId ? [candidate.measureAppId] : []);
@@ -241,8 +295,12 @@ export async function claimSoloTowerChallenge(input: unknown) {
     const unseen = playable.filter(candidate => !playedIds.has(candidate.id));
     const pool = unseen.length ? unseen : playable;
     const chosen = pool[randomInt(pool.length)];
+    // Format du titre (retour de Maxime) : le jeu en premier, "🎮 Lance : <jeu>" ; les défis « succès Steam » générés
+    // ci-dessus ont déjà leur titre final ("Débloque le succès « … »"), jamais re-préfixés.
+    const attributedTitle = chosen.measureKind === "STEAM_ACHIEVEMENT" ? chosen.title
+      : buildTowerChallengeTitle((await transaction.game.findUnique({ where: { id: chosen.gameId as string }, select: { name: true } }))?.name ?? "", chosen.title);
     const attempt = await scopedDb.towerChallengeAttempt.create({
-      data: { ...actor, requestKey, definitionId: chosen.id, title: chosen.title, instructions: chosen.instructions,
+      data: { ...actor, requestKey, definitionId: chosen.id, title: attributedTitle, instructions: chosen.instructions,
         rewardFloors: chosen.rewardFloors, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
         // Instantané de la mesure : une modification du catalogue ne change pas un défi attribué.
         ...(chosen.measureKind ? { measureKind: chosen.measureKind, measureAppId: chosen.measureAppId, measureTarget: chosen.measureTarget,
@@ -286,8 +344,9 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
     if (!attempt && process.env.TOWER_TEAM_DAILY_ENABLED !== "true") return { status: "DISABLED" } as const;
     if (!attempt) {
       await setTowerStatementDeadline(transaction, deadline);
+      // Retour de Maxime : un défi d'équipe SANS jeu associé n'est plus jamais proposé (voir aussi l'attribution solo).
       const candidates = await scopedDb.towerChallengeDefinition.findMany({
-        where: { communityId, active: true, mode: "TEAM" },
+        where: { communityId, active: true, mode: "TEAM", gameId: { not: null } },
         select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true },
       });
       // Aucun défi d'équipe impossible : au moins deux membres doivent pouvoir jouer le jeu (GAME_PLATFORMS_ENABLED).
@@ -298,14 +357,24 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
             return filterChallengesPlayable(candidates, byGame, gamePlatforms => isPlayableByGroup(gamePlatforms, members.map(member => member.availablePlatforms)));
           })()
         : candidates;
-      if (!playable.length) return { status: "NO_CHALLENGE" } as const;
-      const chosen = playable[randomInt(playable.length)];
+      // Un défi d'équipe n'est attribué que pour un jeu possédé par au moins 2 membres actifs de l'équipe (de
+      // préférence le plus partagé) : jamais un jeu qu'un seul membre possède.
+      const ownedByMembers = await scopedDb.userGame.findMany({
+        where: { userId: { in: team.members.map(member => member.userId) }, owned: true, gameId: { in: playable.flatMap(candidate => candidate.gameId ? [candidate.gameId] : []) } },
+        select: { gameId: true },
+      });
+      const ownerCountByGameId = new Map<string, number>();
+      for (const row of ownedByMembers) ownerCountByGameId.set(row.gameId, (ownerCountByGameId.get(row.gameId) ?? 0) + 1);
+      const chosen = selectTeamChallengeDefinition(playable, ownerCountByGameId, randomInt);
+      if (!chosen) return { status: "NO_CHALLENGE" } as const;
       const assignedAt = current;
+      const game = await transaction.game.findUnique({ where: { id: chosen.gameId as string }, select: { name: true } });
+      const attributedTitle = buildTowerChallengeTitle(game?.name ?? "", chosen.title);
       await setTowerStatementDeadline(transaction, deadline);
       const result = await scopedDb.towerChallengeAttempt.upsert({
         where: { communityId_teamId_requestKey: { communityId, teamId, requestKey } },
         create: {
-          ...actor, teamId, requestKey, definitionId: chosen.id, title: chosen.title,
+          ...actor, teamId, requestKey, definitionId: chosen.id, title: attributedTitle,
           instructions: chosen.instructions, rewardFloors: chosen.rewardFloors,
           assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
         },
@@ -855,7 +924,7 @@ export async function settleTowerChallenge(input: unknown) {
     const votes = await scopedDb.towerChallengeVote.findMany({ where: { attemptId, communityId, ...(participants.length ? { userId: { notIn: participants.map(participant => participant.userId) } } : {}) }, select: { userId: true, approve: true, createdAt: true } });
     const ballots = votes.map(vote => ({ voterId: vote.userId, approve: vote.approve, votedAt: vote.createdAt }));
     let extended = attempt.voteExtendedAt !== null;
-    let result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended });
+    let result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended, earlyClose: isEarlyVoteCloseEnabled() });
     if (result.status === "EXTEND") {
       // Sans quorum à 24 h : une seule prolongation de 24 h, jamais renouvelée.
       await scopedDb.$executeRaw`
@@ -863,7 +932,7 @@ export async function settleTowerChallenge(input: unknown) {
         WHERE id = ${attemptId} AND "communityId" = ${communityId} AND status = 'SUBMITTED' AND "voteExtendedAt" IS NULL
       `;
       extended = true;
-      result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended });
+      result = evaluateChallengeVote({ authorId: attempt.userId, openedAt: attempt.submittedAt, now: current, votes: ballots, extended, earlyClose: isEarlyVoteCloseEnabled() });
       await refreshTowerProofMessage(scopedDb, communityId, attemptId); // nouvelle échéance affichée
     }
     if (result.status === "OPEN") return result;
@@ -1030,10 +1099,16 @@ export async function settleDueTowerChallenges(deadline: Date) {
         AND v."createdAt" < a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END)
         AND NOT EXISTS (SELECT 1 FROM "TowerChallengeAttemptParticipant" p WHERE p."attemptId" = a.id AND p."communityId" = a."communityId" AND p."userId" = v."userId")
       WHERE a."communityId" = ${community.id} AND a.status = 'SUBMITTED'
-        AND a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END) <= ${current.toISOString()}::timestamp
+        AND (
+          a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END) <= ${current.toISOString()}::timestamp
+          OR (${isEarlyVoteCloseEnabled()}::boolean AND a."voteExtendedAt" IS NULL AND a."submittedAt" + interval '1 hour' <= ${current.toISOString()}::timestamp)
+        )
         AND ((a."teamId" IS NULL AND m.status = 'ACTIVE') OR (a."teamId" IS NOT NULL AND team_member."userId" IS NOT NULL))
       GROUP BY a.id, a."userId", a."communityId", a."teamId", a."submittedAt", team_member."userId"
-      HAVING COUNT(v.id) < 3 OR (
+      HAVING (
+        a."submittedAt" + interval '24 hours' * (CASE WHEN a."voteExtendedAt" IS NULL THEN 1 ELSE 2 END) <= ${current.toISOString()}::timestamp
+        OR (a."voteExtendedAt" IS NULL AND COUNT(v.id) FILTER (WHERE v.approve) >= ${TOWER_CHALLENGE_VOTE_QUORUM} AND COUNT(v.id) FILTER (WHERE NOT v.approve) = 0)
+      ) AND (COUNT(v.id) < 3 OR (
         COUNT(v.id) FILTER (WHERE v.approve) = COUNT(v.id) FILTER (WHERE NOT v.approve)
         OR COUNT(v.id) FILTER (WHERE NOT v.approve) * 2 > COUNT(v.id)
         OR a."teamId" IS NOT NULL
@@ -1052,7 +1127,7 @@ export async function settleDueTowerChallenges(deadline: Date) {
                 = (${current.toISOString()}::timestamptz AT TIME ZONE 'Europe/Paris')::date
           ) < 2
         )
-      )
+      ))
       ORDER BY a."submittedAt", a.id LIMIT 25
     `;
   }, { timeout: 5000, maxWait: 1000 });

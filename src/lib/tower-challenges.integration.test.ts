@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOWER_CHALLENGE_APPEAL_WINDOW_MS } from "./tower-challenge-appeal-rules";
 import { TOWER_SOLO_IMPORT_PACK } from "@/lib/tower-challenge-import-packs";
 
@@ -107,7 +107,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.towerChallengeAttempt.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.communityTeamMember.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.communityTeam.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
-    await db.game.deleteMany({ where: { id: "tower-team-game" } });
+    await db.userGame.deleteMany({ where: { gameId: { in: ["tower-team-game", "tower-solo-game"] } } });
+    await db.game.deleteMany({ where: { id: { in: ["tower-team-game", "tower-solo-game"] } } });
     await db.towerChallengeDefinition.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.towerChallengeProgress.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.membership.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
@@ -127,8 +128,15 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       communityId: "tower-a", userId: discordMemberUserId, status: "ACTIVE",
       joinedAt: new Date("2020-01-01T00:00:00Z"),
     } });
+    // PR 1/3 (attribution liée au jeu) : un défi solo n'est proposé que pour un jeu possédé par le joueur ;
+    // tous les membres de ce test possèdent le même jeu, utilisé par le défi "easy" des deux communautés.
+    await db.game.create({ data: { id: "tower-solo-game", name: "Jeu de test Tower", source: "MANUAL", addedById: author.userId } });
+    await db.userGame.createMany({
+      data: members.map(userId => ({ userId, gameId: "tower-solo-game", owned: true, source: "PERSONAL" })),
+    });
+    await db.userGame.create({ data: { userId: discordMemberUserId, gameId: "tower-solo-game", owned: true, source: "PERSONAL" } });
     await db.towerChallengeDefinition.createMany({ data: ["tower-a", "tower-b"].map(communityId => ({
-      id: communityId + "-easy", communityId, title: "Création libre",
+      id: communityId + "-easy", communityId, title: "Création libre", gameId: "tower-solo-game",
       instructions: "Réalise une création dans le jeu de ton choix.", rewardFloors: 1, active: true,
     })) });
   });
@@ -162,7 +170,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
 
   it("évite de répéter un défi déjà joué tant qu'un défi accessible reste", async () => {
     await db.towerChallengeDefinition.createMany({ data: ["tower-a-second", "tower-a-third"].map(id => ({
-      id, communityId: "tower-a", title: id, instructions: "Un autre défi.", rewardFloors: 1, active: true,
+      id, communityId: "tower-a", title: id, gameId: "tower-solo-game", instructions: "Un autre défi.", rewardFloors: 1, active: true,
     })) });
     const ids: string[] = [];
     for (let n = 1; n <= 4; n++) {
@@ -314,6 +322,53 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     // Règle de 12 h inchangée : le défi expiré ne bloque pas le suivant.
     expect((await api.claimSoloTowerChallenge(claimInput(2))).status).toBe("CLAIMED");
   });
+  describe("clôture anticipée du vote (proposition TOWER_VOTE_EARLY_CLOSE_ENABLED)", () => {
+    const H = 3600000;
+    const statusOf = async (id: string) => (await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).status;
+    const cron = () => api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000));
+    beforeEach(async () => {
+      vi.stubEnv("TOWER_DISCORD_GUILD_ID", towerTestGuildId);
+      await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId } });
+    });
+    afterEach(() => { vi.stubEnv("TOWER_VOTE_EARLY_CLOSE_ENABLED", ""); }); // l'interrupteur ne fuit jamais vers les tests suivants
+    async function openedWithVotes(...votes: [string, boolean][]) {
+      const id = await submitted();
+      const openedAt = (await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).submittedAt!;
+      clock.now = new Date(openedAt.getTime() + 10 * 60000);
+      for (const [userId, approve] of votes) expect((await vote(id, userId, approve)).status).toBe("VOTED");
+      return { id, openedAt };
+    }
+    it("éteint (par défaut) : un ✅ sans ❌ n'est validé qu'à l'échéance de 24 h, jamais après 1 h", async () => {
+      const { id, openedAt } = await openedWithVotes(["tower-a1", true]);
+      clock.now = new Date(openedAt.getTime() + 2 * H);
+      expect(await cron()).toMatchObject({ failed: 0 });
+      expect(await statusOf(id)).toBe("SUBMITTED");
+      clock.now = new Date(openedAt.getTime() + 24 * H);
+      await cron();
+      expect(await statusOf(id)).toBe("APPROVED");
+    });
+    it("allumé : un ✅ sans ❌ est validé par le cron dès 1 h, pas avant (59 min 59 s)", async () => {
+      vi.stubEnv("TOWER_VOTE_EARLY_CLOSE_ENABLED", "true");
+      const { id, openedAt } = await openedWithVotes(["tower-a1", true]);
+      clock.now = new Date(openedAt.getTime() + H - 1000);
+      await cron();
+      expect(await statusOf(id)).toBe("SUBMITTED");
+      clock.now = new Date(openedAt.getTime() + H);
+      await cron();
+      expect(await statusOf(id)).toBe("APPROVED");
+    });
+    it("allumé : un seul ❌ garde le vote ouvert après 1 h ; sans quorum, rien non plus", async () => {
+      vi.stubEnv("TOWER_VOTE_EARLY_CLOSE_ENABLED", "true");
+      const withReject = await openedWithVotes(["tower-a1", true], ["tower-a2", false]);
+      clock.now = new Date(withReject.openedAt.getTime() + 2 * H);
+      await cron();
+      expect(await statusOf(withReject.id)).toBe("SUBMITTED");
+      const noVoter = await openedWithVotes();
+      clock.now = new Date(noVoter.openedAt.getTime() + 2 * H);
+      await cron();
+      expect(await statusOf(noVoter.id)).toBe("SUBMITTED");
+    });
+  });
   it("ne propose jamais un défi impossible sur les plateformes du joueur (GAME_PLATFORMS_ENABLED)", async () => {
     await db.game.upsert({
       where: { id: "tower-plat-ps" }, update: { platforms: ["PLAYSTATION"] },
@@ -386,7 +441,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await approve(id);
     clock.now = new Date("2026-10-29T12:00:00Z");
     expect(await settle(id)).toMatchObject({ status: "APPROVED", rewardFloors: 1 });
-    expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).title).toBe("Création libre");
+    expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).title).toBe("🎮 Lance : Jeu de test Tower — Création libre");
   });
   it("attribue un défi précis du catalogue, refuse un membre déjà occupé et journalise", async () => {
     await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId } });
@@ -690,8 +745,10 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({
       communityId: "tower-a", teamId: team.id, userId,
     })) });
+    // PR 1/3 : un défi d'équipe n'est attribué que pour un jeu possédé par au moins 2 membres actifs de l'équipe.
+    await db.userGame.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({ userId, gameId: game.id, owned: true, source: "PERSONAL" })) });
     await db.towerChallengeDefinition.create({ data: {
-      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif", gameId: game.id,
       instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
     } });
     return team;
@@ -782,8 +839,9 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({
       communityId: "tower-a", teamId: team.id, userId,
     })) });
+    await db.userGame.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({ userId, gameId: game.id, owned: true, source: "PERSONAL" })) });
     await db.towerChallengeDefinition.create({ data: {
-      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif", gameId: game.id,
       instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
     } });
     // 29 octobre 2026 (CET) : 18:00 Paris = 17:00 UTC, première heure d'attribution du défi d'équipe.
@@ -835,8 +893,9 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
         name: "Les grimpeurs", description: "Défis partagés", platform: "PC", maxMembers: 5,
       } });
       await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1", "tower-a2"].map(userId => ({ communityId: "tower-a", teamId: team.id, userId })) });
+      await db.userGame.createMany({ data: ["tower-author", "tower-a1", "tower-a2"].map(userId => ({ userId, gameId: game.id, owned: true, source: "PERSONAL" })) });
       await db.towerChallengeDefinition.create({ data: {
-        id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+        id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif", gameId: game.id,
         instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
       } });
       clock.now = new Date("2026-10-29T17:00:00Z");

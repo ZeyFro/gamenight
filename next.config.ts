@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LEGACY_REDIRECTS } from "./src/lib/legacy-redirects";
 import { buildCsp, isCspReportEnabled } from "./src/lib/csp-policy";
 
 // CSP BLOQUANTE (en-tête Content-Security-Policy) depuis le 23/11/2026, après
@@ -31,6 +32,9 @@ const discordActivityHeaders = [
 const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  async redirects() {
+    return LEGACY_REDIRECTS.map((redirect) => ({ ...redirect, permanent: false }));
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -44,6 +44,9 @@ describe("/tower/hall-of-fame", () => {
     expect(html).toContain("1. alpha");
     expect(html).toContain("6 étage(s) · 2 défi(s) difficile(s)");
     expect(html.match(/ex æquo/g)).toHaveLength(2);
+    // A16 : plus aucun anglicisme dans les titres visibles.
+    expect(html).toContain("Panthéon");
+    expect(html).not.toContain("Hall of Fame");
   });
 
   it("annonce l'absence de podium, et l'indisponibilité hors communauté", async () => {

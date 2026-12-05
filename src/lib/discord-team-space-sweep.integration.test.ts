@@ -34,6 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)("balayage des espaces d'équipe dissous (D5)
   afterAll(async () => { await db?.$disconnect(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
   beforeEach(async () => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
     vi.stubEnv("NOTIFICATION_EXECUTOR_ENABLED", "true");
     vi.stubEnv("DISCORD_BOT_TOKEN", "faux-jeton-de-test");
@@ -126,5 +127,118 @@ describe.skipIf(!TEST_DATABASE_URL)("balayage des espaces d'équipe dissous (D5)
     const route = readFileSync("src/app/api/cron/reminders/route.ts", "utf8");
     expect(route).toContain('from "@/lib/discord-team-space-sweep"');
     expect(route).toContain("sweepDissolvedTeamSpaces()");
+    expect(route).toContain("sweepPendingTeamSpaces()");
+  });
+
+  describe("reprise des équipes sans espace quand une place se libère", () => {
+    let seq = 0;
+    const HOUR = 3_600_000;
+    /** Équipe SANS espace, créée il y a `ageHours` heures, avec son propre membre actif (un joueur = une équipe). */
+    const bare = async (name: string, ageHours: number, opts: { membership?: "ACTIVE" | "LEFT"; noMember?: boolean } = {}) => {
+      seq += 1;
+      const owner = await db.user.create({ data: { discordId: `87000000000000${String(seq).padStart(4, "0")}`, discordName: `joueur-${seq}` } });
+      await db.membership.create({ data: { userId: owner.id, communityId: ids.community, status: opts.membership ?? "ACTIVE" } });
+      const created = await db.communityTeam.create({ data: { communityId: ids.community, gameId: ids.game, createdById: owner.id, captainId: owner.id, name, description: "Équipe en attente.",
+        platform: "PC", maxMembers: 4, createdAt: new Date(Date.now() - ageHours * HOUR) } });
+      if (!opts.noMember) await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: created.id, userId: owner.id } });
+      return { ...created, ownerId: owner.id };
+    };
+    const space = async (name: string, opts: { archived?: boolean; deleted?: boolean } = {}) => {
+      const t = await team(name);
+      await db.discordTeamSpace.update({ where: { teamId: t.id }, data: { archived: opts.archived ?? false, deletedAt: opts.deleted ? new Date() : null } });
+      return t;
+    };
+    const provisionEvents = async (teamId: string) => (await events(teamId)).filter((event) => (event.payload as { intent?: string }).intent === "provision");
+
+    it("quota : seuls les espaces ACTIFS comptent ; la plus ancienne équipe est reprise la première, sans doublon au passage suivant", async () => {
+      vi.stubEnv("DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY", "2");
+      await space("Active");
+      await space("Archivee", { archived: true });
+      await space("Supprimee", { deleted: true });
+      const oldest = await bare("Ancienne", 10);
+      const middle = await bare("Moyenne", 5);
+      const newest = await bare("Recente", 1);
+      // 1 actif sur 2 : une seule place libre, pour la plus ancienne.
+      expect(await sweep.sweepPendingTeamSpaces()).toEqual({ enabled: true, checked: 1, queued: 1, failed: 0 });
+      expect(await provisionEvents(oldest.id)).toHaveLength(1);
+      expect(await provisionEvents(middle.id)).toHaveLength(0);
+      expect(await provisionEvents(newest.id)).toHaveLength(0);
+      // Passage suivant : la demande en cours occupe la place, aucun doublon ni dépassement du quota.
+      expect(await sweep.sweepPendingTeamSpaces()).toEqual({ enabled: true, checked: 0, queued: 0, failed: 0 });
+      expect(await provisionEvents(oldest.id)).toHaveLength(1);
+    });
+
+    it("quota atteint : rien n'est demandé ; dès qu'un espace est archivé (ou supprimé), la plus ancienne équipe sans espace est reprise", async () => {
+      vi.stubEnv("DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY", "1");
+      const holder = await space("Occupe");
+      const waiting = await bare("Attente", 3);
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 0, queued: 0 });
+      expect(await provisionEvents(waiting.id)).toHaveLength(0);
+      await db.discordTeamSpace.update({ where: { teamId: holder.id }, data: { archived: true } });
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 1, queued: 1 });
+      expect(await provisionEvents(waiting.id)).toHaveLength(1);
+    });
+
+    it("plafonne les créations par passage et les enchaîne par ancienneté, sans rafale ni doublon", async () => {
+      expect(sweep.TEAM_SPACE_PENDING_BATCH).toBe(3);
+      const teams = [];
+      for (let i = 0; i < 5; i++) teams.push(await bare(`Equipe${i}`, 50 - i)); // Equipe0 = la plus ancienne
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 3, queued: 3 });
+      expect((await Promise.all(teams.map((t) => provisionEvents(t.id)))).map((e) => e.length)).toEqual([1, 1, 1, 0, 0]);
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 2, queued: 2 });
+      expect((await Promise.all(teams.map((t) => provisionEvents(t.id)))).map((e) => e.length)).toEqual([1, 1, 1, 1, 1]);
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 0, queued: 0 });
+      // Seulement la file des espaces : aucun autre type d'événement, donc aucune notification Discord supplémentaire.
+      expect(await db.notificationEvent.findMany({ where: { eventType: { not: "TEAM_SPACE_SYNC" } } })).toHaveLength(0);
+      expect(await db.notificationDelivery.count()).toBe(5);
+    });
+
+    it("rotation : une demande plus ancienne que le délai de reprise peut être refaite (équipe refusée au quota, puis place libérée)", async () => {
+      const t = await bare("Refusee", 8);
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ queued: 1 });
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 0, queued: 0 });
+      // La demande vieillit au-delà du délai de reprise : l'équipe redevient candidate (la file dédoublonne par créneau).
+      await db.notificationEvent.updateMany({ where: { sourceId: t.id }, data: { createdAt: new Date(Date.now() - (sweep.TEAM_SPACE_PENDING_RETRY_MINUTES + 1) * 60_000) } });
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 1, queued: 1 });
+    });
+
+    it("n'enfile ni équipe vide, ni équipe dont les membres ne sont plus actifs, ni équipe qui a déjà un espace, ni communauté non reliée", async () => {
+      await bare("Vide", 9, { noMember: true });
+      await bare("Partie", 9, { membership: "LEFT" });
+      const has = await space("ADejaUnEspace");
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 0, queued: 0 });
+      await bare("Libre", 2);
+      await db.community.update({ where: { id: ids.community }, data: { discordGuildId: null } });
+      expect(await sweep.sweepPendingTeamSpaces()).toMatchObject({ checked: 0, queued: 0 });
+      expect(await provisionEvents(has.id)).toHaveLength(0);
+    });
+
+    it("sans la file des espaces d'équipe (drapeau fermé) : aucune lecture ni écriture", async () => {
+      await bare("Fermee", 4);
+      expect(await sweep.sweepPendingTeamSpaces(3, { DISCORD_TEAM_SPACES_ENABLED: "false" } as unknown as NodeJS.ProcessEnv)).toEqual({ enabled: false, checked: 0, queued: 0, failed: 0 });
+      expect(await db.notificationEvent.count()).toBe(0);
+    });
+
+    it("alerte du capitaine : quota atteint, erreur après le délai de grâce, rien si l'équipe a son espace", async () => {
+      const alert = await import("./team-space-captain-alert");
+      vi.stubEnv("DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY", "1");
+      const fresh = await bare("Neuve", 0);
+      const old = await bare("Vieille", 3);
+      await space("Occupe");
+      // Quota atteint : le capitaine est prévenu (même pour une équipe neuve), la raison est « quota ».
+      const full = await alert.loadTeamSpaceCaptainAlerts(fresh.ownerId, ids.community, [fresh.id]);
+      expect(full.get(fresh.id)?.reason).toBe("quota");
+      expect(full.get(fresh.id)?.message).toContain("dès qu’une place se libère");
+      expect(full.get(fresh.id)?.message).not.toMatch(/DISCORD_|quota|variable/i);
+      // Place libre : équipe neuve = création en cours (rien) ; ancienne = erreur de création.
+      await db.discordTeamSpace.updateMany({ data: { archived: true } });
+      expect((await alert.loadTeamSpaceCaptainAlerts(fresh.ownerId, ids.community, [fresh.id])).size).toBe(0);
+      expect((await alert.loadTeamSpaceCaptainAlerts(old.ownerId, ids.community, [old.id])).get(old.id)?.reason).toBe("error");
+      // Une équipe qui a son espace n'alerte pas.
+      await db.discordTeamSpace.create({ data: { teamId: old.id, communityId: ids.community, guildId: GUILD, channelId: "old-chan", voiceChannelId: "old-voice" } });
+      expect((await alert.loadTeamSpaceCaptainAlerts(old.ownerId, ids.community, [old.id])).size).toBe(0);
+      // Fonctionnalité éteinte : jamais d'alerte.
+      expect((await alert.loadTeamSpaceCaptainAlerts(fresh.ownerId, ids.community, [fresh.id], new Date(), false)).size).toBe(0);
+    });
   });
 });

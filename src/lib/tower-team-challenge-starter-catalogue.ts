@@ -1,3 +1,7 @@
+// OBSOLÈTE (PR « claude-a/tower-catalogue-manuel ») : ces défis génériques, sans jeu précis, sont
+// désactivés en base par la migration 20261204130000_tower_catalogue_manuel_disable_legacy. Conservé
+// intact comme historique — remplacé pour les nouveaux imports par
+// tower-team-challenge-manual-catalogue.ts (objectifs collectifs dans un jeu nommé).
 export const TOWER_TEAM_STARTER_CHALLENGES = [
   {
     title: "Le comité des architectes douteux",

@@ -155,7 +155,7 @@ Attribution, retrait et création **idempotents** (jamais de doublon), rôle cr�
 
 ## Groupe 3 — Équipes et espaces d'équipe
 
-**Risque : élevé.** Crée des **rôles** et des **salons** (un écrit privé et un vocal privé **permanents**) par équipe : la création d'équipe consomme le plafond de rôles et de salons.
+**Risque : élevé.** Crée des **salons** (un écrit privé et un vocal privé **permanents**) par équipe, **sans aucun rôle d'équipe** : la création d'équipe consomme 2 salons du plafond de 500 salons du serveur (le plafond de 250 rôles n'est pas concerné).
 
 ### Variables
 
@@ -165,21 +165,21 @@ Attribution, retrait et création **idempotents** (jamais de doublon), rôle cr�
 | `TEAM_APPLICATIONS_ENABLED` | Vercel | `true` (candidatures, `/equipes/candidatures`) |
 | `TEAM_RECRUITMENT_CRITERIA_ENABLED` | Vercel | `true` (critères de recrutement affichés) |
 | `DISCORD_PROJECT_COMMAND_ENABLED` puis `DISCORD_PROJECT_WRITE_ENABLED` | Vercel | `true` (`/projet`) |
-| `DISCORD_TEAM_SPACES_ENABLED` | Vercel | `true` (**en dernier**) ; exige executor, bot **au-dessus des rôles d'équipe**, `communityTeamsEnabled` et un serveur relié |
-| `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY` | Vercel | par défaut 5 : **laisser 5 pendant la phase de test** |
+| `DISCORD_TEAM_SPACES_ENABLED` | Vercel | `true` (**en dernier**) ; exige executor, bot (droit « Gérer les salons »), `communityTeamsEnabled` et un serveur relié |
+| `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY` | Vercel | par défaut 20 espaces **actifs** (les espaces archivés ou supprimés ne comptent plus) : **laisser le défaut**, ou mettre une valeur basse (2 ou 3) pour tester le comportement « quota atteint » |
 
 Migrations : `20261118110000_discord_team_space` puis `20261118110100_discord_team_space_voice` (sans elles, `migration_required` et aucune écriture Discord).
 
 ### Retour arrière
 
-Retirer `DISCORD_TEAM_SPACES_ENABLED` en premier. Les salons et rôles d'équipe **restent** (jamais supprimés par le code : « archiver » = renommer). Nettoyage manuel sur identifiant exact. Pour la base : `Community.communityTeamsEnabled = false` coupe `/equipe` et les pages d'équipe.
+Retirer `DISCORD_TEAM_SPACES_ENABLED` en premier : plus aucune création, plus aucun accès synchronisé ni suppression. Les salons déjà créés **restent** tels quels (aucun rôle d'équipe n'existe). Quand l'interrupteur est rallumé, la dissolution d'une équipe **supprime** ses deux salons (voir ci-dessous) ; un salon à retirer à la main se supprime sur son identifiant exact. Pour la base : `Community.communityTeamsEnabled = false` coupe `/equipe` et les pages d'équipe.
 
 ### Tests que ChatGPT peut faire dans Discord
 
 1. `/equipe liste` : les équipes du serveur, sans erreur.
 2. `/equipe moi` : ses équipes (ou « aucune »).
-3. `/equipe rejoindre equipe_id:<identifiant>` (l'identifiant est donné par `/equipe liste`) : il rejoint l'équipe ; **un seul rôle d'équipe** lui est attribué.
-4. Avec `DISCORD_TEAM_SPACES_ENABLED` : **un rôle d'équipe sans permission** et **deux salons privés** (un écrit, un vocal) apparaissent dans la catégorie ; **seuls les membres de l'équipe les voient** (@everyone n'a pas « Voir les salons »). Le testeur membre voit les salons ; un compte non membre de l'équipe **ne les voit pas**.
+3. `/equipe rejoindre equipe_id:<identifiant>` (l'identifiant est donné par `/equipe liste`) : il rejoint l'équipe ; **aucun rôle** ne lui est attribué : il reçoit directement l'accès aux deux salons de l'équipe (permissions posées membre par membre).
+4. Avec `DISCORD_TEAM_SPACES_ENABLED` : **deux salons privés** (un écrit, un vocal) apparaissent à la création de l'équipe, **sans aucun rôle d'équipe** ; **seuls les membres de l'équipe les voient** (@everyone n'a pas « Voir les salons »). Le testeur membre voit les salons ; un compte non membre de l'équipe **ne les voit pas**.
 5. `/projet liste` puis `/projet voir`, puis (avec l'écriture) `/projet creer`, `/projet rejoindre`, `/projet quitter` : mêmes équipes, 2 à 8 places.
 6. Quitter l'équipe (depuis l'application, ou `/projet quitter` avec l'écriture activée) : l'accès aux salons **disparaît** au passage suivant de l'executor.
 
@@ -187,12 +187,13 @@ Retirer `DISCORD_TEAM_SPACES_ENABLED` en premier. Les salons et rôles d'équipe
 
 1. `/equipes` : créer une équipe (2 à 8 places), voir ses critères de recrutement.
 2. `/equipes/candidatures` : candidater avec un second compte, accepter/refuser avec le capitaine.
-3. Vérifier côté Discord que le **nombre de rôles et de salons** n'a augmenté que de ce qui est attendu (par équipe : 1 rôle, 2 salons).
+3. Vérifier côté Discord que le **nombre de rôles et de salons** n'a augmenté que de ce qui est attendu (par équipe : 0 rôle, 2 salons).
+4. Quota : avec une valeur basse de `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY` (par exemple 1 ou 2), créer une équipe de plus que le quota : l'équipe existe, **sans salons**, et son capitaine voit sur `/equipes` « Ton équipe n’a pas encore ses salons Discord privés… ». Dissoudre une équipe qui a ses salons (ils sont supprimés) : au passage du cron des rappels (au plus 30 minutes + sa cadence), l'équipe la plus ancienne sans espace reçoit ses salons, sans rien refaire et sans message Discord ; 3 créations au plus par passage.
 4. `/admin/tableau-de-bord` : « espaces archivés à nettoyer » et limites 250 / 500.
 
 ### Critère de réussite
 
-Une équipe créée → 1 rôle sans permission + 2 salons privés visibles de ses seuls membres ; rejoindre/quitter met l'accès à jour en quelques minutes ; **aucun doublon** de rôle ou de salon ; quota de 5 espaces respecté.
+Une équipe créée → 2 salons privés (texte + vocal) visibles de ses seuls membres, aucun rôle d'équipe ; rejoindre/quitter met l'accès à jour en quelques minutes (le membre sortant est retiré des deux salons) ; **aucun doublon** de salon ; quota de 20 espaces actifs respecté (archivés et supprimés non comptés), équipe en attente reprise automatiquement quand une place se libère.
 
 ---
 
