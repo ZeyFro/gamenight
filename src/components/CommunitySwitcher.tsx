@@ -51,7 +51,7 @@ export function CommunitySwitcher({ communities, currentId }: { communities: Pic
     <div className="gn-community-switcher">
       {current && <CommunityIcon src={icon} name={current.name} />}
       <label htmlFor={id} className="gn-eyebrow hidden xl:block">Serveur actuel</label>
-      <select id={id} aria-label="Changer de serveur" value={currentId ?? ""} disabled={pending || communities.length < 2}
+      <select id={id} aria-label="Changer de serveur" title={current?.name}value={currentId ?? ""} disabled={pending || communities.length < 2}
         className="gn-server-select"
         onChange={(event) => {
           const communityId = event.target.value;
@@ -67,7 +67,7 @@ export function CommunitySwitcher({ communities, currentId }: { communities: Pic
           });
         }}>
         {!currentId && <option value="">{communities.length ? "Choisir un serveur" : "Aucun serveur accessible"}</option>}
-        {communities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {communities.map((c) => <option key={c.id} value={c.id} title={c.name}>{c.name}</option>)}
       </select>
       {pending && <span role="status" className="text-xs text-muted">Changement…</span>}
       {error && <span role="alert" className="text-xs text-danger">{error}</span>}

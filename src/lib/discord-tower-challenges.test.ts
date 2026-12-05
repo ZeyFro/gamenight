@@ -22,6 +22,7 @@ vi.mock("@/lib/tower-challenges", () => ({
   confirmTowerTeamParticipant: mocks.confirmTeam,
 }));
 import { handleDiscordInteraction } from "./discord-interactions";
+import { towerWrongChannelMessage } from "./discord-tower-challenges";
 import commands from "../../scripts/discord-commands.json";
 
 const app = "100000000000000001", guild = "100000000000000002", channel = "100000000000000003";
@@ -103,13 +104,23 @@ describe("parcours Discord The Tower signé", () => {
     expect(mocks.actor).not.toHaveBeenCalled();
   });
   it.each([
-    { guild_id: "200000000000000002" }, { channel_id: "200000000000000003" },
+    { guild_id: "200000000000000002" },
     { application_id: "200000000000000001" }, { guild_id: undefined, member: undefined, user: { id: user } },
     { message: { id: message, author: { id: user, bot: false } } },
     { member: { user: { id: user, username: "Robot", bot: true } } },
   ])("refuse un contexte incorrect %j", async over => {
     expect((await run(payload("gn:tower:claim", over))).status).toBe(400);
     expect(mocks.actor).not.toHaveBeenCalled();
+  });
+  it.each(["gn:tower:claim", "gn:tower:vote:attempt_1:yes", "gn:tower:proof:attempt_1"])("répond en privé (éphémère) à un bouton %s cliqué dans un mauvais salon", async id => {
+    vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", "");
+    const out = await run(payload(id, { channel_id: "200000000000000003" }));
+    expect(out.status).toBe(200);
+    expect(out.body).toMatchObject({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, content: towerWrongChannelMessage() } });
+    expect(mocks.actor).not.toHaveBeenCalled();
+  });
+  it("garde 400 pour un bouton inconnu même dans un mauvais salon", async () => {
+    expect((await run(payload("gn:tower:erase:x", { channel_id: "200000000000000003" }))).status).toBe(400);
   });
   it("refuse les interactions anciennes ou les actions inconnues", async () => {
     expect((await run(payload(), String(Math.floor(Date.now() / 1000) - 301))).status).toBe(400);
@@ -423,10 +434,10 @@ describe("parcours Discord The Tower signé", () => {
       const out = await run(slash("progression", commandsChannel));
       expect(JSON.stringify(out.body)).not.toContain("commandes-bot");
     });
-    it("les boutons des réponses fonctionnent depuis le salon des commandes, mais un salon inconnu reste refusé (400)", async () => {
+    it("les boutons des réponses fonctionnent depuis le salon des commandes, mais un salon inconnu reçoit une réponse privée (plus de 400 nu)", async () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
       expect((await run(payload("gn:tower:mine", { channel_id: commandsChannel }))).status).not.toBe(400);
-      expect((await run(payload("gn:tower:mine", { channel_id: "100000000000000077" }))).status).toBe(400);
+      expect((await run(payload("gn:tower:mine", { channel_id: "100000000000000077" }))).body).toMatchObject({ type: 4, data: { flags: 64, content: towerWrongChannelMessage() } });
     });
     it("la preuve reste vérifiée contre le salon des épreuves, même soumise depuis le salon des commandes", async () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
