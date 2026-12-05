@@ -104,6 +104,15 @@ describe("autocomplétion /soiree", () => {
     expect(mocks.load).not.toHaveBeenCalled();
   });
 
+  it("répond une liste vide, journalisée, quand la base est en panne (jamais d'erreur levée à Discord)", async () => {
+    mocks.load.mockRejectedValue(new Error("base indisponible"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const response = await buildSessionAutocompleteResponse(interaction("quitter", ""), now());
+    expect(response).toEqual({ status: 200, body: { type: 8, data: { choices: [] } } });
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
   it("refuse une commande inconnue, un MP ou un horodatage périmé", async () => {
     expect((await buildSessionAutocompleteResponse(interaction("creer", ""), now())).status).toBe(400);
     expect((await buildSessionAutocompleteResponse({ ...interaction("voir", ""), guild_id: undefined }, now())).status).toBe(400);

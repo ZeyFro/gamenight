@@ -143,8 +143,14 @@
             "description": "Ce qui est mesuré depuis l’attribution",
             "required": true,
             "choices": [
-              { "name": "Temps de jeu (minutes)", "value": "temps" },
-              { "name": "Succès Steam débloqués", "value": "succes" }
+              {
+                "name": "Temps de jeu (minutes)",
+                "value": "temps"
+              },
+              {
+                "name": "Succès Steam débloqués",
+                "value": "succes"
+              }
             ]
           },
           {
@@ -239,7 +245,7 @@
   {
     "name": "equipe",
     "type": 1,
-    "description": "Retrouve et rejoins les équipes de ce serveur",
+    "description": "Crée, rejoins et gère ton équipe de ce serveur",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -272,6 +278,70 @@
             "max_length": 191
           }
         ]
+      },
+      {
+        "type": 1,
+        "name": "creer",
+        "description": "Crée ton équipe (jusqu’à 50 joueurs) avec son salon privé",
+        "options": [
+          {
+            "type": 3,
+            "name": "nom",
+            "description": "Nom de l’équipe (3 à 32 caractères)",
+            "required": true,
+            "min_length": 3,
+            "max_length": 32
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "inviter",
+        "description": "Invite un membre du serveur dans ton équipe (message privé)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "La personne à inviter",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "quitter",
+        "description": "Quitte ton équipe"
+      },
+      {
+        "type": 1,
+        "name": "dissoudre",
+        "description": "Dissout ton équipe (créateur seulement, avec confirmation)"
+      },
+      {
+        "type": 1,
+        "name": "titre",
+        "description": "Donne un titre honorifique à un membre (créateur seulement)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Le membre de ton équipe",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "titre",
+            "description": "chef, adjoint, membre ou un titre court (24 caractères)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 24
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "infos",
+        "description": "Affiche ton équipe : membres, titres et salon (réponse privée)"
       }
     ]
   },
@@ -513,10 +583,11 @@
           {
             "type": 3,
             "name": "soiree",
-            "description": "Référence de la soirée",
+            "description": "Soirée (choisis dans la liste)",
             "required": true,
             "min_length": 1,
-            "max_length": 40
+            "max_length": 40,
+            "autocomplete": true
           }
         ]
       },
@@ -568,10 +639,11 @@
           {
             "type": 3,
             "name": "soiree",
-            "description": "Référence de la soirée",
+            "description": "Soirée (choisis dans la liste)",
             "required": true,
             "min_length": 1,
-            "max_length": 40
+            "max_length": 40,
+            "autocomplete": true
           }
         ]
       },
@@ -583,10 +655,11 @@
           {
             "type": 3,
             "name": "soiree",
-            "description": "Référence de la soirée",
+            "description": "Soirée (choisis dans la liste)",
             "required": true,
             "min_length": 1,
-            "max_length": 40
+            "max_length": 40,
+            "autocomplete": true
           }
         ]
       }
@@ -726,49 +799,7 @@
       {
         "type": 1,
         "name": "creer",
-        "description": "Crée un projet (équipe de 2 à 8 joueurs)",
-        "options": [
-          {
-            "type": 3,
-            "name": "nom",
-            "description": "Nom du projet",
-            "required": true,
-            "min_length": 3,
-            "max_length": 80
-          },
-          {
-            "type": 3,
-            "name": "jeu",
-            "description": "Nom du jeu",
-            "required": true,
-            "min_length": 1,
-            "max_length": 100
-          },
-          {
-            "type": 3,
-            "name": "objectif",
-            "description": "Objectif du projet",
-            "required": true,
-            "min_length": 10,
-            "max_length": 1000
-          },
-          {
-            "type": 3,
-            "name": "plateforme",
-            "description": "Plateforme (PC, PlayStation...)",
-            "required": true,
-            "min_length": 1,
-            "max_length": 40
-          },
-          {
-            "type": 4,
-            "name": "places",
-            "description": "Nombre de places (2 à 8)",
-            "required": true,
-            "min_value": 2,
-            "max_value": 8
-          }
-        ]
+        "description": "Renvoie vers /equipe creer (les équipes se créent avec /equipe)"
       },
       {
         "type": 1,

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import commands from "../../scripts/discord-commands.json";
 
 describe("définition installable de /equipe", () => {
-  it("propose les trois actions du handler, en serveur et pour tous les membres", () => {
+  it("propose les neuf actions du handler, en serveur et pour tous les membres", () => {
     const command = commands.find(command => command.name === "equipe");
     expect(command).toMatchObject({
       name: "equipe", type: 1, default_member_permissions: null,
@@ -18,9 +18,20 @@ describe("définition installable de /equipe", () => {
         { type: 1, name: "rejoindre", options: [
           { type: 3, name: "equipe_id", required: true, min_length: 1, max_length: 191 },
         ] },
+        { type: 1, name: "creer", options: [{ type: 3, name: "nom", required: true, min_length: 3, max_length: 32 }] },
+        { type: 1, name: "inviter", options: [{ type: 6, name: "membre", required: true }] },
+        { type: 1, name: "quitter" },
+        { type: 1, name: "dissoudre" },
+        { type: 1, name: "titre", options: [
+          { type: 6, name: "membre", required: true },
+          { type: 3, name: "titre", required: true, min_length: 1, max_length: 24 },
+        ] },
+        { type: 1, name: "infos" },
       ],
     });
-    expect(command?.options).toHaveLength(3);
+    expect(command?.options).toHaveLength(9);
+    // « creer » ne demande QUE le nom : ni jeu, ni objectif, ni plateforme, ni places.
+    expect((command?.options as Array<{ name: string; options?: unknown[] }>).find(option => option.name === "creer")?.options).toHaveLength(1);
   });
 
   it("inclut /equipe dans la simulation du script existant sans identifiants", () => {
