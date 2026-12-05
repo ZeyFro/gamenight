@@ -107,7 +107,8 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.towerChallengeAttempt.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.communityTeamMember.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.communityTeam.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
-    await db.game.deleteMany({ where: { id: "tower-team-game" } });
+    await db.userGame.deleteMany({ where: { gameId: { in: ["tower-team-game", "tower-solo-game"] } } });
+    await db.game.deleteMany({ where: { id: { in: ["tower-team-game", "tower-solo-game"] } } });
     await db.towerChallengeDefinition.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.towerChallengeProgress.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
     await db.membership.deleteMany({ where: { communityId: { in: ["tower-a", "tower-b"] } } });
@@ -127,8 +128,15 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       communityId: "tower-a", userId: discordMemberUserId, status: "ACTIVE",
       joinedAt: new Date("2020-01-01T00:00:00Z"),
     } });
+    // PR 1/3 (attribution liée au jeu) : un défi solo n'est proposé que pour un jeu possédé par le joueur ;
+    // tous les membres de ce test possèdent le même jeu, utilisé par le défi "easy" des deux communautés.
+    await db.game.create({ data: { id: "tower-solo-game", name: "Jeu de test Tower", source: "MANUAL", addedById: author.userId } });
+    await db.userGame.createMany({
+      data: members.map(userId => ({ userId, gameId: "tower-solo-game", owned: true, source: "PERSONAL" })),
+    });
+    await db.userGame.create({ data: { userId: discordMemberUserId, gameId: "tower-solo-game", owned: true, source: "PERSONAL" } });
     await db.towerChallengeDefinition.createMany({ data: ["tower-a", "tower-b"].map(communityId => ({
-      id: communityId + "-easy", communityId, title: "Création libre",
+      id: communityId + "-easy", communityId, title: "Création libre", gameId: "tower-solo-game",
       instructions: "Réalise une création dans le jeu de ton choix.", rewardFloors: 1, active: true,
     })) });
   });
@@ -162,7 +170,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
 
   it("évite de répéter un défi déjà joué tant qu'un défi accessible reste", async () => {
     await db.towerChallengeDefinition.createMany({ data: ["tower-a-second", "tower-a-third"].map(id => ({
-      id, communityId: "tower-a", title: id, instructions: "Un autre défi.", rewardFloors: 1, active: true,
+      id, communityId: "tower-a", title: id, gameId: "tower-solo-game", instructions: "Un autre défi.", rewardFloors: 1, active: true,
     })) });
     const ids: string[] = [];
     for (let n = 1; n <= 4; n++) {
@@ -433,7 +441,7 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await approve(id);
     clock.now = new Date("2026-10-29T12:00:00Z");
     expect(await settle(id)).toMatchObject({ status: "APPROVED", rewardFloors: 1 });
-    expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).title).toBe("Création libre");
+    expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).title).toBe("🎮 Lance : Jeu de test Tower — Création libre");
   });
   it("attribue un défi précis du catalogue, refuse un membre déjà occupé et journalise", async () => {
     await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId } });
@@ -737,8 +745,10 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({
       communityId: "tower-a", teamId: team.id, userId,
     })) });
+    // PR 1/3 : un défi d'équipe n'est attribué que pour un jeu possédé par au moins 2 membres actifs de l'équipe.
+    await db.userGame.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({ userId, gameId: game.id, owned: true, source: "PERSONAL" })) });
     await db.towerChallengeDefinition.create({ data: {
-      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif", gameId: game.id,
       instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
     } });
     return team;
@@ -829,8 +839,9 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({
       communityId: "tower-a", teamId: team.id, userId,
     })) });
+    await db.userGame.createMany({ data: ["tower-author", "tower-a1"].map(userId => ({ userId, gameId: game.id, owned: true, source: "PERSONAL" })) });
     await db.towerChallengeDefinition.create({ data: {
-      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+      id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif", gameId: game.id,
       instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
     } });
     // 29 octobre 2026 (CET) : 18:00 Paris = 17:00 UTC, première heure d'attribution du défi d'équipe.
@@ -882,8 +893,9 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
         name: "Les grimpeurs", description: "Défis partagés", platform: "PC", maxMembers: 5,
       } });
       await db.communityTeamMember.createMany({ data: ["tower-author", "tower-a1", "tower-a2"].map(userId => ({ communityId: "tower-a", teamId: team.id, userId })) });
+      await db.userGame.createMany({ data: ["tower-author", "tower-a1", "tower-a2"].map(userId => ({ userId, gameId: game.id, owned: true, source: "PERSONAL" })) });
       await db.towerChallengeDefinition.create({ data: {
-        id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif",
+        id: "tower-a-team", communityId: "tower-a", mode: "TEAM", title: "Le défi collectif", gameId: game.id,
         instructions: "Jouez ensemble.", rewardFloors: 2, active: true,
       } });
       clock.now = new Date("2026-10-29T17:00:00Z");

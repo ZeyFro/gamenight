@@ -36,8 +36,9 @@ export function towerReplacementBlock(attempt: ReplaceableAttempt, ownedGameIds:
 export type ReplacementCandidate = { id: string; rewardFloors: number; gameId: string | null };
 
 /**
- * Défi équivalent : même nombre d'étages (donc même difficulté), différent du défi remplacé, sans jeu exigé ou
- * avec un jeu possédé ; on préfère un défi jamais tenté. `random` renvoie un entier dans [0, n).
+ * Défi équivalent : même nombre d'étages (donc même difficulté), différent du défi remplacé, un jeu exigé que le
+ * joueur possède (retour de Maxime : jamais un défi sans jeu associé, jamais un jeu non possédé) ; on préfère un
+ * défi jamais tenté. `random` renvoie un entier dans [0, n).
  */
 export function pickReplacementDefinition<T extends ReplacementCandidate>(
   candidates: readonly T[],
@@ -46,7 +47,7 @@ export function pickReplacementDefinition<T extends ReplacementCandidate>(
 ): T | null {
   const eligible = candidates.filter(candidate => candidate.id !== input.currentId
     && candidate.rewardFloors === input.rewardFloors
-    && (candidate.gameId === null || input.ownedGameIds.has(candidate.gameId)));
+    && candidate.gameId !== null && input.ownedGameIds.has(candidate.gameId));
   if (!eligible.length) return null;
   const unseen = eligible.filter(candidate => !input.seenIds.has(candidate.id));
   const pool = unseen.length ? unseen : eligible;
