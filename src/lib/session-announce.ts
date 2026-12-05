@@ -214,7 +214,7 @@ const NO_MENTIONS_PARSE: { parse: [] } = { parse: [] };
  * L'ancien kind `update:<eventId>` n'est plus jamais mis en file (l'invitation
  * est éditée) ; ses lignes déjà en file sont abandonnées (`expired`).
  */
-type DmKind = "announce" | "validated" | `date:${string}` | `reminder:${string}` | `promotion:${string}`;
+type DmKind = "announce" | "validated" | `date:${string}` | `reminder:${string}` | `promotion:${string}` | `accepted:${string}`;
 
 function dmSlot(sessionId: string, kind: DmKind, userId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:dm:${kind}:${userId}`;
@@ -286,6 +286,22 @@ async function enqueueSessionDirectMessages<T extends { id: string }>(
 export async function enqueueSessionPromotionDm(sessionId: string, userId: string, createdViaRoulette: boolean, db?: NotificationDb): Promise<void> {
   if (!(createdViaRoulette ? isRouletteDirectMessageEnabled() : isSessionDirectMessageEnabled())) return;
   await enqueueSessionDirectMessages(sessionId, `promotion:${randomUUID()}`, [{ id: userId }], undefined, db);
+}
+
+/**
+ * MP « Candidature acceptée » au candidat d'une soirée SUR CANDIDATURE (le refus n'en envoie aucun : la
+ * cloche suffit). Idempotent : `accepted:<clé de décision>` est unique par décision (un rejeu retombe sur la
+ * même ligne). Même plafond de MP, même préférence `SESSION` que les autres MP de soirée ; envoi seulement si
+ * `DISCORD_DM_SESSION_ENABLED`. Écritures seulement, jamais d'appel Discord.
+ */
+export async function enqueueSessionApplicationAcceptedDm(
+  sessionId: string,
+  userId: string,
+  decisionKey: string,
+  db?: NotificationDb
+): Promise<void> {
+  if (!isSessionDirectMessageEnabled()) return;
+  await enqueueSessionDirectMessages(sessionId, `accepted:${decisionKey}`, [{ id: userId }], undefined, db);
 }
 
 /**
@@ -1564,7 +1580,7 @@ export const sessionAnnounceResolver: DeliveryResolver = {
 interface ParsedDmRole {
   /** `announce`, `validated`, `date:<changeId>`, `reminder:<min>` (ou, hérité, `update:<id>`). */
   kind: string;
-  base: "announce" | "date" | "validated" | "update" | "reminder" | "promotion";
+  base: "announce" | "date" | "validated" | "update" | "reminder" | "promotion" | "accepted";
   userId: string;
 }
 
@@ -1574,7 +1590,7 @@ function parseDmRole(role: string, prefix: "dm:" | "dm-fallback:"): ParsedDmRole
   if (cut < 0) return null;
   const kind = rest.slice(0, cut);
   const base = kind.split(":")[0];
-  if (base !== "announce" && base !== "date" && base !== "validated" && base !== "update" && base !== "reminder" && base !== "promotion") {
+  if (base !== "announce" && base !== "date" && base !== "validated" && base !== "update" && base !== "reminder" && base !== "promotion" && base !== "accepted") {
     return null;
   }
   return { kind, base, userId: rest.slice(cut + 1) };
@@ -1587,6 +1603,7 @@ function parseDmRole(role: string, prefix: "dm:" | "dm-fallback:"): ParsedDmRole
  */
 function dmSubject(session: SessionWithVotes, parsed: ParsedDmRole, operation: "SEND" | "EDIT"): string | null {
   if (parsed.base === "promotion") return "🎉 Une place s’est libérée";
+  if (parsed.base === "accepted") return "✅ Candidature acceptée";
   if (parsed.base === "date") return "📅 Date modifiée";
   if (parsed.base === "reminder") {
     const minutesRemaining = (session.date.getTime() - wallClockNow().getTime()) / 60_000;
@@ -1646,11 +1663,16 @@ async function resolveSessionDirectMessage(
 
   const recipient = await prisma.user.findUnique({ where: { id: parsed.userId } });
   if (!recipient) return { eligible: false, reason: "unresolvable" };
-  if (!(await isDmRecipientEligible(session, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
+  // Candidat accepté : la sélection `notifiedUserIds` du créateur ne s'applique pas (il n'y figure jamais),
+  // l'invitation ACTIVE et la préférence personnelle restent exigées.
+  const eligibilitySession = parsed.base === "accepted" ? { ...session, notifiedUserIds: null } : session;
+  if (!(await isDmRecipientEligible(eligibilitySession, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
 
   const rendering = await resolveAnnounceRendering(session);
   let body = subject;
-  if (operation === "SEND" && parsed.base === "promotion") {
+  if (operation === "SEND" && parsed.base === "accepted") {
+    body = `${subject} — Tu as été accepté·e à la soirée. ${absoluteSessionUrl(session.id)}`;
+  } else if (operation === "SEND" && parsed.base === "promotion") {
     body = `${subject} — Ta place est confirmée pour la soirée. ${absoluteSessionUrl(session.id)}`;
   } else if (operation === "SEND" && (parsed.base === "reminder" || parsed.base === "date" || parsed.base === "announce")) {
     const previousDate = parsed.base === "date" ? await previousDateForChange(session.id, parsed.kind.slice("date:".length)) : undefined;
