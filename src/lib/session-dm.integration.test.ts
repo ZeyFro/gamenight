@@ -707,6 +707,45 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(calls("POST", new RegExp(`/channels/dm-${b.discordId}/`))).toHaveLength(0);
     });
 
+    it("annulation d'une soirée validée : le MP « Soirée validée » est ÉDITÉ (« ❌ Soirée annulée », sans boutons), un MP d'une autre soirée n'est pas touché, annuler deux fois n'édite pas deux fois", async () => {
+      vi.stubEnv("DISCORD_APP_PUBLIC_KEY", "a".repeat(64));
+      vi.stubEnv("DISCORD_CLIENT_ID", "123456789");
+      const creator = await makeUser();
+      const a = await makeUser();
+      const session = await makeReadySession(creator.id, [a.id]);
+      const other = await makeReadySession(creator.id, [a.id]);
+      const game = await db.game.create({ data: { name: "Jeu Test", source: "MANUAL", addedById: creator.id } });
+      for (const s of [session, other]) {
+        const proposal = await db.proposal.create({ data: { sessionId: s.id, gameId: game.id, proposedById: creator.id } });
+        await db.vote.create({ data: { proposalId: proposal.id, userId: a.id } });
+        await db.session.update({ where: { id: s.id }, data: { status: "SCHEDULED", decidedGameId: game.id, decidedTime: s.date } });
+        await announceLib.enqueueSessionValidated(s.id);
+      }
+      await drain();
+      const validatedPost = calls("POST", new RegExp(`/channels/dm-${a.discordId}/messages$`))
+        .map(([, init]) => JSON.parse(String(init.body)))
+        .find((body) => body.content === "🎮 Soirée validée : Jeu Test");
+      expect(validatedPost.components).toHaveLength(1); // boutons « Je viens » / « Je viens pas »
+      fetchMock.mockClear();
+
+      const { cancelSession } = await import("./sessions");
+      await cancelSession(session.id);
+      await drain();
+      const edits = calls("PATCH", new RegExp(`/channels/dm-${a.discordId}/messages/dm-msg$`)).map(([, init]) => JSON.parse(String(init.body)));
+      const cancelled = edits.filter((body) => body.content === "❌ Soirée annulée");
+      expect(cancelled.length).toBe(2); // invitation + « Soirée validée » de la soirée annulée
+      for (const body of cancelled) expect(body.components ?? []).toEqual([]);
+      // Aucun nouveau MP, rien sur la soirée non annulée.
+      expect(calls("POST", /\/channels\/dm-[^/]+\/messages$/)).toHaveLength(0);
+      expect(await db.notificationDelivery.count({ where: { targetSlot: { startsWith: `default-guild:SESSION:${other.id}:dm:` }, operation: "EDIT" } })).toBe(0);
+      expect(await db.notificationDelivery.count({ where: { targetSlot: { contains: `${session.id}:dm:validated:` }, operation: "EDIT" } })).toBe(2);
+
+      // Seconde annulation : aucune édition de MP « Soirée validée » de plus.
+      await cancelSession(session.id);
+      await drain();
+      expect(await db.notificationDelivery.count({ where: { targetSlot: { contains: `${session.id}:dm:validated:` }, operation: "EDIT" } })).toBe(2);
+    });
+
     it("désinscription après validation : la carte « Soirée validée » est éditée, champ Joueurs à jour et aucune nouvelle mention", async () => {
       const creator = await makeUser();
       const a = await makeUser();
