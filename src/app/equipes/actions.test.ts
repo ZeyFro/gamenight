@@ -49,13 +49,25 @@ describe("community team actions", () => {
   it("uses the member's active community and ignores a forged community id", async () => {
     await expect(createCommunityTeamAction(form({
       communityId: "foreign-community",
-      gameId: "game-1",
       name: "Expédition Valheim",
-      description: "Construire une base et explorer ensemble.",
-      platform: "PC",
-      maxMembers: "6",
     }))).rejects.toThrow("REDIRECT:/equipes?result=created");
     expect(mocks.createCommunityTeam).toHaveBeenCalledWith(expect.objectContaining({ userId: "member-1", communityId: "community-1" }));
+  });
+
+  it("crée par le NOM seul : pas de jeu, valeurs par défaut de /equipe creer, champs forgés ignorés", async () => {
+    await expect(createCommunityTeamAction(form({ name: "Les Veilleurs", gameId: "forge", maxMembers: "2", description: "forgée" })))
+      .rejects.toThrow("REDIRECT:/equipes?result=created");
+    expect(mocks.createCommunityTeam).toHaveBeenCalledWith({
+      userId: "member-1", communityId: "community-1", gameId: null, name: "Les Veilleurs",
+      description: "Équipe créée depuis Discord.", platform: "Multiplateforme", maxMembers: 50,
+    });
+  });
+
+  it("refuse un nom invalide ou absent sans rien créer", async () => {
+    for (const fields of [{ name: "ab" }, { name: "discord.gg/x" }, {} as Record<string, string>]) {
+      await expect(createCommunityTeamAction(form(fields))).rejects.toThrow("REDIRECT:/equipes?result=invalid");
+    }
+    expect(mocks.createCommunityTeam).not.toHaveBeenCalled();
   });
 
   it("rejects malformed ids before invoking the join operation", async () => {

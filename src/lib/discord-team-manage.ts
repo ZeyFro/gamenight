@@ -1,7 +1,7 @@
 import { scopedPrisma } from "@/lib/community-scoped-client";
-import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import { createCommunityTeam, leaveCommunityTeam, dissolutionBlocker } from "@/lib/community-teams";
-import { inviteToTeam, setTeamMemberTitle } from "@/lib/community-team-invitations";
+import { setTeamMemberTitle } from "@/lib/community-team-invitations";
+import { TEAM_INVITE_RATE, inviteDiscordMemberToTeam } from "@/lib/community-team-invite-flow";
 import {
   TEAM_COMMAND_DEFAULT_DESCRIPTION,
   TEAM_COMMAND_DEFAULT_PLATFORM,
@@ -14,7 +14,6 @@ import {
   teamLeaveBlockMessage,
   type TeamLeaveBlockReason,
 } from "@/lib/community-team-command-rules";
-import { enqueueTeamInvitationNotice, teamInviteDeliveryAvailable } from "@/lib/team-invitation-notify";
 import { requestTeamSpaceMemberSync, requestTeamSpaceProvisionForCreator } from "@/lib/discord-team-space-hooks";
 import { teamSpaceQueueEnabled } from "@/lib/discord-team-space-queue";
 import { resolveTeamCommandContext } from "@/lib/discord-team-command";
@@ -31,8 +30,7 @@ import { plural } from "@/lib/plural";
  * Un titre est honorifique : aucune règle ne le lit.
  */
 
-/** Limite de débit des invitations : 60 par minute et par inviteur (une par seconde sans blocage, une équipe de 50 s'invite en moins d'une minute). */
-export const TEAM_INVITE_RATE = { limit: 60, windowMs: 60_000 } as const;
+export { TEAM_INVITE_RATE };
 
 const snowflake = /^[0-9]{16,20}$/;
 const plain = (value: string) => value.replace(/[@#`*_~|<>\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -115,20 +113,14 @@ async function invite(userId: string, communityId: string, options: TeamCommandO
   const targetId = option(options, "membre");
   if (!snowflake.test(targetId)) return "Indique la personne à inviter avec l’option `membre`.";
   if (memberIsBot) return "Tu ne peux pas inviter un bot.";
-  if (!teamInviteDeliveryAvailable()) {
+  // Chemin partagé avec la page Équipes : MP disponibles, limite partagée, règles d'invitation, MP en file (rejeu sans doublon).
+  const result = await inviteDiscordMemberToTeam(userId, communityId, targetId);
+  if (result.status === "delivery_off") {
     return "Les invitations par message privé ne sont pas encore activées sur ce serveur. La personne peut rejoindre une équipe qui recrute avec `/equipe liste` puis `/equipe rejoindre`.";
   }
-  // Limite PARTAGÉE entre instances (action sensible : un MP par invitation) : 60 par minute et par inviteur.
-  if (!await checkSharedRateLimit(userId, "teamInvite", TEAM_INVITE_RATE)) {
-    return `Trop d’invitations en peu de temps (${TEAM_INVITE_RATE.limit} par minute au maximum) : réessaie dans un instant.`;
-  }
-  const result = await inviteToTeam(userId, communityId, targetId);
+  if (result.status === "rate") return `Trop d’invitations en peu de temps (${TEAM_INVITE_RATE.limit} par minute au maximum) : réessaie dans un instant.`;
+  if (result.status === "queue_error") return "L’invitation n’a pas pu être envoyée pour le moment : réessaie dans un instant.";
   if (result.status !== "invited" && result.status !== "already_invited") return INVITE_MESSAGES[result.status];
-  // Rejouer une invitation encore valable ré-enfile le MP sans doublon (même événement, même livraison).
-  const queued = await enqueueTeamInvitationNotice({
-    communityId, teamId: result.teamId, invitationId: result.invitationId, invitedAt: result.invitedAt, inviteeId: result.inviteeId,
-  });
-  if (queued === "error") return "L’invitation n’a pas pu être envoyée pour le moment : réessaie dans un instant.";
   const days = Math.round(TEAM_INVITATION_TTL_MS / 86_400_000);
   return result.status === "invited"
     ? `✅ Invitation envoyée à <@${targetId}> par message privé (valable ${days} jours). Si ses messages privés sont fermés, tu en seras prévenu.`

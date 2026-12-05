@@ -73,7 +73,9 @@ export async function listCommunityTeams(userId: string, communityId: string) {
       _count: { select: { members: { where: activeTeamMemberWhere(communityId) } } },
       game: { select: { name: true } },
       createdBy: { select: { discordName: true, memberships: { where: { communityId, status: "ACTIVE" }, select: { id: true } } } },
-      members: { where: activeTeamMemberWhere(communityId), select: { userId: true, joinedAt: true, user: { select: { discordName: true, communityMemberStats: { where: { communityId }, select: { xpTotal: true } } } } }, orderBy: { joinedAt: "asc" } },
+      members: { where: activeTeamMemberWhere(communityId), select: {
+        title: true, // affichage seul : aucun droit n'en dépend
+        userId: true, joinedAt: true, user: { select: { discordName: true, communityMemberStats: { where: { communityId }, select: { xpTotal: true } } } } }, orderBy: { joinedAt: "asc" } },
       sessions: {
         // `Session.date` est une heure murale de Paris, jamais comparable à `new Date()` (instant réel).
         where: { AND: [accessibleSessions, { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() } }] },
