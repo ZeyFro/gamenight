@@ -19,7 +19,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/cron/monthly-tasks` | GET | Tâches mensuelles ; **purge à 30 jours du journal d'erreurs serveur** (`ServerErrorLog`, lu sur `/admin/erreurs`) : ce cron quotidien tourne même interrupteurs éteints, il doit donc rester planifié 1 fois par jour |
 | `/api/cron/notification-executor` | GET | Livraison de la file de notifications |
 | `/api/cron/refresh-discord-profiles` | GET | Rafraîchissement des profils Discord |
-| `/api/cron/reminders` | GET | Rappels de sessions |
+| `/api/cron/reminders` | GET | Rappels de sessions ; balayages des espaces d'équipe (suppression des salons d'équipes dissoutes, reprise des équipes sans espace : 3 au plus par passage) |
 | `/api/cron/retention-cleanup` | GET | Nettoyage de rétention |
 | `/api/cron/steam-library-full-sync` | GET, POST | Synchronisation Steam complète |
 | `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale |

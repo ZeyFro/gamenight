@@ -5,6 +5,7 @@ import {
   applyTeamSpacePlan,
   planTeamSpace,
   TEXT_CHANNEL_ALLOW,
+  countActiveSpaces,
   VOICE_CHANNEL_ALLOW,
   spaceChannelName,
   spaceVoiceChannelName,
@@ -120,7 +121,7 @@ export function createMemorySpaceLinkStore(seed: Array<ManagedSpaceLink & { comm
     },
     async markDeleted(teamId, deletedAt) {
       const row = rows.get(teamId);
-      if (row) rows.set(teamId, { ...row, archived: true, deletedAt } as typeof row);
+      if (row) rows.set(teamId, { ...row, archived: true, deletedAt });
     },
   };
 }
@@ -144,14 +145,14 @@ export function createPrismaSpaceLinkStore(communityId: string): SpaceLinkStore 
       guard(() =>
         scopedDb.discordTeamSpace.findUnique({
           where: { teamId },
-          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true },
+          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true, deletedAt: true },
         })
       ),
     listByCommunity: (communityId) =>
       guard(() =>
         scopedDb.discordTeamSpace.findMany({
           where: { communityId },
-          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true },
+          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true, deletedAt: true },
         })
       ),
     save: async (link) => {
@@ -598,11 +599,11 @@ export type SpaceLinkState =
   | { status: "unlinked" }
   | { status: "migration_required" };
 
-/** Nombre d'espaces associés d'une communauté (lecture seule, pour le quota). */
+/** Nombre d'espaces ACTIFS (ni archivés ni supprimés) d'une communauté (lecture seule, pour le quota). */
 export async function countTeamSpaces(input: { communityId: string; store?: SpaceLinkStore }): Promise<number | null> {
   const store = input.store ?? createPrismaSpaceLinkStore(input.communityId);
   try {
-    return (await store.listByCommunity(input.communityId)).length;
+    return countActiveSpaces(await store.listByCommunity(input.communityId));
   } catch (error) {
     if (error instanceof SpaceStoreUnavailableError) return null;
     logger.warn("discord-team-space", "Quota d’espaces illisible.", {

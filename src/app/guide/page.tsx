@@ -58,7 +58,7 @@ const SECTIONS: GuideSection[] = [
     icon: "🥇",
     title: "Récompenses",
     lines: [
-      "Après chaque soirée, votez des récompenses entre potes (MVP, etc.).",
+      "Après chaque soirée, votez des récompenses entre potes (meilleur joueur, etc.).",
       "Les gagnants s'affichent sur leur profil.",
     ],
   },

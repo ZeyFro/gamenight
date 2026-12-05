@@ -9,6 +9,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // (validation possible à deux comptes, l'auteur ne votant jamais pour lui-même).
 export const TOWER_CHALLENGE_VOTE_QUORUM = 1;
 export const TOWER_CHALLENGE_MAX_QUORUM_RESUBMISSIONS = 1;
+/**
+ * PROPOSITION (à valider par Maxime, interrupteur `TOWER_VOTE_EARLY_CLOSE_ENABLED`, éteint par défaut) : clôture anticipée en validation quand le
+ * quorum est atteint ET qu'aucun vote ❌ n'est présent après 1 h, au lieu d'attendre 24 h. RISQUE : deux amis (l'auteur et un votant complice)
+ * peuvent se valider mutuellement en une heure, sans aucune contradiction possible passé ce délai.
+ */
+export const TOWER_CHALLENGE_EARLY_CLOSE_MS = 60 * 60 * 1000;
+export const isEarlyVoteCloseEnabled = (env: Record<string, string | undefined> = process.env) => env.TOWER_VOTE_EARLY_CLOSE_ENABLED === "true";
 
 type VoteResult =
   | { status: "OPEN"; approvals: number; rejections: number }
@@ -40,6 +47,8 @@ export function evaluateChallengeVote(input: {
   now: Date;
   votes: readonly ChallengeVote[];
   extended?: boolean;
+  /** Clôture anticipée en validation (voir `TOWER_CHALLENGE_EARLY_CLOSE_MS`) ; faux par défaut : comportement historique. */
+  earlyClose?: boolean;
 }): VoteResult {
   const opened = input.openedAt.getTime();
   const current = input.now.getTime();
@@ -62,7 +71,13 @@ export function evaluateChallengeVote(input: {
     else rejections += 1;
   }
   const tally = { approvals, rejections };
-  if (current < closes) return { status: "OPEN", ...tally };
+  if (current < closes) {
+    // Jamais pendant la prolongation, jamais avec un seul ❌, jamais sans quorum, jamais avant 1 h.
+    if (input.earlyClose === true && input.extended !== true && rejections === 0 && voters.size >= TOWER_CHALLENGE_VOTE_QUORUM && current - opened >= TOWER_CHALLENGE_EARLY_CLOSE_MS) {
+      return { status: "APPROVED", ...tally };
+    }
+    return { status: "OPEN", ...tally };
+  }
   if (voters.size < TOWER_CHALLENGE_VOTE_QUORUM) return { status: input.extended === true ? "NO_QUORUM" : "EXTEND", ...tally };
   if (approvals === rejections) return { status: "REJECTED", ...tally };
   return { status: approvals > rejections ? "APPROVED" : "REJECTED", ...tally };

@@ -22,8 +22,8 @@ export async function SuperlativesTab() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-muted">
-        Les titres que le groupe peut voter après chaque soirée (MVP, le
-        plus mort, le plus drôle…) et l&apos;XP bonus qu&apos;ils
+        Les titres que le groupe peut voter après chaque soirée (meilleur
+        joueur, le plus mort, le plus drôle…) et l&apos;XP bonus qu&apos;ils
         rapportent. Réservé aux administrateurs du groupe : les autres
         membres ne peuvent ni voir ni modifier cette liste.
       </p>

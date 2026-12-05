@@ -287,6 +287,69 @@ export async function getPlayerAchievements(
   };
 }
 
+export interface SteamSchemaAchievement {
+  apiname: string;
+  /** Nom affiché, traduit si `l=french` a une traduction côté Steam, sinon l'anglais (jamais de plantage). */
+  name: string;
+  description: string;
+}
+
+/**
+ * Schéma des succès d'un jeu (`ISteamUserStats/GetSchemaForGame`), demandé en français (`l=french`) — Steam renvoie
+ * l'anglais quand aucune traduction n'existe, jamais une erreur. Un jeu sans succès renvoie une liste vide (pas une erreur).
+ */
+export async function getSteamAchievementSchema(appid: number, options?: SteamCallOptions): Promise<SteamSchemaAchievement[]> {
+  const apiKey = process.env.STEAM_API_KEY;
+  if (!apiKey) throw new Error("STEAM_API_KEY n'est pas configurée.");
+  if (!Number.isInteger(appid) || appid <= 0) throw new RangeError("Appid Steam invalide");
+
+  const url = new URL("https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/");
+  url.searchParams.set("key", apiKey);
+  url.searchParams.set("appid", String(appid));
+  url.searchParams.set("l", "french");
+  url.searchParams.set("format", "json");
+
+  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  if (!res.ok) throw new Error(`Steam GetSchemaForGame a répondu ${res.status}`);
+  const data = (await res.json()) as {
+    game?: { availableGameStats?: { achievements?: Array<{ name: string; displayName?: string; description?: string }> } };
+  };
+  const achievements = data.game?.availableGameStats?.achievements ?? [];
+  return achievements.map((achievement) => ({
+    apiname: achievement.name,
+    name: achievement.displayName ?? achievement.name,
+    description: achievement.description ?? "",
+  }));
+}
+
+export interface SteamGlobalAchievementPercentage {
+  apiname: string;
+  /** Pourcentage de joueurs ayant débloqué ce succès, 0 à 100. */
+  percent: number;
+}
+
+/**
+ * Taux de déblocage mondial par succès (`ISteamUserStats/GetGlobalAchievementPercentagesForApp`). Un jeu sans succès
+ * (ou sans statistiques publiques) renvoie une liste vide, jamais une erreur.
+ */
+export async function getGlobalAchievementPercentages(appid: number, options?: SteamCallOptions): Promise<SteamGlobalAchievementPercentage[]> {
+  if (!Number.isInteger(appid) || appid <= 0) throw new RangeError("Appid Steam invalide");
+
+  const url = new URL("https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/");
+  url.searchParams.set("gameid", String(appid));
+  url.searchParams.set("format", "json");
+
+  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  if (!res.ok) throw new Error(`Steam GetGlobalAchievementPercentagesForApp a répondu ${res.status}`);
+  const data = (await res.json()) as {
+    achievementpercentages?: { achievements?: Array<{ name: string; percent: number }> };
+  };
+  return (data.achievementpercentages?.achievements ?? []).map((achievement) => ({
+    apiname: achievement.name,
+    percent: achievement.percent,
+  }));
+}
+
 /** Jeu avec le `rtime_last_played` le plus récent (> 0), ou `undefined` si aucun n'est exploitable. Pure, extraite pour être testable sans mock Prisma/réseau. */
 export function selectMostRecentByTimestamp(
   games: SteamOwnedGame[]
