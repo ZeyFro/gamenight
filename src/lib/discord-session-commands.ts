@@ -190,6 +190,8 @@ export async function loadUpcomingSessions(input: {
   userId: string;
   communityId: string;
   now?: Date;
+  /** Plafond de lignes lues (défaut `MAX_LISTED`) ; l'autocomplétion en lit davantage pour filtrer avant de plafonner à 25. */
+  limit?: number;
 }): Promise<SessionView[]> {
   const rows = await prisma.session.findMany({
     where: {
@@ -202,7 +204,7 @@ export async function loadUpcomingSessions(input: {
     },
     select: sessionSelect,
     orderBy: { date: "asc" },
-    take: MAX_LISTED,
+    take: input.limit ?? MAX_LISTED,
   });
   return rows.map((row) => toView(row as SessionRow, input.userId));
 }
@@ -477,7 +479,7 @@ async function applyRegistrationChange(input: {
   if (!input.sessionId) {
     return input.subName === "rejoindre"
       ? "Indique la soirée : `/soiree rejoindre soiree:<identifiant>` (visible avec `/soiree liste`)."
-      : "Indique la soirée : `/soiree quitter soiree:<identifiant>`.";
+      : "Indique la soirée : `/soiree quitter` (choisis la soirée dans la liste proposée).";
   }
   if (input.subName === "rejoindre") {
     switch (await joinSession({ userId: input.userId, sessionId: input.sessionId })) {

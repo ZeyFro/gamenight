@@ -179,3 +179,25 @@ describe("uniqueLibraryGames (doublons de la bibliothèque)", () => {
     expect(uniqueLibraryGames(games)).toEqual(games);
   });
 });
+
+describe("uniqueGameOptions (suggestions des formulaires de soirée et de tournoi)", () => {
+  it("ne ressort qu'une fois un même jeu écrit avec une casse, des accents ou des espaces différents", () => {
+    const games = [
+      { id: "a", name: "9 Kings", steamAppId: 1, igdbId: null },
+      { id: "b", name: "  9  KINGS ", steamAppId: null, igdbId: 2 },
+      { id: "c", name: "Pokémon", steamAppId: null, igdbId: 3 },
+      { id: "d", name: "pokemon", steamAppId: null, igdbId: 3 },
+    ];
+
+    expect(uniqueGameOptions(games).map((g) => g.id)).toEqual(["a", "c"]);
+  });
+
+  it("replie deux lignes de même steamAppId", () => {
+    const games = [
+      { id: "a", name: "9 Kings", steamAppId: 5, igdbId: 9 },
+      { id: "b", name: "9 Kings", steamAppId: 5, igdbId: null },
+    ];
+
+    expect(uniqueGameOptions(games)).toEqual([games[0]]);
+  });
+});
