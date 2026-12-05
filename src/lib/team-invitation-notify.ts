@@ -4,6 +4,7 @@ import { scopedPrisma } from "@/lib/community-scoped-client";
 import { createNotificationEvent, enqueueDelivery } from "@/lib/notification-delivery";
 import type { DeliveryResolver, TerminalDiscordFailureInput } from "@/lib/notification-executor";
 import type { DiscordActionRow } from "@/lib/discord-rest";
+import { plural } from "@/lib/plural";
 
 /**
  * MP d'invitation à une équipe (`/equipe inviter`) : événement ADMIN / `TEAM_INVITE`, genre PERSONAL_DM
@@ -116,7 +117,7 @@ export const teamInvitationResolver: DeliveryResolver = {
       action: {
         kind: "send_direct_message", userId: invitation.invitee.discordId,
         message: {
-          content: `${plain(invitation.invitedBy.discordName)} t’invite à rejoindre l’équipe **${plain(invitation.team.name)}** (${invitation.team._count.members} membre${invitation.team._count.members > 1 ? "s" : ""}). Tu auras accès à son salon privé. L’invitation expire <t:${unix}:R>.`,
+          content: `${plain(invitation.invitedBy.discordName)} t’invite à rejoindre l’équipe **${plain(invitation.team.name)}** (${invitation.team._count.members} ${plural(invitation.team._count.members, "membre")}). Tu auras accès à son salon privé. L’invitation expire <t:${unix}:R>.`,
           components: teamInviteComponents(event.sourceId),
           allowedMentions: { parse: [] },
         },

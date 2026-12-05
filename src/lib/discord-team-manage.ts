@@ -20,6 +20,7 @@ import { teamSpaceQueueEnabled } from "@/lib/discord-team-space-queue";
 import { resolveTeamCommandContext } from "@/lib/discord-team-command";
 import type { DiscordActionRow } from "@/lib/discord-rest";
 import type { TeamCommandOption, TeamCommandReply, TeamManageSubcommand } from "@/lib/discord-team-manage-types";
+import { plural } from "@/lib/plural";
 
 /**
  * Sous-commandes de gestion de `/equipe` : creer, inviter, quitter, dissoudre, titre, infos. Les réponses sont ÉPHÉMÈRES (la
@@ -156,7 +157,7 @@ async function dissolve(userId: string, communityId: string): Promise<TeamComman
   if (blocked) return teamLeaveBlockMessage(blocked, { isCreator: true });
   const members = await scopedDb.communityTeamMember.count({ where: { teamId: team.id, communityId } });
   return {
-    content: `⚠️ Dissoudre l’équipe **${plain(team.name)}** ? Ses ${members} membre${members > 1 ? "s" : ""} seront retiré${members > 1 ? "s" : ""} et son salon privé sera supprimé. Cette action est définitive. Confirme dans les 5 minutes.`,
+    content: `⚠️ Dissoudre l’équipe **${plain(team.name)}** ? Ses ${members} ${plural(members, "membre")} ${plural(members, "sera retiré", "seront retirés")} et son salon privé sera supprimé. Cette action est définitive. Confirme dans les 5 minutes.`,
     components: teamDissolveComponents(team.id),
   };
 }
