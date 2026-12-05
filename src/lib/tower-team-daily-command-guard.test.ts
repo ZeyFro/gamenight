@@ -16,6 +16,7 @@ vi.mock("@/lib/community-scoped-client", () => ({
     communityTeam: { findFirst: mocks.team },
     towerChallengeAttempt: { findFirst: mocks.attempt, findMany: mocks.candidates, upsert: mocks.upsert },
     towerChallengeDefinition: { findMany: mocks.candidates },
+    userGame: { findMany: vi.fn().mockResolvedValue([]) },
   })),
 }));
 

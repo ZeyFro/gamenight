@@ -1,5 +1,7 @@
 // Catalogue Tower saison 1 — défis d’équipe. Même format que les packs de départ (title, instructions, rewardFloors).
 // Barème confirmé : facile +1, moyen +2, difficile +3 étages. Limites d'import : titre 120, consigne 1500 caractères.
+// OBSOLÈTE (PR « claude-a/tower-catalogue-manuel ») : défis génériques sans jeu précis, désactivés en base par
+// la migration 20261204130000_tower_catalogue_manuel_disable_legacy. Remplacé par tower-team-challenge-manual-catalogue.ts.
 export const TOWER_S1_TEAM_CHALLENGES = [
   {
     title: "La photo d’équipe en pleine action",
