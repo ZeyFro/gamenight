@@ -1,3 +1,8 @@
+// OBSOLÈTE (PR « claude-a/tower-catalogue-manuel ») : ces défis génériques, sans jeu précis, sont
+// désactivés en base par la migration 20261204130000_tower_catalogue_manuel_disable_legacy (`active = false`
+// sur les définitions importées par ce titre exact, sans gameId ni mesure Steam). Conservé intact
+// comme historique de ce qui a été importé — remplacé pour les nouveaux imports par
+// tower-challenge-manual-catalogue.ts (jeu nommé, objectif chiffré, preuve claire).
 export const TOWER_STARTER_CHALLENGES = [
   {
     "title": "Le guide touristique du chaos",
