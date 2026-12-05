@@ -86,6 +86,8 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "TeamApplication.applicantId",
   "CommunityTeamRecruiter.userId",
   "TeamTournamentGuest.userId",
+  "CommunityTeamInvitation.inviteeId",
+  "CommunityTeamInvitation.invitedById",
   "Project.organizerId",
   "ProjectEntry.userId",
   // Messages, annonces, contenus

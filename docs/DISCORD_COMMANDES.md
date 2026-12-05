@@ -62,7 +62,7 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/gamenight` | setup | « Gérer le serveur » (`default_member_permissions` = 32) |
 | `/tower` | defi, progression, classement, vote, equipe | aucune restriction (tous les membres) |
 | `/tower-admin` | ajouter, defis, desactiver, importer, importer-equipe | « Gérer le serveur » (32) |
-| `/equipe` | liste, moi, rejoindre | aucune restriction |
+| `/equipe` | liste, moi, rejoindre, creer, inviter, quitter, dissoudre, titre, infos | aucune restriction (`dissoudre` et `titre` : créateur de l'équipe) |
 | `/role` | chercher, attribuer, creer, retirer | aucune restriction |
 | `/aide` | aucune | aucune restriction |
 | `/profil` | aucune | aucune restriction |
@@ -70,7 +70,26 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/joueurs` | annonces, chercher, mes-annonces, publier, retirer | aucune restriction |
 | `/soiree` | liste, voir, creer, rejoindre, quitter (l’option `soiree` de `voir`, `rejoindre` et `quitter` se choisit dans une liste d’autocomplétion ; une référence tapée à la main reste acceptée) | aucune restriction |
 | `/tournoi` | liste, voir, inscription, desinscription, mes-inscriptions | aucune restriction |
-| `/projet` | liste, voir, rejoindre, quitter, creer, recrutement, espace | aucune restriction |
+| `/projet` | liste, voir, rejoindre, quitter, creer (renvoie vers `/equipe creer`), recrutement, espace | aucune restriction |
 | `Signaler` (clic droit sur un message, type 3) | aucune | aucune restriction |
 
-Le manifeste compte **13 entrées** : 12 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` est une façade sur les équipes (mêmes services que `/equipe`) : `/projet creer` crée une équipe avec ses salons privés (un salon texte et un salon vocal réservés à ses membres, créés automatiquement ; si toutes les places d'espaces de la communauté sont prises, l'espace est créé dès qu'une place se libère). Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
+Le manifeste compte **13 entrées** : 12 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` reste pour les vrais projets ; il ne crée plus d'équipe (`/projet creer` renvoie vers `/equipe creer`). `/projet espace` (demande d'espace) est conservé tel quel, à reconsidérer. Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
+
+## `/equipe` : créer et gérer son équipe (30 à 50 joueurs)
+
+Toutes les réponses sont éphémères. Interrupteurs existants (aucune variable nouvelle) : `communityTeamsEnabled`, `DISCORD_TEAM_SPACES_ENABLED`, `NOTIFICATION_EXECUTOR_ENABLED` + `DISCORD_BOT_TOKEN` (sans eux, `inviter` répond « pas encore activées » et n'écrit rien). Les commandes doivent être **réenregistrées** après fusion (procédure d'administration existante).
+
+| Sous-commande | Qui | Effet |
+| --- | --- | --- |
+| `creer nom:<texte>` | tout membre sans équipe | Le nom est le seul paramètre : 3 à 32 caractères (lettres, chiffres, espaces et `'’.&!?,()+-`), sans lien ni mention, unique dans la communauté (casse ignorée). Le créateur devient chef, 50 places, sans jeu. Règles existantes inchangées (3 équipes par 24 h, une équipe par joueur, délai de 7 jours après un départ). |
+| `inviter membre:<@>` | tout membre de l'équipe | MP à la personne avec boutons Accepter / Refuser (valable 7 jours, idempotent : une seule invitation par équipe et par personne). Refus clairs : pas d'équipe, personne non connectée à GameNight, déjà membre, déjà dans une équipe, délai de 7 jours, MP coupés, équipe pleine, 100 invitations en attente. MP fermé : l'invitation passe à « non remise » et l'inviteur est prévenu par MP. |
+| `quitter` | membre | Retire le membre et son accès au salon. Bloqué (message qui dit quoi faire, `teamLeaveBlockMessage`, réutilisable par le site) si un défi est en cours, un signalement ou une contestation est ouvert, ou si c'est le dernier membre. |
+| `dissoudre` | créateur seulement | Confirmation par bouton (5 minutes), puis suppression du salon et retrait des accès. |
+| `titre membre titre` | créateur seulement | Titre honorifique : `chef`, `adjoint`, `membre` (efface) ou texte libre de 24 caractères max, sans @, # ni lien. **Aucun droit** n'y est attaché (tests). |
+| `infos` | membre | Nom, membres et titres, lien du salon, invitations en attente ou non remises. |
+
+Salon : UN salon texte privé par équipe (aucun vocal), dans la catégorie « LE HALL DES ÉQUIPES », accès aux membres et au bot, donné à l'arrivée et retiré au départ par la file de synchronisation ; un message de bienvenue du bot (sans mention) est posté une seule fois à la création du salon.
+
+Boutons : `gn:equipe:acc|ref:<id invitation>`, `gn:equipe:dis:<équipe>:<échéance>`, `gn:equipe:non:<équipe>`. L'identité est celle de la personne qui clique (jamais un identifiant du `custom_id`).
+
+Limites réelles : 50 membres (50 surcharges + @everyone + bot, sous les 100 de Discord) ; 60 invitations par minute et par inviteur ; 1 MP par invité, très sous le plafond de 20 MP reçus par jour (au-delà : SKIPPED `dm_quota`, jamais perdu) ; l'attribution d'accès passe par la file d'attente, hors du plafond de créations du balayage `sweepPendingTeamSpaces` ; le débit d'envoi dépend du budget de l'executor. Aucun essai Discord réel n'a été fait.

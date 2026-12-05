@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { pageMetadata } from "@/lib/page-title";
 import { GamePicker } from "./GamePicker";
+import { teamGameLabel } from "@/lib/community-teams-rules";
 import { isTeamApplicationsEnabled } from "@/lib/team-applications-rules";
 import { teamRivalriesEnabled } from "@/lib/team-rivalries-rules";
 import { loadTeamSpaceCaptainAlerts } from "@/lib/team-space-captain-alert";
@@ -22,7 +23,7 @@ export const metadata = pageMetadata("Équipes et aventures");
 const RESULTS: Record<string, string> = {
   created: "Ton équipe est créée.", joined: "Tu as rejoint l’équipe.", already: "Tu fais déjà partie de cette équipe.",
   left: "Tu as quitté l’équipe.", dissolved_last_member: "Tu étais le dernier membre : l’équipe est dissoute et ses salons seront supprimés.", confirm_dissolution: "Tu es le dernier membre : coche « Confirmer la dissolution » pour quitter et dissoudre l’équipe.", active_challenges: "Impossible pour l’instant : un défi de cette équipe est encore en cours.", open_report_or_appeal: "Impossible de dissoudre : un signalement ou une contestation de cette équipe est encore ouvert.", leader: "Tu es seul dans l’équipe : tu ne peux la quitter qu’avec un successeur, ou en la dissolvant.",
-  closed: "Le recrutement est fermé.", full: "Cette équipe est complète.", missing: "Équipe introuvable.",
+  duplicate_name: "Une équipe de cette communauté porte déjà ce nom.", closed: "Le recrutement est fermé.", full: "Cette équipe est complète.", missing: "Équipe introuvable.",
   limit: "Limite atteinte : trois équipes créées par période de 24 heures.",
   already_team: "Tu es déjà membre d’une équipe de cette communauté.",
   cooldown: "Après un départ, tu dois attendre 7 jours avant de rejoindre une autre équipe.", invalid: "Vérifie les informations saisies.",
@@ -82,7 +83,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
           const isLeader = leaderId === user.id;
           return <Card key={team.id} className="grid gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 break-words"><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{team.game.name} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
+              <div className="min-w-0 break-words"><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
               <span className="text-xs text-muted">{team.isRecruiting ? "Recrutement ouvert" : "Recrutement fermé"}</span>
             </div>
             <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
