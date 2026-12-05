@@ -4,6 +4,7 @@ import { persistServerError } from "@/lib/error-log";
 import { scopedPrisma } from "@/lib/community-scoped-client";
 import { dissolutionBlocker } from "@/lib/community-teams";
 import { enqueueTeamSpaceSync, teamSpaceQueueEnabled } from "@/lib/discord-team-space-queue";
+import { teamSpaceLimit } from "@/lib/discord-team-spaces";
 
 /**
  * D5 : balayage idempotent des équipes DISSOUTES dont les salons existent encore. Il rattrape trois cas :
@@ -76,6 +77,80 @@ export async function sweepDissolvedTeamSpaces(limit = TEAM_SPACE_SWEEP_BATCH, e
       result.failed += 1;
       logger.error("discord-team-space", "Balayage : suppression des salons non enfilée.", { teamId: row.teamId, errorType: error instanceof Error ? error.name : "unknown" });
       persistServerError("cron:reminders", error, { route: "cron/reminders", code: "team_space_sweep" });
+    }
+  }
+  return result;
+}
+
+/**
+ * Reprise automatique des équipes SANS espace (quota atteint à leur création, ou création en échec) dès qu'une place se libère.
+ * Ordre : ancienneté de l'équipe (`createdAt` croissant, puis identifiant), la plus ancienne d'abord, communauté par communauté.
+ * Une équipe est admissible si elle a au moins un membre ACTIF dans la communauté, AUCUNE ligne `DiscordTeamSpace`, et si sa
+ * communauté est active, équipes activées, serveur Discord relié. Places disponibles = quota (`teamSpaceLimit`) moins les espaces
+ * ACTIFS (ni archivés ni supprimés) et moins les équipes dont une création a déjà été demandée depuis moins de
+ * `TEAM_SPACE_PENDING_RETRY_MINUTES` (en cours, ou refusées pour quota : elles comptent encore un peu, pour ne jamais enfiler plus de
+ * demandes que de places). Au plus `TEAM_SPACE_PENDING_BATCH` créations sont demandées par passage (jamais de rafale).
+ * Idempotent : la demande `provision` est dédoublonnée par créneau, l'exécution relit le lien (aucun doublon) et le planificateur
+ * refuse à nouveau si le quota est atteint. File seulement : aucun appel Discord, aucune notification supplémentaire (événement
+ * administratif `TEAM_SPACE_SYNC`). Branché sur le cron des rappels, sans nouvelle route ni interrupteur.
+ */
+export const TEAM_SPACE_PENDING_BATCH = 3;
+/** Une équipe dont la création vient d'être demandée n'est pas redemandée avant ce délai (réessai et rotation : une équipe coincée n'affame pas les suivantes). */
+export const TEAM_SPACE_PENDING_RETRY_MINUTES = 30;
+
+export interface PendingTeamSpaceSweepResult { enabled: boolean; checked: number; queued: number; failed: number }
+
+export async function sweepPendingTeamSpaces(limit = TEAM_SPACE_PENDING_BATCH, env: NodeJS.ProcessEnv = process.env, now: Date = new Date()): Promise<PendingTeamSpaceSweepResult> {
+  if (!teamSpaceQueueEnabled(env)) return { enabled: false, checked: 0, queued: 0, failed: 0 };
+  const retryAfter = new Date(now.getTime() - TEAM_SPACE_PENDING_RETRY_MINUTES * 60_000);
+  const quota = teamSpaceLimit(env);
+  const rows = await prisma.$queryRaw<{ teamId: string; communityId: string }[]>`
+    WITH recent AS (
+      SELECT DISTINCT e."sourceId" AS "teamId"
+      FROM "NotificationEvent" e
+      WHERE e."eventType" = 'TEAM_SPACE_SYNC' AND e."createdAt" > ${retryAfter}
+        AND jsonb_exists(e."payload"::jsonb, 'intent') AND e."payload"::jsonb ->> 'intent' = 'provision'
+    ),
+    active AS (
+      SELECT "communityId", count(*)::int AS n FROM "DiscordTeamSpace" WHERE "archived" = false AND "deletedAt" IS NULL GROUP BY "communityId"
+    ),
+    waiting AS (
+      SELECT t."communityId", count(*)::int AS n
+      FROM "CommunityTeam" t JOIN recent r ON r."teamId" = t."id"
+      WHERE NOT EXISTS (SELECT 1 FROM "DiscordTeamSpace" s WHERE s."teamId" = t."id")
+      GROUP BY t."communityId"
+    ),
+    candidates AS (
+      SELECT t."id" AS "teamId", t."communityId", t."createdAt",
+        row_number() OVER (PARTITION BY t."communityId" ORDER BY t."createdAt" ASC, t."id" ASC) AS "rank",
+        COALESCE(a.n, 0) + COALESCE(w.n, 0) AS "used"
+      FROM "CommunityTeam" t
+      JOIN "Community" c ON c."id" = t."communityId"
+      LEFT JOIN active a ON a."communityId" = t."communityId"
+      LEFT JOIN waiting w ON w."communityId" = t."communityId"
+      WHERE c."status" = 'ACTIVE' AND c."communityTeamsEnabled" = true AND c."discordGuildId" IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM "DiscordTeamSpace" s WHERE s."teamId" = t."id")
+        AND NOT EXISTS (SELECT 1 FROM recent r WHERE r."teamId" = t."id")
+        AND EXISTS (
+          SELECT 1 FROM "CommunityTeamMember" m
+          JOIN "Membership" ms ON ms."userId" = m."userId" AND ms."communityId" = m."communityId" AND ms."status" = 'ACTIVE'
+          WHERE m."teamId" = t."id" AND m."communityId" = t."communityId"
+        )
+    )
+    SELECT "teamId", "communityId" FROM candidates
+    WHERE "rank" <= ${quota}::int - "used"
+    ORDER BY "createdAt" ASC, "teamId" ASC
+    LIMIT ${limit}
+  `;
+  const result: PendingTeamSpaceSweepResult = { enabled: true, checked: rows.length, queued: 0, failed: 0 };
+  for (const row of rows) {
+    const queued = await enqueueTeamSpaceSync({ intent: "provision", communityId: row.communityId, teamId: row.teamId });
+    if (queued === "queued") {
+      result.queued += 1;
+    } else {
+      result.failed += 1;
+      logger.warn("discord-team-space", "Reprise : création d'espace non enfilée.", { teamId: row.teamId, result: queued });
+      if (queued === "error") persistServerError("cron:reminders", new Error("team_space_pending_enqueue_failed"), { route: "cron/reminders", code: "team_space_pending" });
     }
   }
   return result;
