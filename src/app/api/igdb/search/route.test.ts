@@ -76,6 +76,27 @@ describe("GET /api/igdb/search", () => {
     expect(searchIgdbGames).toHaveBeenCalledWith("zelda");
   });
 
+  it("alias connu (« CS2 ») : interroge aussi le nom développé et fusionne les résultats sans doublon", async () => {
+    getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
+    searchIgdbGames.mockImplementation(async (term: string) => {
+      if (term === "CS2") return [{ igdbId: 1, name: "CS2 clone" }];
+      if (term === "Counter-Strike 2") return [{ igdbId: 2, name: "Counter-Strike 2" }, { igdbId: 1, name: "CS2 clone" }];
+      return [];
+    });
+
+    const response = await GET(new NextRequest("http://localhost/api/igdb/search?q=CS2"));
+    const body = await response.json();
+
+    expect(searchIgdbGames).toHaveBeenCalledWith("CS2");
+    expect(searchIgdbGames).toHaveBeenCalledWith("Counter-Strike 2");
+    expect(body).toEqual({
+      results: [
+        { igdbId: 1, name: "CS2 clone" },
+        { igdbId: 2, name: "Counter-Strike 2" },
+      ],
+    });
+  });
+
   it("IGDB en erreur → 502", async () => {
     getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
     searchIgdbGames.mockRejectedValue(new Error("IGDB a répondu 500"));

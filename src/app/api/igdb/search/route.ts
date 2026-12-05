@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getValidSession } from "@/lib/valid-session";
 import { searchIgdbGames } from "@/lib/igdb";
+import { expandGameSearchQuery } from "@/lib/game-search-aliases";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 
@@ -34,7 +35,17 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const results = await searchIgdbGames(query);
+    // Requête telle que tapée + variante développée si elle matche un alias
+    // connu ("CS2" -> "Counter-Strike 2") : voir game-search-aliases.ts.
+    // Comportement inchangé pour toute requête sans alias (un seul terme).
+    const terms = expandGameSearchQuery(query);
+    const resultsByTerm = await Promise.all(terms.map((term) => searchIgdbGames(term)));
+    const seenIgdbIds = new Set<number>();
+    const results = resultsByTerm.flat().filter((game) => {
+      if (seenIgdbIds.has(game.igdbId)) return false;
+      seenIgdbIds.add(game.igdbId);
+      return true;
+    });
     return NextResponse.json({ results });
   } catch (error) {
     logger.error("igdb", error, { query });
