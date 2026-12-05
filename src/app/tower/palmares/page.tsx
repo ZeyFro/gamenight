@@ -8,7 +8,7 @@ import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { pageMetadata } from "@/lib/page-title";
 import { getTowerSeasonPodium } from "@/lib/tower-season-podium";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
-import type { TowerRankStep } from "@/lib/tower-ranks";
+import { towerRankLabel, type TowerRankStep } from "@/lib/tower-ranks";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { getTowerTeamStandings } from "@/lib/tower-team-standings";
 import { getTowerWeeklyRecap } from "@/lib/tower-weekly-recap";
@@ -22,7 +22,7 @@ export const metadata = pageMetadata("Palmarès The Tower");
 function nextRankText(next: TowerRankStep): string {
   const floors = next.floorsMissing === "0" ? null : `${next.floorsMissing} étage(s) à gagner`;
   const challenges = next.challengesMissing > 0 ? `${next.challengesMissing} défi(s) validé(s) sur la saison en cours` : null;
-  return `Prochain rang, ${next.rank} : encore ${[floors, challenges].filter(Boolean).join(" et ")}.`;
+  return `Prochain rang, ${towerRankLabel(next.rank)} : encore ${[floors, challenges].filter(Boolean).join(" et ")}.`;
 }
 
 export default async function TowerSeasonPodiumPage() {
@@ -63,7 +63,7 @@ export default async function TowerSeasonPodiumPage() {
       </div>
       <p className="mt-2 text-muted">{progress.floorsClimbed} étage(s) gagné(s) avec les défis · {progress.seasonChallenges} défi(s) validé(s) cette saison</p>
       <p className="mt-2 text-sm text-muted">{progress.next ? nextRankText(progress.next) : "Tu as atteint le rang le plus élevé."}</p>
-      <p className="mt-2 text-sm text-muted">Le rang dépend uniquement des étages gagnés avec les défis, jamais de l’XP. Régulars dès l’inscription, Irregular attribué par le staff (prestige), Ranker dès 30 étages, High Ranker dès 100 étages et 5 défis validés sur la saison en cours. Aucun grade ne donne de droit de modération.</p>
+      <p className="mt-2 text-sm text-muted">Le rang dépend uniquement des étages gagnés avec les défis, jamais de l’XP. Habitués dès l’inscription, Irregular attribué par le staff (prestige), Ranker dès 30 étages, High Ranker dès 100 étages et 5 défis validés sur la saison en cours. Aucun grade ne donne de droit de modération.</p>
     </Card> : null}
     {result?.status === "PODIUM" ? <>
       <Card>
