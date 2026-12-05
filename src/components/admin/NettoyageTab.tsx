@@ -64,7 +64,7 @@ export async function NettoyageTab({ userId }: { userId: string }) {
             value={audit.notifications.eligibleForPurge === null ? "aucune saison active" : String(audit.notifications.eligibleForPurge)}
           />
           <AuditRow label="Livraisons techniques" value={String(audit.notificationDelivery.total)} />
-          <AuditRow label="→ terminales retry-safe" value={String(audit.notificationDelivery.terminalRetrySafe)} />
+          <AuditRow label="→ terminales sans risque en cas de relance" value={String(audit.notificationDelivery.terminalRetrySafe)} />
           <AuditRow label="Messages de chat" value={String(audit.chatMessages.total)} />
           <AuditRow label="→ éligibles purge (7j)" value={String(audit.chatMessages.eligibleForPurge)} />
           <AuditRow label="Soirées (total / actives)" value={`${audit.sessions.total} / ${audit.sessions.active}`} />
@@ -97,7 +97,7 @@ export async function NettoyageTab({ userId }: { userId: string }) {
           />
           <AuditRow label="Matchs de tournoi" value={String(audit.tournamentMatches.total)} />
           <AuditRow
-            label="XP / badges / snapshots"
+            label="XP / badges / instantanés"
             value={`${audit.xpAndRewards.xpEvents} / ${audit.xpAndRewards.userBadges} / ${audit.xpAndRewards.seasonSnapshots}`}
           />
         </dl>
