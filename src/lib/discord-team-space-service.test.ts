@@ -13,6 +13,7 @@ vi.mock("@/lib/community-scoped-client", () => ({ scopedPrisma: () => ({
 
 import {
   archiveInactiveTeamSpace,
+  countTeamSpaces,
   createMemorySpaceLinkStore,
   provisionTeamSpace,
   reconcileTeamSpace,
@@ -21,7 +22,7 @@ import {
   type SpaceLinkStore,
   type TeamSpaceDiscordApi,
 } from "./discord-team-space-service";
-import { spaceChannelName, spaceVoiceChannelName, TEXT_CHANNEL_ALLOW, VIEW_CHANNEL, VOICE_CHANNEL_ALLOW } from "./discord-team-spaces";
+import { DEFAULT_MAX_SPACES_PER_COMMUNITY, spaceChannelName, spaceVoiceChannelName, TEXT_CHANNEL_ALLOW, VIEW_CHANNEL, VOICE_CHANNEL_ALLOW } from "./discord-team-spaces";
 import { runTeamSpaceAction } from "./discord-team-space-runner";
 
 const GUILD = "100000000000000001";
@@ -153,12 +154,18 @@ describe("provisionTeamSpace", () => {
   });
 
   it("refuse au-delà du quota d’espaces de la communauté", async () => {
-    const store = createMemorySpaceLinkStore(
-      [1, 2, 3, 4, 5].map((n) => ({ teamId: `t${n}`, communityId: "community-1", guildId: GUILD, channelId: `c${n}`, roleId: `r${n}` }))
-    );
+    const seed = (count: number, over: { archived?: boolean; deletedAt?: Date } = {}) =>
+      Array.from({ length: count }, (_, i) => ({ teamId: `t${i}`, communityId: "community-1", guildId: GUILD, channelId: `c${i}`, roleId: `r${i}`, ...over }));
+    const store = createMemorySpaceLinkStore(seed(DEFAULT_MAX_SPACES_PER_COMMUNITY));
     const { api, calls } = fakeApi();
     expect((await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api, store, env: enabled })).status).toBe("quota");
     expect(calls.some((call) => call.op === "createChannel")).toBe(false);
+    // Archivés ou supprimés : ne comptent plus, la création passe ; le compteur de quota les ignore aussi.
+    for (const over of [{ archived: true }, { archived: true, deletedAt: new Date(0) }]) {
+      const freed = createMemorySpaceLinkStore(seed(DEFAULT_MAX_SPACES_PER_COMMUNITY, over));
+      expect(await countTeamSpaces({ communityId: "community-1", store: freed })).toBe(0);
+      expect((await provisionTeamSpace({ teamId: TEAM, communityId: "community-1", api: fakeApi().api, store: freed, env: enabled })).status).toBe("created");
+    }
   });
 
   it("signale une communauté non reliée à Discord et une migration absente", async () => {

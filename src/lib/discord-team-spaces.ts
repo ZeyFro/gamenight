@@ -16,7 +16,13 @@
  * indexé par `teamId`, et les noms dérivés contiennent l'identifiant de l'équipe.
  */
 export const SPACE_KEY_PREFIX = "gn-team-";
-export const DEFAULT_MAX_SPACES_PER_COMMUNITY = 5;
+/**
+ * Quota produit par défaut (espaces ACTIFS : ni archivés ni supprimés). 20 équipes = 40 salons (texte + vocal),
+ * soit 8 % des 500 salons d'un serveur Discord : très en dessous de l'alerte à 80 % (400 salons). Le plafond
+ * dur ci-dessous (200 équipes = 400 salons) reste exactement à ce seuil d'alerte, donc 20 est sûr ; en dernier
+ * recours le garde-fou « capacity » refuse toute création qui ferait dépasser 500 salons sur le serveur.
+ */
+export const DEFAULT_MAX_SPACES_PER_COMMUNITY = 20;
 /** Plafond dur de sécurité du quota produit (jamais la limite Discord elle-même). */
 export const MAX_SPACES_PER_COMMUNITY_LIMIT = 200;
 export const MAX_MEMBERS_PER_SPACE = 50;
@@ -85,6 +91,18 @@ export interface ManagedSpaceLink {
   /** Legacy : null pour tout espace créé sans rôle d'équipe. */
   roleId?: string | null;
   archived?: boolean;
+  /** Suppression réelle faite : l'espace ne compte plus dans le quota. */
+  deletedAt?: Date | null;
+}
+
+/** Un espace archivé ou supprimé ne compte plus dans le quota produit (les salons supprimés n'existent plus, les archivés sont inactifs). */
+export function countsTowardQuota(link: Pick<ManagedSpaceLink, "archived" | "deletedAt">): boolean {
+  return link.archived !== true && !link.deletedAt;
+}
+
+/** Nombre d'espaces ACTIFS parmi des liens (pure). */
+export function countActiveSpaces(links: ReadonlyArray<Pick<ManagedSpaceLink, "archived" | "deletedAt">>): number {
+  return links.filter(countsTowardQuota).length;
 }
 
 export interface TeamSpaceMember {
@@ -252,7 +270,7 @@ export function resolveSpaceVoiceChannelId(input: TeamSpaceInput): string | null
   return exact.length === 1 ? exact[0].id : null;
 }
 
-/** Quota produit par communauté (`DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY`, défaut 5). */
+/** Quota produit par communauté (`DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY`, défaut 20). */
 export function teamSpaceLimit(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY;
   const parsed = raw === undefined ? Number.NaN : Number.parseInt(raw, 10);
@@ -286,7 +304,7 @@ export function planTeamSpace(input: TeamSpaceInput): TeamSpacePlan {
   const channelId = resolveSpaceChannelId(input);
   const voiceChannelId = resolveSpaceVoiceChannelId(input);
   const maxSpaces = input.limits?.maxSpacesPerCommunity ?? teamSpaceLimit();
-  if (!link && !channelId && (input.managedSpaces?.length ?? 0) >= maxSpaces) {
+  if (!link && !channelId && countActiveSpaces(input.managedSpaces ?? []) >= maxSpaces) {
     return { status: "ineligible", reason: "quota" };
   }
 
