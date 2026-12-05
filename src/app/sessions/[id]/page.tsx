@@ -7,6 +7,7 @@ import { isSessionChroniclesEnabled } from "@/lib/session-chronicle-input";
 import type { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { uniqueGameOptions } from "@/lib/game-search";
 import {
   closeSessionIfDue,
   getProposalAvailability,
@@ -330,14 +331,18 @@ export default async function SessionDetailPage({
   const vetoes = await loadSessionVetoes(session.id, session.communityId);
 
   const proposedGameIds = session.proposals.map((p) => p.gameId);
+  // Même dédoublonnage que la bibliothèque (`uniqueGameOptions`) : un jeu présent en fiche Steam et en
+  // fiche IGDB n'est suggéré qu'une fois. Ordre stable (nom puis id).
   const availableGames = votingOpen
-    ? await prisma.game.findMany({
-        where: {
-          userGames: { some: { owned: true } },
-          id: { notIn: proposedGameIds },
-        },
-        orderBy: { name: "asc" },
-      })
+    ? uniqueGameOptions(
+        await prisma.game.findMany({
+          where: {
+            userGames: { some: { owned: true } },
+            id: { notIn: proposedGameIds },
+          },
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+        })
+      )
     : [];
 
   const status = SESSION_STATUS_LABELS[session.status];
