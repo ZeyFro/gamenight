@@ -3,6 +3,20 @@ import commands from "../../scripts/discord-commands.json";
 
 type Option = { type: number; name: string; required?: boolean; options?: Option[]; min_value?: number; max_value?: number };
 
+describe("définition installable de /soiree : choix par autocomplétion", () => {
+  type SoireeOption = Option & { autocomplete?: boolean };
+  const command = commands.find((candidate) => candidate.name === "soiree") as { options: SoireeOption[] };
+
+  it("voir, rejoindre et quitter proposent la soirée en autocomplétion (texte libre toujours accepté)", () => {
+    for (const name of ["voir", "rejoindre", "quitter"]) {
+      const option = command.options.find((sub) => sub.name === name)?.options?.[0] as SoireeOption;
+      expect(option).toMatchObject({ type: 3, name: "soiree", required: true, autocomplete: true });
+      // Discord interdit `choices` avec `autocomplete` : la valeur tapée à la main (référence ancienne) reste valable.
+      expect(option).not.toHaveProperty("choices");
+    }
+  });
+});
+
 describe("définition installable de /projet", () => {
   const command = commands.find((candidate) => candidate.name === "projet") as { options: Option[] } | undefined;
 

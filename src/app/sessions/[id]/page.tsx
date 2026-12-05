@@ -7,6 +7,7 @@ import { isSessionChroniclesEnabled } from "@/lib/session-chronicle-input";
 import type { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { uniqueGameOptions } from "@/lib/game-search";
 import {
   closeSessionIfDue,
   getProposalAvailability,
@@ -29,6 +30,7 @@ import { SESSION_SCHEDULE_ERROR_MESSAGES } from "@/lib/session-schedule";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { getMemberStats } from "@/lib/member-stats";
 import { VotingCountdown } from "@/components/VotingCountdown";
+import { getVotingState, votingBadgeLabel } from "@/lib/voting-state";
 import { VoteButton } from "@/components/VoteButton";
 import { VoterAvatars } from "@/components/VoterAvatars";
 import { VetoButton } from "@/components/VetoButton";
@@ -330,14 +332,18 @@ export default async function SessionDetailPage({
   const vetoes = await loadSessionVetoes(session.id, session.communityId);
 
   const proposedGameIds = session.proposals.map((p) => p.gameId);
+  // Même dédoublonnage que la bibliothèque (`uniqueGameOptions`) : un jeu présent en fiche Steam et en
+  // fiche IGDB n'est suggéré qu'une fois. Ordre stable (nom puis id).
   const availableGames = votingOpen
-    ? await prisma.game.findMany({
-        where: {
-          userGames: { some: { owned: true } },
-          id: { notIn: proposedGameIds },
-        },
-        orderBy: { name: "asc" },
-      })
+    ? uniqueGameOptions(
+        await prisma.game.findMany({
+          where: {
+            userGames: { some: { owned: true } },
+            id: { notIn: proposedGameIds },
+          },
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+        })
+      )
     : [];
 
   const status = SESSION_STATUS_LABELS[session.status];
@@ -391,7 +397,15 @@ export default async function SessionDetailPage({
           <span
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
           >
-            {status.label}
+            {session.status === "VOTING"
+              ? votingBadgeLabel(
+                  getVotingState({
+                    closesAtMs: votingClosesAt(session).getTime(),
+                    nowMs: wallClockNow().getTime(),
+                    proposalCount: session.proposals.length,
+                  })
+                )
+              : status.label}
           </span>
         </div>
         {session.name && <p className="mt-1 text-sm capitalize text-muted">{formatDateTimeFr(session.date)}</p>}
@@ -401,7 +415,10 @@ export default async function SessionDetailPage({
           </a>
         )}
         {session.status === "VOTING" && (
-          <VotingCountdown deadline={votingClosesAt(session).toISOString()} />
+          <VotingCountdown
+            deadline={votingClosesAt(session).toISOString()}
+            proposalCount={session.proposals.length}
+          />
         )}
       </div>
 
