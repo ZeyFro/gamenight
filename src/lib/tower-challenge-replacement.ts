@@ -6,6 +6,7 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import {
   isTowerChallengeReplacementEnabled, pickReplacementDefinition, towerReplacementBlock, type ReplacementBlock,
 } from "@/lib/tower-challenge-replacement-rules";
+import { buildTowerChallengeTitle } from "@/lib/tower-challenge-title";
 
 const id = z.string().min(1).max(191).regex(/^[a-zA-Z0-9_-]+$/);
 const actorSchema = z.object({ communityId: id, userId: id });
@@ -82,8 +83,9 @@ export async function replaceTowerChallenge(input: unknown, current = new Date()
     const owned = await ownedGameIds(tx, userId);
     const block = towerReplacementBlock({ ...attempt, requiredGameId: attempt.definition.gameId, alreadyReplaced: replaced !== null }, owned, current);
     if (block || !attempt.definition.gameId) return { status: "BLOCKED", block: block ?? "no_game_required" } as const;
+    // Jamais un défi sans jeu associé (retour de Maxime) : filtré ici en plus de `pickReplacementDefinition`.
     const candidates = await scopedDb.towerChallengeDefinition.findMany({
-      where: { communityId, active: true, mode: "SOLO", rewardFloors: attempt.rewardFloors, id: { not: attempt.definitionId } },
+      where: { communityId, active: true, mode: "SOLO", rewardFloors: attempt.rewardFloors, id: { not: attempt.definitionId }, gameId: { not: null } },
       select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true },
     });
     const seen = await scopedDb.towerChallengeAttempt.findMany({
@@ -94,12 +96,14 @@ export async function replaceTowerChallenge(input: unknown, current = new Date()
       seenIds: new Set(seen.map(row => row.definitionId)),
     }, randomInt);
     if (!chosen) return { status: "NO_EQUIVALENT" } as const;
+    const game = await tx.game.findUnique({ where: { id: chosen.gameId as string }, select: { name: true } });
+    const attributedTitle = buildTowerChallengeTitle(game?.name ?? "", chosen.title);
     await scopedDb.towerChallengeAttempt.update({
-      where: { id: attemptId }, data: { definitionId: chosen.id, title: chosen.title, instructions: chosen.instructions },
+      where: { id: attemptId }, data: { definitionId: chosen.id, title: attributedTitle, instructions: chosen.instructions },
     });
     await scopedDb.towerChallengeReplacement.create({
       data: { communityId, attemptId, userId, fromDefinitionId: attempt.definitionId, toDefinitionId: chosen.id, requiredGameId: attempt.definition.gameId },
     });
-    return { status: "REPLACED", title: chosen.title } as const;
+    return { status: "REPLACED", title: attributedTitle } as const;
   });
 }
