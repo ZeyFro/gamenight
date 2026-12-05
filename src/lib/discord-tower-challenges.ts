@@ -233,8 +233,7 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const seconds = Number(timestamp);
   if (!timestamp || !Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300
     || i.application_id !== process.env.DISCORD_CLIENT_ID || (i.type !== 2 && i.message.author.id !== i.application_id)
-    || i.guild_id !== process.env.TOWER_DISCORD_GUILD_ID || (i.type !== 2 && !towerAllowedChannelIds().includes(i.channel_id))) return { status: 400 };
-  if (!towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
+    || i.guild_id !== process.env.TOWER_DISCORD_GUILD_ID) return { status: 400 };
   const commandName = i.type === 2 ? i.data.options[0].name : null;
   const customId = i.type === 2 ? "gn:tower:" + (commandName === "defi" ? "claim" : commandName === "progression" ? "mine" : commandName === "vote" ? "season-vote" : commandName === "equipe" ? "teams" : "leaderboard") : i.data.custom_id;
   const action = /^gn:tower:(claim|mine|leaderboard|season-vote|teams)$/.exec(customId);
@@ -248,6 +247,8 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const joinTeam = /^gn:tower:join:([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   const confirmTeam = /^gn:tower:confirm:([a-zA-Z0-9_-]{1,64}):([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   if ((!action && !proof && !view && !vote && !doubt && !settle && !seasonBallot && !team && !joinTeam && !confirmTeam) || (i.type === 5 && !proof) || (i.type === 3 && i.data.component_type !== 2)) return { status: 400 };
+  // Mauvais salon (commande ou bouton) : réponse privée qui dit où l’utiliser, jamais un 400 nu.
+  if (!towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return quiet("Les défis de la Tour ne sont pas encore ouverts.");
   if (i.type === 3 && proof) return { status: 200, body: proofModal(proof[1]) };
   const messageId = i.type === 3 ? i.message.id : null;
