@@ -383,9 +383,23 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
       } });
       await db.user.update({ where: { id: "tower-author" }, data: { availablePlatforms: ["XBOX", "WINDOWS"] } });
       vi.stubEnv("GAME_PLATFORMS_ENABLED", "true");
-      expect((await api.claimSoloTowerChallenge(claimInput())).status).toBe("NO_CHALLENGE");
+      // Bug Melah/CS2 (05/12/2026) : un défi impossible sur les plateformes du joueur n'est jamais
+      // proposé, mais ce joueur ne doit plus jamais tomber sur « aucun défi disponible » pour autant —
+      // la cascade retombe sur un défi de genre (#846, sans jeu précis, donc jamais filtré par plateforme).
+      const fallback = await api.claimSoloTowerChallenge(claimInput(1));
+      expect(fallback.status).toBe("CLAIMED");
+      if (fallback.status === "CLAIMED") {
+        const attempt = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: fallback.attemptId }, select: { title: true } });
+        expect(attempt.title).toMatch(/^🎲 Genre : /);
+      }
+      clock.now = new Date(clock.now.getTime() + 12 * 3600000);
       await db.user.update({ where: { id: "tower-author" }, data: { availablePlatforms: ["PLAYSTATION"] } });
-      expect((await api.claimSoloTowerChallenge(claimInput())).status).toBe("CLAIMED");
+      const onPlatform = await api.claimSoloTowerChallenge(claimInput(2));
+      expect(onPlatform.status).toBe("CLAIMED");
+      if (onPlatform.status === "CLAIMED") {
+        const attempt = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: onPlatform.attemptId }, select: { title: true } });
+        expect(attempt.title).toContain("Jeu PlayStation");
+      }
     } finally {
       vi.stubEnv("GAME_PLATFORMS_ENABLED", "false");
       await db.towerChallengeAttempt.deleteMany({ where: { communityId: "tower-a" } });

@@ -26,6 +26,12 @@ import { getCachedSteamAchievementCatalogue } from "@/lib/tower-steam-achievemen
 import {
   buildSteamAchievementChallengeTitle, buildSteamAchievementObjective, pickEligibleSteamAchievement, towerFloorsForAchievementRarity,
 } from "@/lib/tower-steam-achievement-rules";
+import { buildOwnedGamesForGenreMatch, genreCategory, genreLabelFromCategory } from "@/lib/tower-challenge-draw-helpers";
+import { matchPopularGamesCatalogueLabel, resolveCatalogueGames } from "@/lib/tower-challenge-game-catalogue-resolution";
+import { TOWER_POPULAR_GAMES_CHALLENGES } from "@/lib/tower-challenge-popular-games-catalogue";
+import { TOWER_FREE_TO_PLAY_POPULAR_GAMES } from "@/lib/tower-free-to-play-games";
+import { TOWER_CHALLENGE_GENRE_CATALOGUE } from "@/lib/tower-challenge-genre-catalogue";
+import { isGenreChallengeEligible, type OwnedGame } from "@/lib/tower-genre-challenge-selection";
 
 const id = z.string().min(1).max(191).regex(/^[a-zA-Z0-9_-]+$/);
 const actorSchema = z.object({ communityId: id, userId: id });
@@ -246,6 +252,118 @@ async function ensureSteamAchievementChallenge(scopedDb: Prisma.TransactionClien
   }
 }
 
+type TowerDrawCandidate = {
+  id: string; title: string; instructions: string; rewardFloors: number; gameId: string | null; category: string | null;
+  measureKind: null; measureAppId: null; measureTarget: null; measureAchievement: null;
+};
+
+/**
+ * Cascade de repli du tirage Tower solo (bug Melah/CS2, 05/12/2026) : les catalogues #845 (jeu précis,
+ * `tower-challenge-popular-games-catalogue.ts`) et #846 (genre, `tower-challenge-genre-catalogue.ts`)
+ * existent comme données versionnées mais n'étaient importées nulle part dans `TowerChallengeDefinition`
+ * (table réellement lue ci-dessus) — c'est la cause racine du bug, pas seulement une correspondance de
+ * nom. Ces fonctions importent (à la demande, une seule fois par communauté, idempotent par titre) les
+ * définitions nécessaires puis les renvoient comme candidats, par niveau :
+ *   1. jeu possédé (résolu par `steamAppId` ou nom normalisé, `tower-challenge-game-catalogue-resolution.ts`).
+ *   2. jeu gratuit du catalogue #845 (`tower-free-to-play-games.ts`), même non possédé.
+ *   3. genre lié à un jeu possédé ou gratuit (`isGenreChallengeEligible`).
+ *   4. dernier recours, jamais vide : genre sans filtre d'éligibilité ("Un peu de tout").
+ * Jamais un jeu non possédé et payant, à aucun niveau (niveaux 3 et 4 sont sans jeu précis).
+ */
+async function importMissingSoloDefinitions(
+  scopedDb: Prisma.TransactionClient, communityId: string,
+  rows: readonly { title: string; instructions: string; rewardFloors: number; gameId: string | null; category: string | null }[],
+): Promise<void> {
+  if (!rows.length) return;
+  const existing = await scopedDb.towerChallengeDefinition.findMany({
+    where: { communityId, mode: "SOLO", title: { in: rows.map(row => row.title), mode: "insensitive" } },
+    select: { title: true },
+  });
+  const existingTitles = new Set(existing.map(row => row.title.toLowerCase()));
+  const missing = rows.filter(row => !existingTitles.has(row.title.toLowerCase()));
+  if (!missing.length) return;
+  await scopedDb.towerChallengeDefinition.createMany({
+    data: missing.map(row => ({
+      communityId, mode: "SOLO" as const, active: true, title: row.title, instructions: row.instructions,
+      rewardFloors: row.rewardFloors, gameId: row.gameId, category: row.category,
+    })),
+    skipDuplicates: true,
+  });
+}
+
+async function ensurePopularGameChallenges(scopedDb: Prisma.TransactionClient, communityId: string, label: string, gameId: string): Promise<void> {
+  const rows = TOWER_POPULAR_GAMES_CHALLENGES
+    .filter(challenge => challenge.game === label)
+    .map(challenge => ({ title: challenge.title, instructions: `${challenge.objective} Preuve : ${challenge.proof}`, rewardFloors: challenge.rewardFloors, gameId, category: null }));
+  await importMissingSoloDefinitions(scopedDb, communityId, rows);
+}
+
+async function ensureGenreChallenges(scopedDb: Prisma.TransactionClient, communityId: string, challenges: readonly (typeof TOWER_CHALLENGE_GENRE_CATALOGUE)[number][]): Promise<void> {
+  const rows = challenges.map(challenge => ({
+    title: challenge.title, instructions: `${challenge.objective} Preuve : ${challenge.proof}`,
+    rewardFloors: challenge.rewardFloors, gameId: null, category: genreCategory(challenge.genre),
+  }));
+  await importMissingSoloDefinitions(scopedDb, communityId, rows);
+}
+
+async function fetchCascadeDefinitions(scopedDb: Prisma.TransactionClient, communityId: string, titles: readonly string[]): Promise<TowerDrawCandidate[]> {
+  if (!titles.length) return [];
+  const rows = await scopedDb.towerChallengeDefinition.findMany({
+    where: { communityId, mode: "SOLO", active: true, title: { in: [...titles], mode: "insensitive" } },
+    select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true, category: true },
+  });
+  return rows.map(row => ({
+    ...row, measureKind: null as null, measureAppId: null as null, measureTarget: null as null, measureAchievement: null as null,
+  }));
+}
+
+/** Niveau 1 : défis #845 pour les jeux réellement possédés par le joueur. */
+async function drawPopularGameOwnedCandidates(
+  scopedDb: Prisma.TransactionClient, transaction: Prisma.TransactionClient, communityId: string, ownedGameIds: readonly string[],
+): Promise<TowerDrawCandidate[]> {
+  if (!ownedGameIds.length) return [];
+  const games = await transaction.game.findMany({ where: { id: { in: [...ownedGameIds] } }, select: { id: true, name: true, steamAppId: true } });
+  const matches = games.flatMap(game => {
+    const label = matchPopularGamesCatalogueLabel(game);
+    return label ? [{ gameId: game.id, label }] : [];
+  });
+  for (const match of matches) await ensurePopularGameChallenges(scopedDb, communityId, match.label, match.gameId);
+  const titles = TOWER_POPULAR_GAMES_CHALLENGES.filter(challenge => matches.some(match => match.label === challenge.game)).map(challenge => challenge.title);
+  return fetchCascadeDefinitions(scopedDb, communityId, titles);
+}
+
+/** Niveau 2 : défis #845 pour un jeu gratuit de la liste, même non possédé — aucun achat requis pour y jouer. */
+async function drawPopularGameFreeCandidates(
+  scopedDb: Prisma.TransactionClient, transaction: Prisma.TransactionClient, communityId: string,
+): Promise<TowerDrawCandidate[]> {
+  const matches: { gameId: string; label: string }[] = [];
+  for (const label of TOWER_FREE_TO_PLAY_POPULAR_GAMES) {
+    const games = await resolveCatalogueGames(transaction, label);
+    if (games[0]) matches.push({ gameId: games[0].id, label });
+  }
+  if (!matches.length) return [];
+  for (const match of matches) await ensurePopularGameChallenges(scopedDb, communityId, match.label, match.gameId);
+  const titles = TOWER_POPULAR_GAMES_CHALLENGES.filter(challenge => matches.some(match => match.label === challenge.game)).map(challenge => challenge.title);
+  return fetchCascadeDefinitions(scopedDb, communityId, titles);
+}
+
+/** Niveau 3 : défis #846 (genre) liés à un jeu possédé ou gratuit du joueur (`isGenreChallengeEligible`). */
+async function drawGenreEligibleCandidates(scopedDb: Prisma.TransactionClient, communityId: string, ownedGames: readonly OwnedGame[]): Promise<TowerDrawCandidate[]> {
+  const eligible = TOWER_CHALLENGE_GENRE_CATALOGUE.filter(challenge => isGenreChallengeEligible(ownedGames, challenge.exampleGames));
+  if (!eligible.length) return [];
+  await ensureGenreChallenges(scopedDb, communityId, eligible);
+  return fetchCascadeDefinitions(scopedDb, communityId, eligible.map(challenge => challenge.title));
+}
+
+/**
+ * Niveau 4 — dernier recours, ne doit JAMAIS être vide : défis #846 sans filtre d'éligibilité
+ * ("Un peu de tout"). Garantit qu'un joueur ne tombe jamais sur « aucun défi disponible ».
+ */
+async function drawGenreFallbackCandidates(scopedDb: Prisma.TransactionClient, communityId: string): Promise<TowerDrawCandidate[]> {
+  await ensureGenreChallenges(scopedDb, communityId, TOWER_CHALLENGE_GENRE_CATALOGUE);
+  return fetchCascadeDefinitions(scopedDb, communityId, TOWER_CHALLENGE_GENRE_CATALOGUE.map(challenge => challenge.title));
+}
+
 export async function claimSoloTowerChallenge(input: unknown) {
   const parsed = claimSchema.safeParse(input);
   if (!parsed.success) return { status: "INVALID" } as const;
@@ -278,13 +396,45 @@ export async function claimSoloTowerChallenge(input: unknown) {
       ? await towerMeasurableAppIds(transaction, scopedDb, userId, measuredAppIds) : new Set<number>();
     const candidates = allCandidates.filter(candidate => !candidate.measureKind || (candidate.measureAppId !== null && measurable.has(candidate.measureAppId)));
     // Aucun défi impossible sur les plateformes du joueur (GAME_PLATFORMS_ENABLED) : jamais proposé.
-    const playable = isGamePlatformsEnabled()
+    const platformFilter = async <T extends { id: string; gameId: string | null }>(list: readonly T[]): Promise<T[]> => isGamePlatformsEnabled()
       ? await (async () => {
           const me = await scopedDb.user.findUnique({ where: { id: userId }, select: { availablePlatforms: true } });
-          const byGame = await loadGamePlatforms(candidates.flatMap(candidate => candidate.gameId ? [candidate.gameId] : []));
-          return filterChallengesPlayable(candidates, byGame, gamePlatforms => isPlayableOnPlayerPlatforms(gamePlatforms, me?.availablePlatforms ?? []));
+          const byGame = await loadGamePlatforms(list.flatMap(candidate => candidate.gameId ? [candidate.gameId] : []));
+          return filterChallengesPlayable(list, byGame, gamePlatforms => isPlayableOnPlayerPlatforms(gamePlatforms, me?.availablePlatforms ?? []));
         })()
-      : candidates;
+      : [...list];
+    let playable: Array<{ id: string; title: string; instructions: string; rewardFloors: number; gameId: string | null;
+      category?: string | null; measureKind?: string | null; measureAppId?: number | null; measureTarget?: number | null; measureAchievement?: string | null }>
+      = await platformFilter(candidates);
+    // Bug Melah/CS2 (05/12/2026) : le catalogue #845 (jeu précis) n'était importé nulle part dans
+    // `TowerChallengeDefinition`, donc `candidates` restait vide pour un jeu comme CS2 malgré sa
+    // possession. Niveau 1 ci-dessous importe (à la demande) les défis #845 du jeu possédé puis
+    // retente la même requête ; aucun défi impossible (plateformes) n'est jamais inclus.
+    if (!playable.length && owned.length) {
+      await drawPopularGameOwnedCandidates(scopedDb, transaction, communityId, owned.map(game => game.gameId));
+      const retried = await scopedDb.towerChallengeDefinition.findMany({
+        where: { communityId, active: true, mode: "SOLO", gameId: { in: owned.map(game => game.gameId) } },
+        select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true,
+          measureKind: true, measureAppId: true, measureTarget: true, measureAchievement: true },
+      });
+      playable = await platformFilter(retried.map(row => ({ ...row, category: null })));
+    }
+    // Niveau 2 : jeu gratuit du catalogue #845 (aucun achat requis), même non possédé par le joueur.
+    if (!playable.length) {
+      const free = await drawPopularGameFreeCandidates(scopedDb, transaction, communityId);
+      playable = await platformFilter(free);
+    }
+    // Niveau 3 : défi de genre (#846) lié à un jeu possédé ou gratuit du joueur — sans jeu précis, donc
+    // jamais filtré par plateforme (le genre lui-même n'est jamais « impossible »).
+    if (!playable.length) {
+      const ownedNames = owned.length
+        ? (await transaction.game.findMany({ where: { id: { in: owned.map(game => game.gameId) } }, select: { name: true } })).map(game => game.name)
+        : [];
+      playable = await drawGenreEligibleCandidates(scopedDb, communityId, buildOwnedGamesForGenreMatch(ownedNames));
+    }
+    // Niveau 4 — dernier recours, ne doit JAMAIS être vide : genre du catalogue #846 sans filtre
+    // d'éligibilité ("Un peu de tout"). Garantit qu'un joueur ne tombe jamais sur « aucun défi disponible ».
+    if (!playable.length) playable = await drawGenreFallbackCandidates(scopedDb, communityId);
     if (!playable.length) return { status: "NO_CHALLENGE" } as const;
     const played = await scopedDb.towerChallengeAttempt.findMany({
       where: { communityId, userId, definitionId: { in: playable.map(candidate => candidate.id) } },
@@ -296,15 +446,18 @@ export async function claimSoloTowerChallenge(input: unknown) {
     const pool = unseen.length ? unseen : playable;
     const chosen = pool[randomInt(pool.length)];
     // Format du titre (retour de Maxime) : le jeu en premier, "🎮 Lance : <jeu>" ; les défis « succès Steam » générés
-    // ci-dessus ont déjà leur titre final ("Débloque le succès « … »"), jamais re-préfixés.
+    // ci-dessus ont déjà leur titre final ("Débloque le succès « … »"), jamais re-préfixés. Un défi de genre
+    // (niveaux 3/4 de la cascade, #846) n'a pas de jeu précis : préfixe "🎲 Genre : <genre>" à la place.
+    const genreLabel = genreLabelFromCategory(chosen.category ?? null);
     const attributedTitle = chosen.measureKind === "STEAM_ACHIEVEMENT" ? chosen.title
+      : genreLabel ? buildTowerChallengeTitle(genreLabel, chosen.title).replace("🎮 Lance : ", "🎲 Genre : ")
       : buildTowerChallengeTitle((await transaction.game.findUnique({ where: { id: chosen.gameId as string }, select: { name: true } }))?.name ?? "", chosen.title);
     const attempt = await scopedDb.towerChallengeAttempt.create({
       data: { ...actor, requestKey, definitionId: chosen.id, title: attributedTitle, instructions: chosen.instructions,
         rewardFloors: chosen.rewardFloors, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
         // Instantané de la mesure : une modification du catalogue ne change pas un défi attribué.
-        ...(chosen.measureKind ? { measureKind: chosen.measureKind, measureAppId: chosen.measureAppId, measureTarget: chosen.measureTarget,
-          measureAchievement: chosen.measureAchievement, measureStatus: "WATCHING" } : {}) },
+        ...(chosen.measureKind ? { measureKind: chosen.measureKind as "STEAM_ACHIEVEMENT" | "STEAM_PLAYTIME", measureAppId: chosen.measureAppId ?? null,
+          measureTarget: chosen.measureTarget ?? null, measureAchievement: chosen.measureAchievement ?? null, measureStatus: "WATCHING" as const } : {}) },
       select: { id: true },
     });
     await loadChallengeMeta(scopedDb, communityId, attempt.id);
