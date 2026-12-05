@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { communityIdFilter, getIsolationScope, isMemberOfCommunity } from "@/lib/community-isolation";
 import { accessibleSessionWhereFor, inviteToSession } from "@/lib/session-access";
-import { enqueueSessionInviteSync, syncSessionPublicCard } from "@/lib/session-announce";
+import { enqueueSessionApplicationAcceptedDm, enqueueSessionInviteSync, syncSessionPublicCard } from "@/lib/session-announce";
 import { changeSessionSeat } from "@/lib/session-seats";
 import { requestSessionSpaceMemberSyncForUser } from "@/lib/session-space-queue";
 import { createNotification } from "@/lib/notifications";
@@ -145,13 +145,14 @@ export async function decideSessionApplication(
   if (application.status !== "PENDING") return { ok: false, reason: "not_pending" };
 
   let inviteId: string | null = null;
+  const decidedAt = new Date();
   const outcome = await prisma.$transaction(async (tx) => {
     const scopedDb = scopedTransactionPrisma(tx, scope);
     const updated = await scopedDb.sessionApplication.updateMany({
       where: { id: application.id, status: "PENDING" },
       data: {
         status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED",
-        decidedAt: new Date(),
+        decidedAt,
         decidedById: actorId,
         // Compteur de refus : une seule nouvelle candidature après le premier refus.
         ...(decision === "DECLINE" ? { refusalCount: { increment: 1 } } : {}),
@@ -180,6 +181,8 @@ export async function decideSessionApplication(
       userId: application.applicantId,
     });
     await joinSeat(application.applicantId, application.session);
+    // MP personnel au candidat accepté (la cloche seule ne suffisait pas) ; aucun MP pour un refus.
+    await enqueueSessionApplicationAcceptedDm(application.sessionId, application.applicantId, `${application.id}-${decidedAt.getTime()}`);
   }
   await createNotification({
     communityId: application.session.communityId,
