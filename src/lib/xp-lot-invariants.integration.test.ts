@@ -78,7 +78,9 @@ describe.skipIf(!TEST_DATABASE_URL)("xp-lot-invariants : base neuve, état main 
     expect(baseline.status, baseline.stdout + baseline.stderr).toBe(0);
     db = new PrismaClient({ datasourceUrl: url() });
     // Données synthétiques : deux membres, objets, ancien achat SHOP_PURCHASE.
-    const c = await db.community.create({ data: { slug: "inv", name: "Inv", status: "ACTIVE" } });
+    // SQL direct aussi pour la communauté : `community.create` relit TOUTES les colonnes du schéma actuel (ex. gameRoleIds, ajoutée après le lot).
+    const c = { id: "inv-community" };
+    await db.$executeRawUnsafe(`INSERT INTO "Community" ("id","slug","name","status","updatedAt") VALUES ($1,'inv','Inv','ACTIVE',now())`, c.id);
     // SQL direct : la base n'a que les migrations antérieures au lot, alors que le client Prisma écrit toutes les colonnes
     // à défaut du schéma actuel (ex. listes ajoutées à User après le lot) ; seules les colonnes de la base de départ sont nommées.
     const u1 = { id: "inv-u1" };

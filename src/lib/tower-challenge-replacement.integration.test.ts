@@ -85,15 +85,16 @@ describe.skipIf(!url)("remplacement de défi Tower (PostgreSQL)", () => {
 
   it("remplace par un défi équivalent sans toucher au quota ni à l'échéance, et journalise", async () => {
     await def("needs", 2, id("missing"));
-    await def("same", 2, null);
-    await def("other-floors", 3, null);
+    // PR 1/3 : un défi sans jeu associé n'est plus jamais candidat au remplacement, "same" exige donc le jeu possédé.
+    await def("same", 2, id("owned"));
+    await def("other-floors", 3, id("owned"));
     await def("same-unowned", 2, id("missing"));
     const before = await attempt(id("needs"));
     expect((await lib.getTowerReplacementOffer({ communityId, userId: id("player") })).status).toBe("OFFER");
     const result = await replace();
-    expect(result).toMatchObject({ status: "REPLACED", title: "Défi same" });
+    expect(result).toMatchObject({ status: "REPLACED", title: "🎮 Lance : owned — Défi same" });
     const after = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: id("attempt") } });
-    expect(after).toMatchObject({ definitionId: id("same"), title: "Défi same", rewardFloors: 2, status: "ASSIGNED" });
+    expect(after).toMatchObject({ definitionId: id("same"), title: "🎮 Lance : owned — Défi same", rewardFloors: 2, status: "ASSIGNED" });
     expect(after.expiresAt.getTime()).toBe(before.expiresAt.getTime());
     expect(after.assignedAt.getTime()).toBe(before.assignedAt.getTime());
     expect((await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId: id("player") } } })).lastSoloClaimAt?.getTime()).toBe(lastClaim.getTime());
@@ -104,8 +105,8 @@ describe.skipIf(!url)("remplacement de défi Tower (PostgreSQL)", () => {
 
   it("une seule fois par attribution", async () => {
     await def("needs", 2, id("missing"));
-    await def("same", 2, null);
-    await def("same-b", 2, null);
+    await def("same", 2, id("owned"));
+    await def("same-b", 2, id("owned"));
     await attempt(id("needs"));
     expect((await replace()).status).toBe("REPLACED");
     expect(await replace()).toMatchObject({ status: "BLOCKED", block: "already_replaced" });
@@ -115,8 +116,8 @@ describe.skipIf(!url)("remplacement de défi Tower (PostgreSQL)", () => {
 
   it("deux demandes simultanées ne produisent qu'un remplacement", async () => {
     await def("needs", 2, id("missing"));
-    await def("same", 2, null);
-    await def("same-b", 2, null);
+    await def("same", 2, id("owned"));
+    await def("same-b", 2, id("owned"));
     await attempt(id("needs"));
     const results = await Promise.all([replace(), replace()]);
     expect(results.filter(item => item.status === "REPLACED")).toHaveLength(1);

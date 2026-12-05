@@ -8,6 +8,9 @@
 // attribués avant ce retrait restent inchangés en base (historique conservé, rien n'est supprimé). Voir
 // tower-challenge-genre-catalogue.ts pour le remplacement par genre (générique dans l'attribution, concret dans
 // l'objectif et la preuve).
+//
+// OBSOLÈTE (PR « claude-a/tower-catalogue-manuel ») : défis génériques sans jeu précis, désactivés en base par
+// la migration 20261204130000_tower_catalogue_manuel_disable_legacy. Remplacé par tower-challenge-manual-catalogue.ts.
 export const TOWER_S1_SOLO_CHALLENGES = [
   {
     title: "Une cabane avant la nuit",

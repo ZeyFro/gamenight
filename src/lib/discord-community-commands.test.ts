@@ -99,6 +99,9 @@ describe("/aide", () => {
     const full = buildHelpContent({ DISCORD_PROJECT_COMMAND_ENABLED: "true", DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
     const fullLine = full.split("\n").find((line) => line.includes("/projet")) ?? "";
     for (const name of sub) expect(fullLine).toContain(`\`${name}\``);
+    // Création d'équipe = salons privés (texte + vocal) automatiques ; annoncé seulement quand l'écriture est ouverte.
+    expect(fullLine).toContain("crée une équipe avec ses salons privés");
+    expect(readLine).not.toContain("salons privés");
   });
 
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {
