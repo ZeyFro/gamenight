@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyTeamSpacePlan,
   planTeamSpace,
+  countActiveSpaces,
+  teamSpaceLimit,
+  DEFAULT_MAX_SPACES_PER_COMMUNITY,
+  MAX_SPACES_PER_COMMUNITY_LIMIT,
+  CAPACITY_WARNING_RATIO,
   resolveSpaceChannelId,
   resolveSpaceVoiceChannelId,
   sanitizeChannelName,
@@ -275,9 +280,39 @@ describe("capitaine, membres et permissions", () => {
       planTeamSpace(
         input({
           managedSpaces: ["1", "2", "3", "4", "5"].map((n) => ({ teamId: `t${n}`, channelId: `c${n}` })),
+          limits: { maxSpacesPerCommunity: 5 },
         })
       )
     ).toEqual({ status: "ineligible", reason: "quota" });
+  });
+
+  describe("quota des espaces actifs", () => {
+    const spaces = (count: number, over: Partial<{ archived: boolean; deletedAt: Date | null }> = {}) =>
+      Array.from({ length: count }, (_, n) => ({ teamId: `t${n}`, channelId: `c${n}`, ...over }));
+
+    it("défaut relevé à 20, plafond dur inchangé, et compatible avec la limite de 500 salons", () => {
+      expect(DEFAULT_MAX_SPACES_PER_COMMUNITY).toBe(20);
+      expect(teamSpaceLimit({} as NodeJS.ProcessEnv)).toBe(20);
+      expect(teamSpaceLimit({ DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY: "abc" } as unknown as NodeJS.ProcessEnv)).toBe(20);
+      expect(teamSpaceLimit({ DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY: "9999" } as unknown as NodeJS.ProcessEnv)).toBe(MAX_SPACES_PER_COMMUNITY_LIMIT);
+      // 2 salons par équipe : le défaut reste très en dessous de l'alerte à 80 % des 500 salons.
+      expect(DEFAULT_MAX_SPACES_PER_COMMUNITY * 2).toBeLessThan(GUILD_CHANNEL_LIMIT * CAPACITY_WARNING_RATIO);
+    });
+
+    it("atteint : refuse la 21e équipe ; non atteint : planifie", () => {
+      expect(planTeamSpace(input({ managedSpaces: spaces(20) }))).toEqual({ status: "ineligible", reason: "quota" });
+      expect(planTeamSpace(input({ managedSpaces: spaces(19) })).status).toBe("planned");
+    });
+
+    it("les espaces archivés ou supprimés ne comptent plus", () => {
+      expect(countActiveSpaces([...spaces(3), ...spaces(2, { archived: true }), ...spaces(2, { deletedAt: new Date(0) })])).toBe(3);
+      expect(planTeamSpace(input({ managedSpaces: spaces(20, { archived: true }) })).status).toBe("planned");
+      expect(planTeamSpace(input({ managedSpaces: spaces(20, { deletedAt: new Date(0), archived: true }) })).status).toBe("planned");
+      // 19 actifs + 10 archivés + 10 supprimés : il reste une place.
+      expect(
+        planTeamSpace(input({ managedSpaces: [...spaces(19), ...spaces(10, { archived: true }), ...spaces(10, { deletedAt: new Date(0) })] })).status
+      ).toBe("planned");
+    });
   });
 
   it("refuse les membres invalides et une équipe désactivée", () => {

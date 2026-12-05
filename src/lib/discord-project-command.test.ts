@@ -21,6 +21,7 @@ vi.mock("@/lib/discord-team-space-queue", () => ({ enqueueTeamSpaceSync: mocks.e
 vi.mock("@/lib/discord-team-space-service", () => ({ readTeamSpaceLink: mocks.link, countTeamSpaces: mocks.count }));
 
 import { handleSignedProjectCommand } from "./discord-project-command";
+import { DEFAULT_MAX_SPACES_PER_COMMUNITY } from "./discord-team-spaces";
 
 const GUILD = "123456789012345678";
 let discordId = "234567890123456789";
@@ -230,10 +231,14 @@ describe("/projet espace : demande en file, jamais en direct", () => {
   });
 
   it("refuse explicitement quand le quota d’espaces de la communauté est atteint", async () => {
-    mocks.count.mockResolvedValue(5);
-    expect(await run()).toContain("Capacité des espaces Discord atteinte");
+    mocks.count.mockResolvedValue(DEFAULT_MAX_SPACES_PER_COMMUNITY);
+    const refused = await run();
+    expect(refused).toContain("Tous les espaces privés de la communauté sont pris");
+    expect(refused).toContain("créé automatiquement dès qu’une place se libère");
+    // Pas de jargon : ni variable d'environnement, ni limite de rôles.
+    expect(refused).not.toMatch(/DISCORD_|250|rôles/);
     expect(mocks.enqueue).not.toHaveBeenCalled();
-    mocks.count.mockResolvedValue(4);
+    mocks.count.mockResolvedValue(DEFAULT_MAX_SPACES_PER_COMMUNITY - 1);
     mocks.edit.mockClear();
     expect(await run()).toContain("Demande enregistrée");
     expect(mocks.enqueue).toHaveBeenCalledTimes(1);

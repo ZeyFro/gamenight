@@ -15,3 +15,10 @@ OFF par défaut, sans migration. S'ajoute aux annonces de preuve : exige `TOWER_
 
 ## Dépendance
 Fondée sur les règles de #465 (`voteExtendedAt`, `quorumResubmissions`, créneau `:rN`) : **à fusionner après #465**.
+
+## Proposition à valider par Maxime : clôture anticipée en validation (`TOWER_VOTE_EARLY_CLOSE_ENABLED`)
+
+**Ne pas allumer sans l'accord de Maxime.** Interrupteur éteint par défaut (valeur exacte `true`), sans migration (`src/lib/tower-challenge-voting.ts`, option `earlyClose` de `evaluateChallengeVote`). Il n'est volontairement pas encore dans l'inventaire de [ALLUMAGES.md](ALLUMAGES.md) ni dans `.env.example` (le dépôt interdit leur édition aux agents et un test exige que toute variable de l'inventaire figure dans `.env.example`) : à ajouter aux deux si la proposition est acceptée.
+
+- **Règle** : une preuve est validée dès **1 h** après l'ouverture du vote quand le quorum (1 votant distinct de l'auteur) est atteint **et qu'aucun vote ❌ n'est présent**, au lieu d'attendre 24 h. Un seul ❌ garde le vote ouvert jusqu'à l'échéance normale ; jamais pendant la prolongation de 24 h ; sans votant, rien. La clôture est faite par le cron `notification-executor` ou par « Voir le résultat » ; le plafond quotidien de récompenses est inchangé.
+- **Risque** : deux amis (l'auteur et un votant complice) peuvent se valider mutuellement en une heure, sans contradiction possible ensuite. Mesures possibles : quorum de 2 pour l'anticipation, délai plus long, exclusion des paires qui se valident mutuellement, limite par jour.
