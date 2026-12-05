@@ -32,6 +32,9 @@ vi.mock("next/server", () => {
       this.body = body;
       this.init = init;
     }
+    static redirect(url: { pathname: string; search: string }, status: number) {
+      return new NextResponse(null, { status, headers: { location: url.pathname + url.search } });
+    }
     static next() {
       return new NextResponse(null, { status: 200, headers: {} });
     }
@@ -47,6 +50,12 @@ vi.mock("next/server", () => {
 
 import { hasAdminAccess } from "@/lib/admin";
 import { config, proxy } from "@/proxy";
+import type { NextRequest } from "next/server";
+
+function requestFor(pathname: string, search = ""): NextRequest {
+  const nextUrl = { pathname, search, clone: () => ({ pathname, search }) };
+  return { nextUrl } as unknown as NextRequest;
+}
 
 describe("S01 — refus admin avant l'envoi de la réponse", () => {
   beforeEach(() => {
@@ -59,7 +68,7 @@ describe("S01 — refus admin avant l'envoi de la réponse", () => {
 
   it("un non-admin reçoit un 404, sans contenu d'administration", async () => {
     await expect(hasAdminAccess()).resolves.toBe(false);
-    const response = await proxy();
+    const response = await proxy(requestFor("/admin"));
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(String(response.body)).toContain("Page introuvable");
@@ -70,19 +79,19 @@ describe("S01 — refus admin avant l'envoi de la réponse", () => {
     mocks.auth.mockResolvedValue(null);
     await expect(hasAdminAccess()).resolves.toBe(false);
     expect(mocks.userFindUnique).not.toHaveBeenCalled();
-    expect((await proxy()).status).toBe(404);
+    expect((await proxy(requestFor("/admin"))).status).toBe(404);
   });
 
   it("un admin de ADMIN_DISCORD_IDS passe (parcours autorisé préservé)", async () => {
     mocks.userFindUnique.mockResolvedValue({ discordId: "admin-env", role: "USER", forceReloginAt: null });
     await expect(hasAdminAccess()).resolves.toBe(true);
-    expect((await proxy()).status).toBe(200);
+    expect((await proxy(requestFor("/admin"))).status).toBe(200);
   });
 
   it("un admin par le rôle en base passe", async () => {
     mocks.userFindUnique.mockResolvedValue({ discordId: "membre", role: "ADMIN", forceReloginAt: null });
     await expect(hasAdminAccess()).resolves.toBe(true);
-    expect((await proxy()).status).toBe(200);
+    expect((await proxy(requestFor("/admin"))).status).toBe(200);
   });
 
   it("une reconnexion forcée annule l'accès admin", async () => {
@@ -92,16 +101,31 @@ describe("S01 — refus admin avant l'envoi de la réponse", () => {
 
   it("une visite refusée n'enregistre aucune activité (lecture seule)", async () => {
     await hasAdminAccess();
-    await proxy();
+    await proxy(requestFor("/admin"));
     expect(mocks.userFindUnique).toHaveBeenCalled();
     expect(mocks.userUpdate).not.toHaveBeenCalled();
     expect(mocks.userUpsert).not.toHaveBeenCalled();
     expect(mocks.userCreate).not.toHaveBeenCalled();
   });
 
-  it("le proxy ne couvre que /admin (aucune autre route)", () => {
-    expect(config.matcher).toEqual(["/admin", "/admin/:path*"]);
-    for (const pattern of config.matcher) expect(pattern.startsWith("/admin")).toBe(true);
+  it("le proxy ne couvre que /admin et la racine / (C099, Activity Discord)", () => {
+    expect(config.matcher).toEqual(["/", "/admin", "/admin/:path*"]);
+  });
+
+  it("C099 : / avec frame_id et instance_id redirige en 307 vers /discord/activity, requête conservée", async () => {
+    const response = await proxy(requestFor("/", "?frame_id=f&instance_id=i&platform=desktop"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/discord/activity?frame_id=f&instance_id=i&platform=desktop");
+    expect(mocks.userFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("C099 : / sans les deux paramètres reste inchangé (aucun refus admin, aucune redirection)", async () => {
+    for (const search of ["", "?frame_id=f", "?instance_id=i", "?frame_id=&instance_id="]) {
+      const response = await proxy(requestFor("/", search));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+    }
+    expect(mocks.userFindUnique).not.toHaveBeenCalled();
   });
 
   it("les pages gardent leur propre garde serveur", () => {
