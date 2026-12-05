@@ -37,21 +37,32 @@ describe.skipIf(!url)("#396 — contre-tests du lot, des reprises et du budget",
   const communityId = prefix + "-community";
   const guildId = "9" + Date.now() + randomInt(1000, 9999);
   const userId = (index: number) => prefix + "-user-" + index.toString().padStart(3, "0");
+  // PR 1/3 : un défi d'équipe exige un jeu possédé par au moins 2 membres actifs — chaque équipe a donc un second
+  // membre partenaire, lui aussi possédant le jeu de la recette.
+  const partnerId = (index: number) => prefix + "-partner-" + index.toString().padStart(3, "0");
   const teamId = (index: number) => prefix + "-team-" + index.toString().padStart(3, "0");
   async function cleanup() {
     await db.community.deleteMany({ where: { id: communityId } });
     await db.game.deleteMany({ where: { id: prefix + "-game" } });
     await db.user.deleteMany({ where: { id: { startsWith: prefix + "-user-" } } });
+    await db.user.deleteMany({ where: { id: { startsWith: prefix + "-partner-" } } });
   }
   async function seedTeams(count: number) {
     const indices = Array.from({ length: count }, (_, index) => index);
-    await db.user.createMany({ data: indices.map(index => ({ id: userId(index), discordId: prefix + index, discordName: "Membre " + index })) });
+    await db.user.createMany({ data: indices.map(index => ({ id: userId(index), discordId: prefix + "u" + index, discordName: "Membre " + index })) });
+    await db.user.createMany({ data: indices.map(index => ({ id: partnerId(index), discordId: prefix + "p" + index, discordName: "Partenaire " + index })) });
     await db.community.create({ data: { id: communityId, slug: communityId, name: "Recette locale #396", discordGuildId: guildId, status: "ACTIVE", communityTeamsEnabled: true, towerChallengesEnabled: true } });
     await db.membership.createMany({ data: indices.map(index => ({ communityId, userId: userId(index), status: "ACTIVE" })) });
+    await db.membership.createMany({ data: indices.map(index => ({ communityId, userId: partnerId(index), status: "ACTIVE" })) });
     await db.game.create({ data: { id: prefix + "-game", name: "Jeu de recette", source: "MANUAL", addedById: userId(0) } });
+    await db.userGame.createMany({ data: indices.flatMap(index => [
+      { userId: userId(index), gameId: prefix + "-game", owned: true, source: "PERSONAL" as const },
+      { userId: partnerId(index), gameId: prefix + "-game", owned: true, source: "PERSONAL" as const },
+    ]) });
     await db.communityTeam.createMany({ data: indices.map(index => ({ id: teamId(index), communityId, gameId: prefix + "-game", createdById: userId(index), name: "Équipe " + index, description: "Données fictives locales", platform: "PC", maxMembers: 2 })) });
     await db.communityTeamMember.createMany({ data: indices.map(index => ({ communityId, teamId: teamId(index), userId: userId(index) })) });
-    await db.towerChallengeDefinition.create({ data: { communityId, mode: "TEAM", title: "Défi local", instructions: "Recette sans Discord", rewardFloors: 3, active: true } });
+    await db.communityTeamMember.createMany({ data: indices.map(index => ({ communityId, teamId: teamId(index), userId: partnerId(index) })) });
+    await db.towerChallengeDefinition.create({ data: { communityId, mode: "TEAM", title: "Défi local", gameId: prefix + "-game", instructions: "Recette sans Discord", rewardFloors: 3, active: true } });
   }
   beforeAll(async () => {
     db = (await import("@/lib/prisma")).prisma as PrismaClient;

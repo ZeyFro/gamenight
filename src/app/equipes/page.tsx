@@ -24,7 +24,7 @@ export const metadata = pageMetadata("Équipes et aventures");
 
 const RESULTS: Record<string, string> = {
   created: "Ton équipe est créée.", joined: "Tu as rejoint l’équipe.", already: "Tu fais déjà partie de cette équipe.",
-  left: "Tu as quitté l’équipe.", dissolved_last_member: "Tu étais le dernier membre : l’équipe est dissoute et ses salons seront supprimés.",
+  left: "Tu as quitté l’équipe.", dissolved_last_member: "Tu étais le dernier membre : l’équipe est dissoute et ses salons seront supprimés.", confirm_dissolution: "Tu es le dernier membre : coche « Confirmer la dissolution » pour quitter et dissoudre l’équipe.", active_challenges: "Impossible pour l’instant : un défi de cette équipe est encore en cours.", open_report_or_appeal: "Impossible de dissoudre : un signalement ou une contestation de cette équipe est encore ouvert.", leader: "Tu es seul dans l’équipe : tu ne peux la quitter qu’avec un successeur, ou en la dissolvant.",
   duplicate_name: "Une équipe de cette communauté porte déjà ce nom.", closed: "Le recrutement est fermé.", full: "Cette équipe est complète.", missing: "Équipe introuvable.",
   limit: "Limite atteinte : trois équipes créées par période de 24 heures.",
   already_team: "Tu es déjà membre d’une équipe de cette communauté.",
