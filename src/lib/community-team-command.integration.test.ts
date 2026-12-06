@@ -422,10 +422,12 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       await db.towerChallengeAttempt.create({ data: { communityId: ids.community, userId: ids.creator, teamId: (await teamOf()).id, definitionId: definition.id, requestKey: "k-quit",
         title: "Défi", instructions: "Réaliser le défi.", rewardFloors: 1, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3_600_000), status: "ASSIGNED" } });
       const { teamLeaveBlockMessage } = await import("./community-team-command-rules");
-      expect(text(await run("quitter", CREATOR))).toBe(teamLeaveBlockMessage("active_challenges"));
-      expect(text(await run("quitter", CREATOR))).toContain("termine-le ou demande son retrait à l’arbitre");
+      // Le message NOMME le défi qui bloque et dit à qui s'adresser.
+      expect(text(await run("quitter", CREATOR))).toBe(teamLeaveBlockMessage("active_challenges", { challengeTitle: "Défi" }));
+      expect(text(await run("quitter", CREATOR))).toContain("« Défi »");
+      expect(text(await run("quitter", CREATOR))).toContain("/tower-admin retirer-defi");
       // La dissolution est bloquée de la même façon, avant même de demander la confirmation.
-      expect(text(await run("dissoudre", CREATOR))).toBe(teamLeaveBlockMessage("active_challenges", { isCreator: true }));
+      expect(text(await run("dissoudre", CREATOR))).toBe(teamLeaveBlockMessage("active_challenges", { isCreator: true, challengeTitle: "Défi" }));
       expect((await teamOf()).members).toHaveLength(1);
     });
 

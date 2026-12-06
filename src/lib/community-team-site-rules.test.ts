@@ -13,7 +13,7 @@ describe("messages de la page Équipes", () => {
     expect(TEAM_SITE_RESULTS.open_report_or_appeal).toBe(teamLeaveBlockMessage("open_report_or_appeal"));
     expect(TEAM_SITE_RESULTS.confirm_dissolution).toBe(teamLeaveBlockMessage("confirm_dissolution", { isCreator: false }));
     expect(TEAM_SITE_RESULTS.leader).toBe(teamLeaveBlockMessage("leader"));
-    expect(TEAM_SITE_RESULTS.active_challenges).toContain("termine-le ou demande son retrait à l’arbitre");
+    expect(TEAM_SITE_RESULTS.active_challenges).toContain("termine-le, ou demande à un arbitre");
   });
 
   it("chaque issue d'invitation, de réponse et de titre a un message, et il est préfixé dans les résultats", () => {

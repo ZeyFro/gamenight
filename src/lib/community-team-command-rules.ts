@@ -70,16 +70,26 @@ export function displayTeamTitle(title: string | null | undefined, isLeader: boo
   return title ?? (isLeader ? TEAM_TITLE_KEYWORDS.chef : TEAM_TITLE_KEYWORDS.membre);
 }
 
+/** Titre d'un défi tronqué proprement pour un message (sans mise en forme ni mention, 60 caractères au plus, « … » si coupé). */
+export function challengeTitleForMessage(title: string | null | undefined): string | null {
+  const clean = (title ?? "").replace(/[@#`*_~|<>\\]/g, "").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  const chars = Array.from(clean);
+  return chars.length > 60 ? `${chars.slice(0, 59).join("").trimEnd()}…` : clean;
+}
+
 export type TeamLeaveBlockReason = "active_challenges" | "open_report_or_appeal" | "confirm_dissolution" | "leader";
 
 /**
  * Message qui dit QUOI FAIRE quand le départ (ou la dissolution) est refusé. Fonction pure partagée par `/equipe quitter`,
  * `/equipe dissoudre` et le site. `isCreator` précise la voie de dissolution proposée au dernier membre.
  */
-export function teamLeaveBlockMessage(reason: TeamLeaveBlockReason, context: { isCreator?: boolean } = {}): string {
+export function teamLeaveBlockMessage(reason: TeamLeaveBlockReason, context: { isCreator?: boolean; challengeTitle?: string | null } = {}): string {
   switch (reason) {
-    case "active_challenges":
-      return "Tu participes à un défi en cours : termine-le ou demande son retrait à l’arbitre, puis réessaie.";
+    case "active_challenges": {
+      const named = context.challengeTitle ? ` « ${context.challengeTitle} »` : "";
+      return `Ton équipe a un défi d’équipe en cours${named} : termine-le, ou demande à un arbitre (Gérer le serveur) de le retirer avec \`/tower-admin retirer-defi\` (option \`equipe\`), puis réessaie.`;
+    }
     case "open_report_or_appeal":
       return "Un signalement ou une contestation est encore ouvert sur ton équipe : attends qu’un modérateur l’ait clos (ou écris au staff), puis réessaie.";
     case "confirm_dissolution":

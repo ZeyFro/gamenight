@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   add: vi.fn(), assign: vi.fn(), deactivate: vi.fn(), importPack: vi.fn(), list: vi.fn(),
-  importTeamPack: vi.fn(), retire: vi.fn(),
+  importTeamPack: vi.fn(), retire: vi.fn(), retireTeam: vi.fn(),
   edit: vi.fn(), error: vi.fn(), warn: vi.fn(),
 }));
 vi.mock("@/lib/tower-challenges", () => ({
@@ -13,6 +13,7 @@ vi.mock("@/lib/tower-challenges", () => ({
   importTeamTowerChallengeStarterPack: mocks.importTeamPack,
   listSoloTowerChallengeDefinitions: mocks.list,
   retireSoloTowerChallenge: mocks.retire,
+  retireTeamTowerChallenge: mocks.retireTeam,
 }));
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: mocks.edit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: mocks.error, warn: mocks.warn } }));
@@ -191,6 +192,28 @@ describe("retirer-defi", () => {
     mocks.edit.mockResolvedValue({ ok: true });
     await handleSignedTowerAdminInteraction(request("8"), now()).runTower?.();
     expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("aucun défi solo en cours") }));
+  });
+
+  it("equipe:true : retire le défi d'ÉQUIPE (jamais le solo), mêmes autorisations", async () => {
+    mocks.retireTeam.mockResolvedValue({ status: "RETIRED_TEAM" });
+    mocks.edit.mockResolvedValue({ ok: true });
+    const options = [{ type: 6, name: "joueur", value: "100000000000000005" }, { type: 5, name: "equipe", value: true }];
+    expect(handleSignedTowerAdminInteraction(request("0", options), now()).runTower).toBeUndefined();
+    await handleSignedTowerAdminInteraction(request("32", options), now()).runTower?.();
+    expect(mocks.retireTeam).toHaveBeenCalledWith({ guildId: guild, memberId: "100000000000000005", adminUserId: "100000000000000004" });
+    expect(mocks.retire).not.toHaveBeenCalled();
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Défi d’équipe en cours retiré") }));
+  });
+
+  it("equipe:false reste le retrait solo ; equipe mal typée refusée", async () => {
+    mocks.retire.mockResolvedValue({ status: "RETIRED" });
+    mocks.edit.mockResolvedValue({ ok: true });
+    const solo = [{ type: 6, name: "joueur", value: "100000000000000005" }, { type: 5, name: "equipe", value: false }];
+    await handleSignedTowerAdminInteraction(request("32", solo), now()).runTower?.();
+    expect(mocks.retire).toHaveBeenCalledTimes(1);
+    expect(mocks.retireTeam).not.toHaveBeenCalled();
+    const wrong = [{ type: 6, name: "joueur", value: "100000000000000005" }, { type: 3, name: "equipe", value: "oui" }];
+    expect(handleSignedTowerAdminInteraction(request("32", wrong), now()).status).toBe(400);
   });
 
   it("options invalides (absente, mauvais type, supplémentaire) : HTTP 400, aucun appel", () => {
