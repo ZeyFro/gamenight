@@ -23,10 +23,36 @@ describe("resolveProposalAvailability (soirée privée à 2, 30/11)", () => {
     expect(r.jouable).toBe(false);
   });
 
-  it("un votant qui ne possède pas le jeu manque, avec la raison", () => {
+  it("un votant qui ne possède pas le jeu compte comme joueur (Rob Run, 04/12)", () => {
     const r = resolveProposalAvailability(game, date, [owner("zey")], [user("melah"), user("zey")]);
+    expect(r.jouable).toBe(true);
+    expect(r.availableOwners.map((u) => u.id).sort()).toEqual(["melah", "zey"]);
+    expect(describeMissingPlayers(r.missing)).toBeNull();
+  });
+
+  it("3 votants sans aucun propriétaire : jouable pour un jeu de 3 joueurs", () => {
+    const r = resolveProposalAvailability({ minPlayers: 3, maxPlayers: 4 }, date, [], [user("a"), user("b"), user("c")]);
+    expect(r.jouable).toBe(true);
+    expect(r.missing).toEqual([]);
+  });
+
+  it("2 votants sans le jeu pour un minimum de 3 : pas jouable", () => {
+    const r = resolveProposalAvailability({ minPlayers: 3, maxPlayers: 4 }, date, [], [user("a"), user("b")]);
     expect(r.jouable).toBe(false);
-    expect(describeMissingPlayers(r.missing)).toBe("melah ne possède pas le jeu");
+  });
+
+  it("un propriétaire qui n'a pas voté reste compté s'il est dispo, sans doublon avec un votant propriétaire", () => {
+    const slot = { dayOfWeek: date.getUTCDay(), startTime: "19:00", endTime: "21:00" };
+    const r = resolveProposalAvailability(game, date, [owner("a", [slot]), owner("b")], [user("b"), user("b"), user("c")]);
+    expect(r.availableOwners.map((u) => u.id).sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("un votant sans le jeu explicitement indisponible ce jour-là n'est pas compté", () => {
+    const off = { date, available: false, startTime: null, endTime: null };
+    const c = { ...(user("c") as object), availabilityOverrides: [off] } as never;
+    const r = resolveProposalAvailability(game, date, [owner("a")], [user("a"), c]);
+    expect(r.jouable).toBe(false);
+    expect(describeMissingPlayers(r.missing)).toBe("c n'est pas dispo sur le créneau");
   });
 
   it("un votant indisponible explicitement ce jour-là manque", () => {
