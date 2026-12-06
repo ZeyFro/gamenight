@@ -34,6 +34,7 @@ import { excludeVetoed, isVoteVetoEnabled } from "@/lib/session-veto";
 import { loadVetoedProposalIds } from "@/lib/session-veto-db";
 import { logger } from "@/lib/logger";
 import { closeThreadOnEndSafely } from "@/lib/thread-close-on-end";
+import { notifySessionCancelledInApp } from "@/lib/session-cancel-notifications";
 import { requestSessionVoicePresenceStop } from "@/lib/voice-presence-coordination";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { isWithinDoneSessionHistoryWindow, isWithinHistoryWindow } from "@/lib/history-visibility";
@@ -377,6 +378,7 @@ export async function closeSession(
   const { winner, tie } = decision;
   if (!winner) {
     await closeThreadOnEndSafely("session", sessionId);
+    await notifyCancelledInAppSafely(sessionId);
     return { discord: announceViaBot ? { ok: true as const } : await announceSessionResult(session, null, false) };
   }
 
@@ -642,6 +644,15 @@ export async function closeSessionIfDue(sessionId: string): Promise<void> {
   await closeSession(sessionId);
 }
 
+/** Cloche du site après une annulation, APRÈS la transaction : un échec est journalisé et ne défait jamais l'annulation. */
+async function notifyCancelledInAppSafely(sessionId: string): Promise<void> {
+  try {
+    await notifySessionCancelledInApp(sessionId);
+  } catch (error) {
+    logger.warn("sessions", "Notification de soirée annulée non écrite.", { errorType: error instanceof Error ? error.name : "unknown" });
+  }
+}
+
 /**
  * Annulation manuelle (créateur) — historiquement AUCUNE annonce Discord
  * (contrairement à la clôture F6) : décision produit inchangée, une
@@ -670,6 +681,7 @@ export async function cancelSession(sessionId: string): Promise<void> {
     }
   });
   await closeThreadOnEndSafely("session", sessionId);
+  await notifyCancelledInAppSafely(sessionId);
 }
 
 /** Annule atomiquement les occurrences futures visibles du créateur et queue les éditions bot sans appel réseau. */
@@ -721,7 +733,10 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
     return canceled.map((session) => session.id);
   });
   if (canceledIds === null) return null;
-  for (const canceledId of canceledIds) await closeThreadOnEndSafely("session", canceledId);
+  for (const canceledId of canceledIds) {
+    await closeThreadOnEndSafely("session", canceledId);
+    await notifyCancelledInAppSafely(canceledId);
+  }
   return canceledIds;
 }
 
