@@ -321,6 +321,34 @@ describe.skipIf(!TEST_DATABASE_URL)(
         expect(Object.keys(body)).toEqual(["name"]);
       });
 
+      it.each([["auto", true], ["manuelle", false]] as const)("annonce d'annulation (%s) : « ❌ Soirée annulée » + date ; « Pas assez de joueurs » seulement pour la clôture automatique", async (_label, auto) => {
+        const creator = await makeUser({ discordName: "createur-annule-" + _label });
+        const session = await makeSession(creator.id, { announceViaBot: true, status: "VOTING", date: futureDate() });
+        const unplayable = await db.game.create({ data: { name: uniq("game"), source: "MANUAL", addedById: creator.id, minPlayers: 4 } });
+        await propose(session.id, unplayable.id, creator.id);
+        await announceLib.enqueueSessionCreationDeliveries(session.id);
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
+        await processOne(); // thread
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", type: 12 }));
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "msg-announce", channel_id: "thread-1" }));
+        await processOne(); // announce SEND
+
+        if (auto) await sessionsLib.closeSession(session.id);
+        else await sessionsLib.cancelSession(session.id);
+        expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).toBe("CANCELLED");
+
+        fetchMock.mockClear();
+        fetchMock.mockImplementation(async () => jsonResponse(200, { id: "msg-announce", channel_id: "thread-1", type: 12 }));
+        for (let i = 0; i < 6; i += 1) await processOne();
+        const edit = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/channels/thread-1/messages/msg-announce") && (init as RequestInit | undefined)?.method === "PATCH");
+        expect(edit).toBeDefined();
+        const embed = JSON.parse(String((edit?.[1] as RequestInit).body)).embeds[0] as { title: string; description: string };
+        expect(embed.title).toBe("❌ Soirée annulée");
+        expect(embed.description).toContain(formatDateTimeFr(session.date));
+        if (auto) expect(embed.description).toContain("Pas assez de joueurs");
+        else expect(embed.description).not.toContain("Pas assez de joueurs");
+      });
+
       it("C093 — SENT avec discordMessageId, un seul SEND par targetSlot, message posté conforme à l'événement de la soirée", async () => {
         const creator = await makeUser({ discordName: "createur-c093" });
         const session = await makeSession(creator.id, { date: futureDate() });

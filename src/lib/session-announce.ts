@@ -608,13 +608,20 @@ export async function enqueueSessionCreatorThreadMembership(sessionId: string, d
  * pour une mutation qui, elle aussi, n'a jamais eu lieu ; aucune livraison
  * fantôme ne peut donc apparaître pour une mutation qui n'a pas eu lieu.
  */
-export async function enqueueSessionAnnounceUpdate(sessionId: string, db?: NotificationDb): Promise<void> {
+export async function enqueueSessionAnnounceUpdate(
+  sessionId: string,
+  db?: NotificationDb,
+  options: { autoClosed?: boolean } = {},
+): Promise<void> {
   const event = await createNotificationEvent(
     {
       category: "SESSION",
       eventType: "SESSION_MODIFIED",
       sourceId: sessionId,
       occurrence: randomUUID(),
+      // Annulation par la clôture AUTOMATIQUE (aucun jeu jouable) : seule marque de cause, sans colonne dédiée. Elle reste
+      // lisible par tous les rendus ultérieurs de l'annonce (voir `wasAutoClosed`).
+      ...(options.autoClosed ? { payload: { cancelCause: AUTO_CLOSE_CANCEL_CAUSE } } : {}),
     },
     db
   );
@@ -1341,9 +1348,25 @@ function mentionContent(users: { discordId: string }[]): { text: string; userIds
   return { text: users.map((u) => `<@${u.discordId}>`).join(" "), userIds: users.map((u) => u.discordId) };
 }
 
-/** Soirée annulée sans jeu retenu : qui manquait et pourquoi (votants de la soirée seulement, même serveur). */
+const AUTO_CLOSE_CANCEL_CAUSE = "auto_close";
+
+/** La soirée a-t-elle été annulée par la clôture automatique (et non par son organisateur) ? Déduit d'un événement de mise à jour marqué. */
+async function wasAutoClosed(sessionId: string): Promise<boolean> {
+  const marked = await prisma.notificationEvent.findFirst({
+    where: { category: "SESSION", eventType: "SESSION_MODIFIED", sourceId: sessionId, payload: { path: ["cancelCause"], equals: AUTO_CLOSE_CANCEL_CAUSE } },
+    select: { id: true },
+  });
+  return marked !== null;
+}
+
+/**
+ * Soirée annulée : « Pas assez de joueurs » (avec qui manquait et pourquoi, votants de la soirée seulement, même serveur) UNIQUEMENT
+ * quand l'annulation vient de la clôture automatique faute de jeu jouable. Une annulation par l'organisateur reste neutre
+ * (« ❌ Soirée annulée » + la date) : on ne lui prête jamais un motif qu'on ne connaît pas.
+ */
 async function cancelReason(session: SessionWithVotes): Promise<string | null> {
   if (session.decidedGameId || session.proposals.length === 0) return null;
+  if (!(await wasAutoClosed(session.id))) return null;
   const availability = await getProposalAvailability(
     session.date,
     session.proposals.map((p) => p.game),

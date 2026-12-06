@@ -303,7 +303,8 @@ async function claimSessionCloseWithAnnounce(
     });
     if (result.count !== 1) return null;
     if (session.announceViaBot) {
-      await enqueueSessionAnnounceUpdate(sessionId, tx);
+      // Sans gagnant : annulation par la clôture automatique (motif « pas assez de joueurs » affiché, voir session-announce.ts).
+      await enqueueSessionAnnounceUpdate(sessionId, tx, { autoClosed: !winner });
       if (winner) {
         // B02 : PAS de « résumé » en plus — l'annonce éditée EST l'unique carte « Soirée validée » ; le message de mention (enqueueSessionValidated) n'est pas une seconde carte.
         await enqueueSessionValidated(sessionId, tx);
