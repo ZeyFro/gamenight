@@ -10,6 +10,7 @@ import { getWeekStart } from "@/lib/calendar-dates";
 import { announceSessionResult } from "@/lib/discord-announce";
 import {
   enqueueSessionAnnounceUpdate,
+  enqueueSessionThreadRename,
   enqueueSessionCreationDeliveries,
   enqueueSessionGamePing,
   enqueueSessionInviteSyncForNewInvites,
@@ -34,6 +35,7 @@ import { excludeVetoed, isVoteVetoEnabled } from "@/lib/session-veto";
 import { loadVetoedProposalIds } from "@/lib/session-veto-db";
 import { logger } from "@/lib/logger";
 import { closeThreadOnEndSafely } from "@/lib/thread-close-on-end";
+import { notifySessionCancelledInApp, type CancelledSessionFacts } from "@/lib/session-cancel-notifications";
 import { requestSessionVoicePresenceStop } from "@/lib/voice-presence-coordination";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { isWithinDoneSessionHistoryWindow, isWithinHistoryWindow } from "@/lib/history-visibility";
@@ -230,6 +232,7 @@ export async function updateSessionSchedule(
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       if (before && dateChanged) {
         await enqueueSessionDateChange(sessionId, tx, before.date);
+        await enqueueSessionThreadRename(sessionId, tx);
       }
     }
   });
@@ -300,10 +303,12 @@ async function claimSessionCloseWithAnnounce(
     });
     if (result.count !== 1) return null;
     if (session.announceViaBot) {
-      await enqueueSessionAnnounceUpdate(sessionId, tx);
+      // Sans gagnant : annulation par la clôture automatique (motif « pas assez de joueurs » affiché, voir session-announce.ts).
+      await enqueueSessionAnnounceUpdate(sessionId, tx, { autoClosed: !winner });
       if (winner) {
         // B02 : PAS de « résumé » en plus — l'annonce éditée EST l'unique carte « Soirée validée » ; le message de mention (enqueueSessionValidated) n'est pas une seconde carte.
         await enqueueSessionValidated(sessionId, tx);
+        await enqueueSessionThreadRename(sessionId, tx);
         // B01 : le jeu vient d'être retenu — seul moment où le ping du rôle de jeu peut partir pour une soirée créée sans jeu unique.
         await enqueueSessionGamePing(sessionId, tx, session.communityId);
         // B01 : la carte publique de #soirées naît (ou s'édite) au moment où le jeu est retenu — c'est ce que le testeur
@@ -377,6 +382,7 @@ export async function closeSession(
   const { winner, tie } = decision;
   if (!winner) {
     await closeThreadOnEndSafely("session", sessionId);
+    await notifyCancelledInAppSafely(session);
     return { discord: announceViaBot ? { ok: true as const } : await announceSessionResult(session, null, false) };
   }
 
@@ -522,6 +528,7 @@ export async function drawSessionGame(
     if (announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       await enqueueSessionValidated(sessionId, tx);
+      await enqueueSessionThreadRename(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
       // B01 : même raison que la clôture — le jeu retenu rend la soirée publique annonçable dans #soirées.
       await syncSessionPublicCard(sessionId, tx, session.communityId);
@@ -603,6 +610,7 @@ export async function chooseSessionGame(
     if (session.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
       await enqueueSessionValidated(sessionId, tx);
+      await enqueueSessionThreadRename(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
       // B01 : le choix manuel d'un jeu publie aussi la carte publique de #soirées.
       await syncSessionPublicCard(sessionId, tx, session.communityId);
@@ -642,6 +650,15 @@ export async function closeSessionIfDue(sessionId: string): Promise<void> {
   await closeSession(sessionId);
 }
 
+/** Cloche du site après une annulation, APRÈS la transaction : un échec est journalisé et ne défait jamais l'annulation. */
+async function notifyCancelledInAppSafely(session: CancelledSessionFacts): Promise<void> {
+  try {
+    await notifySessionCancelledInApp(session);
+  } catch (error) {
+    logger.warn("sessions", "Notification de soirée annulée non écrite.", { errorType: error instanceof Error ? error.name : "unknown" });
+  }
+}
+
 /**
  * Annulation manuelle (créateur) — historiquement AUCUNE annonce Discord
  * (contrairement à la clôture F6) : décision produit inchangée, une
@@ -657,19 +674,21 @@ export async function cancelSession(sessionId: string): Promise<void> {
   // de #99) : un crash entre les deux laisserait la session annulée en
   // base sans jamais éditer l'annonce Discord, qui resterait affichée
   // "en cours de vote" indéfiniment, en silence.
-  await prisma.$transaction(async (tx) => {
+  const cancelled = await prisma.$transaction(async (tx) => {
     const updated = await tx.session.update({
       where: { id: sessionId },
       data: { status: "CANCELLED" },
-      select: { announceViaBot: true },
+      select: { announceViaBot: true, id: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     // stopAt = instant réel (comparé aux horodatages Gateway), pas l'heure murale de wallClockNow().
     if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "PURGE", new Date(), wallClockNow());
     if (updated.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
     }
+    return updated;
   });
   await closeThreadOnEndSafely("session", sessionId);
+  await notifyCancelledInAppSafely(cancelled);
 }
 
 /** Annule atomiquement les occurrences futures visibles du créateur et queue les éditions bot sans appel réseau. */
@@ -683,7 +702,7 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
   if (!source?.recurrenceGroupId) return null;
 
   const scope = await getIsolationScope(userId);
-  const canceledIds = await prisma.$transaction(async (tx) => {
+  const canceledRows = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`
       SELECT "id" FROM "Session"
       WHERE "recurrenceGroupId" = ${source.recurrenceGroupId}
@@ -712,17 +731,20 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
         status: { in: ["VOTING", "SCHEDULED"] },
       },
       data: { status: "CANCELLED" },
-      select: { id: true, announceViaBot: true },
+      select: { id: true, announceViaBot: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     for (const session of canceled) {
       if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, session.id, "PURGE", new Date(), wallClockNow());
       if (session.announceViaBot) await enqueueSessionAnnounceUpdate(session.id, tx);
     }
-    return canceled.map((session) => session.id);
+    return canceled;
   });
-  if (canceledIds === null) return null;
-  for (const canceledId of canceledIds) await closeThreadOnEndSafely("session", canceledId);
-  return canceledIds;
+  if (canceledRows === null) return null;
+  for (const canceled of canceledRows) {
+    await closeThreadOnEndSafely("session", canceled.id);
+    await notifyCancelledInAppSafely(canceled);
+  }
+  return canceledRows.map((canceled) => canceled.id);
 }
 
 export async function markSessionDone(

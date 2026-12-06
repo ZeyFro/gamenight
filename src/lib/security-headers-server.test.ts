@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import nextConfig from "../../next.config";
+import nextConfig, { SECURITY_HEADERS_SOURCE } from "../../next.config";
 
 /**
  * S06 — en-têtes de sécurité réellement servis.
@@ -24,7 +24,7 @@ function headerValue(rule: HeaderRule, key: string): string | undefined {
 
 describe("S06 — en-têtes servis par next.config", () => {
   it("toutes les routes reçoivent les en-têtes de sécurité obligatoires", async () => {
-    const all = (await rules()).find((rule) => rule.source === "/:path*");
+    const all = (await rules()).find((rule) => rule.source === SECURITY_HEADERS_SOURCE);
     expect(all).toBeDefined();
     expect(headerValue(all!, "X-Content-Type-Options")).toBe("nosniff");
     expect(headerValue(all!, "X-Frame-Options")).toBe("DENY");
@@ -36,7 +36,7 @@ describe("S06 — en-têtes servis par next.config", () => {
   });
 
   it("la CSP est bloquante (pas de Report-Only) et couvre script-src", async () => {
-    const all = (await rules()).find((rule) => rule.source === "/:path*");
+    const all = (await rules()).find((rule) => rule.source === SECURITY_HEADERS_SOURCE);
     const csp = headerValue(all!, "Content-Security-Policy");
     expect(csp).toBeTruthy();
     expect(csp).toContain("default-src");

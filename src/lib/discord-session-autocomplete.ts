@@ -13,6 +13,7 @@ import { gameLabel } from "@/lib/discord-session-game-label";
  * la valeur reste l'identifiant de la soirée, relu avant toute écriture.
  */
 const MAX_CHOICES = 25;
+const CREATOR_SUFFIX = " (tu l’organises : utilise Annuler)";
 /** Soirées lues avant filtrage : assez pour que le texte saisi retrouve une soirée au-delà des 25 premières. */
 const FETCH_LIMIT = 100;
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
@@ -79,15 +80,17 @@ export function filterSessionCandidates(sessions: SessionView[], query: string):
 export function toSessionChoices(sessions: SessionView[], mode: SessionAutocompleteMode): SessionChoice[] {
   return sessions
     .filter((session) => (mode === "rejoindre" ? !session.isCreator && !session.isInvited : true))
-    .filter((session) => (mode === "quitter" ? session.isInvited : true))
+    .filter((session) => (mode === "quitter" ? session.isInvited || session.isCreator : true))
     .slice(0, MAX_CHOICES)
     .map((session) => {
       const seats = remainingSeats(session);
       const places = seats === null ? `${session.invitees.length + 1} participant(s)` : `${seats} place(s) libre(s)`;
-      return {
-        name: `${gameLabel(session)} · ${dateFormatter.format(session.date)} · ${places}`.slice(0, 100),
-        value: session.id,
-      };
+      const base = `${gameLabel(session)} · ${dateFormatter.format(session.date)} · ${places}`;
+      // Organisatrice : on ne quitte pas sa propre soirée, on l'annule ; le suffixe est toujours conservé (100 caractères au plus).
+      const name = mode === "quitter" && session.isCreator
+        ? `${base.slice(0, 100 - CREATOR_SUFFIX.length)}${CREATOR_SUFFIX}`
+        : base.slice(0, 100);
+      return { name, value: session.id };
     });
 }
 

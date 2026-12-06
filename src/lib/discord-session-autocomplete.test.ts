@@ -88,7 +88,18 @@ describe("autocomplétion /soiree", () => {
     const rows = [session(), session({ id: "session-2", isInvited: true }), session({ id: "session-3", isCreator: true })];
     expect(toSessionChoices(rows as never, "voir")).toHaveLength(3);
     expect(toSessionChoices(rows as never, "rejoindre").map((c) => c.value)).toEqual(["session-1"]);
-    expect(toSessionChoices(rows as never, "quitter").map((c) => c.value)).toEqual(["session-2"]);
+    // Organisatrice : sa soirée est proposée à « quitter » (libellé qui renvoie vers l'annulation), les invitations restent proposées.
+    const quitter = toSessionChoices(rows as never, "quitter");
+    expect(quitter.map((c) => c.value)).toEqual(["session-2", "session-3"]);
+    expect(quitter[0].name).not.toContain("tu l’organises");
+    expect(quitter[1].name).toContain("(tu l’organises : utilise Annuler)");
+  });
+
+  it("le libellé d'une soirée organisée garde le suffixe et reste sous les 100 caractères de Discord", () => {
+    const long = session({ id: "session-9", isCreator: true, game: "Un jeu au nom vraiment très très long ".repeat(5) });
+    const [choice] = toSessionChoices([long] as never, "quitter");
+    expect(choice.name.length).toBeLessThanOrEqual(100);
+    expect(choice.name.endsWith("(tu l’organises : utilise Annuler)")).toBe(true);
   });
 
   it("filtre sans accent et par organisateur", () => {

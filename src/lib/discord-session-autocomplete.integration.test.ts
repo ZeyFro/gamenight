@@ -89,19 +89,25 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     return (response as unknown as { body: Choices }).body.data.choices;
   }
 
-  it("ne propose que les soirées où le joueur est invité ACTIF, non terminées, de la communauté de la guilde, triées par date", async () => {
+  it("propose les soirées où le joueur est invité ACTIF ou qu'il organise (avec le suffixe Annuler), non terminées, de la communauté de la guilde, triées par date", async () => {
     const later = await makeSession({ invited: [ids.me], inDays: 9, game: "Valheim" });
     const sooner = await makeSession({ invited: [ids.me], inDays: 2, game: "Deadlock" });
     await makeSession({ invited: [], inDays: 4, game: "Pas inscrit" });
     await makeSession({ invited: [ids.me], status: "DONE", inDays: 5, game: "Terminée" });
     await makeSession({ invited: [ids.me], inDays: -2, game: "Passée" });
     await makeSession({ invited: [ids.me], communityId: ids.b, game: "Autre communauté" });
-    await makeSession({ creator: ids.me, game: "Organisée par moi" });
+    const organised = await makeSession({ creator: ids.me, game: "Organisée par moi", inDays: 3 });
+    await makeSession({ creator: ids.me, game: "Organisée terminée", status: "DONE" });
+    await makeSession({ creator: ids.me, game: "Organisée ailleurs", communityId: ids.b });
+    await makeSession({ creator: ids.other, invited: [ids.other], game: "Organisée par un autre" });
     const revoked = await makeSession({ invited: [ids.me], inDays: 6, game: "Quittée" });
     await db.sessionInvite.updateMany({ where: { sessionId: revoked, userId: ids.me }, data: { status: "REVOKED", revokedAt: new Date() } });
 
     const result = await choices();
-    expect(result.map((choice) => choice.value)).toEqual([sooner, later]);
+    expect(result.map((choice) => choice.value)).toEqual([sooner, organised, later]);
+    expect(result[1].name).toContain("Organisée par moi");
+    expect(result[1].name).toContain("tu l’organises : utilise Annuler");
+    expect(result[0].name).not.toContain("tu l’organises");
     expect(result[0].name).toContain("Deadlock");
     expect(result[0].name).toMatch(/\d{2}/);
     for (const choice of result) expect(choice.name.length).toBeLessThanOrEqual(100);
@@ -143,6 +149,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     expect(await leaveSession({ userId: ids.me, sessionId: organised })).toBe("creator");
     expect(await leaveSession({ userId: ids.me, sessionId: "reference-ancienne" })).toBe("missing");
     expect(await leaveSession({ userId: ids.me, sessionId: mine })).toBe("left");
-    expect(await choices()).toEqual([]);
+    // Il ne reste que la soirée organisée par le joueur, signalée comme telle ; celle d'un autre joueur reste invisible.
+    expect((await choices()).map((choice) => choice.value)).toEqual([organised]);
   });
 });

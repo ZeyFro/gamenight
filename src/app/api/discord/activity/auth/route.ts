@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAllowedActivityOrigin } from "@/lib/discord-activity-origin";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -6,8 +7,9 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   if (process.env.DISCORD_GAME_VOTE_ACTIVITY_ENABLED !== "true") return NextResponse.json({ error: "unavailable" }, { status: 404 });
   const appOrigin = new URL(request.url).origin;
-  if (request.headers.get("origin") !== appOrigin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const clientId = process.env.DISCORD_CLIENT_ID?.trim();
+  // Dans l'Activity la page est servie depuis <id>.discordsays.com : l'en-tête Origin n'est donc PAS celui de l'application.
+  if (!isAllowedActivityOrigin(request.headers.get("origin"), { appOrigin, clientId })) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const clientSecret = process.env.DISCORD_CLIENT_SECRET?.trim();
   const redirectUri = process.env.DISCORD_ACTIVITY_REDIRECT_URI?.trim();
   if (!clientId || !clientSecret || !redirectUri) return NextResponse.json({ error: "unavailable" }, { status: 503 });

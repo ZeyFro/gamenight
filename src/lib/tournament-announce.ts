@@ -1,4 +1,5 @@
 import { communityMemberUserWhere, isMemberOfCommunity } from "@/lib/community-isolation";
+import { buildTournamentThreadName } from "@/lib/discord-thread-name";
 import { notificationEventMatchesSource } from "@/lib/notification-delivery";
 import { randomUUID } from "crypto";
 import type { Tournament, TournamentMatch, TournamentParticipant, TournamentTeam, User } from "@prisma/client";
@@ -1277,7 +1278,7 @@ async function resolveThreadCreation(tournamentId: string, tournament: Tournamen
     kind: "create_thread",
     channelId: sent.discordChannelId,
     messageId: sent.discordMessageId,
-    name: `Tournoi — ${tournamentId.slice(0, 8)}`,
+    name: buildTournamentThreadName({ name: tournament.name }),
   };
   return { eligible: true, action };
 }
