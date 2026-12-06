@@ -142,7 +142,7 @@ describe.skipIf(!TEST_DATABASE_URL)("C124 — une seule source pour profils, éq
     expect(profile.profile.teams).toEqual([
       {
         name: siteTeams[0].name,
-        game: siteTeams[0].game.name,
+        game: siteTeams[0].game?.name,
         captain: siteTeams[0].captainId === userId,
         members: siteTeams[0]._count.members,
         maxMembers: siteTeams[0].maxMembers,

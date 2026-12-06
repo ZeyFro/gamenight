@@ -200,11 +200,11 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — espaces d'équipe Dis
 
     expect(await run({ ...base, intent: "provision" })).toEqual({ ok: true, data: {} });
     expect(await run({ ...base, intent: "provision" })).toEqual({ ok: true, data: {} });
-    // D5 : aucun rôle d'équipe, un salon textuel et un vocal, permissions nominatives par membre.
-    expect(calls.channels).toBe(2);
-    expect(created.map((channel) => channel.type).sort()).toEqual([0, 2]);
+    // Aucun rôle d'équipe, UN SEUL salon textuel (plus de vocal), permissions nominatives par membre.
+    expect(calls.channels).toBe(1);
+    expect(created.map((channel) => channel.type)).toEqual([0]);
     // Accès réservé : @everyone n'a pas « Voir le salon », seuls les membres de l'équipe sont autorisés (ni rôle d'équipe, ni autre cible).
-    expect(createdOverwrites).toHaveLength(2);
+    expect(createdOverwrites).toHaveLength(1);
     for (const overwrites of createdOverwrites) {
       expect(overwrites.filter((entry) => entry.target === "everyone")).toEqual([{ target: "everyone", deny: "1024" }]);
       expect(overwrites.filter((entry) => entry.target !== "everyone").map((entry) => `${entry.target}:${entry.userId}`).sort()).toEqual([
@@ -213,26 +213,25 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — espaces d'équipe Dis
     }
     expect(await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: ids.team } })).toMatchObject({
       channelId: "chan-flow",
-      voiceChannelId: "voice-flow",
+      voiceChannelId: null,
       roleId: null,
       guildId: GUILD,
     });
     expect([...new Set(calls.permissions)].sort()).toEqual([
       `chan-flow:${CREATOR_DISCORD}`, `chan-flow:${MEMBER_DISCORD}`,
-      `voice-flow:${CREATOR_DISCORD}`, `voice-flow:${MEMBER_DISCORD}`,
     ]);
 
     // Départ : les permissions nominatives des deux salons sont retirées, aucune progression écrite.
     await db.communityTeamMember.deleteMany({ where: { teamId: ids.team, userId: ids.member } });
     const xpBefore = await db.xpEvent.count();
     expect(await run({ ...base, intent: "member", discordId: MEMBER_DISCORD })).toEqual({ ok: true, data: {} });
-    expect([...new Set(calls.removed)].sort()).toEqual([`chan-flow:${MEMBER_DISCORD}`, `voice-flow:${MEMBER_DISCORD}`]);
+    expect([...new Set(calls.removed)].sort()).toEqual([`chan-flow:${MEMBER_DISCORD}`]);
     expect(await db.xpEvent.count()).toBe(xpBefore);
 
-    // Dissolution : plus aucun membre, les DEUX salons associés (et eux seuls) sont archivés par renommage.
+    // Dissolution : plus aucun membre, le salon associé (et lui seul) est archivé par renommage.
     await db.communityTeamMember.deleteMany({ where: { teamId: ids.team } });
     expect(await run({ ...base, intent: "reconcile" })).toEqual({ ok: true, data: {} });
-    expect(calls.renamed).toEqual(["chan-flow", "voice-flow"]);
+    expect(calls.renamed).toEqual(["chan-flow"]);
     expect((await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: ids.team } })).archived).toBe(true);
   });
 
@@ -369,7 +368,7 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — espaces d'équipe Dis
     await db.discordTeamSpace.update({ where: { teamId: ids.team }, data: { archived: false, deletedAt: new Date() } });
     expect(await spaceStore.countTeamSpaces({ communityId: ids.community })).toBe(0);
     expect(await provisionSecond()).toEqual({ ok: true, data: {} });
-    expect(await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: second.id } })).toMatchObject({ channelId: "chan-q2", voiceChannelId: "voice-q2" });
+    expect(await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: second.id } })).toMatchObject({ channelId: "chan-q2", voiceChannelId: null });
     expect(await spaceStore.countTeamSpaces({ communityId: ids.community })).toBe(1);
   });
 

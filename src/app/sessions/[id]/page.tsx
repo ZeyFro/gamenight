@@ -30,6 +30,7 @@ import { SESSION_SCHEDULE_ERROR_MESSAGES } from "@/lib/session-schedule";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { getMemberStats } from "@/lib/member-stats";
 import { VotingCountdown } from "@/components/VotingCountdown";
+import { getVotingState, votingBadgeLabel } from "@/lib/voting-state";
 import { VoteButton } from "@/components/VoteButton";
 import { VoterAvatars } from "@/components/VoterAvatars";
 import { VetoButton } from "@/components/VetoButton";
@@ -396,7 +397,15 @@ export default async function SessionDetailPage({
           <span
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
           >
-            {status.label}
+            {session.status === "VOTING"
+              ? votingBadgeLabel(
+                  getVotingState({
+                    closesAtMs: votingClosesAt(session).getTime(),
+                    nowMs: wallClockNow().getTime(),
+                    proposalCount: session.proposals.length,
+                  })
+                )
+              : status.label}
           </span>
         </div>
         {session.name && <p className="mt-1 text-sm capitalize text-muted">{formatDateTimeFr(session.date)}</p>}
@@ -406,7 +415,10 @@ export default async function SessionDetailPage({
           </a>
         )}
         {session.status === "VOTING" && (
-          <VotingCountdown deadline={votingClosesAt(session).toISOString()} />
+          <VotingCountdown
+            deadline={votingClosesAt(session).toISOString()}
+            proposalCount={session.proposals.length}
+          />
         )}
       </div>
 

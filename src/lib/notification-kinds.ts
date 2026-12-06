@@ -10,6 +10,8 @@
  * - `OPT_IN_ROLE_PING` : message portant le ping d'un rôle de jeu, réservé aux membres qui l'ont demandé (voir `buildGameRolePing`).
  * - `IN_APP_ONLY` : centre de notifications dans l'app seulement ; aucun envoi Discord (MP ni salon).
  * - `SYSTEM_ACTION` : opération d'administration exécutée par l'executor (synchronisation d'espaces, rôles…) ; ce n'est pas une notification.
+ *   `TEAM_SPACE_WELCOME` en fait partie : message unique du bot dans le salon PRIVÉ d'une équipe (visible des membres et du bot seulement,
+ *   jamais un salon public) ; ce n'est donc pas un « nouveau message public » au sens de D10.
  *
  * Un type absent de la liste est REFUSÉ (échec fermé) : un nouvel événement doit être classé ici, avec son test, avant d'envoyer quoi que ce soit.
  */
@@ -56,6 +58,8 @@ const PERSONAL_DM_EVENT_TYPES = [
   "ROULETTE_DM", "ROULETTE_DM_EDIT",
   "INSTANT_SESSION_INVITE", "INSTANT_SESSION_UPDATED",
   "TEAM_APPLICATION_NOTIFY", "TOURNAMENT_TEAM_NOTIFY",
+  // Invitation à une équipe (`/equipe inviter`), adressée à la personne invitée seule ; son pendant « MP non remis » va à l'inviteur seul.
+  "TEAM_INVITE",
   "ONBOARDING_REMINDER", "TOWER_AUTO_VALIDATED",
   // Demande d'approbation de l'annonce d'un podium, adressée à l'approbateur seul (C050).
   "TOWER_SEASON_PODIUM_PROPOSAL",
@@ -83,7 +87,7 @@ const THREAD_CONTEXT_EVENT_TYPES = [
 const IN_APP_ONLY_EVENT_TYPES: readonly string[] = [];
 
 const SYSTEM_ACTION_EVENT_TYPES = [
-  "SESSION_SPACE_SYNC", "PROJECT_SYNC", "TEAM_SPACE_SYNC", "PLAYER_CLASSIFIED_FORUM",
+  "SESSION_SPACE_SYNC", "PROJECT_SYNC", "TEAM_SPACE_SYNC", "TEAM_SPACE_WELCOME", "PLAYER_CLASSIFIED_FORUM",
   "ROLE_AUTOCREATE", "ROLE_CAPACITY_ALERT", "MODERATION_REPORT", "BOOSTER_SUPPORT_SYNC",
   "TOWER_SEASON_CHAMPION_ROLE",
 ] as const;

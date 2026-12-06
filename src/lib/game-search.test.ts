@@ -37,6 +37,12 @@ describe("filterLocalGames", () => {
   it("aucune correspondance : tableau vide", () => {
     expect(filterLocalGames(games, "zelda")).toEqual([]);
   });
+
+  it("alias courant (bug signalé par Maxime) : « CS2 » trouve « Counter-Strike 2 »", () => {
+    const withCs2 = [...games, { name: "Counter-Strike 2" }];
+    expect(filterLocalGames(withCs2, "CS2")).toEqual([{ name: "Counter-Strike 2" }]);
+    expect(filterLocalGames(withCs2, "cs2")).toEqual([{ name: "Counter-Strike 2" }]);
+  });
 });
 
 describe("excludeLocalIgdbIds", () => {
