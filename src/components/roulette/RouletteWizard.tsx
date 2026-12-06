@@ -1,6 +1,7 @@
 "use client";
 
 import { CreationForm } from "@/components/CreationForm";
+import { filterLocalGames } from "@/lib/game-search";
 
 import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -426,10 +427,7 @@ function ParticipantGamesCard({
   const [query, setQuery] = useState("");
   const full = selected.length >= GAMES_PER_PARTICIPANT;
 
-  const filtered = participant.games
-    .filter((g) => !selected.some((s) => s.id === g.id))
-    .filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .slice(0, 8);
+  const filtered = filterLocalGames(participant.games.filter((g) => !selected.some((s) => s.id === g.id)), query).slice(0, 8);
 
   return (
     <Card className="flex flex-col gap-3">

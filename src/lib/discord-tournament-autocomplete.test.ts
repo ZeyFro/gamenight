@@ -86,6 +86,9 @@ describe("autocomplétion /tournoi", () => {
     expect(filterTournamentCandidates(rows, "hiver")).toHaveLength(1);
     expect(filterTournamentCandidates(rows, "HIVER")).toHaveLength(1);
     expect(filterTournamentCandidates(rows, "zzz")).toHaveLength(0);
+    // Abréviation connue (« CS2 ») : trouve le tournoi d'un jeu « Counter-Strike 2 ».
+    const cs = [row({ id: "tournoi-cs", name: "Coupe", game: { name: "Counter-Strike 2" } }), row()];
+    expect(filterTournamentCandidates(cs as never, "CS2")).toHaveLength(1);
   });
 
   it("ne propose à la désinscription que les tournois du joueur", async () => {

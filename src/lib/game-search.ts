@@ -32,14 +32,25 @@ export function normalizeForSearch(value: string): string {
  * requête sans alias.
  */
 export function filterLocalGames<T extends { name: string }>(games: T[], query: string): T[] {
-  const terms = expandGameSearchQuery(query)
-    .map(normalizeForSearch)
-    .filter((t) => t.length > 0);
+  const terms = gameSearchTerms(query);
   if (terms.length === 0) return games;
-  return games.filter((g) => {
-    const name = normalizeForSearch(g.name);
-    return terms.some((t) => name.includes(t));
-  });
+  return games.filter((g) => matchesTerms(g.name, terms));
+}
+
+/** Termes normalisés d'une recherche de jeu : la saisie et, si c'est un alias connu, son nom développé. */
+export function gameSearchTerms(query: string): string[] {
+  return expandGameSearchQuery(query).map(normalizeForSearch).filter((t) => t.length > 0);
+}
+
+const matchesTerms = (text: string, terms: string[]) => {
+  const normalized = normalizeForSearch(text);
+  return terms.some((t) => normalized.includes(t));
+};
+
+/** Un texte (nom de jeu, éventuellement suivi d'autres mots) correspond-il à la recherche, alias compris ? Requête vide : oui. */
+export function matchesGameSearch(text: string, query: string): boolean {
+  const terms = gameSearchTerms(query);
+  return terms.length === 0 || matchesTerms(text, terms);
 }
 
 /**

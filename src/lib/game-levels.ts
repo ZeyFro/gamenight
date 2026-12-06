@@ -1,3 +1,4 @@
+import { gameNameSearchWhere } from "@/lib/game-search-aliases";
 import { canViewPote } from "@/lib/community-isolation";
 import { prisma } from "@/lib/prisma";
 import { isGameLevelsEnabled, MAX_GAME_LEVELS_PER_USER, type GameLevel } from "@/lib/game-levels-rules";
@@ -77,7 +78,7 @@ export async function listGameLevelChoices(
   const scope = {
     OR: [{ userGames: { some: { userId, owned: true } } }, { userLevels: { some: { userId } } }],
   };
-  const where = query ? { AND: [scope, { name: { contains: query, mode: "insensitive" as const } }] } : scope;
+  const where = query ? { AND: [scope, gameNameSearchWhere(query)] } : scope;
   const limit = Math.min(Math.max(options.limit ?? GAME_LEVEL_CHOICES_LIMIT, 1), 1000);
   const [choices, total] = await Promise.all([
     prisma.game.findMany({

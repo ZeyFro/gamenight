@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type CSSProperties } from "react";
+import { filterLocalGames } from "@/lib/game-search";
 import Image from "next/image";
 import {
   DndContext,
@@ -174,8 +175,7 @@ export function TierlistBoard({
   // Le filtre ne masque que l'affichage des cartes — `tierByGameId` (état
   // source de vérité pour le drag & drop) n'est jamais touché, donc
   // filtrer puis effacer la recherche ne fait perdre aucun classement.
-  const q = filter.trim().toLowerCase();
-  const visibleGames = q ? games.filter((g) => g.name.toLowerCase().includes(q)) : games;
+  const visibleGames = filterLocalGames(games, filter);
 
   const gamesByTier = new Map<Tier, TierlistGame[]>(TIER_ORDER.map((t) => [t, []]));
   const unranked: TierlistGame[] = [];

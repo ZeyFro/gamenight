@@ -95,6 +95,9 @@ describe("autocomplétion /soiree", () => {
     expect(filterSessionCandidates([session(), session({ game: "Éco" })] as never, "eco")).toHaveLength(1);
     expect(filterSessionCandidates([session()] as never, "maxime")).toHaveLength(1);
     expect(filterSessionCandidates([session()] as never, "zzz")).toHaveLength(0);
+    // Abréviation connue (« CS2 ») : trouve « Counter-Strike 2 », sans rien changer aux autres requêtes.
+    expect(filterSessionCandidates([session({ game: "Counter-Strike 2" }), session()] as never, "CS2")).toHaveLength(1);
+    expect(filterSessionCandidates([session({ game: "Counter-Strike 2" }), session()] as never, "cs2")).toHaveLength(1);
   });
 
   it("renvoie une liste vide sans révéler quoi que ce soit hors communauté", async () => {

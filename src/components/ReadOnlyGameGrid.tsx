@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { filterLocalGames } from "@/lib/game-search";
 import type { SVGProps } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -66,9 +67,7 @@ export function ReadOnlyGameGrid({
   }, [games, sortByOwners]);
 
   const filtered = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return sorted;
-    return sorted.filter((game) => game.name.toLowerCase().includes(q));
+    return filterLocalGames(sorted, filter);
   }, [sorted, filter]);
 
   if (games.length === 0) {

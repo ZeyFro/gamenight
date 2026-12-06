@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeForSearch, filterLocalGames, excludeLocalIgdbIds, uniqueGameOptions, uniqueLibraryGames, equivalentGameIds } from "@/lib/game-search";
+import { normalizeForSearch, matchesGameSearch, filterLocalGames, excludeLocalIgdbIds, uniqueGameOptions, uniqueLibraryGames, equivalentGameIds } from "@/lib/game-search";
 
 describe("normalizeForSearch (sélecteur de jeu, création de tournoi)", () => {
   it("aplatit la casse", () => {
@@ -199,5 +199,16 @@ describe("uniqueGameOptions (suggestions des formulaires de soirée et de tourno
     ];
 
     expect(uniqueGameOptions(games)).toEqual([games[0]]);
+  });
+});
+
+describe("matchesGameSearch", () => {
+  it("alias connu : « CS2 » trouve « Counter-Strike 2 », sans accent ni casse", () => {
+    expect(matchesGameSearch("Counter-Strike 2", "CS2")).toBe(true);
+    expect(matchesGameSearch("Pokémon Écarlate", "pokemon")).toBe(true);
+  });
+  it("requête vide : tout correspond ; requête sans lien : rien", () => {
+    expect(matchesGameSearch("Valheim", "  ")).toBe(true);
+    expect(matchesGameSearch("Valheim", "CS2")).toBe(false);
   });
 });

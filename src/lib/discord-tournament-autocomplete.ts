@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { matchesGameSearch } from "@/lib/game-search";
 import { publicTeamTournamentWhere } from "@/lib/tournament-team-guards";
 import { prisma } from "@/lib/prisma";
 import { resolveTournamentContext } from "@/lib/discord-tournament-commands";
@@ -70,11 +71,8 @@ interface CandidateRow {
 
 /** Recherche insensible aux accents et à la casse, comme le sélecteur du site. */
 export function filterTournamentCandidates(rows: CandidateRow[], query: string): CandidateRow[] {
-  const normalize = (value: string) =>
-    value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR");
-  const needle = normalize(query);
-  if (!needle) return rows;
-  return rows.filter((row) => normalize(`${row.name} ${row.game.name}`).includes(needle));
+  // Alias de jeu compris (« CS2 » trouve « Counter-Strike 2 »).
+  return rows.filter((row) => matchesGameSearch(`${row.name} ${row.game.name}`, query));
 }
 
 export async function listAutocompleteCandidates(input: {
