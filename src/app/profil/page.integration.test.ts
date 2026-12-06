@@ -72,7 +72,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil — prochaine soirée (Postgres iso
   async function render(user: { id: string; xpTotal?: number }) {
     currentUserMock.mockResolvedValue(user);
     // `type` d'un élément React = composant (référence circulaire) : ignoré.
-    return JSON.stringify(await Page(), (k, v) =>
+    return JSON.stringify(await Page({}), (k, v) =>
       k === "type" && typeof v !== "string" ? undefined : v
     );
   }
