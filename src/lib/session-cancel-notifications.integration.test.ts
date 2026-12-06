@@ -86,9 +86,11 @@ describe.skipIf(!TEST_DATABASE_URL)("cloche : soirée annulée (Postgres local)"
     expect(await titles("guest", "s1")).toHaveLength(1);
   });
 
-  it("soirée non annulée : rien n'est écrit", async () => {
+  it("rappeler la notification directement ne crée aucun doublon (idempotence)", async () => {
     const { notifySessionCancelledInApp } = await import("./session-cancel-notifications");
-    expect(await notifySessionCancelledInApp("s2")).toBe(0);
-    expect(await db.notification.count({ where: { title: "❌ Soirée annulée" } })).toBe(0);
+    await sessions.cancelSession("s1");
+    const facts = await db.session.findUniqueOrThrow({ where: { id: "s1" }, select: { id: true, date: true, communityId: true, createdById: true, createdViaRoulette: true } });
+    expect(await notifySessionCancelledInApp(facts)).toBe(0);
+    expect(await db.notification.count({ where: { relatedSessionId: "s1", title: "❌ Soirée annulée" } })).toBe(1);
   });
 });

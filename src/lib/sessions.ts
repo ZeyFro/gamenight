@@ -35,7 +35,7 @@ import { excludeVetoed, isVoteVetoEnabled } from "@/lib/session-veto";
 import { loadVetoedProposalIds } from "@/lib/session-veto-db";
 import { logger } from "@/lib/logger";
 import { closeThreadOnEndSafely } from "@/lib/thread-close-on-end";
-import { notifySessionCancelledInApp } from "@/lib/session-cancel-notifications";
+import { notifySessionCancelledInApp, type CancelledSessionFacts } from "@/lib/session-cancel-notifications";
 import { requestSessionVoicePresenceStop } from "@/lib/voice-presence-coordination";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { isWithinDoneSessionHistoryWindow, isWithinHistoryWindow } from "@/lib/history-visibility";
@@ -382,7 +382,7 @@ export async function closeSession(
   const { winner, tie } = decision;
   if (!winner) {
     await closeThreadOnEndSafely("session", sessionId);
-    await notifyCancelledInAppSafely(sessionId);
+    await notifyCancelledInAppSafely(session);
     return { discord: announceViaBot ? { ok: true as const } : await announceSessionResult(session, null, false) };
   }
 
@@ -651,9 +651,9 @@ export async function closeSessionIfDue(sessionId: string): Promise<void> {
 }
 
 /** Cloche du site après une annulation, APRÈS la transaction : un échec est journalisé et ne défait jamais l'annulation. */
-async function notifyCancelledInAppSafely(sessionId: string): Promise<void> {
+async function notifyCancelledInAppSafely(session: CancelledSessionFacts): Promise<void> {
   try {
-    await notifySessionCancelledInApp(sessionId);
+    await notifySessionCancelledInApp(session);
   } catch (error) {
     logger.warn("sessions", "Notification de soirée annulée non écrite.", { errorType: error instanceof Error ? error.name : "unknown" });
   }
@@ -674,20 +674,21 @@ export async function cancelSession(sessionId: string): Promise<void> {
   // de #99) : un crash entre les deux laisserait la session annulée en
   // base sans jamais éditer l'annonce Discord, qui resterait affichée
   // "en cours de vote" indéfiniment, en silence.
-  await prisma.$transaction(async (tx) => {
+  const cancelled = await prisma.$transaction(async (tx) => {
     const updated = await tx.session.update({
       where: { id: sessionId },
       data: { status: "CANCELLED" },
-      select: { announceViaBot: true },
+      select: { announceViaBot: true, id: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     // stopAt = instant réel (comparé aux horodatages Gateway), pas l'heure murale de wallClockNow().
     if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "PURGE", new Date(), wallClockNow());
     if (updated.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
     }
+    return updated;
   });
   await closeThreadOnEndSafely("session", sessionId);
-  await notifyCancelledInAppSafely(sessionId);
+  await notifyCancelledInAppSafely(cancelled);
 }
 
 /** Annule atomiquement les occurrences futures visibles du créateur et queue les éditions bot sans appel réseau. */
@@ -701,7 +702,7 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
   if (!source?.recurrenceGroupId) return null;
 
   const scope = await getIsolationScope(userId);
-  const canceledIds = await prisma.$transaction(async (tx) => {
+  const canceledRows = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`
       SELECT "id" FROM "Session"
       WHERE "recurrenceGroupId" = ${source.recurrenceGroupId}
@@ -730,20 +731,20 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
         status: { in: ["VOTING", "SCHEDULED"] },
       },
       data: { status: "CANCELLED" },
-      select: { id: true, announceViaBot: true },
+      select: { id: true, announceViaBot: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     for (const session of canceled) {
       if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, session.id, "PURGE", new Date(), wallClockNow());
       if (session.announceViaBot) await enqueueSessionAnnounceUpdate(session.id, tx);
     }
-    return canceled.map((session) => session.id);
+    return canceled;
   });
-  if (canceledIds === null) return null;
-  for (const canceledId of canceledIds) {
-    await closeThreadOnEndSafely("session", canceledId);
-    await notifyCancelledInAppSafely(canceledId);
+  if (canceledRows === null) return null;
+  for (const canceled of canceledRows) {
+    await closeThreadOnEndSafely("session", canceled.id);
+    await notifyCancelledInAppSafely(canceled);
   }
-  return canceledIds;
+  return canceledRows.map((canceled) => canceled.id);
 }
 
 export async function markSessionDone(

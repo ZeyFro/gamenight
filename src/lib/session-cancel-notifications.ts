@@ -16,14 +16,19 @@ export const SESSION_CANCELLED_NOTIFICATION_TITLE = "❌ Soirée annulée";
  * - Destinataires : ceux qui ont déjà une notification de cette soirée, dans la bonne communauté, ET qui sont encore invités ACTIFS
  *   (ou créateur) : un invité révoqué ou parti n'est jamais prévenu. Respecte la préférence « soirées » (`SESSION`, ou `ROULETTE`).
  * - Idempotent : qui a déjà sa notification « annulée » pour cette soirée n'en reçoit pas une seconde (double annulation, rejeu).
- * - Rien si la soirée n'est pas (ou plus) annulée. Aucun MP Discord. Best-effort : ne lève jamais (comme `createNotifications`).
+ * - Aucun MP Discord. Best-effort : ne lève jamais (comme `createNotifications`).
  */
-export async function notifySessionCancelledInApp(sessionId: string): Promise<number> {
-  const session = await prisma.session.findUnique({
-    where: { id: sessionId },
-    select: { id: true, status: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
-  });
-  if (!session || session.status !== "CANCELLED") return 0;
+export interface CancelledSessionFacts {
+  id: string;
+  date: Date;
+  communityId: string | null;
+  createdById: string;
+  createdViaRoulette: boolean;
+}
+
+/** L'appelant fournit les faits de la soirée qu'il vient d'ANNULER (statut CANCELLED déjà validé) : aucun accès direct au modèle Session ici. */
+export async function notifySessionCancelledInApp(session: CancelledSessionFacts): Promise<number> {
+  const sessionId = session.id;
   const scopedDb = scopedPrismaForCommunity(session.communityId);
   const prior = await scopedDb.notification.findMany({
     where: { relatedSessionId: sessionId, type: { in: ["SESSION_CREATED", "SESSION_RESULT"] } },
