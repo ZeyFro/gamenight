@@ -97,6 +97,7 @@ const BY_TITLE = new Map<string, TowerChallengeCategory>([
   ["L’expédition longue durée", "LONGUE_DUREE"],
   ["Le défi du jeu oublié", "DECOUVERTE"],
   ["La création de A à Z", "ARTISTIQUE"],
+  ["Le plan de secours", "GAMING"],
   ["Le guide du jeu pour les nouveaux", "CREATIF"],
   ["Le challenge sans arme principale", "GAMING"],
   ["Le jeu compétitif en progression", "LONGUE_DUREE"],

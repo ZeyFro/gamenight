@@ -7,6 +7,8 @@
  * proche sans être le même titre).
  */
 
+import { expandGameSearchQuery } from "@/lib/game-search-aliases";
+
 export interface LocalGameOption {
   id: string;
   name: string;
@@ -22,11 +24,22 @@ export function normalizeForSearch(value: string): string {
     .trim();
 }
 
-/** Jeux déjà dans l'appli dont le nom contient la recherche (substring, insensible casse/accents). Requête vide : tous les jeux. */
+/**
+ * Jeux déjà dans l'appli dont le nom contient la recherche (substring,
+ * insensible casse/accents). Requête vide : tous les jeux. Une requête qui
+ * correspond exactement à un alias connu (« CS2 », « LoL »…) matche aussi le
+ * nom développé (`expandGameSearchQuery`) : comportement inchangé pour toute
+ * requête sans alias.
+ */
 export function filterLocalGames<T extends { name: string }>(games: T[], query: string): T[] {
-  const q = normalizeForSearch(query);
-  if (!q) return games;
-  return games.filter((g) => normalizeForSearch(g.name).includes(q));
+  const terms = expandGameSearchQuery(query)
+    .map(normalizeForSearch)
+    .filter((t) => t.length > 0);
+  if (terms.length === 0) return games;
+  return games.filter((g) => {
+    const name = normalizeForSearch(g.name);
+    return terms.some((t) => name.includes(t));
+  });
 }
 
 /**

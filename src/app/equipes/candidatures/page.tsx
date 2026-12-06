@@ -1,3 +1,4 @@
+import { teamGameLabel } from "@/lib/community-teams-rules";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/current-user";
@@ -90,7 +91,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
       <section aria-labelledby="open-title" className="grid gap-3">
         <h2 id="open-title" className="font-semibold text-foreground">Équipes qui recrutent ({openTeams.length})</h2>
         {openTeams.length === 0 ? <EmptyState icon="🧭" title="Aucune équipe ne recrute pour le moment." /> : openTeams.map(team => <Card key={team.id} className="grid gap-2">
-          <div><p className="font-semibold text-foreground">{team.name}</p><p className="text-sm text-muted">{team.game.name} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
+          <div><p className="font-semibold text-foreground">{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
           <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
           <TeamCriteriaSummary criteria={criteriaByTeam.get(team.id)} />
           {pendingTeamIds.has(team.id) ? <p className="text-xs text-muted">Candidature en attente.</p> : <form action={applyToTeamAction} className="grid gap-2">

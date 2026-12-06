@@ -643,7 +643,36 @@ export async function enqueueSessionAnnounceUpdate(sessionId: string, db?: Notif
     );
   }
   await enqueueSessionDirectMessageEdits(sessionId, db);
+  await enqueueCancelledValidatedDirectMessageEdits(sessionId, db);
   await syncSessionPublicCard(sessionId, db as (NotificationDb & Pick<typeof prisma, "session">) | undefined);
+}
+
+/**
+ * Soirée annulée : les MP « Soirée validée » DÉJÀ envoyés (`dm:validated:`) sont
+ * édités aussi (« ❌ Soirée annulée », boutons retirés), jamais un nouveau MP.
+ * Statut relu via `db` (la transaction d'annulation). Événement à occurrence
+ * FIXE : une seconde annulation retombe sur les mêmes lignes (aucune édition de
+ * plus). Un MP fermé ou supprimé finit comme les autres éditions de MP.
+ */
+async function enqueueCancelledValidatedDirectMessageEdits(sessionId: string, db?: NotificationDb): Promise<void> {
+  if (!isSessionDirectMessageEnabled()) return;
+  const session = await ((db ?? prisma) as NotificationDb & Pick<typeof prisma, "session">).session.findUnique({ where: { id: sessionId }, select: { status: true } });
+  if (session?.status !== "CANCELLED") return;
+  const sent = await prisma.notificationDelivery.findMany({
+    where: { targetSlot: { startsWith: `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:dm:validated:` }, operation: "SEND", status: "SENT" },
+    select: { targetSlot: true, recipientKey: true },
+  });
+  if (sent.length === 0) return;
+  const event = await createNotificationEvent(
+    { category: "SESSION", eventType: "SESSION_DM_EDIT", sourceId: sessionId, occurrence: "cancelled:validated" },
+    db
+  );
+  for (const delivery of sent) {
+    await enqueueDelivery(
+      { eventId: event.id, channel: "DISCORD_DM", transport: "BOT", operation: "EDIT", recipientKey: delivery.recipientKey, targetSlot: delivery.targetSlot },
+      db
+    );
+  }
 }
 
 /**
@@ -1612,6 +1641,7 @@ function dmSubject(session: SessionWithVotes, parsed: ParsedDmRole, operation: "
   }
   if (parsed.base === "validated") {
     const winner = session.proposals.find((p) => p.gameId === session.decidedGameId);
+    if (operation === "EDIT" && session.status === "CANCELLED") return "❌ Soirée annulée";
     return winner ? `🎮 Soirée validée : ${winner.game.name}` : null;
   }
   if (parsed.base !== "announce") return null;
@@ -1654,7 +1684,7 @@ async function resolveSessionDirectMessage(
   if (parsed.base === "reminder" && !isSeatReminderRecipient(session.attendanceCapacity, session.createdById, parsed.userId, confirmedSeatIds, session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0)) return { eligible: false, reason: "preference_declined" };
   const operation = delivery.operation === "EDIT" ? "EDIT" : "SEND";
   if (session.deferredRoulette && operation === "SEND") return { eligible: false, reason: "expired" };
-  if (operation === "EDIT" && parsed.base !== "announce") return { eligible: false, reason: "unresolvable" };
+  if (operation === "EDIT" && parsed.base !== "announce" && !(parsed.base === "validated" && session.status === "CANCELLED")) return { eligible: false, reason: "unresolvable" };
   if (operation === "SEND" && session.status !== "VOTING" && session.status !== "SCHEDULED") {
     return { eligible: false, reason: "expired" };
   }
