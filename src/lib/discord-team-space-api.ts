@@ -11,6 +11,7 @@ import {
   removeGuildMemberRole,
   type DiscordRestFailure,
 } from "@/lib/discord-rest";
+import { logger } from "@/lib/logger";
 import type { OverwritePlan } from "@/lib/discord-team-spaces";
 import type { TeamSpaceDiscordApi } from "@/lib/discord-team-space-service";
 
@@ -25,6 +26,11 @@ import type { TeamSpaceDiscordApi } from "@/lib/discord-team-space-service";
  * `permissions: "0"` (voir `createGuildRole`), donc jamais administrateur.
  */
 export const TEAM_SPACE_BUDGET_MS = 8_000;
+
+/** Discord 10003 (Unknown Channel), 404 ou 400 « corps invalide » (50035) sur une création avec parent_id. */
+function isMissingParent(failure: DiscordRestFailure): boolean {
+  return failure.kind === "not_found" || (failure.kind === "invalid_request" && (failure.discordCode === 10003 || failure.discordCode === 50035));
+}
 
 function unwrap<T>(result: { ok: true; data: T } | DiscordRestFailure): T {
   if (!result.ok) throw new Error(`discord_${result.kind}`);
@@ -55,21 +61,20 @@ export function createDiscordTeamSpaceApi(executorDeadline?: Date): TeamSpaceDis
     async createRole(guildId, name) {
       return unwrap(await createGuildRole({ guildId, name, deadline: deadline() })).id;
     },
-    async createChannel(guildId, name, type, overwrites) {
+    async createChannel(guildId, name, type, overwrites, _roleId, parentId) {
       // `type` vient du plan : 0 = salon textuel, 2 = salon vocal.
-      // Chaque membre reçoit sa permission nominative, sans rôle d'équipe.
-      const created = unwrap(
-        await createSetupChannel({
-          guildId,
-          deadline: deadline(),
-          channel: {
-            name,
-            type,
-            permission_overwrites: buildOverwrites(guildId, overwrites),
-          },
-        })
-      );
-      return created.id;
+      // Chaque membre reçoit sa permission nominative, sans rôle d'équipe. Les overwrites sont
+      // TOUJOURS envoyés en entier : un salon créé dans une catégorie n'en hérite aucun accès.
+      const channel = { name, type, permission_overwrites: buildOverwrites(guildId, overwrites) };
+      const attempt = (parent: string | null) =>
+        createSetupChannel({ guildId, deadline: deadline(), channel: parent ? { ...channel, parent_id: parent } : channel });
+      let result = await attempt(parentId ?? null);
+      if (!result.ok && parentId && isMissingParent(result)) {
+        // Catégorie supprimée ou invalide : repli sans catégorie, une seule fois, sans boucle de reprise.
+        logger.warn("discord-team-space", "Catégorie des salons d’équipe introuvable : salon créé sans catégorie.");
+        result = await attempt(null);
+      }
+      return unwrap(result).id;
     },
     async setMemberPermission(channelId, userId, allow, action) {
       if (action === "remove") {
