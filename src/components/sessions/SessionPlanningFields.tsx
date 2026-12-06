@@ -17,7 +17,28 @@ const errors = {
 };
 const inputClass = "min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", initialTime = "", initialGuestIds = [] }: {
+/** Répétition de la soirée : mêmes champs postés (`recurrence`, `recurrenceCount`) qu'avant, état local. */
+export function SessionRecurrenceField() {
+  const [recurrence, setRecurrence] = useState("");
+  return <>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-muted" htmlFor="session-recurrence">Répéter la soirée</label>
+        <select id="session-recurrence" name="recurrence" value={recurrence} onChange={(event) => setRecurrence(event.target.value)} className={inputClass}>
+          <option value="">Une seule fois</option>
+          <option value="weekly">Chaque semaine, le même jour</option>
+          <option value="monthly">Chaque mois, le même rang de jour (ex. premier samedi)</option>
+        </select>
+        {recurrence && <div className="flex flex-col gap-1">
+          <label className="text-xs text-muted" htmlFor="session-recurrence-count">Nombre de soirées (première incluse)</label>
+          <select id="session-recurrence-count" name="recurrenceCount" defaultValue="4" className={inputClass}>
+            {[4, 8, 12].map((count) => <option key={count} value={count}>{count}</option>)}
+          </select>
+        </div>}
+      </div>
+  </>;
+}
+
+export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", initialTime = "", initialGuestIds = [], showRecurrence = true }: {
   potes: NotifyRecipientCandidate[];
   tags: NotifyTagOption[];
   minDate: string;
@@ -25,10 +46,11 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
   initialTime?: string;
   /** Personnes prévenues au départ : personne par défaut (MP seulement pour ce qui vise personnellement, A13) — l'appelant ne pré-coche jamais personne. */
   initialGuestIds?: string[];
+  /** Faux quand le parent place lui-même `SessionRecurrenceField` (section « Options avancées »). */
+  showRecurrence?: boolean;
 }) {
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initialTime);
-  const [recurrence, setRecurrence] = useState("");
   const [guestIds, setGuestIds] = useState(() => potes.filter((pote) => initialGuestIds.includes(pote.id)).map((pote) => pote.id));
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [result, setResult] = useState<SlotSuggestionsResult | null>(null);
@@ -59,20 +81,7 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
       <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-date">Date</label><input id="session-date" type="date" name="date" required min={minDate} value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></div>
       <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-time">Heure</label><input id="session-time" type="time" name="time" required value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} /></div>
     </div>
-    <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted" htmlFor="session-recurrence">Répéter la soirée</label>
-      <select id="session-recurrence" name="recurrence" value={recurrence} onChange={(event) => setRecurrence(event.target.value)} className={inputClass}>
-        <option value="">Une seule fois</option>
-        <option value="weekly">Chaque semaine, le même jour</option>
-        <option value="monthly">Chaque mois, le même rang de jour (ex. premier samedi)</option>
-      </select>
-      {recurrence && <div className="flex flex-col gap-1">
-        <label className="text-xs text-muted" htmlFor="session-recurrence-count">Nombre de soirées (première incluse)</label>
-        <select id="session-recurrence-count" name="recurrenceCount" defaultValue="4" className={inputClass}>
-          {[4, 8, 12].map((count) => <option key={count} value={count}>{count}</option>)}
-        </select>
-      </div>}
-    </div>
+    {showRecurrence && <SessionRecurrenceField />}
     <NotifyRecipientsField potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} />
     <section className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4" aria-labelledby="slot-suggestions-title" aria-busy={pending}>
       <h3 id="slot-suggestions-title" className="text-sm font-semibold">✦ Trouver le bon créneau</h3>
