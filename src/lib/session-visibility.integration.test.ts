@@ -243,6 +243,38 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
       expect((await db.sessionApplication.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("ACCEPTED");
     });
 
+    it("acceptation : un MP personnel (SESSION_DM) est enfilé pour le candidat, une seule fois ; le refus n'en enfile aucun", async () => {
+      vi.stubEnv("DISCORD_DM_SESSION_ENABLED", "true");
+      const { creator, stranger, application } = await makeScene();
+      const refused = await makeUser();
+      await apps.applyToSession(stranger.id, application.id, "");
+      await apps.applyToSession(refused.id, application.id, "");
+      const accepted = await db.sessionApplication.findUniqueOrThrow({ where: { sessionId_applicantId: { sessionId: application.id, applicantId: stranger.id } } });
+      const declined = await db.sessionApplication.findUniqueOrThrow({ where: { sessionId_applicantId: { sessionId: application.id, applicantId: refused.id } } });
+
+      expect(await apps.decideSessionApplication(creator.id, accepted.id, "ACCEPT")).toEqual({ ok: true });
+      expect(await apps.decideSessionApplication(creator.id, declined.id, "DECLINE")).toEqual({ ok: true });
+      // Rejouer la décision ne crée rien de plus (déjà non PENDING).
+      expect(await apps.decideSessionApplication(creator.id, accepted.id, "ACCEPT")).toEqual({ ok: false, reason: "not_pending" });
+
+      const dms = await db.notificationDelivery.findMany({
+        where: { channel: "DISCORD_DM", recipientKey: { in: [`user:${stranger.id}`, `user:${refused.id}`] }, targetSlot: { contains: `:SESSION:${application.id}:dm:accepted:` } },
+        include: { event: true },
+      });
+      expect(dms).toHaveLength(1);
+      expect(dms[0]).toMatchObject({ recipientKey: `user:${stranger.id}`, transport: "BOT", operation: "SEND" });
+      expect(dms[0].event).toMatchObject({ eventType: "SESSION_DM", sourceId: application.id });
+    });
+
+    it("acceptation : aucun MP enfilé quand les MP de soirée sont éteints", async () => {
+      vi.stubEnv("DISCORD_DM_SESSION_ENABLED", "");
+      const { creator, stranger, application } = await makeScene();
+      await apps.applyToSession(stranger.id, application.id, "");
+      const row = await db.sessionApplication.findFirstOrThrow({ where: { sessionId: application.id } });
+      await apps.decideSessionApplication(creator.id, row.id, "ACCEPT");
+      expect(await db.notificationDelivery.count({ where: { recipientKey: `user:${stranger.id}`, channel: "DISCORD_DM" } })).toBe(0);
+    });
+
     it("une candidature acceptée quand la capacité est atteinte rejoint la liste d'attente", async () => {
       const { creator, stranger } = await makeScene();
       const session = await makeSession(creator.id, "APPLICATION", { status: "SCHEDULED", attendanceCapacity: 1 });

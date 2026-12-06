@@ -214,7 +214,7 @@ const NO_MENTIONS_PARSE: { parse: [] } = { parse: [] };
  * L'ancien kind `update:<eventId>` n'est plus jamais mis en file (l'invitation
  * est éditée) ; ses lignes déjà en file sont abandonnées (`expired`).
  */
-type DmKind = "announce" | "validated" | `date:${string}` | `reminder:${string}` | `promotion:${string}`;
+type DmKind = "announce" | "validated" | `date:${string}` | `reminder:${string}` | `promotion:${string}` | `accepted:${string}`;
 
 function dmSlot(sessionId: string, kind: DmKind, userId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:dm:${kind}:${userId}`;
@@ -286,6 +286,22 @@ async function enqueueSessionDirectMessages<T extends { id: string }>(
 export async function enqueueSessionPromotionDm(sessionId: string, userId: string, createdViaRoulette: boolean, db?: NotificationDb): Promise<void> {
   if (!(createdViaRoulette ? isRouletteDirectMessageEnabled() : isSessionDirectMessageEnabled())) return;
   await enqueueSessionDirectMessages(sessionId, `promotion:${randomUUID()}`, [{ id: userId }], undefined, db);
+}
+
+/**
+ * MP « Candidature acceptée » au candidat d'une soirée SUR CANDIDATURE (le refus n'en envoie aucun : la
+ * cloche suffit). Idempotent : `accepted:<clé de décision>` est unique par décision (un rejeu retombe sur la
+ * même ligne). Même plafond de MP, même préférence `SESSION` que les autres MP de soirée ; envoi seulement si
+ * `DISCORD_DM_SESSION_ENABLED`. Écritures seulement, jamais d'appel Discord.
+ */
+export async function enqueueSessionApplicationAcceptedDm(
+  sessionId: string,
+  userId: string,
+  decisionKey: string,
+  db?: NotificationDb
+): Promise<void> {
+  if (!isSessionDirectMessageEnabled()) return;
+  await enqueueSessionDirectMessages(sessionId, `accepted:${decisionKey}`, [{ id: userId }], undefined, db);
 }
 
 /**
@@ -627,7 +643,36 @@ export async function enqueueSessionAnnounceUpdate(sessionId: string, db?: Notif
     );
   }
   await enqueueSessionDirectMessageEdits(sessionId, db);
+  await enqueueCancelledValidatedDirectMessageEdits(sessionId, db);
   await syncSessionPublicCard(sessionId, db as (NotificationDb & Pick<typeof prisma, "session">) | undefined);
+}
+
+/**
+ * Soirée annulée : les MP « Soirée validée » DÉJÀ envoyés (`dm:validated:`) sont
+ * édités aussi (« ❌ Soirée annulée », boutons retirés), jamais un nouveau MP.
+ * Statut relu via `db` (la transaction d'annulation). Événement à occurrence
+ * FIXE : une seconde annulation retombe sur les mêmes lignes (aucune édition de
+ * plus). Un MP fermé ou supprimé finit comme les autres éditions de MP.
+ */
+async function enqueueCancelledValidatedDirectMessageEdits(sessionId: string, db?: NotificationDb): Promise<void> {
+  if (!isSessionDirectMessageEnabled()) return;
+  const session = await ((db ?? prisma) as NotificationDb & Pick<typeof prisma, "session">).session.findUnique({ where: { id: sessionId }, select: { status: true } });
+  if (session?.status !== "CANCELLED") return;
+  const sent = await prisma.notificationDelivery.findMany({
+    where: { targetSlot: { startsWith: `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:dm:validated:` }, operation: "SEND", status: "SENT" },
+    select: { targetSlot: true, recipientKey: true },
+  });
+  if (sent.length === 0) return;
+  const event = await createNotificationEvent(
+    { category: "SESSION", eventType: "SESSION_DM_EDIT", sourceId: sessionId, occurrence: "cancelled:validated" },
+    db
+  );
+  for (const delivery of sent) {
+    await enqueueDelivery(
+      { eventId: event.id, channel: "DISCORD_DM", transport: "BOT", operation: "EDIT", recipientKey: delivery.recipientKey, targetSlot: delivery.targetSlot },
+      db
+    );
+  }
 }
 
 /**
@@ -1564,7 +1609,7 @@ export const sessionAnnounceResolver: DeliveryResolver = {
 interface ParsedDmRole {
   /** `announce`, `validated`, `date:<changeId>`, `reminder:<min>` (ou, hérité, `update:<id>`). */
   kind: string;
-  base: "announce" | "date" | "validated" | "update" | "reminder" | "promotion";
+  base: "announce" | "date" | "validated" | "update" | "reminder" | "promotion" | "accepted";
   userId: string;
 }
 
@@ -1574,7 +1619,7 @@ function parseDmRole(role: string, prefix: "dm:" | "dm-fallback:"): ParsedDmRole
   if (cut < 0) return null;
   const kind = rest.slice(0, cut);
   const base = kind.split(":")[0];
-  if (base !== "announce" && base !== "date" && base !== "validated" && base !== "update" && base !== "reminder" && base !== "promotion") {
+  if (base !== "announce" && base !== "date" && base !== "validated" && base !== "update" && base !== "reminder" && base !== "promotion" && base !== "accepted") {
     return null;
   }
   return { kind, base, userId: rest.slice(cut + 1) };
@@ -1587,6 +1632,7 @@ function parseDmRole(role: string, prefix: "dm:" | "dm-fallback:"): ParsedDmRole
  */
 function dmSubject(session: SessionWithVotes, parsed: ParsedDmRole, operation: "SEND" | "EDIT"): string | null {
   if (parsed.base === "promotion") return "🎉 Une place s’est libérée";
+  if (parsed.base === "accepted") return "✅ Candidature acceptée";
   if (parsed.base === "date") return "📅 Date modifiée";
   if (parsed.base === "reminder") {
     const minutesRemaining = (session.date.getTime() - wallClockNow().getTime()) / 60_000;
@@ -1595,6 +1641,7 @@ function dmSubject(session: SessionWithVotes, parsed: ParsedDmRole, operation: "
   }
   if (parsed.base === "validated") {
     const winner = session.proposals.find((p) => p.gameId === session.decidedGameId);
+    if (operation === "EDIT" && session.status === "CANCELLED") return "❌ Soirée annulée";
     return winner ? `🎮 Soirée validée : ${winner.game.name}` : null;
   }
   if (parsed.base !== "announce") return null;
@@ -1637,7 +1684,7 @@ async function resolveSessionDirectMessage(
   if (parsed.base === "reminder" && !isSeatReminderRecipient(session.attendanceCapacity, session.createdById, parsed.userId, confirmedSeatIds, session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0)) return { eligible: false, reason: "preference_declined" };
   const operation = delivery.operation === "EDIT" ? "EDIT" : "SEND";
   if (session.deferredRoulette && operation === "SEND") return { eligible: false, reason: "expired" };
-  if (operation === "EDIT" && parsed.base !== "announce") return { eligible: false, reason: "unresolvable" };
+  if (operation === "EDIT" && parsed.base !== "announce" && !(parsed.base === "validated" && session.status === "CANCELLED")) return { eligible: false, reason: "unresolvable" };
   if (operation === "SEND" && session.status !== "VOTING" && session.status !== "SCHEDULED") {
     return { eligible: false, reason: "expired" };
   }
@@ -1646,11 +1693,16 @@ async function resolveSessionDirectMessage(
 
   const recipient = await prisma.user.findUnique({ where: { id: parsed.userId } });
   if (!recipient) return { eligible: false, reason: "unresolvable" };
-  if (!(await isDmRecipientEligible(session, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
+  // Candidat accepté : la sélection `notifiedUserIds` du créateur ne s'applique pas (il n'y figure jamais),
+  // l'invitation ACTIVE et la préférence personnelle restent exigées.
+  const eligibilitySession = parsed.base === "accepted" ? { ...session, notifiedUserIds: null } : session;
+  if (!(await isDmRecipientEligible(eligibilitySession, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
 
   const rendering = await resolveAnnounceRendering(session);
   let body = subject;
-  if (operation === "SEND" && parsed.base === "promotion") {
+  if (operation === "SEND" && parsed.base === "accepted") {
+    body = `${subject} — Tu as été accepté·e à la soirée. ${absoluteSessionUrl(session.id)}`;
+  } else if (operation === "SEND" && parsed.base === "promotion") {
     body = `${subject} — Ta place est confirmée pour la soirée. ${absoluteSessionUrl(session.id)}`;
   } else if (operation === "SEND" && (parsed.base === "reminder" || parsed.base === "date" || parsed.base === "announce")) {
     const previousDate = parsed.base === "date" ? await previousDateForChange(session.id, parsed.kind.slice("date:".length)) : undefined;

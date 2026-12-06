@@ -45,3 +45,8 @@ Chaque type d'événement de la file porte un **genre explicite** (`src/lib/noti
 ## Limites
 - `buildGameRolePing` et `notifyGamePingOptIns` : le ping de rôle est branché sur la création d'une soirée ouverte (décision 3). Reste non branché : tournoi public, jeux gratuits.
 - Les chemins MP existants (soirée, tournoi, roulette, Jouer maintenant) ne sont pas réécrits : la politique les encadre au point de passage unique de l'executor, elle ne change pas leur contenu.
+
+## `/equipe` : invitation et bienvenue
+
+- `TEAM_INVITE` : MP personnel (genre `PERSONAL_DM`, catégorie ADMIN) avec boutons Accepter / Refuser, soumis au plafond de MP reçus et aux préférences ; MP fermé (`discord:dm_unavailable`) : invitation « non remise » et MP à l'inviteur.
+- `TEAM_SPACE_WELCOME` : action système (`SYSTEM_ACTION`), message de bienvenue unique dans le salon privé de l'équipe, sans mention, jamais un moment marquant public.

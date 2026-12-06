@@ -12,7 +12,23 @@ const SEPARATOR = " — ";
  * (jamais de nom de jeu coupé).
  */
 export function buildTowerChallengeTitle(gameName: string, challengeTitle: string): string {
-  const prefix = "🎮 Lance : " + gameName.trim();
+  return buildWithPrefix("🎮 Lance : " + gameName.trim(), challengeTitle);
+}
+
+/**
+ * Titre d'un défi de genre (catalogue #846) : « 🕹️ Genre : <genre> » puis le nom du défi. Aucun jeu n'est imposé,
+ * le genre est le repère affiché au joueur.
+ */
+export function buildTowerGenreChallengeTitle(genreLabel: string, challengeTitle: string): string {
+  return buildWithPrefix("🕹️ Genre : " + genreLabel.trim(), challengeTitle);
+}
+
+/** Titre du dernier repli « Un peu de tout » (n'importe quel genre, aucun jeu imposé). */
+export function buildTowerUnPeuDeToutTitle(challengeTitle: string): string {
+  return buildWithPrefix("🎲 Un peu de tout", challengeTitle);
+}
+
+function buildWithPrefix(prefix: string, challengeTitle: string): string {
   if (prefix.length >= TOWER_CHALLENGE_TITLE_MAX) return prefix;
   const remaining = TOWER_CHALLENGE_TITLE_MAX - prefix.length - SEPARATOR.length;
   const title = challengeTitle.trim();

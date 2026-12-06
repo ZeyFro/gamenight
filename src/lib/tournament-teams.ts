@@ -4,7 +4,7 @@ import { getCommunityTeamsCommunityId } from "@/lib/community-teams";
 import { prisma } from "@/lib/prisma";
 import { consumeDailyCreationQuota } from "@/lib/creation-quota";
 import { wallClockNow } from "@/lib/wallclock";
-import { advanceWinner, bracketSizeFor, declareWinner, totalRoundsFor } from "@/lib/tournaments";
+import { advanceWinner, bracketSizeFor, declareWinner, resolveCascadingByes, totalRoundsFor } from "@/lib/tournaments";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
 import { captainIdOf, captainSelect } from "@/lib/tournament-team-captain";
 import { enqueueTeamTournamentNotice } from "@/lib/tournament-team-notify";
@@ -283,6 +283,7 @@ export async function buildRegisteredTeamBracket(tx: Prisma.TransactionClient, t
     });
     await advanceWinner(tx, tournamentId, 1, match.position, winner, totalRounds, false, true);
   }
+  await resolveCascadingByes(tx, tournamentId, round1.map((m) => (m.team1Id ? 1 : 0) + (m.team2Id ? 1 : 0)), totalRounds, false, true);
   return "launched";
 }
 

@@ -63,6 +63,11 @@ export function nextTowerRankStep(floor: number | bigint, seasonChallenges: numb
   };
 }
 
+/** Libellé affiché d'un grade : seul « Régulars » est francisé (« Habitués »), la valeur technique reste inchangée. */
+export function towerRankLabel(rank: TowerPersonalRank): string {
+  return rank === "Régulars" ? "Habitués" : rank;
+}
+
 const TOWER_RANK_ORDER: Record<TowerPersonalRank, number> = {
   "Régulars": 0,
   Irregular: 1,
