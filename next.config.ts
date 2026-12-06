@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { LEGACY_REDIRECTS } from "./src/lib/legacy-redirects";
 import { buildCsp, isCspReportEnabled } from "./src/lib/csp-policy";
+import { DISCORD_ACTIVITY_FRAME_ANCESTORS } from "./src/lib/discord-activity-origin";
 
 // CSP BLOQUANTE (en-tête Content-Security-Policy) depuis le 23/11/2026, après
 // plusieurs semaines en Report-Only. `'unsafe-inline'` (scripts/styles) : Next
@@ -9,7 +10,7 @@ import { buildCsp, isCspReportEnabled } from "./src/lib/csp-policy";
 // bannières déjà enregistrées sur d'anciens hôtes.
 const isDev = process.env.NODE_ENV !== "production";
 const csp = buildCsp({ isDev, reportEnabled: isCspReportEnabled() });
-const discordActivityCsp = buildCsp({ isDev, reportEnabled: isCspReportEnabled(), frameAncestors: "https://discord.com https://*.discordsays.com" });
+const discordActivityCsp = buildCsp({ isDev, reportEnabled: isCspReportEnabled(), frameAncestors: DISCORD_ACTIVITY_FRAME_ANCESTORS });
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -24,6 +25,10 @@ const securityHeaders = [
   // HSTS : 2 ans, sous-domaines compris (le domaine .app est déjà en HTTPS obligatoire chez les navigateurs).
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
+// Toutes les pages SAUF l'Activity (`/discord/activity` et ses sous-chemins) : deux règles qui s'appliquent au même chemin ne
+// se retirent pas un en-tête, et `X-Frame-Options: DENY` de la règle globale accompagnait donc aussi l'Activity. La règle globale
+// l'exclut : l'Activity n'a que son propre jeu d'en-têtes (CSP `frame-ancestors` limitée à discord.com et *.discordsays.com).
+export const SECURITY_HEADERS_SOURCE = "/:path((?!discord/activity(?:/|$)).*)";
 const discordActivityHeaders = [
   ...securityHeaders.filter((header) => header.key !== "X-Frame-Options" && header.key !== "Content-Security-Policy"),
   { key: "Content-Security-Policy", value: discordActivityCsp },
@@ -37,7 +42,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      { source: SECURITY_HEADERS_SOURCE, headers: securityHeaders },
       { source: "/discord/activity", headers: discordActivityHeaders },
       { source: "/discord/activity/:path*", headers: discordActivityHeaders },
     ];

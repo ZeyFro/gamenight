@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import nextConfig from "../next.config";
+import nextConfig, { SECURITY_HEADERS_SOURCE } from "../next.config";
 
 async function headersFor(source: string) {
   const rules = await nextConfig.headers!();
@@ -10,7 +10,7 @@ async function headersFor(source: string) {
 
 describe("en-têtes de sécurité (next.config)", () => {
   it("posés sur toutes les routes", async () => {
-    const h = await headersFor("/:path*");
+    const h = await headersFor(SECURITY_HEADERS_SOURCE);
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
     expect(h["X-Frame-Options"]).toBe("DENY");
     expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
@@ -21,12 +21,12 @@ describe("en-têtes de sécurité (next.config)", () => {
   });
 
   it("HSTS : 2 ans, sous-domaines compris", async () => {
-    const h = await headersFor("/:path*");
+    const h = await headersFor(SECURITY_HEADERS_SOURCE);
     expect(h["Strict-Transport-Security"]).toBe("max-age=63072000; includeSubDomains");
   });
 
   it("CSP bloquante (plus de Report-Only)", async () => {
-    const h = await headersFor("/:path*");
+    const h = await headersFor(SECURITY_HEADERS_SOURCE);
     expect(h["Content-Security-Policy-Report-Only"]).toBeUndefined();
     const csp = h["Content-Security-Policy"];
     expect(csp).toBeDefined();
