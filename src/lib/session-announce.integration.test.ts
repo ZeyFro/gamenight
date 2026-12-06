@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
+import { buildSessionThreadName } from "@/lib/discord-thread-name";
 
 /**
  * Chantier annonces Discord bot (salons #🎮-soirées/#🏆-tournois et fils par
@@ -270,7 +271,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const threadReqBody = JSON.parse(String(threadInit.body));
         expect(threadReqBody.type).toBe(12);
         expect(threadReqBody.invitable).toBe(false);
-        expect(threadReqBody.name).toContain(session.id.slice(0, 8));
+        // Nom lisible (libellé neutre + date), jamais un fragment d'identifiant.
+        expect(threadReqBody.name).toBe(buildSessionThreadName({ date: session.date }));
+        expect(threadReqBody.name).not.toContain(session.id.slice(0, 8));
 
         // Le SEND vérifie d'abord (GET) que le fil référencé est bien
         // PRIVÉ avant d'y écrire quoi que ce soit.
@@ -287,6 +290,35 @@ describe.skipIf(!TEST_DATABASE_URL)(
           where: { targetSlot: `default-guild:SESSION:${session.id}:thread` },
         });
         expect(threadRow.discordThreadId).toBe("thread-1");
+      });
+
+      it("le fil est RENOMMÉ (PATCH) avec le jeu retenu et la nouvelle date ; un renommage sans fil créé attend, sans appel Discord", async () => {
+        const creator = await makeUser({ discordName: "createur-rename" });
+        const session = await makeSession(creator.id);
+        await announceLib.enqueueSessionCreationDeliveries(session.id);
+        // Fil pas encore créé : le renommage attend (aucun PATCH).
+        await announceLib.enqueueSessionThreadRename(session.id);
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
+        expect((await processOne())?.outcome).toBe("sent");
+        const game = await makeGame(creator.id);
+        const newDate = new Date(session.date.getTime() + 26 * 3_600_000);
+        await db.session.update({ where: { id: session.id }, data: { date: newDate } });
+        const proposal = await propose(session.id, game.id, creator.id);
+        await db.session.update({ where: { id: session.id }, data: { decidedGameId: game.id, status: "SCHEDULED" } });
+        expect(proposal).toBeDefined();
+        await announceLib.enqueueSessionThreadRename(session.id);
+        fetchMock.mockClear();
+        fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+          if ((init?.method ?? "GET") === "PATCH" && String(url).endsWith("/channels/thread-1")) return jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" });
+          return jsonResponse(200, { id: "msg-x", channel_id: "thread-1", type: 12 });
+        });
+        for (let i = 0; i < 6; i += 1) await processOne();
+        const patches = fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith("/channels/thread-1") && (init as RequestInit | undefined)?.method === "PATCH");
+        expect(patches.length).toBeGreaterThanOrEqual(1);
+        const body = JSON.parse(String((patches[patches.length - 1][1] as RequestInit).body));
+        expect(body.name).toBe(buildSessionThreadName({ gameName: game.name, date: newDate }));
+        expect(body.name.length).toBeLessThanOrEqual(100);
+        expect(Object.keys(body)).toEqual(["name"]);
       });
 
       it("C093 — SENT avec discordMessageId, un seul SEND par targetSlot, message posté conforme à l'événement de la soirée", async () => {
@@ -2604,6 +2636,15 @@ describe.skipIf(!TEST_DATABASE_URL)(
         fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "msg-validated", channel_id: "thread-1" }));
         const validatedOutcome = await processOne();
         expect(validatedOutcome?.outcome).toBe("sent");
+
+        // Le jeu retenu renomme le fil (« <jeu> · <date> ») : un seul PATCH, rien d'autre que le nom.
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
+        const renameOutcome = await processOne();
+        expect(renameOutcome?.outcome).toBe("sent");
+        const [renameUrl, renameInit] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+        expect(String(renameUrl)).toBe("https://discord.com/api/v10/channels/thread-1");
+        expect(renameInit.method).toBe("PATCH");
+        expect(JSON.parse(String(renameInit.body))).toEqual({ name: buildSessionThreadName({ gameName: game.name, date: session.date }) });
 
         expect(await processOne()).toBeNull(); // plus rien à traiter
 

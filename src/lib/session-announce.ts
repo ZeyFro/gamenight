@@ -15,6 +15,7 @@ import { resolveNotifiedUserIds } from "@/lib/notify-recipients";
 import { filterUsersByNotificationChannelPreference } from "@/lib/notification-channel-preferences";
 import { filterByActiveSessionInvite } from "@/lib/session-access";
 import { createNotifications } from "@/lib/notifications";
+import { buildSessionThreadName } from "@/lib/discord-thread-name";
 import { isSessionDirectMessageEnabled, isRouletteDirectMessageEnabled } from "@/lib/discord-bot-config";
 import { resolveSessionAnnounceConfig } from "@/lib/community-channels";
 import { countGamePingOptIns, isNotificationCenterEnabled } from "@/lib/game-ping-optin";
@@ -176,6 +177,9 @@ function gamePingSlot(sessionId: string): string {
 }
 function threadDeleteSlot(sessionId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:thread-delete`;
+}
+function threadRenameSlot(sessionId: string, changeId: string): string {
+  return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:thread-rename-${changeId}`;
 }
 function threadArchiveSlot(sessionId: string): string {
   return `${GUILD_SLOT_PREFIX}:SESSION:${sessionId}:thread-archive`;
@@ -1577,7 +1581,10 @@ export const sessionAnnounceResolver: DeliveryResolver = {
       return resolveGamePing(session, config);
     }
     if (role === "thread") {
-      return resolveThreadCreation(sessionId, config.channelId);
+      return resolveThreadCreation(session, config.channelId);
+    }
+    if (role.startsWith("thread-rename-")) {
+      return resolveThreadRename(session, sessionId);
     }
     if (role === "announce") {
       return resolveAnnounceDelivery(delivery, session);
@@ -1928,12 +1935,57 @@ async function resolvePublicCard(delivery: ClaimedDelivery, session: SessionWith
  * outils de modération/l'API même pour un fil privé, jamais d'y faire
  * apparaître une date ou un nom de jeu.
  */
-async function resolveThreadCreation(sessionId: string, channelId: string): Promise<Resolution> {
+async function resolveThreadCreation(session: SessionWithVotes, channelId: string): Promise<Resolution> {
   const action: ResolvedAction = {
     kind: "create_private_thread",
     channelId,
-    name: `Soirée — ${sessionId.slice(0, 8)}`,
+    name: sessionThreadName(session),
   };
+  return { eligible: true, action };
+}
+
+/** Nom lisible du fil : jeu retenu (sinon titre de la soirée, sinon libellé neutre) puis date. Relu de l'état COURANT à chaque appel. */
+function sessionThreadName(session: SessionWithVotes): string {
+  const winner = session.decidedGameId ? session.proposals.find((proposal) => proposal.gameId === session.decidedGameId) : undefined;
+  return buildSessionThreadName({ gameName: winner?.game.name ?? null, title: session.name, date: session.date });
+}
+
+/**
+ * Renomme le fil quand la DATE ou le JEU RETENU change (mêmes endroits que la mise à jour d'annonce : modification du créneau,
+ * clôture avec gagnant, tirage, choix manuel du jeu). Un événement par appel (occurrence aléatoire) ; le nom est relu au TRAITEMENT,
+ * donc plusieurs renommages en attente convergent vers le même nom courant. Un échec reste visible : l'executor le journalise et le réessaie.
+ */
+export async function enqueueSessionThreadRename(sessionId: string, db?: NotificationDb): Promise<void> {
+  const changeId = randomUUID();
+  const event = await createNotificationEvent(
+    { category: "SESSION", eventType: "SESSION_THREAD_RENAME", sourceId: sessionId, occurrence: changeId },
+    db
+  );
+  await enqueueDelivery(
+    {
+      eventId: event.id,
+      channel: "DISCORD_CHANNEL",
+      transport: "BOT",
+      // SEND (un créneau par changement, comme `thread-date-<id>`) : un EDIT n'est réclamé qu'après un SEND du MÊME créneau.
+      operation: "SEND",
+      recipientKey: "channel",
+      targetSlot: threadRenameSlot(sessionId, changeId),
+    },
+    db
+  );
+}
+
+async function resolveThreadRename(session: SessionWithVotes, sessionId: string): Promise<Resolution> {
+  if (isTerminalSessionStatus(session.status)) return { eligible: false, reason: "expired" };
+  const thread = await findSentDelivery(threadSlot(sessionId));
+  if (!thread?.discordThreadId) {
+    const pending = await prisma.notificationDelivery.findFirst({
+      where: { targetSlot: threadSlot(sessionId), operation: "SEND" }, orderBy: { sequence: "desc" }, select: { status: true },
+    });
+    return pending && (pending.status === "PENDING" || pending.status === "RESERVED")
+      ? { eligible: false, reason: "dependency_not_ready" } : { eligible: false, reason: "expired" };
+  }
+  const action: ResolvedAction = { kind: "rename_thread", threadId: thread.discordThreadId, name: sessionThreadName(session) };
   return { eligible: true, action };
 }
 
