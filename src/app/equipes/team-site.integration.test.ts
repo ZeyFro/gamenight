@@ -63,7 +63,7 @@ describe.skipIf(!TEST_DATABASE_URL)("page Équipes : règles du site = règles d
     try {
       await action(form(fields));
     } catch (error) {
-      const match = error instanceof Error ? /^REDIRECT:\/equipes(?:\/gestion)?\?result=(.+)$/.exec(error.message) : null;
+      const match = error instanceof Error ? /^REDIRECT:\/equipes(?:\/gestion)?\?result=([^&]+)(?:&until=\d+)?$/.exec(error.message) : null;
       if (!match) throw error;
       return match[1];
     }
@@ -307,6 +307,27 @@ describe.skipIf(!TEST_DATABASE_URL)("page Équipes : règles du site = règles d
       expect(["confirm_dissolution", "leader"]).toContain(blocked);
       expect(siteRules.TEAM_SITE_RESULTS[blocked]).toBe(rules.teamLeaveBlockMessage(blocked as "leader", { isCreator: false }));
       expect(await memberIds()).toEqual([ids.creator]);
+    });
+
+    it("après un départ : le départ et le refus de rejoindre portent la date de fin du délai de 7 jours", async () => {
+      await setupTeam("bob");
+      const teamId = (await teamOf()).id;
+      as("bob");
+      const redirectOf = async (action: (data: FormData) => Promise<void>, fields: Record<string, string>) => {
+        try { await action(form(fields)); } catch (error) { return error instanceof Error ? error.message : ""; }
+        throw new Error("l'action aurait dû rediriger");
+      };
+      const before = Date.now();
+      const left = await redirectOf(actions.leaveCommunityTeamAction, { teamId });
+      expect(left).toMatch(/^REDIRECT:\/equipes\?result=left&until=\d+$/);
+      const leftEnd = Number(/until=(\d+)/.exec(left)![1]);
+      expect(leftEnd).toBeGreaterThanOrEqual(before + 7 * 24 * 60 * 60 * 1000);
+      const refused = await redirectOf(actions.joinCommunityTeamAction, { teamId });
+      const end = Number(/^REDIRECT:\/equipes\?result=cooldown&until=(\d+)$/.exec(refused)![1]);
+      // Fin du délai = date du départ enregistré + 7 jours, à la milliseconde près de l'écriture en base.
+      expect(Math.abs(end - leftEnd)).toBeLessThan(60_000);
+      const membership = await db.membership.findUniqueOrThrow({ where: { communityId_userId: { communityId: ids.community, userId: ids.bob } } });
+      expect(end).toBe(membership.lastTeamLeftAt!.getTime() + 7 * 24 * 60 * 60 * 1000);
     });
 
     it("un défi en cours bloque le départ du dernier membre avec le texte exact de /equipe quitter", async () => {

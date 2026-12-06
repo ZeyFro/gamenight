@@ -8,6 +8,7 @@ import {
   displayTeamTitle,
   parseTeamName,
   parseTeamTitle,
+  teamCapacity,
   teamLeaveBlockMessage,
 } from "./community-team-command-rules";
 import { MAX_MEMBERS_PER_SPACE } from "./discord-team-spaces";
@@ -102,5 +103,17 @@ describe("teamLeaveBlockMessage (réutilisable par le site)", () => {
       expect(message.length).toBeGreaterThan(20);
       expect(message).not.toMatch(/@everyone|@here|<@/);
     }
+  });
+});
+
+describe("capacité effective d'une équipe (règle des 50)", () => {
+  it("n'est jamais plafonnée par l'ancienne valeur 2 à 8 d'une équipe existante", () => {
+    for (const legacy of [2, 4, 6, 8]) expect(teamCapacity(legacy)).toBe(TEAM_COMMAND_MAX_MEMBERS);
+    expect(TEAM_COMMAND_MAX_MEMBERS).toBe(50);
+  });
+
+  it("garde une valeur supérieure : aucune équipe existante n'est réduite", () => {
+    expect(teamCapacity(50)).toBe(50);
+    expect(teamCapacity(80)).toBe(80);
   });
 });

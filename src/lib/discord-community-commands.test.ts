@@ -226,7 +226,7 @@ describe("chargement du profil communautaire", () => {
     ]);
     const content = renderProfile(result.profile);
     expect(content).toContain("Étages gagnés par les défis : 12");
-    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/8");
+    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/50");
   });
 
   it("n'affiche ni identifiant Discord ni donnée privée", async () => {

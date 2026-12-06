@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { teamCapacity } from "@/lib/community-team-command-rules";
 
 /** Candidatures d'équipe (cahier §11.1). OFF par défaut : actif seulement si la valeur vaut exactement `true`. */
 export function isTeamApplicationsEnabled(): boolean {
@@ -38,7 +39,7 @@ export function teamApplicationBlock(input: {
 }): ApplyBlock | null {
   if (input.isMember) return "already_member";
   if (!input.isRecruiting) return "closed";
-  if (input.activeMembers >= input.maxMembers) return "full";
+  if (input.activeMembers >= teamCapacity(input.maxMembers)) return "full";
   if (input.existingStatus === "PENDING") return "pending";
   return null;
 }
