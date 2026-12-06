@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { findMany, upsert, update, transaction } = vi.hoisted(() => ({
+const { findMany, upsert, update, transaction, findUnique, createMany } = vi.hoisted(() => ({
+  findUnique: vi.fn(),
+  createMany: vi.fn(),
   findMany: vi.fn(),
   upsert: vi.fn(),
   update: vi.fn(),
@@ -9,8 +11,8 @@ const { findMany, upsert, update, transaction } = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    userNotificationPreference: { findMany, upsert },
-    user: { update },
+    userNotificationPreference: { findMany, upsert, createMany },
+    user: { update, findUnique },
     $transaction: transaction,
   },
 }));
@@ -28,7 +30,12 @@ describe("notification-preferences", () => {
     findMany.mockResolvedValue([]);
     upsert.mockReturnValue({ operation: "upsert" });
     update.mockReturnValue({ operation: "update" });
-    transaction.mockResolvedValue([]);
+    findUnique.mockResolvedValue({ silenceReminders: false });
+    createMany.mockResolvedValue({ count: 3 });
+    transaction.mockImplementation(async (callback: (tx: unknown) => unknown) => callback({
+      user: { update, findUnique },
+      userNotificationPreference: { upsert, createMany },
+    }));
   });
 
   it("sans ligne catégorielle, conserve exactement silenceReminders", () => {
@@ -100,12 +107,24 @@ describe("notification-preferences", () => {
       where: { id: "session-user" },
       data: { silenceReminders: true },
     });
+    // Les autres familles sont figées (activées) avant le miroir legacy : elles ne sont pas coupées avec les soirées.
+    expect(createMany).toHaveBeenCalledWith({
+      data: ["ROULETTE", "TOURNAMENT", "INSTANT_SESSION"].map((category) => ({ userId: "session-user", category, enabled: true })),
+      skipDuplicates: true,
+    });
+  });
+
+  it("rallumer les soirées ne fige rien et ne touche que SESSION et le miroir", async () => {
+    await setOwnNotificationPreference("session-user", "SESSION", true);
+    expect(createMany).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith({ where: { id: "session-user" }, data: { silenceReminders: false } });
   });
 
   it("rend les roulettes indépendantes sans modifier silenceReminders", async () => {
     await setOwnNotificationPreference("session-user", "ROULETTE", true);
     expect(upsert).toHaveBeenCalledOnce();
     expect(update).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
   });
 
   it("V2 — rend les tournois indépendants sans modifier silenceReminders (même traitement que ROULETTE)", async () => {
