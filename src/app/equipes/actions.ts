@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getCommunityTeamsCommunityId, createCommunityTeam, joinCommunityTeam, leaveCommunityTeam, setCommunityTeamRecruitment, setCommunityTeamIdentity, transferCommunityTeamCaptain, dissolveCommunityTeam } from "@/lib/community-teams";
-import { communityTeamSchema } from "@/lib/community-teams-rules";
+import { getCommunityTeamsCommunityId, joinCommunityTeam, leaveCommunityTeam, setCommunityTeamRecruitment, setCommunityTeamIdentity, transferCommunityTeamCaptain, dissolveCommunityTeam } from "@/lib/community-teams";
 import { parseTeamIdentity } from "@/lib/team-identity";
 import { idSchema } from "@/lib/validations";
+import { answerTeamInvitation } from "@/lib/community-team-invitations";
+import { createTeamByNameFromSite, inviteMemberFromSite, setTitleFromSite } from "@/lib/community-team-site";
 import { getTeamRecruitmentCriteriaCommunityId, saveTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { parseTeamRecruitmentCriteriaForm } from "@/lib/team-recruitment-criteria-rules";
 import {
@@ -31,21 +32,46 @@ async function authorizedUser(action: string) {
   return { user, communityId };
 }
 
+/** Création par le NOM seul (comme `/equipe creer`) : le nom est validé par `parseTeamName`, rien d'autre n'est lu dans le formulaire. */
 export async function createCommunityTeamAction(formData: FormData): Promise<void> {
   const { user, communityId } = await authorizedUser("createCommunityTeam");
-  const input = communityTeamSchema.safeParse({
-    gameId: formData.get("gameId"),
-    name: formData.get("name"),
-    description: formData.get("description"),
-    platform: formData.get("platform"),
-    maxMembers: formData.get("maxMembers"),
-  });
-  if (!input.success) done("invalid");
-  const result = await createCommunityTeam({ userId: user.id, communityId, ...input.data });
-  // Option A : une équipe créée et admissible demande tout de suite ses deux
-  // salons permanents (texte + vocal). No-op sans `DISCORD_TEAM_SPACES_ENABLED`.
+  const name = formData.get("name");
+  if (typeof name !== "string") done("invalid");
+  const result = await createTeamByNameFromSite(user.id, communityId, name);
+  // Option A : une équipe créée demande tout de suite son salon privé (UN salon texte). No-op sans `DISCORD_TEAM_SPACES_ENABLED`.
   if (result === "created") await requestTeamSpaceProvisionForCreator({ communityId, userId: user.id });
   done(result);
+}
+
+/** N'importe quel membre de l'équipe invite (même chemin que `/equipe inviter`) : l'inviteur est la session, jamais un champ du formulaire. */
+export async function inviteToTeamAction(formData: FormData): Promise<void> {
+  const { user, communityId } = await authorizedUser("inviteToTeam");
+  const inviteeId = idSchema.safeParse(formData.get("inviteeId"));
+  if (!inviteeId.success) done("invalid");
+  const result = await inviteMemberFromSite(user.id, communityId, inviteeId.data);
+  done(`invite_${result.status}`);
+}
+
+/** Réponse à une invitation reçue : seule l'invitation ADRESSÉE à la session est retrouvée (sinon « introuvable »). */
+export async function answerTeamInvitationAction(formData: FormData): Promise<void> {
+  const { user, communityId } = await authorizedUser("answerTeamInvitation");
+  const invitationId = idSchema.safeParse(formData.get("invitationId"));
+  const decision = formData.get("decision");
+  if (!invitationId.success || (decision !== "accept" && decision !== "decline")) done("invalid");
+  const answer = await answerTeamInvitation({ invitationId: invitationId.data, discordId: user.discordId, action: decision });
+  if (answer.status === "accepted" && answer.teamId) {
+    await requestTeamSpaceMemberSync({ communityId: answer.communityId ?? communityId, teamId: answer.teamId, discordId: user.discordId });
+  }
+  done(`answer_${answer.status}`);
+}
+
+/** Titre honorifique : réservé au créateur, revérifié par le service (`setTeamMemberTitle`). Aucun droit n'en découle. */
+export async function setTeamMemberTitleAction(formData: FormData): Promise<void> {
+  const { user, communityId } = await authorizedUser("setTeamMemberTitle");
+  const targetId = idSchema.safeParse(formData.get("memberId"));
+  const title = formData.get("title");
+  if (!targetId.success || typeof title !== "string") done("invalid");
+  done(`title_${await setTitleFromSite(user.id, communityId, targetId.data, title)}`);
 }
 
 export async function joinCommunityTeamAction(formData: FormData): Promise<void> {
@@ -116,12 +142,15 @@ export async function saveTeamRecruitmentCriteriaAction(formData: FormData): Pro
   doneManagement(await saveTeamRecruitmentCriteria(user.id, communityId, input.data));
 }
 
+/** Dissolution : réservée au CRÉATEUR de l'équipe (`authority: "creator"`, comme `/equipe dissoudre`), avec confirmation explicite. */
 export async function dissolveCommunityTeamAction(formData: FormData): Promise<void> {
   const { user, communityId } = await authorizedUser("dissolveCommunityTeam");
+  const fromTeamsPage = formData.get("from") === "equipes";
   const teamId = idSchema.safeParse(formData.get("teamId"));
-  if (!teamId.success || formData.get("confirm") !== "DISSOLVE") done("invalid");
+  if (!teamId.success || formData.get("confirm") !== "DISSOLVE") return fromTeamsPage ? done("invalid") : doneManagement("invalid");
   const formerMemberDiscordIds = await listTeamMemberDiscordIds(communityId, teamId.data);
-  const result = await dissolveCommunityTeam(user.id, communityId, teamId.data);
+  const result = await dissolveCommunityTeam(user.id, communityId, teamId.data, { authority: "creator" });
   if (result === "dissolved") await requestTeamSpaceAfterDissolution({ communityId, teamId: teamId.data, actorUserId: user.id, formerMemberDiscordIds });
-  doneManagement(result);
+  if (!fromTeamsPage) return doneManagement(result);
+  return done(result === "dissolved" ? "dissolve_dissolved" : result === "invalid" ? "dissolve_not_creator" : result);
 }

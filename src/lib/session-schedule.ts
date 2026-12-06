@@ -22,6 +22,25 @@ export const SESSION_SCHEDULE_ERROR_MESSAGES: Record<string, string> = {
   [VALIDATION_ERROR_KEY]: VALIDATION_ERROR_MESSAGE,
 };
 
+/**
+ * Fin de vote par défaut calculée depuis un décalage en heures avant la
+ * soirée. Si ce moment est déjà passé (ou n'est plus dans le futur), on
+ * retombe sur 30 min avant la soirée ; si même celui-ci n'est pas dans le
+ * futur, on garde le décalage brut (le contrôle suivant arbitrera).
+ * Une soirée lointaine garde exactement le décalage demandé.
+ */
+export function defaultVotingDeadline(
+  date: Date,
+  offsetHours: number,
+  now: Date
+): { votingDeadline: Date; adjusted: boolean } {
+  const requested = new Date(date.getTime() - offsetHours * 60 * 60 * 1000);
+  if (requested.getTime() > now.getTime()) return { votingDeadline: requested, adjusted: false };
+  const fallback = new Date(date.getTime() - MIN_VOTING_BUFFER_MS);
+  if (fallback.getTime() > now.getTime()) return { votingDeadline: fallback, adjusted: true };
+  return { votingDeadline: requested, adjusted: false };
+}
+
 export interface SessionScheduleInput {
   dateStr: string;
   timeStr: string;
@@ -57,14 +76,16 @@ export function resolveSessionSchedule(
   const now = wallClockNow();
 
   let votingDeadline: Date;
+  let deadlineAdjusted = false;
   if (input.deadlineDateStr && input.deadlineTimeStr) {
     votingDeadline = parseDateAndTime(input.deadlineDateStr, input.deadlineTimeStr);
   } else {
     const offsetHours = Number(input.deadlineOffset || "6") || 6;
-    votingDeadline = new Date(date.getTime() - offsetHours * 60 * 60 * 1000);
+    const resolved = defaultVotingDeadline(date, offsetHours, now);
+    votingDeadline = resolved.votingDeadline;
+    deadlineAdjusted = resolved.adjusted;
   }
 
-  let deadlineAdjusted = false;
   if (votingDeadline.getTime() <= now.getTime()) {
     votingDeadline = new Date(now.getTime() + MIN_VOTING_BUFFER_MS);
     deadlineAdjusted = true;

@@ -37,6 +37,12 @@ describe("filterLocalGames", () => {
   it("aucune correspondance : tableau vide", () => {
     expect(filterLocalGames(games, "zelda")).toEqual([]);
   });
+
+  it("alias courant (bug signalé par Maxime) : « CS2 » trouve « Counter-Strike 2 »", () => {
+    const withCs2 = [...games, { name: "Counter-Strike 2" }];
+    expect(filterLocalGames(withCs2, "CS2")).toEqual([{ name: "Counter-Strike 2" }]);
+    expect(filterLocalGames(withCs2, "cs2")).toEqual([{ name: "Counter-Strike 2" }]);
+  });
 });
 
 describe("excludeLocalIgdbIds", () => {
@@ -171,5 +177,27 @@ describe("uniqueLibraryGames (doublons de la bibliothèque)", () => {
       { id: "b", name: "Hades II", steamAppId: 1145350, igdbId: null },
     ];
     expect(uniqueLibraryGames(games)).toEqual(games);
+  });
+});
+
+describe("uniqueGameOptions (suggestions des formulaires de soirée et de tournoi)", () => {
+  it("ne ressort qu'une fois un même jeu écrit avec une casse, des accents ou des espaces différents", () => {
+    const games = [
+      { id: "a", name: "9 Kings", steamAppId: 1, igdbId: null },
+      { id: "b", name: "  9  KINGS ", steamAppId: null, igdbId: 2 },
+      { id: "c", name: "Pokémon", steamAppId: null, igdbId: 3 },
+      { id: "d", name: "pokemon", steamAppId: null, igdbId: 3 },
+    ];
+
+    expect(uniqueGameOptions(games).map((g) => g.id)).toEqual(["a", "c"]);
+  });
+
+  it("replie deux lignes de même steamAppId", () => {
+    const games = [
+      { id: "a", name: "9 Kings", steamAppId: 5, igdbId: 9 },
+      { id: "b", name: "9 Kings", steamAppId: 5, igdbId: null },
+    ];
+
+    expect(uniqueGameOptions(games)).toEqual([games[0]]);
   });
 });
