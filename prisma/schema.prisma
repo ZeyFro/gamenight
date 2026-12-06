@@ -59,6 +59,8 @@ model User {
   teamRecruitersNamed CommunityTeamRecruiter[] @relation("TeamRecruiterNamer")
   teamTournamentGuests TeamTournamentGuest[] @relation("TeamGuestUser")
   teamTournamentGuestsInvited TeamTournamentGuest[] @relation("TeamGuestInviter")
+  teamInvitationsReceived CommunityTeamInvitation[] @relation("TeamInvitationInvitee")
+  teamInvitationsSent CommunityTeamInvitation[] @relation("TeamInvitationInviter")
   captainTeams CommunityTeam[] @relation("CommunityTeamCaptain")
   towerChallengeAttempts TowerChallengeAttempt[]
   towerChallengeParticipations TowerChallengeAttemptParticipant[]
@@ -504,6 +506,17 @@ model Game {
 
   @@unique([steamAppId])
   @@unique([igdbId])
+}
+
+// Tower : défis « succès Steam » (attribution liée au jeu, PR 1/3). Cache global par appid, même principe que
+// `Game.igdbDetails`/`igdbDetailsFetchedAt` : `ISteamUserStats/GetSchemaForGame` et
+// `GetGlobalAchievementPercentagesForApp` ne sont jamais appelés à chaque attribution, seulement si absent ou
+// périmé (24 h, `TOWER_STEAM_ACHIEVEMENT_CACHE_FRESHNESS_MS`). Pas de communityId : catalogue Steam global, comme `Game`.
+model TowerSteamAchievementCache {
+  appId Int @id
+  // [{ apiName, name, description, percent }], déjà fusionné schéma + taux mondial.
+  achievements Json
+  fetchedAt    DateTime @default(now())
 }
 
 // Sprint 3 — card "Actu gaming" sur la Home. Cache des news Steam
@@ -3175,6 +3188,7 @@ model Community {
   tournamentMatchReports TournamentMatchReport[]
   teamRecruiters CommunityTeamRecruiter[]
   teamTournamentGuests TeamTournamentGuest[]
+  teamInvitations CommunityTeamInvitation[]
   teamRecruitmentCriteria TeamRecruitmentCriteria[]
   discordTeamSpaces DiscordTeamSpace[]
   boosterSupports BoosterSupport[]
@@ -3227,6 +3241,8 @@ model Community {
   playerClassifiedsEnabled Boolean @default(false)
   communityTeamsEnabled Boolean @default(false)
   towerLevelsPerFloor Int @default(10)
+  // Identifiants des rôles Discord EXISTANTS proposés comme « rôles de jeu » sur /profil/roles (vide = repli sur le séparateur « ━━ JEUX ━━ »).
+  gameRoleIds String[] @default([])
 
   // Null seulement pour la communauté par défaut tant que
   // `DISCORD_BOT_GUILD_ID` n'est pas renseignée.
@@ -3357,7 +3373,8 @@ enum MicrophoneRequirement {
 model CommunityTeam {
   id          String   @id @default(cuid())
   communityId String
-  gameId      String
+  // Null = équipe créée par `/equipe creer` (nom seul, sans jeu principal).
+  gameId      String?
   createdById String
   captainId String?
   name        String   @db.VarChar(80)
@@ -3373,7 +3390,7 @@ model CommunityTeam {
   updatedAt   DateTime @updatedAt
 
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  game      Game      @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  game      Game?     @relation(fields: [gameId], references: [id], onDelete: Restrict)
   createdBy User      @relation("CommunityTeamCreator", fields: [createdById], references: [id], onDelete: Cascade)
   captain User? @relation("CommunityTeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
   members   CommunityTeamMember[]
@@ -3383,6 +3400,7 @@ model CommunityTeam {
   tournamentEntries TournamentTeamEntry[]
   recruiters CommunityTeamRecruiter[]
   tournamentGuests TeamTournamentGuest[]
+  invitations CommunityTeamInvitation[]
   recruitmentCriteria TeamRecruitmentCriteria?
   discordSpaces DiscordTeamSpace[]
   challengesSent TeamChallenge[] @relation("ChallengerTeam")
@@ -3399,6 +3417,8 @@ model CommunityTeamMember {
   teamId      String
   userId      String
   joinedAt    DateTime @default(now())
+  // Titre HONORIFIQUE (« Adjoint », texte libre court) posé par le créateur : aucune règle d'accès n'en dépend. Null = titre par défaut.
+  title       String?  @db.VarChar(24)
 
   community Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
   team      CommunityTeam @relation(fields: [teamId, communityId], references: [id, communityId], onDelete: Cascade)
@@ -3407,6 +3427,39 @@ model CommunityTeamMember {
   @@unique([teamId, userId])
   @@unique([communityId, userId])
   @@index([communityId, userId])
+}
+
+// Invitation à une équipe par `/equipe inviter` (MP Discord avec boutons). Une ligne par (équipe, invité) : une nouvelle
+// invitation après refus, expiration ou départ réutilise la même ligne (`invitedAt` et `expiresAt` réinitialisés).
+// PENDING au-delà de `expiresAt` = expirée (jamais une écriture : l'état est calculé à la lecture).
+enum TeamInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  // Le MP n'a pas pu être remis (MP fermés ou bloqués) : l'invité n'a rien reçu.
+  UNDELIVERED
+}
+
+model CommunityTeamInvitation {
+  id          String               @id @default(cuid())
+  communityId String
+  teamId      String
+  inviteeId   String
+  invitedById String
+  status      TeamInvitationStatus @default(PENDING)
+  invitedAt   DateTime             @default(now())
+  expiresAt   DateTime
+  decidedAt   DateTime?
+
+  community Community     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  team      CommunityTeam @relation(fields: [teamId, communityId], references: [id, communityId], onDelete: Cascade)
+  invitee   User          @relation("TeamInvitationInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  invitedBy User          @relation("TeamInvitationInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, inviteeId])
+  @@index([communityId, inviteeId, status])
+  @@index([teamId, status])
 }
 
 // Visibilité du profil (cahier §12.3 : respecter le choix de visibilité). Table séparée plutôt qu'une colonne de

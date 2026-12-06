@@ -173,13 +173,15 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — espaces d'équipe Dis
     vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
     const calls = { channels: 0, permissions: [] as string[], removed: [] as string[], renamed: [] as string[] };
     const created: Array<{ id: string; name: string; type: number }> = [];
+    const createdOverwrites: Array<Array<{ target: string; userId?: string; deny?: string }>> = [];
     const api = {
       // Reflète l'état Discord simulé : les ressources créées existent ensuite (reconcile ne recrée jamais).
       snapshot: async () => ({ channels: [...created], roles: [] }),
-      createChannel: async (_guildId: string, name: string, type: number) => {
+      createChannel: async (_guildId: string, name: string, type: number, overwrites: Array<{ target: string; userId?: string; deny?: string }>) => {
         calls.channels += 1;
         const id = type === 2 ? "voice-flow" : "chan-flow";
         created.push({ id, name, type });
+        createdOverwrites.push(overwrites);
         return id;
       },
       setMemberPermission: async (channelId: string, userId: string, _allow: string, action: string) => {
@@ -198,31 +200,38 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — espaces d'équipe Dis
 
     expect(await run({ ...base, intent: "provision" })).toEqual({ ok: true, data: {} });
     expect(await run({ ...base, intent: "provision" })).toEqual({ ok: true, data: {} });
-    // D5 : aucun rôle d'équipe, un salon textuel et un vocal, permissions nominatives par membre.
-    expect(calls.channels).toBe(2);
-    expect(created.map((channel) => channel.type).sort()).toEqual([0, 2]);
+    // Aucun rôle d'équipe, UN SEUL salon textuel (plus de vocal), permissions nominatives par membre.
+    expect(calls.channels).toBe(1);
+    expect(created.map((channel) => channel.type)).toEqual([0]);
+    // Accès réservé : @everyone n'a pas « Voir le salon », seuls les membres de l'équipe sont autorisés (ni rôle d'équipe, ni autre cible).
+    expect(createdOverwrites).toHaveLength(1);
+    for (const overwrites of createdOverwrites) {
+      expect(overwrites.filter((entry) => entry.target === "everyone")).toEqual([{ target: "everyone", deny: "1024" }]);
+      expect(overwrites.filter((entry) => entry.target !== "everyone").map((entry) => `${entry.target}:${entry.userId}`).sort()).toEqual([
+        `member:${CREATOR_DISCORD}`, `member:${MEMBER_DISCORD}`,
+      ]);
+    }
     expect(await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: ids.team } })).toMatchObject({
       channelId: "chan-flow",
-      voiceChannelId: "voice-flow",
+      voiceChannelId: null,
       roleId: null,
       guildId: GUILD,
     });
     expect([...new Set(calls.permissions)].sort()).toEqual([
       `chan-flow:${CREATOR_DISCORD}`, `chan-flow:${MEMBER_DISCORD}`,
-      `voice-flow:${CREATOR_DISCORD}`, `voice-flow:${MEMBER_DISCORD}`,
     ]);
 
     // Départ : les permissions nominatives des deux salons sont retirées, aucune progression écrite.
     await db.communityTeamMember.deleteMany({ where: { teamId: ids.team, userId: ids.member } });
     const xpBefore = await db.xpEvent.count();
     expect(await run({ ...base, intent: "member", discordId: MEMBER_DISCORD })).toEqual({ ok: true, data: {} });
-    expect([...new Set(calls.removed)].sort()).toEqual([`chan-flow:${MEMBER_DISCORD}`, `voice-flow:${MEMBER_DISCORD}`]);
+    expect([...new Set(calls.removed)].sort()).toEqual([`chan-flow:${MEMBER_DISCORD}`]);
     expect(await db.xpEvent.count()).toBe(xpBefore);
 
-    // Dissolution : plus aucun membre, les DEUX salons associés (et eux seuls) sont archivés par renommage.
+    // Dissolution : plus aucun membre, le salon associé (et lui seul) est archivé par renommage.
     await db.communityTeamMember.deleteMany({ where: { teamId: ids.team } });
     expect(await run({ ...base, intent: "reconcile" })).toEqual({ ok: true, data: {} });
-    expect(calls.renamed).toEqual(["chan-flow", "voice-flow"]);
+    expect(calls.renamed).toEqual(["chan-flow"]);
     expect((await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: ids.team } })).archived).toBe(true);
   });
 
@@ -326,6 +335,41 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — espaces d'équipe Dis
     expect(log.filter((line) => line.startsWith("delete:")).sort()).toEqual(["delete:chan-ov", "delete:voice-ov"]);
     expect((await payloadIds()).formerMemberDiscordIds).toBeUndefined();
     expect(await payloadIds()).toMatchObject({ intent: "delete", actorUserId: ids.creator });
+  });
+
+  it("quota : les espaces archivés ou supprimés ne comptent plus ; refus au quota atteint, création dès qu'une place se libère", async () => {
+    vi.stubEnv("DISCORD_TEAM_SPACES_ENABLED", "true");
+    vi.stubEnv("DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY", "1");
+    const third = await db.user.create({ data: { discordId: "100000000000000023", discordName: "Lou" } });
+    await db.membership.create({ data: { userId: third.id, communityId: ids.community, status: "ACTIVE", joinedAt: new Date() } });
+    const second = await newTeam("Les Griffons", third.id, third.id);
+    await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: second.id, userId: third.id } });
+    // Le premier espace occupe l'unique place.
+    await db.discordTeamSpace.create({ data: { teamId: ids.team, communityId: ids.community, guildId: GUILD, channelId: "chan-q1", voiceChannelId: "voice-q1" } });
+    expect(await spaceStore.countTeamSpaces({ communityId: ids.community })).toBe(1);
+    const api = {
+      snapshot: async () => ({ channels: [{ id: "chan-q1", name: "x", type: 0 }, { id: "voice-q1", name: "y", type: 2 }], roles: [] }),
+      createChannel: async (_guildId: string, _name: string, type: number) => (type === 2 ? "voice-q2" : "chan-q2"),
+      setMemberPermission: async () => undefined,
+      renameChannel: async () => undefined,
+      deleteChannel: async () => undefined,
+      createRole: async () => "legacy-role",
+      addMemberRole: async () => undefined,
+      removeMemberRole: async () => undefined,
+    };
+    const provisionSecond = () => runner.runTeamSpaceAction({ teamId: second.id, communityId: ids.community, intent: "provision" }, new Date(Date.now() + 20_000), api);
+    // Quota atteint : refus définitif, aucune ligne créée.
+    expect(await provisionSecond()).toMatchObject({ ok: false, retryable: false });
+    expect(await db.discordTeamSpace.count({ where: { teamId: second.id } })).toBe(0);
+    // Archivé : ne compte plus, la place est libre.
+    await db.discordTeamSpace.update({ where: { teamId: ids.team }, data: { archived: true } });
+    expect(await spaceStore.countTeamSpaces({ communityId: ids.community })).toBe(0);
+    // Supprimé (archivé + deletedAt) : ne compte pas non plus.
+    await db.discordTeamSpace.update({ where: { teamId: ids.team }, data: { archived: false, deletedAt: new Date() } });
+    expect(await spaceStore.countTeamSpaces({ communityId: ids.community })).toBe(0);
+    expect(await provisionSecond()).toEqual({ ok: true, data: {} });
+    expect(await db.discordTeamSpace.findUniqueOrThrow({ where: { teamId: second.id } })).toMatchObject({ channelId: "chan-q2", voiceChannelId: null });
+    expect(await spaceStore.countTeamSpaces({ communityId: ids.community })).toBe(1);
   });
 
   it("executor : flag fermé ou migration absente ne produit aucune écriture Discord", async () => {

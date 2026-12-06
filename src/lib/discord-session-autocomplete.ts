@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { resolveSessionContext, loadUpcomingSessions, type SessionView } from "@/lib/discord-session-commands";
+import { logger } from "@/lib/logger";
 import { gameLabel } from "@/lib/discord-session-game-label";
 
 /**
@@ -11,6 +12,8 @@ import { gameLabel } from "@/lib/discord-session-game-label";
  * la valeur reste l'identifiant de la soirée, relu avant toute écriture.
  */
 const MAX_CHOICES = 25;
+/** Soirées lues avant filtrage : assez pour que le texte saisi retrouve une soirée au-delà des 25 premières. */
+const FETCH_LIMIT = 100;
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 const MODES = ["voir", "rejoindre", "quitter"] as const;
 export type SessionAutocompleteMode = (typeof MODES)[number];
@@ -111,14 +114,20 @@ export async function buildSessionAutocompleteResponse(body: unknown, timestamp:
 
   const discordId = interaction.member?.user?.id ?? interaction.user?.id;
   if (!discordId) return { status: 400 as const };
-  const context = await resolveSessionContext({ guildId: interaction.guild_id, discordId });
-  if (context.status !== "OK") return { status: 200 as const, body: { type: 8, data: { choices: [] } } };
+  // Une panne de base ne doit jamais remonter à Discord : liste vide, erreur journalisée (le joueur peut retaper la référence).
+  try {
+    const context = await resolveSessionContext({ guildId: interaction.guild_id, discordId });
+    if (context.status !== "OK") return { status: 200 as const, body: { type: 8, data: { choices: [] } } };
 
-  const focused = sub.options?.find((option) => option.focused)?.value;
-  const query = typeof focused === "string" ? focused : "";
-  const sessions = await loadUpcomingSessions({ userId: context.userId, communityId: context.communityId });
-  return {
-    status: 200 as const,
-    body: { type: 8, data: { choices: toSessionChoices(filterSessionCandidates(sessions, query), mode) } },
-  };
+    const focused = sub.options?.find((option) => option.focused)?.value;
+    const query = typeof focused === "string" ? focused : "";
+    const sessions = await loadUpcomingSessions({ userId: context.userId, communityId: context.communityId, limit: FETCH_LIMIT });
+    return {
+      status: 200 as const,
+      body: { type: 8, data: { choices: toSessionChoices(filterSessionCandidates(sessions, query), mode) } },
+    };
+  } catch (error) {
+    logger.error("discord-session-autocomplete", error, { mode });
+    return { status: 200 as const, body: { type: 8, data: { choices: [] } } };
+  }
 }

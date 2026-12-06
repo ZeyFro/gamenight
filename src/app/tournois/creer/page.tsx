@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { uniqueGameOptions } from "@/lib/game-search";
 import { creationMemberUserWhere } from "@/lib/community-isolation";
 import { RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { TOURNAMENT_QUOTA_ERROR_KEY, TOURNAMENT_QUOTA_MESSAGE } from "@/lib/creation-quota";
@@ -34,10 +35,14 @@ export default async function CreerTournoiPage({
   // igdbId inclus (en plus de id/name) : nécessaire à `TournamentGameField`
   // pour ne pas afficher deux fois le même jeu (biblio locale + résultat
   // IGDB) quand ils partagent le même identifiant externe.
-  const games = await prisma.game.findMany({
-    select: { id: true, name: true, igdbId: true },
-    orderBy: { name: "asc" },
-  });
+  // Même dédoublonnage que la bibliothèque (`uniqueGameOptions`) : une fiche Steam et sa fiche IGDB
+  // (ex. « 9 Kings ») ne doivent apparaître qu'une fois. Ordre stable (nom puis id).
+  const games = uniqueGameOptions(
+    await prisma.game.findMany({
+      select: { id: true, name: true, igdbId: true, steamAppId: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    })
+  ).map(({ id, name, igdbId }) => ({ id, name, igdbId }));
 
   // V2 (notifications maîtrisées) — potes pouvant être mentionnés à
   // l'ouverture des inscriptions, même source que `NotifyRecipientsField`

@@ -1,3 +1,4 @@
+import { teamGameLabel } from "@/lib/community-teams-rules";
 import { z } from "zod";
 import { getCommunityTeamsCommunityId, joinCommunityTeam, listCommunityTeams } from "@/lib/community-teams";
 import { editSetupResponse } from "@/lib/discord-rest";
@@ -5,6 +6,7 @@ import { requestTeamSpaceMemberSync } from "@/lib/discord-team-space-hooks";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { isTeamManageSubcommand, type TeamCommandReply, type TeamManageSubcommand } from "@/lib/discord-team-manage-types";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
@@ -18,9 +20,11 @@ const interactionSchema = z.object({
     name: z.literal("equipe"),
     options: z.array(z.object({
       type: z.literal(1),
-      name: z.enum(["liste", "moi", "rejoindre"]),
+      name: z.enum(["liste", "moi", "rejoindre", "creer", "inviter", "quitter", "dissoudre", "titre", "infos"]),
       options: z.array(z.object({ name: z.string(), type: z.number(), value: z.unknown().optional() })).optional(),
     })).length(1),
+    // Utilisateurs résolus d'une option `membre` (type 6) : sert seulement à refuser un bot.
+    resolved: z.object({ users: z.record(z.string(), z.object({ bot: z.boolean().optional() }).passthrough()).optional() }).passthrough().optional(),
   }),
 });
 
@@ -51,6 +55,25 @@ export async function resolveTeamCommandContext(
     return { ok: false, message: "Sélectionne ce serveur dans GameNight avant d’utiliser cette commande." };
   }
   return { ok: true, userId: user.id, communityId };
+}
+
+/** Limites en mémoire par minute et par personne (5 par défaut) ; `inviter` : 60 (une invitation par seconde, équipe de 50). */
+const ACTION_RATE_LIMITS: Record<string, number> = { inviter: 60, titre: 30, infos: 10 };
+
+/** Contrôle des options des sous-commandes de gestion : exactement celles que le manifeste déclare. */
+function invalidManageOptions(name: TeamManageSubcommand, options: Array<{ name: string; type: number; value?: unknown }>): string | null {
+  const expected: Record<TeamManageSubcommand, Array<{ name: string; type: number }>> = {
+    creer: [{ name: "nom", type: 3 }],
+    inviter: [{ name: "membre", type: 6 }],
+    titre: [{ name: "membre", type: 6 }, { name: "titre", type: 3 }],
+    quitter: [], dissoudre: [], infos: [],
+  };
+  const wanted = expected[name];
+  const valid = options.length === wanted.length && wanted.every((spec) => {
+    const found = options.find((option) => option.name === spec.name);
+    return found?.type === spec.type && typeof found.value === "string" && found.value.length > 0 && found.value.length <= 100;
+  });
+  return valid ? null : "Commande invalide : vérifie les options de la commande.";
 }
 
 async function commandResult(guildId: string, discordId: string, action: "liste" | "moi" | "rejoindre", teamId?: string) {
@@ -84,7 +107,7 @@ async function commandResult(guildId: string, discordId: string, action: "liste"
 
   return `${action === "moi" ? "Tes équipes" : "Équipes qui recrutent"} :\n${visible.slice(0, 12).map(team => {
     const count = team._count.members;
-    return `• ${team.name.replace(/[\r\n]/g, " ")} — ${team.game.name} · ${team.platform} · ${count}/${team.maxMembers} · ID ${team.id}`;
+    return `• ${team.name.replace(/[\r\n]/g, " ")} — ${teamGameLabel(team)} · ${team.platform} · ${count}/${team.maxMembers} · ID ${team.id}`;
   }).join("\n")}`.slice(0, 1900);
 }
 
@@ -104,6 +127,9 @@ export function handleSignedTeamCommand(input: unknown): InteractionOutput {
     const id = z.string().trim().min(1).max(191).safeParse(options[0].value);
     if (!id.success) return ephemeral("Identifiant d’équipe invalide.");
     teamId = id.data;
+  } else if (isTeamManageSubcommand(subcommand.name)) {
+    const invalid = invalidManageOptions(subcommand.name, options);
+    if (invalid) return ephemeral(invalid);
   } else if (options.length !== 0) {
     return ephemeral("Commande invalide.");
   }
@@ -113,23 +139,33 @@ export function handleSignedTeamCommand(input: unknown): InteractionOutput {
   const guildId = interaction.guild_id;
   const discordId = interaction.member.user.id;
   const action = subcommand.name;
+  const targetId = typeof options.find((option) => option.name === "membre")?.value === "string" ? String(options.find((option) => option.name === "membre")?.value) : "";
+  const targetIsBot = interaction.data.resolved?.users?.[targetId]?.bot === true;
   // Compteur en mémoire par instance : ne garantit PAS une limite distribuée
-  // (remis à zéro à chaque cold start, un compteur par instance serverless).
-  if (!checkRateLimit(discordId, `discord-equipe:${action}`, { limit: 5, windowMs: 60_000 })) {
+  // (remis à zéro à chaque cold start, un compteur par instance serverless). `inviter` ajoute une limite partagée (discord-team-manage).
+  if (!checkRateLimit(discordId, `discord-equipe:${action}`, { limit: ACTION_RATE_LIMITS[action] ?? 5, windowMs: 60_000 })) {
     return ephemeral("Trop de requêtes, réessaie dans une minute.");
   }
   return {
     status: 200,
     body: { type: 5, data: { flags: 64 } },
     runTeam: async () => {
-      let content: string;
+      let reply: TeamCommandReply;
       try {
-        content = await commandResult(guildId, discordId, action, teamId);
+        if (isTeamManageSubcommand(action)) {
+          // Chargé à la demande : `discord-team-manage` importe ce module (contexte commun), jamais l'inverse en statique.
+          const { runTeamManageCommand } = await import("@/lib/discord-team-manage");
+          reply = await runTeamManageCommand({ guildId, discordId, subcommand: action, options, targetIsBot });
+        } else {
+          reply = await commandResult(guildId, discordId, action, teamId);
+        }
       } catch (error) {
         logger.error("discord-team-command", error, { guildId });
-        content = "La commande n’a pas pu aboutir. Vérifie ton équipe dans GameNight avant de réessayer.";
+        reply = "La commande n’a pas pu aboutir. Vérifie ton équipe dans GameNight avant de réessayer.";
       }
-      const sent = await editSetupResponse({ applicationId, token, content, deadline: new Date(Date.now() + 10_000) });
+      const content = typeof reply === "string" ? reply : reply.content;
+      const components = typeof reply === "string" ? undefined : reply.components;
+      const sent = await editSetupResponse({ applicationId, token, content, ...(components ? { components } : {}), deadline: new Date(Date.now() + 10_000) });
       if (!sent.ok) logger.error("discord-team-command", "Réponse éphémère Discord non livrée.", { guildId, kind: sent.kind });
     },
   };

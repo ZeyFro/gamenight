@@ -278,6 +278,41 @@ async function isRoundRobinTournament(tournamentId: string, teamMode: boolean): 
   return settings?.roundRobin === true;
 }
 
+/**
+ * Byes en cascade aux tours suivants : un match dont un seul des deux sous-arbres contient des concurrents n'aura jamais
+ * d'adversaire, son seul concurrent passe donc au tour suivant sans jouer (ex. 3 équipes sur un tableau de 8 : le match
+ * du 2e tour alimenté par un seul match du 1er tour). À appeler après la résolution des byes du 1er tour. `round1Filled`
+ * = nombre de concurrents (0, 1 ou 2) de chaque match du 1er tour, dans l'ordre des positions. Jamais la finale (au moins
+ * deux concurrents au lancement). Écritures seulement, via `tx`.
+ */
+export async function resolveCascadingByes(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+  round1Filled: number[],
+  totalRounds: number,
+  announceViaBot: boolean,
+  teamMode: boolean
+): Promise<void> {
+  const nonEmpty = (round: number, position: number) => {
+    const span = 2 ** (round - 1);
+    return round1Filled.slice(position * span, (position + 1) * span).some((n) => n > 0);
+  };
+  for (let round = 2; round < totalRounds; round++) {
+    const matchesInRound = round1Filled.length / 2 ** (round - 1);
+    for (let position = 0; position < matchesInRound; position++) {
+      if (nonEmpty(round - 1, position * 2) === nonEmpty(round - 1, position * 2 + 1)) continue;
+      const match = await tx.tournamentMatch.findUniqueOrThrow({ where: { tournamentId_round_position: { tournamentId, round, position } } });
+      const winner = teamMode ? match.team1Id ?? match.team2Id : match.player1Id ?? match.player2Id;
+      if (!winner || match.winnerId || match.winnerTeamId) continue;
+      await tx.tournamentMatch.update({
+        where: { id: match.id },
+        data: teamMode ? { winnerTeamId: winner, completedAt: wallClockNow() } : { winnerId: winner, completedAt: wallClockNow() },
+      });
+      await advanceWinner(tx, tournamentId, round, position, winner, totalRounds, announceViaBot, teamMode);
+    }
+  }
+}
+
 interface LockedTournamentRow {
   id: string;
   status: string;
@@ -440,6 +475,7 @@ export async function buildBracketInTransaction(
     // < totalRounds systématiquement — voir docstring ci-dessus).
     await advanceWinner(tx, tournamentId, 1, m.position, winner, totalRounds, tournament.announceViaBot, tournament.format === "TEAMS");
   }
+  await resolveCascadingByes(tx, tournamentId, round1Matches.map((m) => [m.player1Id ?? m.team1Id, m.player2Id ?? m.team2Id].filter(Boolean).length), totalRounds, tournament.announceViaBot, tournament.format === "TEAMS");
 }
 
 /**

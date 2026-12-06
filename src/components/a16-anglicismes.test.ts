@@ -48,4 +48,25 @@ describe("A16 : textes visibles en français", () => {
     expect(read("src/app/profil/compte/page.tsx")).not.toContain("ta tierlist");
     expect(read("src/app/profil/compte/page.tsx")).toContain("ton classement de jeux");
   });
+
+  it("l'administration et le classement n'affichent plus d'anglais résiduel", () => {
+    const interdits: Array<[string, string[]]> = [
+      ["src/components/admin/BadgesTab.tsx", ["Achievements automatiques"]],
+      ["src/lib/badge-rarity.ts", ["Streak (jours)"]],
+      ["src/components/admin/NettoyageTab.tsx", ["retry-safe", "snapshots"]],
+      ["src/lib/storage-audit.ts", ["(ChatMessage.content est"]],
+      ["src/components/admin/CommunitiesTab.tsx", ["store privé"]],
+      ["src/lib/seed-messages.ts", ["{user} unlock"]],
+      ["src/components/TowerRankBadge.tsx", ["      {rank}"]],
+    ];
+    for (const [path, mots] of interdits) {
+      const texte = read(path);
+      for (const mot of mots) expect(texte, `${path} : ${mot}`).not.toContain(mot);
+    }
+    const confidentialite = read("src/components/admin/ConfidentialiteTab.tsx");
+    expect(confidentialite).toContain("Terminée");
+    expect(confidentialite).toContain("Modification");
+    expect(confidentialite).not.toContain("{entry.operation}");
+    expect(read("src/lib/seed-messages.ts")).toContain("{user} débloque {badge_icon} {badge_name}, édition {rarity} !");
+  });
 });

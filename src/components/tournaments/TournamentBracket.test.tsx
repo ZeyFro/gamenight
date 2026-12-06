@@ -17,6 +17,19 @@ const done: BracketMatch = { ...playable, winnerId: "u1", score1: 5, score2: 2 }
 const renderBracket = (m: BracketMatch, showScores: boolean) =>
   render(<TournamentBracket matches={[m]} totalRounds={1} currentUserId="u1" isCreator={false} showScores={showScores} />);
 
+describe("TournamentBracket (bye)", () => {
+  it("un match tranché sans adversaire affiche la qualification d'office, un match ouvert garde « En attente »", () => {
+    const bye: BracketMatch = { id: "m2", round: 1, position: 0, player1: p1, player2: null, winnerId: "u1" };
+    const open: BracketMatch = { id: "m3", round: 1, position: 0, player1: p1, player2: null, winnerId: null };
+    const { unmount } = render(<TournamentBracket matches={[bye]} totalRounds={1} currentUserId="u9" isCreator={false} />);
+    expect(screen.getByText("Qualifié d'office (sans adversaire)")).toBeTruthy();
+    expect(screen.queryByText("En attente…")).toBeNull();
+    unmount();
+    render(<TournamentBracket matches={[open]} totalRounds={1} currentUserId="u9" isCreator={false} />);
+    expect(screen.getByText("En attente…")).toBeTruthy();
+  });
+});
+
 describe("TournamentBracket (scores)", () => {
   it("drapeau éteint : aucun champ de saisie, boutons gagnant inchangés", () => {
     const { container } = renderBracket(playable, false);

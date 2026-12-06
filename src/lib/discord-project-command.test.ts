@@ -20,7 +20,8 @@ vi.mock("@/lib/discord-team-space-hooks", () => ({
 vi.mock("@/lib/discord-team-space-queue", () => ({ enqueueTeamSpaceSync: mocks.enqueue, teamSpaceQueueEnabled: mocks.queueEnabled }));
 vi.mock("@/lib/discord-team-space-service", () => ({ readTeamSpaceLink: mocks.link, countTeamSpaces: mocks.count }));
 
-import { handleSignedProjectCommand } from "./discord-project-command";
+import { handleSignedProjectCommand, PROJECT_CREATE_REDIRECT_MESSAGE } from "./discord-project-command";
+import { DEFAULT_MAX_SPACES_PER_COMMUNITY } from "./discord-team-spaces";
 
 const GUILD = "123456789012345678";
 let discordId = "234567890123456789";
@@ -69,9 +70,9 @@ describe("/projet : verrous et validation", () => {
     expect(mocks.context).not.toHaveBeenCalled();
   });
 
-  it("la lecture reste ouverte quand l'écriture est fermée, qui refuse créer/rejoindre/quitter/recrutement/espace", async () => {
+  it("la lecture reste ouverte quand l'écriture est fermée, qui refuse rejoindre/quitter/recrutement/espace", async () => {
     vi.stubEnv("DISCORD_PROJECT_WRITE_ENABLED", "");
-    for (const sub of ["creer", "rejoindre", "quitter", "recrutement", "espace"]) {
+    for (const sub of ["rejoindre", "quitter", "recrutement", "espace"]) {
       const out = handleSignedProjectCommand(input(sub, [str("projet", "x")]));
       expect(out.runTeam, sub).toBeUndefined();
       expect(JSON.stringify(out.body)).toContain("pas encore ouvert");
@@ -171,31 +172,19 @@ describe("/projet : écriture via les services de main", () => {
     expect(mocks.memberSync).toHaveBeenCalledTimes(1);
   });
 
-  it("creer : règles 2 à 8 places de main, jeu résolu, service de création unique", async () => {
-    const options = (places: number) => [
-      str("nom", "Expédition"), str("jeu", "Valheim"), str("objectif", "Construire et explorer ensemble."), str("plateforme", "PC"),
-      { name: "places", type: 4, value: places },
-    ];
-    mocks.game.mockResolvedValue({ kind: "FOUND", id: "game-1", name: "Valheim" });
-    mocks.create.mockResolvedValue("created");
-    expect(await finish(handleSignedProjectCommand(input("creer", options(4))))).toContain("Projet créé");
-    expect(mocks.create).toHaveBeenCalledWith({
-      userId: "user-1", communityId: "community-1", gameId: "game-1", name: "Expédition",
-      description: "Construire et explorer ensemble.", platform: "PC", maxMembers: 4,
-    });
-    // Option A : la création du projet demande immédiatement les deux salons permanents.
-    expect(mocks.provisionForCreator).toHaveBeenCalledWith({ communityId: "community-1", userId: "user-1" });
-    mocks.create.mockClear();
-    mocks.edit.mockClear();
-    expect(await finish(handleSignedProjectCommand(input("creer", options(20))))).toContain("2 à 8 places");
+  it("creer ne crée plus d'équipe : renvoie vers /equipe creer, sans lecture ni écriture", async () => {
+    // Même avec les anciennes options (client Discord à l'ancienne définition) et même écriture fermée : jamais de création.
+    const old = [str("nom", "Expédition"), str("jeu", "Valheim"), str("objectif", "Construire et explorer ensemble."), str("plateforme", "PC"), { name: "places", type: 4, value: 4 }];
+    for (const write of ["true", ""]) {
+      vi.stubEnv("DISCORD_PROJECT_WRITE_ENABLED", write);
+      mocks.edit.mockClear();
+      expect(await finish(handleSignedProjectCommand(input("creer", old)))).toContain("/equipe creer");
+    }
+    expect(PROJECT_CREATE_REDIRECT_MESSAGE).toContain("50 joueurs");
     expect(mocks.create).not.toHaveBeenCalled();
-    mocks.edit.mockClear();
-    mocks.game.mockResolvedValue({ kind: "AMBIGUOUS", names: ["Valheim", "Valheim 2"] });
-    expect(await finish(handleSignedProjectCommand(input("creer", options(4))))).toContain("Plusieurs jeux");
-    mocks.edit.mockClear();
-    mocks.game.mockResolvedValue({ kind: "FOUND", id: "game-1", name: "Valheim" });
-    mocks.create.mockResolvedValue("cooldown");
-    expect(await finish(handleSignedProjectCommand(input("creer", options(4))))).toContain("délai");
+    expect(mocks.game).not.toHaveBeenCalled();
+    expect(mocks.provisionForCreator).not.toHaveBeenCalled();
+    expect(mocks.context).not.toHaveBeenCalled();
   });
 
   it("recrutement : booléen obligatoire, capitaine seul (service de main)", async () => {
@@ -230,10 +219,14 @@ describe("/projet espace : demande en file, jamais en direct", () => {
   });
 
   it("refuse explicitement quand le quota d’espaces de la communauté est atteint", async () => {
-    mocks.count.mockResolvedValue(5);
-    expect(await run()).toContain("Capacité des espaces Discord atteinte");
+    mocks.count.mockResolvedValue(DEFAULT_MAX_SPACES_PER_COMMUNITY);
+    const refused = await run();
+    expect(refused).toContain("Tous les espaces privés de la communauté sont pris");
+    expect(refused).toContain("créé automatiquement dès qu’une place se libère");
+    // Pas de jargon : ni variable d'environnement, ni limite de rôles.
+    expect(refused).not.toMatch(/DISCORD_|250|rôles/);
     expect(mocks.enqueue).not.toHaveBeenCalled();
-    mocks.count.mockResolvedValue(4);
+    mocks.count.mockResolvedValue(DEFAULT_MAX_SPACES_PER_COMMUNITY - 1);
     mocks.edit.mockClear();
     expect(await run()).toContain("Demande enregistrée");
     expect(mocks.enqueue).toHaveBeenCalledTimes(1);

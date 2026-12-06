@@ -5,10 +5,13 @@ import {
   applyTeamSpacePlan,
   planTeamSpace,
   TEXT_CHANNEL_ALLOW,
+  countActiveSpaces,
   VOICE_CHANNEL_ALLOW,
-  spaceChannelName,
-  spaceVoiceChannelName,
+  archivedChannelName,
+  stripArchivePrefix,
+  teamSpaceCategoryId,
   teamSpacesEnabled,
+  CHANNEL_TYPE_CATEGORY,
   type GuildChannelSummary,
   type GuildRoleSummaryLite,
   type ManagedSpaceLink,
@@ -58,6 +61,8 @@ export interface SpaceProvisionResult {
   channelId?: string;
   /** Salon vocal privé permanent (option A). */
   voiceChannelId?: string;
+  /** Vrai si CE passage a créé le salon textuel (jamais pour un salon déjà lié ou retrouvé) : déclenche le message de bienvenue. */
+  channelCreated?: boolean;
   steps?: TeamSpaceApplyResult["steps"];
 }
 
@@ -120,7 +125,7 @@ export function createMemorySpaceLinkStore(seed: Array<ManagedSpaceLink & { comm
     },
     async markDeleted(teamId, deletedAt) {
       const row = rows.get(teamId);
-      if (row) rows.set(teamId, { ...row, archived: true, deletedAt } as typeof row);
+      if (row) rows.set(teamId, { ...row, archived: true, deletedAt });
     },
   };
 }
@@ -144,14 +149,14 @@ export function createPrismaSpaceLinkStore(communityId: string): SpaceLinkStore 
       guard(() =>
         scopedDb.discordTeamSpace.findUnique({
           where: { teamId },
-          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true },
+          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true, deletedAt: true },
         })
       ),
     listByCommunity: (communityId) =>
       guard(() =>
         scopedDb.discordTeamSpace.findMany({
           where: { communityId },
-          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true },
+          select: { teamId: true, channelId: true, voiceChannelId: true, roleId: true, archived: true, deletedAt: true },
         })
       ),
     save: async (link) => {
@@ -189,7 +194,9 @@ export interface TeamSpaceDiscordApi {
     name: string,
     type: 0 | 2,
     overwrites: OverwritePlan[],
-    roleId: string | null
+    roleId: string | null,
+    /** Catégorie d'accueil ; si Discord ne la trouve plus, l'adaptateur crée le salon sans catégorie. */
+    parentId?: string | null
   ): Promise<string>;
   /** Permission nominative d'un membre sur un salon (aucun rôle d'équipe). */
   setMemberPermission?(
@@ -207,7 +214,7 @@ export interface TeamSpaceDiscordApi {
 function clientFrom(api: TeamSpaceDiscordApi, guildId: string): TeamSpaceClient {
   return {
     async createChannel(input) {
-      return { id: await api.createChannel(guildId, input.name, input.type, input.overwrites, null) };
+      return { id: await api.createChannel(guildId, input.name, input.type, input.overwrites, null, input.parentId ?? null) };
     },
     async editChannel(input) {
       await api.renameChannel(input.id, input.name);
@@ -269,8 +276,35 @@ async function loadTeam(teamId: string, communityId: string): Promise<LoadedTeam
   };
 }
 
-function planFrom(team: LoadedTeam, snapshot: { channels: GuildChannelSummary[]; roles: GuildRoleSummaryLite[] }, links: ManagedSpaceLink[], previousArchived?: boolean) {
+/**
+ * Catégorie d'accueil des nouveaux salons : variable valide ET présente sur le serveur (type 4).
+ * Sinon `null` = salons sans catégorie, avec un avertissement (jamais l'identifiant) et sans
+ * échec : la création d'un espace ne dépend pas d'un réglage d'affichage.
+ */
+function resolveCategoryId(snapshot: { channels: GuildChannelSummary[] }, env: NodeJS.ProcessEnv): string | null {
+  const configured = env.DISCORD_TEAM_SPACES_CATEGORY_ID?.trim();
+  if (!configured) return null;
+  const categoryId = teamSpaceCategoryId(env);
+  if (!categoryId) {
+    logger.warn("discord-team-space", "Catégorie des salons d’équipe invalide : salons créés sans catégorie.");
+    return null;
+  }
+  if (!snapshot.channels.some((channel) => channel.id === categoryId && channel.type === CHANNEL_TYPE_CATEGORY)) {
+    logger.warn("discord-team-space", "Catégorie des salons d’équipe introuvable sur le serveur : salons créés sans catégorie.");
+    return null;
+  }
+  return categoryId;
+}
+
+function planFrom(
+  team: LoadedTeam,
+  snapshot: { channels: GuildChannelSummary[]; roles: GuildRoleSummaryLite[] },
+  links: ManagedSpaceLink[],
+  previousArchived?: boolean,
+  categoryId?: string | null
+) {
   return planTeamSpace({
+    categoryId,
     team: {
       id: team.id,
       name: team.name,
@@ -314,16 +348,22 @@ export async function provisionTeamSpace(input: {
     const link = await store.find(team.id);
     // Les ressources complètes ne sont jamais recréées, mais leur persistance
     // ne prouve pas que les accès membres ont tous réussi au premier passage.
-    if (link?.voiceChannelId && !input.dryRun) {
+    if (link?.channelId && !input.dryRun) {
       const reconciled = await reconcileTeamSpace({ ...input, store, env });
       if (reconciled.status !== "consistent" && reconciled.status !== "repaired") {
         return { status: reconciled.status === "unlinked" ? "failed" : reconciled.status };
       }
-      return { status: "reused", roleId: link.roleId ?? undefined, channelId: link.channelId, voiceChannelId: link.voiceChannelId };
+      return { status: "reused", roleId: link.roleId ?? undefined, channelId: link.channelId, voiceChannelId: link.voiceChannelId ?? undefined };
     }
     const links = await store.listByCommunity(team.communityId);
     const snapshot = await input.api.snapshot(team.guildId);
-    const plan = planFrom(team, snapshot, link ? [link, ...links.filter((row) => row.teamId !== team.id)] : links);
+    const plan = planFrom(
+      team,
+      snapshot,
+      link ? [link, ...links.filter((row) => row.teamId !== team.id)] : links,
+      undefined,
+      resolveCategoryId(snapshot, env)
+    );
     if (plan.status !== "planned") return { status: ineligibleStatus(plan) };
     if (input.dryRun) return { status: "failed" };
 
@@ -346,6 +386,7 @@ export async function provisionTeamSpace(input: {
       status: applied.status === "partial" ? "partial" : created ? "created" : "reused",
       channelId: applied.channelId,
       voiceChannelId: applied.voiceChannelId,
+      channelCreated: applied.channelCreated === true,
       steps: applied.steps,
     };
   } catch (error) {
@@ -598,11 +639,11 @@ export type SpaceLinkState =
   | { status: "unlinked" }
   | { status: "migration_required" };
 
-/** Nombre d'espaces associés d'une communauté (lecture seule, pour le quota). */
+/** Nombre d'espaces ACTIFS (ni archivés ni supprimés) d'une communauté (lecture seule, pour le quota). */
 export async function countTeamSpaces(input: { communityId: string; store?: SpaceLinkStore }): Promise<number | null> {
   const store = input.store ?? createPrismaSpaceLinkStore(input.communityId);
   try {
-    return (await store.listByCommunity(input.communityId)).length;
+    return countActiveSpaces(await store.listByCommunity(input.communityId));
   } catch (error) {
     if (error instanceof SpaceStoreUnavailableError) return null;
     logger.warn("discord-team-space", "Quota d’espaces illisible.", {
@@ -679,20 +720,22 @@ export async function reconcileTeamSpace(input: {
     }
     steps.push("members_resynced");
 
+    // Le nom d'un espace existant n'est jamais recalculé : on retire ou remet seulement le préfixe d'archivage.
+    const currentName = (id: string): string => snapshot.channels.find((channel) => channel.id === id)?.name ?? "";
     const shouldArchive = team.members.length === 0;
     if (shouldArchive && !link.archived) {
-      await input.api.renameChannel(link.channelId, `archive-${spaceChannelName(team)}`.slice(0, 100));
+      await input.api.renameChannel(link.channelId, archivedChannelName(currentName(link.channelId)));
       if (link.voiceChannelId) {
-        await input.api.renameChannel(link.voiceChannelId, `archive-${spaceVoiceChannelName(team)}`.slice(0, 100));
+        await input.api.renameChannel(link.voiceChannelId, archivedChannelName(currentName(link.voiceChannelId)));
       }
       await store.setArchived(team.id, true);
       steps.push("archived");
       return { status: "repaired", steps };
     }
     if (!shouldArchive && link.archived) {
-      await input.api.renameChannel(link.channelId, spaceChannelName(team));
+      await input.api.renameChannel(link.channelId, stripArchivePrefix(currentName(link.channelId)));
       if (link.voiceChannelId) {
-        await input.api.renameChannel(link.voiceChannelId, spaceVoiceChannelName(team));
+        await input.api.renameChannel(link.voiceChannelId, stripArchivePrefix(currentName(link.voiceChannelId)));
       }
       await store.setArchived(team.id, false);
       steps.push("restored");

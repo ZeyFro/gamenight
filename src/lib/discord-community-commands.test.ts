@@ -84,7 +84,7 @@ describe("/aide", () => {
   });
 
   it("liste /projet avec ses sous-commandes selon les interrupteurs (production du 24/11 : absente de /aide)", () => {
-    const sub = ["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"];
+    const sub = ["liste", "voir", "rejoindre", "quitter", "recrutement", "espace"];
     const off = buildHelpContent({} as NodeJS.ProcessEnv);
     expect(off).toContain("/projet");
     expect(off).toContain("en attente d’activation");
@@ -92,13 +92,27 @@ describe("/aide", () => {
     const readLine = read.split("\n").find((line) => line.includes("/projet")) ?? "";
     expect(readLine).toContain("`liste`");
     expect(readLine).toContain("`voir`");
-    expect(readLine).not.toContain("`creer`");
+    expect(readLine).not.toContain("`quitter`");
     expect(readLine).toContain("lecture seule");
     const writeOnly = buildHelpContent({ DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
-    expect(writeOnly.split("\n").find((line) => line.includes("/projet"))).not.toContain("`creer`");
+    expect(writeOnly.split("\n").find((line) => line.includes("/projet"))).not.toContain("`quitter`");
     const full = buildHelpContent({ DISCORD_PROJECT_COMMAND_ENABLED: "true", DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
     const fullLine = full.split("\n").find((line) => line.includes("/projet")) ?? "";
     for (const name of sub) expect(fullLine).toContain(`\`${name}\``);
+    // /projet ne crée plus d'équipe : il renvoie vers /equipe creer, toujours annoncé.
+    expect(fullLine).not.toContain("salons privés");
+    for (const line of [readLine, fullLine]) expect(line).toContain("/equipe creer");
+  });
+
+  it("liste toutes les sous-commandes de /equipe, celles du manifeste (le créateur seul pour dissoudre et titre)", async () => {
+    const help = buildHelpContent({} as NodeJS.ProcessEnv);
+    const line = help.split("\n").find((candidate) => candidate.startsWith("• `/equipe`")) ?? "";
+    const manifest = (await import("../../scripts/discord-commands.json")).default as Array<{ name: string; options?: Array<{ name: string }> }>;
+    const names = manifest.find((command) => command.name === "equipe")?.options?.map((option) => option.name) ?? [];
+    expect(names).toEqual(["liste", "moi", "rejoindre", "creer", "inviter", "quitter", "dissoudre", "titre", "infos"]);
+    for (const name of names) expect(line).toContain(`\`${name}\``);
+    expect(line).toContain("50 joueurs");
+    expect(line).toContain("honorifique");
   });
 
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {

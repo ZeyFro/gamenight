@@ -3,16 +3,14 @@ import { logger } from "@/lib/logger";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
-  createCommunityTeam,
   joinCommunityTeam,
   leaveCommunityTeam,
   listCommunityTeams,
   setCommunityTeamRecruitment,
 } from "@/lib/community-teams";
-import { communityTeamSchema } from "@/lib/community-teams-rules";
+import { teamGameLabel } from "@/lib/community-teams-rules";
 import { resolveTeamCommandContext } from "@/lib/discord-team-command";
-import { resolveGameId } from "@/lib/discord-game-lookup";
-import { requestTeamSpaceMemberSync, requestTeamSpaceProvisionForCreator } from "@/lib/discord-team-space-hooks";
+import { requestTeamSpaceMemberSync } from "@/lib/discord-team-space-hooks";
 import { enqueueTeamSpaceSync, teamSpaceQueueEnabled } from "@/lib/discord-team-space-queue";
 import { countTeamSpaces, readTeamSpaceLink } from "@/lib/discord-team-space-service";
 import { teamSpaceLimit } from "@/lib/discord-team-spaces";
@@ -32,12 +30,12 @@ import type { InteractionOutput } from "@/lib/discord-interactions";
  * `DISCORD_TEAM_SPACES_ENABLED`), aucun XP, aucun étage.
  *
  * Verrous : `DISCORD_PROJECT_COMMAND_ENABLED` (lecture) puis
- * `DISCORD_PROJECT_WRITE_ENABLED` (créer, rejoindre, quitter, recrutement, espace).
+ * `DISCORD_PROJECT_WRITE_ENABLED` (rejoindre, quitter, recrutement, espace ; `creer` renvoie seulement vers `/equipe creer`).
  */
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 const SUBCOMMANDS = ["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"] as const;
 type Subcommand = (typeof SUBCOMMANDS)[number];
-const WRITE_SUBCOMMANDS = new Set<Subcommand>(["rejoindre", "quitter", "creer", "recrutement", "espace"]);
+const WRITE_SUBCOMMANDS = new Set<Subcommand>(["rejoindre", "quitter", "recrutement", "espace"]);
 const MAX_CONTENT = 1_900;
 
 const interactionSchema = z.object({
@@ -99,14 +97,14 @@ export function renderProjectList(teams: Team[]): string {
   if (open.length === 0) return `Aucune équipe ne recrute pour le moment.\n${hint}`;
   return `🛡️ Équipes qui recrutent :\n${open
     .slice(0, 12)
-    .map((team) => `• ${clean(team.name)} — ${team.game.name} · ${clean(team.platform)} · ${team._count.members}/${team.maxMembers} · ID ${team.id}`)
+    .map((team) => `• ${clean(team.name)} — ${teamGameLabel(team)} · ${clean(team.platform)} · ${team._count.members}/${team.maxMembers} · ID ${team.id}`)
     .join("\n")}\n${hint}`.slice(0, MAX_CONTENT);
 }
 
 export function renderProjectDetail(team: Team): string {
   const captain = team.captain?.discordName ?? team.createdBy.discordName;
   return [
-    `🛡️ Équipe **${clean(team.name)}** — ${team.game.name} · ${clean(team.platform)}`,
+    `🛡️ Équipe **${clean(team.name)}** — ${teamGameLabel(team)} · ${clean(team.platform)}`,
     `Objectif : ${clean(team.description ?? "")}`.slice(0, 600),
     `Places : ${team._count.members}/${team.maxMembers} · ${team.isRecruiting ? "recrute" : "ne recrute pas"}`,
     `Capitaine : ${clean(captain)}`,
@@ -126,35 +124,13 @@ const JOIN_MESSAGES = {
   cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
 } as const;
 
-const CREATE_MESSAGES = {
-  created: "✅ Projet créé : il apparaît dans GameNight (`/equipes`) et dans `/projet liste`. Ouvre le recrutement avec `/projet recrutement`.",
-  limit: "Tu as déjà créé 3 projets ces dernières 24 h.",
-  invalid_game: "Jeu invalide pour cette communauté.",
-  unavailable: "Le projet n’a pas pu être créé : vérifie que tu es membre et que les équipes sont activées.",
-  already_team: "Tu fais déjà partie d’une équipe de cette communauté.",
-  cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
-} as const;
-
-async function createProject(userId: string, communityId: string, options: Options): Promise<string> {
-  const places = options.find((option) => option.name === "places")?.value;
-  const parsed = communityTeamSchema.omit({ gameId: true }).safeParse({
-    name: text(options, "nom"),
-    description: text(options, "objectif"),
-    platform: text(options, "plateforme"),
-    maxMembers: places,
-  });
-  if (!parsed.success) {
-    return "Projet invalide : nom de 3 à 80 caractères, objectif de 10 à 1000, plateforme renseignée, 2 à 8 places. 3 créations par 24 h, une seule équipe par joueur.";
-  }
-  const game = await resolveGameId(text(options, "jeu"));
-  if (game.kind === "NONE") return "Jeu introuvable : précise le nom exact.";
-  if (game.kind === "AMBIGUOUS") return `Plusieurs jeux correspondent : ${game.names.join(", ")}. Précise le nom exact.`;
-  // Même service que `/equipes` : aucune règle dupliquée.
-  const result = await createCommunityTeam({ userId, communityId, gameId: game.id, ...parsed.data });
-  // Option A : les deux salons permanents sont demandés dès la création du projet.
-  if (result === "created") await requestTeamSpaceProvisionForCreator({ communityId, userId });
-  return CREATE_MESSAGES[result];
-}
+/**
+ * `/projet creer` ne crée plus d'équipe (décision du 05/12/2026) : une équipe se crée par `/equipe creer` (nom seul,
+ * jusqu'à 50 joueurs, un salon privé). La sous-commande reste déclarée pour les clients Discord qui ont encore l'ancienne
+ * définition en cache ; elle renvoie seulement vers `/equipe creer`, sans lecture ni écriture en base.
+ */
+export const PROJECT_CREATE_REDIRECT_MESSAGE =
+  "Les équipes se créent maintenant avec `/equipe creer nom:<nom de l’équipe>` (jusqu’à 50 joueurs, un salon privé). `/projet` reste pour retrouver, rejoindre ou quitter une équipe existante.";
 
 async function requestSpace(userId: string, communityId: string, team: Team): Promise<string> {
   if ((team.captainId ?? team.createdById) !== userId) return "Seul le capitaine peut demander l’espace Discord du projet.";
@@ -177,7 +153,7 @@ async function requestSpace(userId: string, communityId: string, team: Team): Pr
     const used = await countTeamSpaces({ communityId });
     const limit = teamSpaceLimit();
     if (used !== null && used >= limit) {
-      return `Capacité des espaces Discord atteinte pour cette communauté (${used}/${limit}) : aucun salon n’a été créé. Le staff doit relever \`DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY\` (limites Discord : 500 salons et 250 rôles par serveur).`;
+      return `Tous les espaces privés de la communauté sont pris pour le moment (${used}/${limit}) : aucun salon n’a été créé pour ton projet. Ton espace sera créé automatiquement dès qu’une place se libère, sans rien refaire de ton côté.`;
     }
   }
 
@@ -188,10 +164,10 @@ async function requestSpace(userId: string, communityId: string, team: Team): Pr
 }
 
 async function commandResult(guildId: string, discordId: string, subcommand: Subcommand, options: Options): Promise<string> {
+  if (subcommand === "creer") return PROJECT_CREATE_REDIRECT_MESSAGE;
   const context = await resolveTeamCommandContext(guildId, discordId);
   if (!context.ok) return context.message;
   const { userId, communityId } = context;
-  if (subcommand === "creer") return createProject(userId, communityId, options);
 
   const teams = await listCommunityTeams(userId, communityId);
   if (subcommand === "liste") return renderProjectList(teams);
@@ -236,7 +212,7 @@ export function handleSignedProjectCommand(input: unknown): InteractionOutput {
   if (!projectCommandEnabled()) return ephemeral("`/projet` n’est pas encore ouvert sur ce serveur. `/equipe` donne déjà accès aux mêmes équipes.");
   const subcommand = interaction.data.options[0];
   if (WRITE_SUBCOMMANDS.has(subcommand.name) && !projectWriteEnabled()) {
-    return ephemeral("Créer, rejoindre, quitter ou recruter depuis `/projet` n’est pas encore ouvert. `/equipe` reste disponible.");
+    return ephemeral("Rejoindre, quitter ou recruter depuis `/projet` n’est pas encore ouvert. `/equipe` reste disponible.");
   }
   const options: Options = (subcommand.options ?? []).map(({ name, value }) => ({ name, value }));
   const { application_id: applicationId, token, guild_id: guildId } = interaction;

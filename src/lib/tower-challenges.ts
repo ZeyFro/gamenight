@@ -1,6 +1,6 @@
 import "server-only";
-import { randomInt, randomUUID } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import { createHash, randomInt, randomUUID } from "node:crypto";
+import type { Prisma, TowerChallengeMeasureKind } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { towerTransactionBudget, setTowerStatementDeadline } from "@/lib/tower-deadline";
@@ -19,6 +19,23 @@ import { createTowerChallengeProofCode, towerProofSatisfiesCodeRule } from "@/li
 import { isCoherentMeasure, isTowerSteamAutovalidateEnabled, towerChallengeMeasureSchema } from "@/lib/tower-steam-measure-rules";
 import { getPendingProofAgingAction } from "@/lib/tower-challenge-aging-rules";
 import { canReviewTowerChallengeAppeal, isTowerChallengeAppealWindowOpen, TOWER_CHALLENGE_APPEAL_WINDOW_MS } from "@/lib/tower-challenge-appeal-rules";
+import { buildTowerChallengeTitle, buildTowerGenreChallengeTitle, buildTowerUnPeuDeToutTitle } from "@/lib/tower-challenge-title";
+import { selectTeamChallengeDefinition, TOWER_TEAM_CHALLENGE_MIN_OWNERS } from "@/lib/tower-team-game-selection";
+import {
+  allGenreCandidates, candidateInstructions, dedupeDrawCandidates, excludePlayedCandidates, freeGameCandidates,
+  freeGameLabelsFromOfferTitles, genreCandidates, matchCatalogueLabelForGame, ownedGameCandidates,
+  type TowerDrawCandidate,
+} from "@/lib/tower-challenge-draw";
+import { TOWER_POPULAR_GAMES_STEAM_APP_IDS } from "@/lib/tower-challenge-popular-games-catalogue";
+import type { TowerChallengeGenre } from "@/lib/tower-challenge-genre-catalogue";
+import { selectEligibleGenreChallenges } from "@/lib/tower-genre-challenge-selection";
+import { genresFromRoleIds } from "@/lib/tower-genre-roles";
+import { getGuildMemberRoles } from "@/lib/discord-rest";
+import { getPlayerAchievements } from "@/lib/steam";
+import { getCachedSteamAchievementCatalogue } from "@/lib/tower-steam-achievement-catalogue";
+import {
+  buildSteamAchievementChallengeTitle, buildSteamAchievementObjective, pickEligibleSteamAchievement, towerFloorsForAchievementRarity,
+} from "@/lib/tower-steam-achievement-rules";
 
 const id = z.string().min(1).max(191).regex(/^[a-zA-Z0-9_-]+$/);
 const actorSchema = z.object({ communityId: id, userId: id });
@@ -195,6 +212,223 @@ async function towerMeasurableAppIds(transaction: Prisma.TransactionClient, scop
   return new Set(ownedGames.flatMap(row => row.game.steamAppId === null ? [] : [row.game.steamAppId]));
 }
 
+/**
+ * Génère au plus UN défi « succès Steam » (PR 1/3) pour un jeu Steam possédé par le joueur qui n'en a pas encore, avant de
+ * choisir parmi les définitions candidates. Best effort : jamais bloquant (délais Steam courts, cache 24 h), toute
+ * erreur est journalisée puis ignorée — l'attribution retombe alors sur le catalogue existant pour ce jeu.
+ */
+async function ensureSteamAchievementChallenge(scopedDb: Prisma.TransactionClient, transaction: Prisma.TransactionClient, communityId: string, userId: string) {
+  if (!isTowerSteamAutovalidateEnabled() || !process.env.STEAM_API_KEY) return;
+  const user = await transaction.user.findUnique({ where: { id: userId }, select: { steamId64: true } });
+  if (!user?.steamId64) return;
+  const ownedSteamGames = await scopedDb.userGame.findMany({
+    where: { userId, owned: true, game: { steamAppId: { not: null } } },
+    select: { gameId: true, game: { select: { steamAppId: true } } },
+    take: 25,
+  });
+  // Un seul jeu essayé par attribution : borne les appels Steam, reste imperceptible pour `/tower défi`.
+  const candidate = ownedSteamGames.find((row) => row.game.steamAppId !== null);
+  if (!candidate?.game.steamAppId) return;
+  const existing = await scopedDb.towerChallengeDefinition.findFirst({
+    where: { communityId, mode: "SOLO", active: true, gameId: candidate.gameId, measureKind: "STEAM_ACHIEVEMENT" }, select: { id: true },
+  });
+  if (existing) return;
+  try {
+    const catalogue = await getCachedSteamAchievementCatalogue(candidate.game.steamAppId, now());
+    if (!catalogue?.length) return;
+    const achievements = await getPlayerAchievements(user.steamId64, candidate.game.steamAppId, { signal: AbortSignal.timeout(6000) });
+    const unlocked = new Set(achievements.ok ? achievements.achievements.filter((achievement) => achievement.achieved).map((achievement) => achievement.apiname) : []);
+    const picked = pickEligibleSteamAchievement(catalogue, unlocked);
+    if (!picked) return;
+    await scopedDb.towerChallengeDefinition.create({
+      data: {
+        communityId, mode: "SOLO", active: true, gameId: candidate.gameId,
+        title: buildSteamAchievementChallengeTitle(picked.name),
+        instructions: buildSteamAchievementObjective(picked.description),
+        rewardFloors: towerFloorsForAchievementRarity(picked.percent),
+        measureKind: "STEAM_ACHIEVEMENT", measureAppId: candidate.game.steamAppId, measureTarget: 1, measureAchievement: picked.apiname,
+      },
+    });
+  } catch (error) {
+    logger.warn("tower:steam-succes", "Défi succès Steam non généré, l'attribution retombe sur le catalogue existant.", {
+      userId, errorType: error instanceof Error ? error.name : "inconnue",
+    });
+  }
+}
+
+/**
+ * Défi fabriqué à la volée depuis les catalogues #845 (par jeu) ou #846 (par genre), quand aucune définition en base
+ * ne couvre les jeux du joueur / de l'équipe. Le type reste compatible avec les candidats `TowerChallengeDefinition`
+ * lus en base, pour que la suite de l'attribution soit identique.
+ */
+type CatalogueChallenge = {
+  id: string;
+  title: string;
+  instructions: string;
+  rewardFloors: number;
+  gameId: string | null;
+  measureKind: TowerChallengeMeasureKind | null;
+  measureAppId: number | null;
+  measureTarget: number | null;
+  measureAchievement: string | null;
+  attributedTitle: string;
+};
+
+/**
+ * Rôles de genre Discord du joueur (décision Maxime, 05/12/2026). Best effort : sans jeton, sans serveur ou sur une
+ * erreur Discord, on renvoie une liste vide et le repli continue sur les jeux possédés — jamais bloquant.
+ */
+async function towerGenreRoleIds(transaction: Prisma.TransactionClient, communityId: string, userId: string): Promise<string[]> {
+  if (!process.env.DISCORD_BOT_TOKEN) return [];
+  try {
+    const [community, user] = await Promise.all([
+      transaction.community.findUnique({ where: { id: communityId }, select: { discordGuildId: true } }),
+      transaction.user.findUnique({ where: { id: userId }, select: { discordId: true } }),
+    ]);
+    if (!community?.discordGuildId || !user?.discordId) return [];
+    const member = await getGuildMemberRoles({ guildId: community.discordGuildId, userId: user.discordId, deadline: new Date(Date.now() + 3000) });
+    return member.ok ? member.data.roles : [];
+  } catch (error) {
+    logger.warn("tower:genre-roles", "Rôles de genre Discord indisponibles : repli sur les jeux possédés.", {
+      communityId, errorType: error instanceof Error ? error.name : "inconnue",
+    });
+    return [];
+  }
+}
+
+/** Titre affiché d'un défi de catalogue : jeu précis (nom réel de la bibliothèque quand il existe), genre, ou « Un peu de tout ». */
+function catalogueAttributedTitle(candidate: TowerDrawCandidate, unPeuDeTout: boolean, gameName: string | null): string {
+  if (candidate.source === "GAME") return buildTowerChallengeTitle(gameName ?? candidate.label, candidate.challenge.title);
+  return unPeuDeTout
+    ? buildTowerUnPeuDeToutTitle(candidate.challenge.title)
+    : buildTowerGenreChallengeTitle(candidate.genreLabel, candidate.challenge.title);
+}
+
+/** `Game.id` déjà connus pour des libellés du catalogue (recherche par appid Steam, jamais par nom approximatif). */
+async function knownCatalogueGameIds(
+  scopedDb: Prisma.TransactionClient, labels: readonly string[],
+): Promise<Record<string, string>> {
+  const appIds = labels.flatMap((label) => TOWER_POPULAR_GAMES_STEAM_APP_IDS[label] ? [TOWER_POPULAR_GAMES_STEAM_APP_IDS[label]] : []);
+  if (!appIds.length) return {};
+  const games = await scopedDb.game.findMany({ where: { steamAppId: { in: appIds } }, select: { id: true, steamAppId: true } });
+  const idByAppId = new Map(games.flatMap((game) => game.steamAppId === null ? [] : [[game.steamAppId, game.id] as const]));
+  const result: Record<string, string> = {};
+  for (const label of labels) {
+    const appId = TOWER_POPULAR_GAMES_STEAM_APP_IDS[label];
+    const id = appId === undefined ? undefined : idByAppId.get(appId);
+    if (id) result[label] = id;
+  }
+  return result;
+}
+
+/**
+ * Crée (ou réutilise) la définition Tower d'un défi de catalogue, sans import massif et sans migration. L'identifiant
+ * est déterministe : deux attributions du même défi dans la même communauté réutilisent la même ligne.
+ */
+async function ensureCatalogueChallenge(
+  scopedDb: Prisma.TransactionClient,
+  input: { communityId: string; mode: "SOLO" | "TEAM"; candidate: TowerDrawCandidate; unPeuDeTout: boolean },
+): Promise<CatalogueChallenge> {
+  const title = input.candidate.challenge.title;
+  const gameId = input.candidate.source === "GAME" ? input.candidate.gameId : null;
+  const id = "towercat-" + createHash("sha1")
+    .update([input.communityId, input.mode, gameId ?? "", title].join("|"))
+    .digest("hex")
+    .slice(0, 24);
+  // Nom réel du jeu (ex. « Counter-Strike 2 » plutôt que le libellé court « CS2 ») : le titre attribué reste lisible
+  // et correspond à la ligne `Game` que le joueur voit dans sa bibliothèque.
+  const gameName = input.candidate.source === "GAME" && input.candidate.gameId
+    ? (await scopedDb.game.findUnique({ where: { id: input.candidate.gameId }, select: { name: true } }))?.name ?? input.candidate.label
+    : null;
+  const definition = await scopedDb.towerChallengeDefinition.upsert({
+    where: { id },
+    create: {
+      id, communityId: input.communityId, mode: input.mode, title,
+      instructions: candidateInstructions(input.candidate), rewardFloors: input.candidate.challenge.rewardFloors,
+      gameId, active: true,
+    },
+    update: {},
+    select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true },
+  });
+  return {
+    ...definition, measureKind: null, measureAppId: null, measureTarget: null, measureAchievement: null,
+    attributedTitle: catalogueAttributedTitle(input.candidate, input.unPeuDeTout, gameName),
+  };
+}
+
+/** Choisit dans une marche du repli, en évitant les défis déjà joués tant qu'il en reste. */
+function pickDrawCandidate(candidates: TowerDrawCandidate[], playedTitles: readonly string[]) {
+  const deduped = dedupeDrawCandidates(candidates);
+  if (!deduped.length) return null;
+  const unseen = excludePlayedCandidates(deduped, playedTitles);
+  const pool = unseen.length ? unseen : deduped;
+  return pool[randomInt(pool.length)];
+}
+
+/**
+ * Repli SOLO (C029/C079) : jeu possédé → jeu gratuit → défi de genre (jeux possédés ou rôles de genre Discord) →
+ * « Un peu de tout ». Jamais un jeu payant que le joueur ne possède pas : le catalogue par jeu n'est indexé que sur
+ * des jeux possédés ou gratuits. Retourne null uniquement si le filtre de plateformes exclut explicitement un jeu du
+ * joueur (garde existante : jamais un défi impossible sur ses plateformes déclarées).
+ */
+async function drawSoloCatalogueChallenge(input: {
+  scopedDb: Prisma.TransactionClient;
+  transaction: Prisma.TransactionClient;
+  communityId: string;
+  userId: string;
+  current: Date;
+}): Promise<CatalogueChallenge | null> {
+  const { scopedDb, transaction, communityId, userId, current } = input;
+  const ownedRows = await scopedDb.userGame.findMany({
+    where: { userId, owned: true },
+    select: { game: { select: { id: true, name: true, steamAppId: true } } },
+  });
+  const ownedGames = ownedRows.map((row) => row.game);
+  const [player, platformsByGameId] = await Promise.all([
+    scopedDb.user.findUnique({ where: { id: userId }, select: { availablePlatforms: true } }),
+    isGamePlatformsEnabled() ? loadGamePlatforms(ownedGames.map((game) => game.id)) : Promise.resolve(new Map<string, string[]>()),
+  ]);
+  const playerPlatforms = player?.availablePlatforms ?? [];
+  const playableGames = isGamePlatformsEnabled()
+    ? ownedGames.filter((game) => isPlayableOnPlayerPlatforms(platformsByGameId.get(game.id) ?? [], playerPlatforms))
+    : ownedGames;
+  const platformExcluded = ownedGames.length - playableGames.length;
+  const played = await scopedDb.towerChallengeAttempt.findMany({
+    where: { communityId, userId }, select: { definition: { select: { title: true } } },
+  });
+  const playedTitles = played.map((row) => row.definition.title);
+  const offers = await scopedDb.freeGameOffer.findMany({
+    where: { communityId, startsAt: { lte: current }, endsAt: { gt: current } }, select: { title: true },
+  });
+  const ownedLabels = new Set(ownedGames.flatMap((game) => {
+    const label = matchCatalogueLabelForGame(game);
+    return label ? [label] : [];
+  }));
+  const freeLabels = freeGameLabelsFromOfferTitles(offers.map((offer) => offer.title))
+    .filter((label) => !ownedLabels.has(label));
+  const roleGenres = genresFromRoleIds(await towerGenreRoleIds(transaction, communityId, userId));
+  const genres = [...new Set([
+    ...selectEligibleGenreChallenges([
+      ...playableGames.map((game) => ({ name: game.name })),
+      ...offers.map((offer) => ({ name: offer.title, free: true })),
+    ]).map((challenge) => challenge.genre as TowerChallengeGenre),
+    ...roleGenres.genres,
+  ])];
+  const tiers: { candidates: TowerDrawCandidate[]; unPeuDeTout: boolean }[] = [
+    { candidates: ownedGameCandidates(playableGames), unPeuDeTout: false },
+    { candidates: freeGameCandidates(freeLabels, await knownCatalogueGameIds(scopedDb, freeLabels)), unPeuDeTout: false },
+    { candidates: genreCandidates(genres), unPeuDeTout: false },
+  ];
+  // Dernier repli « Un peu de tout » : jamais quand le filtre de plateformes exclut déjà un jeu du joueur (le défi
+  // ne pourrait pas être garanti jouable), sauf s'il a explicitement coché le rôle « Un peu de tout ».
+  if (roleGenres.allGenres || platformExcluded === 0) tiers.push({ candidates: allGenreCandidates(), unPeuDeTout: true });
+  for (const tier of tiers) {
+    const candidate = pickDrawCandidate(tier.candidates, playedTitles);
+    if (candidate) return ensureCatalogueChallenge(scopedDb, { communityId, mode: "SOLO", candidate, unPeuDeTout: tier.unPeuDeTout });
+  }
+  return null;
+}
+
 export async function claimSoloTowerChallenge(input: unknown) {
   const parsed = claimSchema.safeParse(input);
   if (!parsed.success) return { status: "INVALID" } as const;
@@ -211,12 +445,15 @@ export async function claimSoloTowerChallenge(input: unknown) {
     }
     const assignedAt = now();
     if (!canClaimSoloChallenge(progress.lastSoloClaimAt, assignedAt)) return { status: "COOLDOWN" } as const;
+    await ensureSteamAchievementChallenge(scopedDb, transaction, communityId, userId);
     const owned = await scopedDb.userGame.findMany({ where: { userId, owned: true }, select: { gameId: true } });
-    const allCandidates = await scopedDb.towerChallengeDefinition.findMany({
-      where: { communityId, active: true, mode: "SOLO", OR: [{ gameId: null }, { gameId: { in: owned.map(game => game.gameId) } }] },
+    // Retour de Maxime (« défis super nuls ») : un défi SANS jeu associé n'est plus jamais proposé — un défi n'est
+    // attribué que pour un jeu de la bibliothèque possédée du joueur (Steam ou ajout manuel, les deux comptent).
+    const allCandidates = owned.length ? await scopedDb.towerChallengeDefinition.findMany({
+      where: { communityId, active: true, mode: "SOLO", gameId: { in: owned.map(game => game.gameId) } },
       select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true,
         measureKind: true, measureAppId: true, measureTarget: true, measureAchievement: true },
-    });
+    }) : [];
     // Un défi mesurable Steam n'est proposé qu'à un joueur dont le compte Steam est lié et qui possède le jeu mesuré,
     // jamais quand la validation automatique est éteinte : il ne peut pas être « impossible » pour lui.
     const measuredAppIds = allCandidates.flatMap(candidate => candidate.measureAppId ? [candidate.measureAppId] : []);
@@ -231,18 +468,34 @@ export async function claimSoloTowerChallenge(input: unknown) {
           return filterChallengesPlayable(candidates, byGame, gamePlatforms => isPlayableOnPlayerPlatforms(gamePlatforms, me?.availablePlatforms ?? []));
         })()
       : candidates;
-    if (!playable.length) return { status: "NO_CHALLENGE" } as const;
-    const played = await scopedDb.towerChallengeAttempt.findMany({
-      where: { communityId, userId, definitionId: { in: playable.map(candidate => candidate.id) } },
-      select: { definitionId: true },
-      distinct: ["definitionId"],
-    });
-    const playedIds = new Set(played.map(attempt => attempt.definitionId));
-    const unseen = playable.filter(candidate => !playedIds.has(candidate.id));
-    const pool = unseen.length ? unseen : playable;
-    const chosen = pool[randomInt(pool.length)];
+    let chosen: {
+      id: string; title: string; instructions: string; rewardFloors: number; gameId: string | null;
+      measureKind: TowerChallengeMeasureKind | null; measureAppId: number | null; measureTarget: number | null;
+      measureAchievement: string | null; attributedTitle: string;
+    } | null = null;
+    if (playable.length) {
+      const played = await scopedDb.towerChallengeAttempt.findMany({
+        where: { communityId, userId, definitionId: { in: playable.map(candidate => candidate.id) } },
+        select: { definitionId: true },
+        distinct: ["definitionId"],
+      });
+      const playedIds = new Set(played.map(attempt => attempt.definitionId));
+      const unseen = playable.filter(candidate => !playedIds.has(candidate.id));
+      const pool = unseen.length ? unseen : playable;
+      const picked = pool[randomInt(pool.length)];
+      // Format du titre (retour de Maxime) : le jeu en premier, "🎮 Lance : <jeu>" ; les défis « succès Steam » générés
+      // ci-dessus ont déjà leur titre final ("Débloque le succès « … »"), jamais re-préfixés.
+      const attributedTitle = picked.measureKind === "STEAM_ACHIEVEMENT" ? picked.title
+        : buildTowerChallengeTitle((await transaction.game.findUnique({ where: { id: picked.gameId as string }, select: { name: true } }))?.name ?? "", picked.title);
+      chosen = { ...picked, attributedTitle };
+    } else {
+      // Repli catalogue #845/#846 (C029/C079) : plus jamais « Aucun défi n'est disponible » pour un joueur qui a des
+      // jeux ou des rôles de genre ; le jeu précis d'abord, puis gratuit, puis genre, puis « Un peu de tout ».
+      chosen = await drawSoloCatalogueChallenge({ scopedDb, transaction, communityId, userId, current: assignedAt });
+    }
+    if (!chosen) return { status: "NO_CHALLENGE" } as const;
     const attempt = await scopedDb.towerChallengeAttempt.create({
-      data: { ...actor, requestKey, definitionId: chosen.id, title: chosen.title, instructions: chosen.instructions,
+      data: { ...actor, requestKey, definitionId: chosen.id, title: chosen.attributedTitle, instructions: chosen.instructions,
         rewardFloors: chosen.rewardFloors, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
         // Instantané de la mesure : une modification du catalogue ne change pas un défi attribué.
         ...(chosen.measureKind ? { measureKind: chosen.measureKind, measureAppId: chosen.measureAppId, measureTarget: chosen.measureTarget,
@@ -253,6 +506,77 @@ export async function claimSoloTowerChallenge(input: unknown) {
     await scopedDb.towerChallengeProgress.update({ where: { communityId_userId: actor }, data: { lastSoloClaimAt: assignedAt } });
     return { status: "CLAIMED", attemptId: attempt.id, replayed: false, measured: Boolean(chosen.measureKind) } as const;
   });
+}
+
+/**
+ * Repli ÉQUIPE (C029/C079) : jeu partagé par au moins deux membres → jeu gratuit → défi de genre (jeux des membres
+ * ou rôles de genre Discord du joueur qui déclenche le tirage) → « Un peu de tout ». Jamais un jeu payant qu'aucun
+ * membre ne possède. Une équipe sans aucun jeu déclaré garde le comportement antérieur (aucun repli).
+ */
+async function drawTeamCatalogueChallenge(input: {
+  scopedDb: Prisma.TransactionClient;
+  transaction: Prisma.TransactionClient;
+  communityId: string;
+  userId: string;
+  teamId: string;
+  memberIds: string[];
+  current: Date;
+}): Promise<CatalogueChallenge | null> {
+  const { scopedDb, transaction, communityId, userId, teamId, memberIds, current } = input;
+  const ownedRows = await scopedDb.userGame.findMany({
+    where: { userId: { in: memberIds }, owned: true },
+    select: { gameId: true, game: { select: { id: true, name: true, steamAppId: true } } },
+  });
+  if (!ownedRows.length) return null;
+  const ownerCount = new Map<string, number>();
+  for (const row of ownedRows) ownerCount.set(row.gameId, (ownerCount.get(row.gameId) ?? 0) + 1);
+  const allGames = new Map(ownedRows.map((row) => [row.game.id, row.game]));
+  const sharedGames = [...new Set(ownedRows
+    .filter((row) => (ownerCount.get(row.gameId) ?? 0) >= TOWER_TEAM_CHALLENGE_MIN_OWNERS)
+    .map((row) => row.game.id))]
+    .flatMap((id) => { const game = allGames.get(id); return game ? [game] : []; });
+  const [members, platformsByGameId] = await Promise.all([
+    scopedDb.user.findMany({ where: { id: { in: memberIds } }, select: { availablePlatforms: true } }),
+    isGamePlatformsEnabled() ? loadGamePlatforms([...allGames.keys()]) : Promise.resolve(new Map<string, string[]>()),
+  ]);
+  const memberPlatforms = members.map((member) => member.availablePlatforms);
+  const playable = (game: { id: string }) => !isGamePlatformsEnabled()
+    || isPlayableByGroup(platformsByGameId.get(game.id) ?? [], memberPlatforms);
+  const playableShared = sharedGames.filter(playable);
+  const playableAll = [...allGames.values()].filter(playable);
+  const platformExcluded = allGames.size - playableAll.length;
+  const played = await scopedDb.towerChallengeAttempt.findMany({
+    where: { communityId, teamId }, select: { definition: { select: { title: true } } },
+  });
+  const playedTitles = played.map((row) => row.definition.title);
+  const offers = await scopedDb.freeGameOffer.findMany({
+    where: { communityId, startsAt: { lte: current }, endsAt: { gt: current } }, select: { title: true },
+  });
+  const ownedLabels = new Set([...allGames.values()].flatMap((game) => {
+    const label = matchCatalogueLabelForGame(game);
+    return label ? [label] : [];
+  }));
+  const freeLabels = freeGameLabelsFromOfferTitles(offers.map((offer) => offer.title))
+    .filter((label) => !ownedLabels.has(label));
+  const roleGenres = genresFromRoleIds(await towerGenreRoleIds(transaction, communityId, userId));
+  const genres = [...new Set([
+    ...selectEligibleGenreChallenges([
+      ...playableAll.map((game) => ({ name: game.name })),
+      ...offers.map((offer) => ({ name: offer.title, free: true })),
+    ]).map((challenge) => challenge.genre as TowerChallengeGenre),
+    ...roleGenres.genres,
+  ])];
+  const tiers: { candidates: TowerDrawCandidate[]; unPeuDeTout: boolean }[] = [
+    { candidates: ownedGameCandidates(playableShared), unPeuDeTout: false },
+    { candidates: freeGameCandidates(freeLabels, await knownCatalogueGameIds(scopedDb, freeLabels)), unPeuDeTout: false },
+    { candidates: genreCandidates(genres), unPeuDeTout: false },
+  ];
+  if (roleGenres.allGenres || platformExcluded === 0) tiers.push({ candidates: allGenreCandidates(), unPeuDeTout: true });
+  for (const tier of tiers) {
+    const candidate = pickDrawCandidate(tier.candidates, playedTitles);
+    if (candidate) return ensureCatalogueChallenge(scopedDb, { communityId, mode: "TEAM", candidate, unPeuDeTout: tier.unPeuDeTout });
+  }
+  return null;
 }
 
 export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date) {
@@ -286,8 +610,9 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
     if (!attempt && process.env.TOWER_TEAM_DAILY_ENABLED !== "true") return { status: "DISABLED" } as const;
     if (!attempt) {
       await setTowerStatementDeadline(transaction, deadline);
+      // Retour de Maxime : un défi d'équipe SANS jeu associé n'est plus jamais proposé (voir aussi l'attribution solo).
       const candidates = await scopedDb.towerChallengeDefinition.findMany({
-        where: { communityId, active: true, mode: "TEAM" },
+        where: { communityId, active: true, mode: "TEAM", gameId: { not: null } },
         select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true },
       });
       // Aucun défi d'équipe impossible : au moins deux membres doivent pouvoir jouer le jeu (GAME_PLATFORMS_ENABLED).
@@ -298,14 +623,35 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
             return filterChallengesPlayable(candidates, byGame, gamePlatforms => isPlayableByGroup(gamePlatforms, members.map(member => member.availablePlatforms)));
           })()
         : candidates;
-      if (!playable.length) return { status: "NO_CHALLENGE" } as const;
-      const chosen = playable[randomInt(playable.length)];
+      // Un défi d'équipe n'est attribué que pour un jeu possédé par au moins 2 membres actifs de l'équipe (de
+      // préférence le plus partagé) : jamais un jeu qu'un seul membre possède.
+      const ownedByMembers = await scopedDb.userGame.findMany({
+        where: { userId: { in: team.members.map(member => member.userId) }, owned: true, gameId: { in: playable.flatMap(candidate => candidate.gameId ? [candidate.gameId] : []) } },
+        select: { gameId: true },
+      });
+      const ownerCountByGameId = new Map<string, number>();
+      for (const row of ownedByMembers) ownerCountByGameId.set(row.gameId, (ownerCountByGameId.get(row.gameId) ?? 0) + 1);
+      const selected = selectTeamChallengeDefinition(playable, ownerCountByGameId, randomInt);
+      let chosen: CatalogueChallenge | null = null;
+      if (selected) {
+        const game = await transaction.game.findUnique({ where: { id: selected.gameId as string }, select: { name: true } });
+        chosen = {
+          ...selected, measureKind: null, measureAppId: null, measureTarget: null, measureAchievement: null,
+          attributedTitle: buildTowerChallengeTitle(game?.name ?? "", selected.title),
+        };
+      } else {
+        // Repli catalogue #845/#846 : jeu partagé → gratuit → genre → « Un peu de tout ».
+        chosen = await drawTeamCatalogueChallenge({
+          scopedDb, transaction, communityId, userId, teamId, memberIds: team.members.map((member) => member.userId), current,
+        });
+      }
+      if (!chosen) return { status: "NO_CHALLENGE" } as const;
       const assignedAt = current;
       await setTowerStatementDeadline(transaction, deadline);
       const result = await scopedDb.towerChallengeAttempt.upsert({
         where: { communityId_teamId_requestKey: { communityId, teamId, requestKey } },
         create: {
-          ...actor, teamId, requestKey, definitionId: chosen.id, title: chosen.title,
+          ...actor, teamId, requestKey, definitionId: chosen.id, title: chosen.attributedTitle,
           instructions: chosen.instructions, rewardFloors: chosen.rewardFloors,
           assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
         },

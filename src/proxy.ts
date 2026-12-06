@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { discordActivityRedirectTarget } from "@/lib/discord-activity-redirect";
 import { hasAdminAccess } from "@/lib/admin";
 
 /**
@@ -33,7 +34,17 @@ const NOT_FOUND_HTML = [
   "</html>",
 ].join("");
 
-export async function proxy() {
+export async function proxy(request: NextRequest) {
+  // C099 : lancement d'une Activity Discord sur `/` (frame_id + instance_id). 307, cible relative
+  // au même hôte, requête conservée ; sans les deux paramètres `/` est inchangé.
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/") {
+    const target = discordActivityRedirectTarget(pathname, search);
+    if (!target) return NextResponse.next();
+    const url = request.nextUrl.clone();
+    url.pathname = "/discord/activity";
+    return NextResponse.redirect(url, 307);
+  }
   if (await hasAdminAccess()) return NextResponse.next();
   return new NextResponse(NOT_FOUND_HTML, {
     status: 404,
@@ -45,4 +56,4 @@ export async function proxy() {
   });
 }
 
-export const config = { matcher: ["/admin", "/admin/:path*"] };
+export const config = { matcher: ["/", "/admin", "/admin/:path*"] };
