@@ -501,7 +501,7 @@ async function applyRegistrationChange(input: {
     case "left":
       return "Tu as quitté la soirée : son accès est retiré, tes contributions passées restent visibles aux autres invités.";
     case "creator":
-      return "Tu organises cette soirée : pour l’annuler, utilise GameNight (`/sessions`).";
+      return "Tu organises cette soirée : on ne la quitte pas, on l’annule. Utilise le bouton « Annuler » de la soirée sur GameNight (`/sessions`).";
     case "not_invited":
       return "Tu ne fais pas partie de cette soirée.";
     default:
