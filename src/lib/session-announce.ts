@@ -22,6 +22,7 @@ import { sessionVisibilityEnabled } from "@/lib/session-visibility";
 import { buildGameRolePing } from "@/lib/notification-policy";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { listGuildRoles } from "@/lib/discord-rest";
+import { plural } from "@/lib/plural";
 import { describeMissingPlayers, getProposalAvailability } from "@/lib/proposal-availability";
 import {
   createNotificationEvent,
@@ -1346,7 +1347,16 @@ async function cancelReason(session: SessionWithVotes): Promise<string | null> {
     session.id
   );
   const lines = session.proposals
-    .map((p) => ({ name: p.game.name, why: describeMissingPlayers(availability.get(p.gameId)?.missing ?? []) }))
+    .map((p) => {
+      const a = availability.get(p.gameId);
+      const count = a?.availableOwners.length ?? 0;
+      const min = p.game.minPlayers ?? 2;
+      // Sans personne d'écarté mais trop peu de joueurs (votants compris) : on le dit franchement.
+      const why =
+        describeMissingPlayers(a?.missing ?? []) ??
+        (a && !a.jouable && count < min ? `${count} ${plural(count, "joueur")} sur ${min} requis` : null);
+      return { name: p.game.name, why };
+    })
     .filter((l) => l.why);
   return lines.length ? `Pas assez de joueurs — ${lines.map((l) => `${l.name} : ${l.why}`).join(" | ")}` : null;
 }
