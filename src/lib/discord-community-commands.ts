@@ -85,7 +85,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/joueurs\` — recherche de partenaires : \`chercher\`, \`annonces\`, \`mes-annonces\`, \`publier\`, \`retirer\` (${state(flags.players)}).`,
     "**Réservé à la modération**",
     `• \`/gamenight setup\` — activer GameNight sur le serveur (${state(flags.setup)}).`,
-    "• \`/tower-admin\` — catalogue des défis The Tower.",
+    "• \`/tower-admin\` — catalogue des défis The Tower et retrait du défi solo d'un joueur.",
     "Une commande marquée « fermé » ne lit ni n’écrit rien : elle explique où agir sur GameNight. Aucune de ces commandes n’est simulée.",
     "Aucune commande ne donne de permission administrative : les rôles créés par GameNight sont toujours sans permission Discord.",
   ].join("\n");

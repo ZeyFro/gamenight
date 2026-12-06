@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   add: vi.fn(), assign: vi.fn(), deactivate: vi.fn(), importPack: vi.fn(), list: vi.fn(),
-  importTeamPack: vi.fn(),
+  importTeamPack: vi.fn(), retire: vi.fn(),
   edit: vi.fn(), error: vi.fn(), warn: vi.fn(),
 }));
 vi.mock("@/lib/tower-challenges", () => ({
@@ -12,6 +12,7 @@ vi.mock("@/lib/tower-challenges", () => ({
   importSoloTowerChallengeStarterPack: mocks.importPack,
   importTeamTowerChallengeStarterPack: mocks.importTeamPack,
   listSoloTowerChallengeDefinitions: mocks.list,
+  retireSoloTowerChallenge: mocks.retire,
 }));
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: mocks.edit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: mocks.error, warn: mocks.warn } }));
@@ -55,6 +56,7 @@ describe("droits des commandes The Tower", () => {
     expect(mocks.deactivate).not.toHaveBeenCalled();
     expect(mocks.importPack).not.toHaveBeenCalled();
     expect(mocks.importTeamPack).not.toHaveBeenCalled();
+    expect(mocks.retire).not.toHaveBeenCalled();
   });
 
   it.each(["8", "32"])("accepte uniquement le bit administrateur ou Gérer le serveur (%s)", permissions => {
@@ -157,4 +159,45 @@ describe("droits des commandes The Tower", () => {
     expect(mocks.warn.mock.calls.flat()).not.toContain(failure);
   });
 
+});
+
+describe("retirer-defi", () => {
+  const request = (permissions: string, options: unknown[] = [{ type: 6, name: "joueur", value: "100000000000000005" }]) => {
+    const value = body(permissions) as unknown as { data: { options: { type: number; name: string; options?: unknown[] }[] } };
+    value.data.options[0] = { type: 1, name: "retirer-defi", options };
+    return value;
+  };
+  const now = () => String(Math.floor(Date.now() / 1000));
+
+  it("sans la permission : refus clair, réponse privée, aucune écriture", () => {
+    const response = handleSignedTowerAdminInteraction(request("0"), now());
+    expect(response.body).toMatchObject({ type: 4, data: { flags: 64, content: expect.stringContaining("Gérer le serveur") } });
+    expect(response.runTower).toBeUndefined();
+    expect(mocks.retire).not.toHaveBeenCalled();
+  });
+
+  it("autorisé : transmet le serveur, le joueur et l'auteur ; réponse privée", async () => {
+    mocks.retire.mockResolvedValue({ status: "RETIRED" });
+    mocks.edit.mockResolvedValue({ ok: true });
+    const response = handleSignedTowerAdminInteraction(request("32"), now());
+    expect(response.body).toMatchObject({ type: 5, data: { flags: 64 } });
+    await response.runTower?.();
+    expect(mocks.retire).toHaveBeenCalledWith({ guildId: guild, memberId: "100000000000000005", adminUserId: "100000000000000004" });
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("retiré") }));
+  });
+
+  it("joueur sans défi en cours : message clair", async () => {
+    mocks.retire.mockResolvedValue({ status: "NO_ACTIVE" });
+    mocks.edit.mockResolvedValue({ ok: true });
+    await handleSignedTowerAdminInteraction(request("8"), now()).runTower?.();
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("aucun défi solo en cours") }));
+  });
+
+  it("options invalides (absente, mauvais type, supplémentaire) : HTTP 400, aucun appel", () => {
+    expect(handleSignedTowerAdminInteraction(request("32", []), now()).status).toBe(400);
+    expect(handleSignedTowerAdminInteraction(request("32", [{ type: 3, name: "joueur", value: "100000000000000005" }]), now()).status).toBe(400);
+    expect(handleSignedTowerAdminInteraction(request("32", [{ type: 6, name: "joueur", value: "100000000000000005" }, { type: 3, name: "x", value: "y" }]), now()).status).toBe(400);
+    expect(handleSignedTowerAdminInteraction(request("32", [{ type: 6, name: "joueur", value: "pas-un-snowflake" }]), now()).status).toBe(400);
+    expect(mocks.retire).not.toHaveBeenCalled();
+  });
 });

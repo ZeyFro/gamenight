@@ -1589,6 +1589,51 @@ export async function assignSoloTowerChallengeDefinition(input: unknown) {
   });
 }
 
+const retireSoloSchema = z.object({ guildId: towerGuildId, memberId: id, adminUserId: id });
+
+/**
+ * `/tower-admin retirer-defi` : clôture le défi SOLO en cours (attribué, non expiré) d'UN joueur de la communauté du serveur.
+ * Même mécanisme de clôture que les rejets : statut REJECTED + `rejectedAt`, plus `archivedAt` pour qu'aucune annonce, contestation
+ * ni pénalité ne suive (aucune ligne supprimée, aucun étage, aucune notification). Le délai habituel entre deux tirages solo
+ * (`lastSoloClaimAt`) n'est pas modifié. Un défi d'ÉQUIPE n'est jamais touché (il engage d'autres joueurs) ; un défi déjà soumis au
+ * vote non plus. Rejouable : sans défi en cours, aucune écriture ni journal. Journalisé (`tower.admin_retire`), codes courts seulement.
+ */
+export async function retireSoloTowerChallenge(input: unknown) {
+  const parsed = retireSoloSchema.safeParse(input);
+  if (!parsed.success) return { status: "INVALID" } as const;
+  const { guildId, memberId, adminUserId } = parsed.data;
+  return prisma.$transaction(async tx => {
+    const community = await tx.community.findFirst({ where: { discordGuildId: guildId, status: "ACTIVE" }, select: { id: true } });
+    if (!community) return { status: "UNAVAILABLE" } as const;
+    const communityId = community.id;
+    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+    const user = await tx.user.findUnique({ where: { discordId: memberId }, select: { id: true } });
+    if (!user) return { status: "MEMBER_NOT_FOUND" } as const;
+    const current = now();
+    await scopedDb.$queryRaw`
+      SELECT id FROM "TowerChallengeAttempt"
+      WHERE "communityId" = ${communityId} AND "userId" = ${user.id} AND "teamId" IS NULL AND status IN ('ASSIGNED', 'SUBMITTED') FOR UPDATE
+    `;
+    const active = await scopedDb.towerChallengeAttempt.findFirst({
+      where: { communityId, userId: user.id, teamId: null, archivedAt: null,
+        OR: [{ status: "SUBMITTED" }, { status: "ASSIGNED", expiresAt: { gt: current } }] },
+      orderBy: { assignedAt: "desc" }, select: { id: true, status: true },
+    });
+    if (!active) return { status: "NO_ACTIVE" } as const;
+    if (active.status === "SUBMITTED") return { status: "SUBMITTED" } as const;
+    const changed = await scopedDb.towerChallengeAttempt.updateMany({
+      where: { id: active.id, communityId, userId: user.id, teamId: null, status: "ASSIGNED" },
+      data: { status: "REJECTED", rejectedAt: current, archivedAt: current },
+    });
+    if (!changed.count) return { status: "NO_ACTIVE" } as const;
+    const admin = await tx.user.findUnique({ where: { discordId: adminUserId }, select: { id: true } });
+    await recordSensitiveOperation({
+      actorId: admin?.id ?? adminUserId, action: "tower.admin_retire", communityId, target: user.id, outcome: "ok",
+    });
+    return { status: "RETIRED" } as const;
+  });
+}
+
 export async function listSoloTowerChallengeDefinitions(input: unknown) {
   const parsed = z.object({ guildId: towerGuildId, page: z.number().int().min(1).max(10000).optional() }).safeParse(input);
   if (!parsed.success) return { status: "INVALID" } as const;

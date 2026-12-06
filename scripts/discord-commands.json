@@ -239,6 +239,19 @@
         "type": 1,
         "name": "importer-equipe",
         "description": "Importe une fois le pack de départ des défis d'équipe"
+      },
+      {
+        "type": 1,
+        "name": "retirer-defi",
+        "description": "Retire le défi solo en cours d’un joueur",
+        "options": [
+          {
+            "type": 6,
+            "name": "joueur",
+            "description": "Joueur dont le défi solo en cours est retiré",
+            "required": true
+          }
+        ]
       }
     ]
   },
