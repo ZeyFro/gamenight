@@ -240,14 +240,19 @@ export async function recordTeamDissolution(actorId: string, communityId: string
   }
 }
 
+/** Défi d'ÉQUIPE « en cours » de cette équipe : tentative rattachée à l'équipe (`teamId`), soumise au vote, ou attribuée ET non expirée.
+ * Un défi SOLO (`teamId` nul) n'est jamais compté : il reste au joueur. Une tentative ASSIGNED dont l'échéance est passée n'est plus en
+ * cours (aucun statut « expiré » n'existe : sans ce filtre, un vieux défi d'équipe jamais clos bloquait pour toujours). */
+function liveTeamAttemptWhere(communityId: string, teamId: string): Prisma.TowerChallengeAttemptWhereInput {
+  return { communityId, teamId, OR: [{ status: "SUBMITTED" }, { status: "ASSIGNED", expiresAt: { gt: new Date() } }] };
+}
+
 /** Blocages COMMUNS de toute dissolution (manuelle ou au départ du dernier membre, D5) : défi non terminé, signalement ouvert sur
  * un des salons enregistrés, contestation Tower ouverte sur un défi de l'équipe. Même lecture partout, jamais deux règles. */
 export async function dissolutionBlocker(
   scopedDb: Prisma.TransactionClient, communityId: string, teamId: string,
 ): Promise<"active_challenges" | "open_report_or_appeal" | null> {
-  const pending = await scopedDb.towerChallengeAttempt.count({
-    where: { communityId, teamId, status: { in: ["ASSIGNED", "SUBMITTED"] } },
-  });
+  const pending = await scopedDb.towerChallengeAttempt.count({ where: liveTeamAttemptWhere(communityId, teamId) });
   if (pending) return "active_challenges";
   const space = await scopedDb.discordTeamSpace.findUnique({ where: { teamId }, select: { channelId: true, voiceChannelId: true } });
   const channels = [space?.channelId, space?.voiceChannelId].filter((id): id is string => Boolean(id));
@@ -296,6 +301,11 @@ export async function leaveCommunityTeam(
       });
       return "dissolved_last_member";
     }
+    // Un membre qui PARTICIPE à un défi d'équipe en cours de SON équipe ne part pas avant la fin (un défi solo ne bloque jamais).
+    const participates = await scopedDb.towerChallengeAttemptParticipant.count({
+      where: { communityId, userId, attempt: liveTeamAttemptWhere(communityId, teamId) },
+    });
+    if (participates) return "active_challenges";
     if ((team.captainId ?? team.createdById) === userId) {
       const changed = await scopedDb.communityTeam.updateMany({
         where: { id: teamId, communityId, captainId: team.captainId },

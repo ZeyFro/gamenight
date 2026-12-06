@@ -576,7 +576,7 @@ export async function deleteTeamSpace(input: {
       if (openReports > 0) abandonReason = "open_report";
       else {
         const [activeChallenges, openAppeals] = await Promise.all([
-          scopedDb.towerChallengeAttempt.count({ where: { communityId: input.communityId, teamId: team.id, status: { in: ["ASSIGNED", "SUBMITTED"] } } }),
+          scopedDb.towerChallengeAttempt.count({ where: { communityId: input.communityId, teamId: team.id, OR: [{ status: "SUBMITTED" }, { status: "ASSIGNED", expiresAt: { gt: new Date() } }] } }),
           scopedDb.towerChallengeAppeal.count({ where: { communityId: input.communityId, status: "OPEN", attempt: { teamId: team.id } } }),
         ]);
         if (activeChallenges > 0 || openAppeals > 0) abandonReason = "blocked";
