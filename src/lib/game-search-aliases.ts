@@ -1,3 +1,8 @@
+/** Filtre Prisma « le nom contient la recherche », alias compris (« CS2 » trouve « Counter-Strike 2 »). À utiliser pour toute recherche de jeu côté serveur. */
+export function gameNameSearchWhere(query: string): { OR: Array<{ name: { contains: string; mode: "insensitive" } }> } {
+  return { OR: expandGameSearchQuery(query).map((term) => ({ name: { contains: term, mode: "insensitive" as const } })) };
+}
+
 /**
  * Alias courts → termes de recherche réels (bug signalé par Maxime : « CS2 »
  * ne trouvait pas « Counter-Strike 2 », car la recherche ne matche que par

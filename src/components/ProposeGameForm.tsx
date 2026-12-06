@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { filterLocalGames } from "@/lib/game-search";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -39,9 +40,7 @@ export function ProposeGameForm({
   const listboxId = useId();
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return games;
-    return games.filter((g) => g.name.toLowerCase().includes(q));
+    return filterLocalGames(games, query);
   }, [games, query]);
 
   useEffect(() => {

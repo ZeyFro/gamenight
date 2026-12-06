@@ -475,6 +475,53 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect(await assign("tower-a-manual", "999999999999999999", "admin-assign-000005")).toMatchObject({ status: "MEMBER_NOT_FOUND" });
   });
 
+  it("retirer-defi : clôture le défi solo en cours d'un seul joueur, sans suppression ni étage, journalise, rejouable, sans effet sur une autre communauté", async () => {
+    await db.community.update({ where: { id: "tower-a" }, data: { discordGuildId: towerTestGuildId } });
+    const retire = (memberId: string, guildId = towerTestGuildId) =>
+      api.retireSoloTowerChallenge({ guildId, memberId, adminUserId: discordAdminDiscordId });
+    const logs = (action: string) => db.sensitiveOperationLog.count({ where: { action } });
+
+    // Sans défi en cours : message clair, aucune écriture, aucun journal.
+    expect(await retire(discordMemberDiscordId)).toEqual({ status: "NO_ACTIVE" });
+    expect(await logs("tower.admin_retire")).toBe(0);
+
+    // Deux joueurs de la communauté A ont un défi solo ; un joueur de la communauté B aussi.
+    const id = await claim();
+    const mine = await api.claimSoloTowerChallenge({ communityId: "tower-a", userId: "tower-a2", requestKey: "tower-claim-key-0000000a" });
+    expect(mine.status).toBe("CLAIMED");
+    const assignedAt = new Date(clock.now.getTime());
+    await db.towerChallengeAttempt.create({ data: {
+      communityId: "tower-b", userId: "tower-outsider", definitionId: "tower-b-easy", requestKey: "tower-b-key-000001",
+      title: "Défi B", instructions: "Consigne.", rewardFloors: 1, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
+    } });
+
+    // Joueur ciblé : défi clos (jamais supprimé), aucun étage, une ligne de journal avec la bonne action.
+    expect(await retire("tower-author")).toEqual({ status: "RETIRED" });
+    expect(await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "REJECTED", rewardedAt: null });
+    const closed = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id } });
+    expect(closed.rejectedAt).not.toBeNull();
+    expect(closed.archivedAt).not.toBeNull();
+    expect(await db.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId: "tower-a", userId: "tower-author" } } }))
+      .toMatchObject({ floorsClimbed: BigInt(0) });
+    expect(await logs("tower.admin_retire")).toBe(1);
+    expect(await db.sensitiveOperationLog.findFirst({ where: { action: "tower.admin_retire" } }))
+      .toMatchObject({ actorId: discordAdminUserId, communityRef: "tower-a", target: "tower-author", outcome: "ok" });
+    // Aucune notification n'est enfilée par le retrait.
+    expect(await db.notificationEvent.count({ where: { communityId: "tower-a" } })).toBe(0);
+
+    // Rejeu : aucune écriture de plus. Autres joueurs et autre communauté intacts.
+    expect(await retire("tower-author")).toEqual({ status: "NO_ACTIVE" });
+    expect(await logs("tower.admin_retire")).toBe(1);
+    expect(await db.towerChallengeAttempt.findFirstOrThrow({ where: { communityId: "tower-a", userId: "tower-a2" } })).toMatchObject({ status: "ASSIGNED", archivedAt: null });
+    // Joueur de la communauté B visé depuis le serveur de la communauté A : refusé, rien n'est touché.
+    expect(await retire("tower-outsider")).toEqual({ status: "NO_ACTIVE" });
+    expect(await db.towerChallengeAttempt.findFirstOrThrow({ where: { communityId: "tower-b", userId: "tower-outsider" } })).toMatchObject({ status: "ASSIGNED", archivedAt: null });
+    // Serveur inconnu, snowflake sans compte.
+    expect(await retire("tower-a2", "111111111111111111")).toEqual({ status: "UNAVAILABLE" });
+    expect(await retire("999999999999999999")).toEqual({ status: "MEMBER_NOT_FOUND" });
+    expect(await logs("tower.admin_retire")).toBe(1);
+  });
+
   it("permet une preuve sans consentement au partage général", async () => {
     const id = await claim();
     expect(await api.submitTowerChallengeProof({ ...(await proof(id)), publicationConsent: false })).toMatchObject({ status: "SUBMITTED", replayed: false });

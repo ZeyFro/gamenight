@@ -61,7 +61,7 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 |---|---|---|
 | `/gamenight` | setup | « Gérer le serveur » (`default_member_permissions` = 32) |
 | `/tower` | defi, progression, classement, vote, equipe | aucune restriction (tous les membres) |
-| `/tower-admin` | ajouter, defis, desactiver, importer, importer-equipe | « Gérer le serveur » (32) |
+| `/tower-admin` | ajouter, ajouter-mesure, attribuer, defis, desactiver, importer, importer-equipe, retirer-defi | « Gérer le serveur » (32) |
 | `/equipe` | liste, moi, rejoindre, creer, inviter, quitter, dissoudre, titre, infos | aucune restriction (`dissoudre` et `titre` : créateur de l'équipe) |
 | `/role` | chercher, attribuer, creer, retirer | aucune restriction |
 | `/aide` | aucune | aucune restriction |

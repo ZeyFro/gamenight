@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { matchesGameSearch } from "@/lib/game-search";
 import { resolveSessionContext, loadUpcomingSessions, type SessionView } from "@/lib/discord-session-commands";
 import { logger } from "@/lib/logger";
 import { gameLabel } from "@/lib/discord-session-game-label";
@@ -69,12 +70,9 @@ export function remainingSeats(session: SessionView): number | null {
 }
 
 export function filterSessionCandidates(sessions: SessionView[], query: string): SessionView[] {
-  const normalize = (value: string) =>
-    value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR");
-  const needle = normalize(query);
-  if (!needle) return sessions;
+  // Alias de jeu compris (« CS2 » trouve « Counter-Strike 2 »).
   return sessions.filter((session) =>
-    normalize(`${session.game ?? (session.proposedGames.join(" ") || "jeu a definir")} ${session.creatorName}`).includes(needle)
+    matchesGameSearch(`${session.game ?? (session.proposedGames.join(" ") || "jeu a definir")} ${session.creatorName}`, query)
   );
 }
 

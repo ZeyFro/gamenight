@@ -90,14 +90,28 @@ export async function setOwnNotificationPreference(
   category: AvailableNotificationCategory,
   enabled: boolean
 ): Promise<void> {
-  await prisma.$transaction([
-    prisma.userNotificationPreference.upsert({
+  await prisma.$transaction(async (tx) => {
+    // Couper les SOIRÉES pose le miroir legacy `silenceReminders`, que toute famille SANS ligne explicite lit comme « coupé » :
+    // avant de le poser, on fige donc les autres familles (roulettes, tournois, « Jouer maintenant ») sur leur valeur actuelle
+    // (activées, puisque le miroir était éteint), sans écraser une préférence déjà enregistrée.
+    const before = category === "SESSION" && !enabled
+      ? await tx.user.findUnique({ where: { id: authenticatedUserId }, select: { silenceReminders: true } })
+      : null;
+    await tx.userNotificationPreference.upsert({
       where: { userId_category: { userId: authenticatedUserId, category } },
       create: { userId: authenticatedUserId, category, enabled },
       update: { enabled },
-    }),
-    ...(category === "SESSION"
-      ? [prisma.user.update({ where: { id: authenticatedUserId }, data: { silenceReminders: !enabled } })]
-      : []),
-  ]);
+    });
+    if (category !== "SESSION") return;
+    if (before && !before.silenceReminders) {
+      await tx.userNotificationPreference.createMany({
+        data: FAMILIES_INDEPENDENT_OF_SESSION.map((family) => ({ userId: authenticatedUserId, category: family, enabled: true })),
+        skipDuplicates: true,
+      });
+    }
+    await tx.user.update({ where: { id: authenticatedUserId }, data: { silenceReminders: !enabled } });
+  });
 }
+
+/** Familles qui ne doivent JAMAIS être coupées par le réglage des soirées (chacune a sa propre portée). */
+const FAMILIES_INDEPENDENT_OF_SESSION = ["ROULETTE", "TOURNAMENT", "INSTANT_SESSION"] as const satisfies readonly AvailableNotificationCategory[];

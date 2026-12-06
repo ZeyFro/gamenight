@@ -55,3 +55,11 @@ describe("expandGameSearchQuery", () => {
     expect(expandGameSearchQuery("  cs2  ")).toEqual(["cs2", "Counter-Strike 2"]);
   });
 });
+
+describe("gameNameSearchWhere", () => {
+  it("alias connu : deux conditions ; sinon une seule (comportement inchangé)", async () => {
+    const { gameNameSearchWhere } = await import("./game-search-aliases");
+    expect(gameNameSearchWhere("CS2").OR.map((c) => c.name.contains)).toEqual(["CS2", "Counter-Strike 2"]);
+    expect(gameNameSearchWhere("Valheim").OR).toEqual([{ name: { contains: "Valheim", mode: "insensitive" } }]);
+  });
+});

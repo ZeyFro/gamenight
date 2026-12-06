@@ -1,3 +1,4 @@
+import { gameNameSearchWhere } from "@/lib/game-search-aliases";
 import { plural } from "@/lib/plural";
 import { otherMembersLabel } from "@/lib/group-stats-rules";
 import { publicPlayerName } from "@/lib/public-name";
@@ -81,7 +82,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   const gameQuery = levelsEnabled && typeof params.gameQuery === "string" ? params.gameQuery.trim().slice(0, 100) : "";
   const gamesRawForFilter = levelsEnabled
     ? await prisma.game.findMany({
-        where: gameQuery ? { name: { contains: gameQuery, mode: "insensitive" } } : {},
+        where: gameQuery ? gameNameSearchWhere(gameQuery) : {},
         select: { id: true, name: true, igdbId: true, steamAppId: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         take: 100,

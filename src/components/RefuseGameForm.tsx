@@ -1,5 +1,6 @@
 "use client";
 import { useId, useMemo, useState } from "react";
+import { filterLocalGames } from "@/lib/game-search";
 import { useFormStatus } from "react-dom";
 import { setGameRefusalAction } from "@/app/profil/game-preference-actions";
 
@@ -11,7 +12,7 @@ export function RefuseGameForm({ games }: { games: Array<{ id: string; name: str
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const id = useId();
-  const matching = useMemo(() => games.filter(game => game.name.toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr"))), [games, query]);
+  const matching = useMemo(() => filterLocalGames(games, query), [games, query]);
   return <form action={setGameRefusalAction} className="flex flex-col gap-2">
     <input type="hidden" name="mode" value="refuse" />
     <label htmlFor={`${id}-search`} className="text-sm font-medium">Chercher dans les jeux du serveur</label>
