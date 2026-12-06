@@ -112,7 +112,7 @@ describe("parcours Discord The Tower signé", () => {
     expect((await run(payload("gn:tower:claim", over))).status).toBe(400);
     expect(mocks.actor).not.toHaveBeenCalled();
   });
-  it.each(["gn:tower:claim", "gn:tower:vote:attempt_1:yes", "gn:tower:proof:attempt_1"])("répond en privé (éphémère) à un bouton %s cliqué dans un mauvais salon", async id => {
+  it.each(["gn:tower:vote:attempt_1:yes", "gn:tower:proof:attempt_1"])("répond en privé (éphémère) à un bouton de preuve %s cliqué hors du salon des épreuves", async id => {
     vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", "");
     const out = await run(payload(id, { channel_id: "200000000000000003" }));
     expect(out.status).toBe(200);
@@ -403,11 +403,15 @@ describe("parcours Discord The Tower signé", () => {
   describe("salon des commandes (#🤖・commandes-bot) en plus de #⚡・épreuves", () => {
     const commandsChannel = "100000000000000099";
     const slash = (name: string, channel_id: string) => payload("", { type: 2, message: undefined, channel_id, data: { name: "tower", options: [{ name, type: 1 }] } });
-    it("sans la variable : seul le salon des épreuves répond, et le message le cite", async () => {
-      const out = await run(slash("progression", commandsChannel));
-      expect(JSON.stringify(out.body)).toContain("#⚡・épreuves");
-      expect(JSON.stringify(out.body)).not.toContain("commandes-bot");
-      expect(mocks.actor).not.toHaveBeenCalled();
+    it.each(["defi", "progression", "classement", "vote", "equipe"])("/tower %s répond dans N'IMPORTE QUEL salon (décision du 07/12)", async name => {
+      const out = await run(slash(name, "100000000000000077"));
+      expect(out.body).toEqual({ type: 5, data: { flags: 64 } });
+      await out.runTower?.();
+      expect(mocks.actor).toHaveBeenCalled();
+    });
+    it("le bouton claim répond aussi hors du salon des épreuves", async () => {
+      vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", "");
+      expect((await run(payload("gn:tower:claim", { channel_id: "200000000000000003" }))).status).not.toBe(400);
     });
     it.each(["defi", "progression", "classement", "vote", "equipe"])("avec la variable : /tower %s répond aussi dans le salon des commandes", async name => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
@@ -421,9 +425,9 @@ describe("parcours Discord The Tower signé", () => {
       const out = await run(slash("progression", channel));
       expect(out.body).toEqual({ type: 5, data: { flags: 64 } });
     });
-    it("un autre salon est refusé avec un message qui cite les DEUX salons autorisés", async () => {
+    it("un vote de preuve hors salon est refusé avec un message qui cite les DEUX salons autorisés", async () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
-      const out = await run(slash("progression", "100000000000000077"));
+      const out = await run(payload("gn:tower:vote:attempt_1:yes", { channel_id: "100000000000000077" }));
       const text = JSON.stringify(out.body);
       expect(text).toContain("#⚡・épreuves");
       expect(text).toContain("#🤖・commandes-bot");
@@ -437,7 +441,7 @@ describe("parcours Discord The Tower signé", () => {
     it("les boutons des réponses fonctionnent depuis le salon des commandes, mais un salon inconnu reçoit une réponse privée (plus de 400 nu)", async () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
       expect((await run(payload("gn:tower:mine", { channel_id: commandsChannel }))).status).not.toBe(400);
-      expect((await run(payload("gn:tower:mine", { channel_id: "100000000000000077" }))).body).toMatchObject({ type: 4, data: { flags: 64, content: towerWrongChannelMessage() } });
+      expect((await run(payload("gn:tower:mine", { channel_id: "100000000000000077" }))).status).not.toBe(400);
     });
     it("la preuve reste vérifiée contre le salon des épreuves, même soumise depuis le salon des commandes", async () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
