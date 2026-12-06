@@ -33,10 +33,10 @@ describe("scripts/discord-commands.json — alignement avec le routage", () => {
     expect([...new Set(routed)].filter((name) => !names.includes(name))).toEqual([]);
   });
 
-  it("/tower-admin retirer-defi : sous-commande avec l'option obligatoire « joueur » de type utilisateur", () => {
+  it("/tower-admin retirer-defi : sous-commande avec l'option obligatoire « joueur » (utilisateur) et l'option facultative « equipe » (booléen)", () => {
     const manifest = JSON.parse(readFileSync(new URL("../../scripts/discord-commands.json", import.meta.url), "utf8")) as Array<{ name: string; options?: Array<{ name: string; type: number; options?: Array<{ name: string; type: number; required?: boolean }> }> }>;
     const sub = manifest.find((command) => command.name === "tower-admin")?.options?.find((option) => option.name === "retirer-defi");
-    expect(sub).toMatchObject({ type: 1, options: [{ name: "joueur", type: 6, required: true }] });
+    expect(sub).toMatchObject({ type: 1, options: [{ name: "joueur", type: 6, required: true }, { name: "equipe", type: 5, required: false }] });
   });
 
   it("les commandes Tower restent réservées à leurs handlers dédiés", () => {

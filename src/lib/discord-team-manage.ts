@@ -1,5 +1,5 @@
 import { scopedPrisma } from "@/lib/community-scoped-client";
-import { createCommunityTeam, leaveCommunityTeam, dissolutionBlocker } from "@/lib/community-teams";
+import { createCommunityTeam, leaveCommunityTeam, dissolutionBlocker, blockingTeamChallengeTitle } from "@/lib/community-teams";
 import { setTeamMemberTitle } from "@/lib/community-team-invitations";
 import { TEAM_INVITE_RATE, inviteDiscordMemberToTeam } from "@/lib/community-team-invite-flow";
 import {
@@ -12,6 +12,7 @@ import {
   parseTeamName,
   parseTeamTitle,
   teamLeaveBlockMessage,
+  challengeTitleForMessage,
   type TeamLeaveBlockReason,
 } from "@/lib/community-team-command-rules";
 import { requestTeamSpaceMemberSync, requestTeamSpaceProvisionForCreator } from "@/lib/discord-team-space-hooks";
@@ -128,7 +129,7 @@ async function invite(userId: string, communityId: string, options: TeamCommandO
 }
 
 async function leave(userId: string, communityId: string, discordId: string): Promise<TeamCommandReply> {
-  const { team } = await myTeam(userId, communityId);
+  const { scopedDb, team } = await myTeam(userId, communityId);
   if (!team) return NO_TEAM;
   const result = await leaveCommunityTeam(userId, communityId, team.id);
   if (result === "left") {
@@ -136,7 +137,8 @@ async function leave(userId: string, communityId: string, discordId: string): Pr
     return `Tu as quitté l’équipe **${plain(team.name)}** et ton accès à son salon est retiré. Un délai de 7 jours s’applique avant de rejoindre une autre équipe.`;
   }
   if (result === "active_challenges" || result === "open_report_or_appeal" || result === "confirm_dissolution" || result === "leader") {
-    return teamLeaveBlockMessage(result satisfies TeamLeaveBlockReason, { isCreator: team.createdById === userId });
+    const challengeTitle = result === "active_challenges" ? challengeTitleForMessage(await blockingTeamChallengeTitle(scopedDb as never, communityId, team.id)) : null;
+    return teamLeaveBlockMessage(result satisfies TeamLeaveBlockReason, { isCreator: team.createdById === userId, challengeTitle });
   }
   return result === "unavailable" ? "Les équipes ne sont pas disponibles pour ton compte GameNight." : NO_TEAM;
 }
@@ -146,7 +148,10 @@ async function dissolve(userId: string, communityId: string): Promise<TeamComman
   if (!team) return NO_TEAM;
   if (team.createdById !== userId) return "Seul le créateur de l’équipe peut la dissoudre. Pour partir, utilise `/equipe quitter`.";
   const blocked = await dissolutionBlocker(scopedDb as never, communityId, team.id);
-  if (blocked) return teamLeaveBlockMessage(blocked, { isCreator: true });
+  if (blocked) {
+    const challengeTitle = blocked === "active_challenges" ? challengeTitleForMessage(await blockingTeamChallengeTitle(scopedDb as never, communityId, team.id)) : null;
+    return teamLeaveBlockMessage(blocked, { isCreator: true, challengeTitle });
+  }
   const members = await scopedDb.communityTeamMember.count({ where: { teamId: team.id, communityId } });
   return {
     content: `⚠️ Dissoudre l’équipe **${plain(team.name)}** ? Ses ${members} ${plural(members, "membre")} ${plural(members, "sera retiré", "seront retirés")} et son salon privé sera supprimé. Cette action est définitive. Confirme dans les 5 minutes.`,

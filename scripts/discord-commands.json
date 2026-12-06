@@ -243,13 +243,19 @@
       {
         "type": 1,
         "name": "retirer-defi",
-        "description": "Retire le défi solo en cours d’un joueur",
+        "description": "Retire le défi solo (ou, avec equipe, le défi d’équipe) en cours d’un joueur",
         "options": [
           {
             "type": 6,
             "name": "joueur",
-            "description": "Joueur dont le défi solo en cours est retiré",
+            "description": "Joueur dont le défi en cours est retiré",
             "required": true
+          },
+          {
+            "type": 5,
+            "name": "equipe",
+            "description": "Oui : retire le défi d’équipe en cours de l’équipe du joueur (au lieu de son défi solo)",
+            "required": false
           }
         ]
       }

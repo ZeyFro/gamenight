@@ -247,6 +247,16 @@ function liveTeamAttemptWhere(communityId: string, teamId: string): Prisma.Tower
   return { communityId, teamId, OR: [{ status: "SUBMITTED" }, { status: "ASSIGNED", expiresAt: { gt: new Date() } }] };
 }
 
+/** Titre du défi d'équipe en cours qui bloque (le plus récent), pour NOMMER le blocage dans le message ; null s'il n'y en a pas. */
+export async function blockingTeamChallengeTitle(scopedDb: Prisma.TransactionClient, communityId: string, teamId: string): Promise<string | null> {
+  const attempt = await scopedDb.towerChallengeAttempt.findFirst({
+    where: liveTeamAttemptWhere(communityId, teamId),
+    orderBy: { assignedAt: "desc" },
+    select: { title: true },
+  });
+  return attempt?.title ?? null;
+}
+
 /** Blocages COMMUNS de toute dissolution (manuelle ou au départ du dernier membre, D5) : défi non terminé, signalement ouvert sur
  * un des salons enregistrés, contestation Tower ouverte sur un défi de l'équipe. Même lecture partout, jamais deux règles. */
 export async function dissolutionBlocker(

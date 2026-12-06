@@ -73,7 +73,10 @@ describe("displayTeamTitle", () => {
 
 describe("teamLeaveBlockMessage (réutilisable par le site)", () => {
   it("défi en cours : dit quoi faire (le terminer ou demander son retrait à l'arbitre, puis réessayer)", () => {
-    expect(teamLeaveBlockMessage("active_challenges")).toBe("Tu participes à un défi en cours : termine-le ou demande son retrait à l’arbitre, puis réessaie.");
+    const generic = teamLeaveBlockMessage("active_challenges");
+    expect(generic).toContain("défi d’équipe en cours");
+    expect(generic).toContain("/tower-admin retirer-defi");
+    expect(teamLeaveBlockMessage("active_challenges", { challengeTitle: "Joue 1 partie" })).toContain("« Joue 1 partie »");
   });
 
   it("signalement ou contestation ouverts : attendre la clôture ou écrire au staff", () => {

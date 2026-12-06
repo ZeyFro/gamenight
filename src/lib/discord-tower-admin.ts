@@ -3,13 +3,13 @@ import { z } from "zod";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { logger } from "@/lib/logger";
-import { addSoloTowerChallengeDefinition, assignSoloTowerChallengeDefinition, deactivateSoloTowerChallengeDefinition, importSoloTowerChallengeStarterPack, importTeamTowerChallengeStarterPack, listSoloTowerChallengeDefinitions, retireSoloTowerChallenge } from "@/lib/tower-challenges";
+import { addSoloTowerChallengeDefinition, assignSoloTowerChallengeDefinition, deactivateSoloTowerChallengeDefinition, importSoloTowerChallengeStarterPack, importTeamTowerChallengeStarterPack, listSoloTowerChallengeDefinitions, retireSoloTowerChallenge, retireTeamTowerChallenge } from "@/lib/tower-challenges";
 
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 const values = z.array(z.object({
   type: z.number().int(),
   name: z.string().min(1).max(32),
-  value: z.union([z.string().max(1500), z.number().int()]),
+  value: z.union([z.string().max(1500), z.number().int(), z.boolean()]),
 })).max(7);
 const inputSchema = z.object({
   type: z.literal(2),
@@ -47,7 +47,7 @@ const addMeasuredSchema = addSchema.extend({
 }).refine(input => input.mesure === "succes" || input.succes === undefined, { message: "Un nom de succès exige la mesure « succes »" });
 const deactivateSchema = z.object({ id: z.string().min(1).max(64) });
 const assignSchema = z.object({ defi: z.string().min(1).max(64), membre: z.string().regex(/^[0-9]{16,20}$/) }).strict();
-const retireSchema = z.object({ joueur: z.string().regex(/^[0-9]{16,20}$/) }).strict();
+const retireSchema = z.object({ joueur: z.string().regex(/^[0-9]{16,20}$/), equipe: z.boolean().optional() }).strict();
 const MANAGE_GUILD = BigInt(0x20);
 const ADMINISTRATOR = BigInt(0x8);
 const EPHEMERAL = 64;
@@ -74,6 +74,9 @@ function messageFor(status: string): string {
     case "MEMBER_BUSY": return "Ce membre a déjà un défi solo en cours non expiré.";
     case "MEMBER_NOT_FOUND": return "Ce membre n’est pas un membre actif de ce serveur.";
     case "RETIRED": return "✅ Défi solo en cours retiré. Rien n’est supprimé, aucun étage n’est accordé ; le joueur pourra en tirer un autre selon les règles habituelles.";
+    case "RETIRED_TEAM": return "✅ Défi d’équipe en cours retiré (clôturé comme rejeté : aucune XP, aucune victoire, rien n’est supprimé). Les membres peuvent de nouveau quitter l’équipe.";
+    case "NO_ACTIVE_TEAM": return "L’équipe de ce joueur n’a aucun défi d’équipe en cours : rien n’a été modifié.";
+    case "NO_TEAM": return "Ce joueur n’a pas d’équipe dans ce serveur : rien n’a été modifié.";
     case "NO_ACTIVE": return "Ce joueur n’a aucun défi solo en cours : rien n’a été modifié.";
     case "SUBMITTED": return "Le défi de ce joueur est déjà soumis au vote : il ne peut pas être retiré. Rien n’a été modifié.";
     case "UNAVAILABLE": return "Aucune communauté GameNight active n’est configurée pour ce serveur.";
@@ -107,7 +110,7 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
     if (!input.success || args.length !== 2 || args.some(option => option.name === "defi" ? option.type !== 3 : option.name === "membre" ? option.type !== 6 : true)) return { status: 400 };
   } else if (command.name === "retirer-defi") {
     const input = retireSchema.safeParse(parsedArgs);
-    if (!input.success || args.length !== 1 || args[0].name !== "joueur" || args[0].type !== 6) return { status: 400 };
+    if (!input.success || args.length < 1 || args.length > 2 || args.some(option => option.name === "joueur" ? option.type !== 6 : option.name === "equipe" ? option.type !== 5 : true)) return { status: 400 };
   } else if (command.name === "desactiver") {
     const input = deactivateSchema.safeParse(parsedArgs);
     if (!input.success || args.length !== 1 || args[0].type !== 3) return { status: 400 };
@@ -151,7 +154,8 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
           : messageFor(result.status);
       } else if (command.name === "retirer-defi") {
         const input = retireSchema.parse(parsedArgs);
-        const result = await retireSoloTowerChallenge({ guildId: interaction.guild_id, memberId: input.joueur, adminUserId: interaction.member.user.id });
+        const retire = input.equipe ? retireTeamTowerChallenge : retireSoloTowerChallenge;
+        const result = await retire({ guildId: interaction.guild_id, memberId: input.joueur, adminUserId: interaction.member.user.id });
         content = messageFor(result.status);
       } else if (command.name === "desactiver") {
         const input = deactivateSchema.parse(parsedArgs);

@@ -319,7 +319,7 @@ describe.skipIf(!TEST_DATABASE_URL)("page Équipes : règles du site = règles d
       as("creator");
       const result = await call(actions.leaveCommunityTeamAction, { teamId: team.id, confirm: "dissolution" });
       expect(result).toBe("active_challenges");
-      expect(siteRules.TEAM_SITE_RESULTS[result]).toContain("termine-le ou demande son retrait à l’arbitre");
+      expect(siteRules.TEAM_SITE_RESULTS[result]).toContain("termine-le, ou demande à un arbitre");
       expect(siteRules.TEAM_SITE_RESULTS[result]).toBe(rules.teamLeaveBlockMessage("active_challenges"));
       expect(await memberIds()).toEqual([ids.creator]);
     });
