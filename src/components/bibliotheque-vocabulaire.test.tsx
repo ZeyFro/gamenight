@@ -40,7 +40,7 @@ describe("(c) anglicismes visibles remplacés par du français", () => {
 
 describe("(d) badge « À vérifier » expliqué", () => {
   it("108 jeux : le badge garde son chiffre et porte une infobulle et un texte pour lecteur d'écran qui disent quoi faire", () => {
-    const { container } = render(<LibraryTabs active="perso" toVerifyCount={108} />);
+    const { container } = render(<LibraryTabs active="a-verifier" toVerifyCount={108} />);
     const badge = container.querySelector(`[title="${TO_VERIFY_HELP.replace(/"/g, '\\"')}"]`);
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toContain("108");
@@ -49,6 +49,11 @@ describe("(d) badge « À vérifier » expliqué", () => {
   });
   it("sans jeu à vérifier : aucun badge", () => {
     const { container } = render(<LibraryTabs active="perso" toVerifyCount={0} />);
+    expect(container.querySelector("[title]")).toBeNull();
+  });
+  it("« À vérifier » n'est plus dans le menu : l'onglet n'apparaît que sur sa propre page", () => {
+    const { container } = render(<LibraryTabs active="perso" toVerifyCount={108} />);
+    expect(container.textContent).not.toContain("À vérifier");
     expect(container.querySelector("[title]")).toBeNull();
   });
   it("la page « À vérifier » explique le terme", () => {

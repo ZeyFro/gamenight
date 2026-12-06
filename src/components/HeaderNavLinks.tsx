@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_LINKS } from "@/components/nav-links";
+import { NAV_LINKS, isNavLinkActive } from "@/components/nav-links";
 
 export function HeaderNavLinks() {
   const pathname = usePathname();
 
   return (
     <>
-      {NAV_LINKS.map(({ href, label }) => {
-        const active = pathname === href || pathname.startsWith(`${href}/`);
+      {NAV_LINKS.map((link) => {
+        const { href, label } = link;
+        const active = isNavLinkActive(pathname, link);
         return (
           <Link
             key={href}

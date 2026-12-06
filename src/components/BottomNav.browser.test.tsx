@@ -17,7 +17,7 @@ let html: string;
 beforeAll(async () => {
   const file = resolve("src/app/globals.css");
   const css = await postcss([tailwind({ base: process.cwd() })]).process(readFileSync(file, "utf8"), { from: file });
-  const markup = renderToStaticMarkup(<BottomNav />);
+  const markup = renderToStaticMarkup(<BottomNav towerLink />);
   html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.css}</style></head><body class="gn-authenticated"><main class="gn-main">${markup}</main></body></html>`;
   browser = await LocalChromium.open();
 }, 60000);
@@ -30,7 +30,7 @@ const SCRIPT = `(() => {
   const nav = document.querySelector('nav[aria-label="Navigation principale"]');
   if (!nav) return { items: [], overlaps: [], docOverflow: 0, navWidth: 0 };
   const labels = [];
-  const items = [...nav.querySelectorAll('a')].map(a => {
+  const items = [...nav.querySelectorAll('a, button')].map(a => {
     const r = a.getBoundingClientRect();
     // Le libellé visible est dans son propre span ; le span sr-only qui
     // complète le nom accessible ne doit pas fausser la largeur mesurée.
@@ -46,7 +46,7 @@ const SCRIPT = `(() => {
       height: +r.height.toFixed(1),
       labelWidth: +lr.width.toFixed(1),
       labelOutside: lr.left < r.left - 0.5 || lr.right > r.right + 0.5,
-      tapHitsSelf: hit?.closest('a') === a,
+      tapHitsSelf: hit?.closest('a, button') === a,
     };
   });
   const overlaps = [];
@@ -63,14 +63,7 @@ it.each([320, 360, 390, 414])( "tient dans la largeur et reste touchable à %ipx
   const result = await measure(width, true);
   expect(result.docOverflow).toBe(0);
   expect(result.items).toHaveLength(6);
-  expect(result.items.map((item) => item.text)).toEqual([
-    "Accueil",
-    "Soirées",
-    "Jeux, Bibliothèque",
-    "Calendrier",
-    "Potes",
-    "Profil",
-  ]);
+  expect(result.items.map((item) => item.text)).toEqual(["Ce soir", "Soirées", "Jeux", "Tower", "Moi", "Plus"]);
   expect(result.overlaps).toEqual([]);
   for (const item of result.items) {
     expect(item.width).toBeGreaterThanOrEqual(44);
