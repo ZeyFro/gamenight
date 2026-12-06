@@ -7,7 +7,8 @@ import { replaceTowerChallenge } from "@/lib/tower-challenge-replacement";
 import { getCurrentUser } from "@/lib/current-user";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { submitTowerChallengeAppeal } from "@/lib/tower-challenges";
-import { TOWER_DRAW_MESSAGES, drawSoloTowerChallenge, loadTowerDrawView, resolveTowerSiteActor, type TowerDrawView } from "@/lib/tower-solo-draw";
+import { TOWER_DRAW_MESSAGES, drawSoloTowerChallenge, loadTowerDrawView, type TowerDrawView } from "@/lib/tower-solo-draw";
+import { resolveTowerSiteActor } from "@/lib/tower-site-actor";
 
 export type TowerAppealFormState = { status: string };
 

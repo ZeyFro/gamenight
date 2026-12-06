@@ -22,6 +22,7 @@ const key = () => `tower-sdraw-key-${String((counter += 1)).padStart(8, "0")}`;
 describe.skipIf(!url)("Tirer mon défi : tirage partagé site / Discord (intégration)", () => {
   let db: import("@prisma/client").PrismaClient;
   let draw: typeof import("./tower-solo-draw");
+  let site: typeof import("./tower-site-actor");
   let api: typeof import("./tower-challenges");
 
   async function wipe() {
@@ -40,6 +41,7 @@ describe.skipIf(!url)("Tirer mon défi : tirage partagé site / Discord (intégr
   beforeAll(async () => {
     db = (await import("@/lib/prisma")).prisma as unknown as typeof db;
     draw = await import("./tower-solo-draw");
+    site = await import("./tower-site-actor");
     api = await import("./tower-challenges");
   });
   afterAll(async () => {
@@ -123,15 +125,15 @@ describe.skipIf(!url)("Tirer mon défi : tirage partagé site / Discord (intégr
 
   it("refuse un non-membre, une communauté désactivée et l'interrupteur éteint", async () => {
     await seedPlayers();
-    expect(await draw.resolveTowerSiteActor(communityId, outsider)).toEqual({ ok: false, reason: "NOT_MEMBER" });
-    expect(await draw.resolveTowerSiteActor(communityId, siteUser)).toEqual({ ok: true, communityId, userId: siteUser });
+    expect(await site.resolveTowerSiteActor(communityId, outsider)).toEqual({ ok: false, reason: "NOT_MEMBER" });
+    expect(await site.resolveTowerSiteActor(communityId, siteUser)).toEqual({ ok: true, communityId, userId: siteUser });
     await db.membership.update({ where: { communityId_userId: { communityId, userId: botUser } }, data: { status: "REMOVED" } });
-    expect(await draw.resolveTowerSiteActor(communityId, botUser)).toEqual({ ok: false, reason: "NOT_MEMBER" });
+    expect(await site.resolveTowerSiteActor(communityId, botUser)).toEqual({ ok: false, reason: "NOT_MEMBER" });
     await db.community.update({ where: { id: communityId }, data: { towerChallengesEnabled: false } });
-    expect(await draw.resolveTowerSiteActor(communityId, siteUser)).toEqual({ ok: false, reason: "DISABLED" });
+    expect(await site.resolveTowerSiteActor(communityId, siteUser)).toEqual({ ok: false, reason: "DISABLED" });
     await db.community.update({ where: { id: communityId }, data: { towerChallengesEnabled: true } });
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "false");
-    expect(await draw.resolveTowerSiteActor(communityId, siteUser)).toEqual({ ok: false, reason: "DISABLED" });
+    expect(await site.resolveTowerSiteActor(communityId, siteUser)).toEqual({ ok: false, reason: "DISABLED" });
   });
 
   it("isolation : le défi tiré dans une communauté n'apparaît pas dans l'autre", async () => {
