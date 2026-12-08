@@ -6,11 +6,13 @@ import type { InteractionOutput } from "@/lib/discord-interactions";
 import type { DiscordActionRow } from "@/lib/discord-rest";
 import { editSetupResponse, getTowerProofMessage } from "@/lib/discord-rest";
 import { logger } from "@/lib/logger";
-import { claimSoloTowerChallenge, getTowerChallengeState, resolveTowerDiscordActor,
+import { getTowerChallengeState, resolveTowerDiscordActor,
   settleTowerChallenge, submitTowerChallengeProof, voteTowerChallenge, getTowerSeasonLeaderboard,
   getTowerSeasonVote, castTowerSeasonVote, getTeamDailyTowerChallenge, listDiscordTowerTeams,
   joinTowerTeamChallenge, confirmTowerTeamParticipant } from "@/lib/tower-challenges";
-import { captureTowerMeasureBaseline, reportTowerChallengeDoubt } from "@/lib/tower-steam-measure";
+import { reportTowerChallengeDoubt } from "@/lib/tower-steam-measure";
+import { drawSoloTowerChallenge } from "@/lib/tower-solo-draw";
+import { towerProofExpectation } from "@/lib/tower-proof-expectation";
 
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 const commonSchema = z.object({
@@ -85,7 +87,7 @@ function renderState(state: State) {
   const proofCode = latest?.allowsPastProof
     ? `\n${towerProofRuleNotice(true)}`
     : latest?.proofCode
-    ? `\nCode de preuve : **${latest.proofCode}**. Inscris-le dans le jeu si possible, sinon dans la composition GameNight qui accompagne la capture. Il associe les éléments, mais ne prouve pas la date de capture.` : "";
+    ? "\n" + (towerProofExpectation({ allowsPastProof: false, proofCode: latest.proofCode }) ?? "").replace(`Code de preuve : ${latest.proofCode}.`, `Code de preuve : **${latest.proofCode}**.`) : "";
   const measure = !expired && latest?.measureKind && latest.status === "ASSIGNED"
     ? latest.measureStatus === "PRIVATE"
       ? "\n🔒 Mesure Steam impossible (profil privé ou non lié) : dépose une preuve, la communauté votera."
@@ -326,13 +328,11 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
             if (state.status === "TEAM_CHALLENGE") { response = renderTeamState(state); response.content = feedback.JOINED + "\n\n" + response.content; }
           }
         } else if (action?.[1] === "claim" || action?.[1] === "mine" || view) {
-          const claim = action?.[1] === "claim" ? await claimSoloTowerChallenge({ ...actor, requestKey: i.id }) : null;
+          const claim = action?.[1] === "claim" ? await drawSoloTowerChallenge({ ...actor, requestKey: i.id }) : null;
           if (!claim || claim.status === "CLAIMED") {
             const state = await getTowerChallengeState({ ...actor, ...(view ? { attemptId: view[1] } : claim?.status === "CLAIMED" ? { attemptId: claim.attemptId } : {}) });
             if (state.status === "STATE") response = renderState(state);
           } else response.content = feedback[claim.status] ?? response.content;
-          // Défi mesuré Steam : départ du temps de jeu relevé dès l'attribution (le cron prend le relais en cas d'échec).
-          if (claim?.status === "CLAIMED" && !claim.replayed && claim.measured) await captureTowerMeasureBaseline({ ...actor, attemptId: claim.attemptId });
         } else if (submittedProof && proof) {
           const source = await getTowerProofMessage({ channelId: submittedProof.proofChannelId, messageId: submittedProof.proofMessageId, deadline: new Date(Date.now() + 10000) });
           if (!source.ok || source.data.authorId !== i.member.user.id) response.content = "Je ne peux pas confirmer que ce message de preuve t’appartient.";

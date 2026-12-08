@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)("progression : vues et système de deux serv
   });
   it("profil aperçu : podium durable et courbe XP restent dans A après purge du parent", async () => {
     const page = (await import("@/app/profil/page")).default;
-    const tree = await page();
+    const tree = await page({});
     const chart = elements(tree).find((e) => Array.isArray(e.props.data));
     expect(chart).toBeDefined();
     const points = chart!.props.data as Array<{ xp: number }>;

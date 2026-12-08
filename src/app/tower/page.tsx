@@ -23,6 +23,8 @@ import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { publicPlayerName } from "@/lib/public-name";
 import { TowerChallengeCard } from "@/components/tower/TowerChallengeCard";
+import { TirerMonDefiButton } from "@/components/tower/TirerMonDefiButton";
+import { towerProveSentence } from "@/lib/tower-proof-expectation";
 
 export const metadata = pageMetadata("The Tower");
 
@@ -144,6 +146,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           proofCode={currentChallenge.allowsPastProof ? null : currentChallenge.proofCode}
           proofChannelHref={discordChannel}
           extra={<>
+            {!soloExpired && currentChallenge.status === "ASSIGNED" && <p className="min-w-0 break-words text-sm font-medium text-foreground" data-prove>{towerProveSentence({ allowsPastProof: currentChallenge.allowsPastProof ?? false, proofCode: currentChallenge.proofCode ?? null, measureKind: currentChallenge.measureKind })}</p>}
             {!soloExpired && <p className="min-w-0 break-words text-xs font-medium text-foreground" data-proof-rule={currentChallenge.allowsPastProof ? "ancienne" : "posterieure"}>
               {towerChallengeCategoryLabel(currentChallenge.category) ? `${towerChallengeCategoryLabel(currentChallenge.category)} · ` : ""}{towerProofRuleNotice(currentChallenge.allowsPastProof)}
             </p>}
@@ -154,7 +157,12 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
               <button type="submit" className="min-h-11 self-start rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface">Remplacer ce défi</button>
             </form>}
           </>}
-        /> : <p className="text-sm text-muted">{community?.towerChallengesEnabled ? "Aucun défi solo en cours. Choisis-en un avec /tower defi sur Discord." : "Les défis ne sont pas encore activés pour cette communauté."}</p>}
+        /> : community?.towerChallengesEnabled && process.env.TOWER_CHALLENGES_ENABLED === "true" && membership?.status === "ACTIVE"
+          ? <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted">Aucun défi solo en cours. Tire-en un ici, ou avec /tower defi sur Discord : le tirage est le même.</p>
+            <TirerMonDefiButton />
+          </div>
+          : <p className="text-sm text-muted">{community?.towerChallengesEnabled ? "Aucun défi solo en cours. Choisis-en un avec /tower defi sur Discord." : "Les défis ne sont pas encore activés pour cette communauté."}</p>}
       </Card>
       {appealableAttempts.length > 0 && <Card className="flex flex-col gap-3 lg:col-span-2">
         <h2 className="text-lg font-semibold text-foreground">Contester un refus</h2>

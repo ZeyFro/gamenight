@@ -1,5 +1,6 @@
 import { levelProgress } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
+import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import type { InteractionOutput } from "@/lib/discord-interactions";
@@ -126,7 +127,7 @@ export function renderProfile(profile: CommunityProfileView): string {
     lines.push(
       "Équipes : " +
         profile.teams
-          .map((team) => `**${team.name}** (${team.game})${team.captain ? " · capitaine" : ""} · ${team.members}/${team.maxMembers}`)
+          .map((team) => `**${team.name}** (${team.game})${team.captain ? " · capitaine" : ""} · ${team.members}/${teamCapacity(team.maxMembers)}`)
           .join(" · ")
     );
   }

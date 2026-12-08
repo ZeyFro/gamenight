@@ -8,6 +8,7 @@ import { editSetupResponse } from "@/lib/discord-rest";
 import { dissolveCommunityTeam } from "@/lib/community-teams";
 import { answerTeamInvitation, type TeamInvitationAnswer } from "@/lib/community-team-invitations";
 import { teamLeaveBlockMessage } from "@/lib/community-team-command-rules";
+import { teamCooldownMessage } from "@/lib/team-cooldown";
 import { parseTeamInviteComponent } from "@/lib/team-invitation-notify";
 import { parseTeamDissolveComponent, teamChannelUrl } from "@/lib/discord-team-manage";
 import { listTeamMemberDiscordIds, requestTeamSpaceAfterDissolution, requestTeamSpaceMemberSync } from "@/lib/discord-team-space-hooks";
@@ -35,7 +36,7 @@ const interactionSchema = z.object({
   data: z.object({ custom_id: z.string().min(1).max(100), component_type: z.literal(2) }),
 });
 
-const ANSWER_MESSAGES: Record<Exclude<TeamInvitationAnswer["status"], "accepted" | "declined">, string> = {
+const ANSWER_MESSAGES: Record<Exclude<TeamInvitationAnswer["status"], "accepted" | "declined" | "cooldown">, string> = {
   already_member: "Tu fais déjà partie de cette équipe.",
   already_accepted: "Tu as déjà accepté cette invitation.",
   already_declined: "Tu as déjà refusé cette invitation : demande une nouvelle invitation si tu changes d’avis.",
@@ -45,7 +46,6 @@ const ANSWER_MESSAGES: Record<Exclude<TeamInvitationAnswer["status"], "accepted"
   dissolved: "Cette équipe n’existe plus.",
   full: "Cette équipe est complète.",
   already_team: "Tu fais déjà partie d’une équipe de ce serveur : quitte-la d’abord (`/equipe quitter`), puis redemande une invitation.",
-  cooldown: "Tu dois attendre la fin de ton délai de 7 jours avant de rejoindre une autre équipe.",
   unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
   not_found: "Cette invitation ne t’est pas destinée ou n’existe plus.",
 };
@@ -65,6 +65,7 @@ async function channelLine(communityId: string, teamId: string): Promise<string>
 async function answerInvitation(kind: "accept" | "decline", invitationId: string, discordId: string): Promise<string> {
   const answer = await answerTeamInvitation({ invitationId, discordId, action: kind });
   if (answer.status === "declined") return `Invitation refusée${answer.teamName ? ` : tu ne rejoins pas **${clean(answer.teamName)}**` : ""}. Rien d’autre ne se passe.`;
+  if (answer.status === "cooldown") return teamCooldownMessage("self", answer.cooldownEnd);
   if (answer.status !== "accepted") return ANSWER_MESSAGES[answer.status];
   // Accès au salon privé : file des espaces (aucun appel Discord direct, no-op sans les verrous existants).
   await requestTeamSpaceMemberSync({ communityId: answer.communityId!, teamId: answer.teamId!, discordId });
