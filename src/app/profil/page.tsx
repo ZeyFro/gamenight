@@ -17,13 +17,17 @@ import { XpEvolutionChart, type XpEvolutionPoint } from "@/components/XpEvolutio
 import { pageMetadata } from "@/lib/page-title";
 import { attendanceRatePercent } from "@/lib/session-attendance";
 import { plural } from "@/lib/plural";
+import { profilHrefForOnglet } from "@/lib/profil-onglets";
 
 export const metadata = pageMetadata("Mon profil");
 
 const XP_CHART_DAYS = 30;
 
 /** Onglet "Aperçu" (route par défaut de /profil) — voir `layout.tsx` pour l'en-tête. */
-export default async function ProfilApercuPage() {
+export default async function ProfilApercuPage({ searchParams }: { searchParams?: Promise<{ onglet?: string | string[] }> }) {
+  // `?onglet=defis|jeux|recompenses|reglages` : ouvre la page d’arrivée de cet onglet (`apercu` ou valeur inconnue : reste ici).
+  const target = profilHrefForOnglet((await searchParams)?.onglet);
+  if (target && target !== "/profil") redirect(target);
   const user = await getCurrentUser();
   if (!user) redirect("/");
   const scopedDb = await getActiveScopedPrisma(user.id);

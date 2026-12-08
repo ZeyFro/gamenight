@@ -22,7 +22,7 @@ describe("ProfilHero", () => {
   });
 
   it("chaque sous-page ouverte directement : en-tête compact, jamais l'aperçu", () => {
-    for (const path of ["/profil/badges", "/profil/historique", "/profil/saisons", "/profil/superlatifs", "/profil/tierlist", "/profil/boutique", "/profil/lore", "/profil/parametres", "/profil/compte", "/profil/personnalisation"]) {
+    for (const path of ["/profil/badges", "/profil/historique", "/profil/saisons", "/profil/superlatifs", "/profil/tierlist", "/profil/boutique", "/profil/lore", "/profil/parametres", "/profil/compte", "/profil/defis", "/profil/jeux", "/profil/roles", "/profil/personnalisation"]) {
       pathname.value = path;
       render(ui());
       expect(screen.getByText("En-tête compact"), path).toBeTruthy();

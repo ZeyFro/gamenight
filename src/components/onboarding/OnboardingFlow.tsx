@@ -13,7 +13,7 @@ const TOUR = [
     { href: "/bibliotheque", label: "Ajouter mes jeux" },
     { href: "/profil/roles", label: "Mes rôles de jeu" },
     { href: "/community-commands", label: "Choisir mes jeux avec /role", external: true },
-    { href: "/profil/parametres#player-equipment", label: "Renseigner mes plateformes" },
+    { href: "/profil/jeux#player-equipment", label: "Renseigner mes plateformes" },
   ] },
   { title: "Ton premier objectif d'étage", icon: "🏆", text: "Les défis font progresser tes étages. Choisis ton premier défi avec /tower defi dans le salon des commandes, puis suis son avancée dans GameNight.", actions: [
     { href: "/tower", label: "Voir ma progression" },
