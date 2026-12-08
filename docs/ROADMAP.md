@@ -301,3 +301,7 @@ Décisions fonctionnelles : `docs/DECISIONS_BOOSTER_20261116.md`.
 - **Tests attendus :** `src/lib/boost-perks.test.ts` (règles et interdits), `src/lib/discord-community-commands.test.ts` (`/boost` actif/inactif/indisponible), garde d'enregistrement de la commande.
 - **Dépendances / suivi :** #400 (accord d'enregistrement), #370/#408 pour l'application effective de la personnalisation d'équipe.
 - **Bloqué :** historique persistant Booster (badge permanent, périodes) — migration, accord explicite requis; application UI web et espaces d'équipe — lots dédiés.
+
+
+## Après le lancement : hébergement sur le serveur de Maxime
+Décision du 08/12/2026 : serveur maison en principal, Vercel + Neon en secours. Détail : [HEBERGEMENT_SERVEUR_MAISON.md](HEBERGEMENT_SERVEUR_MAISON.md). Ne pas commencer avant le GO écrit de la session principale.
