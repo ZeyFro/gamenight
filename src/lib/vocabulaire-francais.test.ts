@@ -10,10 +10,10 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("(A16) aucun anglicisme visible dans les textes de l'interface", () => {
   it("l'accueil et sa version v2 parlent de « série », jamais de « streak »", () => {
-    for (const path of ["src/app/page.tsx", "src/app/accueil-v2/page.tsx"]) {
-      expect(read(path), path).not.toMatch(/streak actif/i);
-      expect(read(path), path).toContain("Meilleure série en cours");
-    }
+    // L'accueil à quatre blocs n'affiche plus la série ; l'aperçu v2 la garde.
+    expect(read("src/app/page.tsx")).not.toMatch(/streak/i);
+    expect(read("src/app/accueil-v2/page.tsx")).not.toMatch(/streak actif/i);
+    expect(read("src/app/accueil-v2/page.tsx")).toContain("Meilleure série en cours");
   });
 
   it("le classement des jeux ne s'affiche plus sous le nom « tierlist » / « tier list »", () => {
