@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  HomeAvailabilityBlock,
+  HomeLevelBadge,
+  HomeTonightBlock,
+  HomeTowerBlock,
+  type HomeTowerChallenge,
+} from "@/components/app/HomeBlocks";
+
+afterEach(cleanup);
+
+const inHours = (hours: number) => new Date(Date.now() + hours * 3600_000);
+const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+
+const challenge = (overrides: Partial<HomeTowerChallenge> = {}): HomeTowerChallenge => ({
+  title: "Finir un niveau sans mourir",
+  instructions: "Termine le niveau trois sans perdre une vie.",
+  rewardFloors: 1,
+  expiresAt: inHours(24),
+  statusLabel: "À réaliser",
+  expired: false,
+  measureKind: null,
+  proofCode: "ABCD-1234",
+  allowsPastProof: false,
+  ...overrides,
+});
+
+describe("bloc « Ce soir »", () => {
+  it("sans soirée : état vide et bouton « Lancer maintenant » vers Jouer maintenant", () => {
+    render(<HomeTonightBlock next={null} />);
+    expect(screen.getByRole("heading", { name: "Ce soir" })).toBeTruthy();
+    expect(hrefOf("Lancer maintenant")).toBe("/jouer-maintenant");
+  });
+
+  it("avec une soirée : lien vers la soirée, jeu décidé et statut", () => {
+    render(<HomeTonightBlock next={{ id: "s1", date: inHours(5), status: "SCHEDULED", gameName: "Catan", proposalCount: 2 }} />);
+    expect(screen.queryByText("Lancer maintenant")).toBeNull();
+    expect(screen.getByText("Catan")).toBeTruthy();
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/sessions/s1");
+  });
+
+  it("jeu pas encore décidé : compte les propositions au bon pluriel", () => {
+    render(<HomeTonightBlock next={{ id: "s2", date: inHours(5), status: "VOTING", gameName: null, proposalCount: 1 }} />);
+    expect(screen.getByText("1 proposition")).toBeTruthy();
+  });
+});
+
+describe("bloc « Qui est dispo ce soir »", () => {
+  it("« Qui joue ce soir ? » ouverte : joueurs par jeu et bouton vers /ce-soir", () => {
+    render(
+      <HomeAvailabilityBlock
+        availability={{ mode: "tonight", players: [{ game: "Catan", names: ["Ana", "Bob"] }], iAmAvailable: false }}
+      />
+    );
+    expect(screen.getByText("Catan")).toBeTruthy();
+    expect(screen.getByText(/Ana, Bob/)).toBeTruthy();
+    expect(hrefOf("Je suis dispo")).toBe("/ce-soir");
+  });
+
+  it("déjà dispo : le bouton propose de modifier", () => {
+    render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [{ game: "Catan", names: ["Moi"] }], iAmAvailable: true }} />);
+    expect(hrefOf("Modifier ma dispo")).toBe("/ce-soir");
+  });
+
+  it("personne : message vide", () => {
+    render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [], iAmAvailable: false }} />);
+    expect(screen.getByText("Personne ne s’est encore déclaré dispo ce soir.")).toBeTruthy();
+  });
+
+  it("sans « Qui joue ce soir ? » : compte du jour dans les dispos de la semaine", () => {
+    render(<HomeAvailabilityBlock availability={{ mode: "week", availableCount: 1, totalUsers: 4 }} />);
+    expect(screen.getByText("1 membre sur 4 dispo ce soir.")).toBeTruthy();
+    expect(hrefOf("Je suis dispo")).toBe("/disponibilites");
+  });
+
+  it("pluriel du compte", () => {
+    render(<HomeAvailabilityBlock availability={{ mode: "week", availableCount: 3, totalUsers: 4 }} />);
+    expect(screen.getByText("3 membres sur 4 dispos ce soir.")).toBeTruthy();
+  });
+});
+
+describe("bloc « Mon défi Tower »", () => {
+  it("sans défi : « Tirer mon défi » renvoie vers la page Tower", () => {
+    render(<HomeTowerBlock tower={{ state: "NONE" }} />);
+    expect(hrefOf("Tirer mon défi")).toBe("/tower");
+  });
+
+  it("défi en cours : titre, preuve attendue (règle et code) et lien vers Tower", () => {
+    render(<HomeTowerBlock tower={{ state: "CURRENT", challenge: challenge() }} />);
+    expect(screen.getByText("Finir un niveau sans mourir")).toBeTruthy();
+    expect(screen.getByText(/Preuve postérieure à l'attribution/)).toBeTruthy();
+    expect(screen.getByText(/ABCD-1234/)).toBeTruthy();
+    expect(hrefOf("Voir mon défi")).toBe("/tower");
+  });
+
+  it("preuve ancienne acceptée : pas de code de preuve", () => {
+    render(<HomeTowerBlock tower={{ state: "CURRENT", challenge: challenge({ allowsPastProof: true }) }} />);
+    expect(screen.getByText(/Preuve ancienne acceptée/)).toBeTruthy();
+    expect(screen.queryByText(/ABCD-1234/)).toBeNull();
+  });
+
+  it("défi expiré : on propose d'en tirer un autre", () => {
+    render(<HomeTowerBlock tower={{ state: "CURRENT", challenge: challenge({ expired: true, statusLabel: "Expiré", expiresAt: inHours(-2) }) }} />);
+    expect(hrefOf("Tirer mon défi")).toBe("/tower");
+  });
+
+  it("défis non activés : message sans bouton de tirage", () => {
+    render(<HomeTowerBlock tower={{ state: "UNAVAILABLE" }} />);
+    expect(screen.queryByText("Tirer mon défi")).toBeNull();
+    expect(screen.getByText(/pas encore activés/)).toBeTruthy();
+  });
+});
+
+describe("bloc « Mon niveau »", () => {
+  it("affiche « Niveau <n> · <palier> »", () => {
+    render(<HomeLevelBadge level={4} />);
+    expect(screen.getByText("Niveau 4 · Bronze")).toBeTruthy();
+  });
+});

@@ -3,13 +3,14 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   context: vi.fn(), list: vi.fn(), create: vi.fn(), join: vi.fn(), leave: vi.fn(), recruit: vi.fn(),
   game: vi.fn(), edit: vi.fn(), memberSync: vi.fn(), enqueue: vi.fn(), queueEnabled: vi.fn(), link: vi.fn(),
-  count: vi.fn(), provisionForCreator: vi.fn(),
+  count: vi.fn(), provisionForCreator: vi.fn(), cooldownEnd: vi.fn(),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/community-teams", () => ({
   listCommunityTeams: mocks.list, createCommunityTeam: mocks.create, joinCommunityTeam: mocks.join,
-  leaveCommunityTeam: mocks.leave, setCommunityTeamRecruitment: mocks.recruit,
+  leaveCommunityTeam: mocks.leave, setCommunityTeamRecruitment: mocks.recruit, teamCooldownEndFor: mocks.cooldownEnd,
 }));
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/lib/discord-team-command", () => ({ resolveTeamCommandContext: mocks.context }));
 vi.mock("@/lib/discord-game-lookup", () => ({ resolveGameId: mocks.game }));
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: mocks.edit }));
@@ -104,7 +105,7 @@ describe("/projet : lecture", () => {
     // la façade /projet ne doit donc pas l'annoncer comme un projet recrutant.
     mocks.list.mockResolvedValue([
       team({ id: "team-recette", name: "TEST RECETTE — équipe temporaire" }),
-      team({ id: "team-pleine", name: "Pleine", _count: { members: 6 } }),
+      team({ id: "team-pleine", name: "Pleine", _count: { members: 50 } }),
     ]);
     const content = await finish(handleSignedProjectCommand(input("liste")));
     expect(content).toContain("TEST RECETTE — équipe temporaire");
@@ -115,7 +116,7 @@ describe("/projet : lecture", () => {
   });
 
   it("liste uniquement les équipes ouvertes avec des places", async () => {
-    mocks.list.mockResolvedValue([team(), team({ id: "full", name: "Pleine", _count: { members: 6 } }), team({ id: "closed", name: "Fermée", isRecruiting: false })]);
+    mocks.list.mockResolvedValue([team(), team({ id: "full", name: "Pleine", _count: { members: 50 } }), team({ id: "closed", name: "Fermée", isRecruiting: false })]);
     const content = await finish(handleSignedProjectCommand(input("liste")));
     expect(content).toContain("Aventure Minecraft");
     expect(content).not.toContain("Pleine");
@@ -142,11 +143,12 @@ describe("/projet : lecture", () => {
 
 describe("/projet : écriture via les services de main", () => {
   it("rejoindre : service #370 puis file d'espace (jamais d'appel Discord direct)", async () => {
+    mocks.cooldownEnd.mockResolvedValue(new Date(Date.UTC(2026, 11, 7, 20, 0)));
     mocks.join.mockResolvedValue("joined");
     expect(await finish(handleSignedProjectCommand(input("rejoindre", [str("projet", "team-1")])))).toContain("Tu as rejoint");
     expect(mocks.join).toHaveBeenCalledWith("user-1", "community-1", "team-1");
     expect(mocks.memberSync).toHaveBeenCalledWith({ communityId: "community-1", teamId: "team-1", discordId });
-    for (const [result, text] of [["cooldown", "délai"], ["already_team", "déjà partie"], ["full", "complet"], ["closed", "ne recrute pas"]] as const) {
+    for (const [result, text] of [["cooldown", "jusqu’au"], ["already_team", "déjà partie"], ["full", "complet"], ["closed", "ne recrute pas"]] as const) {
       mocks.join.mockResolvedValue(result);
       mocks.memberSync.mockClear();
       mocks.edit.mockClear();

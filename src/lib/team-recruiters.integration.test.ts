@@ -7,6 +7,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 if (!TEST_DATABASE_URL) console.warn("[team-recruiters] TEST_DATABASE_URL absente : tests PostgreSQL SKIPPÉS, recruteurs NON validés sur SQL réel.");
 
+import { fillTeamToSize } from "./test-helpers/fill-team";
+
 describe.skipIf(!TEST_DATABASE_URL)("recruteurs, cycle de vie des candidatures et invités : PostgreSQL isolé", () => {
   let db: import("@prisma/client").PrismaClient;
   let apps: typeof import("./team-applications");
@@ -87,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)("recruteurs, cycle de vie des candidatures e
   });
 
   it("deux acceptations simultanées ne dépassent jamais la taille maximale de l'équipe", async () => {
-    await db.communityTeam.update({ where: { id: ids.team }, data: { maxMembers: 5 } });
+    await fillTeamToSize(db, ids.community, ids.team, 49);
     await recruiters.addTeamRecruiter(ids.leader, ids.community, { teamId: ids.team, userId: ids.r1 });
     await apps.applyToTeam(ids.ana, ids.community, { teamId: ids.team, message: "A" });
     await apps.applyToTeam(ids.bob, ids.community, { teamId: ids.team, message: "B" });
@@ -96,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)("recruteurs, cycle de vie des candidatures e
       apps.decideTeamApplication(ids.leader, ids.community, pending[0].id, true),
       apps.decideTeamApplication(ids.r1, ids.community, pending[1].id, true),
     ]);
-    expect(await db.communityTeamMember.count({ where: { teamId: ids.team } })).toBeLessThanOrEqual(5);
+    expect(await db.communityTeamMember.count({ where: { teamId: ids.team } })).toBeLessThanOrEqual(50);
     expect(outcomes.filter(outcome => outcome === "accepted").length).toBe(1);
     expect(outcomes.filter(outcome => outcome === "full").length).toBe(1);
   });
@@ -138,7 +140,7 @@ describe.skipIf(!TEST_DATABASE_URL)("recruteurs, cycle de vie des candidatures e
     expect(rows.map(row => row.recipientKey).sort()).toEqual([`user:${ids.leader}`, `user:${ids.r1}`].sort());
   });
 
-  it("C077 — parcours complet : 2 recruteurs, relance 48 h, expiration 7 j, plafond 8 et invité de tournoi", async () => {
+  it("C077 — parcours complet : 2 recruteurs, relance 48 h, expiration 7 j, plafond de l'équipe (50) et invité de tournoi", async () => {
     expect(await recruiters.addTeamRecruiter(ids.leader, ids.community, { teamId: ids.team, userId: ids.r1 })).toBe("added");
     expect(await recruiters.addTeamRecruiter(ids.leader, ids.community, { teamId: ids.team, userId: ids.r2 })).toBe("added");
     expect(await recruiters.addTeamRecruiter(ids.leader, ids.community, { teamId: ids.team, userId: ids.r3 })).toBe("limit");
@@ -158,12 +160,13 @@ describe.skipIf(!TEST_DATABASE_URL)("recruteurs, cycle de vie des candidatures e
       await db.membership.create({ data: { userId: user.id, communityId: ids.community, status: "ACTIVE", joinedAt: new Date() } });
       expect(await teams.joinCommunityTeam(user.id, ids.community, ids.team)).toBe("joined");
     }
+    await fillTeamToSize(db, ids.community, ids.team, 49);
     expect(await apps.applyToTeam(ids.bob, ids.community, { teamId: ids.team, message: "Dernière place" })).toBe("applied");
     const bobApplication = await db.teamApplication.findFirstOrThrow({ where: { applicantId: ids.bob, status: "PENDING" } });
     const fill = await db.user.create({ data: { discordId: "fill3", discordName: "fill3" } });
     await db.membership.create({ data: { userId: fill.id, communityId: ids.community, status: "ACTIVE", joinedAt: new Date() } });
     expect(await teams.joinCommunityTeam(fill.id, ids.community, ids.team)).toBe("joined");
-    expect(await db.communityTeamMember.count({ where: { teamId: ids.team } })).toBe(8);
+    expect(await db.communityTeamMember.count({ where: { teamId: ids.team } })).toBe(50);
     expect(await apps.decideTeamApplication(ids.leader, ids.community, bobApplication.id, true)).toBe("full");
 
     vi.stubEnv("NOTIFICATION_EXECUTOR_ENABLED", "true");

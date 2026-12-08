@@ -259,7 +259,10 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const confirmTeam = /^gn:tower:confirm:([a-zA-Z0-9_-]{1,64}):([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   if ((!action && !proof && !view && !vote && !doubt && !settle && !seasonBallot && !team && !joinTeam && !confirmTeam) || (i.type === 5 && !proof) || (i.type === 3 && i.data.component_type !== 2)) return { status: 400 };
   // Mauvais salon (commande ou bouton) : réponse privée qui dit où l’utiliser, jamais un 400 nu.
-  if (!towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
+  // Les commandes /tower (défi, progression, classement, vote, équipe) répondent dans tous les salons (décision de Maxime du 07/12).
+  // Seuls les dépôts et votes de preuve restent liés au salon des épreuves, où vivent les fils de vote.
+  const proofFlow = Boolean(proof || vote || doubt || settle);
+  if (proofFlow && !towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return quiet("Les défis de la Tour ne sont pas encore ouverts.");
   if (i.type === 3 && proof) return { status: 200, body: proofModal(proof[1]) };
   const messageId = i.type === 3 ? i.message.id : null;

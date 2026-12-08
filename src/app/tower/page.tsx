@@ -104,6 +104,9 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       </Link>}
       {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER")
         && <Link href="/admin/tower-appeals" className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover">Ouvrir la file de modération</Link>}
+      <div className="mt-3 flex flex-wrap gap-3 text-sm">
+        <Link href="/tower/forums" className="font-medium text-accent underline-offset-4 hover:underline">Trouver des joueurs</Link>
+      </div>
       {process.env.TOWER_CHALLENGE_PROPOSALS_ENABLED === "true" && <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/propositions" className="font-medium text-accent underline-offset-4 hover:underline">Proposer un défi (Ranker et plus)</Link>
         {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER" || isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS)))
