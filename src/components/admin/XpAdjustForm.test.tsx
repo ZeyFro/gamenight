@@ -35,8 +35,8 @@ describe("XpAdjustForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /Corriger l'XP/ }));
 
     expect(await screen.findByText(/Corriger l'XP de Titouan/)).toBeTruthy();
-    expect(screen.getByText(/1\s?596 XP · niveau 6/)).toBeTruthy();
-    expect(screen.getByText(/500 XP · niveau 4/)).toBeTruthy();
+    expect(screen.getByText(/1\s?596 XP · Niveau 6/)).toBeTruthy();
+    expect(screen.getByText(/500 XP · Niveau 4/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirmer" }));
     await vi.waitFor(() => expect(adjustPlayerXpAction).toHaveBeenCalledOnce());

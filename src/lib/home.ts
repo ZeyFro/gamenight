@@ -10,6 +10,7 @@ import { isFrenchNewsTitle, isLatinScriptNewsTitle } from "@/lib/news-language";
 import { reconcileGroupStats } from "@/lib/group-stats-rules";
 import { getGroupMemberCounts } from "@/lib/member-counts";
 import { badgeLabel } from "@/lib/visible-labels";
+import { levelTierLabel } from "@/lib/level-tier-label";
 
 /**
  * Données agrégées pour la home (refonte : "Activité récente", "Stats du
@@ -128,7 +129,7 @@ export async function getRecentActivity(viewerId: string, limit = 5): Promise<Ac
     ...levelUps.map((l) => ({
       id: `levelup-${l.id}`,
       icon: "🎉",
-      text: `${l.user.discordName} est passé niveau ${l.level}`,
+      text: `${l.user.discordName} est passé à ${levelTierLabel(l.level)}`,
       timestamp: l.createdAt,
     })),
   ];
