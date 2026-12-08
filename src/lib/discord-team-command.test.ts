@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  communityId: vi.fn(), list: vi.fn(), join: vi.fn(), user: vi.fn(), community: vi.fn(), edit: vi.fn(),
+  communityId: vi.fn(), list: vi.fn(), join: vi.fn(), user: vi.fn(), community: vi.fn(), edit: vi.fn(), cooldownEnd: vi.fn(),
 }));
 vi.mock("@/lib/community-teams", () => ({
   getCommunityTeamsCommunityId: mocks.communityId,
   listCommunityTeams: mocks.list,
   joinCommunityTeam: mocks.join,
+  teamCooldownEndFor: mocks.cooldownEnd,
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.user }, community: { findUnique: mocks.community } } }));
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: mocks.edit }));
@@ -55,7 +56,8 @@ describe("/equipe", () => {
   it("liste uniquement les équipes ouvertes avec des places, en éphémère", async () => {
     mocks.list.mockResolvedValue([
       team({ id: "open", name: "Ouverte", _count: { members: 3 } }),
-      team({ id: "full", name: "Pleine", _count: { members: 6 } }),
+      team({ id: "full", name: "Pleine", _count: { members: 50 } }),
+      team({ id: "legacy", name: "Ancienne", maxMembers: 4, _count: { members: 4 } }),
       team({ id: "closed", name: "Fermée", isRecruiting: false }),
     ]);
     const output = handleSignedTeamCommand(input("liste"));
@@ -64,6 +66,8 @@ describe("/equipe", () => {
     expect(text).toContain("Ouverte");
     expect(text).toContain("ID open");
     expect(text).not.toContain("Pleine");
+    expect(text).toContain("ID legacy"); // maxMembers 4 hérité de l'ancien projet : 4/50, toujours ouverte
+    expect(text).toContain("4/50");
     expect(text).not.toContain("Fermée");
   });
 
@@ -81,6 +85,13 @@ describe("/equipe", () => {
     const text = await finish(handleSignedTeamCommand(input("rejoindre", [{ type: 3, name: "equipe_id", value: teamId }])));
     expect(mocks.join).toHaveBeenCalledWith("user-1", "community-1", teamId);
     expect(text).toContain("Tu as rejoint");
+  });
+
+  it("rejoindre pendant le délai de 7 jours : le refus donne la date de fin (Europe/Paris)", async () => {
+    mocks.join.mockResolvedValue("cooldown");
+    mocks.cooldownEnd.mockResolvedValue(new Date(Date.UTC(2026, 11, 7, 20, 0)));
+    const text = await finish(handleSignedTeamCommand(input("rejoindre", [{ type: 3, name: "equipe_id", value: teamId }])));
+    expect(text).toContain("jusqu’au lun. 7 déc. à 21:00");
   });
 
   it("refuse une commande en message privé avant toute lecture ou écriture", () => {

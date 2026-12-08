@@ -5,10 +5,11 @@ import {
   activeTeamMemberWhere,
   canUseTeams,
   getCommunityTeamsCommunityId,
+  teamCooldownEndFor,
   teamJoinEligibility,
   waitBeforeSerializationRetry,
 } from "@/lib/community-teams";
-import { MAX_PENDING_TEAM_INVITATIONS, TEAM_INVITATION_TTL_MS } from "@/lib/community-team-command-rules";
+import { MAX_PENDING_TEAM_INVITATIONS, TEAM_INVITATION_TTL_MS, teamCapacity } from "@/lib/community-team-command-rules";
 
 /**
  * Invitations d'équipe (`/equipe inviter`) et titres honorifiques (`/equipe titre`).
@@ -31,7 +32,8 @@ export type TeamInviteFailure =
 export type TeamInviteResult =
   /** `already_invited` : invitation encore valable, renvoyée telle quelle pour que l'appelant puisse ré-enfiler le MP sans doublon. */
   | { status: "invited" | "already_invited"; invitationId: string; teamId: string; teamName: string; invitedAt: Date; inviteeId: string; inviteeDiscordId: string }
-  | { status: Exclude<TeamInviteFailure, "already_invited"> };
+  /** `cooldownEnd` : avec `cooldown`, fin du délai de l'invité (affichée dans le message de refus). */
+  | { status: Exclude<TeamInviteFailure, "already_invited">; cooldownEnd?: Date };
 
 export async function inviteToTeam(
   inviterId: string, communityId: string, inviteeDiscordId: string, now: Date = new Date(),
@@ -57,11 +59,11 @@ export async function inviteToTeam(
     }
     const eligibility = await teamJoinEligibility(tx, invitee.id, communityId);
     if (eligibility === "already_team") return { status: "invitee_in_team" };
-    if (eligibility === "cooldown") return { status: "cooldown" };
+    if (eligibility === "cooldown") return { status: "cooldown", cooldownEnd: await teamCooldownEndFor(tx, invitee.id, communityId) ?? undefined };
     // Réglage global « pas de MP de rappel » de la personne invitée : l'invitation par MP n'est pas envoyée.
     if (invitee.silenceReminders) return { status: "dm_off" };
     const members = await scopedDb.communityTeamMember.count({ where: { teamId: mine.teamId, communityId, ...activeTeamMemberWhere(communityId) } });
-    if (members >= mine.team.maxMembers) return { status: "full" };
+    if (members >= teamCapacity(mine.team.maxMembers)) return { status: "full" };
 
     const existing = await scopedDb.communityTeamInvitation.findUnique({
       where: { teamId_inviteeId: { teamId: mine.teamId, inviteeId: invitee.id } },
@@ -104,7 +106,7 @@ async function findInvitationAddressedTo(userId: string, invitationId: string) {
 export type TeamInvitationAnswerStatus =
   | "accepted" | "declined" | "already_member" | "already_accepted" | "already_declined" | "expired" | "cancelled" | "stale"
   | "dissolved" | "full" | "already_team" | "cooldown" | "unavailable" | "not_found";
-export type TeamInvitationAnswer = { status: TeamInvitationAnswerStatus; teamId?: string; teamName?: string; communityId?: string };
+export type TeamInvitationAnswer = { status: TeamInvitationAnswerStatus; teamId?: string; teamName?: string; communityId?: string; cooldownEnd?: Date };
 
 /** Réponse à une invitation. `discordId` = la personne qui a cliqué (jamais lue dans le customId). */
 export async function answerTeamInvitation(
@@ -144,8 +146,9 @@ export async function answerTeamInvitation(
     // Une équipe dissoute n'a plus aucun membre : l'invitation ne la ressuscite pas.
     if (active === 0) return { status: "dissolved", ...base };
     const eligibility = await teamJoinEligibility(tx, user.id, communityId);
+    if (eligibility === "cooldown") return { status: eligibility, ...base, cooldownEnd: await teamCooldownEndFor(tx, user.id, communityId) ?? undefined };
     if (eligibility !== "eligible") return { status: eligibility, ...base };
-    if (active >= invitation.team.maxMembers) return { status: "full", ...base };
+    if (active >= teamCapacity(invitation.team.maxMembers)) return { status: "full", ...base };
     await scopedDb.communityTeamMember.create({ data: { communityId, teamId, userId: user.id } });
     await scopedDb.communityTeamInvitation.update({ where: { id: invitation.id }, data: { status: "ACCEPTED", decidedAt: now } });
     return { status: "accepted", ...base };
