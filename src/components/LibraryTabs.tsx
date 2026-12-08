@@ -36,7 +36,8 @@ export function LibraryTabs({
     // déjà, on y ajoute un nom accessible, un défilement par onglet et un
     // espacement plus serré pour que la coupure signale la suite.
     <nav aria-label="Vues de la bibliothèque" className="gn-scroll-x flex gap-3 border-b border-border sm:gap-4">
-      {TABS.map((tab) => (
+      {/* « À vérifier » n'est plus dans le menu : l'onglet n'apparaît que sur sa page, ouverte par son adresse. */}
+      {TABS.filter((tab) => tab.key !== "a-verifier" || active === "a-verifier").map((tab) => (
         <TabLink key={tab.key} href={tab.href} active={active === tab.key} layoutId="library-tabs-underline" className="snap-start">
           {tab.label}
           {tab.key === "a-verifier" && !!toVerifyCount && toVerifyCount > 0 && (
