@@ -60,8 +60,8 @@ describe("/aide", () => {
   it("reflète l'état réel des variables, sans promettre une commande inactive", () => {
     const off = buildHelpContent({} as NodeJS.ProcessEnv);
     expect(off).toContain("/role");
-    // A14 : /aide doit dire dans quel salon taper les commandes, et que /tower se joue dans #épreuves.
-    expect(off).toContain("🤖・commandes-bot");
+    // 07/12 : /aide dit que les commandes marchent partout, et que les preuves se postent dans #épreuves.
+    expect(off).toContain("tous les salons");
     expect(off).toContain("⚡・épreuves");
     expect(off).toContain("en attente d’activation");
     expect(off).not.toContain("actif");
@@ -226,7 +226,7 @@ describe("chargement du profil communautaire", () => {
     ]);
     const content = renderProfile(result.profile);
     expect(content).toContain("Étages gagnés par les défis : 12");
-    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/8");
+    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/50");
   });
 
   it("n'affiche ni identifiant Discord ni donnée privée", async () => {

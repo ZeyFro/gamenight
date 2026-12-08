@@ -1,4 +1,5 @@
 import { teamGameLabel } from "@/lib/community-teams-rules";
+import { teamCapacity } from "@/lib/community-team-command-rules";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/current-user";
@@ -14,6 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { pageMetadata } from "@/lib/page-title";
 import { listTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { TeamCriteriaSummary } from "../TeamCriteria";
+import { cooldownResultMessage, parseCooldownParam, teamCooldownMessage } from "@/lib/team-cooldown";
 import { applyToTeamAction, decideTeamApplicationAction, withdrawTeamApplicationAction } from "./actions";
 
 export const metadata = pageMetadata("Candidatures d’équipe");
@@ -21,7 +23,7 @@ export const metadata = pageMetadata("Candidatures d’équipe");
 const RESULTS: Record<string, string> = {
   applied: "Ta candidature est envoyée au responsable.", accepted: "Candidature acceptée : le joueur a rejoint l’équipe.",
   declined: "Candidature refusée.", withdrawn: "Candidature retirée.", already_member: "Tu fais déjà partie de cette équipe.",
-  already_team: "Ce joueur fait déjà partie d’une autre équipe : une seule équipe par joueur.", cooldown: "Ce joueur a quitté une équipe il y a moins de 7 jours : il doit attendre avant d’en rejoindre une autre.",
+  already_team: "Ce joueur fait déjà partie d’une autre équipe : une seule équipe par joueur.", cooldown: teamCooldownMessage("other", null),
   pending: "Tu as déjà une candidature en attente pour cette équipe.", closed: "Le recrutement est fermé.", full: "Cette équipe est complète.",
   missing: "Candidature ou équipe introuvable.", forbidden: "Seuls le responsable de l’équipe et ses recruteurs peuvent décider.",
   guest_accepted: "Invitation acceptée : tu joueras ce tournoi avec cette équipe, sans quitter la tienne.", guest_declined: "Invitation refusée.", guest_missing: "Invitation introuvable ou tournoi déjà lancé.",
@@ -30,7 +32,7 @@ const RESULTS: Record<string, string> = {
 };
 const STATUS_LABELS = { PENDING: "En attente", ACCEPTED: "Acceptée", DECLINED: "Refusée", WITHDRAWN: "Retirée", EXPIRED: "Expirée" } as const;
 
-export default async function TeamApplicationsPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+export default async function TeamApplicationsPage({ searchParams }: { searchParams: Promise<{ result?: string; until?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
   const communityId = await getTeamApplicationsCommunityId(user.id);
@@ -38,7 +40,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
     return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">📨 Candidatures d’équipe</h1><Card className="text-sm text-muted">Les candidatures ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/equipes">Voir les équipes →</Link></main>;
   }
   const recruiters = isTeamRecruitersEnabled();
-  const [{ result }, teams, mine, received, guestInvitations] = await Promise.all([
+  const [{ result, until }, teams, mine, received, guestInvitations] = await Promise.all([
     searchParams,
     listCommunityTeams(user.id, communityId),
     listMyTeamApplications(user.id, communityId),
@@ -46,7 +48,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
     recruiters ? listMyGuestInvitations(user.id, communityId) : Promise.resolve([]),
   ]);
   const pendingTeamIds = new Set(mine.filter(item => item.status === "PENDING").map(item => item.teamId));
-  const openTeams = teams.filter(team => team.isRecruiting && team._count.members < team.maxMembers && !team.members.some(member => member.userId === user.id));
+  const openTeams = teams.filter(team => team.isRecruiting && team._count.members < teamCapacity(team.maxMembers) && !team.members.some(member => member.userId === user.id));
   const criteriaByTeam = await listTeamRecruitmentCriteria(user.id, communityId, openTeams.map((team) => team.id));
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
@@ -57,7 +59,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
         <h1 className="mt-2 text-2xl font-semibold text-foreground">📨 Candidatures d’équipe</h1>
         <p className="mt-2 text-sm text-muted">Présente-toi au responsable d’une équipe qui recrute. {recruiters ? "Le responsable et les recruteurs de l’équipe sont prévenus par message privé Discord ; sans réponse, ta candidature expire après 7 jours." : "Aucun ping ni message Discord n’est envoyé."}</p>
       </header>
-      {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p>}
+      {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{cooldownResultMessage(result === "cooldown" ? "applicant_cooldown" : result, RESULTS[result], parseCooldownParam(until))}</p>}
 
       {received.length > 0 && <section aria-labelledby="received-title" className="grid gap-3">
         <h2 id="received-title" className="font-semibold text-foreground">Candidatures reçues ({received.length})</h2>
@@ -91,7 +93,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
       <section aria-labelledby="open-title" className="grid gap-3">
         <h2 id="open-title" className="font-semibold text-foreground">Équipes qui recrutent ({openTeams.length})</h2>
         {openTeams.length === 0 ? <EmptyState icon="🧭" title="Aucune équipe ne recrute pour le moment." /> : openTeams.map(team => <Card key={team.id} className="grid gap-2">
-          <div><p className="font-semibold text-foreground">{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
+          <div><p className="font-semibold text-foreground">{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{teamCapacity(team.maxMembers)} joueurs</p></div>
           <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
           <TeamCriteriaSummary criteria={criteriaByTeam.get(team.id)} />
           {pendingTeamIds.has(team.id) ? <p className="text-xs text-muted">Candidature en attente.</p> : <form action={applyToTeamAction} className="grid gap-2">

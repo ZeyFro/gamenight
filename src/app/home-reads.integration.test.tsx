@@ -1,3 +1,5 @@
+import type { ReactElement, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -13,6 +15,7 @@ vi.mock("next/navigation", () => ({
   redirect: (location: string) => { throw new Error(`REDIRECT:${location}`); },
   notFound: () => { throw new Error("NOTFOUND"); },
 }));
+vi.mock("@/components/PullToRefresh", () => ({ PullToRefresh: ({ children }: { children: ReactNode }) => children }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");
@@ -21,11 +24,9 @@ vi.mock("@/lib/prisma", async () => {
 
 if (!TEST_DATABASE_URL) console.warn("[home-reads] Postgres absent : tests de l'accueil SKIPPÉS.");
 
-function texts(node: unknown, out: string[] = []): string[] {
-  if (typeof node === "string") out.push(node);
-  else if (Array.isArray(node)) node.forEach((child) => texts(child, out));
-  else if (node && typeof node === "object" && "props" in node) texts((node as { props: { children?: unknown } }).props.children, out);
-  return out;
+/** Texte visible de la page : rendu statique du résultat (les blocs sont des composants), balises retirées. */
+function texts(node: unknown): string[] {
+  return [renderToStaticMarkup(node as ReactElement).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")];
 }
 
 describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même comportement", () => {
@@ -51,7 +52,16 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
   });
 
   it("membre sans soirée : la page se charge", async () => {
-    expect(texts(await Home({ searchParams: Promise.resolve({}) })).join(" ")).toContain("Moi");
+    const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
+    expect(rendered).toContain("Moi");
+    // Quatre blocs seulement : ce soir (état vide), dispos, défi Tower, niveau.
+    expect(rendered).toContain("Ce soir");
+    expect(rendered).toContain("Qui est dispo ce soir");
+    expect(rendered).toContain("Mon défi Tower");
+    expect(rendered).toContain("Niveau 1 · Bronze");
+    for (const gone of ["Statistiques du groupe", "Classement rapide", "Activité récente", "Dettes"]) {
+      expect(rendered).not.toContain(gone);
+    }
   });
 
   it("soirée au vote échu : clôturée avant l'affichage, jamais « Vote en cours »", async () => {
@@ -75,6 +85,6 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     } });
     const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
     expect(rendered).toContain("Vote en cours");
-    expect(rendered.indexOf("Prochaine soirée")).toBeLessThan(rendered.indexOf("Roulette instantanée"));
+    expect(rendered).not.toContain("Lancer maintenant");
   });
 });

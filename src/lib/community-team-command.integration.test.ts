@@ -206,7 +206,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
 
     it("refuse si la personne vient de quitter une équipe (délai de 7 jours) ou a coupé les MP", async () => {
       await db.membership.update({ where: { communityId_userId: { communityId: ids.community, userId: ids.carl } }, data: { lastTeamLeftAt: new Date() } });
-      expect(await invite(CREATOR, did(3))).toContain("attendre 7 jours");
+      expect(await invite(CREATOR, did(3))).toMatch(/Cette personne ne peut pas rejoindre d’équipe jusqu’au \p{L}+\. \d{1,2} \p{L}+\.? à \d{2}:\d{2}/u);
       await db.user.update({ where: { id: ids.dina }, data: { silenceReminders: true } });
       expect(await invite(CREATOR, did(4))).toContain("pas recevoir de messages privés");
       expect(await db.communityTeamInvitation.count()).toBe(0);
@@ -406,7 +406,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       const sync = await db.notificationEvent.findMany({ where: { eventType: "TEAM_SPACE_SYNC", payload: { path: ["discordId"], equals: did(2) } } });
       expect(sync.length).toBeGreaterThan(0);
       expect(text(await run("quitter", did(2)))).toContain("pas d’équipe");
-      expect(await invite(CREATOR, did(2))).toContain("attendre 7 jours");
+      expect(await invite(CREATOR, did(2))).toContain("jusqu’au");
     });
 
     it("le dernier membre ne peut pas quitter sans dissoudre : message qui dit quoi faire (créateur : /equipe dissoudre)", async () => {

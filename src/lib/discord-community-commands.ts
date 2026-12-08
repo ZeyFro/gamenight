@@ -1,4 +1,5 @@
 import { levelProgress, xpLevelLabel } from "@/lib/xp";
+import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import type { InteractionOutput } from "@/lib/discord-interactions";
@@ -70,13 +71,13 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
   const flags = commandStates(env);
   return [
     "🎮 **GameNight — commandes disponibles**",
-    "Ces commandes se tapent dans le salon 🤖・commandes-bot du serveur (ou dans le fil privé d’une soirée), sauf `/tower` : les défis se jouent dans le salon ⚡・épreuves.",
+    "Ces commandes marchent dans tous les salons du serveur. Seules les preuves de défi se postent dans ⚡・épreuves.",
     "**Pour toi**",
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
     `• \`/boost\` — tes avantages de soutien : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
-    `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans le salon ⚡・épreuves.`,
+    `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans n’importe quel salon (preuves dans ⚡・épreuves).`,
     "• Preuve Tower : un seul votant distinct de l’auteur suffit (vote de 24 h, prolongé une fois de 24 h sans votant).",
     "• `/equipe` — `liste`, `moi`, `rejoindre`, `creer` (ton équipe en un nom, jusqu’à 50 joueurs, un salon privé), `inviter` (tes amis reçoivent un message privé Accepter / Refuser), `quitter`, `dissoudre` (créateur), `titre` (créateur, honorifique), `infos` (selon l’activation des équipes sur ton serveur).",
     `• \`/projet\` — équipes existantes : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `recrutement`, `espace`" : ""} (pour créer une équipe : \`/equipe creer\`) (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
@@ -125,7 +126,7 @@ export function renderProfile(profile: CommunityProfileView): string {
     lines.push(
       "Équipes : " +
         profile.teams
-          .map((team) => `**${team.name}** (${team.game})${team.captain ? " · capitaine" : ""} · ${team.members}/${team.maxMembers}`)
+          .map((team) => `**${team.name}** (${team.game})${team.captain ? " · capitaine" : ""} · ${team.members}/${teamCapacity(team.maxMembers)}`)
           .join(" · ")
     );
   }

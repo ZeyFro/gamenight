@@ -6,12 +6,12 @@ import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { idSchema } from "@/lib/validations";
 import { teamApplicationSchema } from "@/lib/team-applications-rules";
-import { applyToTeam, decideTeamApplication, getTeamApplicationsCommunityId, withdrawTeamApplication } from "@/lib/team-applications";
+import { applicantCooldownEnd, applyToTeam, decideTeamApplication, getTeamApplicationsCommunityId, withdrawTeamApplication } from "@/lib/team-applications";
 import { notifyApproversOfApplication } from "@/lib/team-application-approvers";
 
-function done(result: string): never {
+function done(result: string, until?: Date | null): never {
   revalidatePath("/equipes/candidatures");
-  redirect(`/equipes/candidatures?result=${result}`);
+  redirect(`/equipes/candidatures?result=${result}${until ? `&until=${until.getTime()}` : ""}`);
 }
 
 async function authorizedUser(action: string) {
@@ -44,5 +44,6 @@ export async function decideTeamApplicationAction(formData: FormData): Promise<v
   const applicationId = idSchema.safeParse(formData.get("applicationId"));
   const decision = formData.get("decision");
   if (!applicationId.success || (decision !== "accept" && decision !== "decline")) done("invalid");
-  done(await decideTeamApplication(user.id, communityId, applicationId.data, decision === "accept"));
+  const result = await decideTeamApplication(user.id, communityId, applicationId.data, decision === "accept");
+  done(result, result === "cooldown" ? await applicantCooldownEnd(user.id, communityId, applicationId.data) : null);
 }
