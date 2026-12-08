@@ -6,8 +6,11 @@ import { createCommunityTeamAction, joinCommunityTeamAction, leaveCommunityTeamA
 import { ReceivedInvitations, TeamDissolveForm, TeamInviteForm, TeamMembersList } from "./TeamSitePanels";
 import { listReceivedTeamInvitations, listTeamInviteCandidates } from "@/lib/community-team-site";
 import { TEAM_SITE_RESULTS } from "@/lib/community-team-site-rules";
-import { TEAM_NAME_MAX, TEAM_NAME_MIN } from "@/lib/community-team-command-rules";
+import { TEAM_NAME_MAX, TEAM_NAME_MIN, teamCapacity } from "@/lib/community-team-command-rules";
 import { TeamBadge } from "./TeamBadge";
+import { CopyInviteLink } from "./CopyInviteLink";
+import { createTeamInviteToken, teamInviteLinkUrl } from "@/lib/team-invite-link";
+import { cooldownResultMessage, parseCooldownParam, teamCooldownMessage } from "@/lib/team-cooldown";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -28,20 +31,20 @@ const RESULTS: Record<string, string> = {
   duplicate_name: "Une équipe de cette communauté porte déjà ce nom.", closed: "Le recrutement est fermé.", full: "Cette équipe est complète.", missing: "Équipe introuvable.",
   limit: "Limite atteinte : trois équipes créées par période de 24 heures.",
   already_team: "Tu es déjà membre d’une équipe de cette communauté.",
-  cooldown: "Après un départ, tu dois attendre 7 jours avant de rejoindre une autre équipe.", invalid: "Vérifie les informations saisies.",
+  cooldown: teamCooldownMessage("self", null), invalid: "Vérifie les informations saisies.",
   rate: "Trop de demandes, réessaie dans une minute.",
   unavailable: "Les équipes ne sont pas activées ou tu n’es pas membre actif de cette communauté.",
   ...TEAM_SITE_RESULTS,
 };
 
-export default async function CommunityTeamsPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+export default async function CommunityTeamsPage({ searchParams }: { searchParams: Promise<{ result?: string; until?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
   const communityId = await getCommunityTeamsCommunityId(user.id);
   if (!communityId) {
     return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">🧭 Équipes et aventures</h1><Card className="text-sm text-muted">Les équipes ne sont pas activées dans ta communauté.</Card><Link className="text-sm text-accent" href="/jouer-maintenant">Trouver une partie spontanée →</Link></main>;
   }
-  const [{ result }, teams, invitations] = await Promise.all([
+  const [{ result, until }, teams, invitations] = await Promise.all([
     searchParams,
     listCommunityTeams(user.id, communityId),
     listReceivedTeamInvitations(user.id, communityId),
@@ -63,7 +66,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
       {hasCaptainedTeam && <Link href="/equipes/gestion" className="text-sm font-medium text-accent hover:underline">
         Gérer mes équipes →
       </Link>}
-      {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p>}
+      {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{cooldownResultMessage(result, RESULTS[result], parseCooldownParam(until))}</p>}
 
       <ReceivedInvitations invitations={invitations} />
 
@@ -85,7 +88,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
           const isLeader = leaderId === user.id;
           return <Card key={team.id} className="grid min-w-0 grid-cols-1 gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 break-words"><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{team.maxMembers} joueurs</p></div>
+              <div className="min-w-0 break-words"><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{teamCapacity(team.maxMembers)} joueurs</p></div>
               <span className="text-xs text-muted">{team.isRecruiting ? "Recrutement ouvert" : "Recrutement fermé"}</span>
             </div>
             <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
@@ -100,6 +103,14 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
               <a href={spaceNotices.get(team.id)!.textUrl} target="_blank" rel="noopener noreferrer" className="break-words text-accent underline-offset-4 hover:underline">Ouvrir le salon →</a>
             </div>}
             {isMember && <TeamInviteForm candidates={inviteCandidates} />}
+            {isLeader && (() => {
+              const token = team.isRecruiting ? createTeamInviteToken(team.id) : null;
+              return <div className="grid min-w-0 gap-2 border-t border-border pt-3">
+                <p className="text-sm font-medium text-foreground">Lien d’invitation de l’équipe</p>
+                {token ? <CopyInviteLink url={teamInviteLinkUrl(token)} /> : <p className="text-xs text-muted">{team.isRecruiting ? "Le lien d’invitation n’est pas disponible pour le moment." : "Rouvre le recrutement pour réactiver le lien d’invitation."}</p>}
+                <p className="text-xs text-muted">Un seul lien pour tout le groupe : chacun se connecte puis clique sur « Rejoindre l’équipe ». Mêmes règles que la commande /equipe rejoindre (membre actif, place libre, une équipe par joueur). Fermer le recrutement désactive le lien ; il expire seul après 30 à 60 jours.</p>
+              </div>;
+            })()}
             {isMember && <div className="grid gap-2 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-medium text-foreground">Score de l’équipe</p>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { teamCapacity } from "@/lib/community-team-command-rules";
 import { logger } from "@/lib/logger";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -9,6 +10,9 @@ import {
   setCommunityTeamRecruitment,
 } from "@/lib/community-teams";
 import { teamGameLabel } from "@/lib/community-teams-rules";
+import { prisma } from "@/lib/prisma";
+import { teamCooldownEndFor } from "@/lib/community-teams";
+import { teamCooldownMessage } from "@/lib/team-cooldown";
 import { resolveTeamCommandContext } from "@/lib/discord-team-command";
 import { requestTeamSpaceMemberSync } from "@/lib/discord-team-space-hooks";
 import { enqueueTeamSpaceSync, teamSpaceQueueEnabled } from "@/lib/discord-team-space-queue";
@@ -89,7 +93,7 @@ export function findProject(teams: Team[], query: string): { kind: "FOUND"; team
 }
 
 export function renderProjectList(teams: Team[]): string {
-  const open = teams.filter((team) => team.isRecruiting && team._count.members < team.maxMembers);
+  const open = teams.filter((team) => team.isRecruiting && team._count.members < teamCapacity(team.maxMembers));
   // `/projet` est une façade sur les ÉQUIPES (`CommunityTeam`). Une équipe sans ligne `Project`
   // n'est donc pas un projet à organisateur : ne jamais la présenter comme telle (constat Production
   // du 02/12/2026 : « TEST RECETTE — équipe temporaire » affichée comme projet recrutant).
@@ -97,7 +101,7 @@ export function renderProjectList(teams: Team[]): string {
   if (open.length === 0) return `Aucune équipe ne recrute pour le moment.\n${hint}`;
   return `🛡️ Équipes qui recrutent :\n${open
     .slice(0, 12)
-    .map((team) => `• ${clean(team.name)} — ${teamGameLabel(team)} · ${clean(team.platform)} · ${team._count.members}/${team.maxMembers} · ID ${team.id}`)
+    .map((team) => `• ${clean(team.name)} — ${teamGameLabel(team)} · ${clean(team.platform)} · ${team._count.members}/${teamCapacity(team.maxMembers)} · ID ${team.id}`)
     .join("\n")}\n${hint}`.slice(0, MAX_CONTENT);
 }
 
@@ -106,7 +110,7 @@ export function renderProjectDetail(team: Team): string {
   return [
     `🛡️ Équipe **${clean(team.name)}** — ${teamGameLabel(team)} · ${clean(team.platform)}`,
     `Objectif : ${clean(team.description ?? "")}`.slice(0, 600),
-    `Places : ${team._count.members}/${team.maxMembers} · ${team.isRecruiting ? "recrute" : "ne recrute pas"}`,
+    `Places : ${team._count.members}/${teamCapacity(team.maxMembers)} · ${team.isRecruiting ? "recrute" : "ne recrute pas"}`,
     `Capitaine : ${clean(captain)}`,
     `Membres : ${team.members.map((member) => clean(member.user.discordName)).join(", ") || "aucun"}`,
     `ID ${team.id}`,
@@ -121,7 +125,6 @@ const JOIN_MESSAGES = {
   missing: "Projet introuvable dans ce serveur.",
   unavailable: "Les projets ne sont pas disponibles pour ton compte GameNight.",
   already_team: "Tu fais déjà partie d’une équipe de cette communauté.",
-  cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
 } as const;
 
 /**
@@ -179,6 +182,7 @@ async function commandResult(guildId: string, discordId: string, subcommand: Sub
   if (subcommand === "rejoindre") {
     const result = await joinCommunityTeam(userId, communityId, team.id);
     if (result === "joined") await requestTeamSpaceMemberSync({ communityId, teamId: team.id, discordId });
+    if (result === "cooldown") return teamCooldownMessage("self", await teamCooldownEndFor(prisma, userId, communityId));
     return JOIN_MESSAGES[result];
   }
   if (subcommand === "quitter") {

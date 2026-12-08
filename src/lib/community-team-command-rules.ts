@@ -100,3 +100,12 @@ export function teamLeaveBlockMessage(reason: TeamLeaveBlockReason, context: { i
       return "Tu es seul dans l’équipe : tu ne peux la quitter qu’en la dissolvant. Utilise `/equipe dissoudre` (réservé au créateur) ou confirme depuis GameNight (page Équipes).";
   }
 }
+
+/**
+ * Capacité EFFECTIVE d'une équipe : la règle des 50 de `/equipe`, jamais moins. Les équipes créées avant `/equipe creer` par l'ancien
+ * formulaire (2 à 8 joueurs, valeur gardée dans `maxMembers`) ne sont plus plafonnées à leur ancienne valeur ; une ligne qui dirait
+ * davantage que 50 est conservée (aucun membre n'est jamais retiré).
+ */
+export function teamCapacity(maxMembers: number): number {
+  return Math.max(maxMembers, TEAM_COMMAND_MAX_MEMBERS);
+}

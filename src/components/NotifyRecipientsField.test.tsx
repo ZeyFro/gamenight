@@ -38,7 +38,7 @@ describe("NotifyRecipientsField : cases cochées au départ", () => {
 
 describe("création de soirée : personne n'est prévenu d'office, vocabulaire sans jargon", () => {
   const planning = readFileSync("src/components/sessions/SessionPlanningFields.tsx", "utf8");
-  const page = readFileSync("src/app/sessions/page.tsx", "utf8");
+  const page = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
   it("le formulaire de planification part de initialGuestIds (vide par défaut), jamais de tous les potes", () => {
     expect(planning).toContain("initialGuestIds = []");
     expect(planning).not.toMatch(/useState\(\(\) => potes\.map\(\(pote\) => pote\.id\)\)/);
