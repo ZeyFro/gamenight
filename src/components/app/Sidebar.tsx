@@ -6,53 +6,36 @@ import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui/Avatar";
-import { CalendarIcon, DiceIcon, HomeIcon, LibraryIcon, MoonIcon, TowerIcon, TrophyIcon, UserIcon, UsersIcon } from "@/components/icons";
+import { HomeIcon } from "@/components/icons";
+import { PLUS_LINKS, pathMatches, visibleNavLinks } from "@/components/nav-links";
 import { MotionToggle } from "@/components/app/MotionBackground";
 
-export const SIDEBAR_GROUPS = [
-  { label: "Jouer ensemble", links: [
-    // Icônes distinctes par destination (P1-03) : Accueil et Roulette
-    // partageaient le dé, Soirées et Calendrier le calendrier.
-    { href: "/", label: "Accueil", icon: HomeIcon },
-    { href: "/sessions", label: "Soirées", icon: MoonIcon },
-    { href: "/roulette", label: "Roulette", icon: DiceIcon },
-    { href: "/tournois", label: "Tournois", icon: TrophyIcon },
-    { href: "/calendrier", label: "Calendrier", icon: CalendarIcon },
-  ] },
-  { label: "Les jeux", links: [
-    { href: "/bibliotheque", label: "Ma bibliothèque", icon: LibraryIcon },
-    { href: "/bibliotheque/groupe", label: "Bibliothèque du groupe", icon: UsersIcon },
-    { href: "/tierlist", label: "Classement des jeux", icon: TrophyIcon },
-    { href: "/wishlist", label: "À acheter", icon: LibraryIcon },
-    { href: "/bibliotheque/a-verifier", label: "À vérifier", icon: LibraryIcon },
-  ] },
-  { label: "La communauté", links: [
-    { href: "/potes", label: "Potes", icon: UsersIcon },
-    { href: "/classement", label: "Classement", icon: TrophyIcon },
-    { href: "/profil", label: "Mon profil", icon: UserIcon },
-  ] },
-] as const;
+type SidebarLink = { href: string; label: string; icon: typeof HomeIcon; match?: readonly string[] };
+type SidebarGroup = { label: string; links: ReadonlyArray<SidebarLink> };
 
-// V3-15 : « The Tower » n'entre dans la navigation que derrière `NAV_TOWER_ENABLED`
-// (lu côté serveur par le Header, transmis par `towerLink`) : éteint, les groupes
-// sont exactement `SIDEBAR_GROUPS`. La barre basse mobile reste à six onglets
-// (sept ne tiennent pas à 320 px, voir nav-links.tsx) : le lien est dans le tiroir.
-const TOWER_LINK = { href: "/tower", label: "The Tower", icon: TowerIcon } as const;
+// Même source que la barre basse mobile (nav-links.tsx) : cinq entrées puis « Plus ».
+// « The Tower » n'entre que derrière `NAV_TOWER_ENABLED` (V3-15, prop `towerLink`) :
+// éteint, les groupes sont exactement `SIDEBAR_GROUPS`.
+export const SIDEBAR_GROUPS: ReadonlyArray<SidebarGroup> = [
+  { label: "Menu", links: visibleNavLinks(false) },
+  { label: "Plus", links: PLUS_LINKS },
+];
 
-export function sidebarGroups(towerLink = false): ReadonlyArray<{ label: string; links: ReadonlyArray<{ href: string; label: string; icon: typeof HomeIcon }> }> {
+export function sidebarGroups(towerLink = false): ReadonlyArray<SidebarGroup> {
   if (!towerLink) return SIDEBAR_GROUPS;
-  return SIDEBAR_GROUPS.map((group) => group.label === "La communauté"
-    ? { label: group.label, links: [group.links[0], TOWER_LINK, ...group.links.slice(1)] }
-    : group);
+  return [{ label: "Menu", links: visibleNavLinks(true) }, SIDEBAR_GROUPS[1]];
 }
 
-// Le lien le plus précis gagne : « Ma bibliothèque » ne reste pas actif
-// sur la bibliothèque du groupe. Pas de préchargement massif de toutes
-// les routes collectives simplement parce que le menu est visible.
+// Le lien le plus précis gagne : « Réglages » ne laisse pas « Moi » actif sur
+// /profil/parametres. Une entrée regroupe plusieurs routes (`match`).
 export function activeSidebarHref(pathname: string, groups: ReturnType<typeof sidebarGroups> = SIDEBAR_GROUPS): string | undefined {
-  return groups.flatMap((group) => [...group.links])
-    .filter(({ href }) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const candidates = groups.flatMap((group) => [...group.links]).flatMap((link) => {
+    const routes = link.match ?? [link.href];
+    return routes.filter((route) => pathMatches(pathname, route)).map((route) => ({ href: link.href, length: route === "/" ? 0 : route.length }));
+  });
+  const best = candidates.sort((a, b) => b.length - a.length)[0];
+  // Une page de « Plus » (ex. /tournois) reste rattachée à sa section quand les deux la contiennent : le plus long préfixe gagne, à égalité la section (listée avant).
+  return best?.href;
 }
 
 interface SidebarUser { name: string; avatar: string | null; level: number; xp: number }

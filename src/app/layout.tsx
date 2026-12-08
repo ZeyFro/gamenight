@@ -12,6 +12,9 @@ import { getCurrentUser } from "@/lib/current-user";
 import { Header } from "@/components/Header";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { BottomNav } from "@/components/BottomNav";
+import { SectionTabs } from "@/components/SectionTabs";
+import { isNavTowerEnabled } from "@/lib/launch-texts";
+import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { TranslationGuard } from "@/components/TranslationGuard";
 import { GuideFab } from "@/components/GuideFab";
@@ -100,10 +103,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             tabIndex={skipLink ? -1 : undefined}
             className={`gn-main flex flex-1 flex-col ${skipLink ? "focus:outline-none " : ""}${user ? "pb-16 lg:pb-0" : ""}`}
           >
+            {user && <SectionTabs notifications={isNotificationCenterEnabled()} tower={isNavTowerEnabled()} />}
             <PageTransition>{children}</PageTransition>
           </main>
           <LegalFooter raised={Boolean(user)} />
-          {user && <BottomNav />}
+          {user && <BottomNav towerLink={isNavTowerEnabled()} />}
           <OfflineBanner raised={Boolean(user)} />
           {user && <GuideFab />}
           {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}
