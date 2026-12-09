@@ -61,6 +61,16 @@ it("sans ouvrir les options avancées, les valeurs postées sont les valeurs par
   expect(data.get("customReminderMessage")).toBe("");
 });
 
+it("préremplit seulement le membre autorisé transmis depuis Potes", () => {
+  const { form } = setup({ initialGuestIds: ["a"] });
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(["a"]);
+});
+
+it("ignore un destinataire périmé ou absent de la communauté courante", () => {
+  const { form } = setup({ initialGuestIds: ["ancien-membre"] });
+  expect(new FormData(form).getAll("notifyUserId")).toEqual([]);
+});
+
 it("la visibilité et l'équipe n'apparaissent que si elles existaient avant", () => {
   const { form } = setup({ visibilityEnabled: false, teamOptions: [{ id: "t1", name: "Team" }] });
   expect(form.querySelector('[name="visibility"]')).toBeNull();
