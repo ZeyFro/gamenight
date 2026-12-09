@@ -40,6 +40,23 @@ export function safeNextPath(next: string | null | undefined): string {
   return next;
 }
 
+/**
+ * Destination de retour OAuth pour les liens directs vers une fiche protégée.
+ * La syntaxe seule est insuffisante : on ne conserve que les routes de détail
+ * internes. L'accès à la fiche reste revalidé par sa page après OAuth et après
+ * le choix de communauté ; un identifiant périmé ou une mauvaise communauté
+ * aboutit donc au même 404 qu'une visite directe.
+ */
+export function safeProtectedReturnPath(next: string | null | undefined): string | null {
+  const safe = safeNextPath(next);
+  const pathname = safe.split(/[?#]/, 1)[0];
+  const match = /^\/(sessions|tournois)\/(?:equipes\/)?([A-Za-z0-9_-]{8,64})$/.exec(pathname);
+  if (!match || (match[1] === "sessions" && pathname.includes("/equipes/"))) return null;
+  const reserved = new Set(["historique", "new", "creer", "sondages", "equipes", "rejoindre"]);
+  if (reserved.has(match[2].toLowerCase())) return null;
+  return safe;
+}
+
 export interface PickableCommunity {
   id: string;
   name: string;

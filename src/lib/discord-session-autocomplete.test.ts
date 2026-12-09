@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
   load: vi.fn(),
+  discoverable: vi.fn(),
 }));
 
 vi.mock("@/lib/discord-session-commands", () => ({
   resolveSessionContext: mocks.context,
   loadUpcomingSessions: mocks.load,
 }));
+vi.mock("@/lib/session-applications", () => ({ listDiscoverableSessions: mocks.discoverable }));
 
 import {
   buildSessionAutocompleteResponse,
@@ -34,6 +36,12 @@ const session = (over: Record<string, unknown> = {}) => ({
   capacity: 6,
   isCreator: false,
   isInvited: false,
+  visibility: "PUBLIC",
+  applicationStatus: null,
+  canApply: false,
+  canJoin: true,
+  pendingApplications: 0,
+  canManage: false,
   ...over,
 });
 
@@ -53,6 +61,7 @@ beforeEach(() => {
   vi.stubEnv("DISCORD_CLIENT_ID", APP);
   mocks.context.mockResolvedValue({ status: "OK", userId: USER, communityId: "community-1", communityName: "The Tower" });
   mocks.load.mockResolvedValue([session()]);
+  mocks.discoverable.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -85,9 +94,10 @@ describe("autocomplétion /soiree", () => {
   });
 
   it("n’offre à rejoindre que ce qui est rejoignable, à quitter que ses inscriptions", () => {
-    const rows = [session(), session({ id: "session-2", isInvited: true }), session({ id: "session-3", isCreator: true })];
-    expect(toSessionChoices(rows as never, "voir")).toHaveLength(3);
-    expect(toSessionChoices(rows as never, "rejoindre").map((c) => c.value)).toEqual(["session-1"]);
+    const rows = [session(), session({ id: "session-2", isInvited: true }), session({ id: "session-3", isCreator: true }), session({ id: "session-4", capacity: 2, confirmedCount: 2 })];
+    expect(toSessionChoices(rows as never, "voir")).toHaveLength(4);
+    expect(toSessionChoices(rows as never, "rejoindre").map((c) => c.value)).toEqual(["session-1", "session-4"]);
+    expect(toSessionChoices(rows as never, "rejoindre")[1].name).toContain("liste d’attente");
     // Organisatrice : sa soirée est proposée à « quitter » (libellé qui renvoie vers l'annulation), les invitations restent proposées.
     const quitter = toSessionChoices(rows as never, "quitter");
     expect(quitter.map((c) => c.value)).toEqual(["session-2", "session-3"]);
@@ -109,6 +119,20 @@ describe("autocomplétion /soiree", () => {
     // Abréviation connue (« CS2 ») : trouve « Counter-Strike 2 », sans rien changer aux autres requêtes.
     expect(filterSessionCandidates([session({ game: "Counter-Strike 2" }), session()] as never, "CS2")).toHaveLength(1);
     expect(filterSessionCandidates([session({ game: "Counter-Strike 2" }), session()] as never, "cs2")).toHaveLength(1);
+  });
+
+  it("propose seulement les soirées compatibles avec chaque transition", () => {
+    const rows = [
+      session({ id: "public", visibility: "PUBLIC", canJoin: true }),
+      session({ id: "private", visibility: "PRIVATE", isInvited: false }),
+      session({ id: "application", visibility: "APPLICATION", canApply: true }),
+      session({ id: "pending", visibility: "APPLICATION", applicationStatus: "PENDING", canApply: false }),
+      session({ id: "managed", visibility: "PRIVATE", canManage: true, pendingApplications: 1 }),
+    ];
+    expect(toSessionChoices(rows as never, "rejoindre").map(row => row.value)).toEqual(["public"]);
+    expect(toSessionChoices(rows as never, "postuler").map(row => row.value)).toEqual(["application"]);
+    expect(toSessionChoices(rows as never, "retirer-candidature").map(row => row.value)).toEqual(["pending"]);
+    expect(toSessionChoices(rows as never, "admettre").map(row => row.value)).toEqual(["managed"]);
   });
 
   it("renvoie une liste vide sans révéler quoi que ce soit hors communauté", async () => {
