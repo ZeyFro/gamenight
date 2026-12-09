@@ -60,7 +60,7 @@ export async function requestSessionParticipation(userId: string, sessionId: str
   if (visibility === "PUBLIC") {
     const result = await joinPublicSession(userId, sessionId, now);
     if (!result.ok) return { ok: false, reason: result.reason === "disabled" ? "disabled" : result.reason === "member_required" ? "not_member" : result.reason === "closed" ? "closed" : "not_found" };
-    return { ok: true, status: result.seat ?? (result.already ? "ALREADY" : "CONFIRMED") };
+    return { ok: true, status: result.seat === "CONFIRMED" || result.seat === "WAITLIST" ? result.seat : result.already ? "ALREADY" : "CONFIRMED" };
   }
   if (visibility === "APPLICATION") {
     const result = await applyToSession(userId, sessionId, message, now);
@@ -71,7 +71,7 @@ export async function requestSessionParticipation(userId: string, sessionId: str
   if (session.status !== "SCHEDULED" || session.date <= now) return { ok: false, reason: "closed" };
   const seat = await changeSessionSeat(userId, sessionId, { kind: "join" });
   if (!seat.ok) return { ok: false, reason: seat.error === "closed" ? "closed" : seat.error === "disabled" ? "disabled" : "unavailable" };
-  return { ok: true, status: seat.status ?? "ALREADY" };
+  return { ok: true, status: seat.status === "CONFIRMED" || seat.status === "WAITLIST" ? seat.status : "ALREADY" };
 }
 
 /** Retire une candidature en attente ou un RSVP/invitation, en promouvant la file FIFO existante. */
