@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { matchesGameSearch } from "@/lib/game-search";
 import { resolveSessionContext, loadUpcomingSessions, type SessionView } from "@/lib/discord-session-commands";
+import { listDiscoverableSessions } from "@/lib/session-applications";
 import { logger } from "@/lib/logger";
 import { gameLabel } from "@/lib/discord-session-game-label";
 
@@ -17,7 +18,7 @@ const CREATOR_SUFFIX = " (tu l’organises : utilise Annuler)";
 /** Soirées lues avant filtrage : assez pour que le texte saisi retrouve une soirée au-delà des 25 premières. */
 const FETCH_LIMIT = 100;
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
-const MODES = ["voir", "rejoindre", "quitter"] as const;
+const MODES = ["voir", "rejoindre", "quitter", "postuler", "retirer-candidature", "admettre", "refuser-candidature"] as const;
 export type SessionAutocompleteMode = (typeof MODES)[number];
 
 const schema = z.object({
@@ -66,7 +67,7 @@ export interface SessionChoice {
 
 /** Nombre de places réellement libres ; `null` quand la capacité est illimitée. */
 export function remainingSeats(session: SessionView): number | null {
-  const taken = session.invitees.length + 1; // +1 : l'organisateur occupe une place.
+  const taken = session.confirmedCount ?? session.invitees.length + 1; // Compatibilité des soirées sans projection de sièges.
   return session.capacity === null ? null : Math.max(0, session.capacity - taken);
 }
 
@@ -79,12 +80,22 @@ export function filterSessionCandidates(sessions: SessionView[], query: string):
 
 export function toSessionChoices(sessions: SessionView[], mode: SessionAutocompleteMode): SessionChoice[] {
   return sessions
-    .filter((session) => mode !== "rejoindre" || (!session.isCreator && !session.isInvited && remainingSeats(session) !== 0))
-    .filter((session) => (mode === "quitter" ? session.isInvited || session.isCreator : true))
+    .filter((session) => {
+      switch (mode) {
+        case "rejoindre": return session.visibility === "PUBLIC" && session.canJoin !== false && !session.isCreator && !session.isInvited;
+        case "postuler": return session.visibility === "APPLICATION" && session.canApply === true;
+        case "retirer-candidature": return session.applicationStatus === "PENDING";
+        case "admettre":
+        case "refuser-candidature": return session.canManage === true && (session.pendingApplications ?? 0) > 0;
+        case "quitter": return session.isInvited || session.isCreator || session.applicationStatus === "PENDING";
+        default: return true;
+      }
+    })
+    .filter((session) => (mode === "quitter" ? session.isInvited || session.isCreator || session.applicationStatus === "PENDING" : true))
     .slice(0, MAX_CHOICES)
     .map((session) => {
       const seats = remainingSeats(session);
-      const places = seats === null ? `${session.invitees.length + 1} participant(s)` : `${seats} place(s) libre(s)`;
+      const places = seats === null ? `${session.invitees.length + 1} participant(s)` : seats === 0 && mode === "rejoindre" ? "liste d’attente" : `${seats} place(s) libre(s)`;
       const base = `${gameLabel(session)} · ${dateFormatter.format(session.date)} · ${places}`;
       // Organisatrice : on ne quitte pas sa propre soirée, on l'annule ; le suffixe est toujours conservé (100 caractères au plus).
       const name = mode === "quitter" && session.isCreator
@@ -122,10 +133,35 @@ export async function buildSessionAutocompleteResponse(body: unknown, timestamp:
 
     const focused = sub.options?.find((option) => option.focused)?.value;
     const query = typeof focused === "string" ? focused : "";
-    const sessions = await loadUpcomingSessions({ userId: context.userId, communityId: context.communityId, limit: FETCH_LIMIT });
+  const sessions = await loadUpcomingSessions({ userId: context.userId, communityId: context.communityId, limit: FETCH_LIMIT });
+    const discoverable = ["voir", "rejoindre", "quitter", "postuler", "retirer-candidature"].includes(mode)
+      ? await listDiscoverableSessions(context.userId, undefined, FETCH_LIMIT)
+      : [];
+    const discoveredViews: SessionView[] = discoverable.map(session => ({
+      id: session.id,
+      date: session.date,
+      status: session.status,
+      statusLabel: session.status === "SCHEDULED" ? "Planifiée" : "Vote ouvert",
+      game: session.decidedGameName,
+      proposedGames: [],
+      proposals: 0,
+      creatorName: session.organizerName,
+      invitees: [],
+      capacity: session.attendanceCapacity,
+      isCreator: false,
+      isInvited: false,
+      visibility: session.visibility,
+      applicationStatus: session.applicationStatus,
+      canApply: session.canApply,
+      canManage: false,
+      canJoin: session.canJoin,
+      confirmedCount: session.confirmedCount,
+      waitlistCount: session.waitlistCount,
+    }));
+    const sessionsById = new Map([...sessions, ...discoveredViews].map(session => [session.id, session]));
     return {
       status: 200 as const,
-      body: { type: 8, data: { choices: toSessionChoices(filterSessionCandidates(sessions, query), mode) } },
+      body: { type: 8, data: { choices: toSessionChoices(filterSessionCandidates([...sessionsById.values()], query), mode) } },
     };
   } catch (error) {
     logger.error("discord-session-autocomplete", error, { mode });

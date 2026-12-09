@@ -3,7 +3,8 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { gameLabel } from "@/lib/discord-session-game-label";
-import { accessibleSessionWhereFor, getSessionAccessRole, inviteToSession, revokeSessionInvite } from "@/lib/session-access";
+import { accessibleSessionWhereFor, getSessionAccessRole } from "@/lib/session-access";
+import { applyToSession, decideSessionApplicationForDiscordMember, getDiscoverableSessionPreview, requestSessionParticipation, withdrawSessionParticipation, type DiscoverableSession } from "@/lib/session-applications";
 import { createVotingSessionInTransaction } from "@/lib/session-creation";
 import { assertDailyCreationQuota, DailyCreationLimitError, SESSION_QUOTA_MESSAGE } from "@/lib/creation-quota";
 import { resolveSessionSchedule } from "@/lib/session-schedule";
@@ -45,8 +46,8 @@ const MAX_CONTENT = 1_900;
 const MAX_LISTED = 10;
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 
-const SUBCOMMANDS = ["liste", "voir", "creer", "rejoindre", "quitter"] as const;
-const WRITE_SUBCOMMANDS = new Set<string>(["creer", "rejoindre", "quitter"]);
+const SUBCOMMANDS = ["liste", "voir", "creer", "rejoindre", "quitter", "postuler", "retirer-candidature", "admettre", "refuser-candidature"] as const;
+const WRITE_SUBCOMMANDS = new Set<string>(["creer", "rejoindre", "quitter", "postuler", "retirer-candidature", "admettre", "refuser-candidature"]);
 
 const inputSchema = z.object({
   type: z.literal(2),
@@ -113,6 +114,14 @@ export interface SessionView {
   capacity: number | null;
   isCreator: boolean;
   isInvited: boolean;
+  visibility?: "PRIVATE" | "PUBLIC" | "APPLICATION";
+  applicationStatus?: string | null;
+  canApply?: boolean;
+  pendingApplications?: number;
+  canManage?: boolean;
+  canJoin?: boolean;
+  confirmedCount?: number;
+  waitlistCount?: number;
 }
 
 export type SessionContext =
@@ -147,12 +156,15 @@ const sessionSelect = {
   date: true,
   status: true,
   attendanceCapacity: true,
+  visibility: true,
   createdById: true,
+  coOrganizerId: true,
   createdBy: { select: { discordName: true } },
   decidedGame: { select: { name: true } },
   proposals: { select: { game: { select: { name: true } } }, orderBy: { createdAt: "asc" as const }, take: 3 },
-  _count: { select: { proposals: true, invites: { where: { status: "ACTIVE" as const } } } },
+  _count: { select: { proposals: true, invites: { where: { status: "ACTIVE" as const } }, applications: { where: { status: "PENDING" as const } } } },
   invites: { where: { status: "ACTIVE" as const }, select: { userId: true, user: { select: { discordName: true } } } },
+  seats: { where: { status: "CONFIRMED" }, select: { userId: true } },
 } as const;
 
 type SessionRow = {
@@ -164,8 +176,11 @@ type SessionRow = {
   createdBy: { discordName: string };
   decidedGame: { name: string } | null;
   proposals?: Array<{ game: { name: string } }>;
-  _count: { proposals: number; invites: number };
+  _count: { proposals: number; invites: number; applications: number };
   invites: Array<{ userId: string; user: { discordName: string } }>;
+  visibility: string;
+  coOrganizerId: string | null;
+  seats: Array<{ userId: string }>;
 };
 
 function toView(row: SessionRow, userId: string): SessionView {
@@ -182,6 +197,38 @@ function toView(row: SessionRow, userId: string): SessionView {
     capacity: row.attendanceCapacity,
     isCreator: row.createdById === userId,
     isInvited: row.invites.some((invite) => invite.userId === userId),
+    visibility: row.visibility === "PUBLIC" || row.visibility === "APPLICATION" ? row.visibility : "PRIVATE",
+    applicationStatus: null,
+    canApply: false,
+    pendingApplications: row._count.applications,
+    canManage: row.createdById === userId || row.coOrganizerId === userId,
+    confirmedCount: row.seats.length,
+    waitlistCount: 0,
+  };
+}
+
+function toDiscoverableView(row: DiscoverableSession): SessionView {
+  return {
+    id: row.id,
+    date: row.date,
+    status: row.status,
+    statusLabel: SESSION_STATUS_LABELS[row.status as keyof typeof SESSION_STATUS_LABELS]?.label ?? row.status,
+    game: row.decidedGameName,
+    proposedGames: [],
+    proposals: 0,
+    creatorName: row.organizerName,
+    invitees: [],
+    capacity: row.attendanceCapacity,
+    isCreator: false,
+    isInvited: false,
+    visibility: row.visibility,
+    applicationStatus: row.applicationStatus,
+    canApply: row.canApply,
+    canJoin: row.canJoin,
+    confirmedCount: row.confirmedCount,
+    waitlistCount: row.waitlistCount,
+    pendingApplications: 0,
+    canManage: false,
   };
 }
 
@@ -212,9 +259,12 @@ export async function loadUpcomingSessions(input: {
 /** Détail d'une soirée — refusé (null) si l'accès n'est pas établi côté serveur. */
 export async function loadSessionDetail(input: { userId: string; sessionId: string }): Promise<SessionView | null> {
   if (!z.string().min(1).max(40).safeParse(input.sessionId).success) return null;
-  if (!(await getSessionAccessRole(input.userId, input.sessionId))) return null;
-  const row = await prisma.session.findUnique({ where: { id: input.sessionId }, select: sessionSelect });
-  return row ? toView(row as SessionRow, input.userId) : null;
+  if (await getSessionAccessRole(input.userId, input.sessionId)) {
+    const row = await prisma.session.findUnique({ where: { id: input.sessionId }, select: sessionSelect });
+    if (row) return toView(row as SessionRow, input.userId);
+  }
+  const preview = await getDiscoverableSessionPreview(input.userId, input.sessionId);
+  return preview ? toDiscoverableView(preview) : null;
 }
 
 export function renderSessionList(sessions: SessionView[], communityName: string): string {
@@ -234,15 +284,25 @@ export function renderSessionList(sessions: SessionView[], communityName: string
 
 export function renderSessionDetail(session: SessionView): string {
   const participants = [session.creatorName, ...session.invitees].slice(0, 15);
-  const places = session.capacity ? `${participants.length}/${session.capacity} places` : `${participants.length} participant(s)`;
+  const confirmed = session.confirmedCount ?? participants.length;
+  const places = session.capacity ? `${confirmed}/${session.capacity} places confirmées${session.waitlistCount ? ` · ${session.waitlistCount} en attente` : ""}` : `${participants.length} participant(s)`;
+  const action = session.isCreator
+    ? "Tu peux gérer cette soirée sur GameNight."
+    : session.isInvited
+      ? "Tu es inscrit : `/soiree quitter` pour te désinscrire."
+      : session.applicationStatus === "PENDING"
+        ? "Ta candidature est en attente : `/soiree retirer-candidature` pour la retirer."
+        : session.visibility === "APPLICATION"
+          ? "`/soiree postuler` pour candidater."
+          : "`/soiree rejoindre` pour t’inscrire ou rejoindre la liste d’attente.";
   return [
     `🎲 **Soirée${session.game || session.proposedGames.length ? ` · ${gameLabel(session)}` : ""}**`,
     `${formatDateTimeFr(session.date)} · ${session.statusLabel} · ${places}`,
     `Organisateur : ${session.creatorName}${session.isCreator ? " (toi)" : ""}`,
     `Participants : ${participants.join(", ")}`,
     session.proposals > 0 ? `Jeux proposés : ${session.proposals} — le vote se fait sur GameNight.` : "Aucun jeu proposé pour l’instant.",
-    session.isCreator ? "Tu peux gérer cette soirée sur GameNight." : session.isInvited ? "Tu es inscrit : `/soiree quitter` pour te désinscrire." : "`/soiree rejoindre` pour t’inscrire.",
-    gameNightLine("/sessions"),
+    action,
+    gameNightLine(`/sessions/${encodeURIComponent(session.id)}`),
   ]
     .filter(Boolean)
     .join("\n")
@@ -250,46 +310,26 @@ export function renderSessionDetail(session: SessionView): string {
 }
 
 /** Inscription idempotente, dans la limite de `attendanceCapacity`. */
-export async function joinSession(input: { userId: string; sessionId: string }): Promise<
-  "joined" | "already" | "creator" | "full" | "missing" | "unavailable"
+export async function joinSession(input: { userId: string; sessionId: string; message?: string }): Promise<
+  "joined" | "already" | "pending" | "waitlisted" | "creator" | "full" | "missing" | "unavailable"
 > {
-  const session = await prisma.session.findUnique({
-    where: { id: input.sessionId },
-    select: {
-      id: true,
-      createdById: true,
-      status: true,
-      attendanceCapacity: true,
-      communityId: true,
-      _count: { select: { invites: { where: { status: "ACTIVE" } } } },
-    },
-  });
-  if (!session) return "missing";
-  if (session.createdById === input.userId) return "creator";
-  if (session.status === "DONE" || session.status === "CANCELLED") return "unavailable";
-  const existing = await prisma.sessionInvite.findUnique({
-    where: { sessionId_userId: { sessionId: session.id, userId: input.userId } },
-    select: { status: true },
-  });
-  if (existing?.status === "ACTIVE") return "already";
-  // +1 : le créateur occupe une place sans ligne d'invitation.
-  if (session.attendanceCapacity !== null && session._count.invites + 2 > session.attendanceCapacity) return "full";
-  const invite = await inviteToSession(session.id, session.createdById, input.userId);
-  return invite ? "joined" : "unavailable";
+  const result = await requestSessionParticipation(input.userId, input.sessionId, input.message ?? "");
+  if (!result.ok) return result.reason === "not_found" ? "missing" : "unavailable";
+  if (result.status === "PENDING") return "pending";
+  if (result.status === "WAITLIST") return "waitlisted";
+  if (result.status === "ALREADY") return "already";
+  return "joined";
 }
 
 /** Désinscription idempotente ; un créateur ne « quitte » pas sa propre soirée. */
 export async function leaveSession(input: { userId: string; sessionId: string }): Promise<
-  "left" | "creator" | "missing" | "not_invited"
+  "left" | "withdrawn" | "creator" | "missing" | "not_invited"
 > {
-  const session = await prisma.session.findUnique({
-    where: { id: input.sessionId },
-    select: { createdById: true },
-  });
-  if (!session) return "missing";
-  if (session.createdById === input.userId) return "creator";
-  const revoked = await revokeSessionInvite(input.sessionId, input.userId, input.userId);
-  return revoked ? "left" : "not_invited";
+  const result = await withdrawSessionParticipation(input.userId, input.sessionId);
+  if (result.ok) return result.status === "WITHDRAWN" ? "withdrawn" : "left";
+  if (result.reason === "creator") return "creator";
+  if (result.reason === "not_found") return "missing";
+  return "not_invited";
 }
 
 /** Création : même transaction et même service que le formulaire `/sessions`. */
@@ -425,6 +465,18 @@ export function handleSignedSessionInteraction(body: unknown, timestamp: string 
             places: typeof rawPlaces === "number" ? Math.trunc(rawPlaces) : null,
           });
           content = describeCreation(created);
+        } else if (subName === "postuler") {
+          const result = await applyToSession(context.userId, sessionId, text("message"));
+          content = result.ok ? "✅ Ta candidature est envoyée à l’organisateur. Tu peux la retirer avec `/soiree retirer-candidature`." : "Cette soirée n’accepte pas ta candidature, ou elle n’est plus ouverte.";
+        } else if (subName === "retirer-candidature") {
+          const result = await withdrawSessionParticipation(context.userId, sessionId);
+          content = result.ok && result.status === "WITHDRAWN" ? "Ta candidature a été retirée." : "Aucune candidature en attente n’a été retirée.";
+        } else if (subName === "admettre" || subName === "refuser-candidature") {
+          const discordApplicantId = text("membre");
+          const result = await decideSessionApplicationForDiscordMember(context.userId, sessionId, discordApplicantId, subName === "admettre" ? "ACCEPT" : "DECLINE");
+          content = result.ok
+            ? (subName === "admettre" ? "✅ Candidature acceptée; l’accès et la place sont gérés par GameNight." : "Candidature refusée.")
+            : result.reason === "forbidden" ? "Seul l’organisateur ou son coorganisateur peut décider." : "Candidature introuvable ou déjà décidée.";
         } else {
           content = await applyRegistrationChange({ subName, sessionId, userId: context.userId });
         }
@@ -487,6 +539,10 @@ async function applyRegistrationChange(input: {
         return "✅ Tu es inscrit. La soirée apparaît maintenant dans ton GameNight.";
       case "already":
         return "Tu es déjà inscrit à cette soirée.";
+      case "pending":
+        return "Cette soirée est sur candidature : utilise `/soiree postuler` pour envoyer ta candidature.";
+      case "waitlisted":
+        return "Tu es inscrit·e sur la liste d’attente. Tu seras promu·e dès qu’une place se libère.";
       case "creator":
         return "Tu organises cette soirée : aucune inscription n’est nécessaire.";
       case "full":
@@ -500,6 +556,8 @@ async function applyRegistrationChange(input: {
   switch (await leaveSession({ userId: input.userId, sessionId: input.sessionId })) {
     case "left":
       return "Tu as quitté la soirée : son accès est retiré, tes contributions passées restent visibles aux autres invités.";
+    case "withdrawn":
+      return "Ta candidature a été retirée.";
     case "creator":
       return "Tu organises cette soirée : on ne la quitte pas, on l’annule. Utilise « Annuler la soirée » sur la page de la soirée dans GameNight (`/sessions`).";
     case "not_invited":

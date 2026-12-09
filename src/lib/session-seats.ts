@@ -114,12 +114,13 @@ export async function changeSessionSeat(userId: string, sessionId: string, comma
     }
     const rows = await scopedDb.sessionSeat.findMany({ where: { sessionId } });
     const plan = planSessionSeats(rows, eligible, capacity);
-    let changed = command.kind === "capacity" || command.kind === "leave" && !!before && before.status !== "DECLINED" || command.kind === "join" && (!before || before.status === "DECLINED");
+    const confirmedBefore = new Set(rows.filter(row => eligible.has(row.userId) && row.status === "CONFIRMED").map(row => row.userId));
+    const confirmedAfter = new Set([...plan].filter(([id, status]) => eligible.has(id) && status === "CONFIRMED").map(([id]) => id));
+    const confirmedRosterChanged = confirmedBefore.size !== confirmedAfter.size || [...confirmedBefore].some(id => !confirmedAfter.has(id));
     const newlyConfirmedUserIds: string[] = [];
     for (const row of rows) {
       const status = plan.get(row.userId)!;
       if (status === row.status) continue;
-      changed = true;
       await scopedDb.sessionSeat.update({ where: { id: row.id }, data: { status } });
       if (status === "CONFIRMED") {
         newlyConfirmedUserIds.push(row.userId);
@@ -132,7 +133,10 @@ export async function changeSessionSeat(userId: string, sessionId: string, comma
         title: "🎮 Ta place est confirmée", message: "Une place est disponible : tu participes à la soirée.", relatedSessionId: sessionId,
       })) });
     }
-    if (changed && session.announceViaBot) await enqueueSessionAnnounceUpdate(sessionId, scopedDb);
+    // La carte publique n'affiche que les places confirmées. Un RSVP en attente
+    // ne change pas son contenu; une admission simultanée ne doit donc l'éditer
+    // qu'une seule fois, quand le roster confirmé change réellement.
+    if ((command.kind === "capacity" || confirmedRosterChanged) && session.announceViaBot) await enqueueSessionAnnounceUpdate(sessionId, scopedDb);
     if (receiptWhere) await scopedDb.notificationEvent.create({ data: { ...receiptWhere.category_eventType_sourceId_occurrence, communityId: session.communityId, payload: { userId, kind: command.kind, status: plan.get(userId) ?? "DECLINED" } } });
     return { ok: true, status: plan.get(userId) };
   }, { timeout: 15_000 });

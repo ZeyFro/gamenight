@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   resolveGame: vi.fn(),
   edit: vi.fn(),
   shared: vi.fn(),
+  requestParticipation: vi.fn(),
+  withdrawParticipation: vi.fn(),
+  decideByDiscordMember: vi.fn(),
+  discoverablePreview: vi.fn(),
+  applyToSession: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -34,6 +39,13 @@ vi.mock("@/lib/session-access", () => ({
   getSessionAccessRole: mocks.accessRole,
   inviteToSession: mocks.invite,
   revokeSessionInvite: mocks.revoke,
+}));
+vi.mock("@/lib/session-applications", () => ({
+  requestSessionParticipation: mocks.requestParticipation,
+  withdrawSessionParticipation: mocks.withdrawParticipation,
+  decideSessionApplicationForDiscordMember: mocks.decideByDiscordMember,
+  getDiscoverableSessionPreview: mocks.discoverablePreview,
+  applyToSession: mocks.applyToSession,
 }));
 vi.mock("@/lib/session-creation", () => ({ createVotingSessionInTransaction: mocks.createInTx }));
 vi.mock("@/lib/session-schedule", () => ({ resolveSessionSchedule: mocks.schedule }));
@@ -86,8 +98,11 @@ const row = (over: Record<string, unknown> = {}) => ({
   createdById: "user-2",
   createdBy: { discordName: "Maxime" },
   decidedGame: { name: "Valheim" },
-  _count: { proposals: 1, invites: 1 },
+  _count: { proposals: 1, invites: 1, applications: 0 },
   invites: [{ userId: USER, user: { discordName: "Sarah" } }],
+  visibility: "PRIVATE",
+  coOrganizerId: null,
+  seats: [{ userId: USER }],
   ...over,
 });
 
@@ -117,6 +132,10 @@ beforeEach(() => {
     deadlineAdjusted: false,
   });
   mocks.resolveGame.mockResolvedValue({ kind: "FOUND", id: "game-1", name: "Valheim" });
+  mocks.requestParticipation.mockResolvedValue({ ok: true, status: "CONFIRMED" });
+  mocks.withdrawParticipation.mockResolvedValue({ ok: true, status: "LEFT" });
+  mocks.discoverablePreview.mockResolvedValue(null);
+  mocks.applyToSession.mockResolvedValue({ ok: true });
 });
 
 afterEach(() => {
@@ -244,60 +263,52 @@ describe("/soiree — lecture", () => {
 });
 
 describe("/soiree — inscription et désinscription", () => {
-  it("s’inscrit de façon idempotente, au nom du créateur", async () => {
-    mocks.inviteFindUnique.mockResolvedValue(null);
+  it("route l’inscription vers le service partagé, avec les états d’admission et la candidature", async () => {
     const first = await joinSession({ userId: USER, sessionId: SESSION });
     expect(first).toBe("joined");
-    expect(mocks.invite).toHaveBeenCalledWith(SESSION, "user-2", USER);
-
-    mocks.inviteFindUnique.mockResolvedValue({ status: "ACTIVE" });
+    expect(mocks.requestParticipation).toHaveBeenCalledWith(USER, SESSION, "");
+    mocks.requestParticipation.mockResolvedValueOnce({ ok: true, status: "ALREADY" });
     expect(await joinSession({ userId: USER, sessionId: SESSION })).toBe("already");
-    expect(mocks.invite).toHaveBeenCalledTimes(1);
+    mocks.requestParticipation.mockResolvedValueOnce({ ok: true, status: "WAITLIST" });
+    expect(await joinSession({ userId: USER, sessionId: SESSION })).toBe("waitlisted");
+    mocks.requestParticipation.mockResolvedValueOnce({ ok: true, status: "PENDING" });
+    expect(await joinSession({ userId: USER, sessionId: SESSION, message: "Je viens" })).toBe("pending");
   });
 
-  it("respecte la capacité existante et le créateur", async () => {
-    mocks.inviteFindUnique.mockResolvedValue(null);
-    mocks.sessionFindUnique.mockResolvedValue({
-      id: SESSION,
-      createdById: "user-2",
-      status: "VOTING",
-      attendanceCapacity: 2,
-      communityId: "community-1",
-      _count: { invites: 1 },
-    });
-    expect(await joinSession({ userId: USER, sessionId: SESSION })).toBe("full");
-    expect(mocks.invite).not.toHaveBeenCalled();
-
-    mocks.sessionFindUnique.mockResolvedValue({
-      id: SESSION,
-      createdById: USER,
-      status: "VOTING",
-      attendanceCapacity: null,
-      communityId: "community-1",
-      _count: { invites: 0 },
-    });
-    expect(await joinSession({ userId: USER, sessionId: SESSION })).toBe("creator");
-  });
-
-  it("quitte via la révocation existante, sans toucher aux contributions", async () => {
+  it("route retrait du RSVP ou de candidature vers le service partagé", async () => {
     expect(await leaveSession({ userId: USER, sessionId: SESSION })).toBe("left");
-    expect(mocks.revoke).toHaveBeenCalledWith(SESSION, USER, USER);
-
-    mocks.revoke.mockResolvedValue(false);
+    mocks.withdrawParticipation.mockResolvedValueOnce({ ok: true, status: "WITHDRAWN" });
+    expect(await leaveSession({ userId: USER, sessionId: SESSION })).toBe("withdrawn");
+    mocks.withdrawParticipation.mockResolvedValueOnce({ ok: false, reason: "not_pending" });
     expect(await leaveSession({ userId: USER, sessionId: SESSION })).toBe("not_invited");
-
-    mocks.sessionFindUnique.mockResolvedValue({ createdById: USER });
+    mocks.withdrawParticipation.mockResolvedValueOnce({ ok: false, reason: "creator" });
     expect(await leaveSession({ userId: USER, sessionId: SESSION })).toBe("creator");
   });
 
   it("répond en clair à l’inscription depuis Discord", async () => {
     vi.stubEnv("DISCORD_SESSION_WRITE_ENABLED", "true");
-    mocks.inviteFindUnique.mockResolvedValue(null);
+    mocks.requestParticipation.mockResolvedValue({ ok: true, status: "CONFIRMED" });
     const content = await deferredContent(
       handleSignedSessionInteraction(interaction("rejoindre", [{ name: "soiree", value: SESSION }]), now())
     );
     expect(content).toContain("Tu es inscrit");
-    expect(mocks.invite).toHaveBeenCalled();
+    expect(mocks.requestParticipation).toHaveBeenCalledWith(USER, SESSION, "");
+  });
+
+  it("route candidature, retrait et admission Discord vers les services partagés", async () => {
+    vi.stubEnv("DISCORD_SESSION_WRITE_ENABLED", "true");
+    const applicationText = await deferredContent(handleSignedSessionInteraction(
+      interaction("postuler", [{ name: "soiree", value: SESSION }, { name: "message", value: "Je viens" }]), now(),
+    ));
+    expect(applicationText).toContain("Ta candidature est envoyée");
+    expect(mocks.applyToSession).toHaveBeenCalledWith(USER, SESSION, "Je viens");
+
+    mocks.decideByDiscordMember.mockResolvedValue({ ok: false, reason: "not_found" });
+    const admission = await deferredContent(handleSignedSessionInteraction(
+      interaction("admettre", [{ name: "soiree", value: SESSION }, { name: "membre", value: "100000000000000006" }]), now(),
+    ));
+    expect(admission).toContain("Candidature introuvable");
+    expect(mocks.decideByDiscordMember).toHaveBeenCalledWith(USER, SESSION, "100000000000000006", "ACCEPT");
   });
 });
 

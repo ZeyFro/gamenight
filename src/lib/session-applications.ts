@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { communityIdFilter, getIsolationScope, isMemberOfCommunity } from "@/lib/community-isolation";
-import { accessibleSessionWhereFor, inviteToSession } from "@/lib/session-access";
+import { accessibleSessionWhereFor, getSessionAccessRole, inviteToSession, revokeSessionInvite } from "@/lib/session-access";
 import { enqueueSessionApplicationAcceptedDm, enqueueSessionInviteSync, syncSessionPublicCard } from "@/lib/session-announce";
 import { changeSessionSeat } from "@/lib/session-seats";
 import { requestSessionSpaceMemberSyncForUser } from "@/lib/session-space-queue";
@@ -12,6 +12,7 @@ import {
   canApplyAfterRefusal,
   canManageSession,
   discoverableSessionWhere,
+  effectiveVisibility,
   joinDecision,
   parseSessionVisibility,
   sessionVisibilityEnabled,
@@ -28,7 +29,9 @@ import {
  * (`changeSessionSeat`, FIFO).
  */
 
-export type JoinResult = { ok: true; seat?: "CONFIRMED" | "WAITLIST" | "DECLINED" } | { ok: false; reason: JoinRefusal };
+export type JoinResult = { ok: true; seat?: "CONFIRMED" | "WAITLIST" | "DECLINED"; already?: boolean } | { ok: false; reason: JoinRefusal };
+export type ParticipationResult = { ok: true; status: "CONFIRMED" | "WAITLIST" | "PENDING" | "ALREADY" } | { ok: false; reason: "not_found" | "closed" | "disabled" | "not_member" | "unavailable" };
+export type WithdrawalResult = { ok: true; status: "WITHDRAWN" | "LEFT" } | { ok: false; reason: "not_found" | "not_pending" | "closed" | "unavailable" | "creator" };
 export type ApplyResult = { ok: true } | { ok: false; reason: ApplyRefusal };
 export type DecideResult = { ok: true } | { ok: false; reason: "disabled" | "not_found" | "forbidden" | "not_pending" | "member_required" };
 export type CoOrganizerResult = { ok: true } | { ok: false; reason: "disabled" | "not_found" | "forbidden" | "invalid" };
@@ -43,6 +46,57 @@ async function joinSeat(userId: string, session: { id: string; attendanceCapacit
   if (session.attendanceCapacity === null || session.status !== "SCHEDULED") return undefined;
   const seat = await changeSessionSeat(userId, session.id, { kind: "join" });
   return seat.ok ? seat.status : undefined;
+}
+
+/**
+ * Entrée commune site/bot : PUBLIC crée l'invitation et réserve une place,
+ * APPLICATION crée une candidature, PRIVATE n'admet que les invités existants.
+ */
+export async function requestSessionParticipation(userId: string, sessionId: string, message = "", now: Date = wallClockNow()): Promise<ParticipationResult> {
+  const scopedDb = await getScopedPrisma(userId);
+  const session = await scopedDb.session.findFirst({ where: { id: sessionId }, select: SESSION_SELECT });
+  if (!session) return { ok: false, reason: "not_found" };
+  const visibility = effectiveVisibility(session.visibility);
+  if (visibility === "PUBLIC") {
+    const result = await joinPublicSession(userId, sessionId, now);
+    if (!result.ok) return { ok: false, reason: result.reason === "disabled" ? "disabled" : result.reason === "member_required" ? "not_member" : result.reason === "closed" ? "closed" : "not_found" };
+    return { ok: true, status: result.seat ?? (result.already ? "ALREADY" : "CONFIRMED") };
+  }
+  if (visibility === "APPLICATION") {
+    const result = await applyToSession(userId, sessionId, message, now);
+    if (!result.ok) return { ok: false, reason: result.reason === "disabled" ? "disabled" : result.reason === "member_required" ? "not_member" : result.reason === "closed" ? "closed" : "not_found" };
+    return { ok: true, status: "PENDING" };
+  }
+  if (!(await getSessionAccessRole(userId, sessionId))) return { ok: false, reason: "not_found" };
+  if (session.status !== "SCHEDULED" || session.date <= now) return { ok: false, reason: "closed" };
+  const seat = await changeSessionSeat(userId, sessionId, { kind: "join" });
+  if (!seat.ok) return { ok: false, reason: seat.error === "closed" ? "closed" : seat.error === "disabled" ? "disabled" : "unavailable" };
+  return { ok: true, status: seat.status ?? "ALREADY" };
+}
+
+/** Retire une candidature en attente ou un RSVP/invitation, en promouvant la file FIFO existante. */
+export async function withdrawSessionParticipation(userId: string, sessionId: string, now: Date = wallClockNow()): Promise<WithdrawalResult> {
+  const scopedDb = await getScopedPrisma(userId);
+  const session = await scopedDb.session.findFirst({ where: { id: sessionId }, select: SESSION_SELECT });
+  if (!session) return { ok: false, reason: "not_found" };
+  if (session.createdById === userId) return { ok: false, reason: "creator" };
+  const application = await scopedDb.sessionApplication.findUnique({ where: { sessionId_applicantId: { sessionId, applicantId: userId } }, select: { status: true } });
+  if (application?.status === "PENDING") {
+    return (await withdrawApplication(userId, sessionId)) ? { ok: true, status: "WITHDRAWN" } : { ok: false, reason: "not_pending" };
+  }
+  if (!(await getSessionAccessRole(userId, sessionId))) return { ok: false, reason: "not_found" };
+  if (session.status === "DONE" || session.status === "CANCELLED" || session.date <= now) return { ok: false, reason: "closed" };
+  if (session.status === "SCHEDULED") {
+    const seat = await changeSessionSeat(userId, sessionId, { kind: "leave" });
+    if (!seat.ok && seat.error !== "access") return { ok: false, reason: seat.error === "closed" ? "closed" : "unavailable" };
+  }
+  const invite = await scopedDb.sessionInvite.findUnique({ where: { sessionId_userId: { sessionId, userId } }, select: { id: true, status: true } });
+  if (invite?.status !== "ACTIVE") return { ok: false, reason: "not_found" };
+  const revoked = await revokeSessionInvite(sessionId, userId, userId, now);
+  if (!revoked) return { ok: false, reason: "not_found" };
+  if (session.announceViaBot) await enqueueSessionInviteSync(invite.id);
+  await requestSessionSpaceMemberSyncForUser({ sessionId, communityId: session.communityId, userId });
+  return { ok: true, status: "LEFT" };
 }
 
 /** « Rejoindre » une soirée PUBLIC : crée l'invitation ACTIVE du demandeur. */
@@ -63,7 +117,7 @@ export async function joinPublicSession(userId: string, sessionId: string, now: 
     if (session!.announceViaBot) await enqueueSessionInviteSync(invite.id);
     await requestSessionSpaceMemberSyncForUser({ sessionId, communityId: session!.communityId, userId });
   }
-  return { ok: true, seat: await joinSeat(userId, session!) };
+  return { ok: true, seat: await joinSeat(userId, session!), ...(decision.alreadyIn ? { already: true } : {}) };
 }
 
 /** « Candidater » à une soirée APPLICATION : une ligne PENDING, rien d'accessible avant acceptation. */
@@ -193,6 +247,27 @@ export async function decideSessionApplication(
     relatedSessionId: application.sessionId,
   });
   return { ok: true };
+}
+
+/** Décision depuis Discord avec l'identité Discord sélectionnée; la communauté doit correspondre. */
+export async function decideSessionApplicationForDiscordMember(
+  actorId: string,
+  sessionId: string,
+  applicantDiscordId: string,
+  decision: "ACCEPT" | "DECLINE",
+): Promise<DecideResult> {
+  if (!/^\d{16,20}$/.test(applicantDiscordId)) return { ok: false, reason: "not_found" };
+  const scopedDb = await getScopedPrisma(actorId);
+  const session = await scopedDb.session.findFirst({ where: { id: sessionId }, select: SESSION_SELECT });
+  if (!session) return { ok: false, reason: "not_found" };
+  if (!canManageSession(actorId, session, sessionVisibilityEnabled())) return { ok: false, reason: "forbidden" };
+  const applicant = await scopedDb.user.findFirst({ where: { discordId: applicantDiscordId }, select: { id: true } });
+  if (!applicant || !(await isMemberOfCommunity(applicant.id, session.communityId))) return { ok: false, reason: "member_required" };
+  const application = await scopedDb.sessionApplication.findUnique({
+    where: { sessionId_applicantId: { sessionId, applicantId: applicant.id } }, select: { id: true },
+  });
+  if (!application) return { ok: false, reason: "not_pending" };
+  return decideSessionApplication(actorId, application.id, decision);
 }
 
 class ApplicantNotMemberError extends Error {}
