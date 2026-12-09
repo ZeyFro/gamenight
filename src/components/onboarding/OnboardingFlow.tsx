@@ -15,9 +15,8 @@ const TOUR = [
     { href: "/community-commands", label: "Choisir mes jeux avec /role", external: true },
     { href: "/profil/jeux#player-equipment", label: "Renseigner mes plateformes" },
   ] },
-  { title: "Ton premier objectif d'étage", icon: "🏆", text: "Les défis font progresser tes étages. Choisis ton premier défi avec /tower defi dans le salon des commandes, puis suis son avancée dans GameNight.", actions: [
-    { href: "/tower", label: "Voir ma progression" },
-    { href: "/community-commands", label: "Choisir un défi avec /tower defi", external: true },
+  { title: "Ton premier objectif d'étage", icon: "🏆", text: "Les défis font progresser tes étages. Choisis ton défi dans GameNight, puis suis son avancée sur la page The Tower.", actions: [
+    { href: "/tower", label: "Choisir un défi dans GameNight" },
   ] },
   { title: "Jouer avec le groupe", icon: "🕹️", text: "Organise une soirée planifiée ou lance une partie maintenant. Les parcours disponibles dépendent des réglages de ta communauté.", actions: [
     { href: "/sessions", label: "Organiser une soirée" },

@@ -25,13 +25,17 @@ export function InstantSessionCreateForm({
   localGames,
   potes,
   defaultSelection = "none",
+  initialGame = null,
+  initialGuestIds = [],
 }: {
   localGames: Array<LocalGameOption & GameWarningsData>;
   potes: NotifyRecipientCandidate[];
   /** `none` par défaut : personne n’est prévenu sans choix explicite. */
   defaultSelection?: "all" | "none";
+  initialGame?: SelectedGame | null;
+  initialGuestIds?: string[];
 }) {
-  const [selected, setSelected] = useState<SelectedGame | null>(null);
+  const [selected, setSelected] = useState<SelectedGame | null>(initialGame);
 
   return (
     <CreationForm action={createInstantSessionAction} className="flex flex-col gap-4">
@@ -40,7 +44,7 @@ export function InstantSessionCreateForm({
 
       {potes.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
-          <NotifyRecipientsField potes={potes} label="Prévenir qui ?" defaultSelection={defaultSelection} />
+          <NotifyRecipientsField potes={potes} label="Prévenir qui ?" defaultSelection={defaultSelection} defaultCheckedIds={initialGuestIds} />
           <p className="text-xs text-faint">
             {defaultSelection === "none" ? "Personne n’est prévenu tant que tu ne coches pas des potes. " : ""}Les potes cochés reçoivent un MP Discord + une notification (selon leurs préférences) —
             ils ne sont ni inscrits automatiquement, ni seuls autorisés à voir ou rejoindre la

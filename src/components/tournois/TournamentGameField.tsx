@@ -43,12 +43,14 @@ export function TournamentGameField({
   localGames,
   selected,
   onSelectedChange,
+  initialQuery = "",
 }: {
   localGames: LocalGameOption[];
   selected: SelectedGame | null;
   onSelectedChange: (game: SelectedGame | null) => void;
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => selected?.name ?? initialQuery);
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const [igdbResults, setIgdbResults] = useState<IgdbGameCandidate[]>([]);
