@@ -21,7 +21,7 @@ export function isAdvancedCreateError(error: string | undefined): boolean {
  * Les champs avancés restent dans le DOM : une soirée créée sans les ouvrir est postée avec les
  * valeurs par défaut d'avant.
  */
-export function SessionCreateFields({ teamOptions, visibilityEnabled, preselectedGame, potes, tagOptions, minDate, prefillDate, prefillTime, error }: {
+export function SessionCreateFields({ teamOptions, visibilityEnabled, preselectedGame, potes, tagOptions, minDate, prefillDate, prefillTime, initialGuestIds = [], error }: {
   teamOptions: { id: string; name: string; memberIds: string[] }[];
   visibilityEnabled: boolean;
   preselectedGame: (GameWarningsData & { id: string; name: string }) | null;
@@ -30,6 +30,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
   minDate: string;
   prefillDate?: string;
   prefillTime?: string;
+  initialGuestIds?: string[];
   error?: string;
 }) {
   const [selectedTeamId, setSelectedTeamId] = useState("");
@@ -55,7 +56,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       <span>La création de la soirée confirme l’invitation des membres cochés de l’équipe. Tu peux modifier la sélection avant de créer.</span>
     </label>}
 
-    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? []} showRecurrence={false} />
+    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <label className="flex flex-col gap-1 text-xs text-muted">

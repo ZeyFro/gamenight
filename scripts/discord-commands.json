@@ -701,6 +701,89 @@
             "autocomplete": true
           }
         ]
+      },
+      {
+        "type": 1,
+        "name": "postuler",
+        "description": "Candidater à une soirée",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Soirée sur candidature",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          },
+          {
+            "type": 3,
+            "name": "message",
+            "description": "Message à l’organisateur",
+            "required": false,
+            "max_length": 300
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "retirer-candidature",
+        "description": "Retirer une candidature en attente",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Candidature en attente",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "admettre",
+        "description": "Accepter une candidature",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Soirée à organiser",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          },
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Membre à accepter",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "refuser-candidature",
+        "description": "Refuser une candidature",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Soirée à organiser",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          },
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Membre à refuser",
+            "required": true
+          }
+        ]
       }
     ]
   },

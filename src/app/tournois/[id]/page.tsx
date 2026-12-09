@@ -1,6 +1,7 @@
 import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { requireCommunityChosen } from "@/lib/community-picker";
 import { prisma } from "@/lib/prisma";
 import { communityIdFilter, getIsolationScope } from "@/lib/community-isolation";
 import { canLaunchTournament, launchBlockedMessage, totalRoundsFor, tournamentBracketSize } from "@/lib/tournaments";
@@ -62,10 +63,12 @@ export default async function TournoiDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/");
-
   const { id } = await params;
+  const returnTo = `/tournois/${encodeURIComponent(id)}`;
+  const user = await getCurrentUser({ allowCommunitySelection: true });
+  if (!user) redirect(`/?redirect=${encodeURIComponent(returnTo)}`);
+  await requireCommunityChosen(user.id, returnTo);
+
   const { error } = await searchParams;
   const errorMessage = error ? (TOURNAMENT_ERROR_MESSAGES[error] ?? null) : null;
 

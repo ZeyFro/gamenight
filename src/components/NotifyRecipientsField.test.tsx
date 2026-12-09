@@ -39,17 +39,20 @@ describe("NotifyRecipientsField : cases cochées au départ", () => {
 describe("création de soirée : personne n'est prévenu d'office, vocabulaire sans jargon", () => {
   const planning = readFileSync("src/components/sessions/SessionPlanningFields.tsx", "utf8");
   const page = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
+  const sessionsPage = readFileSync("src/app/sessions/page.tsx", "utf8");
   it("le formulaire de planification part de initialGuestIds (vide par défaut), jamais de tous les potes", () => {
     expect(planning).toContain("initialGuestIds = []");
     expect(planning).not.toMatch(/useState\(\(\) => potes\.map\(\(pote\) => pote\.id\)\)/);
     expect(planning).toContain("defaultCheckedIds={initialGuestIds}");
   });
   it("la page ne pré-coche personne, quel que soit l'utilisateur connecté (A13)", () => {
-    // Audit du 30/11 : la création générale part vide. Seule la sélection explicite d'une équipe
-    // par son capitaine propose ensuite les membres actifs de cette équipe.
+    // Audit du 30/11 : aucun destinataire n'est pré-coché par défaut. Une invitation
+    // explicite ne peut pré-remplir que l'ami sélectionné dans la même communauté.
     expect(page).not.toContain("listFriendIds");
     expect(page).not.toContain("isFriendsEnabled");
-    expect(page).toContain("initialGuestIds={selectedTeam?.memberIds ?? []}");
+    expect(sessionsPage).toContain("notifyUserId && potes.some((pote) => pote.id === notifyUserId) ? [notifyUserId] : []");
+    expect(page).not.toContain('defaultSelection="all"');
+    expect(page).toContain("initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds}");
   });
   it("pas de « deadline », « custom » ni « session » dans les textes visibles du formulaire", () => {
     const reminders = readFileSync("src/components/ReminderTimingsField.tsx", "utf8");

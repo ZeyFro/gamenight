@@ -6,11 +6,15 @@ type Option = { type: number; name: string; required?: boolean; autocomplete?: b
 describe("définition installable de /soiree : choix par autocomplétion", () => {
   type SoireeOption = Option & { autocomplete?: boolean };
   const command = commands.find((candidate) => candidate.name === "soiree") as { options: SoireeOption[] };
-  it("voir, rejoindre et quitter proposent la soirée en autocomplétion", () => {
-    for (const name of ["voir", "rejoindre", "quitter"]) {
+
+  it("les sous-commandes de soirée proposent les options éligibles en autocomplétion", () => {
+    for (const name of ["voir", "rejoindre", "quitter", "postuler", "retirer-candidature", "admettre", "refuser-candidature"]) {
       const option = command.options.find((sub) => sub.name === name)?.options?.[0] as SoireeOption;
       expect(option).toMatchObject({ type: 3, name: "soiree", required: true, autocomplete: true });
       expect(option).not.toHaveProperty("choices");
+    }
+    for (const name of ["admettre", "refuser-candidature"]) {
+      expect(command.options.find((sub) => sub.name === name)?.options?.[1]).toMatchObject({ type: 6, name: "membre", required: true });
     }
   });
 });
