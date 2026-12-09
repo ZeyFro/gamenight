@@ -102,11 +102,12 @@ export async function listMemberCommunityTeamOptions(userId: string, communityId
   return scopedDb.communityTeam.findMany({
     where: {
       communityId,
+      OR: [{ captainId: userId }, { captainId: null, createdById: userId }],
       members: { some: { userId, ...activeTeamMemberWhere(communityId) } },
     },
-    select: { id: true, name: true },
+    select: { id: true, name: true, members: { where: activeTeamMemberWhere(communityId), select: { userId: true } } },
     orderBy: { name: "asc" },
-  });
+  }).then((teams) => teams.map((team) => ({ ...team, memberIds: team.members.map(({ userId: memberId }) => memberId) })));
 }
 
 export async function canAttachSessionToTeam(userId: string, teamId: string, communityId: string): Promise<boolean> {
@@ -116,6 +117,7 @@ export async function canAttachSessionToTeam(userId: string, teamId: string, com
     where: {
       id: teamId,
       communityId,
+      OR: [{ captainId: userId }, { captainId: null, createdById: userId }],
       members: { some: { userId, ...activeTeamMemberWhere(communityId) } },
     },
     select: { id: true },
@@ -139,6 +141,7 @@ export async function assertSessionTeamLinkInTransaction(
     where: {
       id: teamId,
       communityId,
+      OR: [{ captainId: userId }, { captainId: null, createdById: userId }],
       community: { status: "ACTIVE", communityTeamsEnabled: true },
       members: { some: { userId, communityId, user: { memberships: { some: { communityId, status: "ACTIVE" } } } } },
     },

@@ -23,7 +23,7 @@ describe("définition installable de /projet", () => {
     for (const subcommand of ["voir", "rejoindre", "quitter", "valider"]) {
       expect(command.options.find((option) => option.name === subcommand)?.options?.[0]).toMatchObject({ name: "projet", autocomplete: true });
     }
-    expect(command.options.find((option) => option.name === "creer")?.options?.map((option) => option.name)).toEqual(["nom", "description", "jeu", "fin", "heure", "places"]);
+    expect(command.options.find((option) => option.name === "creer")?.options?.map((option) => option.name)).toEqual(["nom", "description", "fin", "jeu", "heure", "places"]);
   });
 
   it("garde la commande /equipe distincte et propose le mode dès la création", () => {
