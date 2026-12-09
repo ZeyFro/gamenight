@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   membership: vi.fn(),
   sessionFindUnique: vi.fn(),
   sessionFindMany: vi.fn(),
+  getScopedPrisma: vi.fn(),
+  listDiscoverableSessions: vi.fn(),
   inviteFindUnique: vi.fn(),
   transaction: vi.fn(),
   accessibleWhere: vi.fn(),
@@ -34,6 +36,10 @@ vi.mock("@/lib/prisma", () => ({
     $transaction: mocks.transaction,
   },
 }));
+vi.mock("@/lib/community-scoped-client", () => ({
+  getScopedPrisma: mocks.getScopedPrisma,
+  scopedTransactionPrisma: (tx: unknown) => tx,
+}));
 vi.mock("@/lib/session-access", () => ({
   accessibleSessionWhereFor: mocks.accessibleWhere,
   getSessionAccessRole: mocks.accessRole,
@@ -45,6 +51,7 @@ vi.mock("@/lib/session-applications", () => ({
   withdrawSessionParticipation: mocks.withdrawParticipation,
   decideSessionApplicationForDiscordMember: mocks.decideByDiscordMember,
   getDiscoverableSessionPreview: mocks.discoverablePreview,
+  listDiscoverableSessions: mocks.listDiscoverableSessions,
   applyToSession: mocks.applyToSession,
 }));
 vi.mock("@/lib/session-creation", () => ({ createVotingSessionInTransaction: mocks.createInTx }));
@@ -60,6 +67,7 @@ import {
   joinSession,
   leaveSession,
   loadSessionDetail,
+  loadSessionList,
   loadUpcomingSessions,
   renderSessionDetail,
   renderSessionList,
@@ -102,7 +110,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   invites: [{ userId: USER, user: { discordName: "Sarah" } }],
   visibility: "PRIVATE",
   coOrganizerId: null,
-  seats: [{ userId: USER }],
+  seats: [{ userId: "user-2" }, { userId: USER }],
   ...over,
 });
 
@@ -122,6 +130,7 @@ beforeEach(() => {
   mocks.accessibleWhere.mockResolvedValue({ OR: [{ createdById: USER }] });
   mocks.sessionFindMany.mockResolvedValue([row()]);
   mocks.sessionFindUnique.mockResolvedValue(row());
+  mocks.getScopedPrisma.mockResolvedValue({ session: { findMany: mocks.sessionFindMany, findUnique: mocks.sessionFindUnique } });
   mocks.accessRole.mockResolvedValue("guest");
   mocks.invite.mockResolvedValue({ id: "invite-1" });
   mocks.revoke.mockResolvedValue(true);
@@ -135,7 +144,20 @@ beforeEach(() => {
   mocks.requestParticipation.mockResolvedValue({ ok: true, status: "CONFIRMED" });
   mocks.withdrawParticipation.mockResolvedValue({ ok: true, status: "LEFT" });
   mocks.discoverablePreview.mockResolvedValue(null);
+  mocks.listDiscoverableSessions.mockResolvedValue([]);
   mocks.applyToSession.mockResolvedValue({ ok: true });
+});
+
+it("/soiree liste découvre les soirées ouvertes de sa communauté sans remplacer ses soirées accessibles", async () => {
+  mocks.sessionFindMany.mockResolvedValue([row({ id: "private-invited", visibility: "PRIVATE" })]);
+  mocks.listDiscoverableSessions.mockResolvedValue([{
+    id: "public-open", date: new Date("2026-12-06T20:00:00Z"), status: "SCHEDULED", visibility: "PUBLIC",
+    attendanceCapacity: 2, organizerName: "Autre", decidedGameName: "Valheim", confirmedCount: 1, waitlistCount: 0,
+    applicationStatus: null, canJoin: true, canApply: false,
+  }]);
+  const sessions = await loadSessionList({ userId: USER, communityId: "community-1" });
+  expect(sessions.map(session => session.id)).toEqual(["private-invited", "public-open"]);
+  expect(mocks.listDiscoverableSessions).toHaveBeenCalledWith(USER, undefined, expect.any(Number), "community-1");
 });
 
 afterEach(() => {

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { gameLabel } from "@/lib/discord-session-game-label";
 import { accessibleSessionWhereFor, getSessionAccessRole } from "@/lib/session-access";
-import { applyToSession, decideSessionApplicationForDiscordMember, getDiscoverableSessionPreview, requestSessionParticipation, withdrawSessionParticipation, type DiscoverableSession } from "@/lib/session-applications";
+import { applyToSession, decideSessionApplicationForDiscordMember, getDiscoverableSessionPreview, listDiscoverableSessions, requestSessionParticipation, withdrawSessionParticipation, type DiscoverableSession } from "@/lib/session-applications";
 import { createVotingSessionInTransaction } from "@/lib/session-creation";
 import { assertDailyCreationQuota, DailyCreationLimitError, SESSION_QUOTA_MESSAGE } from "@/lib/creation-quota";
 import { resolveSessionSchedule } from "@/lib/session-schedule";
@@ -240,7 +241,8 @@ export async function loadUpcomingSessions(input: {
   /** Plafond de lignes lues (défaut `MAX_LISTED`) ; l'autocomplétion en lit davantage pour filtrer avant de plafonner à 25. */
   limit?: number;
 }): Promise<SessionView[]> {
-  const rows = await prisma.session.findMany({
+  const scopedDb = await getScopedPrisma(input.userId);
+  const rows = await scopedDb.session.findMany({
     where: {
       AND: [
         await accessibleSessionWhereFor(input.userId),
@@ -256,11 +258,22 @@ export async function loadUpcomingSessions(input: {
   return rows.map((row) => toView(row as SessionRow, input.userId));
 }
 
+/** Prochaines soirées de la guilde : accessibles et ouvrables, sans contenu privé des autres. */
+export async function loadSessionList(input: { userId: string; communityId: string }): Promise<SessionView[]> {
+  const [accessible, discoverable] = await Promise.all([
+    loadUpcomingSessions({ ...input, limit: MAX_LISTED }),
+    listDiscoverableSessions(input.userId, undefined, MAX_LISTED, input.communityId),
+  ]);
+  const byId = new Map([...accessible, ...discoverable.map(toDiscoverableView)].map((session) => [session.id, session]));
+  return [...byId.values()].sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, MAX_LISTED);
+}
+
 /** Détail d'une soirée — refusé (null) si l'accès n'est pas établi côté serveur. */
 export async function loadSessionDetail(input: { userId: string; sessionId: string }): Promise<SessionView | null> {
   if (!z.string().min(1).max(40).safeParse(input.sessionId).success) return null;
   if (await getSessionAccessRole(input.userId, input.sessionId)) {
-    const row = await prisma.session.findUnique({ where: { id: input.sessionId }, select: sessionSelect });
+    const scopedDb = await getScopedPrisma(input.userId);
+    const row = await scopedDb.session.findUnique({ where: { id: input.sessionId }, select: sessionSelect });
     if (row) return toView(row as SessionRow, input.userId);
   }
   const preview = await getDiscoverableSessionPreview(input.userId, input.sessionId);
@@ -274,9 +287,10 @@ export function renderSessionList(sessions: SessionView[], communityName: string
   return [
     `🎲 **Prochaines soirées — ${communityName}**`,
     ...sessions.map((session) => {
-      const places = session.capacity ? ` · ${session.invitees.length + 1}/${session.capacity}` : ` · ${session.invitees.length + 1} participant(s)`;
-      const mine = session.isCreator ? " · tu organises" : session.isInvited ? " · inscrit" : "";
-      return `• **${gameLabel(session)}** — ${formatDateTimeFr(session.date)}${places}${mine} · \`${session.id}\``;
+      const confirmed = session.confirmedCount ?? session.invitees.length + 1;
+      const places = session.capacity ? ` · ${confirmed}/${session.capacity}` : ` · ${confirmed} participant(s)`;
+      const state = session.isCreator ? " · tu organises" : session.isInvited ? " · inscrit" : session.applicationStatus === "PENDING" ? " · candidature en attente" : session.visibility === "APPLICATION" ? " · candidatures ouvertes" : session.visibility === "PUBLIC" ? " · ouverte" : "";
+      return `• **${gameLabel(session)}** — ${formatDateTimeFr(session.date)}${places}${state} · \`${session.id}\``;
     }),
     "Utilise `/soiree voir` ou `/soiree rejoindre` avec l’identifiant affiché.",
   ].join("\n").slice(0, MAX_CONTENT);
@@ -329,6 +343,7 @@ export async function leaveSession(input: { userId: string; sessionId: string })
   if (result.ok) return result.status === "WITHDRAWN" ? "withdrawn" : "left";
   if (result.reason === "creator") return "creator";
   if (result.reason === "not_found") return "missing";
+  if (result.reason === "not_invited") return "not_invited";
   return "not_invited";
 }
 
@@ -368,6 +383,7 @@ export async function createSessionFromDiscord(input: {
 
   try {
     const created = await prisma.$transaction(async (tx) => {
+      const scopedDb = scopedTransactionPrisma(tx, { communityIds: [input.communityId], includesDefault: false });
       // Plafond de soirées par jour (audit 1.14), le même compteur que le formulaire du site ; refus avant toute écriture.
       await assertDailyCreationQuota("SESSION", input.userId, tx);
       const session = await createVotingSessionInTransaction(tx, {
@@ -383,8 +399,8 @@ export async function createSessionFromDiscord(input: {
       });
       // Le jeu demandé devient une proposition du créateur : la soirée reste en
       // vote comme sur le site (aucun `decidedGameId` forcé hors clôture).
-      await tx.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: input.userId } });
-      await tx.session.update({
+      await scopedDb.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: input.userId } });
+      await scopedDb.session.update({
         where: { id: session.id },
         data: { attendanceCapacity: input.places },
       });
@@ -446,7 +462,7 @@ export function handleSignedSessionInteraction(body: unknown, timestamp: string 
               : "Cette demande est invalide. Réessaie depuis le serveur de la communauté.";
         } else if (subName === "liste") {
           content = renderSessionList(
-            await loadUpcomingSessions({ userId: context.userId, communityId: context.communityId }),
+            await loadSessionList({ userId: context.userId, communityId: context.communityId }),
             context.communityName
           );
         } else if (subName === "voir") {

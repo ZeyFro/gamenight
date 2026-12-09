@@ -87,6 +87,7 @@ export async function changeSessionSeat(userId: string, sessionId: string, comma
     const eligible = new Set(users.map(user => user.id));
     if (!eligible.has(userId)) return { ok: false, error: "access" };
     await lockCreationMembers(scopedDb, session.communityId, users.map(user => user.id));
+    const confirmedBeforeRows = await scopedDb.sessionSeat.findMany({ where: { sessionId }, select: { userId: true, status: true } });
     let capacity = session.attendanceCapacity;
     if (command.kind === "capacity") {
       if (!Number.isInteger(command.capacity) || command.capacity < 1 || command.capacity > 100 || (session.decidedGame?.maxPlayers && command.capacity > session.decidedGame.maxPlayers)) return { ok: false, error: "capacity" };
@@ -114,7 +115,7 @@ export async function changeSessionSeat(userId: string, sessionId: string, comma
     }
     const rows = await scopedDb.sessionSeat.findMany({ where: { sessionId } });
     const plan = planSessionSeats(rows, eligible, capacity);
-    const confirmedBefore = new Set(rows.filter(row => eligible.has(row.userId) && row.status === "CONFIRMED").map(row => row.userId));
+    const confirmedBefore = new Set(confirmedBeforeRows.filter(row => eligible.has(row.userId) && row.status === "CONFIRMED").map(row => row.userId));
     const confirmedAfter = new Set([...plan].filter(([id, status]) => eligible.has(id) && status === "CONFIRMED").map(([id]) => id));
     const confirmedRosterChanged = confirmedBefore.size !== confirmedAfter.size || [...confirmedBefore].some(id => !confirmedAfter.has(id));
     const newlyConfirmedUserIds: string[] = [];

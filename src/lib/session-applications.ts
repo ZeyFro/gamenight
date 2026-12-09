@@ -31,7 +31,7 @@ import {
 
 export type JoinResult = { ok: true; seat?: "CONFIRMED" | "WAITLIST" | "DECLINED"; already?: boolean } | { ok: false; reason: JoinRefusal };
 export type ParticipationResult = { ok: true; status: "CONFIRMED" | "WAITLIST" | "PENDING" | "ALREADY" } | { ok: false; reason: "not_found" | "closed" | "disabled" | "not_member" | "unavailable" };
-export type WithdrawalResult = { ok: true; status: "WITHDRAWN" | "LEFT" } | { ok: false; reason: "not_found" | "not_pending" | "closed" | "unavailable" | "creator" };
+export type WithdrawalResult = { ok: true; status: "WITHDRAWN" | "LEFT" } | { ok: false; reason: "not_found" | "not_pending" | "not_invited" | "closed" | "unavailable" | "creator" };
 export type ApplyResult = { ok: true } | { ok: false; reason: ApplyRefusal };
 export type DecideResult = { ok: true } | { ok: false; reason: "disabled" | "not_found" | "forbidden" | "not_pending" | "member_required" };
 export type CoOrganizerResult = { ok: true } | { ok: false; reason: "disabled" | "not_found" | "forbidden" | "invalid" };
@@ -84,7 +84,7 @@ export async function withdrawSessionParticipation(userId: string, sessionId: st
   if (application?.status === "PENDING") {
     return (await withdrawApplication(userId, sessionId)) ? { ok: true, status: "WITHDRAWN" } : { ok: false, reason: "not_pending" };
   }
-  if (!(await getSessionAccessRole(userId, sessionId))) return { ok: false, reason: "not_found" };
+  if (!(await getSessionAccessRole(userId, sessionId))) return { ok: false, reason: "not_invited" };
   if (session.status === "DONE" || session.status === "CANCELLED" || session.date <= now) return { ok: false, reason: "closed" };
   if (session.status === "SCHEDULED") {
     const seat = await changeSessionSeat(userId, sessionId, { kind: "leave" });
@@ -379,12 +379,12 @@ function toDiscoverableSession(row: DiscoverableRow, now: Date): DiscoverableSes
  * Soirées découvrables du demandeur (jamais une soirée PRIVATE). Informations minimales :
  * date, jeu retenu, organisateur, places ; aucun invité, aucun contenu.
  */
-export async function listDiscoverableSessions(userId: string, now: Date = wallClockNow(), limit = 20): Promise<DiscoverableSession[]> {
+export async function listDiscoverableSessions(userId: string, now: Date = wallClockNow(), limit = 20, communityId?: string): Promise<DiscoverableSession[]> {
   if (!sessionVisibilityEnabled()) return [];
   const scope = await getIsolationScope(userId);
   const scopedDb = await getScopedPrisma(userId);
   const rows = await scopedDb.session.findMany({
-    where: discoverableSessionWhere(userId, scope, now),
+    where: { AND: [discoverableSessionWhere(userId, scope, now), ...(communityId ? [{ communityId }] : [])] },
     orderBy: { date: "asc" },
     take: limit,
     select: { ...DISCOVERABLE_SELECT, applications: { where: { applicantId: userId }, select: { status: true, refusalCount: true } } },
