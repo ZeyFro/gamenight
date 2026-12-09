@@ -18,7 +18,7 @@ export function isAdvancedCreateError(error: string | undefined): boolean {
  * Les champs avancés restent dans le DOM : une soirée créée sans les ouvrir est postée avec les
  * valeurs par défaut d'avant.
  */
-export function SessionCreateFields({ teamOptions, visibilityEnabled, preselectedGame, potes, tagOptions, minDate, prefillDate, prefillTime, error }: {
+export function SessionCreateFields({ teamOptions, visibilityEnabled, preselectedGame, potes, tagOptions, minDate, prefillDate, prefillTime, initialGuestIds = [], error }: {
   teamOptions: { id: string; name: string }[];
   visibilityEnabled: boolean;
   preselectedGame: (GameWarningsData & { id: string; name: string }) | null;
@@ -27,6 +27,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
   minDate: string;
   prefillDate?: string;
   prefillTime?: string;
+  initialGuestIds?: string[];
   error?: string;
 }) {
   return (
@@ -41,7 +42,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </div>
     )}
 
-    <SessionPlanningFields potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} showRecurrence={false} />
+    <SessionPlanningFields potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={initialGuestIds} showRecurrence={false} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <label className="flex flex-col gap-1 text-xs text-muted">

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isCommunityPickerEnabled, safeNextPath } from "./community-picker";
+import { isCommunityPickerEnabled, safeNextPath, safeProtectedReturnPath } from "./community-picker";
 
 /**
  * Multi-communautés, PR5 — sélecteur de serveur, parties pures : le drapeau
@@ -54,6 +54,30 @@ describe("safeNextPath", () => {
   });
 });
 
+describe("safeProtectedReturnPath", () => {
+  it.each([
+    "/sessions/csession123456789012345",
+    "/tournois/ctournament12345678901234",
+    "/tournois/equipes/ctournament12345678901234",
+  ])(
+    "conserve une fiche interne de soirée ou tournoi: %s",
+    (path) => expect(safeProtectedReturnPath(path)).toBe(path),
+  );
+
+  it.each([
+    undefined,
+    null,
+    "https://evil.example/",
+    "//evil.example/sessions/csession123456789012345",
+    "/sessions",
+    "/sessions/new",
+    "/tournois/creer",
+    "/serveurs?next=%2Fsessions%2Fcsession123456789012345",
+  ])("refuse une destination non admissible: %j", (path) => {
+    expect(safeProtectedReturnPath(path as string | null | undefined)).toBeNull();
+  });
+});
+
 describe("porte du sélecteur sur les pages", () => {
   // Une page oubliée rendrait le choix de serveur contournable sans bruit.
   it.each(["src/app/page.tsx", "src/app/sessions/page.tsx", "src/app/tournois/page.tsx", "src/app/classement/page.tsx"])(
@@ -63,5 +87,17 @@ describe("porte du sélecteur sur les pages", () => {
       expect(source).toMatch(/requireCommunityChosen\(/);
       expect(source).toMatch(/from "@\/lib\/community-picker"/);
     }
+  );
+});
+
+describe("retour aux fiches après OAuth", () => {
+  it.each(["src/app/sessions/[id]/page.tsx", "src/app/tournois/[id]/page.tsx", "src/app/tournois/equipes/[id]/page.tsx"])(
+    "%s conserve la fiche jusqu'au choix de communauté et revalide l'accès",
+    (file) => {
+      const source = readFileSync(file, "utf8");
+      expect(source).toMatch(/getCurrentUser\(\{ allowCommunitySelection: true \}\)/);
+      expect(source).toMatch(/requireCommunityChosen\(user\.id, returnTo\)/);
+      expect(source).toMatch(/getSessionAccessRole|canViewSessionPreview|tournamentVisibleWhere|getTeamTournamentView/);
+    },
   );
 });
