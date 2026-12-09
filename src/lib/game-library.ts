@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { memberUserWhere, resolveActiveCommunityScope } from "@/lib/community-isolation";
 import type { FilterableGame } from "@/lib/game-filters";
 import type { IgdbGameDetails } from "@/lib/igdb";
+import { isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
 
 /**
  * `Game.igdbDetails` est un `Json?` en base — même pattern de cast que
@@ -27,7 +28,12 @@ export function toFilterableGame(
 
 /** Même communauté active pour les jeux, leurs possesseurs et les compteurs. */
 async function libraryMemberWhere(viewerId: string) {
-  return memberUserWhere(await resolveActiveCommunityScope(viewerId));
+  return {
+    AND: [
+      memberUserWhere(await resolveActiveCommunityScope(viewerId)),
+      isProfileVisibilityEnabled() ? { OR: [{ id: viewerId }, profileVisibilityWhere()] } : {},
+    ],
+  };
 }
 
 export async function getGroupLibraryMembers(viewerId: string) {

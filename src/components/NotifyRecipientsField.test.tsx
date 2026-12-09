@@ -34,6 +34,22 @@ describe("NotifyRecipientsField : cases cochées au départ", () => {
     render(<NotifyRecipientsField potes={potes} defaultCheckedIds={[]} />);
     expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
   });
+
+  it("les raccourcis amis, équipe et serveur sélectionnent explicitement leurs membres", () => {
+    const scoped = [
+      { ...potes[0], isFriend: true },
+      { ...potes[1], isTeammate: true },
+      { ...potes[2] },
+    ];
+    render(<NotifyRecipientsField potes={scoped} defaultCheckedIds={[]} showScopes />);
+    expect(boxes().every((box) => !box.checked)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Mes potes" }));
+    expect(boxes().map((box) => box.checked)).toEqual([true, false, false]);
+    fireEvent.click(screen.getByRole("button", { name: "Équipe" }));
+    expect(boxes().map((box) => box.checked)).toEqual([false, true, false]);
+    fireEvent.click(screen.getByRole("button", { name: "Serveur" }));
+    expect(boxes().every((box) => box.checked)).toBe(true);
+  });
 });
 
 describe("création de soirée : personne n'est prévenu d'office, vocabulaire sans jargon", () => {

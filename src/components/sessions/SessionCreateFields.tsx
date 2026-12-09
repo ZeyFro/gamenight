@@ -41,7 +41,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </div>
     )}
 
-    <SessionPlanningFields potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} showRecurrence={false} />
+    <SessionPlanningFields potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} showRecurrence={false} visibilityEnabled={visibilityEnabled} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <label className="flex flex-col gap-1 text-xs text-muted">
@@ -55,27 +55,8 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
         <option value="">Aucune équipe</option>
         {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
       </select>
-      <span>La soirée reste privée selon ses invitations habituelles.</span>
+      <span>L'équipe organise la soirée ; visibilité et invités se règlent séparément.</span>
     </label>}
-
-    {visibilityEnabled && (
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Visibilité
-        <select name="visibility" defaultValue="PRIVATE" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-          <option value="PRIVATE">Privée — sur invitation uniquement</option>
-          <option value="PUBLIC">Publique — tout membre peut rejoindre</option>
-          <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
-        </select>
-        <span>
-          Une soirée privée reste invisible à toute personne non invitée. Une soirée
-          publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
-          jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une
-          fois le vote terminé. Pour une soirée sur candidature, le nombre de places se
-          règle sur la page de la soirée, dans le bloc « Places et liste d’attente »,
-          une fois le jeu retenu : au-delà, les participants passent en liste d’attente.
-        </span>
-      </label>
-    )}
 
     <SessionRecurrenceField />
 
