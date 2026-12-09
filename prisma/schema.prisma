@@ -3382,6 +3382,7 @@ model CommunityTeam {
   platform    String   @db.VarChar(40)
   maxMembers  Int
   isRecruiting Boolean @default(true)
+  recruitmentMode TeamRecruitmentMode @default(OPEN)
   // §11.2 : identité visuelle choisie par le capitaine (couleur #RRGGBB, emblème parmi TEAM_EMBLEMS).
   color String? @db.VarChar(7)
   emblem String? @db.VarChar(16)
@@ -3409,6 +3410,13 @@ model CommunityTeam {
   @@index([communityId, isRecruiting, createdAt])
   @@index([createdById, communityId])
   @@unique([id, communityId])
+}
+
+enum TeamRecruitmentMode {
+  OPEN
+  APPLICATION
+  INVITE_ONLY
+  CLOSED
 }
 
 model CommunityTeamMember {

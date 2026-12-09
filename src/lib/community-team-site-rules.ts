@@ -13,6 +13,7 @@ export const TEAM_SITE_INVITE_MESSAGES = {
   invited: `Invitation envoyée par message privé (valable ${days} jours). Si ses messages privés sont fermés, tu en seras prévenu.`,
   already_invited: `Cette personne a déjà une invitation en attente pour ton équipe (valable ${days} jours).`,
   unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
+  closed: "Le recrutement de cette équipe est fermé : elle n’accepte plus de nouvelles invitations.",
   no_team: "Tu n’as pas d’équipe : crée la tienne d’abord.",
   self: "Tu fais déjà partie de ton équipe.",
   invitee_unknown: "Cette personne doit d’abord se connecter à GameNight avant de pouvoir être invitée.",
@@ -38,6 +39,7 @@ export const TEAM_SITE_ANSWER_MESSAGES = {
   already_declined: "Tu as déjà refusé cette invitation : demande une nouvelle invitation si tu changes d’avis.",
   expired: "Cette invitation a expiré : demande une nouvelle invitation.",
   cancelled: "Cette invitation n’est plus valable.",
+  closed: "Cette équipe a fermé son recrutement et cette invitation ne peut plus être acceptée.",
   stale: "Cette invitation a déjà été utilisée : demande une nouvelle invitation.",
   dissolved: "Cette équipe n’existe plus.",
   full: "Cette équipe est complète.",
@@ -67,6 +69,7 @@ export const TEAM_SITE_DISSOLVE_MESSAGES = {
 export const TEAM_SITE_LINK_MESSAGES = {
   invalid: "Ce lien d’invitation n’est plus valable : demande un nouveau lien au chef de l’équipe.",
   rate: "Trop d’essais avec des liens invalides : réessaie dans un quart d’heure.",
+  application_required: "Cette équipe recrute sur candidature : utilise l’onglet Candidatures plutôt que ce lien de recrutement direct.",
 } as const;
 
 /** Codes de résultat (`?result=`) des actions d'équipe du site, tous préfixés pour ne pas entrer en collision avec les anciens. */

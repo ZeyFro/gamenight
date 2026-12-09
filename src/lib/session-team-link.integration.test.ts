@@ -11,12 +11,14 @@ describe.skipIf(!TEST_DATABASE_URL)("liaison facultative soirée-équipe : Postg
   let db: import("@prisma/client").PrismaClient;
   let createVotingSessionInTransaction: typeof import("./session-creation").createVotingSessionInTransaction;
   let teams: typeof import("./community-teams");
+  let sessionAccess: typeof import("./session-access");
   const ids: Record<string, string> = {};
 
   beforeAll(async () => {
     db = (await import("@/lib/prisma")).prisma as unknown as typeof db;
     ({ createVotingSessionInTransaction } = await import("./session-creation"));
     teams = await import("./community-teams");
+    sessionAccess = await import("./session-access");
   });
   afterAll(async () => { await db?.$disconnect(); });
   beforeEach(async () => {
@@ -61,5 +63,22 @@ describe.skipIf(!TEST_DATABASE_URL)("liaison facultative soirée-équipe : Postg
     await db.community.update({ where: { id: ids.community }, data: { communityTeamsEnabled: false } });
     await expect(create(ids.leader, ids.community, ids.team)).rejects.toThrow();
     expect(await db.session.count()).toBe(0);
+  });
+
+  it("l’invitation à une soirée d’équipe est indépendante de l’équipe principale et révocable", async () => {
+    const otherTeam = await db.communityTeam.create({ data: {
+      communityId: ids.community, gameId: ids.game, createdById: ids.nonmember, captainId: ids.nonmember,
+      name: "Autre équipe", description: "Équipe indépendante.", platform: "PC", maxMembers: 5,
+    } });
+    await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: otherTeam.id, userId: ids.nonmember } });
+    const session = await create(ids.leader, ids.community, ids.team);
+
+    const invite = await sessionAccess.inviteToSession(session.id, ids.leader, ids.nonmember);
+    expect(invite?.status).toBe("ACTIVE");
+    expect(await sessionAccess.canAccessSession(ids.nonmember, session.id)).toBe(true);
+    expect(await db.communityTeamMember.findUnique({ where: { communityId_userId: { communityId: ids.community, userId: ids.nonmember } } })).toMatchObject({ teamId: otherTeam.id });
+    expect(await sessionAccess.revokeSessionInvite(session.id, ids.nonmember, ids.leader)).toBe(true);
+    expect(await sessionAccess.revokeSessionInvite(session.id, ids.nonmember, ids.leader)).toBe(false);
+    expect(await sessionAccess.canAccessSession(ids.nonmember, session.id)).toBe(false);
   });
 });

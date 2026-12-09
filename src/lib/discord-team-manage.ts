@@ -1,4 +1,5 @@
 import { scopedPrisma } from "@/lib/community-scoped-client";
+import { TeamRecruitmentMode } from "@prisma/client";
 import { createCommunityTeam, leaveCommunityTeam, dissolutionBlocker, blockingTeamChallengeTitle, teamCooldownEndFor } from "@/lib/community-teams";
 import { prisma } from "@/lib/prisma";
 import { TEAM_REJOIN_WAIT_MS, formatTeamCooldownEnd, teamCooldownMessage } from "@/lib/team-cooldown";
@@ -80,9 +81,13 @@ const NO_TEAM = "Tu n’as pas d’équipe dans ce serveur. Crée la tienne avec
 async function createTeam(userId: string, communityId: string, options: TeamCommandOption[]): Promise<TeamCommandReply> {
   const name = parseTeamName(option(options, "nom"));
   if (!name.ok) return name.message;
+  const rawMode = option(options, "mode") || TeamRecruitmentMode.OPEN;
+  if (!Object.values(TeamRecruitmentMode).includes(rawMode as TeamRecruitmentMode)) return "Choisis un mode : `ouvert`, `candidature` ou `invitation`.";
+  const recruitmentMode = rawMode as TeamRecruitmentMode;
   const result = await createCommunityTeam({
     userId, communityId, gameId: null, name: name.value,
     description: TEAM_COMMAND_DEFAULT_DESCRIPTION, platform: TEAM_COMMAND_DEFAULT_PLATFORM, maxMembers: TEAM_COMMAND_MAX_MEMBERS,
+    recruitmentMode,
   });
   if (result === "cooldown") return teamCooldownMessage("self", await teamCooldownEndFor(prisma, userId, communityId));
   if (result !== "created") {
@@ -96,12 +101,14 @@ async function createTeam(userId: string, communityId: string, options: TeamComm
   }
   // Un seul salon textuel privé, créé par la file des espaces (no-op sans les verrous existants).
   await requestTeamSpaceProvisionForCreator({ communityId, userId });
-  return `✅ Équipe **${name.value}** créée : tu en es le chef (jusqu’à ${TEAM_COMMAND_MAX_MEMBERS} joueurs).${teamSpaceQueueEnabled() ? " Son salon privé est préparé automatiquement." : ""}\nInvite tes amis avec \`/equipe inviter membre:@ami\`.`;
+  const modeName = { OPEN: "ouverte", APPLICATION: "sur candidature", INVITE_ONLY: "sur invitation", CLOSED: "fermée" }[recruitmentMode];
+  return `✅ Équipe **${name.value}** créée : tu en es le chef (jusqu’à ${TEAM_COMMAND_MAX_MEMBERS} joueurs), recrutement ${modeName}.${teamSpaceQueueEnabled() ? " Son salon privé est préparé automatiquement." : ""}\nInvite tes amis avec \`/equipe inviter membre:@ami\`.`;
 }
 
 const INVITE_MESSAGES = {
   unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
   no_team: NO_TEAM,
+  closed: "Le recrutement de ton équipe est fermé : elle n’accepte plus de nouvelles invitations.",
   self: "Tu fais déjà partie de ton équipe.",
   invitee_unknown: "Cette personne doit d’abord se connecter à GameNight (une fois suffit) avant de pouvoir être invitée.",
   invitee_not_member: "Cette personne doit d’abord se connecter à GameNight sur ce serveur avant de pouvoir être invitée.",

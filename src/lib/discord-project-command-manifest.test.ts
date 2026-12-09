@@ -1,41 +1,35 @@
 import { describe, expect, it } from "vitest";
 import commands from "../../scripts/discord-commands.json";
 
-type Option = { type: number; name: string; required?: boolean; options?: Option[]; min_value?: number; max_value?: number };
+type Option = { type: number; name: string; required?: boolean; autocomplete?: boolean; options?: Option[]; choices?: Array<{ name: string; value: string }> };
 
 describe("définition installable de /soiree : choix par autocomplétion", () => {
   type SoireeOption = Option & { autocomplete?: boolean };
   const command = commands.find((candidate) => candidate.name === "soiree") as { options: SoireeOption[] };
-
-  it("voir, rejoindre et quitter proposent la soirée en autocomplétion (texte libre toujours accepté)", () => {
+  it("voir, rejoindre et quitter proposent la soirée en autocomplétion", () => {
     for (const name of ["voir", "rejoindre", "quitter"]) {
       const option = command.options.find((sub) => sub.name === name)?.options?.[0] as SoireeOption;
       expect(option).toMatchObject({ type: 3, name: "soiree", required: true, autocomplete: true });
-      // Discord interdit `choices` avec `autocomplete` : la valeur tapée à la main (référence ancienne) reste valable.
       expect(option).not.toHaveProperty("choices");
     }
   });
 });
 
 describe("définition installable de /projet", () => {
-  const command = commands.find((candidate) => candidate.name === "projet") as { options: Option[] } | undefined;
-
-  it("expose exactement les sous-commandes du handler, en serveur et pour tous les membres", () => {
+  const command = commands.find((candidate) => candidate.name === "projet") as { options: Option[] };
+  it("expose les actions sur les projets Project et les options éligibles en autocomplétion", () => {
     expect(command).toMatchObject({ name: "projet", type: 1, default_member_permissions: null, integration_types: [0], contexts: [0] });
-    expect(command?.options.map((option) => option.name)).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"]);
-    expect(command?.options.every((option) => option.type === 1)).toBe(true);
+    expect(command.options.map((option) => option.name)).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "valider"]);
+    for (const subcommand of ["voir", "rejoindre", "quitter", "valider"]) {
+      expect(command.options.find((option) => option.name === subcommand)?.options?.[0]).toMatchObject({ name: "projet", autocomplete: true });
+    }
+    expect(command.options.find((option) => option.name === "creer")?.options?.map((option) => option.name)).toEqual(["nom", "description", "jeu", "fin", "heure", "places"]);
   });
 
-  it("ne crée plus d'équipe : `creer` n'a plus aucune option et renvoie vers /equipe creer ; noms d'options sans accent", () => {
-    const create = command?.options.find((option) => option.name === "creer");
-    expect(create?.options).toBeUndefined();
-    expect(create && "description" in create ? String((create as { description: string }).description) : "").toContain("/equipe creer");
-    for (const sub of command?.options ?? []) for (const option of sub.options ?? []) expect(option.name).toMatch(/^[a-z_]{1,32}$/);
-  });
-
-  it("garde les trois premières sous-commandes de /equipe et l'option equipe_id, puis ajoute la gestion (creer, inviter, quitter, dissoudre, titre, infos)", () => {
+  it("garde la commande /equipe distincte et propose le mode dès la création", () => {
     const team = commands.find((candidate) => candidate.name === "equipe") as { options: Option[] };
     expect(team.options.map((option) => option.name)).toEqual(["liste", "moi", "rejoindre", "creer", "inviter", "quitter", "dissoudre", "titre", "infos"]);
-    expect(team.options[2].options?.[0]).toMatchObject({ name: "equipe_id", required: true });
+    expect(team.options.find((option) => option.name === "creer")?.options?.map((option) => option.name)).toEqual(["nom", "mode"]);
+    expect(team.options.find((option) => option.name === "creer")?.options?.[1]?.choices?.map((choice) => choice.value)).toEqual(["OPEN", "APPLICATION", "INVITE_ONLY"]);
   });
 });

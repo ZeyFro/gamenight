@@ -33,12 +33,13 @@ export type ApplyBlock = "already_member" | "pending" | "closed" | "full";
 export function teamApplicationBlock(input: {
   isMember: boolean;
   isRecruiting: boolean;
+  recruitmentMode?: "OPEN" | "APPLICATION" | "INVITE_ONLY" | "CLOSED";
   activeMembers: number;
   maxMembers: number;
   existingStatus: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | "EXPIRED" | null;
 }): ApplyBlock | null {
   if (input.isMember) return "already_member";
-  if (!input.isRecruiting) return "closed";
+  if (!input.isRecruiting || input.recruitmentMode === "INVITE_ONLY" || input.recruitmentMode === "CLOSED") return "closed";
   if (input.activeMembers >= teamCapacity(input.maxMembers)) return "full";
   if (input.existingStatus === "PENDING") return "pending";
   return null;

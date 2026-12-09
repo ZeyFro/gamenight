@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)("projets à organisateur (intégration Postg
     const community = await db.community.upsert({
       where: { slug: "default" },
       create: { slug: "default", name: "Défaut", status: "ACTIVE" },
-      update: { status: "ACTIVE" },
+      update: { status: "ACTIVE", communityTeamsEnabled: true },
       select: { id: true },
     });
     communityId = community.id;
@@ -128,6 +128,45 @@ describe.skipIf(!TEST_DATABASE_URL)("projets à organisateur (intégration Postg
     expect(await projects.decideProjectEntry(organizer.id, communityId, entries[0].id, "ACCEPT")).toEqual({ ok: true });
     expect(await projects.decideProjectEntry(organizer.id, communityId, entries[1].id, "ACCEPT")).toEqual({ ok: true });
     expect(await projects.decideProjectEntry(organizer.id, communityId, entries[2].id, "ACCEPT")).toEqual({ ok: false, reason: "full" });
+  });
+
+  it("groupe de dix : valide dix participants sans dépasser la capacité", async () => {
+    const organizer = await makeUser();
+    const projectId = await makeProject(organizer.id, 10);
+    for (let index = 0; index < 10; index += 1) {
+      const player = await makeUser();
+      expect(await projects.applyToProject(player.id, communityId, projectId, "Je participe")).toEqual({ ok: true });
+      const entry = await db.projectEntry.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId: player.id } } });
+      expect(await projects.decideProjectEntry(organizer.id, communityId, entry.id, "ACCEPT")).toEqual({ ok: true });
+    }
+    const eleventh = await makeUser();
+    await projects.applyToProject(eleventh.id, communityId, projectId, "En plus");
+    const last = await db.projectEntry.findUniqueOrThrow({ where: { projectId_userId: { projectId, userId: eleventh.id } } });
+    expect(await projects.decideProjectEntry(organizer.id, communityId, last.id, "ACCEPT")).toEqual({ ok: false, reason: "full" });
+    expect(await db.projectEntry.count({ where: { projectId, status: "ACCEPTED" } })).toBe(10);
+  });
+
+  it("une création Project n'ajoute personne à l'équipe et le sélecteur retrouve un projet après les 200 premiers", async () => {
+    const organizer = await makeUser();
+    const game = await db.game.create({ data: { name: "Projet test", source: "MANUAL", addedById: organizer.id } });
+    const team = await db.communityTeam.create({ data: {
+      communityId, gameId: game.id, createdById: organizer.id, captainId: organizer.id, name: "Équipe existante",
+      description: "Données conservées.", platform: "PC", maxMembers: 10,
+    } });
+    await db.communityTeamMember.create({ data: { communityId, teamId: team.id, userId: organizer.id } });
+    const before = await db.communityTeamMember.count({ where: { communityId } });
+    const projectId = await makeProject(organizer.id, 10);
+    expect(await db.communityTeamMember.count({ where: { communityId } })).toBe(before);
+    expect(await db.communityTeam.findMany({ where: { communityId } })).toHaveLength(1);
+
+    const names = Array.from({ length: 205 }, (_, index) => ({
+      communityId, organizerId: organizer.id, name: `Projet index ${String(index + 1).padStart(3, "0")}`,
+      description: "Projet synthétique pour tester la recherche Discord.", endsAt: inDays(10),
+    }));
+    await db.project.createMany({ data: names });
+    const candidates = await projects.listProjectAutocompleteCandidates(organizer.id, communityId, "voir", "Projet index 205");
+    expect(candidates.map((candidate) => candidate.name)).toEqual(["Projet index 205"]);
+    expect(await db.project.findUnique({ where: { id: projectId } })).not.toBeNull();
   });
 
   it("un membre d'une autre communauté ne voit ni ne rejoint le projet", async () => {
