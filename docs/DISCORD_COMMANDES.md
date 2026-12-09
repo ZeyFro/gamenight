@@ -68,7 +68,7 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/profil` | aucune | aucune restriction |
 | `/boost` | aucune | aucune restriction |
 | `/joueurs` | annonces, chercher, mes-annonces, publier, retirer | aucune restriction |
-| `/soiree` | liste, voir, creer, rejoindre, quitter (l’option `soiree` de `voir`, `rejoindre` et `quitter` se choisit dans une liste d’autocomplétion ; une référence tapée à la main reste acceptée) | aucune restriction |
+| `/soiree` | liste, voir, creer, rejoindre, quitter, postuler, retirer-candidature, admettre, refuser-candidature (les choix ne montrent que les soirées visibles et les transitions permises) | aucune restriction |
 | `/tournoi` | liste, voir, inscription, desinscription, mes-inscriptions | aucune restriction |
 | `/projet` | liste, voir, rejoindre, quitter, creer (renvoie vers `/equipe creer`), recrutement, espace | aucune restriction |
 | `Signaler` (clic droit sur un message, type 3) | aucune | aucune restriction |
