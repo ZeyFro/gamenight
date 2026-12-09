@@ -451,7 +451,7 @@ function describeCreation(result: Awaited<ReturnType<typeof createSessionFromDis
       return [
         "✅ **Soirée créée**",
         `${formatDateTimeFr(result.date)} · **${result.game}** est proposé au vote (le jeu n’est pas encore décidé)`,
-        "Elle est déjà visible dans GameNight (`/sessions`), où le vote et la gestion se font comme d’habitude.",
+        gameNightLine(`/sessions/${encodeURIComponent(result.sessionId)}`) ?? "Elle est déjà visible dans GameNight, où le vote et la gestion se font comme d’habitude.",
         "Fenêtre de vote ouverte : les participants peuvent voter sur place jusqu’à 2 h avant.",
       ].join("\n");
     case "GAME_NOT_FOUND":

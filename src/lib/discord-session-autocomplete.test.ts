@@ -85,8 +85,8 @@ describe("autocomplétion /soiree", () => {
   });
 
   it("n’offre à rejoindre que ce qui est rejoignable, à quitter que ses inscriptions", () => {
-    const rows = [session(), session({ id: "session-2", isInvited: true }), session({ id: "session-3", isCreator: true })];
-    expect(toSessionChoices(rows as never, "voir")).toHaveLength(3);
+    const rows = [session(), session({ id: "session-2", isInvited: true }), session({ id: "session-3", isCreator: true }), session({ id: "session-4", capacity: 2 })];
+    expect(toSessionChoices(rows as never, "voir")).toHaveLength(4);
     expect(toSessionChoices(rows as never, "rejoindre").map((c) => c.value)).toEqual(["session-1"]);
     // Organisatrice : sa soirée est proposée à « quitter » (libellé qui renvoie vers l'annulation), les invitations restent proposées.
     const quitter = toSessionChoices(rows as never, "quitter");

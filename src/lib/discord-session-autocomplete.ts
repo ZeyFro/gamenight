@@ -79,7 +79,7 @@ export function filterSessionCandidates(sessions: SessionView[], query: string):
 
 export function toSessionChoices(sessions: SessionView[], mode: SessionAutocompleteMode): SessionChoice[] {
   return sessions
-    .filter((session) => (mode === "rejoindre" ? !session.isCreator && !session.isInvited : true))
+    .filter((session) => mode !== "rejoindre" || (!session.isCreator && !session.isInvited && remainingSeats(session) !== 0))
     .filter((session) => (mode === "quitter" ? session.isInvited || session.isCreator : true))
     .slice(0, MAX_CHOICES)
     .map((session) => {
