@@ -6,6 +6,7 @@ import { SessionChronicle } from "@/components/SessionChronicle";
 import { isSessionChroniclesEnabled } from "@/lib/session-chronicle-input";
 import type { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/current-user";
+import { requireCommunityChosen } from "@/lib/community-picker";
 import { prisma } from "@/lib/prisma";
 import { uniqueGameOptions } from "@/lib/game-search";
 import {
@@ -109,10 +110,12 @@ export default async function SessionDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ discord?: string; deadline?: string; error?: string; chronicle?: string; gallery?: string; voice?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/");
-
   const { id } = await params;
+  const returnTo = `/sessions/${encodeURIComponent(id)}`;
+  const user = await getCurrentUser({ allowCommunitySelection: true });
+  if (!user) redirect(`/?redirect=${encodeURIComponent(returnTo)}`);
+  await requireCommunityChosen(user.id, returnTo);
+
   const { discord, deadline, error, chronicle, gallery, voice } = await searchParams;
   const discordMessage = discord ? DISCORD_MESSAGES[discord] : null;
   const deadlineAdjusted = deadline === "ajustee";
