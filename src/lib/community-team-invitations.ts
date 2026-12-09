@@ -143,10 +143,10 @@ export async function answerTeamInvitation(
     if (invitation.expiresAt <= now) return { status: "expired", ...base };
     if (isMember) return { status: "already_member", ...base };
     if (!await canUseTeams(tx, user.id, communityId)) return { status: "unavailable", ...base };
-    if (!invitation.team.isRecruiting || invitation.team.recruitmentMode === "CLOSED") return { status: "closed", ...base };
     const active = await scopedDb.communityTeamMember.count({ where: { teamId, communityId, ...activeTeamMemberWhere(communityId) } });
     // Une équipe dissoute n'a plus aucun membre : l'invitation ne la ressuscite pas.
     if (active === 0) return { status: "dissolved", ...base };
+    if (!invitation.team.isRecruiting || invitation.team.recruitmentMode === "CLOSED") return { status: "closed", ...base };
     const eligibility = await teamJoinEligibility(tx, user.id, communityId);
     if (eligibility === "cooldown") return { status: eligibility, ...base, cooldownEnd: await teamCooldownEndFor(tx, user.id, communityId) ?? undefined };
     if (eligibility !== "eligible") return { status: eligibility, ...base };
