@@ -45,11 +45,11 @@ describe("création de soirée : personne n'est prévenu d'office, vocabulaire s
     expect(planning).toContain("defaultCheckedIds={initialGuestIds}");
   });
   it("la page ne pré-coche personne, quel que soit l'utilisateur connecté (A13)", () => {
-    // Audit du 30/11 : « !!ZeyFro » apparaissait coché d'avance. Plus aucune source de
-    // pré-sélection (ni les amis de Potes, ni un id en dur) : le formulaire part vide.
+    // Audit du 30/11 : la création générale part vide. Seule la sélection explicite d'une équipe
+    // par son capitaine propose ensuite les membres actifs de cette équipe.
     expect(page).not.toContain("listFriendIds");
     expect(page).not.toContain("isFriendsEnabled");
-    expect(page).not.toContain("initialGuestIds");
+    expect(page).toContain("initialGuestIds={selectedTeam?.memberIds ?? []}");
   });
   it("pas de « deadline », « custom » ni « session » dans les textes visibles du formulaire", () => {
     const reminders = readFileSync("src/components/ReminderTimingsField.tsx", "utf8");
