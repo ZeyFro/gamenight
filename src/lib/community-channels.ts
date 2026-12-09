@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DEFAULT_COMMUNITY_SLUG, rememberDefaultCommunityIdFromLookup } from "@/lib/default-community";
 import { isCommunityIsolationEnabled, isMemberOfCommunity, resolveActiveCommunityId, communityMemberUserWhere } from "@/lib/community-isolation";
 import { isCommunityPickerEnabled } from "@/lib/community-picker";
+import { isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
 import {
   getSessionAnnounceConfig,
   getTournamentAnnounceConfig,
@@ -168,6 +169,14 @@ export async function pickCreationCommunityAndRecipients(
                 AND invitee_membership."communityId" = creator_community."communityId"
                 AND invitee_membership.status = 'ACTIVE'
                WHERE invitee.id = ANY(${[...new Set(candidateIds)]}::text[])
+                 AND (
+                   NOT ${isProfileVisibilityEnabled()}
+                   OR NOT EXISTS (
+                     SELECT 1 FROM "UserProfileVisibility" profile_visibility
+                     WHERE profile_visibility."userId" = invitee.id
+                       AND profile_visibility.visibility = 'HIDDEN'
+                   )
+                 )
                ORDER BY invitee.id
              ) AS "notifiedUserIds"
       FROM creator_community
@@ -184,7 +193,7 @@ export async function pickCreationCommunityAndRecipients(
   const communityId = await pickCreationCommunityId(userId);
   const notifiedUserIds = candidateIds.length
     ? (await prisma.user.findMany({
-        where: { AND: [{ id: { in: candidateIds } }, await communityMemberUserWhere(communityId)] },
+        where: { AND: [{ id: { in: candidateIds } }, await communityMemberUserWhere(communityId), profileVisibilityWhere()] },
         select: { id: true },
       })).map(({ id }) => id)
     : [];

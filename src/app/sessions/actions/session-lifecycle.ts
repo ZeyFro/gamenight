@@ -56,7 +56,6 @@ import {
   sessionPlayedMinutesSchema,
   VALIDATION_ERROR_KEY,
 } from "@/lib/validations";
-import { resolveSessionAudienceIds } from "@/lib/session-audience";
 
 export async function createSession(formData: FormData) {
   const startedAt = performance.now();
@@ -128,8 +127,7 @@ export async function createSession(formData: FormData) {
   // change. Sous isolation, sans aucune communauté on refuse (la soirée serait
   // sinon rattachée à `default` sans que le créateur en soit membre) ; seuls
   // des membres de CETTE communauté sont invités/mentionnables.
-  const visibleNotifyUserIds = await resolveSessionAudienceIds(user.id, notifyUserIds);
-  const { communityId, notifiedUserIds } = await pickCreationCommunityAndRecipients(user.id, visibleNotifyUserIds);
+  const { communityId, notifiedUserIds } = await pickCreationCommunityAndRecipients(user.id, notifyUserIds);
   if (isCommunityIsolationEnabled() && communityId === null) {
     redirect(`/sessions?error=${VALIDATION_ERROR_KEY}`);
   }

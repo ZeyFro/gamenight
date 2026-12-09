@@ -91,7 +91,13 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
         <option value="PUBLIC">Publique</option>
         <option value="APPLICATION">Sur candidature</option>
       </select>
-      <span>La visibilité règle qui peut découvrir la soirée. Elle ne choisit pas qui reçoit une invitation.</span>
+      <span>
+        La visibilité règle qui peut découvrir la soirée, pas qui reçoit une invitation.
+        Une soirée publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
+        jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une fois le vote terminé.
+        Pour une soirée sur candidature, règle les places sur sa page, dans « Places et liste d&apos;attente »,
+        une fois le jeu retenu.
+      </span>
     </label>}
     <NotifyRecipientsField potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} label="Invités et avis personnels" showScopes />
     <output className="text-xs font-medium text-muted" aria-live="polite">{visibility === "PUBLIC" ? "Publique" : visibility === "APPLICATION" ? "Sur candidature" : "Privée"} · {guestIds.length} {guestIds.length === 1 ? "invité" : "invités"}</output>

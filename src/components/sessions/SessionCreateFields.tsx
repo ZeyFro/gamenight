@@ -55,7 +55,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
         <option value="">Aucune équipe</option>
         {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
       </select>
-      <span>L'équipe organise la soirée ; visibilité et invités se règlent séparément.</span>
+      <span>L’équipe organise la soirée ; visibilité et invités se règlent séparément.</span>
     </label>}
 
     <SessionRecurrenceField />

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { creationMemberUserWhere, resolveActiveCommunityId } from "@/lib/community-isolation";
+import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { isFriendsEnabled } from "@/lib/friends-rules";
 
@@ -36,12 +37,13 @@ export async function listSessionAudienceCandidates(userId: string): Promise<Ses
   if (!users.length) return [];
 
   const ids = users.map(({ id }) => id);
+  const scopedDb = communityId ? await getScopedPrisma(userId) : null;
   const [friendRows, teamRows] = await Promise.all([
     isFriendsEnabled() ? prisma.friendship.findMany({
       where: { status: "ACCEPTED", OR: [{ requesterId: userId, addresseeId: { in: ids } }, { addresseeId: userId, requesterId: { in: ids } }] },
       select: { requesterId: true, addresseeId: true },
     }) : Promise.resolve([]),
-    communityId ? prisma.communityTeamMember.findMany({
+    communityId && scopedDb ? scopedDb.communityTeamMember.findMany({
       where: {
         userId: { in: ids },
         communityId,
