@@ -38,7 +38,7 @@ export function SessionRecurrenceField() {
   </>;
 }
 
-export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", initialTime = "", initialGuestIds = [], showRecurrence = true }: {
+export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", initialTime = "", initialGuestIds = [], showRecurrence = true, visibilityEnabled = false }: {
   potes: NotifyRecipientCandidate[];
   tags: NotifyTagOption[];
   minDate: string;
@@ -48,10 +48,12 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
   initialGuestIds?: string[];
   /** Faux quand le parent place lui-même `SessionRecurrenceField` (section « Options avancées »). */
   showRecurrence?: boolean;
+  visibilityEnabled?: boolean;
 }) {
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initialTime);
   const [guestIds, setGuestIds] = useState(() => potes.filter((pote) => initialGuestIds.includes(pote.id)).map((pote) => pote.id));
+  const [visibility, setVisibility] = useState("PRIVATE");
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [result, setResult] = useState<SlotSuggestionsResult | null>(null);
   const [pending, setPending] = useState(false);
@@ -82,7 +84,23 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
       <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-time">Heure</label><input id="session-time" type="time" name="time" required value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} /></div>
     </div>
     {showRecurrence && <SessionRecurrenceField />}
-    <NotifyRecipientsField potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} />
+    {visibilityEnabled && <label className="flex flex-col gap-1 text-xs text-muted">
+      Visibilité de la soirée
+      <select name="visibility" value={visibility} onChange={(event) => setVisibility(event.target.value)} className={inputClass}>
+        <option value="PRIVATE">Privée</option>
+        <option value="PUBLIC">Publique</option>
+        <option value="APPLICATION">Sur candidature</option>
+      </select>
+      <span>
+        La visibilité règle qui peut découvrir la soirée, pas qui reçoit une invitation.
+        Une soirée publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
+        jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une fois le vote terminé.
+        Pour une soirée sur candidature, règle les places sur sa page, dans « Places et liste d&apos;attente »,
+        une fois le jeu retenu.
+      </span>
+    </label>}
+    <NotifyRecipientsField potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} label="Invités et avis personnels" showScopes />
+    <output className="text-xs font-medium text-muted" aria-live="polite">{visibility === "PUBLIC" ? "Publique" : visibility === "APPLICATION" ? "Sur candidature" : "Privée"} · {guestIds.length} {guestIds.length === 1 ? "invité" : "invités"}</output>
     <section className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4" aria-labelledby="slot-suggestions-title" aria-busy={pending}>
       <h3 id="slot-suggestions-title" className="text-sm font-semibold">✦ Trouver le bon créneau</h3>
       <p className="text-xs leading-relaxed text-muted">Pour toi et les personnes cochées, sur les 7 prochains jours. Départs entre 18 h et 23 h 30.</p>

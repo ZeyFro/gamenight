@@ -28,6 +28,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { createRouletteAction } from "./actions";
 import { pageMetadata } from "@/lib/page-title";
+import { listSessionAudienceCandidates } from "@/lib/session-audience";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 
 export const metadata = pageMetadata("Roulette");
 
@@ -214,12 +216,7 @@ async function CreerTab({
   defaultDate: string;
   defaultTime: string;
 }) {
-  const potesRaw = await prisma.user.findMany({
-    where: { id: { not: userId }, ...(await creationMemberUserWhere(userId)) },
-    select: { id: true, discordName: true, discordAvatar: true, color: true },
-    orderBy: { discordName: "asc" },
-  });
-  const potes = potesRaw.map((p) => ({ ...p, tagIds: [] as string[] }));
+  const potes = await listSessionAudienceCandidates(userId);
 
   return (
     <Card>
@@ -273,7 +270,7 @@ async function CreerTab({
           </select>
         </div>
 
-        <NotifyRecipientsField potes={potes} fieldName="participantId" label="Participants" />
+        <NotifyRecipientsField potes={potes} fieldName="participantId" label="Participants" defaultSelection="none" showScopes />
 
         <Button type="submit" variant="primary" fullWidthOnMobile>
           Créer la roulette 🎰
@@ -350,7 +347,7 @@ async function InstantMode({ user }: { user: User }) {
     }),
     communityId ? prisma.gameStyleProfile.findUnique({ where: { communityId_userId: { communityId, userId: user.id } }, select: { tryharder: true, ambianceur: true, stratege: true, chaos: true } }) : null,
     prisma.user.findMany({
-      where: { id: { not: user.id }, ...(await creationMemberUserWhere(user.id)) },
+      where: { AND: [{ id: { not: user.id } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
       select: {
         id: true,
         discordName: true,

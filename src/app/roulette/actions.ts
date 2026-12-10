@@ -31,6 +31,7 @@ import { createRouletteResultSession } from "@/lib/sessions";
 import { resolveNotifiedUserIds } from "@/lib/notify-recipients";
 import { vetoRouletteGame, type RouletteVetoResult } from "@/lib/roulette-veto-db";
 import { RATE_LIMIT_ERROR_KEY } from "@/lib/rate-limit";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 
 /**
  * Créer la soirée depuis le résultat de la roue (Sprint 3, /roulette).
@@ -81,7 +82,7 @@ export async function createSessionFromRouletteAction(formData: FormData) {
   // (même garde défensive que `createSession`/ping sélectif) — le créateur
   // est toujours inclus même s'il a été retiré côté client par erreur.
   const validUsers = await prisma.user.findMany({
-    where: { id: { in: participantIds }, ...(await creationMemberUserWhere(user.id)) },
+    where: { AND: [{ id: { in: participantIds } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
     select: { id: true },
   });
   const finalParticipantIds = [...new Set([user.id, ...validUsers.map((u) => u.id)])];
@@ -168,7 +169,7 @@ export async function createRouletteAction(formData: FormData) {
   // Même garde défensive que `createSession`/ping sélectif — le créateur
   // est toujours inclus même s'il a été retiré côté client par erreur.
   const validUsers = await prisma.user.findMany({
-    where: { id: { in: participantIds }, ...(await creationMemberUserWhere(user.id)) },
+    where: { AND: [{ id: { in: participantIds } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
     select: { id: true },
   });
   const finalParticipantIds = [...new Set([user.id, ...validUsers.map((u) => u.id)])];
