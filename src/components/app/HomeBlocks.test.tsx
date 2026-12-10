@@ -51,17 +51,24 @@ describe("bloc « Qui est dispo ce soir »", () => {
   it("« Qui joue ce soir ? » ouverte : joueurs par jeu et bouton vers /ce-soir", () => {
     render(
       <HomeAvailabilityBlock
-        availability={{ mode: "tonight", players: [{ game: "Catan", names: ["Ana", "Bob"] }], iAmAvailable: false }}
+        availability={{ mode: "tonight", players: [{ game: "Catan", gameId: "game-catan", players: [{ id: "ana", name: "Ana" }, { id: "bob", name: "Bob" }] }], iAmAvailable: false }}
+        viewerId="viewer"
       />
     );
     expect(screen.getByText("Catan")).toBeTruthy();
     expect(screen.getByText(/Ana, Bob/)).toBeTruthy();
     expect(hrefOf("Je suis dispo")).toBe("/ce-soir");
+    expect(hrefOf("Jouer ensemble")).toBe("/jouer-maintenant?gameId=game-catan&notifyUserIds=ana%2Cbob");
   });
 
   it("déjà dispo : le bouton propose de modifier", () => {
-    render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [{ game: "Catan", names: ["Moi"] }], iAmAvailable: true }} />);
+    render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [{ game: "Catan", gameId: "game-catan", players: [{ id: "viewer", name: "Moi" }] }], iAmAvailable: true }} viewerId="viewer" />);
     expect(hrefOf("Modifier ma dispo")).toBe("/ce-soir");
+  });
+
+  it("ne propose pas à la personne de se prévenir elle-même", () => {
+    render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [{ game: "Catan", gameId: "game-catan", players: [{ id: "ana", name: "Ana" }, { id: "bob", name: "Bob" }] }], iAmAvailable: true }} viewerId="ana" />);
+    expect(hrefOf("Jouer ensemble")).toBe("/jouer-maintenant?gameId=game-catan&notifyUserIds=bob");
   });
 
   it("personne : message vide", () => {

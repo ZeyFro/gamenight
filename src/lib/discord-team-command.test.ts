@@ -20,7 +20,7 @@ let discordId = "234567890123456789";
 let seq = 0;
 const teamId = "team-1";
 const team = (overrides: Record<string, unknown> = {}) => ({
-  id: teamId, name: "Valheim", platform: "PC", maxMembers: 6, isRecruiting: true,
+  id: teamId, name: "Valheim", platform: "PC", maxMembers: 6, isRecruiting: true, recruitmentMode: "OPEN",
   _count: { members: 3 }, game: { name: "Valheim" }, members: [{ userId: "user-1" }],
   ...overrides,
 });

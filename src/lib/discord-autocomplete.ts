@@ -1,6 +1,7 @@
 import { buildAutocompleteResponse } from "@/lib/discord-tournament-autocomplete";
 import { buildSessionAutocompleteResponse } from "@/lib/discord-session-autocomplete";
 import { buildRoleAutocompleteResponse } from "@/lib/discord-role-autocomplete";
+import { buildProjectAutocompleteResponse } from "@/lib/discord-project-autocomplete";
 import { logger } from "@/lib/logger";
 
 type AutocompleteResult = { status: 200 | 400; body?: unknown };
@@ -49,5 +50,6 @@ export async function handleSignedAutocomplete(
   if (name === "tournoi") return withinBudget(Promise.resolve(buildAutocompleteResponse(body, timestamp)), "tournoi");
   if (name === "soiree") return withinBudget(Promise.resolve(buildSessionAutocompleteResponse(body, timestamp)), "soiree");
   if (name === "role") return withinBudget(Promise.resolve(buildRoleAutocompleteResponse(body, timestamp)), "role");
+  if (name === "projet") return withinBudget(Promise.resolve(buildProjectAutocompleteResponse(body, timestamp)), "projet");
   return { status: 400 };
 }

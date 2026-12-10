@@ -91,7 +91,7 @@ describe("message et note", () => {
 describe("groupTonightByGame", () => {
   const listing = (game: string, id: string, message = buildTonightMessage()) => ({
     message,
-    game: { name: game },
+    game: { id: `game-${game.toLowerCase().replaceAll(" ", "-")}`, name: game },
     createdBy: { id, discordName: id },
   });
 
@@ -104,8 +104,8 @@ describe("groupTonightByGame", () => {
       listing("Valheim", "dave", "Il manque un quatrième"),
     ]);
     expect(groups).toEqual([
-      { game: "Among Us", players: [{ id: "bob", discordName: "bob", note: "" }, { id: "carol", discordName: "carol", note: "dès 22h" }] },
-      { game: "Valheim", players: [{ id: "alice", discordName: "alice", note: "" }] },
+      { game: "Among Us", gameId: "game-among-us", players: [{ id: "bob", discordName: "bob", note: "" }, { id: "carol", discordName: "carol", note: "dès 22h" }] },
+      { game: "Valheim", gameId: "game-valheim", players: [{ id: "alice", discordName: "alice", note: "" }] },
     ]);
   });
 });

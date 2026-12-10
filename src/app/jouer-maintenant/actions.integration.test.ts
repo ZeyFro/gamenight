@@ -125,6 +125,20 @@ describe.skipIf(!TEST_DATABASE_URL)("createInstantSessionAction (vraie server ac
     expect(deliveries.map((d) => d.recipientKey).sort()).toEqual(guests.map((g) => `user:${g.id}`).sort());
   });
 
+  it("le préremplissage ne peut notifier aucun membre d'une autre communauté", async () => {
+    const { creator, guests, game } = await setup(1);
+    const otherCommunity = await db.community.create({ data: { slug: uniq("other-community"), name: "Autre communauté" } });
+    const outsider = await db.user.create({ data: { discordId: uniq("outsider"), discordName: "Autre serveur" } });
+    await db.membership.create({ data: { userId: outsider.id, communityId: otherCommunity.id, status: "ACTIVE" } });
+    authMock.mockResolvedValue({ user: { discordId: creator.discordId, sessionCreatedAt: Date.now() } });
+
+    await runAndGetRedirect(actions.createInstantSessionAction(formData(game.id, [guests[0].id, outsider.id])));
+
+    const session = await db.instantSession.findFirstOrThrow({ where: { createdById: creator.id } });
+    expect(session.notifiedUserIds).toEqual([guests[0].id]);
+    expect(await db.notificationDelivery.count({ where: { recipientKey: `user:${outsider.id}`, targetSlot: { contains: session.id } } })).toBe(0);
+  });
+
   it("tous les potes cochés par défaut (20 invités) : aucune erreur, 20 MP en file", async () => {
     const { creator, guests, game } = await setup(20);
 

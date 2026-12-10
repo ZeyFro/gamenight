@@ -166,7 +166,7 @@ async function HomeContent({
       const board = await getTonightBoard(user.id, tonightCommunityId, wallClockNow());
       return {
         mode: "tonight",
-        players: board.players.map((group) => ({ game: group.game, names: group.players.map((p) => p.discordName) })),
+        players: board.players.map((group) => ({ game: group.game, gameId: group.gameId, players: group.players.map((p) => ({ id: p.id, name: p.discordName })) })),
         iAmAvailable: board.myGames.length > 0,
       };
     }
@@ -235,7 +235,7 @@ async function HomeContent({
               : null
           }
         />
-        <HomeAvailabilityBlock availability={availability} />
+        <HomeAvailabilityBlock availability={availability} viewerId={user.id} />
         <HomeTowerBlock tower={tower} />
       </div>
     </PullToRefresh>

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlayerClassifiedCommunityId } from "@/lib/player-classifieds";
 import { getTonightBoard } from "@/lib/tonight";
 import { uniqueGameOptions } from "@/lib/game-search";
-import { TONIGHT_MAX_GAMES, TONIGHT_NOTE_MAX_LENGTH, isTonightEnabled } from "@/lib/tonight-rules";
+import { TONIGHT_MAX_GAMES, TONIGHT_NOTE_MAX_LENGTH, instantSessionPrefillHref, isTonightEnabled } from "@/lib/tonight-rules";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -106,6 +106,11 @@ export default async function TonightPage({
                   <p className="text-sm text-muted">
                     {group.players.map((p) => (p.note ? `${p.discordName} (${p.note})` : p.discordName)).join(" · ")}
                   </p>
+                  {group.players.some((player) => player.id !== user.id) && (
+                    <Link href={instantSessionPrefillHref(group.gameId, group.players.filter((player) => player.id !== user.id).map((player) => player.id))} className="self-start text-sm font-medium text-accent underline">
+                      Jouer ensemble
+                    </Link>
+                  )}
                 </Card>
               </li>
             ))}

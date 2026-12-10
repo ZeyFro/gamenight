@@ -68,12 +68,15 @@ Cahier C061 : « structure vérifiée, sauvegarde, tests, retour arrière, valid
 | Tests | Suite Postgres de la CI (4 tranches) sur une base jetable après `prisma migrate deploy` ; `migrations-rollback.integration.test.ts` | — |
 | Retour arrière | `prisma/rollbacks/<nom>.sql` obligatoire pour toute migration à partir du 23/11/2026, en-tête « manuel », jamais exécuté par un script ni un workflow, sans `DROP DATABASE`/`TRUNCATE` | Exécuter le fichier à la main sur une branche Neon, après décision du propriétaire |
 | Validation de la bascule | Garde de build « anti-fenêtre » en lecture seule (`scripts/assert-migrations-applied.mjs`, `MIGRATION_GATE_ENFORCE`) ; le build n'exécute aucune migration ; run « Migrations Production » vert avant la PR suivante | Lire le run vert après chaque fusion avec migration |
+| Lot C (#881), `20261209110000_team_recruitment_modes` | Migration additive : un enum et une colonne `CommunityTeam.recruitmentMode`, valeur par défaut `OPEN`, équipes déjà `isRecruiting=false` initialisées à `CLOSED`; critères structure/rollback (`src/lib/migrations-criteres.test.ts`, `src/lib/migrations-rollback.test.ts`) et exécution PostgreSQL (CI après `prisma migrate deploy`, `src/lib/migrations-rollback.integration.test.ts`); rollback manuel `prisma/rollbacks/20261209110000_team_recruitment_modes.sql` | Avant toute application en Production, créer une sauvegarde Neon datée; après fusion, vérifier « Migrations Production » vert et que la bascule est appliquée avant la PR suivante |
 
 ## Retour arrière d'une migration (cahier §21.4)
 
 Chaque migration créée à partir du 23 novembre 2026 a un fichier **manuel** `prisma/rollbacks/<nom>.sql` (garde : `src/lib/migrations-rollback.test.ts`). Il n'est **jamais** exécuté automatiquement. La CI le valide (`src/lib/migrations-rollback.integration.test.ts`) : sur la base de test, dans une transaction toujours annulée, retour arrière puis migration rejouée, sans erreur et sans changement final du schéma.
 
 Une migration additive gêne rarement : l'ancien code ignore les colonnes en plus. **Préférer revenir au code précédent (Instant Rollback Vercel) en laissant la migration en place.** Le retour arrière SQL ne sert que si la migration elle-même pose problème.
+
+Pour `20261209110000_team_recruitment_modes`, le retour manuel `prisma/rollbacks/20261209110000_team_recruitment_modes.sql` retire uniquement la colonne de mode et son enum après retour au code antérieur. Les choix de recrutement enregistrés seront perdus; les équipes, membres et autres données restent en place. Les gardes `src/lib/migrations-rollback.test.ts` et `src/lib/migrations-criteres.test.ts` exigent ce fichier et le contrôle C061.
 
 Si Maxime décide de défaire une migration :
 

@@ -37,7 +37,7 @@ describe("guide assisté : pas de validation fictive", () => {
     expect(screen.getByRole("link", { name: "Mes rôles de jeu" }).getAttribute("href")).toBe("/profil/roles");
     expect(screen.getByLabelText("Actions de cette étape").querySelectorAll("a")).toHaveLength(4);
     fireEvent.click(screen.getByRole("button", { name: "Suivant" }));
-    expect(screen.getByRole("link", { name: "Choisir un défi avec /tower defi" }).getAttribute("href")).toBe("https://discord.com/channels/123456789012345678/234567890123456789");
+    expect(screen.getByRole("link", { name: "Choisir un défi dans GameNight" }).getAttribute("href")).toBe("/tower");
   });
   it("masque le raccourci Discord quand la communauté ne fournit pas de salon de commandes", () => {
     render(<OnboardingFlow progress={{ ...empty, steamSkipped: true }} />);
@@ -48,8 +48,8 @@ describe("guide assisté : pas de validation fictive", () => {
     render(<OnboardingFlow progress={{ ...empty, steamSkipped: true, planningReady: true }} commandsChannelUrl="https://discord.com/channels/123456789012345678/234567890123456789" />);
     fireEvent.click(screen.getByRole("button", { name: "Suivant" }));
     expect(screen.getByRole("heading", { name: "Ton premier objectif d'étage" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Choisir un défi avec /tower defi" })).toBeTruthy();
-    expect(screen.getByLabelText("Actions de cette étape").querySelectorAll("a")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Choisir un défi dans GameNight" })).toBeTruthy();
+    expect(screen.getByLabelText("Actions de cette étape").querySelectorAll("a")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Suivant" }));
     expect(screen.getByRole("heading", { name: "Jouer avec le groupe" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Organiser une soirée" })).toBeTruthy();
@@ -61,7 +61,7 @@ describe("guide assisté : pas de validation fictive", () => {
     fireEvent.click(screen.getByRole("button", { name: "Suivant" }));
     expect(screen.getByRole("heading", { name: "Jouer avec le groupe" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Ton premier objectif d'étage" })).toBeNull();
-    expect(screen.queryByText("Choisir un défi avec /tower defi")).toBeNull();
+    expect(screen.queryByText("Choisir un défi dans GameNight")).toBeNull();
     expect(screen.getByRole("button", { name: "Terminer le guide" })).toBeTruthy();
   });
   it("persiste le choix sans Steam avant de poursuivre, et montre un échec", async () => {
@@ -94,8 +94,9 @@ describe("popup de connexion", () => {
     mocks.path = "/profil";
     render(<OnboardingPrompt userId="a" progress={{ ...empty, guideCompleted: true }} />);
     await screen.findByRole("dialog");
-    expect(screen.getByRole("link", { name: "Lier Steam maintenant" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Renseigner mes disponibilités" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Trouver une partie maintenant" }).getAttribute("href")).toBe("/jouer-maintenant");
+    expect(screen.getByRole("link", { name: "Lier Steam après ma première partie" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Renseigner mes disponibilités plus tard" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Plus tard/ }));
     expect(mocks.complete).not.toHaveBeenCalled();
     expect(Number(localStorage.getItem("gn:onboarding-snooze:a"))).toBeGreaterThan(0);

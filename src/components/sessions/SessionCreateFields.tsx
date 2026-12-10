@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { GameWarnings } from "@/components/GameWarnings";
 import type { GameWarningsData } from "@/lib/game-warnings";
 import type { NotifyRecipientCandidate, NotifyTagOption } from "@/components/NotifyRecipientsField";
@@ -19,7 +22,7 @@ export function isAdvancedCreateError(error: string | undefined): boolean {
  * valeurs par défaut d'avant.
  */
 export function SessionCreateFields({ teamOptions, visibilityEnabled, preselectedGame, potes, tagOptions, minDate, prefillDate, prefillTime, initialGuestIds = [], error }: {
-  teamOptions: { id: string; name: string }[];
+  teamOptions: { id: string; name: string; memberIds: string[] }[];
   visibilityEnabled: boolean;
   preselectedGame: (GameWarningsData & { id: string; name: string }) | null;
   potes: NotifyRecipientCandidate[];
@@ -30,6 +33,8 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
   initialGuestIds?: string[];
   error?: string;
 }) {
+  const [selectedTeamId, setSelectedTeamId] = useState("");
+  const selectedTeam = teamOptions.find((team) => team.id === selectedTeamId);
   return (
     <>
     <h2 id="nouvelle-soiree" className="scroll-mt-24 font-semibold text-foreground">Nouvelle soirée</h2>
@@ -42,7 +47,16 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </div>
     )}
 
-    <SessionPlanningFields potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={initialGuestIds} showRecurrence={false} />
+    {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
+      Associer à une équipe (facultatif)
+      <select name="communityTeamId" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
+        <option value="">Aucune équipe</option>
+        {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+      </select>
+      <span>La création de la soirée confirme l’invitation des membres cochés de l’équipe. Tu peux modifier la sélection avant de créer.</span>
+    </label>}
+
+    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibilityEnabled={visibilityEnabled} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <label className="flex flex-col gap-1 text-xs text-muted">
@@ -50,33 +64,6 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       <input name="name" type="text" maxLength={80} placeholder="Ex. : Soirée coop du vendredi" autoComplete="off" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" />
     </label>
 
-    {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
-      Associer à une équipe (facultatif)
-      <select name="communityTeamId" defaultValue="" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-        <option value="">Aucune équipe</option>
-        {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-      </select>
-      <span>La soirée reste privée selon ses invitations habituelles.</span>
-    </label>}
-
-    {visibilityEnabled && (
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Visibilité
-        <select name="visibility" defaultValue="PRIVATE" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-          <option value="PRIVATE">Privée — sur invitation uniquement</option>
-          <option value="PUBLIC">Publique — tout membre peut rejoindre</option>
-          <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
-        </select>
-        <span>
-          Une soirée privée reste invisible à toute personne non invitée. Une soirée
-          publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
-          jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une
-          fois le vote terminé. Pour une soirée sur candidature, le nombre de places se
-          règle sur la page de la soirée, dans le bloc « Places et liste d’attente »,
-          une fois le jeu retenu : au-delà, les participants passent en liste d’attente.
-        </span>
-      </label>
-    )}
 
     <SessionRecurrenceField />
 

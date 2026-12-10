@@ -8,6 +8,7 @@ import { towerProofRuleNotice } from "@/lib/tower-challenge-categories";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { formatDateTimeFr } from "@/lib/wallclock";
 import { plural } from "@/lib/plural";
+import { instantSessionPrefillHref } from "@/lib/tonight-rules";
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -57,14 +58,14 @@ export function HomeTonightBlock({ next }: { next: HomeNextSession | null }) {
 }
 
 export type HomeAvailability =
-  | { mode: "tonight"; players: { game: string; names: string[] }[]; iAmAvailable: boolean }
+  | { mode: "tonight"; players: { game: string; gameId: string; players: { id: string; name: string }[] }[]; iAmAvailable: boolean }
   | { mode: "week"; availableCount: number; totalUsers: number };
 
 /**
  * Bloc 2 : qui est dispo ce soir. « Qui joue ce soir ? » (`/ce-soir`) quand elle est ouverte,
  * sinon le compte de la soirée du jour dans les dispos de la semaine (`/disponibilites`).
  */
-export function HomeAvailabilityBlock({ availability }: { availability: HomeAvailability }) {
+export function HomeAvailabilityBlock({ availability, viewerId }: { availability: HomeAvailability; viewerId?: string }) {
   if (availability.mode === "week") {
     const { availableCount, totalUsers } = availability;
     return (
@@ -80,7 +81,7 @@ export function HomeAvailabilityBlock({ availability }: { availability: HomeAvai
       </Block>
     );
   }
-  const total = availability.players.reduce((sum, group) => sum + group.names.length, 0);
+  const total = availability.players.reduce((sum, group) => sum + group.players.length, 0);
   return (
     <Block id="home-availability" title="Qui est dispo ce soir">
       {total === 0 ? (
@@ -90,7 +91,12 @@ export function HomeAvailabilityBlock({ availability }: { availability: HomeAvai
           {availability.players.map((group) => (
             <li key={group.game} className="min-w-0 break-words">
               <span className="font-medium text-foreground">{group.game}</span>
-              <span className="text-muted"> · {group.names.join(", ")}</span>
+              <span className="text-muted"> · {group.players.map((player) => player.name).join(", ")}</span>
+              {viewerId && group.players.some((player) => player.id !== viewerId) && (
+                <Link className="ml-2 font-medium text-accent underline" href={instantSessionPrefillHref(group.gameId, group.players.filter((player) => player.id !== viewerId).map((player) => player.id))}>
+                  Jouer ensemble
+                </Link>
+              )}
             </li>
           ))}
         </ul>
