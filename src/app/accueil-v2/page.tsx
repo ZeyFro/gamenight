@@ -1,4 +1,4 @@
-import { xpLevelLabel } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -74,7 +74,7 @@ export default async function AccueilV2Page() {
               )}
             </h1>
             <p className="mt-0.5 text-xs text-muted">
-              {xpLevelLabel(d.level)} · {d.title} · {d.rank.name}
+              {levelTierLabel(d.level)} · {d.title}
             </p>
           </div>
         </ParallaxHeader>

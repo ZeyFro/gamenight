@@ -5,7 +5,8 @@ import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { getMemberStats, lockCommunityProgress, ZERO_MEMBER_STATS, type CommunityProgress } from "@/lib/member-stats";
 import { announceLevelUp } from "@/lib/discord-level-up";
-import { VOTE_XP_CAP_PER_SESSION, computeAwardedAmount, countSessionVoteGains, didLevelUp, levelForXp, rankForLevel, titleForLevel, xpLevelLabel, xpWindowCap } from "@/lib/xp";
+import { VOTE_XP_CAP_PER_SESSION, computeAwardedAmount, countSessionVoteGains, didLevelUp, levelForXp, titleForLevel, xpWindowCap } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { createNotification } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
 import { attemptDefaultRewardDelivery, persistRewardNotice, type RewardNotice } from "@/lib/reward-notifications";
@@ -120,7 +121,7 @@ export async function awardXp(
       }
       await createNotification({
         userId, communityId: id, type: "LEVEL_UP", title: "🎉 Niveau d’XP supérieur !",
-        message: xpLevelLabel(result.beforeLevel) + " → " + xpLevelLabel(result.afterLevel) + " · " + titleForLevel(result.afterLevel) + " · " + rankForLevel(result.afterLevel).name,
+        message: levelTierLabel(result.beforeLevel) + " → " + levelTierLabel(result.afterLevel) + " · " + titleForLevel(result.afterLevel),
       });
     }
     return { leveledUp: result.leveledUp, awarded: result.awarded };
