@@ -67,8 +67,9 @@ try {
   await assert.rejects(fetch(origin), "Port Next déjà occupé");
   mkdirSync(output, { recursive: true });
 
-  // Fixtures isolées : une communauté, cinq comptes fictifs.
-  const community = await db.community.create({ data: { slug: run, name: run, status: "ACTIVE" } });
+  // Fixtures isolées : deux communautés, six comptes fictifs.
+  const community = await db.community.create({ data: { slug: run, name: run, status: "ACTIVE", playerClassifiedsEnabled: true } });
+  const otherCommunity = await db.community.create({ data: { slug: `${run}-autre`, name: `${run} autre`, status: "ACTIVE" } });
   const people = {};
   for (const [key, label, role] of [["alice", "Alice", "OWNER"], ["bob", "Bob", "MEMBER"], ["carol", "Carol", "MEMBER"], ["dave", "Dave", "MEMBER"]]) {
     const user = await db.user.create({ data: { discordId: `${run}-${key}`, discordName: label, onboardingCompleted: true, activeCommunityId: community.id } });
@@ -79,6 +80,8 @@ try {
   // vérifier /admin en largeur mobile (audit visuel A19). Aucun autre scénario ne dépend de son absence d'accès admin.
   await db.user.update({ where: { id: people.alice.id }, data: { role: "ADMIN" } });
   people.eve = await db.user.create({ data: { discordId: `${run}-eve`, discordName: "Eve", onboardingCompleted: true } });
+  people.frank = await db.user.create({ data: { discordId: `${run}-frank`, discordName: "Frank compte vide", onboardingCompleted: false, activeCommunityId: otherCommunity.id } });
+  await db.membership.create({ data: { userId: people.frank.id, communityId: otherCommunity.id, role: "MEMBER" } });
   const { alice, bob, carol, dave } = people;
   const games = {};
   for (const name of ["Alpha", "Beta"]) {
@@ -102,6 +105,16 @@ try {
   const recipeCategory = await db.superlativeCategory.create({ data: { icon: "🏅", name: `MVP de la soirée ${run.slice(-6)}`, modifiedById: alice.id } });
   superlativeCategoryState.recipeCategoryId = recipeCategory.id;
   const notificationSourceIds = [veto.id, emptyVote.id];
+  for (const user of [bob, carol]) {
+    await db.playerClassified.create({ data: {
+      communityId: community.id, gameId: games.Alpha.id, createdById: user.id,
+      message: "🟢 Dispo ce soir", createdAt: new Date(), expiresAt: new Date(Date.now() + 6 * 60 * 60_000),
+    } });
+  }
+  await db.playerClassified.create({ data: {
+    communityId: community.id, gameId: games.Alpha.id, createdById: dave.id,
+    message: "🟢 Dispo ce soir expirée", createdAt: new Date(Date.now() - 25 * 60 * 60_000), expiresAt: new Date(Date.now() - 60 * 60_000),
+  } });
   async function doneSession(participants) {
     const created = await session({ date: day(-1), status: "DONE", decidedGameId: games.Alpha.id, superlativeVotingClosed: false, superlativeVotingDeadline: new Date(Date.now() + 86_400_000) });
     const proposal = await db.proposal.create({ data: { sessionId: created.id, gameId: games.Alpha.id, proposedById: alice.id } });
@@ -138,7 +151,7 @@ try {
   Object.assign(childEnv, {
     NODE_ENV: "development", TEST_DATABASE_URL: database.href, DATABASE_URL: database.href,
     AUTH_SECRET: secret, AUTH_URL: origin, NEXTAUTH_URL: origin, NEXT_TELEMETRY_DISABLED: "1",
-    COMMUNITY_ISOLATION_ENABLED: "true", VOTE_VETO_ENABLED: "true",
+    COMMUNITY_ISOLATION_ENABLED: "true", VOTE_VETO_ENABLED: "true", WHO_PLAYS_TONIGHT_ENABLED: "true",
     GAMENIGHT_RECIPE_BLOB_ORIGIN: "http://127.0.0.1:3118",
     NODE_OPTIONS: `--import=${pathToFileURL(resolve("scripts/recette-medias-transport.mjs")).href}`,
   });
@@ -172,6 +185,7 @@ try {
   const pageFor = async user => pageIn(await contextFor(user));
   const pages = globalThis.recettePages = {};
   for (const key of ["alice", "bob", "carol", "dave", "eve"]) pages[key] = await pageFor(people[key]);
+  pages.frank = await pageFor(people.frank);
 
   // ---------- VETO ----------
   const vetoUrl = `${origin}/sessions/${veto.id}`;
@@ -382,6 +396,52 @@ try {
   });
 
   // ---------- MOBILE 390x844 ----------
+  await step("mobile : compte vide peut trouver une partie avant Steam et le planning", async () => {
+    const page = pages.frank;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+    await page.evaluate(id => localStorage.removeItem(`gn:onboarding-snooze:${id}`), people.frank.id);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    assert.equal(await dialog.getByRole("link", { name: "Trouver une partie maintenant" }).getAttribute("href"), "/jouer-maintenant");
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+    assert.ok(scrollWidth <= innerWidth, `débordement ${scrollWidth} > ${innerWidth}`);
+    await page.screenshot({ path: resolve(output, "mobile-compte-vide-premiere-partie.png"), fullPage: true });
+    return `${scrollWidth}<=${innerWidth}; first play is primary`;
+  });
+  await step("mobile : invitation de soirée reçue", async () => {
+    const page = pages.bob;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${origin}/sessions/${veto.id}`, { waitUntil: "domcontentloaded" });
+    await page.getByText(label("Alpha")).first().waitFor();
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+    assert.ok(scrollWidth <= innerWidth, `débordement ${scrollWidth} > ${innerWidth}`);
+    await page.screenshot({ path: resolve(output, "mobile-invitation-soiree-recue.png"), fullPage: true });
+    return `${scrollWidth}<=${innerWidth}`;
+  });
+  await step("mobile : annonces expirées masquées et volontaires préremplis sans création automatique", async () => {
+    const page = pages.alice;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${origin}/ce-soir`, { waitUntil: "domcontentloaded" });
+    const tonightLink = page.getByRole("link", { name: "Jouer ensemble" }).first();
+    await tonightLink.waitFor();
+    assert.match(await tonightLink.getAttribute("href"), new RegExp(`^/jouer-maintenant\\?gameId=${games.Alpha.id}&notifyUserIds=`));
+    assert.ok(!(await bodyText(page)).includes("Dave"), "annonce expirée visible sur /ce-soir");
+    await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+    const inviteLink = page.getByRole("link", { name: "Jouer ensemble" }).first();
+    await inviteLink.waitFor();
+    assert.ok(!(await bodyText(page)).includes("Dave"), "annonce expirée visible");
+    await inviteLink.click();
+    await page.getByText(`🎮 ${label("Alpha")}`).waitFor();
+    const recipientIds = await page.locator('input[name="notifyUserId"]:checked').evaluateAll(inputs => inputs.map(input => input.value).sort());
+    assert.deepEqual(recipientIds, [bob.id, carol.id].sort());
+    assert.equal(await db.instantSession.count({ where: { createdById: alice.id } }), 0, "une partie est créée avant confirmation");
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+    assert.ok(scrollWidth <= innerWidth, `débordement ${scrollWidth} > ${innerWidth}`);
+    await page.screenshot({ path: resolve(output, "mobile-dispos-jeu-et-volontaires.png"), fullPage: true });
+    return `${scrollWidth}<=${innerWidth}; 2 guests checked, no session created`;
+  });
   for (const [name, user, path, ready] of [
     ["session veto", "bob", `/sessions/${veto.id}`, page => page.getByText(label("Alpha")).first()],
     ["vote MVP après clôture", "alice", `/sessions/${mvp.id}/vote-superlatifs`, page => page.getByText("Alice — 2 voix")],

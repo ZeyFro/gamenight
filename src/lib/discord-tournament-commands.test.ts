@@ -22,6 +22,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/tournament-registration", () => ({ registerTournamentParticipant: mocks.register }));
 vi.mock("@/lib/tournament-unregistration", () => ({ unregisterTournamentParticipant: mocks.unregister }));
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: mocks.edit }));
+vi.mock("@/lib/discord-links", () => ({ gameNightLine: (path: string) => `https://gamenight.example${path}` }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import {
@@ -29,6 +30,9 @@ import {
   loadTournamentDetail,
   renderTournamentDetail,
   renderTournamentList,
+  renderMyRegistrations,
+  loadTournaments,
+  listMyRegistrations,
   statusesForFilter,
   tournamentCommandEnabled,
   type TournamentView,
@@ -46,6 +50,11 @@ const view = (over: Partial<TournamentView> = {}): TournamentView => ({
   status: "REGISTRATION",
   statusLabel: "inscriptions ouvertes",
   format: "solo",
+  registeredCount: 3,
+  capacity: 8,
+  unit: "joueurs",
+  isTeamTournament: false,
+  roundRobin: false,
   players: 3,
   maxPlayers: 8,
   creatorName: "Maxime",
@@ -54,7 +63,7 @@ const view = (over: Partial<TournamentView> = {}): TournamentView => ({
   ...over,
 });
 
-const row = (over: Record<string, unknown> = {}) => ({
+  const row = (over: Record<string, unknown> = {}) => ({
   id: TOURNOI,
   name: "Coupe d’hiver",
   status: "REGISTRATION",
@@ -64,7 +73,8 @@ const row = (over: Record<string, unknown> = {}) => ({
   createdBy: { discordName: "Maxime" },
   champion: null,
   championTeam: null,
-  _count: { participants: 3 },
+  teamSettings: null,
+  _count: { participants: 3, teamEntries: 0 },
   ...over,
 });
 
@@ -182,11 +192,69 @@ describe("/tournoi — lecture seule", () => {
     expect(text).not.toContain(DISCORD);
   });
 
+  it("affiche cinq équipes en unités d’équipe, un lien vers la poule et aucun compteur individuel", () => {
+    const teamTournament = view({ format: "par équipes", registeredCount: 5, capacity: 5, unit: "équipes", isTeamTournament: true, roundRobin: true });
+    const list = renderTournamentList([teamTournament], "The Tower");
+    const detail = renderTournamentDetail(teamTournament);
+    const myRegistrations = renderMyRegistrations([teamTournament]);
+
+    expect(list).toContain("5/5 équipes");
+    expect(list).toContain("poule unique");
+    expect(list).not.toContain("10/10");
+    expect(detail).toContain("/tournois/equipes/tournoi-1");
+    expect(myRegistrations).toContain("5/5 équipes");
+    expect(myRegistrations).not.toContain("joueurs");
+  });
+
+  it("filtre la liste selon les accès privés du membre et lit les entrées équipe", async () => {
+    vi.stubEnv("TOURNAMENT_TEAMS_ENABLED", "true");
+    mocks.tournamentFindMany.mockResolvedValue([row({
+      format: "TEAMS",
+      maxPlayers: 10,
+      teamSettings: { isPrivate: true, maxTeams: 5, roundRobin: true },
+      _count: { participants: 10, teamEntries: 5 },
+    })]);
+    const tournaments = await loadTournaments({ communityId: "community-1", userId: "user-1" });
+
+    expect(tournaments[0]).toMatchObject({ registeredCount: 5, capacity: 5, unit: "équipes", isTeamTournament: true, roundRobin: true });
+    expect(mocks.tournamentFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        communityId: "community-1",
+        AND: expect.arrayContaining([
+          expect.objectContaining({ OR: expect.arrayContaining([{ isPrivate: false }, { createdById: "user-1" }]) }),
+          expect.objectContaining({ OR: expect.arrayContaining([{ teamSettings: null }, { createdById: "user-1" }]) }),
+        ]),
+      }),
+      select: expect.objectContaining({
+        teamSettings: expect.any(Object),
+        _count: expect.objectContaining({ select: expect.objectContaining({ teamEntries: expect.any(Object) }) }),
+      }),
+    }));
+  });
+
+  it("mes-inscriptions lit les inscriptions d’équipe et conserve le périmètre privé du membre", async () => {
+    vi.stubEnv("TOURNAMENT_TEAMS_ENABLED", "true");
+    await listMyRegistrations({ communityId: "community-1", userId: "user-1" });
+    expect(mocks.tournamentFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          expect.objectContaining({ teamSettings: { isNot: null }, teamEntries: { some: expect.objectContaining({ status: "REGISTERED", team: expect.any(Object) }) } }),
+        ]),
+        AND: expect.arrayContaining([
+          expect.objectContaining({ OR: expect.arrayContaining([{ isPrivate: false }, { createdById: "user-1" }]) }),
+          expect.objectContaining({ OR: expect.arrayContaining([{ teamSettings: null }, { createdById: "user-1" }]) }),
+        ]),
+      }),
+    }));
+  });
+
   it("charge un détail filtré par communauté", async () => {
-    const detail = await loadTournamentDetail({ communityId: "community-1", tournamentId: TOURNOI });
+    const detail = await loadTournamentDetail({ communityId: "community-1", userId: "user-1", tournamentId: TOURNOI });
     expect(detail?.name).toBe("Coupe d’hiver");
     expect(mocks.tournamentFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: TOURNOI, communityId: "community-1", isPrivate: false } })
+      expect.objectContaining({
+        where: expect.objectContaining({ id: TOURNOI, communityId: "community-1", AND: expect.arrayContaining([expect.any(Object), expect.any(Object)]) }),
+      })
     );
   });
 });

@@ -2,7 +2,7 @@
 
 Cette branche est une proposition **non fusionnée**. Aucune migration exécutée sur Neon. Conformément au §26 :
 
-- Capacité à la création : 2 à 8 membres, côté formulaire et validation serveur.
+- Capacité à la création : jusqu’à 50 membres ; la limite héritée de 8 a été remplacée par la PR #864.
 - Une équipe active par personne et par communauté. Index PostgreSQL unique `(communityId, userId)` sur `CommunityTeamMember`, complété par des contrôles métier dans une transaction sérialisable.
 - Après un départ volontaire : `Membership.lastTeamLeftAt` impose 7 jours sans adhésion ni création d'une autre équipe dans la même communauté. En cas de dissolution, **seul le capitaine qui déclenche la dissolution** reçoit ce délai ; les autres membres sont libérés sans cooldown.
 - Le capitaine actuel est représenté par `CommunityTeam.captainId`, initialisé depuis `createdById` lors de la migration. La passation modifie uniquement `captainId` : **l'identité historique du créateur reste conservée dans `createdById`**.

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * carte publique (#706), une soirée PUBLIQUE est annoncée dès sa création, même
  * avant le choix du jeu (carte « vote en cours »), puis éditée avec le jeu retenu.
  */
-const page = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
+const page = readFileSync("src/components/sessions/SessionPlanningFields.tsx", "utf8");
 const procedures = readFileSync("docs/PROCEDURES_PREUVES.md", "utf8");
 
 describe("A26 : l'annonce publique est expliquée sans contredire #706", () => {

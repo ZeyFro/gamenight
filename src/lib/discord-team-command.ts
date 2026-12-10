@@ -3,6 +3,7 @@ import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
 import { getCommunityTeamsCommunityId, joinCommunityTeam, listCommunityTeams, teamCooldownEndFor } from "@/lib/community-teams";
 import { teamCooldownMessage } from "@/lib/team-cooldown";
+import { TeamRecruitmentMode } from "@prisma/client";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { requestTeamSpaceMemberSync } from "@/lib/discord-team-space-hooks";
 import { logger } from "@/lib/logger";
@@ -64,6 +65,12 @@ const ACTION_RATE_LIMITS: Record<string, number> = { inviter: 60, titre: 30, inf
 
 /** Contrôle des options des sous-commandes de gestion : exactement celles que le manifeste déclare. */
 function invalidManageOptions(name: TeamManageSubcommand, options: Array<{ name: string; type: number; value?: unknown }>): string | null {
+  if (name === "creer") {
+    const nom = options.find((option) => option.name === "nom");
+    const mode = options.find((option) => option.name === "mode");
+    return options.length >= 1 && options.length <= 2 && nom?.type === 3 && typeof nom.value === "string" && nom.value.length > 0 && nom.value.length <= 100 &&
+      (!mode || (mode.type === 3 && ["OPEN", "APPLICATION", "INVITE_ONLY"].includes(String(mode.value)))) ? null : "Commande invalide : vérifie les options de la commande.";
+  }
   const expected: Record<TeamManageSubcommand, Array<{ name: string; type: number }>> = {
     creer: [{ name: "nom", type: 3 }],
     inviter: [{ name: "membre", type: 6 }],
@@ -94,6 +101,7 @@ async function commandResult(guildId: string, discordId: string, action: "liste"
       joined: "Tu as rejoint l’équipe.",
       already: "Tu fais déjà partie de cette équipe.",
       closed: "Le recrutement de cette équipe est fermé.",
+      application_required: "Cette équipe recrute sur candidature : pose ta candidature sur GameNight.",
       full: "Cette équipe est complète.",
       missing: "Cette équipe n’est pas accessible dans ce serveur.",
       unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
@@ -104,7 +112,7 @@ async function commandResult(guildId: string, discordId: string, action: "liste"
   const teams = await listCommunityTeams(user.id, communityId);
   const visible = action === "moi"
     ? teams.filter(team => team.members.some(member => member.userId === user.id))
-    : teams.filter(team => team.isRecruiting && team._count.members < teamCapacity(team.maxMembers));
+      : teams.filter(team => team.isRecruiting && team.recruitmentMode === TeamRecruitmentMode.OPEN && team._count.members < teamCapacity(team.maxMembers));
   if (visible.length === 0) return action === "moi" ? "Tu n’as pas d’équipe active dans ce serveur." : "Aucune équipe ne recrute pour le moment.";
 
   return `${action === "moi" ? "Tes équipes" : "Équipes qui recrutent"} :\n${visible.slice(0, 12).map(team => {

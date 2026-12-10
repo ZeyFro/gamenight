@@ -2,7 +2,7 @@ import { withCommunityReadContext } from "@/lib/community-read-context";
 import { signIn } from "@/auth";
 import { authErrorView } from "@/lib/auth-error-messages";
 import { getCurrentUser } from "@/lib/current-user";
-import { requireCommunityChosen } from "@/lib/community-picker";
+import { requireCommunityChosen, safeProtectedReturnPath } from "@/lib/community-picker";
 import { prisma } from "@/lib/prisma";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
@@ -72,14 +72,18 @@ async function HomeContent({
   const errorView = error ? authErrorView(error) : null;
 
   if (!user) {
-    let redirectTarget: { path: string; pseudo: string } | null = null;
+    let redirectTarget: { path: string; message: string } | null = null;
     const match = redirectParam ? POTE_REDIRECT_PATTERN.exec(redirectParam) : null;
     if (match) {
       const targetUser = await prisma.user.findUnique({
         where: { id: match[1] },
         select: { discordName: true },
       });
-      if (targetUser) redirectTarget = { path: redirectParam!, pseudo: targetUser.discordName };
+      if (targetUser) redirectTarget = { path: redirectParam!, message: `Tu verras le profil de ${targetUser.discordName} après connexion.` };
+    }
+    const protectedReturnPath = safeProtectedReturnPath(redirectParam);
+    if (!redirectTarget && protectedReturnPath) {
+      redirectTarget = { path: protectedReturnPath, message: "Tu reviendras à cette fiche après connexion." };
     }
 
     return (
@@ -108,7 +112,7 @@ async function HomeContent({
 
           {redirectTarget && (
             <p className="w-full rounded-lg bg-accent/10 p-3 text-sm text-accent">
-              Tu vas voir le profil de {redirectTarget.pseudo} après connexion.
+              {redirectTarget.message}
             </p>
           )}
 
@@ -162,7 +166,7 @@ async function HomeContent({
       const board = await getTonightBoard(user.id, tonightCommunityId, wallClockNow());
       return {
         mode: "tonight",
-        players: board.players.map((group) => ({ game: group.game, names: group.players.map((p) => p.discordName) })),
+        players: board.players.map((group) => ({ game: group.game, gameId: group.gameId, players: group.players.map((p) => ({ id: p.id, name: p.discordName })) })),
         iAmAvailable: board.myGames.length > 0,
       };
     }
@@ -231,7 +235,7 @@ async function HomeContent({
               : null
           }
         />
-        <HomeAvailabilityBlock availability={availability} />
+        <HomeAvailabilityBlock availability={availability} viewerId={user.id} />
         <HomeTowerBlock tower={tower} />
       </div>
     </PullToRefresh>

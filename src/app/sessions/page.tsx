@@ -8,7 +8,6 @@ import { prisma } from "@/lib/prisma";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { closeSessionIfDue, isSessionVisibleInHistory } from "@/lib/sessions";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
-import { creationMemberUserWhere } from "@/lib/community-isolation";
 import {
   finalizeSuperlativeVotingIfDue,
   getPendingSuperlativeVoteSessionIds,
@@ -42,6 +41,7 @@ import { getCommunityTeamsCommunityId, listMemberCommunityTeamOptions } from "@/
 import { pickCreationCommunityId } from "@/lib/community-channels";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
+import { listSessionAudienceCandidates } from "@/lib/session-audience";
 
 export const metadata = pageMetadata("Soirées");
 
@@ -63,6 +63,7 @@ export default async function SessionsPage({
     gameId?: string;
     date?: string;
     time?: string;
+    notifyUserId?: string;
     tab?: string;
     cancelled?: string;
   }>;
@@ -89,6 +90,7 @@ export default async function SessionsPage({
     gameId,
     date: prefillDate,
     time: prefillTime,
+    notifyUserId,
     tab,
     cancelled,
   } = await searchParams;
@@ -99,24 +101,13 @@ export default async function SessionsPage({
     ? await prisma.game.findUnique({ where: { id: gameId } })
     : null;
 
-  const [potesRaw, tags] = await Promise.all([
-    prisma.user.findMany({
-      // Multi-communautés (PR4) : potes proposables = membres de la
-      // communauté active du créateur (aucun filtre si l'isolation est éteinte).
-      where: { AND: [{ id: { not: user.id } }, await creationMemberUserWhere(user.id)] },
-      select: {
-        id: true,
-        discordName: true,
-        discordAvatar: true,
-        color: true,
-        userTags: { select: { tagId: true } },
-      },
-      orderBy: { discordName: "asc" },
-    }),
+  const [potes, tags] = await Promise.all([
+    listSessionAudienceCandidates(user.id),
     prisma.tag.findMany({ orderBy: { name: "asc" } }),
   ]);
-  // Sprint 3 (FEATURE 6) — sélection groupée par tag dans `NotifyRecipientsField`.
-  const potes = potesRaw.map((p) => ({ ...p, tagIds: p.userTags.map((t) => t.tagId) }));
+  // Le lien de création rapide depuis Potes peut présélectionner un destinataire,
+  // mais uniquement s'il est toujours proposé dans la communauté courante.
+  const initialGuestIds = notifyUserId && potes.some((pote) => pote.id === notifyUserId) ? [notifyUserId] : [];
   const tagOptions = tags.map((t) => ({ id: t.id, name: t.name, color: tagColor(t.name) }));
   // Personne n'est prévenu par défaut (MP seulement pour ce qui vise personnellement le joueur),
   // quel que soit l'utilisateur connecté : aucune case n'est pré-cochée, même quand Potes = amis est allumé (A13).
@@ -239,7 +230,7 @@ export default async function SessionsPage({
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[380px_1fr] lg:items-start">
         <Card>
           <CreationForm action={createSession} className="flex flex-col gap-3">
-            <SessionCreateFields teamOptions={teamOptions} visibilityEnabled={visibilityEnabled} preselectedGame={preselectedGame} potes={potes} tagOptions={tagOptions} minDate={toDateInputValue(todayDateOnly())} prefillDate={prefillDate} prefillTime={prefillTime} error={error} />
+            <SessionCreateFields teamOptions={teamOptions} visibilityEnabled={visibilityEnabled} preselectedGame={preselectedGame} potes={potes} tagOptions={tagOptions} minDate={toDateInputValue(todayDateOnly())} prefillDate={prefillDate} prefillTime={prefillTime} initialGuestIds={initialGuestIds} error={error} />
 
             <Button type="submit" variant="primary" fullWidthOnMobile>
               Créer la soirée

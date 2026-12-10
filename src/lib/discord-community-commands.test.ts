@@ -118,7 +118,7 @@ describe("/aide", () => {
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {
     const manifest = (await import("../../scripts/discord-commands.json")).default as Array<{ name: string; options?: Array<{ name: string }> }>;
     const names = manifest.find((command) => command.name === "projet")?.options?.map((option) => option.name);
-    expect(names).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"]);
+    expect(names).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "valider"]);
   });
 
   it("répond en privé et ne dépend d'aucune activation", () => {

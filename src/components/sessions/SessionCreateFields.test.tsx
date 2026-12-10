@@ -37,11 +37,12 @@ it("les champs rapides (jeu présélectionné, date, heure, invités) sont hors 
   expect(outside(form.querySelector('input[name="date"]'))).toBe(true);
   expect(outside(form.querySelector('input[name="time"]'))).toBe(true);
   expect(outside(form.querySelector('input[name="notifyUserId"]'))).toBe(true);
-  for (const name of ["name", "visibility", "recurrence", "deadlineOffset", "deadlineDate", "deadlineTime", "reminderPreset", "customReminderMessage"]) {
+  for (const name of ["name", "recurrence", "deadlineOffset", "deadlineDate", "deadlineTime", "reminderPreset", "customReminderMessage"]) {
     const el = form.querySelector(`[name="${name}"]`);
     expect(el, name).not.toBeNull();
     expect(details.contains(el), name).toBe(true);
   }
+  expect(outside(form.querySelector('[name="visibility"]'))).toBe(true);
 });
 
 it("sans ouvrir les options avancées, les valeurs postées sont les valeurs par défaut d'avant", () => {
@@ -61,10 +62,32 @@ it("sans ouvrir les options avancées, les valeurs postées sont les valeurs par
   expect(data.get("customReminderMessage")).toBe("");
 });
 
+it("préremplit seulement le membre autorisé transmis depuis Potes", () => {
+  const { form } = setup({ initialGuestIds: ["a"] });
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(["a"]);
+});
+
+it("ignore un destinataire périmé ou absent de la communauté courante", () => {
+  const { form } = setup({ initialGuestIds: ["ancien-membre"] });
+  expect(new FormData(form).getAll("notifyUserId")).toEqual([]);
+});
+
 it("la visibilité et l'équipe n'apparaissent que si elles existaient avant", () => {
-  const { form } = setup({ visibilityEnabled: false, teamOptions: [{ id: "t1", name: "Team" }] });
+  const { form } = setup({ visibilityEnabled: false, teamOptions: [{ id: "t1", name: "Team", memberIds: ["a"] }] });
   expect(form.querySelector('[name="visibility"]')).toBeNull();
   expect(new FormData(form).get("communityTeamId")).toBe("");
+});
+
+it("propose les membres de l’équipe comme invités et laisse le capitaine confirmer à la création", () => {
+  const teamMembers = Array.from({ length: 10 }, (_, index) => ({ id: `m${index}`, discordName: `Membre ${index}`, discordAvatar: null, color: "#ffffff", tagIds: [] }));
+  const { form } = setup({ potes: teamMembers, teamOptions: [{ id: "t1", name: "Team", memberIds: teamMembers.map(({ id }) => id) }] });
+  fireEvent.change(form.querySelector('[name="communityTeamId"]')!, { target: { value: "t1" } });
+  expect(form.querySelectorAll('input[name="notifyUserId"]')).toHaveLength(10);
+  expect(Array.from(form.querySelectorAll<HTMLInputElement>('input[name="notifyUserId"]')).every((input) => input.checked)).toBe(true);
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(teamMembers.map(({ id }) => id));
+  expect(screen.getByText(/confirme l’invitation des membres cochés/i)).toBeTruthy();
+  fireEvent.click(form.querySelector('input[name="notifyUserId"]')!);
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(teamMembers.slice(1).map(({ id }) => id));
 });
 
 it("une erreur serveur sur une option avancée ouvre la section ; les autres non", () => {

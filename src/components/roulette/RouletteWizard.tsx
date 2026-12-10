@@ -14,19 +14,14 @@ import { Card } from "@/components/ui/Card";
 import { haptics } from "@/lib/haptics";
 import { pickInstantSegment } from "@/lib/roulette-draw";
 import { splitIntoTeams } from "@/lib/team-draw";
+import { commonRouletteGames, type CommonRouletteGame } from "@/lib/common-roulette-games";
 import {
   RouletteWheelDisplay,
   computeWinningRotation,
   type WheelSegment,
 } from "@/components/roulette/RouletteWheelDisplay";
 
-export interface RouletteGame {
-  id: string;
-  name: string;
-  coverUrl: string | null;
-  minPlayers?: number | null;
-  maxPlayers?: number | null;
-}
+export type RouletteGame = CommonRouletteGame;
 
 export interface RouletteCandidate {
   id: string;
@@ -35,6 +30,8 @@ export interface RouletteCandidate {
   color: string;
   games: RouletteGame[];
   styleProfile?: number[];
+  preferredGameCategories: string[];
+  refusedGameCategories: string[];
 }
 
 const SPIN_DURATION_S = 3.6;
@@ -63,6 +60,7 @@ export function RouletteWizard({
 }) {
   const creator = candidates[0];
   const [participantIds, setParticipantIds] = useState<string[]>([creator.id]);
+  const [gameMode, setGameMode] = useState<"free" | "common">("free");
   const [selections, setSelections] = useState<Record<string, RouletteGame[]>>({});
   const [phase, setPhase] = useState<"prep" | "wheel">("prep");
   const [spinning, setSpinning] = useState(false);
@@ -79,17 +77,21 @@ export function RouletteWizard({
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const participants = candidates.filter((c) => participantIds.includes(c.id));
-  const allReady =
+  const commonResult = commonRouletteGames(participants, participantIds.length);
+  const allReady = gameMode === "common"
+    ? participants.length >= 2 && commonResult.games.length > 0
+    :
     participants.length >= 2 &&
     participants.every((p) => (selections[p.id]?.length ?? 0) === GAMES_PER_PARTICIPANT);
 
   const segments = useMemo(() => {
+    if (gameMode === "common") return commonResult.games.map((game) => ({ userId: "common", game }));
     const list: { userId: string; game: RouletteGame }[] = [];
     for (const p of participants) {
       for (const g of selections[p.id] ?? []) list.push({ userId: p.id, game: g });
     }
     return list;
-  }, [participants, selections]);
+  }, [commonResult.games, gameMode, participants, selections]);
 
   function toggleParticipant(id: string) {
     if (id === creator.id) return;
@@ -250,6 +252,7 @@ export function RouletteWizard({
 
             <CreationForm action={createSessionFromRouletteAction} className="flex w-full flex-col gap-3">
               <input type="hidden" name="gameId" value={winnerGame.id} />
+              {gameMode === "common" && <input type="hidden" name="gameMode" value="common" />}
               {participants.map((p) => (
                 <input key={p.id} type="hidden" name="participantId" value={p.id} />
               ))}
@@ -317,6 +320,18 @@ export function RouletteWizard({
 
   return (
     <div className="flex flex-col gap-6">
+      <Card className="flex flex-col gap-3">
+        <p className="text-sm font-semibold text-foreground">Jeux du tirage</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Mode des jeux">
+          <Button type="button" variant={gameMode === "free" ? "primary" : "secondary"} onClick={() => setGameMode("free")}>Mode libre</Button>
+          <Button type="button" variant={gameMode === "common" ? "primary" : "secondary"} onClick={() => setGameMode("common")}>Jeux communs</Button>
+        </div>
+        {gameMode === "common" && (
+          <p className="text-sm text-muted" role="status">
+            {participants.length} joueurs · {commonResult.knownLibraryCount}/{participants.length} bibliothèques connues · {commonResult.games.length} {commonResult.games.length > 1 ? "jeux communs" : "jeu commun"}
+          </p>
+        )}
+      </Card>
       <Card className="flex flex-col gap-3">
         <p className="text-sm font-semibold text-foreground">Participants</p>
         <div className="flex flex-col gap-2">
@@ -390,7 +405,7 @@ export function RouletteWizard({
         </Card>
       )}
 
-      {participants.map((p) => (
+      {gameMode === "free" && participants.map((p) => (
         <ParticipantGamesCard
           key={p.id}
           participant={p}
@@ -407,7 +422,7 @@ export function RouletteWizard({
         disabled={!allReady}
         onClick={handleLaunch}
       >
-        Lancer la roulette 🎰
+        {gameMode === "common" && commonResult.games.length === 0 ? "Aucun jeu commun" : "Lancer la roulette 🎰"}
       </Button>
     </div>
   );

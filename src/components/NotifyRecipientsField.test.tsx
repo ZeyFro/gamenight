@@ -34,22 +34,41 @@ describe("NotifyRecipientsField : cases cochées au départ", () => {
     render(<NotifyRecipientsField potes={potes} defaultCheckedIds={[]} />);
     expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
   });
+
+  it("les raccourcis amis, équipe et serveur sélectionnent explicitement leurs membres", () => {
+    const scoped = [
+      { ...potes[0], isFriend: true },
+      { ...potes[1], isTeammate: true },
+      { ...potes[2] },
+    ];
+    render(<NotifyRecipientsField potes={scoped} defaultCheckedIds={[]} showScopes />);
+    expect(boxes().every((box) => !box.checked)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Mes potes" }));
+    expect(boxes().map((box) => box.checked)).toEqual([true, false, false]);
+    fireEvent.click(screen.getByRole("button", { name: "Équipe" }));
+    expect(boxes().map((box) => box.checked)).toEqual([false, true, false]);
+    fireEvent.click(screen.getByRole("button", { name: "Serveur" }));
+    expect(boxes().every((box) => box.checked)).toBe(true);
+  });
 });
 
 describe("création de soirée : personne n'est prévenu d'office, vocabulaire sans jargon", () => {
   const planning = readFileSync("src/components/sessions/SessionPlanningFields.tsx", "utf8");
   const page = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
+  const sessionsPage = readFileSync("src/app/sessions/page.tsx", "utf8");
   it("le formulaire de planification part de initialGuestIds (vide par défaut), jamais de tous les potes", () => {
     expect(planning).toContain("initialGuestIds = []");
     expect(planning).not.toMatch(/useState\(\(\) => potes\.map\(\(pote\) => pote\.id\)\)/);
     expect(planning).toContain("defaultCheckedIds={initialGuestIds}");
   });
   it("la page ne pré-coche personne, quel que soit l'utilisateur connecté (A13)", () => {
-    // Audit du 30/11 : « !!ZeyFro » apparaissait coché d'avance. Plus aucune source de
-    // pré-sélection (ni les amis de Potes, ni un id en dur) : le formulaire part vide.
+    // Audit du 30/11 : aucun destinataire n'est pré-coché par défaut. Une invitation
+    // explicite ne peut pré-remplir que l'ami sélectionné dans la même communauté.
     expect(page).not.toContain("listFriendIds");
     expect(page).not.toContain("isFriendsEnabled");
-    expect(page).not.toContain("initialGuestIds");
+    expect(sessionsPage).toContain("notifyUserId && potes.some((pote) => pote.id === notifyUserId) ? [notifyUserId] : []");
+    expect(page).not.toContain('defaultSelection="all"');
+    expect(page).toContain("initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds}");
   });
   it("pas de « deadline », « custom » ni « session » dans les textes visibles du formulaire", () => {
     const reminders = readFileSync("src/components/ReminderTimingsField.tsx", "utf8");
