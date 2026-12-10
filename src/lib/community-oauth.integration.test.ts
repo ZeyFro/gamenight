@@ -1,6 +1,7 @@
 import type { AuthConfig } from "@auth/core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
+import { wallClockNow } from "@/lib/wallclock";
 
 const url = process.env.TEST_DATABASE_URL;
 const captured = vi.hoisted(() => ({ config: null as AuthConfig | null }));
@@ -322,7 +323,7 @@ describe.skipIf(!url)("OAuth memberships, local PostgreSQL", () => {
     await db.membership.create({ data: { userId: other.id, communityId: ids.b } });
     const badge = await db.badge.create({ data: { name: "Scoped", description: "Scoped", icon: "x", category: "PARTICIPATION", rarity: "COMMON", criteria: {}, modifiedById: ids.user } });
     for (const [key, amount] of [["a", 10], ["b", 700]] as const) {
-      ids[`session-${key}`] = (await db.session.create({ data: { createdById: ids.user, communityId: ids[key], status: "SCHEDULED", date: new Date(Date.now() + (key === "b" ? 1000 : 2000)) } })).id;
+      ids[`session-${key}`] = (await db.session.create({ data: { createdById: ids.user, communityId: ids[key], status: "SCHEDULED", date: new Date(wallClockNow().getTime() + (key === "b" ? 1000 : 2000)) } })).id;
       await db.communityMemberStats.create({ data: { communityId: ids[key], userId: ids.user, xpTotal: amount } });
       await db.userBadge.create({ data: { communityId: ids[key], userId: ids.user, badgeId: badge.id } });
       await db.notification.create({ data: { communityId: ids[key], userId: ids.user, type: "SESSION_CREATED", title: key, message: key } });
