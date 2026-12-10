@@ -73,9 +73,21 @@ it("ignore un destinataire périmé ou absent de la communauté courante", () =>
 });
 
 it("la visibilité et l'équipe n'apparaissent que si elles existaient avant", () => {
-  const { form } = setup({ visibilityEnabled: false, teamOptions: [{ id: "t1", name: "Team" }] });
+  const { form } = setup({ visibilityEnabled: false, teamOptions: [{ id: "t1", name: "Team", memberIds: ["a"] }] });
   expect(form.querySelector('[name="visibility"]')).toBeNull();
   expect(new FormData(form).get("communityTeamId")).toBe("");
+});
+
+it("propose les membres de l’équipe comme invités et laisse le capitaine confirmer à la création", () => {
+  const teamMembers = Array.from({ length: 10 }, (_, index) => ({ id: `m${index}`, discordName: `Membre ${index}`, discordAvatar: null, color: "#ffffff", tagIds: [] }));
+  const { form } = setup({ potes: teamMembers, teamOptions: [{ id: "t1", name: "Team", memberIds: teamMembers.map(({ id }) => id) }] });
+  fireEvent.change(form.querySelector('[name="communityTeamId"]')!, { target: { value: "t1" } });
+  expect(form.querySelectorAll('input[name="notifyUserId"]')).toHaveLength(10);
+  expect(Array.from(form.querySelectorAll<HTMLInputElement>('input[name="notifyUserId"]')).every((input) => input.checked)).toBe(true);
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(teamMembers.map(({ id }) => id));
+  expect(screen.getByText(/confirme l’invitation des membres cochés/i)).toBeTruthy();
+  fireEvent.click(form.querySelector('input[name="notifyUserId"]')!);
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(teamMembers.slice(1).map(({ id }) => id));
 });
 
 it("une erreur serveur sur une option avancée ouvre la section ; les autres non", () => {

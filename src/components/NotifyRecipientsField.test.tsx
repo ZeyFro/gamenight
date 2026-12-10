@@ -68,6 +68,7 @@ describe("création de soirée : personne n'est prévenu d'office, vocabulaire s
     expect(page).not.toContain("isFriendsEnabled");
     expect(sessionsPage).toContain("notifyUserId && potes.some((pote) => pote.id === notifyUserId) ? [notifyUserId] : []");
     expect(page).not.toContain('defaultSelection="all"');
+    expect(page).toContain("initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds}");
   });
   it("pas de « deadline », « custom » ni « session » dans les textes visibles du formulaire", () => {
     const reminders = readFileSync("src/components/ReminderTimingsField.tsx", "utf8");

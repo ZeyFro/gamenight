@@ -42,6 +42,7 @@ const ANSWER_MESSAGES: Record<Exclude<TeamInvitationAnswer["status"], "accepted"
   already_declined: "Tu as déjà refusé cette invitation : demande une nouvelle invitation si tu changes d’avis.",
   expired: "Cette invitation a expiré : demande une nouvelle invitation.",
   cancelled: "Cette invitation n’est plus valable.",
+  closed: "Cette équipe a fermé son recrutement et cette invitation ne peut plus être acceptée.",
   stale: "Cette invitation a déjà été utilisée : demande une nouvelle invitation.",
   dissolved: "Cette équipe n’existe plus.",
   full: "Cette équipe est complète.",

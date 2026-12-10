@@ -1,13 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { TeamRecruitmentMode } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { teamCooldownEndFor } from "@/lib/community-teams";
 import { prisma } from "@/lib/prisma";
 import { TEAM_REJOIN_WAIT_MS } from "@/lib/team-cooldown";
-import { getCommunityTeamsCommunityId, joinCommunityTeam, leaveCommunityTeam, setCommunityTeamRecruitment, setCommunityTeamIdentity, transferCommunityTeamCaptain, dissolveCommunityTeam } from "@/lib/community-teams";
+import { getCommunityTeamsCommunityId, joinCommunityTeam, leaveCommunityTeam, setCommunityTeamRecruitment, setCommunityTeamRecruitmentMode, setCommunityTeamIdentity, transferCommunityTeamCaptain, dissolveCommunityTeam } from "@/lib/community-teams";
 import { parseTeamIdentity } from "@/lib/team-identity";
 import { idSchema } from "@/lib/validations";
 import { answerTeamInvitation } from "@/lib/community-team-invitations";
@@ -41,7 +42,10 @@ export async function createCommunityTeamAction(formData: FormData): Promise<voi
   const { user, communityId } = await authorizedUser("createCommunityTeam");
   const name = formData.get("name");
   if (typeof name !== "string") done("invalid");
-  const result = await createTeamByNameFromSite(user.id, communityId, name);
+  const rawMode = formData.get("recruitmentMode");
+  const recruitmentMode = Object.values(TeamRecruitmentMode).includes(rawMode as TeamRecruitmentMode)
+    ? rawMode as TeamRecruitmentMode : TeamRecruitmentMode.OPEN;
+  const result = await createTeamByNameFromSite(user.id, communityId, name, recruitmentMode);
   // Option A : une équipe créée demande tout de suite son salon privé (UN salon texte). No-op sans `DISCORD_TEAM_SPACES_ENABLED`.
   if (result === "created") await requestTeamSpaceProvisionForCreator({ communityId, userId: user.id });
   done(result, result === "cooldown" ? await teamCooldownEndFor(prisma, user.id, communityId) : null);
@@ -109,6 +113,14 @@ export async function setCommunityTeamRecruitmentAction(formData: FormData): Pro
   const open = formData.get("open");
   if (!teamId.success || (open !== "true" && open !== "false")) done("invalid");
   done(await setCommunityTeamRecruitment(user.id, communityId, teamId.data, open === "true"));
+}
+
+export async function setCommunityTeamRecruitmentModeAction(formData: FormData): Promise<void> {
+  const { user, communityId } = await authorizedUser("setCommunityTeamRecruitmentMode");
+  const teamId = idSchema.safeParse(formData.get("teamId"));
+  const mode = formData.get("recruitmentMode");
+  if (!teamId.success || typeof mode !== "string" || !Object.values(TeamRecruitmentMode).includes(mode as TeamRecruitmentMode)) done("invalid");
+  done(`recruitment_${await setCommunityTeamRecruitmentMode(user.id, communityId, teamId.data, mode as TeamRecruitmentMode)}`);
 }
 
 function doneManagement(result: string): never {

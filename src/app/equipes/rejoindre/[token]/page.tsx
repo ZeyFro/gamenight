@@ -15,6 +15,7 @@ export const metadata = pageMetadata("Rejoindre une équipe");
 /** Refus affichés après « Rejoindre » ; le code vient de l'URL et n'est affiché que s'il figure ici. */
 const RESULTS: Record<string, string> = {
   closed: "Le recrutement de cette équipe est fermé : demande au chef de le rouvrir, puis réessaie avec le même lien.",
+  application_required: "Cette équipe recrute sur candidature : passe par l’onglet Candidatures de GameNight.",
   full: "Cette équipe est complète.",
   missing: "Cette équipe n’existe plus.",
   already: "Tu fais déjà partie de cette équipe.",
