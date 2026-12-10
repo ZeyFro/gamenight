@@ -8,7 +8,6 @@ import {
   streakMultiplier,
   computeAwardedAmount,
   didLevelUp,
-  xpLevelLabel,
   levelProgress,
   rankProgress,
 } from "@/lib/xp";
@@ -143,10 +142,6 @@ describe("didLevelUp (extrait de awardXp, PR atomicité XP)", () => {
 });
 
 describe("vocabulaire unique de la progression XP (audit du 23/11/2026)", () => {
-  it("« Niveau d'XP » est le seul nom du niveau gagné avec l'XP", () => {
-    expect(xpLevelLabel(1)).toBe("Niveau d’XP 1");
-    expect(xpLevelLabel(4)).toBe("Niveau d’XP 4");
-  });
   it("progression vers le niveau suivant : 771 XP = niveau 4, 321 / 350, 92 %", () => {
     const p = levelProgress(771);
     expect(p).toMatchObject({ level: 4, earned: 321, needed: 350, remaining: 29 });

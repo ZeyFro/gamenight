@@ -4,7 +4,8 @@ import {
   type PostToDiscordResult,
 } from "@/lib/discord";
 import { pickMessageTemplate } from "@/lib/message-templates";
-import { rankForLevel, titleForLevel, xpLevelLabel } from "@/lib/xp";
+import { rankForLevel, titleForLevel } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import type { User } from "@prisma/client";
 import { postToCommunity } from "@/lib/community-announce";
 
@@ -41,7 +42,7 @@ export async function announceLevelUp(
 
   const embed: DiscordEmbed = {
     title: rankChanged ? "🎖️ Nouveau rang !" : "🎉 Niveau d’XP supérieur !",
-    description: `${xpLevelLabel(beforeLevel)} → ${xpLevelLabel(afterLevel)}`,
+    description: `${levelTierLabel(beforeLevel)} → ${levelTierLabel(afterLevel)}`,
     color: ACCENT_COLOR,
     fields: [
       { name: "Titre", value: vars.titre, inline: true },

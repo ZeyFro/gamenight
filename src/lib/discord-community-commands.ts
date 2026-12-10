@@ -1,4 +1,5 @@
-import { levelProgress, xpLevelLabel } from "@/lib/xp";
+import { levelProgress } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
@@ -101,7 +102,7 @@ function formatNumber(value: number | string): string {
 export function renderProfile(profile: CommunityProfileView): string {
   const lines = [
     `🏰 **${profile.displayName}** · ${profile.communityName}`,
-    `${xpLevelLabel(profile.level)} (${profile.levelTitle}) · Rang ${profile.rankName}`,
+    `${levelTierLabel(profile.level)} (${profile.levelTitle})`,
     `XP communauté : ${formatNumber(profile.xpTotal)} · encore ${formatNumber(levelProgress(profile.xpTotal).remaining)} avant le niveau d’XP ${profile.level + 1}`,
   ];
   if (profile.floorsWon !== null) {
