@@ -27,7 +27,7 @@ import { MAX_PENDING_TEAM_INVITATIONS, TEAM_INVITATION_TTL_MS, teamCapacity } fr
  */
 
 export type TeamInviteFailure =
-  | "unavailable" | "no_team" | "self" | "invitee_unknown" | "invitee_not_member" | "already_member" | "invitee_in_team"
+  | "unavailable" | "no_team" | "self" | "invitee_unknown" | "invitee_not_member" | "already_member" | "invitee_in_team" | "closed"
   | "cooldown" | "full" | "already_invited" | "too_many_pending" | "dm_off";
 export type TeamInviteResult =
   /** `already_invited` : invitation encore valable, renvoyée telle quelle pour que l'appelant puisse ré-enfiler le MP sans doublon. */
@@ -44,9 +44,10 @@ export async function inviteToTeam(
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
     const mine = await scopedDb.communityTeamMember.findFirst({
       where: { userId: inviterId, communityId, ...activeTeamMemberWhere(communityId) },
-      select: { teamId: true, team: { select: { id: true, name: true, maxMembers: true } } },
+      select: { teamId: true, team: { select: { id: true, name: true, maxMembers: true, isRecruiting: true, recruitmentMode: true } } },
     });
     if (!mine) return { status: "no_team" };
+    if (!mine.team.isRecruiting || mine.team.recruitmentMode === "CLOSED") return { status: "closed" };
     const invitee = await tx.user.findUnique({
       where: { discordId: inviteeDiscordId },
       select: { id: true, silenceReminders: true, memberships: { where: { communityId, status: "ACTIVE" }, select: { id: true } } },
@@ -104,7 +105,7 @@ async function findInvitationAddressedTo(userId: string, invitationId: string) {
 }
 
 export type TeamInvitationAnswerStatus =
-  | "accepted" | "declined" | "already_member" | "already_accepted" | "already_declined" | "expired" | "cancelled" | "stale"
+  | "accepted" | "declined" | "already_member" | "already_accepted" | "already_declined" | "expired" | "cancelled" | "stale" | "closed"
   | "dissolved" | "full" | "already_team" | "cooldown" | "unavailable" | "not_found";
 export type TeamInvitationAnswer = { status: TeamInvitationAnswerStatus; teamId?: string; teamName?: string; communityId?: string; cooldownEnd?: Date };
 
@@ -123,7 +124,7 @@ export async function answerTeamInvitation(
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
     const invitation = await scopedDb.communityTeamInvitation.findFirst({
       where: { id: input.invitationId, inviteeId: user.id, communityId },
-      select: { id: true, status: true, expiresAt: true, team: { select: { name: true, maxMembers: true } } },
+      select: { id: true, status: true, expiresAt: true, team: { select: { name: true, maxMembers: true, isRecruiting: true, recruitmentMode: true } } },
     });
     if (!invitation) return { status: "not_found" };
     const base = { teamId, teamName: invitation.team.name, communityId };
@@ -145,6 +146,7 @@ export async function answerTeamInvitation(
     const active = await scopedDb.communityTeamMember.count({ where: { teamId, communityId, ...activeTeamMemberWhere(communityId) } });
     // Une équipe dissoute n'a plus aucun membre : l'invitation ne la ressuscite pas.
     if (active === 0) return { status: "dissolved", ...base };
+    if (!invitation.team.isRecruiting || invitation.team.recruitmentMode === "CLOSED") return { status: "closed", ...base };
     const eligibility = await teamJoinEligibility(tx, user.id, communityId);
     if (eligibility === "cooldown") return { status: eligibility, ...base, cooldownEnd: await teamCooldownEndFor(tx, user.id, communityId) ?? undefined };
     if (eligibility !== "eligible") return { status: eligibility, ...base };

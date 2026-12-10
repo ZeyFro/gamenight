@@ -1,6 +1,7 @@
 import { teamGameLabel } from "@/lib/community-teams-rules";
 import { teamCapacity } from "@/lib/community-team-command-rules";
 import { redirect } from "next/navigation";
+import { TeamRecruitmentMode } from "@prisma/client";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/current-user";
 import { listCommunityTeams } from "@/lib/community-teams";
@@ -24,7 +25,7 @@ const RESULTS: Record<string, string> = {
   applied: "Ta candidature est envoyée au responsable.", accepted: "Candidature acceptée : le joueur a rejoint l’équipe.",
   declined: "Candidature refusée.", withdrawn: "Candidature retirée.", already_member: "Tu fais déjà partie de cette équipe.",
   already_team: "Ce joueur fait déjà partie d’une autre équipe : une seule équipe par joueur.", cooldown: teamCooldownMessage("other", null),
-  pending: "Tu as déjà une candidature en attente pour cette équipe.", closed: "Le recrutement est fermé.", full: "Cette équipe est complète.",
+  pending: "Tu as déjà une candidature en attente pour cette équipe.", closed: "Cette équipe n’accepte pas les candidatures avec son mode actuel.", application_required: "Cette équipe recrute sur candidature.", full: "Cette équipe est complète.",
   missing: "Candidature ou équipe introuvable.", forbidden: "Seuls le responsable de l’équipe et ses recruteurs peuvent décider.",
   guest_accepted: "Invitation acceptée : tu joueras ce tournoi avec cette équipe, sans quitter la tienne.", guest_declined: "Invitation refusée.", guest_missing: "Invitation introuvable ou tournoi déjà lancé.",
   invalid: "Écris un message de 1 à 500 caractères.", rate: "Trop de demandes, réessaie dans une minute.",
@@ -48,7 +49,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
     recruiters ? listMyGuestInvitations(user.id, communityId) : Promise.resolve([]),
   ]);
   const pendingTeamIds = new Set(mine.filter(item => item.status === "PENDING").map(item => item.teamId));
-  const openTeams = teams.filter(team => team.isRecruiting && team._count.members < teamCapacity(team.maxMembers) && !team.members.some(member => member.userId === user.id));
+  const openTeams = teams.filter(team => team.isRecruiting && team.recruitmentMode !== TeamRecruitmentMode.INVITE_ONLY && team.recruitmentMode !== TeamRecruitmentMode.CLOSED && team._count.members < teamCapacity(team.maxMembers) && !team.members.some(member => member.userId === user.id));
   const criteriaByTeam = await listTeamRecruitmentCriteria(user.id, communityId, openTeams.map((team) => team.id));
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 

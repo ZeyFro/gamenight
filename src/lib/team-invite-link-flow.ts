@@ -51,7 +51,7 @@ export async function joinTeamByInviteToken(userId: string, token: string): Prom
   if (!teamId) return await checkSharedRateLimit(userId, "teamInviteLinkInvalid", TEAM_INVITE_LINK_INVALID_RATE) ? { status: "invalid" } : { status: "rate" };
   const communityId = await getCommunityTeamsCommunityId(userId);
   if (!communityId) return { status: "unavailable" };
-  const result = await joinCommunityTeam(userId, communityId, teamId);
+  const result = await joinCommunityTeam(userId, communityId, teamId, "INVITE_LINK");
   if (result === "joined") return { status: "joined", communityId, teamId };
   if (result === "cooldown") return { status: "cooldown", cooldownEnd: await teamCooldownEndFor(prisma, userId, communityId) };
   return { status: result };

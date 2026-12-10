@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/current-user";
 import { getCommunityTeamsCommunityId, listCommunityTeams } from "@/lib/community-teams";
-import { createCommunityTeamAction, joinCommunityTeamAction, leaveCommunityTeamAction, setCommunityTeamRecruitmentAction } from "./actions";
+import { createCommunityTeamAction, joinCommunityTeamAction, leaveCommunityTeamAction, setCommunityTeamRecruitmentModeAction } from "./actions";
 import { ReceivedInvitations, TeamDissolveForm, TeamInviteForm, TeamMembersList } from "./TeamSitePanels";
 import { listReceivedTeamInvitations, listTeamInviteCandidates } from "@/lib/community-team-site";
 import { TEAM_SITE_RESULTS } from "@/lib/community-team-site-rules";
@@ -22,18 +22,20 @@ import { loadTeamSpaceCaptainAlerts } from "@/lib/team-space-captain-alert";
 import { listTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { TeamCriteriaSummary } from "./TeamCriteria";
 import { loadTeamSpaceNotices } from "@/lib/team-space-notice";
+import { TeamRecruitmentMode } from "@prisma/client";
 
 export const metadata = pageMetadata("Équipes et aventures");
 
 const RESULTS: Record<string, string> = {
   created: "Ton équipe est créée.", joined: "Tu as rejoint l’équipe.", already: "Tu fais déjà partie de cette équipe.",
   left: "Tu as quitté l’équipe.", dissolved_last_member: "Tu étais le dernier membre : l’équipe est dissoute et ses salons seront supprimés.", confirm_dissolution: "Tu es le dernier membre : coche « Confirmer la dissolution » pour quitter et dissoudre l’équipe.", active_challenges: "Impossible pour l’instant : un défi de cette équipe est encore en cours.", open_report_or_appeal: "Impossible de dissoudre : un signalement ou une contestation de cette équipe est encore ouvert.", leader: "Tu es seul dans l’équipe : tu ne peux la quitter qu’avec un successeur, ou en la dissolvant.",
-  duplicate_name: "Une équipe de cette communauté porte déjà ce nom.", closed: "Le recrutement est fermé.", full: "Cette équipe est complète.", missing: "Équipe introuvable.",
+  duplicate_name: "Une équipe de cette communauté porte déjà ce nom.", closed: "Le recrutement est fermé.", application_required: "Cette équipe recrute sur candidature : utilise l’onglet Candidatures.", full: "Cette équipe est complète.", missing: "Équipe introuvable.",
   limit: "Limite atteinte : trois équipes créées par période de 24 heures.",
   already_team: "Tu es déjà membre d’une équipe de cette communauté.",
   cooldown: teamCooldownMessage("self", null), invalid: "Vérifie les informations saisies.",
   rate: "Trop de demandes, réessaie dans une minute.",
   unavailable: "Les équipes ne sont pas activées ou tu n’es pas membre actif de cette communauté.",
+  recruitment_saved: "Mode de recrutement mis à jour.", recruitment_missing: "Seul le responsable actif peut modifier le recrutement.", recruitment_full: "Libère une place avant d’ouvrir ce recrutement.", recruitment_unavailable: "Les équipes ne sont pas disponibles.",
   ...TEAM_SITE_RESULTS,
 };
 
@@ -74,6 +76,13 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
         <h2 className="mb-3 font-semibold text-foreground">Créer mon équipe</h2>
         <form action={createCommunityTeamAction} className="grid min-w-0 grid-cols-1 gap-3">
           <label className="grid min-w-0 gap-1 text-sm text-foreground">Nom de l’équipe<input name="name" required minLength={TEAM_NAME_MIN} maxLength={TEAM_NAME_MAX} placeholder="Les Veilleurs" className="min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+          <label className="grid min-w-0 gap-1 text-sm text-foreground">Mode de recrutement
+            <select name="recruitmentMode" defaultValue={TeamRecruitmentMode.OPEN} className="min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base">
+              <option value={TeamRecruitmentMode.OPEN}>Ouvert — rejoindre directement</option>
+              <option value={TeamRecruitmentMode.APPLICATION}>Candidature — validation du capitaine</option>
+              <option value={TeamRecruitmentMode.INVITE_ONLY}>Sur invitation — lien ou invitation nominative</option>
+            </select>
+          </label>
           <p className="text-xs text-muted">{TEAM_NAME_MIN} à {TEAM_NAME_MAX} caractères. Tu en es le créateur et tu invites ensuite qui tu veux ; son salon privé sur Discord est préparé automatiquement.</p>
           <Button type="submit" variant="primary">Créer l’équipe</Button>
         </form>
@@ -89,7 +98,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
           return <Card key={team.id} className="grid min-w-0 grid-cols-1 gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 break-words"><p className="font-semibold text-foreground"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{teamCapacity(team.maxMembers)} joueurs</p></div>
-              <span className="text-xs text-muted">{team.isRecruiting ? "Recrutement ouvert" : "Recrutement fermé"}</span>
+              <span className="text-xs text-muted">{{ OPEN: "Recrutement ouvert", APPLICATION: "Sur candidature", INVITE_ONLY: "Sur invitation", CLOSED: "Recrutement fermé" }[team.recruitmentMode]}</span>
             </div>
             <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
             <TeamCriteriaSummary criteria={criteriaByTeam.get(team.id)} />
@@ -104,7 +113,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
             </div>}
             {isMember && <TeamInviteForm candidates={inviteCandidates} />}
             {isLeader && (() => {
-              const token = team.isRecruiting ? createTeamInviteToken(team.id) : null;
+              const token = team.isRecruiting && team.recruitmentMode !== TeamRecruitmentMode.APPLICATION ? createTeamInviteToken(team.id) : null;
               return <div className="grid min-w-0 gap-2 border-t border-border pt-3">
                 <p className="text-sm font-medium text-foreground">Lien d’invitation de l’équipe</p>
                 {token ? <CopyInviteLink url={teamInviteLinkUrl(token)} /> : <p className="text-xs text-muted">{team.isRecruiting ? "Le lien d’invitation n’est pas disponible pour le moment." : "Rouvre le recrutement pour réactiver le lien d’invitation."}</p>}
@@ -131,9 +140,13 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
               </Link>)}
             </div>}
             {isMember && team.createdById === user.id && <TeamDissolveForm teamId={team.id} />}
-            {isLeader ? <div className="flex flex-wrap gap-2"><form action={setCommunityTeamRecruitmentAction}>
-              <input type="hidden" name="teamId" value={team.id} /><input type="hidden" name="open" value={String(!team.isRecruiting)} />
-              <Button type="submit" size="sm">{team.isRecruiting ? "Fermer le recrutement" : "Rouvrir le recrutement"}</Button>
+            {isLeader ? <div className="flex flex-wrap gap-2"><form action={setCommunityTeamRecruitmentModeAction} className="flex flex-wrap gap-2">
+              <input type="hidden" name="teamId" value={team.id} />
+              <label className="sr-only" htmlFor={`recruitment-${team.id}`}>Mode de recrutement</label>
+              <select id={`recruitment-${team.id}`} name="recruitmentMode" defaultValue={team.recruitmentMode} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+                <option value="OPEN">Ouvert</option><option value="APPLICATION">Sur candidature</option><option value="INVITE_ONLY">Sur invitation</option><option value="CLOSED">Fermé</option>
+              </select>
+              <Button type="submit" size="sm">Enregistrer</Button>
             </form><form action={leaveCommunityTeamAction} className="flex flex-col gap-2">
               <input type="hidden" name="teamId" value={team.id} />
               <label className="flex items-center gap-2 text-xs text-muted">
@@ -150,7 +163,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
                 Confirmer la dissolution si je suis le dernier membre
               </label>
               <Button type="submit" size="sm">Quitter l’équipe</Button>
-            </form> : team.isRecruiting && team._count.members < team.maxMembers ? <form action={joinCommunityTeamAction}>
+            </form> : team.isRecruiting && team.recruitmentMode === TeamRecruitmentMode.APPLICATION && team._count.members < team.maxMembers && isTeamApplicationsEnabled() ? <Link className="text-sm text-accent underline-offset-4 hover:underline" href="/equipes/candidatures">Candidater auprès du capitaine →</Link> : team.isRecruiting && team.recruitmentMode === TeamRecruitmentMode.OPEN && team._count.members < team.maxMembers ? <form action={joinCommunityTeamAction}>
               <input type="hidden" name="teamId" value={team.id} /><Button type="submit" size="sm" variant="primary">Rejoindre l’équipe</Button>
             </form> : null}
           </Card>;

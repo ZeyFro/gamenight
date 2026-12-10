@@ -31,6 +31,9 @@ import { createRouletteResultSession } from "@/lib/sessions";
 import { resolveNotifiedUserIds } from "@/lib/notify-recipients";
 import { vetoRouletteGame, type RouletteVetoResult } from "@/lib/roulette-veto-db";
 import { RATE_LIMIT_ERROR_KEY } from "@/lib/rate-limit";
+import { getGroupLibraryGames } from "@/lib/game-library";
+import { rankGameSuggestions } from "@/lib/game-preferences";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 
 /**
  * Créer la soirée depuis le résultat de la roue (Sprint 3, /roulette).
@@ -81,11 +84,31 @@ export async function createSessionFromRouletteAction(formData: FormData) {
   // (même garde défensive que `createSession`/ping sélectif) — le créateur
   // est toujours inclus même s'il a été retiré côté client par erreur.
   const validUsers = await prisma.user.findMany({
-    where: { id: { in: participantIds }, ...(await creationMemberUserWhere(user.id)) },
+    where: { AND: [{ id: { in: participantIds } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
     select: { id: true },
   });
   const finalParticipantIds = [...new Set([user.id, ...validUsers.map((u) => u.id)])];
   if (finalParticipantIds.length < 2) redirect("/roulette?error=donnees_invalides");
+
+  if (formData.get("gameMode") === "common") {
+    // Revalide à la confirmation la totalité du roster et le jeu partagé :
+    // les hidden fields du navigateur ne sont jamais une autorité.
+    const requestedIds = [...new Set(participantIds)];
+    if (requestedIds.length !== finalParticipantIds.length || !requestedIds.includes(user.id)) {
+      redirect("/roulette?error=donnees_invalides");
+    }
+    const commonGames = await getGroupLibraryGames(user.id, requestedIds);
+    const selectedGame = commonGames.find((candidate) => candidate.id === gameId);
+    if (!selectedGame) redirect("/roulette?error=donnees_invalides");
+    const preferences = await prisma.user.findMany({
+      where: { id: { in: requestedIds }, ...(await creationMemberUserWhere(user.id)) },
+      select: { id: true, preferredGameCategories: true, refusedGameCategories: true },
+    });
+    if (preferences.length !== requestedIds.length) redirect("/roulette?error=donnees_invalides");
+    const refused = await prisma.userGameRefusal.count({ where: { gameId, userId: { in: requestedIds } } });
+    const eligible = rankGameSuggestions([selectedGame], preferences).suggestions.length === 1;
+    if (refused > 0 || !eligible) redirect("/roulette?error=donnees_invalides");
+  }
 
   const date = parseDateAndTime(dateStr, timeStr);
 
@@ -168,7 +191,7 @@ export async function createRouletteAction(formData: FormData) {
   // Même garde défensive que `createSession`/ping sélectif — le créateur
   // est toujours inclus même s'il a été retiré côté client par erreur.
   const validUsers = await prisma.user.findMany({
-    where: { id: { in: participantIds }, ...(await creationMemberUserWhere(user.id)) },
+    where: { AND: [{ id: { in: participantIds } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
     select: { id: true },
   });
   const finalParticipantIds = [...new Set([user.id, ...validUsers.map((u) => u.id)])];
