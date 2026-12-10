@@ -1,9 +1,9 @@
 # État d'avancement : seule source de vérité
 
-> Mis à jour le 05/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
+> Mis à jour le 10/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 160 / 175 (hors 🚫 12) · 🟡 9 · ❌ 4 · ⬜ 2**
+**Compteurs : ✅ 160 / 179 (hors 🚫 12) · 🟡 13 · ❌ 4 · ⬜ 2**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -71,6 +71,10 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | B03 | Clôture sans vote : annulation silencieuse | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Corrigé dans PR #674, à prouver en réel : 0 vote + un seul jeu = retenu ; plusieurs = l'organisateur choisit (« Retenir ») ; aucun = reste en vote, annulation avec confirmation. Test (ZeyFro organisateur, Melah invitée non admin, après […] ([journal](journal/2026-11-30-operateur.md#preuves-intégrales-des-lignes-non-✅)) |
 | B04 | Pas de nom de soirée | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Corrigé dans PR #674 (champ « Nom (facultatif) », migration `20261130100000_session_name`), à prouver en réel : nom visible sur la fiche, la liste et le titre de l'annonce Discord |
 | B05 | Fil Discord laissé orphelin à la suppression d'une soirée | CONSTAT_20261130 | ⬜ | 30/11/2026 | — | — | — | Corrigé dans PR #674 (nettoyage du fil toujours enfilé, dans la transaction de suppression), à prouver en réel : supprimer une soirée annoncée, son fil disparaît. Script des fils orphelins existants : reste à faire (voir A25) |
+| A28 | Lien « Créer une soirée » depuis la fiche d’un pote | CONSTAT_20261210 | 🟡 | 10/12/2026 | Recette Claude | Melah<3 | Production : `/sessions/new` répondait 404. Sur main, `QuickInviteForm` ouvre `/sessions?notifyUserId=…#nouvelle-soiree` ; `QuickInviteForm.test.tsx` vérifie la cible et le préremplissage. | Refaire le parcours authentifié en Production après déploiement. |
+| A29 | Formulaire rapide de création de soirée | CONSTAT_20261210 | 🟡 | 10/12/2026 | Recette Claude / IA MAIN | Melah<3 | La recette a trouvé équipe, date, heure, visibilité et liste complète affichées d’emblée. #878/#881 avaient sorti visibilité et équipe du repli ; #884 les remet dans « Options avancées », tests et CI verts. | Vérifier le formulaire rapide en Production après déploiement. |
+| A30 | Une soirée passée apparaît encore comme « Ce soir » | CONSTAT_20261210 | 🟡 | 10/12/2026 | Recette Claude / IA MAIN | Melah<3 | La recette a vu l’événement du 08/12 sur l’accueil. #883 exclut les soirées passées des deux requêtes d’accueil ; `home.test.ts` et CI verts. | Vérifier l’accueil en Production après déploiement. |
+| A31 | Disponibilités hebdomadaires et « Qui est dispo ce soir » | CONSTAT_20261210 | 🟡 | 10/12/2026 | IA MAIN | Melah<3 | La modification du 09/12 à 23:04 ne prouve pas une disponibilité le 10/12 à 20:00 : l’accueil lit le créneau hebdomadaire du jour ; `/ce-soir` lit les déclarations ponctuelles. Données Production non consultées. | Confirmer le créneau du jeudi dans `/disponibilites` et comparer les deux vues avec Melah. |
 
 ## Où sont passées les lignes ✅ ?
 
