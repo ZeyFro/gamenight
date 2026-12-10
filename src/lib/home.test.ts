@@ -9,7 +9,7 @@ const { prisma, scopedDb, getCalendarData } = vi.hoisted(() => ({
   // PR9 : compteurs de groupe lus via le client scopé (communauté active).
   scopedDb: {
     groupSessionStats: { aggregate: vi.fn() },
-    session: { count: vi.fn() },
+    session: { count: vi.fn(), findFirst: vi.fn() },
     groupGameStat: { groupBy: vi.fn(), aggregate: vi.fn(), findMany: vi.fn() },
     communityMemberStats: { findFirst: vi.fn(), count: vi.fn() },
   },
@@ -18,7 +18,7 @@ const { prisma, scopedDb, getCalendarData } = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ prisma }));
 vi.mock("@/lib/calendar", () => ({ getCalendarData }));
-vi.mock("@/lib/session-access", () => ({ accessibleSessionWhere: vi.fn() }));
+vi.mock("@/lib/session-access", () => ({ accessibleSessionWhere: vi.fn(), accessibleSessionWhereFor: vi.fn(async () => ({})) }));
 vi.mock("@/lib/community-scoped-client", () => ({ getActiveScopedPrisma: vi.fn(async () => scopedDb) }));
 vi.mock("@/lib/community-stats", () => ({ writeCommunityIdForUser: vi.fn(async () => "community") }));
 vi.mock("@/lib/community-isolation", () => ({
@@ -26,7 +26,8 @@ vi.mock("@/lib/community-isolation", () => ({
   memberUserWhereFor: vi.fn(async () => ({})),
 }));
 
-import { getGroupStats, getRecentGameNews, getWeekAvailability } from "./home";
+import { getGroupStats, getNextSessionForHome, getRecentGameNews, getWeekAvailability } from "./home";
+import { wallClockNow } from "@/lib/wallclock";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -125,6 +126,22 @@ describe("getGroupStats", () => {
     expect(streakWhere.streakLastActiveAt.gte).toEqual(new Date("2026-10-04T12:00:00.000Z"));
     const activeWhere = scopedDb.communityMemberStats.count.mock.calls[0][0].where;
     expect(activeWhere.streakLastActiveAt.gte).toEqual(new Date("2026-09-28T12:00:00.000Z"));
+  });
+});
+
+describe("getNextSessionForHome", () => {
+  it("écarte les soirées passées du bloc « Ce soir »", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-10T20:00:00.000Z"));
+    scopedDb.session.findFirst.mockResolvedValue(null);
+    try {
+      await getNextSessionForHome("viewer");
+      expect(scopedDb.session.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ date: { gte: wallClockNow() } }),
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

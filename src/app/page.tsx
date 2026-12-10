@@ -149,7 +149,7 @@ async function HomeContent({
     accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
       // Confidentialité des soirées : jamais une soirée privée dont l'utilisateur n'est ni créateur ni invité.
       prisma.session.findFirst({
-        where: { status: { in: ["VOTING", "SCHEDULED"] }, ...accessibleWhere },
+        where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() }, ...accessibleWhere },
         orderBy: { date: "asc" },
         select: {
           id: true,

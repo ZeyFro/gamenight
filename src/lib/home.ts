@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCalendarData } from "@/lib/calendar";
 import { addDays, buildCalendarHref, getWeekStart } from "@/lib/calendar-dates";
-import { todayDateOnly, DAY_LABELS_MON_FIRST } from "@/lib/wallclock";
+import { todayDateOnly, wallClockNow, DAY_LABELS_MON_FIRST } from "@/lib/wallclock";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { creationMemberUserWhere, memberUserWhereFor } from "@/lib/community-isolation";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
@@ -366,7 +366,7 @@ export async function getWeekAvailability(viewerId: string): Promise<WeekAvailab
 export async function getNextSessionForHome(viewerId: string) {
   const scopedDb = await getActiveScopedPrisma(viewerId);
   return scopedDb.session.findFirst({
-    where: { status: { in: ["VOTING", "SCHEDULED"] }, ...(await accessibleSessionWhereFor(viewerId)) },
+    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() }, ...(await accessibleSessionWhereFor(viewerId)) },
     orderBy: { date: "asc" },
     include: {
       decidedGame: { select: { name: true, coverUrl: true } },
