@@ -342,7 +342,7 @@ async function InstantMode({ user }: { user: User }) {
   const [meGames, meStyle, potesRaw] = await Promise.all([
     prisma.userGame.findMany({
       where: { userId: user.id, owned: true },
-      select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true } } },
+      select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true, isCoop: true, playInfoManual: true, igdbDetails: true } } },
       orderBy: { game: { name: "asc" } },
     }),
     communityId ? prisma.gameStyleProfile.findUnique({ where: { communityId_userId: { communityId, userId: user.id } }, select: { tryharder: true, ambianceur: true, stratege: true, chaos: true } }) : null,
@@ -353,10 +353,12 @@ async function InstantMode({ user }: { user: User }) {
         discordName: true,
         discordAvatar: true,
         color: true,
+        preferredGameCategories: true,
+        refusedGameCategories: true,
         gameStyleProfiles: { where: { communityId: communityId ?? "" }, select: { tryharder: true, ambianceur: true, stratege: true, chaos: true }, take: 1 },
         userGames: {
           where: { owned: true },
-          select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true } } },
+          select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true, isCoop: true, playInfoManual: true, igdbDetails: true } } },
           orderBy: { game: { name: "asc" } },
         },
       },
@@ -371,6 +373,8 @@ async function InstantMode({ user }: { user: User }) {
       discordAvatar: (user as { discordAvatar: string | null }).discordAvatar,
       color: (user as { color: string }).color,
       games: meGames.map((g) => g.game),
+      preferredGameCategories: user.preferredGameCategories,
+      refusedGameCategories: user.refusedGameCategories,
       styleProfile: meStyle ? [meStyle.tryharder, meStyle.ambianceur, meStyle.stratege, meStyle.chaos] : undefined,
     },
     ...potesRaw.map((p) => ({
@@ -379,6 +383,8 @@ async function InstantMode({ user }: { user: User }) {
       discordAvatar: p.discordAvatar,
       color: p.color,
       games: p.userGames.map((g) => g.game),
+      preferredGameCategories: p.preferredGameCategories,
+      refusedGameCategories: p.refusedGameCategories,
       styleProfile: p.gameStyleProfiles[0] ? [p.gameStyleProfiles[0].tryharder, p.gameStyleProfiles[0].ambianceur, p.gameStyleProfiles[0].stratege, p.gameStyleProfiles[0].chaos] : undefined,
     })),
   ];
