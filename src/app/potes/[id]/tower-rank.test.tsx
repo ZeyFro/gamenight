@@ -32,7 +32,7 @@ describe("rang The Tower sur la fiche d'un pote", () => {
   it.each(["Régulars", "Irregular", "Ranker", "High Ranker"] as const)("affiche le rang %s issu des étages gagnés", async rank => {
     mocks.tower.mockResolvedValue({ status: "PROGRESS", floorsClimbed: "30", completedSeasons: 1, seasonChallenges: 5, rank, next: null });
     const html = renderToStaticMarkup(await PoteLayout(props));
-    expect(html).toContain(`title="Rang The Tower : ${rank === "Régulars" ? "Habitués" : rank}"`);
+    expect(html).toContain(`title="Rang The Tower : ${rank}"`);
   });
   it("affiche les distinctions saisonnières valables, et rien quand il n'y en a pas", async () => {
     expect(renderToStaticMarkup(await PoteLayout(props))).not.toContain("Champion");

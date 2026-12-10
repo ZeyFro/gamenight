@@ -222,14 +222,8 @@ export const RANKS: Rank[] = [
   },
 ];
 
-/**
- * Vocabulaire UNIQUE de la progression XP (audit de la production du 23/11/2026 : l'accueil affichait « Niveau 4, 92 % » et
- * /tower « Niveau d'XP 1, 15 % », deux nombres pour la même personne). Le NIVEAU gagné avec l'XP s'appelle « Niveau d'XP »
- * partout ; le RANG (Bronze, Argent, Or, Platine, Diamant, Légende) regroupe des niveaux ; « Étage » est réservé à la Tour.
- */
-export function xpLevelLabel(level: number): string {
-  return `Niveau d’XP ${level}`;
-}
+// Vocabulaire UNIQUE de la progression XP : un niveau s'affiche « Niveau 4 · Bronze » (`levelTierLabel`,
+// src/lib/level-tier-label.ts) ; « Étage » est réservé à la Tour.
 
 /** Progression vers le niveau d'XP suivant : XP gagnée dans le niveau, XP nécessaire pour le franchir, fraction (0 à 1). */
 export function levelProgress(xp: number) {

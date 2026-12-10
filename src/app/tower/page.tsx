@@ -6,7 +6,8 @@ import { getMemberStats } from "@/lib/member-stats";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { getTowerChallengeAppealableAttempts, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
-import { levelProgress, rankForLevel, xpLevelLabel } from "@/lib/xp";
+import { levelProgress, rankForLevel } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { prisma } from "@/lib/prisma";
 import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 import { pageMetadata } from "@/lib/page-title";
@@ -117,7 +118,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     <section className="grid gap-4 md:grid-cols-2" aria-label="Progression personnelle">
       <Card className="flex flex-col gap-3">
         <p className="text-sm font-medium text-accent">Ascension · XP GameNight</p>
-        <h2 className="text-2xl font-semibold text-foreground">{xpLevelLabel(ascension.level)}</h2>
+        <h2 className="text-2xl font-semibold text-foreground">{levelTierLabel(ascension.level)}</h2>
         <p className="text-sm text-muted">Rang {rankForLevel(ascension.level).name} · {Math.floor(ascension.fraction * 100)} % vers le niveau d’XP {ascension.level + 1} ({ascension.earned.toLocaleString("fr-FR")} / {ascension.needed.toLocaleString("fr-FR")} XP)</p>
         <Link href="/ascension" className="text-sm font-medium text-accent underline-offset-4 hover:underline">Voir le détail de l’ascension →</Link>
       </Card>
