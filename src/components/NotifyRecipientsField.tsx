@@ -12,6 +12,8 @@ export interface NotifyRecipientCandidate {
   color: string;
   /** Sprint 3 (FEATURE 6) — ids des tags perso de ce pote, pour la sélection groupée par tag ci-dessous. */
   tagIds: string[];
+  isFriend?: boolean;
+  isTeammate?: boolean;
 }
 
 export interface NotifyTagOption {
@@ -42,6 +44,7 @@ export function NotifyRecipientsField({
   onSelectionChange,
   defaultSelection = "all",
   defaultCheckedIds,
+  showScopes = false,
 }: {
   potes: NotifyRecipientCandidate[];
   tags?: NotifyTagOption[];
@@ -58,6 +61,7 @@ export function NotifyRecipientsField({
   defaultSelection?: "all" | "none";
   /** Cases cochées au départ (création de soirée : personne, ou les amis). Prioritaire sur `defaultSelection`. */
   defaultCheckedIds?: string[];
+  showScopes?: boolean;
 }) {
   const [checked, setChecked] = useState<string[]>(() => {
     if (defaultCheckedIds) return potes.filter((p) => defaultCheckedIds.includes(p.id)).map((p) => p.id);
@@ -78,6 +82,13 @@ export function NotifyRecipientsField({
     if (memberIds.length === 0) return;
     const allChecked = memberIds.every((id) => checked.includes(id));
     select(allChecked ? checked.filter((id) => !memberIds.includes(id)) : [...new Set([...checked, ...memberIds])]);
+  }
+
+  function chooseScope(scope: "friends" | "team" | "server") {
+    const eligible = scope === "friends" ? potes.filter((p) => p.isFriend)
+      : scope === "team" ? potes.filter((p) => p.isTeammate)
+      : potes;
+    select(eligible.map(({ id }) => id));
   }
 
   if (potes.length === 0) return null;
@@ -105,6 +116,12 @@ export function NotifyRecipientsField({
           </button>
         </div>
       </div>
+
+      {showScopes && <div className="flex flex-wrap gap-2" aria-label="Sélection des destinataires">
+        <button type="button" onClick={() => chooseScope("friends")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Mes potes</button>
+        <button type="button" onClick={() => chooseScope("team")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Équipe</button>
+        <button type="button" onClick={() => chooseScope("server")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Serveur</button>
+      </div>}
 
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

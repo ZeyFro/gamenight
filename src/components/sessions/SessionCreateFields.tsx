@@ -56,7 +56,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       <span>La création de la soirée confirme l’invitation des membres cochés de l’équipe. Tu peux modifier la sélection avant de créer.</span>
     </label>}
 
-    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} />
+    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibilityEnabled={visibilityEnabled} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <label className="flex flex-col gap-1 text-xs text-muted">
@@ -64,24 +64,6 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       <input name="name" type="text" maxLength={80} placeholder="Ex. : Soirée coop du vendredi" autoComplete="off" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" />
     </label>
 
-    {visibilityEnabled && (
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Visibilité
-        <select name="visibility" defaultValue="PRIVATE" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-          <option value="PRIVATE">Privée — sur invitation uniquement</option>
-          <option value="PUBLIC">Publique — tout membre peut rejoindre</option>
-          <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
-        </select>
-        <span>
-          Une soirée privée reste invisible à toute personne non invitée. Une soirée
-          publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
-          jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une
-          fois le vote terminé. Pour une soirée sur candidature, le nombre de places se
-          règle sur la page de la soirée, dans le bloc « Places et liste d’attente »,
-          une fois le jeu retenu : au-delà, les participants passent en liste d’attente.
-        </span>
-      </label>
-    )}
 
     <SessionRecurrenceField />
 

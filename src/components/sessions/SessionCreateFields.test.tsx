@@ -37,11 +37,12 @@ it("les champs rapides (jeu présélectionné, date, heure, invités) sont hors 
   expect(outside(form.querySelector('input[name="date"]'))).toBe(true);
   expect(outside(form.querySelector('input[name="time"]'))).toBe(true);
   expect(outside(form.querySelector('input[name="notifyUserId"]'))).toBe(true);
-  for (const name of ["name", "visibility", "recurrence", "deadlineOffset", "deadlineDate", "deadlineTime", "reminderPreset", "customReminderMessage"]) {
+  for (const name of ["name", "recurrence", "deadlineOffset", "deadlineDate", "deadlineTime", "reminderPreset", "customReminderMessage"]) {
     const el = form.querySelector(`[name="${name}"]`);
     expect(el, name).not.toBeNull();
     expect(details.contains(el), name).toBe(true);
   }
+  expect(outside(form.querySelector('[name="visibility"]'))).toBe(true);
 });
 
 it("sans ouvrir les options avancées, les valeurs postées sont les valeurs par défaut d'avant", () => {
