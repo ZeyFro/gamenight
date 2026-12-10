@@ -42,7 +42,7 @@ it("les champs rapides (jeu présélectionné, date, heure, invités) sont hors 
     expect(el, name).not.toBeNull();
     expect(details.contains(el), name).toBe(true);
   }
-  expect(outside(form.querySelector('[name="visibility"]'))).toBe(true);
+  expect(details.contains(form.querySelector('[name="visibility"]'))).toBe(true);
 });
 
 it("sans ouvrir les options avancées, les valeurs postées sont les valeurs par défaut d'avant", () => {
@@ -76,6 +76,16 @@ it("la visibilité et l'équipe n'apparaissent que si elles existaient avant", (
   const { form } = setup({ visibilityEnabled: false, teamOptions: [{ id: "t1", name: "Team", memberIds: ["a"] }] });
   expect(form.querySelector('[name="visibility"]')).toBeNull();
   expect(new FormData(form).get("communityTeamId")).toBe("");
+});
+
+it("garde l'équipe et la visibilité dans les options avancées, avec un résumé visible", () => {
+  const { details, form } = setup({ teamOptions: [{ id: "t1", name: "Team", memberIds: ["a"] }] });
+  expect(details.contains(form.querySelector('[name="communityTeamId"]'))).toBe(true);
+  const visibility = form.querySelector<HTMLSelectElement>('[name="visibility"]')!;
+  expect(details.contains(visibility)).toBe(true);
+  expect(screen.getByText("Privée · 0 invités")).toBeTruthy();
+  fireEvent.change(visibility, { target: { value: "PUBLIC" } });
+  expect(screen.getByText("Publique · 0 invités")).toBeTruthy();
 });
 
 it("propose les membres de l’équipe comme invités et laisse le capitaine confirmer à la création", () => {

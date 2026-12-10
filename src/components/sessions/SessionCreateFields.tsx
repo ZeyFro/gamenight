@@ -34,6 +34,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
   error?: string;
 }) {
   const [selectedTeamId, setSelectedTeamId] = useState("");
+  const [visibility, setVisibility] = useState("PRIVATE");
   const selectedTeam = teamOptions.find((team) => team.id === selectedTeamId);
   return (
     <>
@@ -47,6 +48,9 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </div>
     )}
 
+    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibility={visibility} />
+
+    <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
       Associer à une équipe (facultatif)
       <select name="communityTeamId" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
@@ -55,10 +59,21 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </select>
       <span>La création de la soirée confirme l’invitation des membres cochés de l’équipe. Tu peux modifier la sélection avant de créer.</span>
     </label>}
-
-    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibilityEnabled={visibilityEnabled} />
-
-    <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
+    {visibilityEnabled && <label className="flex flex-col gap-1 text-xs text-muted">
+      Visibilité de la soirée
+      <select name="visibility" value={visibility} onChange={(event) => setVisibility(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
+        <option value="PRIVATE">Privée</option>
+        <option value="PUBLIC">Publique</option>
+        <option value="APPLICATION">Sur candidature</option>
+      </select>
+      <span>
+        La visibilité règle qui peut découvrir la soirée, pas qui reçoit une invitation.
+        Une soirée publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
+        jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une fois le vote terminé.
+        Pour une soirée sur candidature, règle les places sur sa page, dans « Places et liste d&apos;attente »,
+        une fois le jeu retenu.
+      </span>
+    </label>}
     <label className="flex flex-col gap-1 text-xs text-muted">
       Nom (facultatif)
       <input name="name" type="text" maxLength={80} placeholder="Ex. : Soirée coop du vendredi" autoComplete="off" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" />

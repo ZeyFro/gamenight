@@ -41,13 +41,10 @@ it("sans invités de départ (défaut), personne n'est coché et on coche à la 
   await waitFor(() => expect(suggest).toHaveBeenLastCalledWith({ guestIds: ["b"], durationMinutes: 120 }));
 });
 
-it("sépare la visibilité des invités et résume le choix à côté du formulaire", async () => {
-  render(<form><SessionPlanningFields potes={potes} tags={[]} minDate="2026-10-08" visibilityEnabled /><button type="submit">Créer</button></form>);
-  expect(screen.getByText("Privée · 0 invités")).toBeTruthy();
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: /Visibilité de la soirée/ }), "PUBLIC");
-  await userEvent.click(screen.getByRole("checkbox", { name: "Alice" }));
-  expect(screen.getByText("Publique · 1 invité")).toBeTruthy();
-  expect(new FormData(document.querySelector("form")!).getAll("notifyUserId")).toEqual(["a"]);
+it("affiche le résumé de visibilité fourni par le formulaire de création", () => {
+  render(<form><SessionPlanningFields potes={potes} tags={[]} minDate="2026-10-08" visibility="PUBLIC" /><button type="submit">Créer</button></form>);
+  expect(screen.getByText("Publique · 0 invités")).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: /Visibilité de la soirée/ })).toBeNull();
 });
 
 it("la sélection individuelle, par tag, tout et rien restent synchronisées", async () => {
