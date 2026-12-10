@@ -21,6 +21,8 @@ import {
 } from "@/lib/instant-sessions";
 import type { InstantSessionActionState } from "@/app/jouer-maintenant/action-state";
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
+import { creationMemberUserWhere } from "@/lib/community-isolation";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { clearInstantSessionInterest, markInstantSessionInterest } from "@/lib/instant-session-interest";
 import {
   changeInstantSessionGameSchema,
@@ -69,7 +71,10 @@ export async function createInstantSessionAction(formData: FormData) {
   // une liste d'accès (voir le commentaire de fichier de
   // `instant-session-announce.ts`).
   const notifiedUserIds = notifyUserIds.length
-    ? (await prisma.user.findMany({ where: { id: { in: notifyUserIds } }, select: { id: true } })).map(
+    ? (await prisma.user.findMany({
+        where: { AND: [{ id: { in: notifyUserIds, not: user.id } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
+        select: { id: true },
+      })).map(
         (u) => u.id
       )
     : [];
