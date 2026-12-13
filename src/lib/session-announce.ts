@@ -1155,7 +1155,11 @@ export async function enqueueSessionThreadDelete(
       eventType: "SESSION_REMOVED",
       sourceId: sessionId,
       occurrence: randomUUID(),
-      ...(cardMessages.length > 0 ? { payload: { cardMessages } } : {}),
+      ...(cardMessages.length > 0 ? {
+        payload: {
+          cardMessages: cardMessages.map(({ targetSlot, messageId, channelId }) => ({ targetSlot, messageId, channelId })),
+        } as Prisma.InputJsonValue,
+      } : {}),
     },
     db
   );

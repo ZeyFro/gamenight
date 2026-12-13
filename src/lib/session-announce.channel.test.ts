@@ -101,7 +101,10 @@ describe("session DM channel preferences", () => {
   it.each(["announce", "public-card"] as const)("édite la carte %s supprimée sans lien", async (role) => {
     const targetSlot = `default-guild:SESSION:session-1:${role}`;
     const removedEvent = {
-      ...event,
+      id: "removed-event",
+      category: "SESSION",
+      sourceId: "session-1",
+      communityId: null,
       eventType: "SESSION_REMOVED",
       payload: { cardMessages: [{ targetSlot, messageId: "removed-message", channelId: "removed-channel" }] },
     } as never;
