@@ -97,4 +97,26 @@ describe("session DM channel preferences", () => {
     expect(result).toEqual({ eligible: false, reason: "preference_declined" });
     expect(channelFilter).toHaveBeenCalledWith([expect.objectContaining({ id: "creator-1" })], "SESSION", "DISCORD_MENTION");
   });
+
+  it.each(["announce", "public-card"] as const)("édite la carte %s supprimée sans lien", async (role) => {
+    const targetSlot = `default-guild:SESSION:session-1:${role}`;
+    const removedEvent = {
+      ...event,
+      eventType: "SESSION_REMOVED",
+      payload: { cardMessages: [{ targetSlot, messageId: "removed-message", channelId: "removed-channel" }] },
+    } as never;
+    const result = await sessionAnnounceResolver.resolve({ delivery: delivery(role, "EDIT"), event: removedEvent, now: new Date() });
+    expect(result).toMatchObject({
+      eligible: true,
+      action: {
+        kind: "edit_channel_message",
+        channelId: "removed-channel",
+        messageId: "removed-message",
+        message: { content: "❌ Soirée annulée", embeds: [], components: [] },
+      },
+    });
+    if (result.eligible && result.action.kind === "edit_channel_message") {
+      expect(JSON.stringify(result.action.message)).not.toContain("/sessions/");
+    }
+  });
 });
