@@ -2741,6 +2741,18 @@ describe.skipIf(!TEST_DATABASE_URL)(
         expect((await sessionsLib.closeSession(single.id))?.pending).toBeUndefined(); // (sans bot : l'annonce webhook publique est désactivée, son résultat n'est pas l'objet du test)
         expect(await db.session.findUniqueOrThrow({ where: { id: single.id } })).toMatchObject({ status: "SCHEDULED", decidedGameId: gameA.id });
 
+        const unplayable = await makeSession(creator.id);
+        const gameUnplayable = await makeJouableGame(creator.id, creator.id);
+        await db.game.update({ where: { id: gameUnplayable.id }, data: { minPlayers: 2 } });
+        await propose(unplayable.id, gameUnplayable.id, creator.id);
+        expect((await sessionsLib.closeSession(unplayable.id))?.pending).toBeUndefined();
+        const cancelled = await db.session.findUniqueOrThrow({
+          where: { id: unplayable.id },
+          include: { proposals: { include: { game: true } } },
+        });
+        expect(cancelled.status).toBe("CANCELLED");
+        expect(await announceLib.getSessionCancelReason(cancelled)).toContain(`Pas assez de joueurs — ${gameUnplayable.name}`);
+
         const several = await makeSession(creator.id, { announceViaBot: false });
         const gameB = await makeJouableGame(creator.id, creator.id);
         const gameC = await makeJouableGame(creator.id, creator.id);

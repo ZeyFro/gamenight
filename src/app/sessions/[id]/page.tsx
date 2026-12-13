@@ -24,6 +24,7 @@ import { getPronosticEligibleUsers } from "@/lib/pronostics";
 import { getChatMessages } from "@/lib/chat";
 import { getSessionAccessRole, listActiveInvites } from "@/lib/session-access";
 import { getDiscoverableSessionPreview } from "@/lib/session-applications";
+import { getSessionCancelReason } from "@/lib/session-announce";
 import { DiscoverableSessionCard } from "@/components/sessions/DiscoverableSessions";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { formatDateTimeFr, toDateInputValue, toTimeInputValue } from "@/lib/wallclock";
@@ -170,6 +171,7 @@ export default async function SessionDetailPage({
       </div>
     );
   }
+  const cancellationReason = session.status === "CANCELLED" ? await getSessionCancelReason(session) : null;
   const voicePresence = await readSessionVoicePresence(session.id, user.id);
   const galleryCommunityId = await statsCommunityIdForSession(session.communityId);
   const galleryCommunity = await prisma.community.findUnique({ where: { id: galleryCommunityId }, select: { sessionGalleryEnabled: true } });
@@ -636,6 +638,7 @@ export default async function SessionDetailPage({
       {session.status === "CANCELLED" && (
         <Card>
           <p className="text-sm text-muted">Cette soirée a été annulée.</p>
+          {cancellationReason && <p className="mt-2 text-sm text-muted">{cancellationReason}</p>}
         </Card>
       )}
 
@@ -650,7 +653,7 @@ export default async function SessionDetailPage({
         </form>
       )}
 
-      {/* B03 : vote clos sans aucun vote — jamais d'annulation automatique, l'organisateur tranche. */}
+      {/* B03 : à 0 vote, le jeu unique n'est retenu que s'il est jouable ; aucun jeu jouable annule avec motif. */}
       {session.status === "VOTING" && isCreator && votingClosesAt(session) <= wallClockNow() &&
         session.proposals.every((proposal) => proposal.votes.length === 0) && (
         <Card className="flex flex-col gap-3">
@@ -661,7 +664,7 @@ export default async function SessionDetailPage({
           ) : (
             <>
               <p className="text-sm text-muted">
-                Le vote est terminé sans aucun vote. La soirée n&apos;est pas annulée automatiquement : choisis le jeu à retenir.
+              Le vote est terminé sans aucun vote. Un seul jeu jouable est retenu automatiquement. S&apos;il en reste plusieurs, choisis celui à retenir ; si aucun n&apos;est jouable, la soirée est annulée avec son motif.
               </p>
               <div className="flex flex-wrap gap-3">
                 {session.proposals.map((proposal) => (
