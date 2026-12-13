@@ -1428,19 +1428,18 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     const maxVotes = Math.max(...session.proposals.map((p) => p.votes.length));
     const tie = winner.votes.length === maxVotes && session.proposals.filter((p) => p.votes.length === maxVotes).length > 1;
     const confirmedSeats = (session.seats ?? []).filter(seat => seat.status === "CONFIRMED");
-    const hasSeatRsvps = session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0;
     return {
       embed: {
         title: `🎮 Soirée validée : ${winner.game.name}`,
         description: formatDateTimeFr(session.date),
         color: 0x8b5cf6,
         fields: [
-          { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : hasSeatRsvps ? String(confirmedSeats.length) : String(winner.votes.length), inline: true },
+          { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : String(confirmedSeats.length), inline: true },
           ...(tie ? [{ name: "Note", value: "Égalité de votes — choisi par ancienneté de proposition.", inline: false }] : []),
           { name: "Lien", value: absoluteSessionUrl(session.id) },
         ],
       },
-      candidateMentions: hasSeatRsvps ? confirmedSeats.map(seat => seat.user) : winner.votes.map((v) => v.user),
+      candidateMentions: confirmedSeats.map(seat => seat.user),
     };
   }
 
