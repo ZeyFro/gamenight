@@ -51,6 +51,8 @@ describe("session DM channel preferences", () => {
         ? { discordThreadId: "thread-1" }
         : where.targetSlot.endsWith(":thread-validated")
           ? { discordMessageId: "message-validated", discordChannelId: "thread-1", discordThreadId: "thread-1" }
+          : where.targetSlot.endsWith(":announce")
+            ? { discordMessageId: "message-announce", discordChannelId: "thread-1", discordThreadId: "thread-1" }
           : { discordMessageId: "message-1", discordChannelId: "dm-1" }
     );
     sessionFindUnique.mockResolvedValue({
@@ -104,6 +106,19 @@ describe("session DM channel preferences", () => {
     if (!result.eligible || result.action.kind !== "edit_channel_message") throw new Error("Édition attendue");
     expect(result.action.message.embeds?.[0].fields).toContainEqual({ name: "Joueurs", value: "0", inline: true });
     expect(result.action.message.allowedMentions).toEqual({ parse: [] });
+  });
+
+  it("conserve le nom de la soirée dans la carte validée", async () => {
+    sessionFindUnique.mockResolvedValue({
+      id: "session-1", name: "[TEST] Soirée A", communityId: "community-1", createdById: "creator-1", createdViaRoulette: false,
+      deferredRoulette: false, notifiedUserIds: [recipient.id], status: "SCHEDULED", date: new Date("2026-11-10T18:00:00Z"),
+      votingDeadline: new Date("2026-11-10T17:00:00Z"), attendanceCapacity: null, decidedGameId: "game-1",
+      proposals: [{ gameId: "game-1", game: { name: "Among Us" }, votes: [] }], seats: [],
+      createdBy: { discordName: "Creator" }, invites: [],
+    });
+    const result = await sessionAnnounceResolver.resolve({ delivery: delivery("announce", "EDIT"), event, now: new Date() });
+    if (!result.eligible || result.action.kind !== "edit_channel_message") throw new Error("Édition attendue");
+    expect(result.action.message.embeds?.[0].title).toBe("🎮 Soirée validée : [TEST] Soirée A · Among Us");
   });
 
   it("refuse le fallback dans le fil dès que DISCORD_MENTION est désactivé", async () => {
