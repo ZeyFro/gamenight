@@ -1428,6 +1428,7 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     const maxVotes = Math.max(...session.proposals.map((p) => p.votes.length));
     const tie = winner.votes.length === maxVotes && session.proposals.filter((p) => p.votes.length === maxVotes).length > 1;
     const confirmedSeats = (session.seats ?? []).filter(seat => seat.status === "CONFIRMED");
+    const hasSeatRsvps = session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0;
     return {
       embed: {
         title: `🎮 Soirée validée : ${winner.game.name}`,
@@ -1439,7 +1440,7 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
           { name: "Lien", value: absoluteSessionUrl(session.id) },
         ],
       },
-      candidateMentions: confirmedSeats.map(seat => seat.user),
+      candidateMentions: hasSeatRsvps ? confirmedSeats.map(seat => seat.user) : winner.votes.map((vote) => vote.user),
     };
   }
 
