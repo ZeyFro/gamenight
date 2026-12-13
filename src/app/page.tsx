@@ -13,7 +13,7 @@ import { levelForXp } from "@/lib/xp";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { getPlayerClassifiedCommunityId } from "@/lib/player-classifieds";
 import { getTonightBoard } from "@/lib/tonight";
-import { isTonightEnabled } from "@/lib/tonight-rules";
+import { isTonightEnabled, tonightSessionWindow } from "@/lib/tonight-rules";
 import { getTowerChallengeState } from "@/lib/tower-challenges";
 import { isChallengeExpired } from "@/lib/tower-challenge-expiry";
 import { Button } from "@/components/ui/Button";
@@ -145,11 +145,12 @@ async function HomeContent({
   // Quatre blocs : ce soir, qui est dispo, mon défi Tower, mon niveau. Toutes les lectures partent
   // ensemble ; une soirée au vote échu est clôturée AVANT l'affichage (elle ne doit jamais apparaître
   // dans l'état d'avant), donc la lecture de la soirée est refaite si une clôture a eu lieu.
-  const loadNextSession = () =>
-    accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
+  const loadNextSession = () => {
+    const { from, to } = tonightSessionWindow(wallClockNow());
+    return accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
       // Confidentialité des soirées : jamais une soirée privée dont l'utilisateur n'est ni créateur ni invité.
       prisma.session.findFirst({
-        where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() }, ...accessibleWhere },
+        where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: from, lte: to }, ...accessibleWhere },
         orderBy: { date: "asc" },
         select: {
           id: true,
@@ -160,6 +161,7 @@ async function HomeContent({
         },
       })
     );
+  };
   const loadAvailability = async (): Promise<HomeAvailability> => {
     const tonightCommunityId = isTonightEnabled() ? await getPlayerClassifiedCommunityId(user.id) : null;
     if (tonightCommunityId) {

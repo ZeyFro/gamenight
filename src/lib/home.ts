@@ -11,6 +11,7 @@ import { reconcileGroupStats } from "@/lib/group-stats-rules";
 import { getGroupMemberCounts } from "@/lib/member-counts";
 import { badgeLabel } from "@/lib/visible-labels";
 import { levelTierLabel } from "@/lib/level-tier-label";
+import { tonightSessionWindow } from "@/lib/tonight-rules";
 
 /**
  * Données agrégées pour la home (refonte : "Activité récente", "Stats du
@@ -366,8 +367,9 @@ export async function getWeekAvailability(viewerId: string): Promise<WeekAvailab
  */
 export async function getNextSessionForHome(viewerId: string) {
   const scopedDb = await getActiveScopedPrisma(viewerId);
+  const { from, to } = tonightSessionWindow(wallClockNow());
   return scopedDb.session.findFirst({
-    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() }, ...(await accessibleSessionWhereFor(viewerId)) },
+    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: from, lte: to }, ...(await accessibleSessionWhereFor(viewerId)) },
     orderBy: { date: "asc" },
     include: {
       decidedGame: { select: { name: true, coverUrl: true } },
