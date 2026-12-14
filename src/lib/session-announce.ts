@@ -1822,7 +1822,7 @@ async function resolveSessionDirectMessage(
 
   const rendering = await resolveAnnounceRendering(session);
   let body = subject;
-  if (parsed.base === "announce" && (session.status === "SCHEDULED" || session.status === "DONE")) {
+  if (operation === "SEND" && parsed.base === "announce" && (session.status === "SCHEDULED" || session.status === "DONE")) {
     body = `${subject} — ${absoluteSessionUrl(session.id)}`;
   } else if (operation === "SEND" && parsed.base === "accepted") {
     body = `${subject} — Tu as été accepté·e à la soirée. ${absoluteSessionUrl(session.id)}`;
