@@ -2,7 +2,8 @@ import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { listActiveInstantSessions } from "@/lib/instant-sessions";
 import { listPlayerClassifieds } from "@/lib/player-classifieds";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
-import { groupTonightByGame, isTonightMessage, tonightSessionWindow } from "@/lib/tonight-rules";
+import { isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
+import { eveningDate, plannedTonight, groupTonightByGame, isTonightMessage, tonightSessionWindow } from "@/lib/tonight-rules";
 
 /**
  * Tableau « Qui joue ce soir ? » pour `userId` dans `communityId` :
@@ -16,10 +17,25 @@ import { groupTonightByGame, isTonightMessage, tonightSessionWindow } from "@/li
 export async function getTonightBoard(userId: string, communityId: string, now: Date) {
   const { from, to } = tonightSessionWindow(now);
   const scopedDb = await getScopedPrisma(userId);
-  const [listings, accessibleWhere, instantSessions] = await Promise.all([
+  const date = eveningDate(now);
+  const dayOfWeek = date.getUTCDay();
+  const [listings, accessibleWhere, instantSessions, members] = await Promise.all([
     listPlayerClassifieds(userId, communityId, now),
     accessibleSessionWhereFor(userId),
     listActiveInstantSessions(userId),
+    scopedDb.user.findMany({
+      where: {
+        memberships: { some: { communityId, status: "ACTIVE" } },
+        ...(isProfileVisibilityEnabled() ? { OR: [{ id: userId }, profileVisibilityWhere()] } : {}),
+        AND: [{ OR: [{ weeklyAvailability: { some: { dayOfWeek } } }, { availabilityOverrides: { some: { date } } }] }],
+      },
+      select: {
+        id: true, discordName: true,
+        weeklyAvailability: { where: { dayOfWeek }, select: { startTime: true, endTime: true } },
+        availabilityOverrides: { where: { date }, select: { available: true, startTime: true, endTime: true } },
+      },
+      orderBy: { discordName: "asc" },
+    }),
   ]);
   const sessions = await scopedDb.session.findMany({
     where: {
@@ -33,8 +49,11 @@ export async function getTonightBoard(userId: string, communityId: string, now: 
   });
   const mine = listings.filter((l) => l.createdBy.id === userId && isTonightMessage(l.message));
 
+  const players = groupTonightByGame(listings);
+  const declared = new Set(players.flatMap((group) => group.players.map((player) => player.id)));
   return {
-    players: groupTonightByGame(listings),
+    players,
+    planned: plannedTonight(members, declared),
     myGames: mine.map((l) => l.game.name),
     sessions,
     instantSessions: instantSessions.map((s) => ({

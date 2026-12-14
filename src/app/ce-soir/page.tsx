@@ -97,7 +97,10 @@ export default async function TonightPage({
 
       <section className="flex flex-col gap-3" aria-labelledby="tonight-players-title">
         <h2 id="tonight-players-title" className="text-sm font-medium text-foreground">Joueurs dispo ce soir</h2>
-        {board.players.length === 0 ? <EmptyState icon="🌙" title="Personne ne s’est encore déclaré." /> : (
+        {!!board.planned?.length && (
+          <p className="text-sm">Planning · {board.planned.map((p) => p.discordName).join(", ")}</p>
+        )}
+        {board.players.length === 0 && !board.planned?.length ? <EmptyState icon="🌙" title="Personne ne s’est encore déclaré." /> : board.players.length > 0 && (
           <ul className="flex flex-col gap-2">
             {board.players.map((group) => (
               <li key={group.game}>
