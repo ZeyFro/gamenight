@@ -1433,7 +1433,9 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     const hasSeatRsvps = session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0;
     return {
       embed: {
-        title: `🎮 Soirée validée : ${winner.game.name}`,
+        title: session.name
+          ? `🎮 Soirée validée : ${session.name} · ${winner.game.name}`
+          : `🎮 Soirée validée : ${winner.game.name}`,
         description: formatDateTimeFr(session.date),
         color: 0x8b5cf6,
         fields: [
