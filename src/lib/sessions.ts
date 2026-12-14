@@ -15,7 +15,6 @@ import {
   enqueueSessionGamePing,
   enqueueSessionInviteSyncForNewInvites,
   enqueueSessionDateChange,
-  enqueueSessionValidated,
   syncSessionPublicCard,
 } from "@/lib/session-announce";
 import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityId } from "@/lib/community-channels";
@@ -40,7 +39,7 @@ import { requestSessionVoicePresenceStop } from "@/lib/voice-presence-coordinati
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { isWithinDoneSessionHistoryWindow, isWithinHistoryWindow } from "@/lib/history-visibility";
 import type { PostToDiscordResult } from "@/lib/discord";
-import type { Game, GroupAchievement, Prisma, Session, SessionStatus, User } from "@prisma/client";
+import type { GroupAchievement, Prisma, Session, SessionStatus } from "@prisma/client";
 
 /**
  * Bug remonté (production, après activation de `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`)
@@ -306,8 +305,6 @@ async function claimSessionCloseWithAnnounce(
       // Sans gagnant : annulation par la clôture automatique (motif « pas assez de joueurs » affiché, voir session-announce.ts).
       await enqueueSessionAnnounceUpdate(sessionId, tx, { autoClosed: !winner });
       if (winner) {
-        // B02 : PAS de « résumé » en plus — l'annonce éditée EST l'unique carte « Soirée validée » ; le message de mention (enqueueSessionValidated) n'est pas une seconde carte.
-        await enqueueSessionValidated(sessionId, tx);
         await enqueueSessionThreadRename(sessionId, tx);
         // B01 : le jeu vient d'être retenu — seul moment où le ping du rôle de jeu peut partir pour une soirée créée sans jeu unique.
         await enqueueSessionGamePing(sessionId, tx, session.communityId);
@@ -347,9 +344,10 @@ async function claimSessionCloseWithAnnounce(
  * silencieuse) : un SEUL jeu jouable proposé est retenu tel quel ; PLUSIEURS
  * jeux jouables sans aucun vote ne sont jamais départagés au hasard ni
  * annulés — la soirée reste `VOTING` (`pending: "choose_game"`) et
- * l'organisateur choisit (`chooseSessionGame`) ; AUCUN jeu proposé : la soirée
- * reste `VOTING` (`pending: "confirm_cancel"`) jusqu'à la confirmation de
- * l'annulation par l'organisateur. Aucune écriture ni annonce dans ces deux cas.
+ * l'organisateur choisit (`chooseSessionGame`) ; aucun jeu jouable parmi les
+ * propositions entraîne l'annulation avec motif ; AUCUNE proposition : la soirée
+ * reste `VOTING` (`pending: "confirm_cancel"`) jusqu'à confirmation de
+ * l'annulation par l'organisateur. Aucun changement de données dans ces cas pending.
  */
 export async function closeSession(
   sessionId: string
@@ -527,7 +525,6 @@ export async function drawSessionGame(
 
     if (announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
-      await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionThreadRename(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
       // B01 : même raison que la clôture — le jeu retenu rend la soirée publique annonçable dans #soirées.
@@ -609,7 +606,6 @@ export async function chooseSessionGame(
     if (claim.count !== 1) return null;
     if (session.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
-      await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionThreadRename(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
       // B01 : le choix manuel d'un jeu publie aussi la carte publique de #soirées.
