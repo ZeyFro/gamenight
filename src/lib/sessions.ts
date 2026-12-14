@@ -344,9 +344,10 @@ async function claimSessionCloseWithAnnounce(
  * silencieuse) : un SEUL jeu jouable proposé est retenu tel quel ; PLUSIEURS
  * jeux jouables sans aucun vote ne sont jamais départagés au hasard ni
  * annulés — la soirée reste `VOTING` (`pending: "choose_game"`) et
- * l'organisateur choisit (`chooseSessionGame`) ; AUCUN jeu proposé : la soirée
- * reste `VOTING` (`pending: "confirm_cancel"`) jusqu'à la confirmation de
- * l'annulation par l'organisateur. Aucune écriture ni annonce dans ces deux cas.
+ * l'organisateur choisit (`chooseSessionGame`) ; aucun jeu jouable parmi les
+ * propositions entraîne l'annulation avec motif ; AUCUNE proposition : la soirée
+ * reste `VOTING` (`pending: "confirm_cancel"`) jusqu'à confirmation de
+ * l'annulation par l'organisateur. Aucun changement de données dans ces cas pending.
  */
 export async function closeSession(
   sessionId: string

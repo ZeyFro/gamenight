@@ -1364,7 +1364,9 @@ async function wasAutoClosed(sessionId: string): Promise<boolean> {
  * quand l'annulation vient de la clôture automatique faute de jeu jouable. Une annulation par l'organisateur reste neutre
  * (« ❌ Soirée annulée » + la date) : on ne lui prête jamais un motif qu'on ne connaît pas.
  */
-async function cancelReason(session: SessionWithVotes): Promise<string | null> {
+export async function getSessionCancelReason(session: Pick<Session, "id" | "date" | "communityId" | "decidedGameId"> & {
+  proposals: (Pick<Proposal, "gameId"> & { game: Game })[];
+}): Promise<string | null> {
   if (session.decidedGameId || session.proposals.length === 0) return null;
   if (!(await wasAutoClosed(session.id))) return null;
   const availability = await getProposalAvailability(
@@ -1407,7 +1409,7 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     return {
       embed: {
         title: "❌ Soirée annulée",
-        description: [formatDateTimeFr(session.date), await cancelReason(session)].filter(Boolean).join("\n"),
+        description: [formatDateTimeFr(session.date), await getSessionCancelReason(session)].filter(Boolean).join("\n"),
         color: 0xef4444,
       },
       candidateMentions: null,
