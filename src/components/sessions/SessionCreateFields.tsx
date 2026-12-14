@@ -33,6 +33,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
   initialGuestIds?: string[];
   error?: string;
 }) {
+  const [teamTarget, setTeamTarget] = useState<HTMLDivElement | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [visibility, setVisibility] = useState("PRIVATE");
   const selectedTeam = teamOptions.find((team) => team.id === selectedTeamId);
@@ -48,9 +49,12 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </div>
     )}
 
-    <SessionPlanningFields key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibility={visibility} />
+    <SessionPlanningFields teamTarget={teamTarget} key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibility={visibility} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
+    <div ref={setTeamTarget} className="flex items-center gap-2 text-sm">
+      {potes.length > 0 && <span>Inviter les membres de mon équipe</span>}
+    </div>
     {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
       Associer à une équipe (facultatif)
       <select name="communityTeamId" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
