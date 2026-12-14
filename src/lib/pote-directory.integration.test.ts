@@ -5,7 +5,7 @@ import type { PrismaClient } from "@prisma/client";
 /**
  * Évolution sociale de Potes (C128 conservé) : favoris personnels et recherche paginée côté serveur, sur PostgreSQL
  * jetable. Reproduit le cas réel du serveur The Tower : quelques amis et favoris au milieu de 5 644 membres — la
- * page ne charge jamais ces milliers de lignes, seule une page de 20 est lue. Suite entièrement SKIPPÉE sans
+ * page ne charge jamais ces milliers de lignes, seule une page de 50 est lue. Suite entièrement SKIPPÉE sans
  * `TEST_DATABASE_URL` (aucune base Neon, jamais).
  */
 const url = process.env.TEST_DATABASE_URL;
@@ -105,16 +105,16 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
     }
     expect((await favorites.listPoteFavorites(id("me"))).map((row) => row.id).sort()).toEqual([id("pote1"), id("pote2"), id("third"), id("you")].sort());
 
-    // Recherche « membre » : 5 644 correspondances, mais une SEULE page de 20 lue par requête.
+    // Recherche « membre » : 5 644 correspondances, mais une SEULE page de 50 lue par requête.
     const first = await directory.searchCommunityMembers(id("me"), "membre", 1);
     expect(first.total).toBe(FILLERS);
-    expect(first.pageCount).toBe(283);
-    expect(first.hits).toHaveLength(20);
+    expect(first.pageCount).toBe(113);
+    expect(first.hits).toHaveLength(50);
     const second = await directory.searchCommunityMembers(id("me"), "membre", 2);
-    expect(second.hits).toHaveLength(20);
+    expect(second.hits).toHaveLength(50);
     expect(second.hits[0].id).not.toBe(first.hits[0].id);
-    const last = await directory.searchCommunityMembers(id("me"), "membre", 283);
-    expect(last.hits).toHaveLength(4);
+    const last = await directory.searchCommunityMembers(id("me"), "membre", 113);
+    expect(last.hits).toHaveLength(44);
     // Page au-delà de la fin : vide, sans erreur.
     expect((await directory.searchCommunityMembers(id("me"), "membre", 500)).hits).toEqual([]);
 
@@ -124,6 +124,27 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
     expect(potes.hits.every((hit) => hit.relation === "friend")).toBe(true);
     expect(potes.hits.filter((hit) => hit.favorite).map((hit) => hit.id).sort()).toEqual([id("pote1"), id("pote2")].sort());
   }, 120_000);
+
+  it("liste par défaut (sans recherche) : tous les membres actifs triés par pseudo, sans moi, sans profil masqué, sans autre serveur", async () => {
+    await db.user.update({ where: { id: id("third") }, data: { discordName: "Alice" } });
+    await db.user.update({ where: { id: id("you") }, data: { discordName: "Bravo" } });
+    await db.user.update({ where: { id: id("pote1") }, data: { discordName: "Charlie" } });
+    await db.user.update({ where: { id: id("pote2") }, data: { discordName: "Delta" } });
+    await db.user.update({ where: { id: id("pote3") }, data: { discordName: "Echo" } });
+    await db.user.update({ where: { id: id("pote4") }, data: { discordName: "Foxtrot" } });
+    await db.user.update({ where: { id: id("pote5") }, data: { discordName: "Golf" } });
+    const page = await directory.searchCommunityMembers(id("me"), "", 1);
+    expect(page.query).toBe("");
+    expect(page.total).toBe(7);
+    expect(page.hits.map((hit) => hit.name)).toEqual(["Alice", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"]);
+    const hitIds = page.hits.map((hit) => hit.id);
+    expect(hitIds).not.toContain(id("me"));
+    // Profil masqué : jamais listé, même sans recherche.
+    expect(hitIds).not.toContain(id("hidden"));
+    // Autre serveur : jamais listé, même sans recherche (isolation communautaire).
+    expect(hitIds).not.toContain(id("outsider"));
+    expect(page.hits.every((hit) => typeof hit.discordId === "string" && hit.discordId.length > 0)).toBe(true);
+  });
 
   it("un favori se pose sans demande d'ami et sans notification, puis se retire", async () => {
     expect(await favorites.addPoteFavorite(id("me"), id("you"))).toBe("added");

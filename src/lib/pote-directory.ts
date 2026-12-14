@@ -7,16 +7,19 @@ import { isPoteFavoritesEnabled, directoryPageCount, directorySkip, normalizeDir
 import { publicPlayerName } from "@/lib/public-name";
 
 /**
- * Recherche de joueurs de `/potes` : TOUJOURS côté serveur et paginée (20 par page), jamais 5 644 membres chargés
- * dans le navigateur. Périmètre : membres ACTIFS de la communauté active de l'appelant, jamais soi, jamais un profil
- * masqué, jamais un autre serveur. Le pseudo Discord est cherché sans tenir compte de la casse ; l'identifiant Discord
- * complet (flocon) est accepté tel quel. Aucune donnée de profil n'est renvoyée : seulement pseudo, avatar, relation
- * d'ami et état de favori — l'ouverture d'une fiche repasse par `getPoteAccess`.
+ * Liste/recherche de joueurs de `/potes` : TOUJOURS côté serveur et paginée (50 par page), jamais 5 644 membres
+ * chargés dans le navigateur. Sans recherche (`rawQuery` vide), liste TOUS les membres actifs de la communauté,
+ * triés par pseudo — la recherche n'est qu'un filtre appliqué à cette même liste, jamais un mode séparé. Périmètre :
+ * membres ACTIFS de la communauté active de l'appelant, jamais soi, jamais un profil masqué, jamais un autre
+ * serveur. Le pseudo Discord est cherché sans tenir compte de la casse ; l'identifiant Discord complet (flocon) est
+ * accepté tel quel. Aucune donnée de profil n'est renvoyée : seulement pseudo, avatar, identifiant Discord (pour le
+ * lien « Discord »), relation d'ami et état de favori — l'ouverture d'une fiche repasse par `getPoteAccess`.
  */
 export interface DirectoryHit {
   id: string;
   name: string;
   avatar: string | null;
+  discordId: string;
   relation: FriendRelation;
   favorite: boolean;
 }
@@ -34,25 +37,30 @@ const EMPTY: DirectoryPage = { query: "", page: 1, pageCount: 1, pageSize: POTE_
 
 export async function searchCommunityMembers(viewerId: string, rawQuery: unknown, rawPage: unknown = 1): Promise<DirectoryPage> {
   const raw = typeof rawQuery === "string" ? rawQuery.replace(/\s+/g, " ").trim() : "";
-  if (!raw) return EMPTY;
-  // Le pseudo Discord est normalisé (longueur bornée, insensible à la casse). Les jokers SQL LIKE (`%` et `_`) sont
-  // retirés : une recherche « % » ne doit pas lister toute la communauté.
-  const nameQuery = normalizeFriendSearch(raw.replace(/[%_]/g, " "));
-  // L'identifiant Discord complet (flocon, 17-20 chiffres en prod ; chaîne libre en test)
-  // est accepté tel quel, sans limite de longueur côté recherche exacte.
-  const discordIdQuery = raw.length >= FRIEND_SEARCH_MIN_LENGTH ? raw : null;
-  if (!nameQuery && !discordIdQuery) return EMPTY;
-  const query = nameQuery ?? raw;
   const page = normalizeDirectoryPage(rawPage);
-  const orConditions: Prisma.UserWhereInput[] = [];
-  if (nameQuery) orConditions.push({ discordName: { contains: nameQuery, mode: "insensitive" } });
-  if (discordIdQuery) orConditions.push({ discordId: discordIdQuery });
+  // Sans recherche : pas de filtre sur le pseudo, la liste complète (triée, paginée) est renvoyée.
+  let searchCondition: Prisma.UserWhereInput = {};
+  let query = "";
+  if (raw) {
+    // Le pseudo Discord est normalisé (longueur bornée, insensible à la casse). Les jokers SQL LIKE (`%` et `_`)
+    // sont retirés : une recherche « % » ne doit pas lister toute la communauté.
+    const nameQuery = normalizeFriendSearch(raw.replace(/[%_]/g, " "));
+    // L'identifiant Discord complet (flocon, 17-20 chiffres en prod ; chaîne libre en test)
+    // est accepté tel quel, sans limite de longueur côté recherche exacte.
+    const discordIdQuery = raw.length >= FRIEND_SEARCH_MIN_LENGTH ? raw : null;
+    if (!nameQuery && !discordIdQuery) return { ...EMPTY, query: raw, page };
+    query = nameQuery ?? raw;
+    const orConditions: Prisma.UserWhereInput[] = [];
+    if (nameQuery) orConditions.push({ discordName: { contains: nameQuery, mode: "insensitive" } });
+    if (discordIdQuery) orConditions.push({ discordId: discordIdQuery });
+    searchCondition = { OR: orConditions };
+  }
   const where: Prisma.UserWhereInput = {
     AND: [
       { id: { not: viewerId } },
       await creationMemberUserWhere(viewerId),
       profileVisibilityWhere(),
-      { OR: orConditions },
+      searchCondition,
     ],
   };
   const [total, users] = await Promise.all([
@@ -62,7 +70,7 @@ export async function searchCommunityMembers(viewerId: string, rawQuery: unknown
       orderBy: [{ discordName: "asc" }, { id: "asc" }],
       skip: directorySkip(page),
       take: POTE_DIRECTORY_PAGE_SIZE,
-      select: { id: true, discordName: true, discordAvatar: true },
+      select: { id: true, discordName: true, discordAvatar: true, discordId: true },
     }),
   ]);
   const pageCount = directoryPageCount(total);
@@ -90,6 +98,7 @@ export async function searchCommunityMembers(viewerId: string, rawQuery: unknown
       id: user.id,
       name: publicPlayerName(user.discordName),
       avatar: user.discordAvatar,
+      discordId: user.discordId,
       relation: relationFor(viewerId, user.id, relationByKey.get(friendPairKey(viewerId, user.id)) ?? null),
       favorite: favoriteIds.has(user.id),
     })),

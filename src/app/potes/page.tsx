@@ -113,9 +113,11 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   // Favoris personnels (§ C128, évolution) : mon petit cercle, sans demande d'ami ni permission supplémentaire.
   const favoritesEnabled = isPoteFavoritesEnabled();
   const favorites = favoritesEnabled ? await listPoteFavorites(user.id) : [];
-  // Recherche paginée côté serveur (20 par page) : jamais toute la communauté dans le navigateur.
+  // Liste/recherche paginée côté serveur (20 par page) : jamais toute la communauté dans le navigateur. Sans
+  // recherche, la liste complète des membres actifs (triée par pseudo) est affichée ; taper dans la recherche filtre
+  // cette même liste, ce n'est pas un mode séparé.
   const searchQuery = friendsEnabled && typeof params.q === "string" ? params.q : "";
-  const directory = friendsEnabled && searchQuery.trim() ? await searchCommunityMembers(user.id, searchQuery, params.page) : null;
+  const directory = friendsEnabled ? await searchCommunityMembers(user.id, searchQuery, params.page) : null;
   // Invitation directe à une de mes soirées, sans amitié GameNight préalable.
   const invitableSessions = friendsEnabled ? await listQuickInviteSessions(user.id) : [];
   const inviteSent = friendsEnabled && params.invite === "sent";
