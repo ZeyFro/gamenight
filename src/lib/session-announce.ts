@@ -1918,7 +1918,9 @@ async function resolveAnnounceDelivery(
     notifType,
     notifTitle,
     formatDateTimeFr(session.date),
-    ""
+    "",
+    undefined,
+    false
     // Aucun `dmKind` : une édition ne met en file AUCUN nouveau MP (les MP
     // d'invitation sont édités à part, `enqueueSessionDirectMessageEdits`).
   );

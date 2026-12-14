@@ -28,6 +28,7 @@ vi.mock("@/lib/community-isolation", () => ({
 
 import { getGroupStats, getNextSessionForHome, getRecentGameNews, getWeekAvailability } from "./home";
 import { wallClockNow } from "@/lib/wallclock";
+import { tonightSessionWindow } from "@/lib/tonight-rules";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -136,8 +137,9 @@ describe("getNextSessionForHome", () => {
     scopedDb.session.findFirst.mockResolvedValue(null);
     try {
       await getNextSessionForHome("viewer");
+      const { from, to } = tonightSessionWindow(wallClockNow());
       expect(scopedDb.session.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-        where: expect.objectContaining({ date: { gte: wallClockNow() } }),
+        where: expect.objectContaining({ date: { gte: from, lte: to } }),
       }));
     } finally {
       vi.useRealTimers();
