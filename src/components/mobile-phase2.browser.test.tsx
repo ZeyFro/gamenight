@@ -56,6 +56,9 @@ const SESSION = {
       })),
     },
   ],
+  seats: [
+    { userId: "u0", user: { discordName: "Maxime", discordAvatar: null, color: "blue" } },
+  ],
 } as unknown as SessionRowData;
 
 const TOURNOIS_OPTIONS = [
