@@ -155,6 +155,14 @@ export default async function SessionsPage({
           },
         },
       },
+      seats: {
+        where: { status: "CONFIRMED" },
+        select: {
+          userId: true,
+          status: true,
+          user: { select: { discordName: true, discordAvatar: true, color: true } },
+        },
+      },
     },
     orderBy: { date: "desc" },
   });
