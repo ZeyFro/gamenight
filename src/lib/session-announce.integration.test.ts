@@ -2635,7 +2635,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // `claimNextDelivery`) : thread → announce SEND → creator-member
         // (les trois enqueue-és par `enqueueSessionCreationDeliveries`,
         // AVANT le tirage) → announce EDIT. La carte initiale est éditée en
-        // place ; aucune livraison de validation séparée n'est créée. `invite()` ci-dessus est l'aide de test
+        // place ; aucun second message Discord n'est envoyé. La notification
+        // in-app de validation est enregistrée atomiquement au tirage.
+        // `invite()` ci-dessus est l'aide de test
         // BAS NIVEAU (écriture directe `SessionInvite`, jamais
         // `enqueueSessionInviteSyncForNewInvite`) — aucune livraison
         // invite-sync n'existe donc ici, volontairement (pas l'objet de
@@ -2657,8 +2659,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // B02 : aucun résumé séparé n'est enfilé — l'annonce éditée est l'unique carte.
         expect(await db.notificationDelivery.count({ where: { targetSlot: { endsWith: ":thread-summary" } } })).toBe(0);
 
-        expect(await db.notificationDelivery.count({ where: { targetSlot: { contains: `${session.id}:thread-validated` } } })).toBe(0);
-        expect(await db.notification.count({ where: { relatedSessionId: session.id } })).toBe(1);
+        expect(await db.notificationDelivery.count({ where: { channel: "DISCORD_CHANNEL", targetSlot: { contains: `${session.id}:thread-validated` } } })).toBe(0);
+        expect(await db.notification.count({ where: { relatedSessionId: session.id, type: "SESSION_RESULT" } })).toBe(1);
 
         // Le jeu retenu renomme le fil (« <jeu> · <date> ») : un seul PATCH, rien d'autre que le nom.
         fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
@@ -2674,6 +2676,61 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const stored = await db.session.findUniqueOrThrow({ where: { id: session.id } });
         expect(stored.status).toBe("SCHEDULED");
         expect(stored.decidedGameId).toBe(game.id);
+      });
+
+      it("validation : exactement une notification et un MP par invitée, sans carte Discord supplémentaire, même au rejeu", async () => {
+        vi.stubEnv("DISCORD_DM_SESSION_ENABLED", "true");
+        const creator = await makeUser();
+        const melah = await makeUser({ discordName: "Melah" });
+        const secondInvitee = await makeUser({ discordName: "Autre invitée" });
+        const game = await makeJouableGame(creator.id, creator.id);
+        const session = await makeSession(creator.id, { announceViaBot: true });
+        await invite(session.id, melah.id, creator.id);
+        await invite(session.id, secondInvitee.id, creator.id);
+        const proposal = await propose(session.id, game.id, creator.id);
+        await vote(proposal.id, melah.id);
+
+        const inviteDmEvent = await db.notificationEvent.create({
+          data: {
+            category: "SESSION",
+            eventType: "SESSION_DM",
+            sourceId: session.id,
+            occurrence: "announce",
+          },
+        });
+        await db.notificationDelivery.create({
+          data: {
+            eventId: inviteDmEvent.id,
+            channel: "DISCORD_DM",
+            transport: "BOT",
+            operation: "SEND",
+            recipientKey: `user:${melah.id}`,
+            targetSlot: `default-guild:SESSION:${session.id}:dm:announce:${melah.id}`,
+            status: "SENT",
+            discordChannelId: "dm-melah",
+            discordMessageId: "msg-invite-melah",
+          },
+        });
+
+        const outcome = await sessionsLib.drawSessionGame(session.id, creator.id);
+        expect(outcome).toMatchObject({ kind: "drawn", winnerGameId: game.id });
+        await announceLib.enqueueSessionValidated(session.id); // rejeu applicatif
+
+        for (const invitee of [melah, secondInvitee]) {
+          const notifications = await db.notification.findMany({
+            where: { userId: invitee.id, relatedSessionId: session.id, type: "SESSION_RESULT" },
+          });
+          expect(notifications).toHaveLength(1);
+          expect(notifications[0].title).toContain("Soirée validée");
+
+          const dmSlot = `default-guild:SESSION:${session.id}:dm:announce:${invitee.id}`;
+          const deliveries = await db.notificationDelivery.findMany({ where: { targetSlot: dmSlot } });
+          expect(deliveries.filter((delivery) => delivery.operation === "SEND")).toHaveLength(1);
+          expect(deliveries.filter((delivery) => delivery.operation === "EDIT")).toHaveLength(1);
+        }
+        expect(await db.notificationDelivery.count({
+          where: { channel: "DISCORD_CHANNEL", targetSlot: { contains: `${session.id}:thread-validated` } },
+        })).toBe(0);
       });
 
       it("préserve le fil privé existant, n'en crée jamais un second, et l'annonce éditée ne mentionne QUE les vrais votants du jeu retenu — jamais un reping de tout le groupe invité", async () => {

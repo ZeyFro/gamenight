@@ -10,6 +10,7 @@ import { getWeekStart } from "@/lib/calendar-dates";
 import { announceSessionResult } from "@/lib/discord-announce";
 import {
   enqueueSessionAnnounceUpdate,
+  enqueueSessionValidated,
   enqueueSessionThreadRename,
   enqueueSessionCreationDeliveries,
   enqueueSessionGamePing,
@@ -303,8 +304,9 @@ async function claimSessionCloseWithAnnounce(
     if (result.count !== 1) return null;
     if (session.announceViaBot) {
       // Sans gagnant : annulation par la clôture automatique (motif « pas assez de joueurs » affiché, voir session-announce.ts).
-      await enqueueSessionAnnounceUpdate(sessionId, tx, { autoClosed: !winner });
+      await enqueueSessionAnnounceUpdate(sessionId, tx, { autoClosed: !winner, skipInviteDmEdits: Boolean(winner) });
       if (winner) {
+        await enqueueSessionValidated(sessionId, tx);
         await enqueueSessionThreadRename(sessionId, tx);
         // B01 : le jeu vient d'être retenu — seul moment où le ping du rôle de jeu peut partir pour une soirée créée sans jeu unique.
         await enqueueSessionGamePing(sessionId, tx, session.communityId);
@@ -524,7 +526,8 @@ export async function drawSessionGame(
     if (claim.count !== 1) return null;
 
     if (announceViaBot) {
-      await enqueueSessionAnnounceUpdate(sessionId, tx);
+      await enqueueSessionAnnounceUpdate(sessionId, tx, { skipInviteDmEdits: true });
+      await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionThreadRename(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
       // B01 : même raison que la clôture — le jeu retenu rend la soirée publique annonçable dans #soirées.
@@ -605,7 +608,8 @@ export async function chooseSessionGame(
     });
     if (claim.count !== 1) return null;
     if (session.announceViaBot) {
-      await enqueueSessionAnnounceUpdate(sessionId, tx);
+      await enqueueSessionAnnounceUpdate(sessionId, tx, { skipInviteDmEdits: true });
+      await enqueueSessionValidated(sessionId, tx);
       await enqueueSessionThreadRename(sessionId, tx);
       await enqueueSessionGamePing(sessionId, tx, session.communityId);
       // B01 : le choix manuel d'un jeu publie aussi la carte publique de #soirées.
