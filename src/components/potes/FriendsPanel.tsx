@@ -78,8 +78,8 @@ export function FriendsPanel({
       )}
 
       <Card>
-        <h2 className="font-semibold text-foreground">Trouver un joueur</h2>
-        <p className="mt-1 text-sm text-muted">Cherche un membre de ton serveur par pseudo pour lui demander d’être ton ami. Les profils masqués ne sont jamais trouvés.</p>
+        <h2 className="font-semibold text-foreground">Tous les membres</h2>
+        <p className="mt-1 text-sm text-muted">Tous les membres actifs de ton serveur, triés par pseudo. Cherche par pseudo pour filtrer cette liste. Les profils masqués ne sont jamais listés.</p>
         <form action="/potes" method="get" className="mt-3 flex flex-wrap items-end gap-3">
           <label className="grid min-w-0 max-w-full grid-cols-1 gap-1 text-sm">Pseudo
             <input
@@ -99,7 +99,7 @@ export function FriendsPanel({
         )}
         {hits && hits.length > 0 && (
           <>
-            <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3" aria-label="Résultats de la recherche">
+            <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3" aria-label="Membres du serveur">
               {hits.map((hit) => (
                 <li key={hit.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                   <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-foreground">
@@ -107,15 +107,24 @@ export function FriendsPanel({
                     <Link href={`/potes/${hit.id}`} className="min-w-0 truncate font-medium hover:underline">{hit.name}</Link>
                   </span>
                   <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    <a
+                      href={`https://discord.com/users/${hit.discordId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm font-medium text-accent hover:underline"
+                    >
+                      Discord
+                    </a>
+                    {hit.relation === "pending_received" && (
+                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS.pending_received} : réponds dans « Demandes reçues »</span>
+                    )}
                     {hit.relation === "none" ? (
                       <form action={sendFriendRequestAction}>
                         <input type="hidden" name="targetId" value={hit.id} />
-                        <Button type="submit" size="sm">Demander en ami</Button>
+                        <Button type="submit" size="sm">Ajouter</Button>
                       </form>
-                    ) : hit.relation === "pending_received" ? (
-                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS.pending_received} : réponds dans « Demandes reçues »</span>
                     ) : (
-                      <span className="text-sm text-muted">{FRIEND_RELATION_LABELS[hit.relation]}</span>
+                      <Button type="button" size="sm" disabled title={FRIEND_RELATION_LABELS[hit.relation]}>Ajouter</Button>
                     )}
                     {favoritesEnabled && !hit.favorite && (
                       <form action={addPoteFavoriteAction}>
