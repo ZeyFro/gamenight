@@ -169,6 +169,7 @@ async function HomeContent({
       const board = await getTonightBoard(user.id, tonightCommunityId, wallClockNow());
       return {
         mode: "tonight",
+        planned: board.planned,
         players: board.players.map((group) => ({ game: group.game, gameId: group.gameId, players: group.players.map((p) => ({ id: p.id, name: p.discordName })) })),
         iAmAvailable: board.myGames.length > 0,
       };

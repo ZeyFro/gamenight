@@ -38,7 +38,8 @@ export function SessionRecurrenceField() {
   </>;
 }
 
-export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", initialTime = "", initialGuestIds = [], showRecurrence = true, visibility = "PRIVATE" }: {
+export function SessionPlanningFields({ teamTarget, potes, tags, minDate, initialDate = "", initialTime = "", initialGuestIds = [], showRecurrence = true, visibility = "PRIVATE" }: {
+  teamTarget?: HTMLElement | null;
   potes: NotifyRecipientCandidate[];
   tags: NotifyTagOption[];
   minDate: string;
@@ -83,7 +84,7 @@ export function SessionPlanningFields({ potes, tags, minDate, initialDate = "", 
       <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-time">Heure</label><input id="session-time" type="time" name="time" required value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} /></div>
     </div>
     {showRecurrence && <SessionRecurrenceField />}
-    <NotifyRecipientsField potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} label="Invités et avis personnels" showScopes />
+    <NotifyRecipientsField teamTarget={teamTarget} potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} label="Invités et avis personnels" showScopes />
     <output className="text-xs font-medium text-muted" aria-live="polite">{visibility === "PUBLIC" ? "Publique" : visibility === "APPLICATION" ? "Sur candidature" : "Privée"} · {guestIds.length} {guestIds.length === 1 ? "invité" : "invités"}</output>
     <section className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4" aria-labelledby="slot-suggestions-title" aria-busy={pending}>
       <h3 id="slot-suggestions-title" className="text-sm font-semibold">✦ Trouver le bon créneau</h3>
