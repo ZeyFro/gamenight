@@ -16,10 +16,12 @@ export function FriendsPanel({
   incoming,
   outgoing,
   directory,
+  favoritesEnabled = false,
 }: {
   incoming: FriendRequestRow[];
   outgoing: FriendRequestRow[];
   directory: DirectoryPage | null;
+  favoritesEnabled?: boolean;
 }) {
   const query = directory?.query ?? "";
   const hits = directory?.hits ?? null;
@@ -115,7 +117,7 @@ export function FriendsPanel({
                     ) : (
                       <span className="text-sm text-muted">{FRIEND_RELATION_LABELS[hit.relation]}</span>
                     )}
-                    {!hit.favorite && (
+                    {favoritesEnabled && !hit.favorite && (
                       <form action={addPoteFavoriteAction}>
                         <input type="hidden" name="targetId" value={hit.id} />
                         <Button type="submit" size="sm" variant="secondary" aria-label={`Ajouter ${hit.name} aux favoris`}>
