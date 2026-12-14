@@ -1138,13 +1138,28 @@ export async function resyncSessionThreadMembers(sessionId: string): Promise<voi
  * l'enqueue) — cette fonction n'a donc structurellement de sens QUE pour
  * un nettoyage après coup, jamais pour un fil encore "vivant".
  */
-export async function enqueueSessionThreadDelete(sessionId: string, db?: NotificationDb): Promise<void> {
+export interface SessionRemovedCardSnapshot {
+  targetSlot: string;
+  messageId: string;
+  channelId: string;
+}
+
+export async function enqueueSessionThreadDelete(
+  sessionId: string,
+  db?: NotificationDb,
+  cardMessages: SessionRemovedCardSnapshot[] = []
+): Promise<void> {
   const event = await createNotificationEvent(
     {
       category: "SESSION",
       eventType: "SESSION_REMOVED",
       sourceId: sessionId,
       occurrence: randomUUID(),
+      ...(cardMessages.length > 0 ? {
+        payload: {
+          cardMessages: cardMessages.map(({ targetSlot, messageId, channelId }) => ({ targetSlot, messageId, channelId })),
+        } as Prisma.InputJsonValue,
+      } : {}),
     },
     db
   );
@@ -1159,6 +1174,16 @@ export async function enqueueSessionThreadDelete(sessionId: string, db?: Notific
     },
     db
   );
+  for (const card of cardMessages) {
+    await enqueueDelivery({
+      eventId: event.id,
+      channel: "DISCORD_CHANNEL",
+      transport: "BOT",
+      operation: "EDIT",
+      recipientKey: "channel",
+      targetSlot: card.targetSlot,
+    }, db);
+  }
 }
 
 /**
@@ -1583,6 +1608,9 @@ export const sessionAnnounceResolver: DeliveryResolver = {
     // tournois (tournament-announce.ts).
     if (role === "thread-delete") {
       return resolveSessionThreadDelete(sessionId);
+    }
+    if (event.eventType === "SESSION_REMOVED" && (role === "announce" || role === "public-card")) {
+      return resolveSessionRemovedCard(delivery, event);
     }
     if (role === "thread-archive") {
       return resolveSessionThreadArchive(sessionId);
@@ -2227,6 +2255,29 @@ async function resolveSessionThreadDelete(sessionId: string): Promise<Resolution
     return { eligible: false, reason: "dependency_not_ready" };
   }
   return { eligible: false, reason: "expired" };
+}
+
+async function resolveSessionRemovedCard(delivery: ClaimedDelivery, event: ResolveInput["event"]): Promise<Resolution> {
+  const payload = event.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { eligible: false, reason: "expired" };
+  const cards = (payload as { cardMessages?: unknown }).cardMessages;
+  if (!Array.isArray(cards)) return { eligible: false, reason: "expired" };
+  const snapshot = cards.find((value): value is SessionRemovedCardSnapshot =>
+    !!value && typeof value === "object" &&
+    "targetSlot" in value && value.targetSlot === delivery.targetSlot &&
+    "messageId" in value && typeof value.messageId === "string" &&
+    "channelId" in value && typeof value.channelId === "string"
+  );
+  if (!snapshot) return { eligible: false, reason: "expired" };
+  return {
+    eligible: true,
+    action: {
+      kind: "edit_channel_message",
+      channelId: snapshot.channelId,
+      messageId: snapshot.messageId,
+      message: { content: "❌ Soirée annulée", embeds: [], components: [], allowedMentions: NO_MENTIONS_PARSE },
+    },
+  };
 }
 
 export function isTerminalSessionStatus(status: string): boolean {
