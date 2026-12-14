@@ -57,6 +57,25 @@ export function HomeTonightBlock({ next }: { next: HomeNextSession | null }) {
   );
 }
 
+/** Prochaine soirée au-delà de la fenêtre « Ce soir », libellée séparément. */
+export function HomeUpcomingSessionBlock({ next }: { next: HomeNextSession | null }) {
+  if (!next) return null;
+  const status = SESSION_STATUS_LABELS[next.status];
+  return (
+    <Block id="home-upcoming-session" title="Prochaine soirée">
+      <Link href={`/sessions/${next.id}`} className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold text-foreground capitalize">{formatDateTimeFr(next.date)}</p>
+          <p className="mt-1 truncate text-sm text-muted">
+            {next.gameName ?? `${next.proposalCount} ${plural(next.proposalCount, "proposition")}`}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}>{status.label}</span>
+      </Link>
+    </Block>
+  );
+}
+
 export type HomeAvailability =
   | { mode: "tonight"; players: { game: string; gameId: string; players: { id: string; name: string }[] }[]; iAmAvailable: boolean }
   | { mode: "week"; availableCount: number; totalUsers: number };
