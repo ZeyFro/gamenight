@@ -2634,9 +2634,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // Traite dans l'ordre RÉEL de réclamation (`sequence` global,
         // `claimNextDelivery`) : thread → announce SEND → creator-member
         // (les trois enqueue-és par `enqueueSessionCreationDeliveries`,
-        // AVANT le tirage) → announce EDIT → thread-validated (les deux
-        // enqueue-és PAR `drawSessionGame`, donc après, forcément une
-        // séquence plus récente ; B02 : plus de thread-summary, une seule carte). `invite()` ci-dessus est l'aide de test
+        // AVANT le tirage) → announce EDIT. La carte initiale est éditée en
+        // place ; aucune livraison de validation séparée n'est créée. `invite()` ci-dessus est l'aide de test
         // BAS NIVEAU (écriture directe `SessionInvite`, jamais
         // `enqueueSessionInviteSyncForNewInvite`) — aucune livraison
         // invite-sync n'existe donc ici, volontairement (pas l'objet de
@@ -2658,12 +2657,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // B02 : aucun résumé séparé n'est enfilé — l'annonce éditée est l'unique carte.
         expect(await db.notificationDelivery.count({ where: { targetSlot: { endsWith: ":thread-summary" } } })).toBe(0);
 
-        // Message distinct « Soirée validée : {jeu} » (avec mention), aussi
-        // enqueue-é par drawSessionGame.
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", type: 12 }));
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "msg-validated", channel_id: "thread-1" }));
-        const validatedOutcome = await processOne();
-        expect(validatedOutcome?.outcome).toBe("sent");
+        expect(await db.notificationDelivery.count({ where: { targetSlot: { contains: `${session.id}:thread-validated` } } })).toBe(0);
+        expect(await db.notification.count({ where: { relatedSessionId: session.id } })).toBe(1);
 
         // Le jeu retenu renomme le fil (« <jeu> · <date> ») : un seul PATCH, rien d'autre que le nom.
         fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
