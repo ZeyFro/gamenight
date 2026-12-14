@@ -2,6 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import type { MessageCategory } from "@prisma/client";
 
+export const BADGE_LIGHTNING_TEMPLATE = "⚡ {user} débloque {badge_icon} {badge_name} ({rarity}) !";
+const OLD_BADGE_TEMPLATES = new Set([
+  "⚡ {user} unlock {badge_icon} {badge_name}, {rarity} édition !",
+  "⚡ {user} débloque {badge_icon} {badge_name}, édition {rarity} !",
+]);
+
 export type MessageVariables = Record<string, string>;
 
 /** Un message Discord est limité à 2000 caractères : marge pour les variables substituées (pseudos, jeux). */
@@ -202,5 +208,9 @@ export async function pickMessageTemplate(
       ? templates[Math.floor(Math.random() * templates.length)].text
       : FALLBACKS[category];
 
+  // Le seed ne remplace jamais les modèles déjà enregistrés par la communauté.
+  if (category === "BADGE_UNLOCKED" && OLD_BADGE_TEMPLATES.has(text)) {
+    return substituteVariables(BADGE_LIGHTNING_TEMPLATE, vars);
+  }
   return substituteVariables(text, vars);
 }
