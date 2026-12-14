@@ -42,6 +42,7 @@ import { pickCreationCommunityId } from "@/lib/community-channels";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { listSessionAudienceCandidates } from "@/lib/session-audience";
+import { partitionSessionList } from "@/lib/session-list-sections";
 
 export const metadata = pageMetadata("Soirées");
 
@@ -154,9 +155,7 @@ export default async function SessionsPage({
   // "À venir" : les plus proches en premier (le tri global desc ci-dessus
   // convient à l'historique mais pas ici — on veut voir ce qui arrive,
   // pas ce qui arrive le plus tard).
-  const upcoming = sessions
-    .filter((s) => s.status === "VOTING" || s.status === "SCHEDULED")
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const { upcoming, pastVotingToClose } = partitionSessionList(sessions, user.id, wallClockNow());
   // Cycle de vie de l'historique (V2, bug remonté en test réel) — une
   // soirée terminée/annulée depuis plus de 7 jours sort de CETTE LISTE
   // (jamais de la base ni de l'accès direct par id, voir
@@ -252,8 +251,17 @@ export default async function SessionsPage({
 
           {activeTab === "upcoming" ? (
             <section className="flex flex-col gap-3">
-              {upcoming.length === 0 && (
+              {upcoming.length === 0 && pastVotingToClose.length === 0 && (
                 <EmptyState icon="🎮" title="Pas encore de soirée — crée la première 🎮" />
+              )}
+              {pastVotingToClose.length > 0 && (
+                <div className="flex flex-col gap-3">
+                  <h2 className="text-lg font-semibold">À clôturer</h2>
+                  <p className="text-sm text-muted">Ces votes ont dépassé la date prévue. Tu peux les clôturer depuis leur fiche.</p>
+                  {pastVotingToClose.map((session) => (
+                    <SessionRow key={session.id} session={session} needsSuperlativeVote={false} />
+                  ))}
+                </div>
               )}
               <Stagger className="flex flex-col gap-3">
                 {upcoming.map((session) => (

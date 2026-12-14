@@ -1389,7 +1389,9 @@ async function wasAutoClosed(sessionId: string): Promise<boolean> {
  * quand l'annulation vient de la clôture automatique faute de jeu jouable. Une annulation par l'organisateur reste neutre
  * (« ❌ Soirée annulée » + la date) : on ne lui prête jamais un motif qu'on ne connaît pas.
  */
-async function cancelReason(session: SessionWithVotes): Promise<string | null> {
+export async function getSessionCancelReason(session: Pick<Session, "id" | "date" | "communityId" | "decidedGameId"> & {
+  proposals: (Pick<Proposal, "gameId"> & { game: Game })[];
+}): Promise<string | null> {
   if (session.decidedGameId || session.proposals.length === 0) return null;
   if (!(await wasAutoClosed(session.id))) return null;
   const availability = await getProposalAvailability(
@@ -1432,7 +1434,7 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     return {
       embed: {
         title: "❌ Soirée annulée",
-        description: [formatDateTimeFr(session.date), await cancelReason(session)].filter(Boolean).join("\n"),
+        description: [formatDateTimeFr(session.date), await getSessionCancelReason(session)].filter(Boolean).join("\n"),
         color: 0xef4444,
       },
       candidateMentions: null,
@@ -1456,16 +1458,18 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     const hasSeatRsvps = session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0;
     return {
       embed: {
-        title: `🎮 Soirée validée : ${winner.game.name}`,
+        title: session.name
+          ? `🎮 Soirée validée : ${session.name} · ${winner.game.name}`
+          : `🎮 Soirée validée : ${winner.game.name}`,
         description: formatDateTimeFr(session.date),
         color: 0x8b5cf6,
         fields: [
-          { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : hasSeatRsvps ? String(confirmedSeats.length) : String(winner.votes.length), inline: true },
+          { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : String(confirmedSeats.length), inline: true },
           ...(tie ? [{ name: "Note", value: "Égalité de votes — choisi par ancienneté de proposition.", inline: false }] : []),
           { name: "Lien", value: absoluteSessionUrl(session.id) },
         ],
       },
-      candidateMentions: hasSeatRsvps ? confirmedSeats.map(seat => seat.user) : winner.votes.map((v) => v.user),
+      candidateMentions: hasSeatRsvps ? confirmedSeats.map(seat => seat.user) : winner.votes.map((vote) => vote.user),
     };
   }
 
@@ -1946,7 +1950,9 @@ async function resolveAnnounceDelivery(
     notifType,
     notifTitle,
     formatDateTimeFr(session.date),
-    ""
+    "",
+    undefined,
+    false
     // Aucun `dmKind` : une édition ne met en file AUCUN nouveau MP (les MP
     // d'invitation sont édités à part, `enqueueSessionDirectMessageEdits`).
   );
