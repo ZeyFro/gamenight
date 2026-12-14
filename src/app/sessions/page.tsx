@@ -114,8 +114,15 @@ export default async function SessionsPage({
   // quel que soit l'utilisateur connecté : aucune case n'est pré-cochée, même quand Potes = amis est allumé (A13).
 
   const scopedDb = await getActiveScopedPrisma(user.id);
+  const sessionListNow = wallClockNow();
   const dueSessions = await scopedDb.session.findMany({
-    where: { status: "VOTING", date: { lte: wallClockNow() } },
+    where: {
+      status: "VOTING",
+      OR: [
+        { votingDeadline: { lte: sessionListNow } },
+        { votingDeadline: null, date: { lte: sessionListNow } },
+      ],
+    },
     select: { id: true },
   });
   await Promise.all(dueSessions.map((s) => closeSessionIfDue(s.id)));
@@ -155,7 +162,7 @@ export default async function SessionsPage({
   // "À venir" : les plus proches en premier (le tri global desc ci-dessus
   // convient à l'historique mais pas ici — on veut voir ce qui arrive,
   // pas ce qui arrive le plus tard).
-  const { upcoming, pastVotingToClose } = partitionSessionList(sessions, user.id, wallClockNow());
+  const { upcoming, pastVotingToClose } = partitionSessionList(sessions, user.id, sessionListNow);
   // Cycle de vie de l'historique (V2, bug remonté en test réel) — une
   // soirée terminée/annulée depuis plus de 7 jours sort de CETTE LISTE
   // (jamais de la base ni de l'accès direct par id, voir
