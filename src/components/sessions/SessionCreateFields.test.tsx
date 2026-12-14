@@ -128,3 +128,15 @@ it("AdvancedOptions suit l'ouverture et la fermeture faites par l'utilisateur", 
   fireEvent(details, new Event("toggle"));
   expect(details.open).toBe(false);
 });
+
+it("A29 : seul le filtre Équipe est avancé et il met à jour les invités du formulaire rapide", () => {
+  const { details, form } = setup({ potes: [{ ...potes[0], isTeammate: true }, { ...potes[0], id: "b", discordName: "Bob" }] });
+  for (const label of ["Mes potes", "Serveur", "✦ Trouver le bon créneau"]) {
+    expect(details.contains(screen.getByText(label))).toBe(false);
+  }
+  const team = screen.getByText("Équipe");
+  expect(details.contains(team)).toBe(true);
+  details.open = true;
+  fireEvent.click(team);
+  expect(new FormData(form).getAll("notifyUserId")).toEqual(["a"]);
+});
