@@ -23,10 +23,10 @@ const BADGE_LABELS: Record<string, string> = {
   "Community leader": "Pilier de la communauté",
   // A16 (constat du 03/12/2026) : les badges créés en anglais s'affichent en français. La clé reste
   // `Badge.name` en base — aucune migration de données, aucun renommage du seed.
-  "First Blood": "Premier sang",
-  GOAT: "Le meilleur de tous",
-  Challenger: "Prétendant",
-  "High Roller": "Gros joueur",
+  "First Blood": "Première soirée",
+  GOAT: "Légende",
+  Challenger: "As des défis",
+  "High Roller": "Gros parieur",
   "All In": "Tapis",
   Star: "Étoile",
 };

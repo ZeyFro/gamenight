@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { ColorDot } from "@/components/ColorDot";
@@ -44,6 +45,7 @@ export function NotifyRecipientsField({
   onSelectionChange,
   defaultSelection = "all",
   defaultCheckedIds,
+  teamTarget,
   showScopes = false,
 }: {
   potes: NotifyRecipientCandidate[];
@@ -61,6 +63,7 @@ export function NotifyRecipientsField({
   defaultSelection?: "all" | "none";
   /** Cases cochées au départ (création de soirée : personne, ou les amis). Prioritaire sur `defaultSelection`. */
   defaultCheckedIds?: string[];
+  teamTarget?: HTMLElement | null;
   showScopes?: boolean;
 }) {
   const [checked, setChecked] = useState<string[]>(() => {
@@ -91,6 +94,8 @@ export function NotifyRecipientsField({
     select(eligible.map(({ id }) => id));
   }
 
+  const teamButton = <button type="button" onClick={() => chooseScope("team")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Équipe</button>;
+
   if (potes.length === 0) return null;
 
   return (
@@ -119,7 +124,7 @@ export function NotifyRecipientsField({
 
       {showScopes && <div className="flex flex-wrap gap-2" aria-label="Sélection des destinataires">
         <button type="button" onClick={() => chooseScope("friends")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Mes potes</button>
-        <button type="button" onClick={() => chooseScope("team")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Équipe</button>
+        {teamTarget ? createPortal(teamButton, teamTarget) : teamTarget === undefined && teamButton}
         <button type="button" onClick={() => chooseScope("server")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Serveur</button>
       </div>}
 

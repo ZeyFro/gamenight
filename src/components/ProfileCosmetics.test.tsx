@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BadgeShowcase, ProfileBanner, ProfileCosmeticsRoot, ProfileTitle, StyledName } from "./ProfileCosmetics";
+import { BadgeGrid } from "./BadgeGrid";
 import { RankAvatar } from "./RankAvatar";
 import { rankForLevel } from "@/lib/xp";
 import { getProfileCosmetic } from "@/lib/profile-cosmetics";
@@ -103,4 +104,17 @@ describe("cadre animé sur l'avatar", () => {
     const { container } = render(<RankAvatar src={null} alt="Player" level={4} rank={rankForLevel(4)} />);
     expect(container.querySelector(".pc-frame")).toBeNull();
   });
+});
+
+it("A16 : la grille et la vitrine traduisent les mêmes noms stockés", () => {
+  const names = [
+    ["First Blood", "Première soirée"], ["GOAT", "Légende"], ["Challenger", "As des défis"],
+    ["High Roller", "Gros parieur"], ["All In", "Tapis"], ["Star", "Étoile"],
+  ];
+  const badges = names.map(([name]) => ({ id: name, name, icon: "🏅", description: "", category: "PARTICIPATION" as const, rarity: "COMMON" as const, unlockedAt: null }));
+  render(<><BadgeGrid badges={badges} /><BadgeShowcase view={view({ showcase: badges })} /></>);
+  for (const [original, label] of names) {
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    expect(screen.queryByText(original)).toBeNull();
+  }
 });
