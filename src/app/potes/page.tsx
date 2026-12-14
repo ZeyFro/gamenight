@@ -225,9 +225,9 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
         </Card>
       )}
 
-      {friendsEnabled && <FavoritesPanel favorites={favorites} sessions={invitableSessions} />}
+      {friendsEnabled && favoritesEnabled && <FavoritesPanel favorites={favorites} sessions={invitableSessions} />}
 
-      {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} directory={directory} />}
+      {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} directory={directory} favoritesEnabled={favoritesEnabled} />}
 
       {(levelsEnabled || importedRanksEnabled || matchingEnabled) && <PotesFilterForm
         levelsEnabled={levelsEnabled}
