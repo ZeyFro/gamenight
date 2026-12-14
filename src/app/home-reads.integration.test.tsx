@@ -84,7 +84,10 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
       status: "VOTING", createdById: userId, communityId,
     } });
     const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
-    expect(rendered).not.toContain("Vote en cours");
+    expect(rendered).toContain("Ce soir");
+    expect(rendered).toContain("Lancer maintenant");
+    expect(rendered).toContain("Prochaine soirée");
+    expect(rendered).toContain("Vote en cours");
   });
 
   it("soirée dans la fenêtre de ce soir : affichée avec son statut", async () => {

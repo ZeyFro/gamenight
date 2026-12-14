@@ -213,7 +213,7 @@ async function HomeContent({
     (async () => {
       const { to } = tonightSessionWindow(wallClockNow());
       const accessibleWhere = await accessibleSessionWhereFor(user.id);
-      return prisma.session.findFirst({
+      return scopedDb.session.findFirst({
         where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gt: to }, ...accessibleWhere },
         orderBy: { date: "asc" },
         select: {
