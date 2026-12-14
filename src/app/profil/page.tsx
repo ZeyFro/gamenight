@@ -7,7 +7,7 @@ import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { prisma } from "@/lib/prisma";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
-import { formatDateTimeFr, nowMs } from "@/lib/wallclock";
+import { formatDateTimeFr, nowMs, wallClockNow } from "@/lib/wallclock";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -49,7 +49,10 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
     attendanceGroups,
   ] = await Promise.all([
     prisma.session.findFirst({
-      where: { AND: [await accessibleSessionWhereFor(user.id), { status: { in: ["VOTING", "SCHEDULED"] } }] },
+      where: {
+        AND: [await accessibleSessionWhereFor(user.id), { status: { in: ["VOTING", "SCHEDULED"] } }],
+        date: { gte: wallClockNow() },
+      },
       include: { decidedGame: true },
       orderBy: { date: "asc" },
     }),
