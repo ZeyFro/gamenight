@@ -125,6 +125,27 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
     expect(potes.hits.filter((hit) => hit.favorite).map((hit) => hit.id).sort()).toEqual([id("pote1"), id("pote2")].sort());
   }, 120_000);
 
+  it("liste par défaut (sans recherche) : tous les membres actifs triés par pseudo, sans moi, sans profil masqué, sans autre serveur", async () => {
+    await db.user.update({ where: { id: id("third") }, data: { discordName: "Alice" } });
+    await db.user.update({ where: { id: id("you") }, data: { discordName: "Bravo" } });
+    await db.user.update({ where: { id: id("pote1") }, data: { discordName: "Charlie" } });
+    await db.user.update({ where: { id: id("pote2") }, data: { discordName: "Delta" } });
+    await db.user.update({ where: { id: id("pote3") }, data: { discordName: "Echo" } });
+    await db.user.update({ where: { id: id("pote4") }, data: { discordName: "Foxtrot" } });
+    await db.user.update({ where: { id: id("pote5") }, data: { discordName: "Golf" } });
+    const page = await directory.searchCommunityMembers(id("me"), "", 1);
+    expect(page.query).toBe("");
+    expect(page.total).toBe(7);
+    expect(page.hits.map((hit) => hit.name)).toEqual(["Alice", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"]);
+    const hitIds = page.hits.map((hit) => hit.id);
+    expect(hitIds).not.toContain(id("me"));
+    // Profil masqué : jamais listé, même sans recherche.
+    expect(hitIds).not.toContain(id("hidden"));
+    // Autre serveur : jamais listé, même sans recherche (isolation communautaire).
+    expect(hitIds).not.toContain(id("outsider"));
+    expect(page.hits.every((hit) => typeof hit.discordId === "string" && hit.discordId.length > 0)).toBe(true);
+  });
+
   it("un favori se pose sans demande d'ami et sans notification, puis se retire", async () => {
     expect(await favorites.addPoteFavorite(id("me"), id("you"))).toBe("added");
     expect(await favorites.addPoteFavorite(id("me"), id("you"))).toBe("already");
