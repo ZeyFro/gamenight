@@ -774,6 +774,10 @@ export async function enqueueSessionValidated(
   });
 
   if (!isSessionDirectMessageEnabled()) return;
+  const dmEvent = await createNotificationEvent(
+    { category: "SESSION", eventType: "SESSION_VALIDATED_DM", sourceId: sessionId },
+    db
+  );
   const dmInvitees = await filterUsersByNotificationChannelPreference(invitees, "SESSION", "DISCORD_DM");
   const targets = dmInvitees.map((user) => dmSlot(sessionId, "announce", user.id));
   const existingSends = await db.notificationDelivery.findMany({
@@ -789,7 +793,7 @@ export async function enqueueSessionValidated(
       await enqueueSessionDirectMessages(sessionId, "announce", [user], undefined, db);
     } else if (sends.some((delivery) => delivery.status === "PENDING" || delivery.status === "RESERVED" || delivery.status === "SENT")) {
       await enqueueDelivery({
-        eventId: event.id,
+        eventId: dmEvent.id,
         channel: "DISCORD_DM",
         transport: "BOT",
         operation: "EDIT",
