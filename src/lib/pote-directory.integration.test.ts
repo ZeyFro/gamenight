@@ -5,7 +5,7 @@ import type { PrismaClient } from "@prisma/client";
 /**
  * Évolution sociale de Potes (C128 conservé) : favoris personnels et recherche paginée côté serveur, sur PostgreSQL
  * jetable. Reproduit le cas réel du serveur The Tower : quelques amis et favoris au milieu de 5 644 membres — la
- * page ne charge jamais ces milliers de lignes, seule une page de 20 est lue. Suite entièrement SKIPPÉE sans
+ * page ne charge jamais ces milliers de lignes, seule une page de 50 est lue. Suite entièrement SKIPPÉE sans
  * `TEST_DATABASE_URL` (aucune base Neon, jamais).
  */
 const url = process.env.TEST_DATABASE_URL;
@@ -105,16 +105,16 @@ describe.skipIf(!url)("Potes : favoris et recherche paginée (Postgres)", () => 
     }
     expect((await favorites.listPoteFavorites(id("me"))).map((row) => row.id).sort()).toEqual([id("pote1"), id("pote2"), id("third"), id("you")].sort());
 
-    // Recherche « membre » : 5 644 correspondances, mais une SEULE page de 20 lue par requête.
+    // Recherche « membre » : 5 644 correspondances, mais une SEULE page de 50 lue par requête.
     const first = await directory.searchCommunityMembers(id("me"), "membre", 1);
     expect(first.total).toBe(FILLERS);
-    expect(first.pageCount).toBe(283);
-    expect(first.hits).toHaveLength(20);
+    expect(first.pageCount).toBe(113);
+    expect(first.hits).toHaveLength(50);
     const second = await directory.searchCommunityMembers(id("me"), "membre", 2);
-    expect(second.hits).toHaveLength(20);
+    expect(second.hits).toHaveLength(50);
     expect(second.hits[0].id).not.toBe(first.hits[0].id);
-    const last = await directory.searchCommunityMembers(id("me"), "membre", 283);
-    expect(last.hits).toHaveLength(4);
+    const last = await directory.searchCommunityMembers(id("me"), "membre", 113);
+    expect(last.hits).toHaveLength(44);
     // Page au-delà de la fin : vide, sans erreur.
     expect((await directory.searchCommunityMembers(id("me"), "membre", 500)).hits).toEqual([]);
 

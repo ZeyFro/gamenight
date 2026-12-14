@@ -7,7 +7,7 @@ import { isPoteFavoritesEnabled, directoryPageCount, directorySkip, normalizeDir
 import { publicPlayerName } from "@/lib/public-name";
 
 /**
- * Liste/recherche de joueurs de `/potes` : TOUJOURS côté serveur et paginée (20 par page), jamais 5 644 membres
+ * Liste/recherche de joueurs de `/potes` : TOUJOURS côté serveur et paginée (50 par page), jamais 5 644 membres
  * chargés dans le navigateur. Sans recherche (`rawQuery` vide), liste TOUS les membres actifs de la communauté,
  * triés par pseudo — la recherche n'est qu'un filtre appliqué à cette même liste, jamais un mode séparé. Périmètre :
  * membres ACTIFS de la communauté active de l'appelant, jamais soi, jamais un profil masqué, jamais un autre
