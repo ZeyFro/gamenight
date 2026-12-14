@@ -112,3 +112,31 @@ export function groupTonightByGame(
     .map(([game, players]) => ({ game, gameId: gameIds.get(game)!, players: [...players.values()] }))
     .sort((a, b) => b.players.length - a.players.length || a.game.localeCompare(b.game, "fr"));
 }
+
+/** Une nuit reste rattachée au jour de son début jusqu’à 4 h, heure murale de Paris. */
+export function eveningDate(now: Date) {
+  const date = new Date(now);
+  if (date.getUTCHours() < TONIGHT_END_HOUR) date.setUTCDate(date.getUTCDate() - 1);
+  date.setUTCHours(0, 0, 0, 0);
+  return date;
+}
+
+type EveningMember = {
+  id: string;
+  discordName: string;
+  weeklyAvailability: { startTime: string; endTime: string }[];
+  availabilityOverrides: { available: boolean; startTime: string | null; endTime: string | null }[];
+};
+
+/** Créneaux du jour recoupant le raccourci « Dispo en soirée » (20 h–minuit). */
+export function plannedTonight(members: EveningMember[], declared: Set<string>) {
+  return members.filter((member) => {
+    if (declared.has(member.id)) return false;
+    const exception = member.availabilityOverrides[0];
+    if (exception && !exception.available) return false;
+    const slots = exception ? [exception] : member.weeklyAvailability;
+    return slots.some(({ startTime, endTime }) =>
+      !startTime || !endTime || endTime <= startTime || endTime > "20:00"
+    );
+  }).map(({ id, discordName }) => ({ id, discordName }));
+}
