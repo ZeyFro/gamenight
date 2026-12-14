@@ -13,7 +13,7 @@ import {
 /** Lot 5 Notifications (Q17 à Q19, D09, D10) : chaque type d'événement a un genre, chaque genre ses canaux ; le reste est refusé. */
 describe("politique de livraison (évaluée avant tout envoi)", () => {
   it("MP : seulement pour un événement personnel (Q17)", () => {
-    for (const eventType of ["SESSION_DM", "TOURNAMENT_DM", "ROULETTE_DM", "INSTANT_SESSION_INVITE", "TEAM_APPLICATION_NOTIFY", "TOWER_AUTO_VALIDATED"]) {
+    for (const eventType of ["SESSION_DM", "SESSION_DM_EDIT", "SESSION_VALIDATED_DM", "TOURNAMENT_DM", "ROULETTE_DM", "INSTANT_SESSION_INVITE", "TEAM_APPLICATION_NOTIFY", "TOWER_AUTO_VALIDATED"]) {
       expect(evaluateDeliveryPolicy({ eventType, channel: "DISCORD_DM" }), eventType).toMatchObject({ allowed: true, kind: "PERSONAL_DM" });
     }
     for (const eventType of ["SESSION_CREATED", "TOURNAMENT_RESULT", "COMMUNITY_SYSTEM_ANNOUNCE", "SESSION_REMINDER", "TOWER_PROOF_SUBMITTED", "SESSION_SPACE_SYNC"]) {
