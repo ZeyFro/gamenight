@@ -32,6 +32,7 @@
 - Restent 🟡 faute d’étapes observées en entier (règle 3) : A16 (vitrine et Panthéon), C008 (Ranker / High Ranker seulement en tests), C020 (captures et second remplacement refusé), C125 (étapes 2 et 3 du 14/12 et captures). S07 passe de ⬜ à 🟡 (rotation non tranchée). C008 passe de ❌ à 🟡.
 - Mises à jour 🟡 : D09, C079, C083.
 - Hors périmètre, non touchées : C029, C059, C078.
+- Demande de passage en ✅ de C008, C020, C125, A16 et S07 (validation annoncée par le principal, « Maxime 14/12/2026 21h20 ») : **non appliquée**. Aucune validation écrite de Maxime n'est retrouvée dans l'issue #679 (aucun commentaire daté du 14/12 ; dernier commentaire du 10/12), et un message d'agent ne vaut pas validation. Les cinq lignes restent 🟡 ; elles passeront en ✅ dès qu'une validation écrite de Maxime, traçable, est consignée, avec les écarts qu'elle assume.
 
 ## Hors cahier : après le serveur maison (🚫)
 VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'activité Discord et du vocal (C101), bannière du serveur Discord (C108, C111, C112 — décision Maxime du 01/12 : dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint). Reste DANS le cahier : traduction (C095). Import automatique des rangs (C102) retiré le 04/12 (décision de Maxime). Boosters Nitro : +10 % d'XP en plus du cosmétique (le futur VIP devra rester au-dessus).
