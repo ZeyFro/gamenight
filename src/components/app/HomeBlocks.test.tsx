@@ -137,3 +137,10 @@ describe("bloc « Mon niveau »", () => {
     expect(screen.getByText("Niveau 4 · Bronze")).toBeTruthy();
   });
 });
+
+it("A31 : l’accueil montre le planning sans inventer de jeu", () => {
+  render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [], planned: [{ id: "p", discordName: "Alice" }], iAmAvailable: false }} />);
+  expect(screen.getByText("Planning · Alice")).toBeTruthy();
+  expect(screen.queryByText(/Personne ne s’est encore déclaré/)).toBeNull();
+  expect(screen.queryByText("Jouer ensemble")).toBeNull();
+});

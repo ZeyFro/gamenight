@@ -110,10 +110,10 @@ describe("anti-débordement mobile", () => {
       <FriendsPanel
         incoming={[row]}
         outgoing={[{ ...row, id: "r2", userId: "u3" }]}
-        directory={{ query: "Dark", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: LONG_NAME, avatar: null, relation: "none", favorite: false }] }}
+        directory={{ query: "Dark", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: LONG_NAME, avatar: null, discordId: "u4-discord", relation: "none", favorite: false }] }}
       />,
     );
-    for (const label of ["Demandes d’ami reçues", "Demandes d’ami envoyées", "Résultats de la recherche"]) {
+    for (const label of ["Demandes d’ami reçues", "Demandes d’ami envoyées", "Membres du serveur"]) {
       const list = screen.getByRole("list", { name: label });
       expect(classes(list)).toEqual(expect.arrayContaining(["grid-cols-1", "min-w-0"]));
       const name = within(list).getByText(LONG_NAME);
@@ -123,7 +123,7 @@ describe("anti-débordement mobile", () => {
   });
 
   it("/potes : n’affiche pas l’action qui ne persisterait pas quand les favoris sont désactivés", () => {
-    const directory = { query: "Melah", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: "Melah", avatar: null, relation: "none" as const, favorite: false }] };
+    const directory = { query: "Melah", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: "Melah", avatar: null, discordId: "u4-discord", relation: "none" as const, favorite: false }] };
     const { rerender } = render(<FriendsPanel incoming={[]} outgoing={[]} directory={directory} />);
     expect(screen.queryByRole("button", { name: "Ajouter Melah aux favoris" })).toBeNull();
     rerender(<FriendsPanel incoming={[]} outgoing={[]} directory={directory} favoritesEnabled />);
