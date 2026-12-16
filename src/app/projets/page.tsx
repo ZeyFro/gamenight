@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { requireCommunityChosen } from "@/lib/community-picker";
 import { getProjectsCommunityId, listProjects } from "@/lib/projects";
 import { projectOrganizerEnabled } from "@/lib/projects-rules";
 import { formatDateTimeFr, toDateInputValue, todayDateOnly } from "@/lib/wallclock";
@@ -25,6 +26,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   if (!projectOrganizerEnabled()) notFound();
   const user = await getCurrentUser();
   if (!user) redirect("/");
+  await requireCommunityChosen(user.id, "/projets");
   const communityId = await getProjectsCommunityId(user.id);
   if (!communityId) notFound();
   const [{ result }, projects] = await Promise.all([searchParams, listProjects(user.id, communityId)]);

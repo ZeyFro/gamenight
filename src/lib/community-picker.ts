@@ -118,7 +118,7 @@ export async function setActiveCommunity(userId: string, communityId: string): P
 }
 
 /**
- * Porte des pages (accueil, /sessions, /tournois, /classement) : sans serveur
+ * Porte des pages (accueil, /sessions, /tournois, /classement, /projets) : sans serveur
  * → `/serveurs` (message) ; plusieurs serveurs sans choix valide → `/serveurs`
  * avec le chemin de retour. Éteint, ou un serveur résolu : ne fait rien.
  * `path` = chemin demandé (avec sa query) pour y revenir après le choix.
