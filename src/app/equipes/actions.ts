@@ -1,10 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { TeamRecruitmentMode } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getCommunityTeamsCommunityId, joinCommunityTeam, leaveCommunityTeam, setCommunityTeamRecruitment, setCommunityTeamIdentity, transferCommunityTeamCaptain, dissolveCommunityTeam } from "@/lib/community-teams";
+import { teamCooldownEndFor } from "@/lib/community-teams";
+import { prisma } from "@/lib/prisma";
+import { TEAM_REJOIN_WAIT_MS } from "@/lib/team-cooldown";
+import { getCommunityTeamsCommunityId, joinCommunityTeam, leaveCommunityTeam, setCommunityTeamRecruitment, setCommunityTeamRecruitmentMode, setCommunityTeamIdentity, transferCommunityTeamCaptain, dissolveCommunityTeam } from "@/lib/community-teams";
 import { parseTeamIdentity } from "@/lib/team-identity";
 import { idSchema } from "@/lib/validations";
 import { answerTeamInvitation } from "@/lib/community-team-invitations";
@@ -18,9 +22,10 @@ import {
   requestTeamSpaceProvisionForCreator,
 } from "@/lib/discord-team-space-hooks";
 
-function done(result: string): never {
+/** `until` : fin du délai d'équipe (refus pour délai) ou fin du délai qui commence (départ), affichée en français par la page. */
+function done(result: string, until?: Date | null): never {
   revalidatePath("/equipes");
-  redirect(`/equipes?result=${result}`);
+  redirect(`/equipes?result=${result}${until ? `&until=${until.getTime()}` : ""}`);
 }
 
 async function authorizedUser(action: string) {
@@ -37,10 +42,13 @@ export async function createCommunityTeamAction(formData: FormData): Promise<voi
   const { user, communityId } = await authorizedUser("createCommunityTeam");
   const name = formData.get("name");
   if (typeof name !== "string") done("invalid");
-  const result = await createTeamByNameFromSite(user.id, communityId, name);
+  const rawMode = formData.get("recruitmentMode");
+  const recruitmentMode = Object.values(TeamRecruitmentMode).includes(rawMode as TeamRecruitmentMode)
+    ? rawMode as TeamRecruitmentMode : TeamRecruitmentMode.OPEN;
+  const result = await createTeamByNameFromSite(user.id, communityId, name, recruitmentMode);
   // Option A : une équipe créée demande tout de suite son salon privé (UN salon texte). No-op sans `DISCORD_TEAM_SPACES_ENABLED`.
   if (result === "created") await requestTeamSpaceProvisionForCreator({ communityId, userId: user.id });
-  done(result);
+  done(result, result === "cooldown" ? await teamCooldownEndFor(prisma, user.id, communityId) : null);
 }
 
 /** N'importe quel membre de l'équipe invite (même chemin que `/equipe inviter`) : l'inviteur est la session, jamais un champ du formulaire. */
@@ -49,7 +57,7 @@ export async function inviteToTeamAction(formData: FormData): Promise<void> {
   const inviteeId = idSchema.safeParse(formData.get("inviteeId"));
   if (!inviteeId.success) done("invalid");
   const result = await inviteMemberFromSite(user.id, communityId, inviteeId.data);
-  done(`invite_${result.status}`);
+  done(`invite_${result.status}`, result.status === "cooldown" ? result.cooldownEnd : null);
 }
 
 /** Réponse à une invitation reçue : seule l'invitation ADRESSÉE à la session est retrouvée (sinon « introuvable »). */
@@ -62,7 +70,7 @@ export async function answerTeamInvitationAction(formData: FormData): Promise<vo
   if (answer.status === "accepted" && answer.teamId) {
     await requestTeamSpaceMemberSync({ communityId: answer.communityId ?? communityId, teamId: answer.teamId, discordId: user.discordId });
   }
-  done(`answer_${answer.status}`);
+  done(`answer_${answer.status}`, answer.status === "cooldown" ? answer.cooldownEnd : null);
 }
 
 /** Titre honorifique : réservé au créateur, revérifié par le service (`setTeamMemberTitle`). Aucun droit n'en découle. */
@@ -80,7 +88,7 @@ export async function joinCommunityTeamAction(formData: FormData): Promise<void>
   if (!teamId.success) done("invalid");
   const result = await joinCommunityTeam(user.id, communityId, teamId.data);
   if (result === "joined") await requestTeamSpaceMemberSync({ communityId, teamId: teamId.data, discordId: user.discordId });
-  done(result);
+  done(result, result === "cooldown" ? await teamCooldownEndFor(prisma, user.id, communityId) : null);
 }
 
 export async function leaveCommunityTeamAction(formData: FormData): Promise<void> {
@@ -96,7 +104,7 @@ export async function leaveCommunityTeamAction(formData: FormData): Promise<void
   if (result === "dissolved_last_member") {
     await requestTeamSpaceAfterDissolution({ communityId, teamId: teamId.data, actorUserId: user.id, formerMemberDiscordIds });
   }
-  done(result);
+  done(result, result === "left" || result === "dissolved_last_member" ? new Date(Date.now() + TEAM_REJOIN_WAIT_MS) : null);
 }
 
 export async function setCommunityTeamRecruitmentAction(formData: FormData): Promise<void> {
@@ -105,6 +113,14 @@ export async function setCommunityTeamRecruitmentAction(formData: FormData): Pro
   const open = formData.get("open");
   if (!teamId.success || (open !== "true" && open !== "false")) done("invalid");
   done(await setCommunityTeamRecruitment(user.id, communityId, teamId.data, open === "true"));
+}
+
+export async function setCommunityTeamRecruitmentModeAction(formData: FormData): Promise<void> {
+  const { user, communityId } = await authorizedUser("setCommunityTeamRecruitmentMode");
+  const teamId = idSchema.safeParse(formData.get("teamId"));
+  const mode = formData.get("recruitmentMode");
+  if (!teamId.success || typeof mode !== "string" || !Object.values(TeamRecruitmentMode).includes(mode as TeamRecruitmentMode)) done("invalid");
+  done(`recruitment_${await setCommunityTeamRecruitmentMode(user.id, communityId, teamId.data, mode as TeamRecruitmentMode)}`);
 }
 
 function doneManagement(result: string): never {
@@ -152,5 +168,5 @@ export async function dissolveCommunityTeamAction(formData: FormData): Promise<v
   const result = await dissolveCommunityTeam(user.id, communityId, teamId.data, { authority: "creator" });
   if (result === "dissolved") await requestTeamSpaceAfterDissolution({ communityId, teamId: teamId.data, actorUserId: user.id, formerMemberDiscordIds });
   if (!fromTeamsPage) return doneManagement(result);
-  return done(result === "dissolved" ? "dissolve_dissolved" : result === "invalid" ? "dissolve_not_creator" : result);
+  return done(result === "dissolved" ? "dissolve_dissolved" : result === "invalid" ? "dissolve_not_creator" : result, result === "dissolved" ? new Date(Date.now() + TEAM_REJOIN_WAIT_MS) : null);
 }

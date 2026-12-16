@@ -1,11 +1,15 @@
 import { scopedPrisma } from "@/lib/community-scoped-client";
-import { createCommunityTeam, leaveCommunityTeam, dissolutionBlocker, blockingTeamChallengeTitle } from "@/lib/community-teams";
+import { TeamRecruitmentMode } from "@prisma/client";
+import { createCommunityTeam, leaveCommunityTeam, dissolutionBlocker, blockingTeamChallengeTitle, teamCooldownEndFor } from "@/lib/community-teams";
+import { prisma } from "@/lib/prisma";
+import { TEAM_REJOIN_WAIT_MS, formatTeamCooldownEnd, teamCooldownMessage } from "@/lib/team-cooldown";
 import { setTeamMemberTitle } from "@/lib/community-team-invitations";
 import { TEAM_INVITE_RATE, inviteDiscordMemberToTeam } from "@/lib/community-team-invite-flow";
 import {
   TEAM_COMMAND_DEFAULT_DESCRIPTION,
   TEAM_COMMAND_DEFAULT_PLATFORM,
   TEAM_COMMAND_MAX_MEMBERS,
+  teamCapacity,
   TEAM_DISSOLVE_CONFIRM_TTL_MS,
   TEAM_INVITATION_TTL_MS,
   displayTeamTitle,
@@ -77,34 +81,39 @@ const NO_TEAM = "Tu n’as pas d’équipe dans ce serveur. Crée la tienne avec
 async function createTeam(userId: string, communityId: string, options: TeamCommandOption[]): Promise<TeamCommandReply> {
   const name = parseTeamName(option(options, "nom"));
   if (!name.ok) return name.message;
+  const rawMode = option(options, "mode") || TeamRecruitmentMode.OPEN;
+  if (!Object.values(TeamRecruitmentMode).includes(rawMode as TeamRecruitmentMode)) return "Choisis un mode : `ouvert`, `candidature` ou `invitation`.";
+  const recruitmentMode = rawMode as TeamRecruitmentMode;
   const result = await createCommunityTeam({
     userId, communityId, gameId: null, name: name.value,
     description: TEAM_COMMAND_DEFAULT_DESCRIPTION, platform: TEAM_COMMAND_DEFAULT_PLATFORM, maxMembers: TEAM_COMMAND_MAX_MEMBERS,
+    recruitmentMode,
   });
+  if (result === "cooldown") return teamCooldownMessage("self", await teamCooldownEndFor(prisma, userId, communityId));
   if (result !== "created") {
     return {
       limit: "Tu as déjà créé 3 équipes ces dernières 24 h.",
       duplicate_name: "Une équipe de ce serveur porte déjà ce nom : choisis-en un autre.",
       already_team: "Tu fais déjà partie d’une équipe de cette communauté : quitte-la d’abord (`/equipe quitter`).",
-      cooldown: "Tu dois attendre la fin de ton délai de 7 jours avant de rejoindre ou créer une autre équipe.",
       invalid_game: "L’équipe n’a pas pu être créée.",
       unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
     }[result];
   }
   // Un seul salon textuel privé, créé par la file des espaces (no-op sans les verrous existants).
   await requestTeamSpaceProvisionForCreator({ communityId, userId });
-  return `✅ Équipe **${name.value}** créée : tu en es le chef (jusqu’à ${TEAM_COMMAND_MAX_MEMBERS} joueurs).${teamSpaceQueueEnabled() ? " Son salon privé est préparé automatiquement." : ""}\nInvite tes amis avec \`/equipe inviter membre:@ami\`.`;
+  const modeName = { OPEN: "ouverte", APPLICATION: "sur candidature", INVITE_ONLY: "sur invitation", CLOSED: "fermée" }[recruitmentMode];
+  return `✅ Équipe **${name.value}** créée : tu en es le chef (jusqu’à ${TEAM_COMMAND_MAX_MEMBERS} joueurs), recrutement ${modeName}.${teamSpaceQueueEnabled() ? " Son salon privé est préparé automatiquement." : ""}\nInvite tes amis avec \`/equipe inviter membre:@ami\`.`;
 }
 
 const INVITE_MESSAGES = {
   unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
   no_team: NO_TEAM,
+  closed: "Le recrutement de ton équipe est fermé : elle n’accepte plus de nouvelles invitations.",
   self: "Tu fais déjà partie de ton équipe.",
   invitee_unknown: "Cette personne doit d’abord se connecter à GameNight (une fois suffit) avant de pouvoir être invitée.",
   invitee_not_member: "Cette personne doit d’abord se connecter à GameNight sur ce serveur avant de pouvoir être invitée.",
   already_member: "Cette personne fait déjà partie de ton équipe.",
   invitee_in_team: "Cette personne fait déjà partie d’une équipe de ce serveur : elle doit d’abord la quitter.",
-  cooldown: "Cette personne vient de quitter une équipe : elle doit attendre 7 jours avant d’en rejoindre une autre.",
   full: `Ton équipe est complète (${TEAM_COMMAND_MAX_MEMBERS} joueurs).`,
   too_many_pending: "Trop d’invitations sont en attente pour ton équipe : attends que certaines soient acceptées ou expirent.",
   dm_off: "Cette personne a choisi de ne pas recevoir de messages privés du bot : elle peut rejoindre via GameNight, ou te demander de réactiver ses messages.",
@@ -121,6 +130,7 @@ async function invite(userId: string, communityId: string, options: TeamCommandO
   }
   if (result.status === "rate") return `Trop d’invitations en peu de temps (${TEAM_INVITE_RATE.limit} par minute au maximum) : réessaie dans un instant.`;
   if (result.status === "queue_error") return "L’invitation n’a pas pu être envoyée pour le moment : réessaie dans un instant.";
+  if (result.status === "cooldown") return teamCooldownMessage("other", result.cooldownEnd);
   if (result.status !== "invited" && result.status !== "already_invited") return INVITE_MESSAGES[result.status];
   const days = Math.round(TEAM_INVITATION_TTL_MS / 86_400_000);
   return result.status === "invited"
@@ -134,7 +144,7 @@ async function leave(userId: string, communityId: string, discordId: string): Pr
   const result = await leaveCommunityTeam(userId, communityId, team.id);
   if (result === "left") {
     await requestTeamSpaceMemberSync({ communityId, teamId: team.id, discordId });
-    return `Tu as quitté l’équipe **${plain(team.name)}** et ton accès à son salon est retiré. Un délai de 7 jours s’applique avant de rejoindre une autre équipe.`;
+    return `Tu as quitté l’équipe **${plain(team.name)}** et ton accès à son salon est retiré. Tu ne pourras pas rejoindre ni créer d’autre équipe jusqu’au ${formatTeamCooldownEnd(new Date(Date.now() + TEAM_REJOIN_WAIT_MS))} (heure de Paris, 7 jours après ton départ).`;
   }
   if (result === "active_challenges" || result === "open_report_or_appeal" || result === "confirm_dissolution" || result === "leader") {
     const challengeTitle = result === "active_challenges" ? challengeTitleForMessage(await blockingTeamChallengeTitle(scopedDb as never, communityId, team.id)) : null;
@@ -195,7 +205,7 @@ async function infos(userId: string, communityId: string, now: Date = new Date()
     }),
   ]);
   const leaderId = team.captainId ?? team.createdById;
-  const lines = [`🛡️ **${plain(team.name)}** — ${members.length}/${team.maxMembers} membres`];
+  const lines = [`🛡️ **${plain(team.name)}** — ${members.length}/${teamCapacity(team.maxMembers)} membres`];
   const shown = members.slice(0, 50).map((member) => `• ${plain(member.user.discordName) || "membre"} — ${displayTeamTitle(member.title, member.userId === leaderId)}`);
   lines.push(...shown);
   lines.push(space && !space.deletedAt && !space.archived

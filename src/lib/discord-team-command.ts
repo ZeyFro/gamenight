@@ -1,6 +1,9 @@
 import { teamGameLabel } from "@/lib/community-teams-rules";
+import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
-import { getCommunityTeamsCommunityId, joinCommunityTeam, listCommunityTeams } from "@/lib/community-teams";
+import { getCommunityTeamsCommunityId, joinCommunityTeam, listCommunityTeams, teamCooldownEndFor } from "@/lib/community-teams";
+import { teamCooldownMessage } from "@/lib/team-cooldown";
+import { TeamRecruitmentMode } from "@prisma/client";
 import { editSetupResponse } from "@/lib/discord-rest";
 import { requestTeamSpaceMemberSync } from "@/lib/discord-team-space-hooks";
 import { logger } from "@/lib/logger";
@@ -62,6 +65,12 @@ const ACTION_RATE_LIMITS: Record<string, number> = { inviter: 60, titre: 30, inf
 
 /** Contrôle des options des sous-commandes de gestion : exactement celles que le manifeste déclare. */
 function invalidManageOptions(name: TeamManageSubcommand, options: Array<{ name: string; type: number; value?: unknown }>): string | null {
+  if (name === "creer") {
+    const nom = options.find((option) => option.name === "nom");
+    const mode = options.find((option) => option.name === "mode");
+    return options.length >= 1 && options.length <= 2 && nom?.type === 3 && typeof nom.value === "string" && nom.value.length > 0 && nom.value.length <= 100 &&
+      (!mode || (mode.type === 3 && ["OPEN", "APPLICATION", "INVITE_ONLY"].includes(String(mode.value)))) ? null : "Commande invalide : vérifie les options de la commande.";
+  }
   const expected: Record<TeamManageSubcommand, Array<{ name: string; type: number }>> = {
     creer: [{ name: "nom", type: 3 }],
     inviter: [{ name: "membre", type: 6 }],
@@ -87,27 +96,28 @@ async function commandResult(guildId: string, discordId: string, action: "liste"
     const result = await joinCommunityTeam(user.id, communityId, teamId);
     // Accès au salon privé de l'équipe : file des espaces (aucun appel Discord direct, no-op sans le drapeau).
     if (result === "joined") await requestTeamSpaceMemberSync({ communityId, teamId, discordId });
+    if (result === "cooldown") return teamCooldownMessage("self", await teamCooldownEndFor(prisma, user.id, communityId));
     return {
       joined: "Tu as rejoint l’équipe.",
       already: "Tu fais déjà partie de cette équipe.",
       closed: "Le recrutement de cette équipe est fermé.",
+      application_required: "Cette équipe recrute sur candidature : pose ta candidature sur GameNight.",
       full: "Cette équipe est complète.",
       missing: "Cette équipe n’est pas accessible dans ce serveur.",
       unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
       already_team: "Tu fais déjà partie d’une équipe de cette communauté.",
-      cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
     }[result];
   }
 
   const teams = await listCommunityTeams(user.id, communityId);
   const visible = action === "moi"
     ? teams.filter(team => team.members.some(member => member.userId === user.id))
-    : teams.filter(team => team.isRecruiting && team._count.members < team.maxMembers);
+      : teams.filter(team => team.isRecruiting && team.recruitmentMode === TeamRecruitmentMode.OPEN && team._count.members < teamCapacity(team.maxMembers));
   if (visible.length === 0) return action === "moi" ? "Tu n’as pas d’équipe active dans ce serveur." : "Aucune équipe ne recrute pour le moment.";
 
   return `${action === "moi" ? "Tes équipes" : "Équipes qui recrutent"} :\n${visible.slice(0, 12).map(team => {
     const count = team._count.members;
-    return `• ${team.name.replace(/[\r\n]/g, " ")} — ${teamGameLabel(team)} · ${team.platform} · ${count}/${team.maxMembers} · ID ${team.id}`;
+    return `• ${team.name.replace(/[\r\n]/g, " ")} — ${teamGameLabel(team)} · ${team.platform} · ${count}/${teamCapacity(team.maxMembers)} · ID ${team.id}`;
   }).join("\n")}`.slice(0, 1900);
 }
 

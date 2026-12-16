@@ -58,7 +58,9 @@ export async function assignDailyTowerTeamChallenges(deadline: Date): Promise<To
               memberships: { some: { communityId: community.id, status: "ACTIVE" } },
             },
           },
-          orderBy: { joinedAt: "asc" },
+          // joinedAt peut être identique pour des membres créés au même instant.
+          // Une clé secondaire garantit un choix stable (notamment pour les verrous/contre-tests).
+          orderBy: [{ joinedAt: "asc" }, { userId: "asc" }],
           take: 1,
           select: { userId: true },
         },

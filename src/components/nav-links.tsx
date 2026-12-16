@@ -2,33 +2,113 @@ import {
   CalendarIcon,
   HomeIcon,
   LibraryIcon,
-  MoonIcon,
+  MoreIcon,
+  TowerIcon,
+  TrophyIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
 
 /**
- * Navigation principale (barre basse mobile) — une seule source pour les
- * libellés, destinations et icônes, afin que la barre basse et le tiroir
- * `Sidebar` ne divergent plus.
+ * Navigation principale : une seule source pour la barre basse mobile, le
+ * tiroir `Sidebar` et les onglets de section, afin qu'ils ne divergent plus.
  *
- * P1-03 (navigation) :
- * - `Accueil` entre dans la barre basse : sur mobile, le seul retour à
- *   l'accueil était le logo du header, masqué par `.gn-topbar-with-picker`
- *   quand le sélecteur de serveur est actif.
- * - `Classement` sort de la barre basse (il reste dans le tiroir, sur
- *   l'accueil et dans `/profil`) : six cibles tactiles de 56 px minimum
- *   tiennent à 320 px de large, sept non, et `Classement` débordait déjà de
- *   sa case à 360 px.
- * - `shortLabel` n'existe que pour la barre basse : le libellé complet reste
- *   la référence, le libellé court évite un débordement à 360 px. Le nom
- *   accessible du lien contient toujours le texte visible.
+ * Cinq entrées : Ce soir · Soirées · Jeux · Tower · Moi, plus un menu « Plus ».
+ * Chaque entrée regroupe plusieurs routes (`match`) : les anciennes adresses
+ * (`/calendrier`, `/roulette`, `/tournois`, `/potes`, `/equipes`, `/saisons`…)
+ * restent valides et activent simplement l'entrée qui les contient. Les
+ * onglets de section (`SECTION_TABS`) relient ces routes entre elles.
+ *
+ * - `shortLabel` n'existe que pour la barre basse : le libellé complet reste la
+ *   référence. Le nom accessible du lien contient toujours le texte visible.
+ * - `requires: "tower"` : « Tower » n'apparaît que derrière `NAV_TOWER_ENABLED`
+ *   (V3-15, lu côté serveur et transmis par `towerLink`) ; éteint, il reste
+ *   quatre entrées plus « Plus ».
+ * - « À vérifier » et « Jeux gratuits » ne sont plus dans le menu : leurs pages
+ *   restent joignables par leur adresse.
  */
-export const NAV_LINKS = [
-  { href: "/", label: "Accueil", shortLabel: "Accueil", icon: HomeIcon },
-  { href: "/sessions", label: "Soirées", shortLabel: "Soirées", icon: MoonIcon },
-  { href: "/bibliotheque", label: "Bibliothèque", shortLabel: "Jeux", icon: LibraryIcon },
-  { href: "/calendrier", label: "Calendrier", shortLabel: "Calendrier", icon: CalendarIcon },
-  { href: "/potes", label: "Potes", shortLabel: "Potes", icon: UsersIcon },
-  { href: "/profil", label: "Profil", shortLabel: "Profil", icon: UserIcon },
-] as const;
+export interface NavLink {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: typeof HomeIcon;
+  /** Routes qui activent l'entrée : le préfixe `/` est une égalité stricte. */
+  match: readonly string[];
+  requires?: "tower";
+}
+
+export const NAV_LINKS: readonly NavLink[] = [
+  { href: "/", label: "Ce soir", shortLabel: "Ce soir", icon: HomeIcon, match: ["/", "/ce-soir"] },
+  { href: "/sessions", label: "Soirées", shortLabel: "Soirées", icon: CalendarIcon, match: ["/sessions", "/calendrier", "/roulette", "/tournois"] },
+  { href: "/bibliotheque", label: "Jeux", shortLabel: "Jeux", icon: LibraryIcon, match: ["/bibliotheque", "/wishlist"] },
+  { href: "/tower", label: "Tower", shortLabel: "Tower", icon: TowerIcon, match: ["/tower", "/classement", "/saisons", "/ascension"], requires: "tower" },
+  { href: "/profil", label: "Moi", shortLabel: "Moi", icon: UserIcon, match: ["/profil", "/potes", "/equipes", "/notifications"] },
+];
+
+/** Menu « Plus » : ce qui ne tient pas dans les cinq entrées. */
+export const PLUS_LINKS: readonly { href: string; label: string; icon: typeof HomeIcon }[] = [
+  { href: "/guide", label: "Guide", icon: LibraryIcon },
+  { href: "/soutiens", label: "Soutiens", icon: UsersIcon },
+  { href: "/tournois", label: "Tournois", icon: TrophyIcon },
+  { href: "/tierlist", label: "Classement des jeux", icon: TrophyIcon },
+  { href: "/profil/parametres", label: "Réglages", icon: UserIcon },
+];
+
+export const PLUS_ICON = MoreIcon;
+
+export function pathMatches(pathname: string, route: string): boolean {
+  return route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`);
+}
+
+export function isNavLinkActive(pathname: string, link: Pick<NavLink, "match">): boolean {
+  return link.match.some((route) => pathMatches(pathname, route));
+}
+
+/** Entrées affichées selon l'interrupteur Tower. */
+export function visibleNavLinks(towerLink: boolean): readonly NavLink[] {
+  return NAV_LINKS.filter((link) => link.requires !== "tower" || towerLink);
+}
+
+export interface SectionTab {
+  href: string;
+  label: string;
+  /** Onglet affiché seulement quand son interrupteur est allumé. */
+  requires?: "notifications";
+}
+
+/**
+ * Onglets des sections qui regroupent plusieurs pages. Affichés seulement sur
+ * la page même d'un onglet (pas sur les pages de détail). « Jeux » garde ses
+ * onglets dédiés (`LibraryTabs`).
+ */
+export const SECTION_TABS: readonly { id: string; label: string; tabs: readonly SectionTab[] }[] = [
+  { id: "soirees", label: "Soirées", tabs: [
+    { href: "/sessions", label: "Soirées" },
+    { href: "/calendrier", label: "Calendrier" },
+    { href: "/roulette", label: "Roulette" },
+    { href: "/tournois", label: "Tournois" },
+  ] },
+  { id: "tower", label: "The Tower", tabs: [
+    { href: "/tower", label: "Défis" },
+    { href: "/classement", label: "Classement" },
+    { href: "/saisons", label: "Saisons" },
+    { href: "/ascension", label: "Ascension" },
+  ] },
+  { id: "moi", label: "Moi", tabs: [
+    { href: "/profil", label: "Profil" },
+    { href: "/potes", label: "Potes" },
+    { href: "/equipes", label: "Équipes" },
+    { href: "/notifications", label: "Notifications", requires: "notifications" },
+  ] },
+];
+
+/** Section dont un onglet est exactement la page courante (sinon aucune barre). */
+export function sectionTabsFor(pathname: string, flags: { notifications: boolean; tower: boolean }) {
+  const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  const section = SECTION_TABS.find(({ tabs }) => tabs.some(({ href }) => href === path));
+  if (!section) return null;
+  // Sans l'interrupteur Tower, la section Tower n'est pas annoncée : ses pages restent directes.
+  if (section.id === "tower" && !flags.tower) return null;
+  const tabs = section.tabs.filter((tab) => tab.requires !== "notifications" || flags.notifications);
+  return { ...section, tabs, active: path };
+}

@@ -5,10 +5,11 @@ import {
   activeTeamMemberWhere,
   canUseTeams,
   getCommunityTeamsCommunityId,
+  teamCooldownEndFor,
   teamJoinEligibility,
   waitBeforeSerializationRetry,
 } from "@/lib/community-teams";
-import { MAX_PENDING_TEAM_INVITATIONS, TEAM_INVITATION_TTL_MS } from "@/lib/community-team-command-rules";
+import { MAX_PENDING_TEAM_INVITATIONS, TEAM_INVITATION_TTL_MS, teamCapacity } from "@/lib/community-team-command-rules";
 
 /**
  * Invitations d'équipe (`/equipe inviter`) et titres honorifiques (`/equipe titre`).
@@ -26,12 +27,13 @@ import { MAX_PENDING_TEAM_INVITATIONS, TEAM_INVITATION_TTL_MS } from "@/lib/comm
  */
 
 export type TeamInviteFailure =
-  | "unavailable" | "no_team" | "self" | "invitee_unknown" | "invitee_not_member" | "already_member" | "invitee_in_team"
+  | "unavailable" | "no_team" | "self" | "invitee_unknown" | "invitee_not_member" | "already_member" | "invitee_in_team" | "closed"
   | "cooldown" | "full" | "already_invited" | "too_many_pending" | "dm_off";
 export type TeamInviteResult =
   /** `already_invited` : invitation encore valable, renvoyée telle quelle pour que l'appelant puisse ré-enfiler le MP sans doublon. */
   | { status: "invited" | "already_invited"; invitationId: string; teamId: string; teamName: string; invitedAt: Date; inviteeId: string; inviteeDiscordId: string }
-  | { status: Exclude<TeamInviteFailure, "already_invited"> };
+  /** `cooldownEnd` : avec `cooldown`, fin du délai de l'invité (affichée dans le message de refus). */
+  | { status: Exclude<TeamInviteFailure, "already_invited">; cooldownEnd?: Date };
 
 export async function inviteToTeam(
   inviterId: string, communityId: string, inviteeDiscordId: string, now: Date = new Date(),
@@ -42,9 +44,10 @@ export async function inviteToTeam(
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
     const mine = await scopedDb.communityTeamMember.findFirst({
       where: { userId: inviterId, communityId, ...activeTeamMemberWhere(communityId) },
-      select: { teamId: true, team: { select: { id: true, name: true, maxMembers: true } } },
+      select: { teamId: true, team: { select: { id: true, name: true, maxMembers: true, isRecruiting: true, recruitmentMode: true } } },
     });
     if (!mine) return { status: "no_team" };
+    if (!mine.team.isRecruiting || mine.team.recruitmentMode === "CLOSED") return { status: "closed" };
     const invitee = await tx.user.findUnique({
       where: { discordId: inviteeDiscordId },
       select: { id: true, silenceReminders: true, memberships: { where: { communityId, status: "ACTIVE" }, select: { id: true } } },
@@ -57,11 +60,11 @@ export async function inviteToTeam(
     }
     const eligibility = await teamJoinEligibility(tx, invitee.id, communityId);
     if (eligibility === "already_team") return { status: "invitee_in_team" };
-    if (eligibility === "cooldown") return { status: "cooldown" };
+    if (eligibility === "cooldown") return { status: "cooldown", cooldownEnd: await teamCooldownEndFor(tx, invitee.id, communityId) ?? undefined };
     // Réglage global « pas de MP de rappel » de la personne invitée : l'invitation par MP n'est pas envoyée.
     if (invitee.silenceReminders) return { status: "dm_off" };
     const members = await scopedDb.communityTeamMember.count({ where: { teamId: mine.teamId, communityId, ...activeTeamMemberWhere(communityId) } });
-    if (members >= mine.team.maxMembers) return { status: "full" };
+    if (members >= teamCapacity(mine.team.maxMembers)) return { status: "full" };
 
     const existing = await scopedDb.communityTeamInvitation.findUnique({
       where: { teamId_inviteeId: { teamId: mine.teamId, inviteeId: invitee.id } },
@@ -102,9 +105,9 @@ async function findInvitationAddressedTo(userId: string, invitationId: string) {
 }
 
 export type TeamInvitationAnswerStatus =
-  | "accepted" | "declined" | "already_member" | "already_accepted" | "already_declined" | "expired" | "cancelled" | "stale"
+  | "accepted" | "declined" | "already_member" | "already_accepted" | "already_declined" | "expired" | "cancelled" | "stale" | "closed"
   | "dissolved" | "full" | "already_team" | "cooldown" | "unavailable" | "not_found";
-export type TeamInvitationAnswer = { status: TeamInvitationAnswerStatus; teamId?: string; teamName?: string; communityId?: string };
+export type TeamInvitationAnswer = { status: TeamInvitationAnswerStatus; teamId?: string; teamName?: string; communityId?: string; cooldownEnd?: Date };
 
 /** Réponse à une invitation. `discordId` = la personne qui a cliqué (jamais lue dans le customId). */
 export async function answerTeamInvitation(
@@ -121,7 +124,7 @@ export async function answerTeamInvitation(
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
     const invitation = await scopedDb.communityTeamInvitation.findFirst({
       where: { id: input.invitationId, inviteeId: user.id, communityId },
-      select: { id: true, status: true, expiresAt: true, team: { select: { name: true, maxMembers: true } } },
+      select: { id: true, status: true, expiresAt: true, team: { select: { name: true, maxMembers: true, isRecruiting: true, recruitmentMode: true } } },
     });
     if (!invitation) return { status: "not_found" };
     const base = { teamId, teamName: invitation.team.name, communityId };
@@ -143,9 +146,11 @@ export async function answerTeamInvitation(
     const active = await scopedDb.communityTeamMember.count({ where: { teamId, communityId, ...activeTeamMemberWhere(communityId) } });
     // Une équipe dissoute n'a plus aucun membre : l'invitation ne la ressuscite pas.
     if (active === 0) return { status: "dissolved", ...base };
+    if (!invitation.team.isRecruiting || invitation.team.recruitmentMode === "CLOSED") return { status: "closed", ...base };
     const eligibility = await teamJoinEligibility(tx, user.id, communityId);
+    if (eligibility === "cooldown") return { status: eligibility, ...base, cooldownEnd: await teamCooldownEndFor(tx, user.id, communityId) ?? undefined };
     if (eligibility !== "eligible") return { status: eligibility, ...base };
-    if (active >= invitation.team.maxMembers) return { status: "full", ...base };
+    if (active >= teamCapacity(invitation.team.maxMembers)) return { status: "full", ...base };
     await scopedDb.communityTeamMember.create({ data: { communityId, teamId, userId: user.id } });
     await scopedDb.communityTeamInvitation.update({ where: { id: invitation.id }, data: { status: "ACCEPTED", decidedAt: now } });
     return { status: "accepted", ...base };

@@ -20,8 +20,8 @@ it.each([["Régulars", "rgb(107, 114, 128)"], ["Irregular", "rgb(139, 92, 246)"]
   expect(dot?.style.backgroundColor).toBe(color);
 });
 
-it("affiche « Habitués » au lieu de « Régulars » sans changer la valeur technique", () => {
+it("affiche « Régulars » partout, comme la valeur technique", () => {
   render(<TowerRankBadge rank="Régulars" />);
-  expect(screen.getByTitle("Rang The Tower : Habitués")).toBeTruthy();
+  expect(screen.getByTitle("Rang The Tower : Régulars")).toBeTruthy();
   expect(towerRankLabel("Irregular")).toBe("Irregular");
 });

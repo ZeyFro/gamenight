@@ -18,7 +18,14 @@ describe("définition installable de /equipe", () => {
         { type: 1, name: "rejoindre", options: [
           { type: 3, name: "equipe_id", required: true, min_length: 1, max_length: 191 },
         ] },
-        { type: 1, name: "creer", options: [{ type: 3, name: "nom", required: true, min_length: 3, max_length: 32 }] },
+        { type: 1, name: "creer", options: [
+          { type: 3, name: "nom", required: true, min_length: 3, max_length: 32 },
+          { type: 3, name: "mode", required: false, choices: [
+            { name: "Ouvert — rejoindre directement", value: "OPEN" },
+            { name: "Candidature — validation du capitaine", value: "APPLICATION" },
+            { name: "Sur invitation", value: "INVITE_ONLY" },
+          ] },
+        ] },
         { type: 1, name: "inviter", options: [{ type: 6, name: "membre", required: true }] },
         { type: 1, name: "quitter" },
         { type: 1, name: "dissoudre" },
@@ -30,8 +37,8 @@ describe("définition installable de /equipe", () => {
       ],
     });
     expect(command?.options).toHaveLength(9);
-    // « creer » ne demande QUE le nom : ni jeu, ni objectif, ni plateforme, ni places.
-    expect((command?.options as Array<{ name: string; options?: unknown[] }>).find(option => option.name === "creer")?.options).toHaveLength(1);
+    // « creer » expose le nom et le mode de recrutement, sans jeu, objectif, plateforme ni capacité.
+    expect((command?.options as Array<{ name: string; options?: unknown[] }>).find(option => option.name === "creer")?.options).toHaveLength(2);
   });
 
   it("inclut /equipe dans la simulation du script existant sans identifiants", () => {

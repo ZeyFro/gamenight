@@ -59,7 +59,7 @@ describe("community team actions", () => {
       .rejects.toThrow("REDIRECT:/equipes?result=created");
     expect(mocks.createCommunityTeam).toHaveBeenCalledWith({
       userId: "member-1", communityId: "community-1", gameId: null, name: "Les Veilleurs",
-      description: "Équipe créée depuis Discord.", platform: "Multiplateforme", maxMembers: 50,
+      description: "Équipe créée depuis Discord.", platform: "Multiplateforme", maxMembers: 50, recruitmentMode: "OPEN",
     });
   });
 

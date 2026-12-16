@@ -1,46 +1,87 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NAV_LINKS } from "./nav-links";
-import { SIDEBAR_GROUPS } from "./app/Sidebar";
-
-const sidebarLinks = SIDEBAR_GROUPS.flatMap((group) => [...group.links]);
+import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, isNavLinkActive, sectionTabsFor, visibleNavLinks } from "./nav-links";
+import { SIDEBAR_GROUPS, sidebarGroups } from "./app/Sidebar";
 
 function pageFile(href: string) {
   return join(process.cwd(), href === "/" ? "src/app/page.tsx" : `src/app${href.replace(/\/$/, "")}/page.tsx`);
 }
 
+const flags = { notifications: true, tower: true };
+
 describe("cohérence de la navigation", () => {
-  it("ne propose chaque destination qu'une fois dans la barre basse", () => {
+  it("propose les cinq entrées dans l'ordre : Ce soir, Soirées, Jeux, Tower, Moi", () => {
+    expect(NAV_LINKS.map(({ label }) => label)).toEqual(["Ce soir", "Soirées", "Jeux", "Tower", "Moi"]);
+    expect(PLUS_LINKS.map(({ label }) => label)).toEqual(["Guide", "Soutiens", "Tournois", "Classement des jeux", "Réglages"]);
+  });
+
+  it("ne propose chaque destination et chaque icône qu'une fois dans la barre basse", () => {
     const hrefs = NAV_LINKS.map(({ href }) => href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect(new Set(NAV_LINKS.map(({ icon }) => icon)).size).toBe(NAV_LINKS.length);
   });
 
-  // Garde de non-régression : `Classement` est sorti de la barre basse pour
-  // faire place à l'accueil ; il doit rester joignable depuis le tiroir.
-  it("garde dans le tiroir toutes les pages de la barre basse et le classement", () => {
-    const sidebarHrefs = new Set(sidebarLinks.map(({ href }) => href));
-    for (const { href } of NAV_LINKS) expect(sidebarHrefs.has(href)).toBe(true);
-    expect(sidebarHrefs.has("/classement")).toBe(true);
+  it("Tower n'apparaît que derrière son interrupteur", () => {
+    expect(visibleNavLinks(false).map(({ href }) => href)).not.toContain("/tower");
+    expect(visibleNavLinks(true).map(({ href }) => href)).toContain("/tower");
+    expect(visibleNavLinks(true)).toHaveLength(5);
   });
 
-  // Aucune entrée de nav ne doit mener à une page inexistante : la barre
-  // basse comme le tiroir sont vérifiés, y compris « Classement » qui n'est
-  // plus dans la barre.
+  it("le tiroir reprend les mêmes entrées que la barre basse, puis « Plus »", () => {
+    expect(SIDEBAR_GROUPS.map(({ label }) => label)).toEqual(["Menu", "Plus"]);
+    expect(sidebarGroups(true)[0].links.map(({ href }) => href)).toEqual(NAV_LINKS.map(({ href }) => href));
+    expect(sidebarGroups(true)[1].links.map(({ href }) => href)).toEqual(PLUS_LINKS.map(({ href }) => href));
+  });
+
+  it("ne met ni « À vérifier » ni « Jeux gratuits » dans le menu", () => {
+    const hrefs = [...NAV_LINKS, ...PLUS_LINKS, ...SECTION_TABS.flatMap(({ tabs }) => tabs)].map(({ href }) => href);
+    expect(hrefs).not.toContain("/bibliotheque/a-verifier");
+    expect(hrefs).not.toContain("/jeux-gratuits");
+  });
+
+  // Aucune entrée de nav ni aucun onglet ne doit mener à une page inexistante.
   it("pointe uniquement vers des pages qui existent", () => {
-    for (const { href } of [...NAV_LINKS, ...sidebarLinks]) {
-      expect(existsSync(pageFile(href)), `page absente pour ${href}`).toBe(true);
-    }
+    const hrefs = [...NAV_LINKS, ...PLUS_LINKS, ...SECTION_TABS.flatMap(({ tabs }) => tabs)].map(({ href }) => href);
+    for (const href of hrefs) expect(existsSync(pageFile(href)), `page absente pour ${href}`).toBe(true);
+    for (const route of NAV_LINKS.flatMap(({ match }) => match)) expect(existsSync(pageFile(route)), `page absente pour ${route}`).toBe(true);
   });
 
-  // Deux destinations voisines avec la même icône prêtaient à confusion
-  // (Accueil/Roulette, Soirées/Calendrier). Le groupe « Les jeux » est exclu :
-  // ses cinq entrées partagent volontairement l'icône livre.
-  it("n'utilise pas deux fois la même icône dans le groupe Jouer ensemble", () => {
-    const group = SIDEBAR_GROUPS.find(({ label }) => label === "Jouer ensemble");
-    if (!group) throw new Error("Groupe « Jouer ensemble » absent du tiroir");
-    const icons = group.links.map(({ icon }) => icon);
-    expect(new Set(icons).size).toBe(icons.length);
+  it("les anciennes adresses activent l'entrée qui les contient", () => {
+    const active = (path: string) => NAV_LINKS.filter((link) => isNavLinkActive(path, link)).map(({ label }) => label);
+    expect(active("/")).toEqual(["Ce soir"]);
+    for (const path of ["/sessions", "/sessions/abc", "/calendrier", "/roulette", "/roulette/x", "/tournois", "/tournois/creer"]) expect(active(path), path).toEqual(["Soirées"]);
+    for (const path of ["/bibliotheque", "/bibliotheque/groupe", "/bibliotheque/a-verifier", "/wishlist"]) expect(active(path), path).toEqual(["Jeux"]);
+    for (const path of ["/tower", "/tower/palmares", "/classement", "/saisons", "/ascension"]) expect(active(path), path).toEqual(["Tower"]);
+    for (const path of ["/profil", "/profil/badges", "/potes", "/potes/1", "/equipes", "/notifications"]) expect(active(path), path).toEqual(["Moi"]);
+    expect(active("/guide")).toEqual([]);
+  });
+
+  it("chaque route citée par une entrée est dans une seule entrée", () => {
+    const routes = NAV_LINKS.flatMap(({ match }) => match);
+    expect(new Set(routes).size).toBe(routes.length);
+  });
+});
+
+describe("onglets de section", () => {
+  it("Soirées regroupe Soirées, Calendrier, Roulette et Tournois", () => {
+    const section = sectionTabsFor("/calendrier", flags);
+    expect(section?.tabs.map(({ label }) => label)).toEqual(["Soirées", "Calendrier", "Roulette", "Tournois"]);
+    expect(section?.active).toBe("/calendrier");
+    expect(sectionTabsFor("/tournois/", flags)?.active).toBe("/tournois");
+  });
+
+  it("Tower regroupe défis, classement, saisons et ascension, seulement si Tower est allumé", () => {
+    expect(sectionTabsFor("/saisons", flags)?.tabs.map(({ label }) => label)).toEqual(["Défis", "Classement", "Saisons", "Ascension"]);
+    expect(sectionTabsFor("/saisons", { ...flags, tower: false })).toBeNull();
+  });
+
+  it("Moi regroupe profil, potes, équipes et notifications (celle-ci derrière son interrupteur)", () => {
+    expect(sectionTabsFor("/potes", flags)?.tabs.map(({ label }) => label)).toEqual(["Profil", "Potes", "Équipes", "Notifications"]);
+    expect(sectionTabsFor("/potes", { ...flags, notifications: false })?.tabs.map(({ label }) => label)).toEqual(["Profil", "Potes", "Équipes"]);
+  });
+
+  it("pas de barre sur les pages de détail ni hors section", () => {
+    for (const path of ["/sessions/abc", "/potes/1", "/profil/badges", "/bibliotheque", "/guide", "/"]) expect(sectionTabsFor(path, flags), path).toBeNull();
   });
 });

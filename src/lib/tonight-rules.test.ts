@@ -8,6 +8,8 @@ import {
   parseTonightForm,
   tonightExpiresAt,
   tonightNote,
+  plannedTonight,
+  eveningDate,
   tonightSessionWindow,
 } from "./tonight-rules";
 
@@ -91,7 +93,7 @@ describe("message et note", () => {
 describe("groupTonightByGame", () => {
   const listing = (game: string, id: string, message = buildTonightMessage()) => ({
     message,
-    game: { name: game },
+    game: { id: `game-${game.toLowerCase().replaceAll(" ", "-")}`, name: game },
     createdBy: { id, discordName: id },
   });
 
@@ -104,8 +106,24 @@ describe("groupTonightByGame", () => {
       listing("Valheim", "dave", "Il manque un quatrième"),
     ]);
     expect(groups).toEqual([
-      { game: "Among Us", players: [{ id: "bob", discordName: "bob", note: "" }, { id: "carol", discordName: "carol", note: "dès 22h" }] },
-      { game: "Valheim", players: [{ id: "alice", discordName: "alice", note: "" }] },
+      { game: "Among Us", gameId: "game-among-us", players: [{ id: "bob", discordName: "bob", note: "" }, { id: "carol", discordName: "carol", note: "dès 22h" }] },
+      { game: "Valheim", gameId: "game-valheim", players: [{ id: "alice", discordName: "alice", note: "" }] },
     ]);
   });
+});
+
+it("A31 : après minuit, le planning reste celui de la veille jusqu’à 4 h", () => {
+  expect(eveningDate(at(3)).getUTCDate()).toBe(14);
+  expect(eveningDate(at(4))).toEqual(at(0));
+});
+
+it("A31 : ajoute les créneaux du soir sans doublon ni indisponibilité ponctuelle", () => {
+  const member = (id: string, startTime = "21:30", endTime = "01:00") => ({
+    id, discordName: id, weeklyAvailability: [{ startTime, endTime }], availabilityOverrides: [],
+  });
+  const result = plannedTonight([
+    member("soir"), member("déclaré"), member("midi", "12:00", "20:00"),
+    { ...member("absent"), availabilityOverrides: [{ available: false, startTime: null, endTime: null }] },
+  ], new Set(["déclaré"]));
+  expect(result).toEqual([{ id: "soir", discordName: "soir" }]);
 });

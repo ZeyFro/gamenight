@@ -28,6 +28,7 @@ import { BadgeShowcase, ProfileBanner, ProfileCosmeticsRoot, ProfileTitle, Style
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
+import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 
 function formatMemberSince(date: Date): string {
@@ -189,7 +190,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
       </ProfilHero>
 
       <div className="flex flex-col gap-4 px-4 sm:px-6">
-        <ProfilTabs showCustomization={isProfileCustomizationEnabled()} />
+        <ProfilTabs showCustomization={isProfileCustomizationEnabled()} showAccount={isAccountDeletionEnabled()} />
 
         {children}
       </div>

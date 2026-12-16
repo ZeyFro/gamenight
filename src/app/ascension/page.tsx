@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { levelProgress, rankForLevel, rankProgress, titleForLevel, xpLevelLabel } from "@/lib/xp";
+import { levelProgress, rankForLevel, rankProgress, titleForLevel } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
@@ -32,7 +33,7 @@ export default async function AscensionPage() {
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <p className="text-sm font-medium text-accent">Ta progression XP</p>
-        <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">{xpLevelLabel(progress.level)}</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">{levelTierLabel(progress.level)}</h1>
         <p className="mt-2 text-sm text-muted">{titleForLevel(progress.level)} · Rang {rank.name}</p>
         {isLaunchTextsEnabled() && <p className="mt-2 text-xs text-muted">{TOWER_FLOORS_RESET_NOTICE}</p>}
       </header>
@@ -64,7 +65,7 @@ export default async function AscensionPage() {
             <h2 className="font-semibold text-foreground">Rang {rank.name}</h2>
             <p className="text-sm text-muted">
               {rankStep.next && rankStep.remaining !== null
-                ? `Encore ${rankStep.remaining.toLocaleString("fr-FR")} XP avant le rang ${rankStep.next.name} (${xpLevelLabel(rankStep.next.minLevel)}).`
+                ? `Encore ${rankStep.remaining.toLocaleString("fr-FR")} XP avant le rang ${rankStep.next.name} (${levelTierLabel(rankStep.next.minLevel)}).`
                 : "Rang maximal atteint."}
             </p>
           </div>

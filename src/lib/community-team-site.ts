@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { activeTeamMemberWhere, createCommunityTeam } from "@/lib/community-teams";
+import { TeamRecruitmentMode } from "@prisma/client";
 import { setTeamMemberTitle, type TeamTitleResult } from "@/lib/community-team-invitations";
 import { inviteDiscordMemberToTeam, type TeamInviteFlowResult } from "@/lib/community-team-invite-flow";
 import {
@@ -78,11 +79,12 @@ export async function listTeamInviteCandidates(userId: string, communityId: stri
 }
 
 /** Création par le NOM seul, comme `/equipe creer` : pas de jeu, mêmes valeurs par défaut (description, plateforme, 50 joueurs). */
-export async function createTeamByNameFromSite(userId: string, communityId: string, rawName: string) {
+export async function createTeamByNameFromSite(userId: string, communityId: string, rawName: string, recruitmentMode: TeamRecruitmentMode = TeamRecruitmentMode.OPEN) {
   const name = parseTeamName(rawName);
   if (!name.ok) return "invalid" as const;
   return createCommunityTeam({
     userId, communityId, gameId: null, name: name.value,
     description: TEAM_COMMAND_DEFAULT_DESCRIPTION, platform: TEAM_COMMAND_DEFAULT_PLATFORM, maxMembers: TEAM_COMMAND_MAX_MEMBERS,
+    recruitmentMode,
   });
 }

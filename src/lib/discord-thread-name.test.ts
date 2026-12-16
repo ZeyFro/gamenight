@@ -11,7 +11,7 @@ describe("noms de fils Discord", () => {
   });
 
   it("jeu retenu d'abord, puis la date", () => {
-    expect(buildSessionThreadName({ gameName: "CS2", title: "Soirée des potes", date: monday })).toBe("CS2 · lun. 7 déc. 21:00");
+    expect(buildSessionThreadName({ gameName: "CS2", title: "Soirée des potes", date: monday })).toBe("Soirée des potes · lun. 7 déc. 21:00");
   });
 
   it("sans jeu : le titre de la soirée ; sans titre : un libellé neutre ; jamais d'identifiant", () => {

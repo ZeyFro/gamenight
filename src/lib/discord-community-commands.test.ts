@@ -118,7 +118,7 @@ describe("/aide", () => {
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {
     const manifest = (await import("../../scripts/discord-commands.json")).default as Array<{ name: string; options?: Array<{ name: string }> }>;
     const names = manifest.find((command) => command.name === "projet")?.options?.map((option) => option.name);
-    expect(names).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"]);
+    expect(names).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "valider"]);
   });
 
   it("répond en privé et ne dépend d'aucune activation", () => {
@@ -184,7 +184,7 @@ describe("/profil", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const sent = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body)) as { content: string };
     expect(sent.content).toContain("Maxime");
-    expect(sent.content).toContain("Niveau d’XP 5");
+    expect(sent.content).toContain("Niveau 5 · Bronze");
     expect(sent.content).not.toContain("étage");
     expect(sent.content).not.toContain(USER);
   });
@@ -226,7 +226,7 @@ describe("chargement du profil communautaire", () => {
     ]);
     const content = renderProfile(result.profile);
     expect(content).toContain("Étages gagnés par les défis : 12");
-    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/8");
+    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/50");
   });
 
   it("n'affiche ni identifiant Discord ni donnée privée", async () => {

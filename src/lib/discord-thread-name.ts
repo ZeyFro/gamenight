@@ -20,10 +20,10 @@ export function formatThreadDate(date: Date): string {
   return `${part("weekday")} ${part("day")} ${part("month")} ${part("hour")}:${part("minute")}`.replace(/\s+/g, " ").trim();
 }
 
-/** « CS2 · lun. 7 déc. 21:00 » : jeu retenu, sinon titre de la soirée, sinon libellé neutre ; puis la date. */
+/** « Soirée des potes · lun. 7 déc. 21:00 » : nom de soirée, sinon jeu retenu, sinon libellé neutre ; puis la date. */
 export function buildSessionThreadName(input: { gameName?: string | null; title?: string | null; date: Date }): string {
   const date = formatThreadDate(input.date);
-  const label = clean(input.gameName ?? "") || clean(input.title ?? "") || NEUTRAL_SESSION_THREAD_LABEL;
+  const label = clean(input.title ?? "") || clean(input.gameName ?? "") || NEUTRAL_SESSION_THREAD_LABEL;
   const room = THREAD_NAME_MAX_LENGTH - date.length - 3;
   return `${label.slice(0, Math.max(room, 1)).trim()} · ${date}`;
 }
