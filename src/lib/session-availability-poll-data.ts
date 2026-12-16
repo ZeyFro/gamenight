@@ -94,24 +94,46 @@ export async function createAvailabilityPoll(userId: string, rawInput: unknown, 
   }, { timeout: 15_000 });
 }
 
+/**
+ * Clôture "auto" paresseuse (même principe que `closeSessionIfDue`,
+ * `src/lib/sessions.ts`) : un sondage OPEN dont TOUS les créneaux proposés
+ * sont dans le passé n'a plus de choix possible, donc il passe CLOSED sans
+ * `chosenSlotId` ni `sessionId`. Déclenchée à la lecture, pas de cron.
+ */
+function isAvailabilityPollDue(poll: { status: string; sessionId: string | null; slots: { start: Date }[] }): boolean {
+  if (poll.status !== "OPEN" || poll.sessionId || poll.slots.length === 0) return false;
+  const now = wallClockNow();
+  return poll.slots.every(slot => slot.start <= now);
+}
+
 export async function loadAvailabilityPoll(userId: string, pollId: string) {
   // Une transaction partagée garde l'accès et les appartenances cohérents
   // jusqu'au chargement de la grille. Les plannings bruts n'en font pas partie.
-  return prisma.$transaction(async tx => (await lockedPoll(tx, userId, pollId, false)).poll, { timeout: 15_000 });
+  return prisma.$transaction(async tx => {
+    const { poll, scopedDb } = await lockedPoll(tx, userId, pollId, false);
+    if (!isAvailabilityPollDue(poll)) return poll;
+    await scopedDb.sessionAvailabilityPoll.update({ where: { id: poll.id }, data: { status: "CLOSED" } });
+    return { ...poll, status: "CLOSED" as const };
+  }, { timeout: 15_000 });
 }
 
 export async function listAvailabilityPolls(userId: string) {
   const scopedDb = await getScopedPrisma(userId);
-  return scopedDb.sessionAvailabilityPoll.findMany({
+  const polls = await scopedDb.sessionAvailabilityPoll.findMany({
     where: { community: { status: "ACTIVE" }, AND: [privateAudience(userId), { OR: [
       { community: { memberships: { some: { userId, status: "ACTIVE" } } } },
       // Sous OFF, seul default accepte un compte historique sans membership.
       { community: { slug: "default", memberships: { none: { userId, status: { not: "ACTIVE" } } } } },
     ] }],
     },
-    select: { id: true, title: true, status: true, sessionId: true, createdAt: true },
+    select: { id: true, title: true, status: true, sessionId: true, createdAt: true, slots: { select: { start: true } } },
     orderBy: { createdAt: "desc" }, take: 50,
   });
+  return Promise.all(polls.map(async poll => {
+    if (!isAvailabilityPollDue(poll)) return poll;
+    await scopedDb.sessionAvailabilityPoll.update({ where: { id: poll.id }, data: { status: "CLOSED" } });
+    return { ...poll, status: "CLOSED" as const };
+  }));
 }
 
 export async function answerAvailabilityPoll(userId: string, pollId: string, slotId: string, rawAnswer: unknown) {
