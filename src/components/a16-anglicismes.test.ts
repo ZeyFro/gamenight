@@ -67,6 +67,7 @@ describe("A16 : textes visibles en français", () => {
     expect(confidentialite).toContain("Terminée");
     expect(confidentialite).toContain("Modification");
     expect(confidentialite).not.toContain("{entry.operation}");
-    expect(read("src/lib/seed-messages.ts")).toContain("{user} débloque {badge_icon} {badge_name}, édition {rarity} !");
+    expect(read("src/lib/seed-messages.ts")).toContain("  BADGE_LIGHTNING_TEMPLATE,");
+    expect(read("src/lib/message-templates.ts")).toContain("{user} débloque {badge_icon} {badge_name} ({rarity}) !");
   });
 });

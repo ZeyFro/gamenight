@@ -90,6 +90,18 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil — prochaine soirée (Postgres iso
     return undefined;
   }
 
+  it("ignore les votes et soirées prévues déjà passés, puis affiche la prochaine soirée", async () => {
+    const creator = await makeUser("future");
+    for (const status of ["VOTING", "SCHEDULED"] as const) {
+      await db.session.create({
+        data: { createdById: creator.id, status, date: new Date("2020-12-08T20:00:00Z") },
+      });
+    }
+    expect(await render(creator)).not.toContain("/sessions/");
+    const future = await makeSession(creator.id);
+    expect(await render(creator)).toContain(`/sessions/${future.id}`);
+  });
+
   it("un utilisateur non invité ne voit PAS la soirée privée d'un autre", async () => {
     const creator = await makeUser("creator");
     const stranger = await makeUser("stranger");
