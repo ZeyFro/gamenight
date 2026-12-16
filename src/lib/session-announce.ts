@@ -12,7 +12,7 @@ import { logger } from "@/lib/logger";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
 import { formatReminderTimingShort } from "@/lib/reminder-timings";
 import { resolveNotifiedUserIds } from "@/lib/notify-recipients";
-import { filterUsersByNotificationChannelPreference } from "@/lib/notification-channel-preferences";
+import { filterUsersByNotificationChannelPreference, getEligibleUserIdsForNotificationChannel } from "@/lib/notification-channel-preferences";
 import { filterByActiveSessionInvite } from "@/lib/session-access";
 import { createNotifications } from "@/lib/notifications";
 import { buildSessionThreadName } from "@/lib/discord-thread-name";
@@ -121,9 +121,10 @@ import type { DiscordRestEmbed } from "@/lib/discord-rest";
  *     posté DANS le fil ; dépend que `thread` soit `SENT`.
  *   - `thread-summary` — SEND, résumé posté DANS le fil à la clôture ;
  *     même dépendance sur `thread`.
- *   - `thread-validated` — SEND une fois, « Soirée validée : {jeu} » avec
- *     mention des joueurs du jeu retenu, posté DANS le fil, + MP
- *     (`dm:validated:<userId>`) aux joueurs et au créateur.
+ *   - `thread-validated` — héritage d'avant #887 ; les cartes déjà présentes
+ *     restent éditables, mais aucune nouvelle carte distincte n'est postée.
+ *     La validation crée la notification in-app et édite (ou crée si absente)
+ *     le MP d'invitation `dm:announce:<userId>`.
  *   - `thread-date-<changeId>` — SEND (occurrence aléatoire, une par
  *     changement de date) : message avec mention dans le fil + nouveau MP
  *     « Date modifiée » (`dm:date:<changeId>:<userId>`).
@@ -138,9 +139,9 @@ import type { DiscordRestEmbed } from "@/lib/discord-rest";
  * celles déjà écrites par le chemin webhook : une session `announceViaBot`
  * n'appelle JAMAIS les fonctions `discord-session-created.ts`/etc, donc
  * leurs propres `createNotifications` ne s'exécutent jamais pour elle —
- * SEUL ce module écrit les notifications in-app d'une session bot,
- * juste avant l'appel Discord correspondant, avec EXACTEMENT les mêmes
- * destinataires que les mentions (jamais un ensemble différent).
+ * SEUL ce module écrit les notifications in-app d'une session bot : elles
+ * suivent les mêmes préférences et la même éligibilité que les destinataires
+ * personnels, et la notification de validation est idempotente en base.
  */
 
 const GUILD_SLOT_PREFIX = "default-guild";
@@ -611,7 +612,7 @@ export async function enqueueSessionCreatorThreadMembership(sessionId: string, d
 export async function enqueueSessionAnnounceUpdate(
   sessionId: string,
   db?: NotificationDb,
-  options: { autoClosed?: boolean } = {},
+  options: { autoClosed?: boolean; skipInviteDmEdits?: boolean } = {},
 ): Promise<void> {
   const event = await createNotificationEvent(
     {
@@ -654,7 +655,7 @@ export async function enqueueSessionAnnounceUpdate(
       db
     );
   }
-  await enqueueSessionDirectMessageEdits(sessionId, db);
+  if (!options.skipInviteDmEdits) await enqueueSessionDirectMessageEdits(sessionId, db);
   await enqueueCancelledValidatedDirectMessageEdits(sessionId, db);
   await syncSessionPublicCard(sessionId, db as (NotificationDb & Pick<typeof prisma, "session">) | undefined);
 }
@@ -725,29 +726,82 @@ async function enqueueSessionDirectMessageEdits(sessionId: string, db?: Notifica
 }
 
 /**
- * Soirée validée (vote clos avec un jeu retenu, ou tirage) : message distinct
- * « Soirée validée : {jeu} » dans le fil, avec mention des joueurs — une
- * édition de l'annonce ne notifie personne. MP en plus (voir
- * `resolveThreadValidated`). Occurrence FIXE (un seul
- * message par soirée). Jamais appelé pour une soirée de roulette, créée
- * directement validée (son message de création le dit déjà).
+ * Soirée validée (vote clos avec un jeu retenu, ou tirage) : une notification
+ * in-app stable par invitée et un MP sur le slot d'invitation existant ; sans
+ * nouvelle carte Discord dans le fil. L'occurrence fixe et l'id de
+ * notification déterministe rendent la reprise idempotente. Jamais appelé
+ * pour une soirée de roulette, créée directement validée.
  */
-export async function enqueueSessionValidated(sessionId: string, db?: NotificationDb): Promise<void> {
+export async function enqueueSessionValidated(
+  sessionId: string,
+  db: NotificationDb & Pick<typeof prisma, "session" | "notification"> = prisma,
+): Promise<void> {
+  const session = await db.session.findUnique({
+    where: { id: sessionId },
+    include: {
+      proposals: { include: { game: true } },
+      invites: { where: { status: "ACTIVE" }, include: { user: true } },
+    },
+  });
+  if (!session || session.createdViaRoulette || (session.status !== "SCHEDULED" && session.status !== "DONE")) return;
+  const winner = session.proposals.find((proposal) => proposal.gameId === session.decidedGameId);
+  if (!winner) return;
+
   const event = await createNotificationEvent(
     { category: "SESSION", eventType: "SESSION_VALIDATED", sourceId: sessionId },
     db
   );
-  await enqueueDelivery(
-    {
-      eventId: event.id,
-      channel: "DISCORD_CHANNEL",
-      transport: "BOT",
-      operation: "SEND",
-      recipientKey: "channel",
-      targetSlot: threadValidatedSlot(sessionId),
-    },
+  const invitees = await resolveEligibleRecipients(
+    session,
+    resolveInvitedCandidates(session.invites, session.createdById),
+  );
+  const eligibleInAppIds = await getEligibleUserIdsForNotificationChannel(
+    invitees.map((user) => user.id),
+    "SESSION",
+    "IN_APP",
+  );
+  await db.notification.createMany({
+    data: invitees.filter((user) => eligibleInAppIds.has(user.id)).map((user) => ({
+      id: `${event.id}:${user.id}`,
+      communityId: session.communityId,
+      userId: user.id,
+      type: "SESSION_RESULT" as const,
+      title: `🎮 Soirée validée : ${winner.game.name}`,
+      message: formatDateTimeFr(session.date),
+      relatedSessionId: session.id,
+    })),
+    skipDuplicates: true,
+  });
+
+  if (!isSessionDirectMessageEnabled()) return;
+  const dmEvent = await createNotificationEvent(
+    { category: "SESSION", eventType: "SESSION_VALIDATED_DM", sourceId: sessionId },
     db
   );
+  const dmInvitees = await filterUsersByNotificationChannelPreference(invitees, "SESSION", "DISCORD_DM");
+  const targets = dmInvitees.map((user) => dmSlot(sessionId, "announce", user.id));
+  const existingSends = await db.notificationDelivery.findMany({
+    where: { channel: "DISCORD_DM", operation: "SEND", targetSlot: { in: targets } },
+    select: { targetSlot: true, status: true },
+  });
+  const sendsByTarget = new Map<string, typeof existingSends>();
+  for (const delivery of existingSends) sendsByTarget.set(delivery.targetSlot, [...(sendsByTarget.get(delivery.targetSlot) ?? []), delivery]);
+  for (const user of dmInvitees) {
+    const targetSlot = dmSlot(sessionId, "announce", user.id);
+    const sends = sendsByTarget.get(targetSlot) ?? [];
+    if (sends.length === 0) {
+      await enqueueSessionDirectMessages(sessionId, "announce", [user], undefined, db);
+    } else if (sends.some((delivery) => delivery.status === "PENDING" || delivery.status === "RESERVED" || delivery.status === "SENT")) {
+      await enqueueDelivery({
+        eventId: dmEvent.id,
+        channel: "DISCORD_DM",
+        transport: "BOT",
+        operation: "EDIT",
+        recipientKey: `user:${user.id}`,
+        targetSlot,
+      }, db);
+    }
+  }
 }
 
 /**
@@ -1138,13 +1192,28 @@ export async function resyncSessionThreadMembers(sessionId: string): Promise<voi
  * l'enqueue) — cette fonction n'a donc structurellement de sens QUE pour
  * un nettoyage après coup, jamais pour un fil encore "vivant".
  */
-export async function enqueueSessionThreadDelete(sessionId: string, db?: NotificationDb): Promise<void> {
+export interface SessionRemovedCardSnapshot {
+  targetSlot: string;
+  messageId: string;
+  channelId: string;
+}
+
+export async function enqueueSessionThreadDelete(
+  sessionId: string,
+  db?: NotificationDb,
+  cardMessages: SessionRemovedCardSnapshot[] = []
+): Promise<void> {
   const event = await createNotificationEvent(
     {
       category: "SESSION",
       eventType: "SESSION_REMOVED",
       sourceId: sessionId,
       occurrence: randomUUID(),
+      ...(cardMessages.length > 0 ? {
+        payload: {
+          cardMessages: cardMessages.map(({ targetSlot, messageId, channelId }) => ({ targetSlot, messageId, channelId })),
+        } as Prisma.InputJsonValue,
+      } : {}),
     },
     db
   );
@@ -1159,6 +1228,16 @@ export async function enqueueSessionThreadDelete(sessionId: string, db?: Notific
     },
     db
   );
+  for (const card of cardMessages) {
+    await enqueueDelivery({
+      eventId: event.id,
+      channel: "DISCORD_CHANNEL",
+      transport: "BOT",
+      operation: "EDIT",
+      recipientKey: "channel",
+      targetSlot: card.targetSlot,
+    }, db);
+  }
 }
 
 /**
@@ -1364,7 +1443,9 @@ async function wasAutoClosed(sessionId: string): Promise<boolean> {
  * quand l'annulation vient de la clôture automatique faute de jeu jouable. Une annulation par l'organisateur reste neutre
  * (« ❌ Soirée annulée » + la date) : on ne lui prête jamais un motif qu'on ne connaît pas.
  */
-async function cancelReason(session: SessionWithVotes): Promise<string | null> {
+export async function getSessionCancelReason(session: Pick<Session, "id" | "date" | "communityId" | "decidedGameId"> & {
+  proposals: (Pick<Proposal, "gameId"> & { game: Game })[];
+}): Promise<string | null> {
   if (session.decidedGameId || session.proposals.length === 0) return null;
   if (!(await wasAutoClosed(session.id))) return null;
   const availability = await getProposalAvailability(
@@ -1407,7 +1488,7 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     return {
       embed: {
         title: "❌ Soirée annulée",
-        description: [formatDateTimeFr(session.date), await cancelReason(session)].filter(Boolean).join("\n"),
+        description: [formatDateTimeFr(session.date), await getSessionCancelReason(session)].filter(Boolean).join("\n"),
         color: 0xef4444,
       },
       candidateMentions: null,
@@ -1431,16 +1512,18 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     const hasSeatRsvps = session.attendanceCapacity != null || (session.seats?.length ?? 0) > 0;
     return {
       embed: {
-        title: `🎮 Soirée validée : ${winner.game.name}`,
+        title: session.name
+          ? `🎮 Soirée validée : ${session.name} · ${winner.game.name}`
+          : `🎮 Soirée validée : ${winner.game.name}`,
         description: formatDateTimeFr(session.date),
         color: 0x8b5cf6,
         fields: [
-          { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : hasSeatRsvps ? String(confirmedSeats.length) : String(winner.votes.length), inline: true },
+          { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : String(confirmedSeats.length), inline: true },
           ...(tie ? [{ name: "Note", value: "Égalité de votes — choisi par ancienneté de proposition.", inline: false }] : []),
           { name: "Lien", value: absoluteSessionUrl(session.id) },
         ],
       },
-      candidateMentions: hasSeatRsvps ? confirmedSeats.map(seat => seat.user) : winner.votes.map((v) => v.user),
+      candidateMentions: hasSeatRsvps ? confirmedSeats.map(seat => seat.user) : winner.votes.map((vote) => vote.user),
     };
   }
 
@@ -1580,6 +1663,9 @@ export const sessionAnnounceResolver: DeliveryResolver = {
     if (role === "thread-delete") {
       return resolveSessionThreadDelete(sessionId);
     }
+    if (event.eventType === "SESSION_REMOVED" && (role === "announce" || role === "public-card")) {
+      return resolveSessionRemovedCard(delivery, event);
+    }
     if (role === "thread-archive") {
       return resolveSessionThreadArchive(sessionId);
     }
@@ -1685,7 +1771,7 @@ function dmSubject(session: SessionWithVotes, parsed: ParsedDmRole, operation: "
     return winner ? `🎮 Soirée validée : ${winner.game.name}` : null;
   }
   if (parsed.base !== "announce") return null;
-  if (operation === "SEND") return "📣 Nouvelle soirée";
+  if (operation === "SEND" && session.status === "VOTING") return "📣 Nouvelle soirée";
   switch (session.status) {
     case "CANCELLED":
       return "❌ Soirée annulée";
@@ -1860,7 +1946,8 @@ async function resolveAnnounceDelivery(
       notifTitle,
       formatDateTimeFr(session.date),
       "",
-      "announce"
+      "announce",
+      session.createdViaRoulette || session.status === "VOTING"
     );
     const action: ResolvedAction = {
       kind: "send_thread_message_verified",
@@ -1918,7 +2005,9 @@ async function resolveAnnounceDelivery(
     notifType,
     notifTitle,
     formatDateTimeFr(session.date),
-    ""
+    "",
+    undefined,
+    false
     // Aucun `dmKind` : une édition ne met en file AUCUN nouveau MP (les MP
     // d'invitation sont édités à part, `enqueueSessionDirectMessageEdits`).
   );
@@ -2221,6 +2310,29 @@ async function resolveSessionThreadDelete(sessionId: string): Promise<Resolution
     return { eligible: false, reason: "dependency_not_ready" };
   }
   return { eligible: false, reason: "expired" };
+}
+
+async function resolveSessionRemovedCard(delivery: ClaimedDelivery, event: ResolveInput["event"]): Promise<Resolution> {
+  const payload = event.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { eligible: false, reason: "expired" };
+  const cards = (payload as { cardMessages?: unknown }).cardMessages;
+  if (!Array.isArray(cards)) return { eligible: false, reason: "expired" };
+  const snapshot = cards.find((value): value is SessionRemovedCardSnapshot =>
+    !!value && typeof value === "object" &&
+    "targetSlot" in value && value.targetSlot === delivery.targetSlot &&
+    "messageId" in value && typeof value.messageId === "string" &&
+    "channelId" in value && typeof value.channelId === "string"
+  );
+  if (!snapshot) return { eligible: false, reason: "expired" };
+  return {
+    eligible: true,
+    action: {
+      kind: "edit_channel_message",
+      channelId: snapshot.channelId,
+      messageId: snapshot.messageId,
+      message: { content: "❌ Soirée annulée", embeds: [], components: [], allowedMentions: NO_MENTIONS_PARSE },
+    },
+  };
 }
 
 export function isTerminalSessionStatus(status: string): boolean {

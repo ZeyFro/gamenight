@@ -51,6 +51,8 @@ describe("session DM channel preferences", () => {
         ? { discordThreadId: "thread-1" }
         : where.targetSlot.endsWith(":thread-validated")
           ? { discordMessageId: "message-validated", discordChannelId: "thread-1", discordThreadId: "thread-1" }
+          : where.targetSlot.endsWith(":announce")
+            ? { discordMessageId: "message-announce", discordChannelId: "thread-1", discordThreadId: "thread-1" }
           : { discordMessageId: "message-1", discordChannelId: "dm-1" }
     );
     sessionFindUnique.mockResolvedValue({
@@ -92,9 +94,61 @@ describe("session DM channel preferences", () => {
     expect(result.action.message.allowedMentions).toEqual({ parse: [] });
   });
 
+  it("compte les inscriptions confirmées, jamais les votes, quand aucune place n’est confirmée", async () => {
+    sessionFindUnique.mockResolvedValue({
+      id: "session-1", communityId: "community-1", createdById: "creator-1", createdViaRoulette: false,
+      deferredRoulette: false, notifiedUserIds: [recipient.id], status: "SCHEDULED", date: new Date("2026-11-10T18:00:00Z"),
+      votingDeadline: new Date("2026-11-10T17:00:00Z"), attendanceCapacity: null, decidedGameId: "game-1",
+      proposals: [{ gameId: "game-1", game: { name: "Jeu Test" }, votes: [{ user: recipient }, { user: { ...recipient, id: "player-2" } }] }],
+      seats: [], createdBy: { discordName: "Creator" }, invites: [],
+    });
+    const result = await sessionAnnounceResolver.resolve({ delivery: delivery("thread-validated", "EDIT"), event, now: new Date() });
+    if (!result.eligible || result.action.kind !== "edit_channel_message") throw new Error("Édition attendue");
+    expect(result.action.message.embeds?.[0].fields).toContainEqual({ name: "Joueurs", value: "0", inline: true });
+    expect(result.action.message.allowedMentions).toEqual({ parse: [] });
+  });
+
+  it("conserve le nom de la soirée dans la carte validée", async () => {
+    sessionFindUnique.mockResolvedValue({
+      id: "session-1", name: "[TEST] Soirée A", communityId: "community-1", createdById: "creator-1", createdViaRoulette: false,
+      deferredRoulette: false, notifiedUserIds: [recipient.id], status: "SCHEDULED", date: new Date("2026-11-10T18:00:00Z"),
+      votingDeadline: new Date("2026-11-10T17:00:00Z"), attendanceCapacity: null, decidedGameId: "game-1",
+      proposals: [{ gameId: "game-1", game: { name: "Among Us" }, votes: [] }], seats: [],
+      createdBy: { discordName: "Creator" }, invites: [],
+    });
+    const result = await sessionAnnounceResolver.resolve({ delivery: delivery("announce", "EDIT"), event, now: new Date() });
+    if (!result.eligible || result.action.kind !== "edit_channel_message") throw new Error("Édition attendue");
+    expect(result.action.message.embeds?.[0].title).toBe("🎮 Soirée validée : [TEST] Soirée A · Among Us");
+  });
+
   it("refuse le fallback dans le fil dès que DISCORD_MENTION est désactivé", async () => {
     const result = await sessionAnnounceResolver.resolve({ delivery: delivery("dm-fallback:announce:creator-1"), event, now: new Date() });
     expect(result).toEqual({ eligible: false, reason: "preference_declined" });
     expect(channelFilter).toHaveBeenCalledWith([expect.objectContaining({ id: "creator-1" })], "SESSION", "DISCORD_MENTION");
+  });
+
+  it.each(["announce", "public-card"] as const)("édite la carte %s supprimée sans lien", async (role) => {
+    const targetSlot = `default-guild:SESSION:session-1:${role}`;
+    const removedEvent = {
+      id: "removed-event",
+      category: "SESSION",
+      sourceId: "session-1",
+      communityId: null,
+      eventType: "SESSION_REMOVED",
+      payload: { cardMessages: [{ targetSlot, messageId: "removed-message", channelId: "removed-channel" }] },
+    } as never;
+    const result = await sessionAnnounceResolver.resolve({ delivery: delivery(role, "EDIT"), event: removedEvent, now: new Date() });
+    expect(result).toMatchObject({
+      eligible: true,
+      action: {
+        kind: "edit_channel_message",
+        channelId: "removed-channel",
+        messageId: "removed-message",
+        message: { content: "❌ Soirée annulée", embeds: [], components: [] },
+      },
+    });
+    if (result.eligible && result.action.kind === "edit_channel_message") {
+      expect(JSON.stringify(result.action.message)).not.toContain("/sessions/");
+    }
   });
 });

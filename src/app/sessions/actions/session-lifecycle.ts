@@ -510,9 +510,25 @@ export async function deleteSessionAction(formData: FormData) {
     await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
     const paths = (await tx.sessionGalleryMedia.findMany({ where: { sessionId }, select: { pathname: true } }))
       .map((media) => media.pathname);
+    const cardSlots = [
+      `default-guild:SESSION:${sessionId}:announce`,
+      `default-guild:SESSION:${sessionId}:public-card`,
+    ];
+    const sentCards = await tx.notificationDelivery.findMany({
+      where: { targetSlot: { in: cardSlots }, operation: "SEND", status: "SENT" },
+      orderBy: { sequence: "desc" },
+      distinct: ["targetSlot"],
+      select: { targetSlot: true, discordMessageId: true, discordChannelId: true, discordThreadId: true },
+    });
+    const cardMessages = sentCards.flatMap((card) => {
+      const channelId = card.discordThreadId ?? card.discordChannelId;
+      return card.discordMessageId && channelId
+        ? [{ targetSlot: card.targetSlot, messageId: card.discordMessageId, channelId }]
+        : [];
+    });
     // B05 : TOUJOURS enfilé, jamais conditionné à `announceViaBot` (figé à la création, il ne dit pas si un fil existe).
     // Le résolveur ne supprime que le fil réellement enregistré (livraison `thread` SENT) ; sans fil, la livraison expire sans effet.
-    await enqueueSessionThreadDelete(sessionId, tx);
+    await enqueueSessionThreadDelete(sessionId, tx, cardMessages);
     // Vocal et fil privés éventuels de l'espace de soirée, enfilés AVANT la
     // suppression de la ligne. La cascade emporte SessionDiscordSpace : les
     // identifiants des canaux voyagent donc dans le payload du nettoyage.

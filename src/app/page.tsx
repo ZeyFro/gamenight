@@ -13,7 +13,7 @@ import { levelForXp } from "@/lib/xp";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { getPlayerClassifiedCommunityId } from "@/lib/player-classifieds";
 import { getTonightBoard } from "@/lib/tonight";
-import { isTonightEnabled } from "@/lib/tonight-rules";
+import { isTonightEnabled, tonightSessionWindow } from "@/lib/tonight-rules";
 import { getTowerChallengeState } from "@/lib/tower-challenges";
 import { isChallengeExpired } from "@/lib/tower-challenge-expiry";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +22,7 @@ import {
   HomeAvailabilityBlock,
   HomeLevelBadge,
   HomeTonightBlock,
+  HomeUpcomingSessionBlock,
   HomeTowerBlock,
   type HomeAvailability,
   type HomeTower,
@@ -142,14 +143,15 @@ async function HomeContent({
   await requireCommunityChosen(user.id, "/");
   const scopedDb = await getActiveScopedPrisma(user.id);
 
-  // Quatre blocs : ce soir, qui est dispo, mon défi Tower, mon niveau. Toutes les lectures partent
+  // Blocs : ce soir, prochaine soirée, qui est dispo, mon défi Tower, mon niveau. Toutes les lectures partent
   // ensemble ; une soirée au vote échu est clôturée AVANT l'affichage (elle ne doit jamais apparaître
   // dans l'état d'avant), donc la lecture de la soirée est refaite si une clôture a eu lieu.
-  const loadNextSession = () =>
-    accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
+  const loadNextSession = () => {
+    const { from, to } = tonightSessionWindow(wallClockNow());
+    return accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
       // Confidentialité des soirées : jamais une soirée privée dont l'utilisateur n'est ni créateur ni invité.
       prisma.session.findFirst({
-        where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() }, ...accessibleWhere },
+        where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: from, lte: to }, ...accessibleWhere },
         orderBy: { date: "asc" },
         select: {
           id: true,
@@ -160,12 +162,14 @@ async function HomeContent({
         },
       })
     );
+  };
   const loadAvailability = async (): Promise<HomeAvailability> => {
     const tonightCommunityId = isTonightEnabled() ? await getPlayerClassifiedCommunityId(user.id) : null;
     if (tonightCommunityId) {
       const board = await getTonightBoard(user.id, tonightCommunityId, wallClockNow());
       return {
         mode: "tonight",
+        planned: board.planned,
         players: board.players.map((group) => ({ game: group.game, gameId: group.gameId, players: group.players.map((p) => ({ id: p.id, name: p.discordName })) })),
         iAmAvailable: board.myGames.length > 0,
       };
@@ -198,7 +202,7 @@ async function HomeContent({
     };
   };
 
-  const [dueSession, firstSession, availability, tower] = await Promise.all([
+  const [dueSession, firstSession, upcomingSession, availability, tower] = await Promise.all([
     accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
       scopedDb.session.findFirst({
         where: { status: "VOTING", date: { lte: wallClockNow() }, ...accessibleWhere },
@@ -207,6 +211,21 @@ async function HomeContent({
       })
     ),
     loadNextSession(),
+    (async () => {
+      const { to } = tonightSessionWindow(wallClockNow());
+      const accessibleWhere = await accessibleSessionWhereFor(user.id);
+      return scopedDb.session.findFirst({
+        where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gt: to }, ...accessibleWhere },
+        orderBy: { date: "asc" },
+        select: {
+          id: true,
+          date: true,
+          status: true,
+          decidedGame: { select: { name: true } },
+          _count: { select: { proposals: true } },
+        },
+      });
+    })(),
     loadAvailability(),
     loadTower(),
   ]);
@@ -234,6 +253,15 @@ async function HomeContent({
                 }
               : null
           }
+        />
+        <HomeUpcomingSessionBlock
+          next={upcomingSession ? {
+            id: upcomingSession.id,
+            date: upcomingSession.date,
+            status: upcomingSession.status as "VOTING" | "SCHEDULED",
+            gameName: upcomingSession.decidedGame?.name ?? null,
+            proposalCount: upcomingSession._count.proposals,
+          } : null}
         />
         <HomeAvailabilityBlock availability={availability} viewerId={user.id} />
         <HomeTowerBlock tower={tower} />

@@ -6,7 +6,7 @@
  * Éteint, aucune ligne `PoteFavorite` n'est lue ni écrite et `/potes` ne change pas.
  */
 export const POTE_FAVORITES_MAX = 200;
-export const POTE_DIRECTORY_PAGE_SIZE = 20;
+export const POTE_DIRECTORY_PAGE_SIZE = 50;
 export const POTE_DIRECTORY_MAX_PAGE = 500;
 
 export function isPoteFavoritesEnabled(env: Record<string, string | undefined> = process.env): boolean {

@@ -130,14 +130,15 @@ describe("getGroupStats", () => {
 });
 
 describe("getNextSessionForHome", () => {
-  it("écarte les soirées passées du bloc « Ce soir »", async () => {
+  it("inclut une soirée de demain dans le bloc distinct « Prochaine soirée »", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-10T20:00:00.000Z"));
     scopedDb.session.findFirst.mockResolvedValue(null);
     try {
       await getNextSessionForHome("viewer");
+      const now = wallClockNow();
       expect(scopedDb.session.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-        where: expect.objectContaining({ date: { gte: wallClockNow() } }),
+        where: expect.objectContaining({ date: { gte: now } }),
       }));
     } finally {
       vi.useRealTimers();

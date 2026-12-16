@@ -1,0 +1,42 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Identifiants Discord numériques publics"
+targetRules = ["discord-client-id"]
+regexes = ['^[0-9]{17,20}$']
+
+[[allowlists]]
+description = "Empreintes SHA-256 des migrations"
+targetRules = ["discord-api-token","generic-api-key"]
+condition = "AND"
+paths = ['^scripts/neon-test/baseline\.json$']
+regexes = ['^[a-f0-9]{64}$']
+
+[[allowlists]]
+description = "Exemples synthétiques du test de détection"
+targetRules = ["aws-access-token","generic-api-key"]
+condition = "AND"
+paths = ['^scripts/audit-secrets-history\.test\.mjs$']
+regexes = ['^(?:AKIA[A-Z]{16}|[a-zA-Z]+[0-9]+)$']
+
+[[allowlists]]
+description = "Clés de test des liens"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['^src/lib/team-invite-link\.test\.ts$', '^src/lib/team-invite-link\.integration\.test\.ts$']
+regexes = ['^[a-zA-Z]+(-[a-zA-Z]+){4}-[0-9]+$']
+
+[[allowlists]]
+description = "Variables vides du modèle vocal"
+targetRules = ["discord-client-secret"]
+condition = "AND"
+paths = ['^docker/voice-worker/voice-worker\.env\.example$']
+regexes = ['^[A-Z_]+=$']
+
+[[allowlists]]
+description = "Symboles TypeScript importés et durée de synchronisation"
+targetRules = ["discord-client-secret"]
+condition = "AND"
+paths = ['^src/lib/booster-support\.ts$', '^src/app/profil/discord-connections-actions\.ts$', '^src/auth\.ts$']
+regexes = ['^(?:towerIrregularDiscordSyncEnabled|isDiscordConnectionsScopeEnabled|DISCORD_PROFILE_SYNC_INTERVAL_MS)$']

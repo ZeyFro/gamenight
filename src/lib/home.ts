@@ -355,9 +355,10 @@ export async function getWeekAvailability(viewerId: string): Promise<WeekAvailab
 
 /**
  * Prochaine soirée visible par `viewerId` (VOTING ou SCHEDULED), avec ce qu'il
- * faut pour l'accueil : jeu décidé, covers et votes des propositions. Même
- * requête que la carte « Prochaine soirée » de `src/app/page.tsx`, ici pour
- * l'accueil v2 (`src/lib/home-data.ts`) : l'accès direct à `prisma.session`
+ * faut pour l'accueil : jeu décidé, covers et votes des propositions. La
+ * requête retient toute soirée à venir, car la carte est libellée
+ * « Prochaine soirée », y compris si elle est demain. L'accès direct à
+ * `prisma.session`
  * reste dans ce module (déjà dans `EXISTING_EXCEPTIONS` de
  * `community-scope.test.ts`) plutôt que dans un nouveau fichier.
  * Confidentialité : jamais une soirée privée dont `viewerId` n'est ni créateur
@@ -366,8 +367,9 @@ export async function getWeekAvailability(viewerId: string): Promise<WeekAvailab
  */
 export async function getNextSessionForHome(viewerId: string) {
   const scopedDb = await getActiveScopedPrisma(viewerId);
+  const now = wallClockNow();
   return scopedDb.session.findFirst({
-    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() }, ...(await accessibleSessionWhereFor(viewerId)) },
+    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: now }, ...(await accessibleSessionWhereFor(viewerId)) },
     orderBy: { date: "asc" },
     include: {
       decidedGame: { select: { name: true, coverUrl: true } },

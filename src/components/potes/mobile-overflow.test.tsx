@@ -98,22 +98,36 @@ describe("anti-débordement mobile", () => {
     expect(container.querySelector("li")).toBeTruthy();
   });
 
+  it("/potes : propose une création préremplie au favori quand aucune soirée n’est ouverte", () => {
+    render(<FavoritesPanel favorites={[{ id: "favorite-1", name: "Melah", avatar: null }]} sessions={[]} />);
+    const link = screen.getByRole("link", { name: "Créer une soirée pour pouvoir inviter" });
+    expect(link.getAttribute("href")).toBe("/sessions?notifyUserId=favorite-1#nouvelle-soiree");
+  });
+
   it("/potes : demandes d'ami et recherche bornées avec un pseudo très long", () => {
     const row = { id: "r1", userId: "u2", name: LONG_NAME, avatar: null, createdAt: futureDate() };
     render(
       <FriendsPanel
         incoming={[row]}
         outgoing={[{ ...row, id: "r2", userId: "u3" }]}
-        directory={{ query: "Dark", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: LONG_NAME, avatar: null, relation: "none", favorite: false }] }}
+        directory={{ query: "Dark", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: LONG_NAME, avatar: null, discordId: "u4-discord", relation: "none", favorite: false }] }}
       />,
     );
-    for (const label of ["Demandes d’ami reçues", "Demandes d’ami envoyées", "Résultats de la recherche"]) {
+    for (const label of ["Demandes d’ami reçues", "Demandes d’ami envoyées", "Membres du serveur"]) {
       const list = screen.getByRole("list", { name: label });
       expect(classes(list)).toEqual(expect.arrayContaining(["grid-cols-1", "min-w-0"]));
       const name = within(list).getByText(LONG_NAME);
       expect(classes(name)).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
       expectShrinkableAncestors(name, list);
     }
+  });
+
+  it("/potes : n’affiche pas l’action qui ne persisterait pas quand les favoris sont désactivés", () => {
+    const directory = { query: "Melah", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u4", name: "Melah", avatar: null, discordId: "u4-discord", relation: "none" as const, favorite: false }] };
+    const { rerender } = render(<FriendsPanel incoming={[]} outgoing={[]} directory={directory} />);
+    expect(screen.queryByRole("button", { name: "Ajouter Melah aux favoris" })).toBeNull();
+    rerender(<FriendsPanel incoming={[]} outgoing={[]} directory={directory} favoritesEnabled />);
+    expect(screen.getByRole("button", { name: "Ajouter Melah aux favoris" })).toBeTruthy();
   });
 
   it("/equipes : le sélecteur de jeu de « Lancer une aventure » reste borné", () => {

@@ -78,9 +78,21 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     expect(rendered).not.toContain("Vote en cours");
   });
 
-  it("soirée à venir en cours de vote : affichée avec son statut", async () => {
+  it("soirée du lendemain soir : n’est pas présentée comme une soirée de ce soir", async () => {
     await db.session.create({ data: {
       date: new Date(Date.now() + 48 * 3600_000), votingDeadline: new Date(Date.now() + 24 * 3600_000),
+      status: "VOTING", createdById: userId, communityId,
+    } });
+    const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
+    expect(rendered).toContain("Ce soir");
+    expect(rendered).toContain("Lancer maintenant");
+    expect(rendered).toContain("Prochaine soirée");
+    expect(rendered).toContain("Vote en cours");
+  });
+
+  it("soirée dans la fenêtre de ce soir : affichée avec son statut", async () => {
+    await db.session.create({ data: {
+      date: new Date(Date.now() + 2 * 3600_000), votingDeadline: new Date(Date.now() + 1 * 3600_000),
       status: "VOTING", createdById: userId, communityId,
     } });
     const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");

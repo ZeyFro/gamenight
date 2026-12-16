@@ -5,6 +5,7 @@ import {
   HomeAvailabilityBlock,
   HomeLevelBadge,
   HomeTonightBlock,
+  HomeUpcomingSessionBlock,
   HomeTowerBlock,
   type HomeTowerChallenge,
 } from "@/components/app/HomeBlocks";
@@ -44,6 +45,16 @@ describe("bloc « Ce soir »", () => {
   it("jeu pas encore décidé : compte les propositions au bon pluriel", () => {
     render(<HomeTonightBlock next={{ id: "s2", date: inHours(5), status: "VOTING", gameName: null, proposalCount: 1 }} />);
     expect(screen.getByText("1 proposition")).toBeTruthy();
+  });
+});
+
+describe("bloc « Prochaine soirée »", () => {
+  it("montre demain séparément de « Ce soir »", () => {
+    render(<HomeUpcomingSessionBlock next={{ id: "tomorrow", date: new Date("2026-12-15T20:00:00Z"), status: "SCHEDULED", gameName: "Among Us", proposalCount: 2 }} />);
+    expect(screen.getByRole("heading", { name: "Prochaine soirée" })).toBeTruthy();
+    expect(screen.getByText("Among Us")).toBeTruthy();
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/sessions/tomorrow");
+    expect(screen.queryByRole("heading", { name: "Ce soir" })).toBeNull();
   });
 });
 
@@ -125,4 +136,11 @@ describe("bloc « Mon niveau »", () => {
     render(<HomeLevelBadge level={4} />);
     expect(screen.getByText("Niveau 4 · Bronze")).toBeTruthy();
   });
+});
+
+it("A31 : l’accueil montre le planning sans inventer de jeu", () => {
+  render(<HomeAvailabilityBlock availability={{ mode: "tonight", players: [], planned: [{ id: "p", discordName: "Alice" }], iAmAvailable: false }} />);
+  expect(screen.getByText("Planning · Alice")).toBeTruthy();
+  expect(screen.queryByText(/Personne ne s’est encore déclaré/)).toBeNull();
+  expect(screen.queryByText("Jouer ensemble")).toBeNull();
 });
