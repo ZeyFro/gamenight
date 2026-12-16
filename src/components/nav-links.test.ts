@@ -13,7 +13,7 @@ const flags = { notifications: true, tower: true };
 describe("cohérence de la navigation", () => {
   it("propose les cinq entrées dans l'ordre : Ce soir, Soirées, Jeux, Tower, Moi", () => {
     expect(NAV_LINKS.map(({ label }) => label)).toEqual(["Ce soir", "Soirées", "Jeux", "Tower", "Moi"]);
-    expect(PLUS_LINKS.map(({ label }) => label)).toEqual(["Guide", "Soutiens", "Tournois", "Classement des jeux", "Réglages"]);
+    expect(PLUS_LINKS.map(({ label }) => label)).toEqual(["Bien démarrer", "Guide", "Soutiens", "Tournois", "Classement des jeux", "Réglages"]);
   });
 
   it("ne propose chaque destination et chaque icône qu'une fois dans la barre basse", () => {
