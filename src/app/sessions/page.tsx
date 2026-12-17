@@ -225,9 +225,12 @@ export default async function SessionsPage({
           </ButtonLink>
           {/* Projets à organisateur (PROJECT_ORGANIZER_ENABLED) : page livrée sans aucun lien d’accès avant l’audit du 23/11. */}
           {projectOrganizerEnabled() && (
-            <ButtonLink href="/projets" variant="secondary" size="sm">
-              📁 Projets
-            </ButtonLink>
+            <span className="flex flex-col items-start gap-1">
+              <ButtonLink href="/projets" variant="secondary" size="sm">
+                📁 Projets
+              </ButtonLink>
+              <span className="text-xs text-muted">Projet = objectif sur plusieurs jours.</span>
+            </span>
           )}
         </>}
       />
@@ -249,6 +252,7 @@ export default async function SessionsPage({
             <Button type="submit" variant="primary" fullWidthOnMobile>
               Créer la soirée
             </Button>
+            <p className="text-xs text-muted">Soirée = jouer à une date précise.</p>
           </CreationForm>
         </Card>
 

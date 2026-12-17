@@ -47,6 +47,7 @@ export const NAV_LINKS: readonly NavLink[] = [
 
 /** Menu « Plus » : ce qui ne tient pas dans les cinq entrées. */
 export const PLUS_LINKS: readonly { href: string; label: string; icon: typeof HomeIcon }[] = [
+  { href: "/bien-demarrer", label: "Bien démarrer", icon: LibraryIcon },
   { href: "/guide", label: "Guide", icon: LibraryIcon },
   { href: "/soutiens", label: "Soutiens", icon: UsersIcon },
   { href: "/tournois", label: "Tournois", icon: TrophyIcon },
