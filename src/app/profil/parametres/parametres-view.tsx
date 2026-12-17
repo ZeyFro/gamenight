@@ -20,6 +20,7 @@ import { CursorTrailToggle } from "@/components/CursorTrailToggle";
 import { GamePreferencesForm } from "@/components/GamePreferencesForm";
 import { visiblePreferenceGames } from "@/lib/game-suggestions";
 import { PlayerEquipmentForm } from "@/components/PlayerEquipmentForm";
+import { PcConfigForm } from "@/components/PcConfigForm";
 import { PlayerMatchingForm } from "@/components/PlayerMatchingForm";
 import { isPlayerMatchingEnabled } from "@/lib/player-matching-rules";
 import { RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
@@ -131,10 +132,11 @@ export type ParametresParams = {
   niveaux?: string;
   q?: string;
   style?: string;
+  pcConfig?: string;
 };
 
 /** Clés de retour (action serveur, Steam) qui concernent les blocs de l’onglet « Jeux et rôles ». */
-export const JEUX_PARAM_KEYS = ["steam", "count", "family", "new", "gouts", "materiel", "habitudes", "identifiants", "connexions", "niveaux", "q", "style"] as const;
+export const JEUX_PARAM_KEYS = ["steam", "count", "family", "new", "gouts", "materiel", "habitudes", "identifiants", "connexions", "niveaux", "q", "style", "pcConfig"] as const;
 
 /**
  * Corps partagé de `/profil/parametres` (onglet Réglages) et `/profil/jeux` (onglet Jeux et rôles) : les blocs existants
@@ -144,7 +146,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
   const user = await getCurrentUser();
   if (!user) redirect("/");
 
-  const { steam, count, upload, family, new: newCount, notifications, gouts, materiel, habitudes, identifiants, connexions, niveaux, q, style } = params;
+  const { steam, count, upload, family, new: newCount, notifications, gouts, materiel, habitudes, identifiants, connexions, niveaux, q, style, pcConfig: pcConfigFeedback } = params;
   const connectionsEnabled = isDiscordConnectionsScopeEnabled();
   const suggestions = connectionsEnabled
     ? await prisma.platformConnectionSuggestion.findMany({ where: { userId: user.id }, select: { platform: true, value: true } })
@@ -169,6 +171,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
     resolveActiveCommunityId(user.id),
     prisma.userGameRank.findMany({ where: { userId: user.id }, orderBy: [{ gameCode: "asc" }, { provider: "asc" }] }),
   ]);
+  const pcConfig = await prisma.userPcConfig.findUnique({ where: { userId: user.id } });
   const gameStyle = communityId ? await prisma.gameStyleProfile.findUnique({ where: { communityId_userId: { communityId, userId: user.id } } }) : null;
   const quizLeaders = gameStyle ? leadingGameStyles({ tryharder: gameStyle.tryharder, ambianceur: gameStyle.ambianceur, stratege: gameStyle.stratege, chaos: gameStyle.chaos }).map((axis) => GAME_STYLE_LABELS[axis]) : [];
   const notificationPreferences = await getUserNotificationPreferences({
@@ -203,6 +206,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
       </Card></StaggerItem>
       <StaggerItem><GamePreferencesForm user={user} games={preferenceGames} refusals={gameRefusals} feedback={gouts} /></StaggerItem>
       <StaggerItem><PlayerEquipmentForm user={user} feedback={materiel} /></StaggerItem>
+      <StaggerItem><PcConfigForm config={pcConfig} feedback={pcConfigFeedback} /></StaggerItem>
       {isPlayerMatchingEnabled() && <StaggerItem><PlayerMatchingForm user={user} feedback={habitudes} /></StaggerItem>}
       {connectionsEnabled && <StaggerItem>
         <Card className="flex flex-col gap-3">
