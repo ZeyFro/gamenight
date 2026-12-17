@@ -5,7 +5,8 @@ vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixtu
 vi.mock("@/lib/notifications", () => ({ getUnreadNotificationCount: async () => 0, listRecentNotifications: async () => [], groupNotifications: async () => [] }));
 vi.mock("@/lib/chat", () => ({ getChatMessages: async () => [] }));
 vi.mock("@/lib/community-picker", () => ({ isCommunityPickerEnabled: () => false }));
-vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render(), communityRead: (_key: string, read: () => unknown) => read() }));
+vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render() }));
+vi.mock("@/lib/home-whats-new", () => ({ latestWhatsNewAt: async () => null }));
 vi.mock("@/components/app/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@/components/chat/ChatPanel", () => ({ ChatPanel: () => null }));
