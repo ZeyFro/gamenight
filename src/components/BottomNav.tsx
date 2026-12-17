@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PLUS_ICON, PLUS_LINKS, isNavLinkActive, pathMatches, visibleNavLinks } from "@/components/nav-links";
+import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
 
 /**
  * Barre de navigation mobile : cinq entrées (quatre sans l'interrupteur Tower)
@@ -11,7 +12,7 @@ import { PLUS_ICON, PLUS_LINKS, isNavLinkActive, pathMatches, visibleNavLinks } 
  * trois signaux (barre d'accent en haut, couleur, `aria-current`) : la couleur
  * seule ne suffit pas à distinguer la page courante (WCAG 1.4.1).
  */
-export function BottomNav({ towerLink = false }: { towerLink?: boolean }) {
+export function BottomNav({ towerLink = false, whatsNewLatestAt = null }: { towerLink?: boolean; whatsNewLatestAt?: string | null }) {
   const pathname = usePathname();
   const links = visibleNavLinks(towerLink);
   const sectionActive = links.some((link) => isNavLinkActive(pathname, link));
@@ -40,6 +41,7 @@ export function BottomNav({ towerLink = false }: { towerLink?: boolean }) {
               className={`${cell} ${active ? "text-accent" : "text-muted"}`}
             >
               {active && bar}
+              {href === "/" && <WhatsNewBadge latestAt={whatsNewLatestAt} />}
               <Icon className="h-5 w-5 shrink-0" />
               <span data-nav-label className="max-w-full text-center">
                 {shortLabel}

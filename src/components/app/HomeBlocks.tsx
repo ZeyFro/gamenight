@@ -9,6 +9,7 @@ import { levelTierLabel } from "@/lib/level-tier-label";
 import { formatDateTimeFr } from "@/lib/wallclock";
 import { plural } from "@/lib/plural";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
+import { WhatsNewSeenMarker } from "@/components/app/WhatsNewSeenMarker";
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -185,6 +186,52 @@ export function HomeTowerBlock({ tower }: { tower: HomeTower }) {
       <ButtonLink href="/tower" prefetch={false} variant={c.expired ? "primary" : "secondary"} className="self-start">
         {c.expired ? "Tirer mon défi" : "Voir mon défi"}
       </ButtonLink>
+    </Block>
+  );
+}
+
+const WHATS_NEW_TYPE_LABELS: Record<string, string> = {
+  session: "Soirée",
+  project: "Projet",
+  classified: "Joueur",
+  team: "Équipe",
+};
+
+export interface HomeWhatsNewItem {
+  type: "session" | "project" | "classified" | "team";
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  date: string;
+}
+
+/**
+ * Bloc « Ça bouge sur The Tower » (retour Maxime du 16/12, point 3) : les nouveautés publiques
+ * récentes, tous types confondus, 6 au plus. Lecture seule, aucune action, donc aucun ping Discord.
+ */
+export function HomeWhatsNewBlock({ items }: { items: HomeWhatsNewItem[] }) {
+  if (!items.length) return null;
+  // Le plus récent affiché ici marque le bloc comme vu (la liste est déjà triée, items[0] est le plus récent).
+  const latestAt = items[0].date;
+  return (
+    <Block id="home-whats-new" title="Ça bouge sur The Tower">
+      <WhatsNewSeenMarker latestAt={latestAt} />
+      <ul aria-label="Nouveautés publiques" className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={`${item.type}-${item.id}`} className="min-w-0">
+            <Link href={item.href} prefetch={false} className="flex items-start justify-between gap-3">
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-foreground">{item.title}</span>
+                <span className="block truncate text-xs text-muted">{item.subtitle}</span>
+              </span>
+              <span className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-muted">
+                {WHATS_NEW_TYPE_LABELS[item.type]}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Block>
   );
 }

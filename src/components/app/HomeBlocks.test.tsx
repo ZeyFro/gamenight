@@ -7,7 +7,9 @@ import {
   HomeTonightBlock,
   HomeUpcomingSessionBlock,
   HomeTowerBlock,
+  HomeWhatsNewBlock,
   type HomeTowerChallenge,
+  type HomeWhatsNewItem,
 } from "@/components/app/HomeBlocks";
 
 afterEach(cleanup);
@@ -135,6 +137,43 @@ describe("bloc « Mon niveau »", () => {
   it("affiche « Niveau <n> · <palier> »", () => {
     render(<HomeLevelBadge level={4} />);
     expect(screen.getByText("Niveau 4 · Bronze")).toBeTruthy();
+  });
+});
+
+describe("bloc « Ça bouge sur The Tower »", () => {
+  const item = (overrides: Partial<HomeWhatsNewItem> = {}): HomeWhatsNewItem => ({
+    type: "session",
+    id: "x1",
+    title: "Soirée publique",
+    subtitle: "Catan",
+    href: "/sessions/x1",
+    date: new Date().toISOString(),
+    ...overrides,
+  });
+
+  it("aucune nouveauté : le bloc ne s'affiche pas du tout", () => {
+    render(<HomeWhatsNewBlock items={[]} />);
+    expect(screen.queryByRole("heading", { name: "Ça bouge sur The Tower" })).toBeNull();
+  });
+
+  it("affiche chaque nouveauté dans l'ordre reçu, avec son type et son lien", () => {
+    render(
+      <HomeWhatsNewBlock
+        items={[
+          item({ type: "session", id: "s1", title: "Soirée publique", href: "/sessions/s1" }),
+          item({ type: "project", id: "p1", title: "Projet retro gaming", href: "/projets/p1" }),
+          item({ type: "classified", id: "c1", title: "Ana cherche des joueurs", href: "/joueurs" }),
+          item({ type: "team", id: "t1", title: "Les Gobelins", href: "/equipes" }),
+        ]}
+      />
+    );
+    expect(screen.getByRole("heading", { name: "Ça bouge sur The Tower" })).toBeTruthy();
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/sessions/s1", "/projets/p1", "/joueurs", "/equipes"]);
+    expect(screen.getByText("Soirée")).toBeTruthy();
+    expect(screen.getByText("Projet")).toBeTruthy();
+    expect(screen.getByText("Joueur")).toBeTruthy();
+    expect(screen.getByText("Équipe")).toBeTruthy();
   });
 });
 
