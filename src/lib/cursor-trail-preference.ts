@@ -1,7 +1,7 @@
 /**
  * Réglage "traînée du curseur" (design de fond) — cosmétique pur, pas
  * lié au compte (pas de colonne `User` dédiée) : stocké en `localStorage`
- * plutôt qu'en base, activé par défaut (opt-out) sur desktop uniquement
+ * plutôt qu'en base, désactivé par défaut (opt-in) sur desktop uniquement
  * (`pointer: fine`, vérifié côté `CursorTrail`). `CURSOR_TRAIL_EVENT`
  * permet à `CursorTrail` de se resynchroniser immédiatement quand le
  * toggle change dans le même onglet — l'évènement natif `storage` ne se
@@ -13,9 +13,9 @@ export const CURSOR_TRAIL_EVENT = "gamenight:cursor-trail-preference-change";
 export function isCursorTrailEnabled(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) !== "off";
+    return window.localStorage.getItem(STORAGE_KEY) === "on";
   } catch {
-    return true;
+    return false;
   }
 }
 
