@@ -16,7 +16,7 @@ vi.mock("@/lib/community-picker", () => ({
   listPickableCommunities: async () => [{ id: "a", name: "The 1 Percent Gaming Club", slug: "a" }, { id: "b", name: "Autre serveur", slug: "b" }],
   getActiveCommunityState: async () => ({ kind: "chosen", communityId: "a" }),
 }));
-vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render() }));
+vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render(), communityRead: (_key: string, read: () => unknown) => read() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 vi.mock("@/app/notifications-actions", () => ({ markAllNotificationsReadAction: vi.fn() }));
 vi.mock("@/app/chat/actions", () => ({ getChatMessagesAction: vi.fn(), sendChatMessageAction: vi.fn(), toggleReactionAction: vi.fn() }));

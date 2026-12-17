@@ -12,7 +12,7 @@ vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixtu
 vi.mock("@/lib/notifications", () => ({ getUnreadNotificationCount: async () => 12, listRecentNotifications: async () => [], groupNotifications: async () => [] }));
 vi.mock("@/lib/chat", () => ({ getChatMessages: async () => [] }));
 vi.mock("@/lib/community-picker", () => ({ isCommunityPickerEnabled: () => false }));
-vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render() }));
+vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render(), communityRead: (_key: string, read: () => unknown) => read() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 vi.mock("@/app/notifications-actions", () => ({ markAllNotificationsReadAction: vi.fn() }));
 vi.mock("@/app/chat/actions", () => ({ getChatMessagesAction: vi.fn(), sendChatMessageAction: vi.fn(), toggleReactionAction: vi.fn() }));
