@@ -175,6 +175,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   // Profil
   "UserProfileVisibility.userId": del("réglage de visibilité du profil"),
   "UserProfileEffectsPreference.userId": del("préférence d'effets de profil"),
+  "UserPcConfig.userId": del("config PC facultative du profil"),
   "ProfileEntitlement.userId": del("droits cosmétiques du profil"),
   "ProfileCustomization.userId": del("personnalisation du profil"),
 };
