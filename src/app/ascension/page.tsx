@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { levelProgress, rankForLevel, rankProgress, titleForLevel } from "@/lib/xp";
+import { levelProgress, RANKS, rankForLevel, rankProgress, titleForLevel } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { getMemberStats } from "@/lib/member-stats";
 import { TOWER_FLOORS_RESET_NOTICE, isLaunchTextsEnabled } from "@/lib/launch-texts";
+import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
+import {
+  TOWER_HIGH_RANKER_FLOORS,
+  TOWER_HIGH_RANKER_SEASON_CHALLENGES,
+  TOWER_RANKER_FLOORS,
+  TOWER_RANK_PRESENTATION,
+  towerRankLabel,
+} from "@/lib/tower-ranks";
+import { TowerRankBadge } from "@/components/TowerRankBadge";
+import { plural } from "@/lib/plural";
 
 export const metadata = pageMetadata("Ascension");
 
@@ -28,6 +38,9 @@ export default async function AscensionPage() {
   const progress = levelProgress(xp);
   const rank = rankForLevel(progress.level);
   const rankStep = rankProgress(xp);
+  const towerProgress = communityId
+    ? await getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId })
+    : null;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -75,6 +88,86 @@ export default async function AscensionPage() {
           <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${rankStep.fraction * 100}%` }} />
         </div>
       </Card>
+
+      <Card className="flex flex-col gap-3" aria-labelledby="xp-ranks-title">
+        <h2 id="xp-ranks-title" className="font-semibold text-foreground">Échelle des rangs XP</h2>
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {RANKS.map((item) => (
+            <li key={item.name} className="flex items-center justify-between gap-3">
+              <span className={`inline-flex items-center gap-1.5 ${item.name === rank.name ? "font-semibold text-foreground" : "text-muted"}`}>
+                <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${item.colorClass.split(" ")[1] ?? ""}`} />
+                {item.name}
+                {item.name === rank.name && <span className="text-xs text-accent">(toi)</span>}
+              </span>
+              <span className="text-xs tabular-nums text-muted">Niveau {item.minLevel}+</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">
+          Chaque rang change la couleur de l’anneau de ton avatar ({"colorClass"}/{"ringClass"} dans le code) ; le rang Légende y ajoute un halo lumineux pulsant. Aucun autre avantage de rang XP n’est codé aujourd’hui.
+        </p>
+      </Card>
+
+      <section className="flex flex-col gap-3" aria-labelledby="tower-progress-title">
+        <h2 id="tower-progress-title" className="font-semibold text-foreground">Ta progression The Tower</h2>
+        {towerProgress?.status === "PROGRESS" ? (
+          <>
+            <Card className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <TowerRankBadge rank={towerProgress.rank} />
+                <span className="text-sm text-muted">
+                  {towerProgress.seasonChallenges} {plural(towerProgress.seasonChallenges, "défi")} {plural(towerProgress.seasonChallenges, "validé")} cette saison
+                </span>
+              </div>
+              <p className="text-sm text-foreground">
+                {towerProgress.floorsClimbed} {plural(Number(towerProgress.floorsClimbed), "étage")} {plural(Number(towerProgress.floorsClimbed), "gagné")} avec les défis
+              </p>
+              <p className="text-sm text-muted">
+                {towerProgress.next
+                  ? `Prochain rang, ${towerRankLabel(towerProgress.next.rank)} : il reste ${[
+                      Number(towerProgress.next.floorsMissing) > 0
+                        ? `${towerProgress.next.floorsMissing} ${plural(Number(towerProgress.next.floorsMissing), "étage")}`
+                        : "",
+                      towerProgress.next.challengesMissing > 0
+                        ? `${towerProgress.next.challengesMissing} ${plural(towerProgress.next.challengesMissing, "défi")} à valider sur la saison`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" et ") || "à valider"}.`
+                  : "Tu as atteint le rang le plus élevé."}
+              </p>
+            </Card>
+            <Card className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-foreground">Échelle des rangs The Tower</h3>
+              <ul className="flex flex-col gap-1.5 text-sm">
+                <li className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: TOWER_RANK_PRESENTATION.Ranker.hex }} />
+                    Ranker
+                  </span>
+                  <span className="text-xs tabular-nums text-muted">{TOWER_RANKER_FLOORS} étages gagnés</span>
+                </li>
+                <li className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: TOWER_RANK_PRESENTATION["High Ranker"].hex }} />
+                    High Ranker
+                  </span>
+                  <span className="text-xs tabular-nums text-muted">
+                    {TOWER_HIGH_RANKER_FLOORS} étages gagnés + {TOWER_HIGH_RANKER_SEASON_CHALLENGES} défis validés sur la saison en cours
+                  </span>
+                </li>
+              </ul>
+              <p className="text-xs text-muted">
+                Irregular est attribué à la main par le staff, jamais par les étages. Les rangs The Tower sont cosmétiques (couleur de pastille) : aucun droit de modération, aucun rôle Discord automatique, aucun avantage de jeu.
+              </p>
+            </Card>
+          </>
+        ) : (
+          <Card>
+            <p className="text-sm text-muted">Les défis The Tower ne sont pas ouverts pour toi pour l’instant (fonction éteinte ou aucune communauté active).</p>
+          </Card>
+        )}
+      </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="tower-links-title">
         <h2 id="tower-links-title" className="font-semibold text-foreground">Poursuivre l’ascension</h2>

@@ -29,6 +29,8 @@ import { isSkipLinkEnabled, SKIP_LINK_TARGET_ID } from "@/lib/skip-link";
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
 import { resolveAppOrigin } from "@/lib/app-url";
 import { siteMetadata } from "@/lib/site-metadata";
+import { latestWhatsNewAt } from "@/lib/home-whats-new";
+import { wallClockNow } from "@/lib/wallclock";
 
 const geistSans = DM_Sans({
   variable: "--font-geist-sans",
@@ -84,6 +86,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   }
   const skipLink = isSkipLinkEnabled();
   const seasonalTheme = getSeasonalTheme(new Date());
+  const whatsNewLatestAt = user ? (await latestWhatsNewAt(user.id, wallClockNow()))?.toISOString() ?? null : null;
 
   return (
     <html
@@ -107,7 +110,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <PageTransition>{children}</PageTransition>
           </main>
           <LegalFooter raised={Boolean(user)} />
-          {user && <BottomNav towerLink={isNavTowerEnabled()} />}
+          {user && <BottomNav towerLink={isNavTowerEnabled()} whatsNewLatestAt={whatsNewLatestAt} />}
           <OfflineBanner raised={Boolean(user)} />
           {user && <GuideFab />}
           {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}

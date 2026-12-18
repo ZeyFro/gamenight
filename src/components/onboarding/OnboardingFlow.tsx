@@ -76,6 +76,7 @@ export function OnboardingFlow({ progress, initialStep, commandsChannelUrl, towe
       {screen < tour.length ? <Button variant="primary" onClick={() => setScreen(screen + 1)}>Suivant</Button> : <Button variant="primary" disabled={pending || completed !== 2} onClick={finish}>Terminer le guide</Button>}
     </div>
     {completed !== 2 && <p className="text-sm text-muted">À terminer : {needsSteam && <Link className="underline" href="/bienvenue?step=steam">Steam</Link>}{needsSteam && !progress.planningReady && " et "}{!progress.planningReady && <Link className="underline" href="/disponibilites">tes disponibilités</Link>}.</p>}
+    <Link className="text-center text-sm text-muted underline" href="/bien-demarrer">Voir le guide « Bien démarrer »</Link>
     <Link className="text-center text-sm text-muted underline" href="/">Revenir à l’application — mes étapes restent à terminer</Link>
   </section>;
 }

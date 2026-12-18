@@ -14,6 +14,8 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { CommunitySwitcher } from "@/components/CommunitySwitcher";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
 import { withCommunityReadContext } from "@/lib/community-read-context";
+import { latestWhatsNewAt } from "@/lib/home-whats-new";
+import { wallClockNow } from "@/lib/wallclock";
 
 export async function Header() {
   // Mutations et livraisons Discord hors de ce contexte. Le layout et les
@@ -43,6 +45,7 @@ async function renderHeader() {
   let currentUser: { id: string; discordName: string; discordAvatar: string | null; color: string } | null =
     null;
   let initialChatMessages: Awaited<ReturnType<typeof getChatMessages>> = [];
+  let whatsNewLatestAt: string | null = null;
   if (user) {
     currentUser = {
       id: user.id,
@@ -50,21 +53,23 @@ async function renderHeader() {
       discordAvatar: user.discordAvatar,
       color: user.color,
     };
-    const [count, recent, chatMessages] = await Promise.all([
+    const [count, recent, chatMessages, latestWhatsNew] = await Promise.all([
       getUnreadNotificationCount(user.id),
       listRecentNotifications(user.id, 20),
       getChatMessages(null, user.id),
+      latestWhatsNewAt(user.id, wallClockNow()),
     ]);
     unreadCount = count;
     notifications = await groupNotifications(recent, user.id);
     initialChatMessages = chatMessages;
+    whatsNewLatestAt = latestWhatsNew?.toISOString() ?? null;
   }
 
   return (
     <header className={`gn-topbar ${user ? "gn-topbar-authenticated" : ""} ${pickerEnabled ? "gn-topbar-with-picker" : ""}`}>
       <div className="gn-topbar-inner">
         <div className="flex min-w-0 items-center gap-3">
-          {user && <Sidebar user={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpTotal), xp: user.xpTotal }} towerLink={isNavTowerEnabled()} />}
+          {user && <Sidebar user={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpTotal), xp: user.xpTotal }} towerLink={isNavTowerEnabled()} whatsNewLatestAt={whatsNewLatestAt} />}
           <Link href="/" className={`shrink-0 ${user ? "lg:hidden" : ""}`} aria-label="GameNight — accueil"><Logo /></Link>
           {pickerEnabled && <CommunitySwitcher communities={communities} currentId={communityId} />}
           {user && !pickerEnabled && <span className="gn-eyebrow hidden lg:block">Ton prochain bon moment</span>}

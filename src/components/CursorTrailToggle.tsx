@@ -29,7 +29,7 @@ function subscribe(callback: () => void) {
  * ailleurs (autre onglet, ou ce composant lui-même).
  */
 export function CursorTrailToggle() {
-  const enabled = useSyncExternalStore(subscribe, isCursorTrailEnabled, () => true);
+  const enabled = useSyncExternalStore(subscribe, isCursorTrailEnabled, () => false);
 
   return (
     <Button
