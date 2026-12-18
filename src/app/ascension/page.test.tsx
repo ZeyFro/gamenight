@@ -6,12 +6,14 @@ const mocks = vi.hoisted(() => ({
   resolveActiveCommunityId: vi.fn(),
   getMemberStats: vi.fn(),
   findUnique: vi.fn(),
+  getTowerPersonalProgress: vi.fn(),
 }));
 
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: mocks.resolveActiveCommunityId }));
 vi.mock("@/lib/member-stats", () => ({ getMemberStats: mocks.getMemberStats }));
 vi.mock("@/lib/prisma", () => ({ prisma: { community: { findUnique: mocks.findUnique } } }));
+vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mocks.getTowerPersonalProgress }));
 
 import AscensionPage from "./page";
 import { TOWER_FLOORS_RESET_NOTICE } from "@/lib/launch-texts";
@@ -21,6 +23,7 @@ it("uses only the active community's XP, not the historical User total", async (
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
   mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
   mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
+  mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
 
   const html = renderToStaticMarkup(await AscensionPage());
 
@@ -34,8 +37,97 @@ async function renderAscension() {
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
   mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
   mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
+  mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
   return renderToStaticMarkup(await AscensionPage());
 }
+
+describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
+  function baseMocks() {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
+    mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
+    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+    mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
+  }
+
+  it("affiche les vrais seuils XP (Bronze, Argent 11, Or 26, Platine 51, Diamant 76, Légende 100)", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Bronze");
+    expect(html).toContain("Argent");
+    expect(html).toContain("Niveau 11+");
+    expect(html).toContain("Or");
+    expect(html).toContain("Niveau 26+");
+    expect(html).toContain("Platine");
+    expect(html).toContain("Niveau 51+");
+    expect(html).toContain("Diamant");
+    expect(html).toContain("Niveau 76+");
+    expect(html).toContain("Légende");
+    expect(html).toContain("Niveau 100+");
+  });
+
+  it("affiche les vrais seuils Tower (Ranker 30 étages, High Ranker 100 étages + 5 défis saison)", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "5",
+      completedSeasons: 0,
+      seasonChallenges: 0,
+      rank: "Régulars",
+      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+    });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("30 étages gagnés");
+    expect(html).toContain("100 étages gagnés + 5 défis validés sur la saison en cours");
+  });
+
+  it("joueur sous le premier seuil Tower : affiche ce qu'il manque pour Ranker", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "5",
+      completedSeasons: 0,
+      seasonChallenges: 0,
+      rank: "Régulars",
+      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+    });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Prochain rang, Ranker : il reste 25 étages.");
+  });
+
+  it("joueur au-dessus de High Ranker : nextTowerRankStep renvoie null, le rang maximal est annoncé", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "150",
+      completedSeasons: 1,
+      seasonChallenges: 6,
+      rank: "High Ranker",
+      next: null,
+    });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Tu as atteint le rang le plus élevé.");
+  });
+
+  it("Tower indisponible (fonction éteinte ou aucune communauté) : message explicite, aucun identifiant Discord exposé", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Les défis The Tower ne sont pas ouverts pour toi pour l’instant");
+    expect(html).not.toContain("discordId");
+    expect(html).not.toContain("user-1");
+  });
+});
 
 describe("phrase décidée le 18/11 sur les étages (V3-12)", () => {
   afterEach(() => vi.unstubAllEnvs());

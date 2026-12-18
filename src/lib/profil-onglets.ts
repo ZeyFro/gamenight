@@ -55,7 +55,7 @@ export const PROFIL_ONGLETS: readonly ProfilOnglet[] = [
     sousPages: [
       { href: "/profil/superlatifs", label: "Récompenses gagnées" },
       { href: "/profil/badges", label: "Badges" },
-      { href: "/ascension", label: "Ascension (XP et grade)" },
+      { href: "/ascension", label: "Ascension (XP et Tower)" },
       { href: "/profil/boutique", label: "Boutique XP" },
       { href: "/profil/personnalisation", label: "Personnalisation", flag: "customization" },
     ],
