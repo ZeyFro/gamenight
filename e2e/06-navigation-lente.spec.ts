@@ -116,5 +116,36 @@ for (const [label, viewport] of [
       await expect(page.locator("main").last()).toContainText("The Tower", { timeout: SLOW_MS + 15_000 });
       await expectNoReload(page);
     });
+
+    test("transition de page : clics pendant l'animation, retour/avance et mouvement réduit ne figent rien", async ({ page, login }) => {
+      test.setTimeout(90_000);
+      await login("member");
+      await openApp(page);
+      await slowNavigations(page);
+      const menu = page.locator('nav[aria-label="Navigation principale"]:visible').first();
+      // Clics toutes les 100 ms : la sortie du fondu (PageTransition, 150 ms) est interrompue par la navigation suivante.
+      for (const name of ["Soirées", "Jeux", "Tower", "Moi", "Ce soir", "Tower"]) {
+        await menu.getByRole("link", { name: new RegExp(`^${name}`) }).first().click();
+        await page.waitForTimeout(100);
+      }
+      await expect(page).toHaveURL(/\/tower$/, { timeout: SLOW_MS + 15_000 });
+      await expect(page.locator("main").last()).toContainText("The Tower", { timeout: SLOW_MS + 15_000 });
+      // Retour puis avance pendant une navigation lente.
+      await page.goBack();
+      await menu.getByRole("link", { name: /^Jeux/ }).first().click();
+      await page.waitForTimeout(100);
+      await page.goBack();
+      await page.goForward();
+      await expect(page).toHaveURL(/\/bibliotheque$/, { timeout: SLOW_MS + 15_000 });
+      await expect(page.locator("main").last()).toContainText("bibliothèque", { timeout: SLOW_MS + 15_000 });
+      // Le conteneur de transition ne reste pas translucide.
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector("main > div:last-child") as Element).opacity)).toBe("1");
+      // Mouvement réduit : la navigation aboutit aussi.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await menu.getByRole("link", { name: /^Tower/ }).first().click();
+      await expect(page).toHaveURL(/\/tower$/, { timeout: SLOW_MS + 15_000 });
+      await expect(page.locator("main").last()).toContainText("The Tower", { timeout: SLOW_MS + 15_000 });
+      await expectNoReload(page);
+    });
   });
 }
