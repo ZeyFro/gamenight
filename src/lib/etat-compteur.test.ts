@@ -32,7 +32,9 @@ describe("docs/ETAT.md : seule source de vérité", () => {
     const status = new Map(rows().map((row) => [row.id, row.status]));
     for (const id of "C001 C007 C021 C030 C031 C035 C036 C037 C038 C039 C040 C044 C076 C077 C081 C084 C090 C091 C104 C128".split(" ")) expect(status.get(id), id).toBe("✅");
     // C020 : passé ✅ le 14/12/2026 sur validation écrite de Maxime (bouton « Remplacer » observé par !!ZeyFro, second remplacement couvert seulement par les tests).
-    for (const id of ["C059", "C078"]) expect(status.get(id), id).toBe("🟡");
+    // C078 : passé ✅ le 18/12/2026 (vote de preuve clôturé, message du principal) ; C059 reste 🟡 faute de l'étape 5 (SQL) de PROCEDURES_PREUVES.md.
+    expect(status.get("C059"), "C059").toBe("🟡");
+    expect(status.get("C078"), "C078").toBe("✅");
   });
 
   it("la séparation est étanche : ETAT.md ne contient que des lignes non ✅, ETAT_VERT.md que des ✅", () => {
