@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
 import { scopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { cronCommunityScope, communityIdFilter, isCommunityIsolationEnabled, type IsolationScope } from "@/lib/community-isolation";
 import { DEFAULT_COMMUNITY_SLUG, getDefaultCommunityId } from "@/lib/default-community";
@@ -788,4 +789,49 @@ export async function purgeEligibleInstantSessionsBatch(
   }
 
   return { candidateInstantSessionIds, purgedInstantSessionIds, dryRun: opts.dryRun };
+}
+
+/* -------------------------------------------------------------------- */
+/* Défis Tower — images de preuve déposées depuis le site                 */
+/* -------------------------------------------------------------------- */
+
+export interface TowerProofImagePurgeBatchResult {
+  attemptsAffected: number;
+  imagesDeleted: number;
+  dryRun: boolean;
+}
+
+/**
+ * Supprime les images de preuve (Blob privé) d'un défi Tower une fois la FENÊTRE DE RÉTENTION de 7 jours écoulée
+ * (`HISTORY_VISIBILITY_WINDOW_DAYS`, la même que les soirées) après la dernière échéance du défi : validation, refus (contestation de 48 h
+ * comprise) ou expiration. Jamais un défi encore au vote (`SUBMITTED`). La ligne du défi, son résultat et ses étages sont conservés :
+ * seule la colonne `proofImages` est vidée (tableau vide, jamais NULL : la contrainte de preuve d'un défi déposé depuis le site exige la colonne renseignée). Un fichier qui ne peut pas être supprimé est journalisé (voir `deleteSessionGalleryBlobs`).
+ */
+export async function purgeTowerProofImagesBatch(opts: RetentionOptions): Promise<TowerProofImagePurgeBatchResult> {
+  const scope = await activeRetentionScope(opts.scope);
+  const scopedDb = scopedPrisma(scope);
+  const limit = opts.limit ?? RETENTION_BATCH_SIZE;
+  const now = opts.now ?? new Date();
+  const cutoff = now.getTime() - HISTORY_VISIBILITY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const candidates = await scopedDb.towerChallengeAttempt.findMany({
+    where: { proofImages: { not: [] }, status: { not: "SUBMITTED" } },
+    select: { id: true, proofImages: true, rewardedAt: true, rejectedAt: true, expiresAt: true, resubmitUntil: true },
+    orderBy: { id: "asc" }, take: limit * 4,
+  });
+  const due = candidates.filter(attempt => {
+    const reference = Math.max(...[attempt.rewardedAt, attempt.rejectedAt, attempt.expiresAt, attempt.resubmitUntil].map(date => date?.getTime() ?? 0));
+    return reference < cutoff;
+  }).slice(0, limit);
+  const paths = due.map(attempt => parseTowerProofImages(attempt.proofImages).map(image => image.path));
+  if (opts.dryRun) return { attemptsAffected: due.length, imagesDeleted: paths.flat().length, dryRun: true };
+  let attemptsAffected = 0;
+  const toDelete: string[] = [];
+  for (const [index, attempt] of due.entries()) {
+    const cleared = await scopedDb.towerChallengeAttempt.updateMany({
+      where: { id: attempt.id, status: { not: "SUBMITTED" }, proofImages: { not: [] } }, data: { proofImages: [] },
+    });
+    if (cleared.count > 0) { attemptsAffected += 1; toDelete.push(...paths[index]); }
+  }
+  await deleteSessionGalleryBlobs(toDelete);
+  return { attemptsAffected, imagesDeleted: toDelete.length, dryRun: false };
 }

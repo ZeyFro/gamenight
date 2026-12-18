@@ -104,6 +104,9 @@ export interface DiscordRestEmbed {
   description?: string;
   color?: number;
   fields?: { name: string; value: string; inline?: boolean }[];
+  /** Embeds de même `url` : Discord les regroupe en une galerie (images de preuve Tower). */
+  url?: string;
+  image?: { url: string };
 }
 
 /**
