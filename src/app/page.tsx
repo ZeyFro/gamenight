@@ -246,6 +246,7 @@ async function HomeContent({
         </header>
         <HomeWhatsNewBlock
           items={whatsNew.map((item) => ({ ...item, date: item.date.toISOString() }))}
+          now={new Date().toISOString()}
         />
         <HomeTonightBlock
           next={
