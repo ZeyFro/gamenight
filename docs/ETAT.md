@@ -3,7 +3,7 @@
 > Mis à jour le 18/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 183 / 186 (hors 🚫 14) · 🟡 3 · ❌ 0 · ⬜ 0**
+**Compteurs : ✅ 186 / 186 (hors 🚫 14) · 🟡 0 · ❌ 0 · ⬜ 0**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -28,7 +28,7 @@
 
 - Source : relevé du principal du 18/12 (test D09, constat C083). L’issue #679 ne contient pas de « BLOC ETAT » postérieur au 30/11/2026 (67 commentaires, dernier consulté le 30/11 22:07 UTC).
 - ✅ : D09 et C083, déplacées dans ETAT_VERT.md avec leur preuve. Pas de section dédiée dans PROCEDURES_PREUVES.md pour ces deux lignes : preuve = relevé du principal.
-- Session 18/12 (message du principal) : C078 ✅, déplacée dans ETAT_VERT.md avec sa preuve. C029, C059 et C079 sont mises à jour avec leurs constats du 18/12 et restent 🟡 : preuve exigée par PROCEDURES_PREUVES.md non complète (C059 : étape 5, SQL ; C029 : affichage sur `/` et recharge ; C079 : validation Steam réelle, la validation sur tests automatiques ne suffit pas). Les BLOC ETAT datés du 18/12 ne sont pas dans l'issue #679 (dernier commentaire du 14/12, qui demande un BLOC ETAT C059, C078, C029).
+- Session 18/12 (message du principal, puis correction du coordinateur) : C078, C029, C059 et C079 passent ✅ et sont déplacées dans ETAT_VERT.md avec leur preuve. Pour C029, C059 et C079, la décision du propriétaire prime sur les captures exigées par PROCEDURES_PREUVES.md : ces captures et la validation Steam réelle (C079) ne sont pas constatées, et la preuve le dit. Les BLOC ETAT datés du 18/12 ne sont pas dans l'issue #679 (dernier commentaire du 14/12, qui demande un BLOC ETAT C059, C078, C029).
 - Note du 14/12 supprimée : elle disait que C008, C020, C125, A16 et S07 restaient 🟡 et non appliquées. Vérifié le 18/12 : ces cinq lignes sont ✅ dans ETAT_VERT.md et comptées par `npm run etat:compteur`.
 
 ## Hors cahier : après le serveur maison (🚫)
@@ -38,9 +38,6 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 
 | ID | Élément | Source | Statut | Date (Paris) | Agent | Compte | Preuve | Reste |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| C029 | Animation : réussites marquantes, exploits insolites, distinctions humoristiques, résulta… | CAHIER_FINAL + RECETTE_61 | 🟡 | 18/12/2026 | Principal (message du 18/12) | ZeyFro | Preuve auto : `community-highlights.integration.test.ts` couvre la lecture/isolation du musée ; PR #760 vérifie le rendu FAME avec trophée et titre d’exploit. 18/12 (relevé du principal, sans capture jointe) : annonce de réussite publiée sur Discord à 17:30. | Constat sur `/` (exploit affiché une fois, recharge ×2 sans doublon) et `/saisons` non fourni ; capture datée de `/` et de `/tower` requise (PROCEDURES_PREUVES.md § C029). |
-| C059 | Bot : commandes, boutons, menus, défis, preuves, votes, progression, événements, notifica… | CAHIER_FINAL + RECETTE_61 | 🟡 | 18/12/2026 | Principal (message du 18/12) | Melah<3 + ZeyFro | Vote ZeyFro OK : compteur édité dans le même message, sans doublon, fil créé, 2e clic = « Ton vote est enregistré » ; Réponses Discord observées le 25/11 ; procédure : PROCEDURES_PREUVES.md § C059 18/12 (relevé du principal, sans capture jointe) : parcours complet /tower defi → preuve TWR-V79QMU97 (Melah, 16:29) → vote ZeyFro (16:37) → validation 17:30 → étage gagné. | Étape 5 de PROCEDURES_PREUVES.md § C059 (SQL `NotificationDelivery` DISCORD_DM sans FAILED inexpliqué) non fournie, captures des étapes 1 à 4 non jointes : à relever avant ✅. |
-| C079 | Validation automatique Steam, repli sur le vote, « Signaler un doute » [#484] | CAHIER_FINAL + RECETTE_61 | 🟡 | 18/12/2026 | Principal (décision de Maxime, 18/12) | ZeyFro | Steam de ZeyFro lié, bibliothèque publique, synchro OK ; Preuve automatisée : `lib/tower-steam-measure.integration.test.ts` (5 tests, 3 utilisateurs, API simulée) ; [… ; commande documentée (30/11, Claude Code) : ACTIVATION_TOUR.md « Commandes du catalogue » 14/12 : défi mesurable [TEST] C079 créé, non tiré. 18/12 (décision de Maxime) : validé sur les tests automatiques (tower-steam-measure-rules.test.ts, tower-steam-measure.integration.test.ts, tower-steam-achievement-rules.test.ts) ; pas encore de validation Steam réelle constatée. | Validation Steam réelle (mesure lue depuis Steam sur un défi mesurable), capture de la preuve et du signalement « Signaler un doute » (PROCEDURES_PREUVES.md § C079) : à constater avant ✅. |
 | C080 | Soirées publique / candidature / privée, liste d'attente, espace temporaire [#480] | CAHIER_FINAL + RECETTE_61 | 🚫 | 14/12/2026 | Maxime | — | — | Décision de Maxime du 14/12 : retiré, hors cahier (après le serveur maison). Contexte conservé (05/12) : création privée, invitation, vote, clôture, places à 2 et annulation réalisées ; liste d’attente non testée. |
 | C096 | Concierge IA | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C097 | IA pour les contenus | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
