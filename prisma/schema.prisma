@@ -46,6 +46,7 @@ model User {
   gamePingOptIns GamePingOptIn[]
   profileVisibility UserProfileVisibility?
   profileEffectsPreference UserProfileEffectsPreference?
+  pcConfig UserPcConfig?
   profileEntitlements ProfileEntitlement[]
   profileCustomizations ProfileCustomization[]
   boosterSupports BoosterSupport[]
@@ -4613,6 +4614,21 @@ model Friendship {
   @@index([requesterId, status])
 }
 
+
+// Config PC facultative sur le profil (retour utilisateur 16/12, point 8). Table séparée plutôt qu'une colonne
+// de User : aucune lecture de User ne dépend de la migration. Tous les champs sont du texte libre optionnel.
+// Affichée sur le profil public seulement si au moins un champ est renseigné, derrière la même garde de
+// visibilité que le reste du profil (profileVisibilityWhere / getPoteAccess).
+model UserPcConfig {
+  userId      String   @id
+  cpu         String?  @db.VarChar(120)
+  gpu         String?  @db.VarChar(120)
+  ram         String?  @db.VarChar(120)
+  peripherals String?  @db.VarChar(500)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
 
 model PoteFavorite {
   id        String   @id @default(cuid())

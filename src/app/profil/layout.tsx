@@ -17,7 +17,7 @@ import { ProfilTabs } from "@/components/ProfilTabs";
 import { ProfilHero } from "@/components/ProfilHero";
 import { CopyProfileLinkButton } from "@/components/CopyProfileLinkButton";
 import { StreakFlame } from "@/components/StreakFlame";
-import { ButtonLink } from "@/components/ui/Button";
+import { ProfileEditLinks } from "@/components/ProfileEditLinks";
 import { CountUp } from "@/components/ui/CountUp";
 import { XpProgress } from "@/components/app/XpProgress";
 import { ShineBorder } from "@/components/magicui/shine-border";
@@ -130,9 +130,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
         )}
         <div className="absolute right-4 top-4 flex max-w-[calc(100%-2rem)] flex-wrap justify-end gap-2">
           <CopyProfileLinkButton userId={user.id} />
-          <ButtonLink href="/profil/parametres" variant="secondary" size="sm" className="gn-touch-target relative">
-            ⚙️ Modifier
-          </ButtonLink>
+          <ProfileEditLinks />
         </div>
       </div>
 

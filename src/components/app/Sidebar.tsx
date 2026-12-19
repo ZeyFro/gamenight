@@ -9,6 +9,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { HomeIcon } from "@/components/icons";
 import { PLUS_LINKS, pathMatches, visibleNavLinks } from "@/components/nav-links";
 import { MotionToggle } from "@/components/app/MotionBackground";
+import { LinkPending } from "@/components/ui/LinkPending";
+import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
 
 type SidebarLink = { href: string; label: string; icon: typeof HomeIcon; match?: readonly string[] };
 type SidebarGroup = { label: string; links: ReadonlyArray<SidebarLink> };
@@ -40,12 +42,12 @@ export function activeSidebarHref(pathname: string, groups: ReturnType<typeof si
 
 interface SidebarUser { name: string; avatar: string | null; level: number; xp: number }
 
-export function Sidebar({ user, towerLink = false }: { user: SidebarUser; towerLink?: boolean }) {
+export function Sidebar({ user, towerLink = false, whatsNewLatestAt = null }: { user: SidebarUser; towerLink?: boolean; whatsNewLatestAt?: string | null }) {
   const groups = sidebarGroups(towerLink);
   const active = activeSidebarHref(usePathname(), groups);
   function content(mobile: boolean) {
     const link = (href: string, children: React.ReactNode, className: string, current = false) => {
-      const element = <Link href={href} prefetch={false} className={className} aria-current={current ? "page" : undefined}>{children}</Link>;
+      const element = <Link href={href} className={className} aria-current={current ? "page" : undefined}>{children}</Link>;
       return mobile ? <Dialog.Close asChild>{element}</Dialog.Close> : element;
     };
     return <>
@@ -54,8 +56,9 @@ export function Sidebar({ user, towerLink = false }: { user: SidebarUser; towerL
         <nav aria-label={mobile ? "Navigation mobile" : "Navigation principale"}>
           {groups.map((group) => <div className="gn-nav-group" key={group.label}>
             <p className="gn-eyebrow">{group.label}</p>
-            {group.links.map(({ href, label, icon: Icon }) => <div key={href}>
-              {link(href, <><Icon className="h-5 w-5 shrink-0" /><span>{label}</span></>, "gn-nav-link", active === href)}
+            {group.links.map(({ href, label, icon: Icon }) => <div key={href} className="relative">
+              {link(href, <><Icon className="h-5 w-5 shrink-0" /><span>{label}</span><LinkPending /></>, "gn-nav-link", active === href)}
+              {href === "/" && <WhatsNewBadge latestAt={whatsNewLatestAt} />}
             </div>)}
           </div>)}
         </nav>

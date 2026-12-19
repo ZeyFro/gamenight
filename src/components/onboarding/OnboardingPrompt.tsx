@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -39,7 +40,7 @@ export function OnboardingPrompt({ userId, progress }: { userId: string; progres
           <span className="text-4xl" aria-hidden>🎮</span><Dialog.Title className="mt-4 text-2xl font-bold">Bienvenue dans la partie !</Dialog.Title>
           <Dialog.Description className="mt-3 text-sm text-muted">Trouve une première partie avec le groupe. Tu pourras régler Steam et tes disponibilités ensuite.</Dialog.Description>
           <ul className="my-5 space-y-2 text-sm"><li>🎮 Lance une partie maintenant ou organise une soirée.</li><li>{needsSteam ? "○ Steam peut être lié après ta première partie." : "✓ Steam : réglage terminé."}</li><li>{progress.planningReady ? "✓ Tes disponibilités sont renseignées." : "○ Ton planning peut être renseigné après ta première partie."}</li><li>✨ Le guide pas à pas reste accessible depuis les autres pages.</li></ul>
-          <div className="flex flex-col gap-3"><ButtonLink variant="primary" href="/jouer-maintenant" onClick={close}>Trouver une partie maintenant</ButtonLink><ButtonLink href="/sessions" onClick={close}>Organiser une soirée</ButtonLink><ButtonLink variant="secondary" href="/bienvenue" onClick={close}>Configurer mon profil plus tard</ButtonLink>{needsSteam && <a onClick={close} href="/api/steam/link" className="rounded-lg border border-border px-4 py-3 text-center text-sm font-semibold">Lier Steam après ma première partie</a>}{!progress.planningReady && <ButtonLink href="/disponibilites" onClick={close}>Renseigner mes disponibilités plus tard</ButtonLink>}<Button variant="ghost" onClick={close}>Plus tard — garder mes étapes à terminer</Button></div>
+          <div className="flex flex-col gap-3"><ButtonLink variant="primary" href="/jouer-maintenant" onClick={close}>Trouver une partie maintenant</ButtonLink><ButtonLink href="/sessions" onClick={close}>Organiser une soirée</ButtonLink><ButtonLink variant="secondary" href="/bienvenue" onClick={close}>Configurer mon profil plus tard</ButtonLink>{needsSteam && <a onClick={close} href="/api/steam/link" className="rounded-lg border border-border px-4 py-3 text-center text-sm font-semibold">Lier Steam après ma première partie</a>}{!progress.planningReady && <ButtonLink href="/disponibilites" onClick={close}>Renseigner mes disponibilités plus tard</ButtonLink>}<Link href="/bien-demarrer" onClick={close} className="text-center text-sm text-muted underline">Voir le guide « Bien démarrer »</Link><Button variant="ghost" onClick={close}>Plus tard — garder mes étapes à terminer</Button></div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -16,6 +16,7 @@ import { getTonightBoard } from "@/lib/tonight";
 import { isTonightEnabled, tonightSessionWindow } from "@/lib/tonight-rules";
 import { getTowerChallengeState } from "@/lib/tower-challenges";
 import { isChallengeExpired } from "@/lib/tower-challenge-expiry";
+import { listWhatsNew } from "@/lib/home-whats-new";
 import { Button } from "@/components/ui/Button";
 import { DiscordMark, LoginLanding } from "@/components/app/LoginLanding";
 import {
@@ -24,6 +25,7 @@ import {
   HomeTonightBlock,
   HomeUpcomingSessionBlock,
   HomeTowerBlock,
+  HomeWhatsNewBlock,
   type HomeAvailability,
   type HomeTower,
 } from "@/components/app/HomeBlocks";
@@ -202,7 +204,7 @@ async function HomeContent({
     };
   };
 
-  const [dueSession, firstSession, upcomingSession, availability, tower] = await Promise.all([
+  const [dueSession, firstSession, upcomingSession, availability, tower, whatsNew] = await Promise.all([
     accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
       scopedDb.session.findFirst({
         where: { status: "VOTING", date: { lte: wallClockNow() }, ...accessibleWhere },
@@ -228,6 +230,7 @@ async function HomeContent({
     })(),
     loadAvailability(),
     loadTower(),
+    listWhatsNew(user.id, wallClockNow()),
   ]);
   if (dueSession) await closeSessionIfDue(dueSession.id);
   const nextSession = dueSession ? await loadNextSession() : firstSession;
@@ -241,6 +244,10 @@ async function HomeContent({
           <h1 className="min-w-0 truncate text-xl font-semibold text-foreground sm:text-2xl">Salut, {user.discordName}</h1>
           <HomeLevelBadge level={level} />
         </header>
+        <HomeWhatsNewBlock
+          items={whatsNew.map((item) => ({ ...item, date: item.date.toISOString() }))}
+          now={new Date().toISOString()}
+        />
         <HomeTonightBlock
           next={
             nextSession

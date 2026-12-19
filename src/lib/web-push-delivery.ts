@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { webPushConfig, webPushConfigIssue, webPushIssueMessage } from "@/lib/web-push-config";
@@ -20,7 +20,7 @@ export async function sendUserWebPush(userId: string, payload: WebPushPayload): 
   });
   for (const subscription of subscriptions) {
     try {
-      await webpush.sendNotification(
+      await sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
         JSON.stringify(payload),
         { vapidDetails: config, TTL: 60, urgency: "normal" }

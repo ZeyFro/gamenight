@@ -44,8 +44,12 @@ est caché, si les animations sont mises en pause ou si le système demande
 moins de mouvement. Le bouton du menu enregistre la préférence localement.
 Les GIFs personnels ne sont pas affectés par ce bouton décoratif.
 
-Les liens du menu et de la grille ont `prefetch={false}` : afficher 35/42
-jours ne lance pas un chargement de page par jour. Le calendrier lit une
+Seuls les liens de la grille du calendrier ont `prefetch={false}` : afficher 35/42
+jours ne lance pas un chargement de page par jour. Les liens du menu (barre basse,
+menu latéral, onglets de section) sont préchargés et portent un retour d'attente
+(`LinkPending`) : un `prefetch={false}` y laissait l'écran figé jusqu'au F5 quand
+le serveur était lent (garde : `src/components/nav-loading-guard.test.ts`, recette
+`e2e/06-navigation-lente.spec.ts`). Le calendrier lit une
 seule plage mensuelle, ajoute une lecture bornée des roulettes, et réutilise
 les données pour la vue semaine et l'agenda. Aucun cache global de droits.
 
