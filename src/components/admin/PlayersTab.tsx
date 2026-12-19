@@ -132,6 +132,7 @@ function PlayerCard({ detail, communityId, communityName }: { detail: AdminPlaye
         userId={detail.id}
         userName={detail.discordName}
         currentXp={detail.xpTotal}
+        xpLifetime={detail.xpLifetime}
       />
 
       <section aria-labelledby="xp-historique">

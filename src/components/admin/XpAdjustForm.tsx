@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { ActionForm } from "@/components/ActionForm";
 import { RATE_LIMIT_ERROR_KEY, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { adjustPlayerXpAction } from "@/app/admin/joueurs/actions";
+import { levelForXp } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 
 const ERROR_MESSAGES: Record<string, string> = {
   [RATE_LIMIT_ERROR_KEY]: RATE_LIMIT_MESSAGE,
@@ -38,12 +40,15 @@ export function XpAdjustForm({
   userId,
   userName,
   currentXp,
+  xpLifetime,
 }: {
   communityId: string;
   communityName: string;
   userId: string;
   userName: string;
   currentXp: number;
+  /** XP à vie (E01) : base du niveau et du grade, jamais modifiée par la correction. */
+  xpLifetime: number;
 }) {
   const [value, setValue] = useState(String(currentXp));
   const [reason, setReason] = useState("");
@@ -53,6 +58,7 @@ export function XpAdjustForm({
   const parsed = /^\d{1,8}$/.test(value.trim()) ? Number(value.trim()) : null;
   const valid = parsed !== null && parsed <= 10_000_000 && parsed !== currentXp;
   const nextXp = valid ? parsed : currentXp;
+  const levelLabel = levelTierLabel(levelForXp(xpLifetime));
 
   return (
     <div className="flex flex-col gap-3">
@@ -105,6 +111,11 @@ export function XpAdjustForm({
                 Communauté : {communityName}. L&apos;action est enregistrée dans le journal (admin, date, ancienne et
                 nouvelle valeur).
               </Dialog.Description>
+
+              <p className="mt-3 text-sm text-muted" data-testid="xp-adjust-level">
+                Niveau du joueur (XP à vie, {xpLifetime.toLocaleString("fr-FR")} XP) : <strong className="text-foreground">{levelLabel}</strong>.
+                La correction agit sur l&apos;XP de saison : le niveau ne baisse pas.
+              </p>
 
               <dl className="mt-3 flex flex-col gap-2 rounded-lg border border-border bg-background p-3 text-sm">
                 <div>
