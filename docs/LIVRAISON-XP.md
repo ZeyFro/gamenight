@@ -68,7 +68,7 @@ Après réouverture, la phase `reopened` (mêmes contrôles sans l'égalité des
 
 ## 5. Ce qui est vérifié localement (23 octobre, base jetable 127.0.0.1)
 
-- `src/lib/xp-counters.integration.test.ts` : une assertion sur les deux compteurs pour gain, pari posé/gagné/perdu, solde au prix exact et un point en dessous, équipement/retrait sans débit ni événement, pénalité plafonnée (progression et solde non négatifs), grade/niveau à 5 000 XP (niveau 11) avec solde épuisé, ancien `SHOP_PURCHASE` conservé et nouvel achat exclu du classement par période. Complète `xp-shop`, `admin-xp` (correction), reset de saison et migration.
+- `src/lib/xp-counters.integration.test.ts` : une assertion sur les deux compteurs pour gain, pari posé/gagné/perdu, solde au prix exact et un point en dessous, équipement/retrait sans débit ni événement, pénalité plafonnée (progression et solde non négatifs), grade/niveau à 5 000 XP (niveau 11, grade Or) avec solde épuisé, ancien `SHOP_PURCHASE` conservé et nouvel achat exclu du classement par période. Complète `xp-shop`, `admin-xp` (correction), reset de saison et migration.
 - `src/lib/xp-lot-invariants.integration.test.ts` : état main (sans les 6), dry-run et exécution réelle de `db-migrate.mjs`, phase `after` avec empreinte identique, dérive d'un ancien writer, xpTotal négatif avant le lot, migration inachevée, refus de cible distante, lecture seule.
 - Durée et verrous : mesurés en local sur trois volumes (section 8) ; volume Production réel : non connu au moment de l'écriture (comptage lecture seule à produire par le propriétaire).
 

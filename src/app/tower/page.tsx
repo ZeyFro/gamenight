@@ -25,6 +25,10 @@ import { publicPlayerName } from "@/lib/public-name";
 import { TowerChallengeCard } from "@/components/tower/TowerChallengeCard";
 import { TirerMonDefiButton } from "@/components/tower/TirerMonDefiButton";
 import { towerProveSentence } from "@/lib/tower-proof-expectation";
+import { TowerProofSender } from "@/components/tower/TowerProofSender";
+import { TowerReviewCards } from "@/components/tower/TowerReviewCards";
+import { getTowerReviewState } from "@/lib/tower-proof-review";
+import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
 
 export const metadata = pageMetadata("The Tower");
 
@@ -39,8 +43,9 @@ const replacementResult: Record<string, string> = {
   NOT_FOUND: "Défi introuvable.", RATE: "Trop de demandes, réessaie dans une minute.",
 };
 
-export default async function TowerPage({ searchParams }: { searchParams: Promise<{ remplacement?: string }> }) {
-  const { remplacement } = await searchParams;
+export default async function TowerPage({ searchParams }: { searchParams: Promise<{ remplacement?: string; onglet?: string }> }) {
+  const { remplacement, onglet } = await searchParams;
+  const reviewTab = onglet === "a-valider";
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) redirect("/");
 
@@ -67,6 +72,8 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     // dans le palmarès, et pas seulement déduit des étages.
     getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId }),
   ]);
+  const review = await getTowerReviewState({ communityId, userId: user.id });
+  const waiting = review.status === "REVIEW" && review.eligibility === "ELIGIBLE" ? review.cards.filter(card => card.myVote === null).length : 0;
   const ascension = levelProgress(stats?.xpTotal ?? 0);
   // `challenges.floor` est le PROCHAIN étage (gagnés + 1). La carte annonce les
   // étages réellement remportés, jamais « Étage 1 » quand le compteur est à zéro.
@@ -115,6 +122,32 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       </div>}
     </header>
 
+    <nav aria-label="Sections de The Tower" className="flex flex-wrap gap-2">
+      <Link href="/tower" aria-current={reviewTab ? undefined : "page"} className={`min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold ${reviewTab ? "border border-border text-foreground hover:bg-surface-hover" : "bg-accent text-accent-foreground"}`}>Mes défis</Link>
+      <Link href="/tower?onglet=a-valider" aria-current={reviewTab ? "page" : undefined} className={`min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold ${reviewTab ? "bg-accent text-accent-foreground" : "border border-border text-foreground hover:bg-surface-hover"}`}>
+        À valider{waiting > 0 ? ` (${waiting})` : ""}
+      </Link>
+    </nav>
+
+    {reviewTab && <section className="flex flex-col gap-4" aria-label="Défis à valider">
+      {review.status !== "REVIEW" ? <Card><p className="text-sm text-muted">Les défis ne sont pas accessibles pour ton compte sur cette communauté.</p></Card> : <>
+        {review.eligibility !== "ELIGIBLE" && <Card><p className="text-sm text-muted">
+          {review.eligibility === "TOO_RECENT" ? `Tu pourras voter après 3 jours dans la communauté (à partir du ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(review.eligibleFrom ?? renderedAt))}). En attendant, tu peux regarder les preuves.` : "Il faut être membre actif de la communauté pour voter."}
+        </p></Card>}
+        {review.cards.length ? <TowerReviewCards communityId={communityId} cards={review.cards} canVote={review.eligibility === "ELIGIBLE"} renderedAt={renderedAt.getTime()} />
+          : <Card><p className="text-sm text-muted">Aucune preuve n’attend de vote pour le moment.</p></Card>}
+        {review.results.length > 0 && <Card className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold text-foreground">Résultats récents</h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {review.results.map(result => <li key={result.id} className="min-w-0 break-words text-foreground">
+              {result.outcome === "APPROVED" ? "✅ Validé" : "❌ Refusé"} · {result.playerName} · {result.title}
+            </li>)}
+          </ul>
+        </Card>}
+      </>}
+    </section>}
+
+    {!reviewTab && <>
     <section className="grid gap-4 md:grid-cols-2" aria-label="Progression personnelle">
       <Card className="flex flex-col gap-3">
         <p className="text-sm font-medium text-accent">Ascension · XP GameNight</p>
@@ -146,11 +179,18 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           proofCode={currentChallenge.allowsPastProof ? null : currentChallenge.proofCode}
           proofChannelHref={discordChannel}
           extra={<>
+            {!soloExpired && currentChallenge.status === "ASSIGNED" && <h3 className="text-lg font-semibold text-foreground" data-step="ce-que-tu-dois-faire">Étape 2 · Ce que tu dois faire</h3>}
             {!soloExpired && currentChallenge.status === "ASSIGNED" && <p className="min-w-0 break-words text-sm font-medium text-foreground" data-prove>{towerProveSentence({ allowsPastProof: currentChallenge.allowsPastProof ?? false, proofCode: currentChallenge.proofCode ?? null, measureKind: currentChallenge.measureKind })}</p>}
             {!soloExpired && <p className="min-w-0 break-words text-xs font-medium text-foreground" data-proof-rule={currentChallenge.allowsPastProof ? "ancienne" : "posterieure"}>
               {towerChallengeCategoryLabel(currentChallenge.category) ? `${towerChallengeCategoryLabel(currentChallenge.category)} · ` : ""}{towerProofRuleNotice(currentChallenge.allowsPastProof)}
             </p>}
             {soloExpired && <p role="status" className="min-w-0 break-words rounded-lg bg-surface-hover p-3 text-sm text-foreground">Ce défi a expiré : plus aucune preuve ne peut être déposée. {expiredSoloChallengeMessage(currentChallenge.assignedAt, renderedAt)}</p>}
+            {!soloExpired && currentChallenge.status === "ASSIGNED" && !currentChallenge.measureKind
+              && community?.towerChallengesEnabled && process.env.TOWER_CHALLENGES_ENABLED === "true"
+              && <TowerProofSender communityId={communityId} attemptId={currentChallenge.id} images={parseTowerProofImages(currentChallenge.proofImages)} />}
+            {!soloExpired && currentChallenge.status === "SUBMITTED" && <p role="status" className="min-w-0 break-words rounded-lg bg-surface-hover p-3 text-sm text-foreground">
+              Preuve envoyée : la communauté vote sur le site (onglet « À valider ») et sur Discord. Le résultat s’affichera ici et sur Discord.
+            </p>}
             {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex min-w-0 flex-col gap-2 rounded-lg bg-surface-hover p-3">
               <p className="min-w-0 break-words text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
               <input type="hidden" name="attemptId" value={currentChallenge.id} />
@@ -159,7 +199,8 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           </>}
         /> : community?.towerChallengesEnabled && process.env.TOWER_CHALLENGES_ENABLED === "true" && membership?.status === "ACTIVE"
           ? <div className="flex flex-col gap-2">
-            <p className="text-sm text-muted">Aucun défi solo en cours. Tire-en un ici, ou avec /tower defi sur Discord : le tirage est le même.</p>
+            <h3 className="text-lg font-semibold text-foreground" data-step="tirer-mon-defi">Étape 1 · Tirer mon défi</h3>
+            <p className="text-sm text-muted">Aucun défi solo en cours. Tire-en un ici, ou avec /tower defi sur Discord : le tirage est le même. Puis tu verras ce que tu dois faire, et tu enverras ta preuve ici.</p>
             <TirerMonDefiButton />
           </div>
           : <p className="text-sm text-muted">{community?.towerChallengesEnabled ? "Aucun défi solo en cours. Choisis-en un avec /tower defi sur Discord." : "Les défis ne sont pas encore activés pour cette communauté."}</p>}
@@ -222,5 +263,6 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         <p className="text-xs text-muted">Chaque participant reçoit ses propres étages. Le score de famille XP GameNight et le détail par membre sont visibles dans <Link href="/equipes" className="text-accent underline-offset-4 hover:underline">Familles</Link>.</p>
       </Card>
     </section>
+    </>}
   </main>;
 }

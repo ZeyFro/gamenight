@@ -31,6 +31,11 @@ describe("politique de livraison (évaluée avant tout envoi)", () => {
     }
   });
 
+  it("le tirage d'un défi Tower est un moment marquant public (mention du seul joueur, jamais de MP)", () => {
+    expect(evaluateDeliveryPolicy({ eventType: "TOWER_CHALLENGE_DRAWN", channel: "DISCORD_CHANNEL" })).toMatchObject({ allowed: true, kind: "PUBLIC_MILESTONE" });
+    expect(evaluateDeliveryPolicy({ eventType: "TOWER_CHALLENGE_DRAWN", channel: "DISCORD_DM" })).toMatchObject({ allowed: false });
+  });
+
   it("les mises à jour, fils et mentions de secours restent dans leur message ou leur fil (canal salon seulement)", () => {
     for (const eventType of ["SESSION_MODIFIED", "TOURNAMENT_REMOVED", "SESSION_DATE_CHANGED", "SESSION_REMINDER", "TOURNAMENT_MATCH_RESULT", "SESSION_DM_FALLBACK", "TOURNAMENT_DM_FALLBACK", "TOWER_PROOF_THREAD"]) {
       expect(evaluateDeliveryPolicy({ eventType, channel: "DISCORD_CHANNEL" }), eventType).toMatchObject({ allowed: true });

@@ -45,6 +45,8 @@ export const PUBLIC_MILESTONE_EVENT_TYPES = [
   "TOURNAMENT_CREATED",
   "TOURNAMENT_RESULT",
   "TOWER_PROOF_SUBMITTED",
+  // Tirage d'un défi solo : « @joueur a tiré le défi : … » dans ⚡・épreuves (mention du seul joueur, jamais de rôle ni @everyone).
+  "TOWER_CHALLENGE_DRAWN",
   "TOWER_CHALLENGE_APPROVED",
   "TOWER_CHALLENGE_REJECTED",
   "TOWER_AUTO_VALIDATION",

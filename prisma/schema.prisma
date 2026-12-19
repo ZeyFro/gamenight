@@ -4200,6 +4200,8 @@ model TowerChallengeAttempt {
   voteExtendedAt DateTime?
   quorumResubmissions Int @default(0)
   resubmitUntil DateTime?
+  // Preuve déposée depuis le site : jusqu’à 3 images [{ path, mime, size }] dans le stockage Blob privé de la galerie ; null = aucune.
+  proofImages Json?
   votes TowerChallengeVote[]
   participants TowerChallengeAttemptParticipant[]
   appeal TowerChallengeAppeal?
