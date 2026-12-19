@@ -104,6 +104,8 @@ export interface DiscordRestEmbed {
   description?: string;
   color?: number;
   fields?: { name: string; value: string; inline?: boolean }[];
+  /** Image du jeu réutilisée depuis `Game.coverUrl` (jamais téléchargée ici) — affichée en miniature en haut à droite de l'embed. */
+  thumbnail?: { url: string };
 }
 
 /**

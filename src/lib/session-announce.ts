@@ -1483,7 +1483,7 @@ interface AnnounceRendering {
  * observables : VOTING (création/modification), SCHEDULED/DONE avec
  * gagnant (résultat), CANCELLED (annulée).
  */
-async function resolveAnnounceRendering(session: SessionWithVotes): Promise<AnnounceRendering> {
+export async function resolveAnnounceRendering(session: SessionWithVotes): Promise<AnnounceRendering> {
   if (session.status === "CANCELLED") {
     return {
       embed: {
@@ -1517,6 +1517,11 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
           : `🎮 Soirée validée : ${winner.game.name}`,
         description: formatDateTimeFr(session.date),
         color: 0x8b5cf6,
+        // Jeu DÉCIDÉ : image déjà stockée en base (`Game.coverUrl`, Steam/IGDB
+        // ou ajout manuel), jamais téléchargée ici. Absente en base (jeu
+        // ajouté manuellement sans image) : `thumbnail` reste `undefined`,
+        // Discord ignore un embed sans miniature (jamais d'image cassée).
+        ...(winner.game.coverUrl ? { thumbnail: { url: winner.game.coverUrl } } : {}),
         fields: [
           { name: "Joueurs", value: session.attendanceCapacity != null ? `${confirmedSeats.length}/${session.attendanceCapacity}` : String(confirmedSeats.length), inline: true },
           ...(tie ? [{ name: "Note", value: "Égalité de votes — choisi par ancienneté de proposition.", inline: false }] : []),
@@ -1529,12 +1534,20 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
 
   // VOTING — création ou modification de créneau. Candidats = les invités
   // ACTIVE, jamais les votants (voir le commentaire de `resolveInvitedCandidates`).
+  const leading = resolveLeadingProposal(session.proposals);
   return {
     embed: {
       title: session.name ? `📣 Soirée — ${session.name}` : "📣 Soirée",
       description: formatDateTimeFr(session.date),
       color: 0x8b5cf6,
+      ...(leading?.game.coverUrl ? { thumbnail: { url: leading.game.coverUrl } } : {}),
       fields: [
+        // Vote encore ouvert, AVEC au moins un vote : jeu en tête + nombre de
+        // voix, à la place du texte générique « le jeu à choisir » (vars.jeu
+        // de `sessionMessage`, inchangé pour le corps des MP/rappels). Sans
+        // aucun vote (aucune proposition, ou toutes à 0, égalité comprise) :
+        // pas de champ « Jeu », texte générique conservé tel quel.
+        ...(leading ? [{ name: "Jeu", value: `${leading.game.name} en tête — ${leading.votes} voix`, inline: true }] : []),
         {
           name: "Fin des votes",
           value: formatDateTimeFr(session.votingDeadline ?? session.date),
@@ -1545,6 +1558,28 @@ async function resolveAnnounceRendering(session: SessionWithVotes): Promise<Anno
     },
     candidateMentions: resolveInvitedCandidates(session.invites, session.createdById),
   };
+}
+
+/**
+ * Jeu en tête du vote d'une soirée encore ouverte, avec son nombre de voix —
+ * `null` si aucune proposition ou si aucun vote n'a encore été déposé
+ * (égalité à 0 comprise, cas qui garde le texte générique). En cas
+ * d'égalité entre plusieurs jeux à voix égales, choisit le PREMIER proposé
+ * (`session.proposals` est déjà trié par `createdAt` croissant, voir
+ * `loadSession`) — règle simple et déterministe, jamais une devinette.
+ */
+export function resolveLeadingProposal(
+  proposals: readonly { game: Game; votes: readonly unknown[] }[]
+): { game: Game; votes: number } | null {
+  if (proposals.length === 0) return null;
+  let leader: { game: Game; votes: number } | null = null;
+  for (const proposal of proposals) {
+    const votes = proposal.votes.length;
+    if (votes > 0 && (!leader || votes > leader.votes)) {
+      leader = { game: proposal.game, votes };
+    }
+  }
+  return leader;
 }
 
 async function buildMessageContent(
