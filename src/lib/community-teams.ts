@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, TeamRecruitmentMode } from "@prisma/client";
 import { findActiveMembership } from "@/lib/community-access";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
@@ -9,6 +9,8 @@ import { clearTeamRecruiterRoles } from "@/lib/team-recruiter-cleanup";
 import { logger } from "@/lib/logger";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 import { wallClockNow } from "@/lib/wallclock";
+import { teamCapacity } from "@/lib/community-team-command-rules";
+import { teamCooldownEnd } from "@/lib/team-cooldown";
 import type { TeamIdentity } from "@/lib/team-identity";
 
 /**
@@ -36,7 +38,7 @@ export async function getCommunityTeamsCommunityId(userId: string): Promise<stri
   return membership?.community.communityTeamsEnabled ? communityId : null;
 }
 
-const activeTeamMemberWhere = (communityId: string) => ({
+export const activeTeamMemberWhere = (communityId: string) => ({
   user: { memberships: { some: { communityId, status: "ACTIVE" as const } } },
 });
 
@@ -45,7 +47,7 @@ export function rankCommunityTeamMembersByXp(members: { userId: string; discordN
   return { totalXp: rankedMembers.reduce((total, member) => total + member.xpTotal, 0), members: rankedMembers };
 }
 
-async function canUseTeams(tx: Prisma.TransactionClient, userId: string, communityId: string): Promise<boolean> {
+export async function canUseTeams(tx: Prisma.TransactionClient, userId: string, communityId: string): Promise<boolean> {
   const [membership, community] = await Promise.all([
     tx.membership.findUnique({ where: { communityId_userId: { communityId, userId } }, select: { status: true } }),
     tx.community.findUnique({ where: { id: communityId }, select: { status: true, communityTeamsEnabled: true } }),
@@ -65,6 +67,7 @@ export async function listCommunityTeams(userId: string, communityId: string) {
       platform: true,
       maxMembers: true,
       isRecruiting: true,
+      recruitmentMode: true,
       color: true,
       emblem: true,
       createdById: true,
@@ -73,7 +76,9 @@ export async function listCommunityTeams(userId: string, communityId: string) {
       _count: { select: { members: { where: activeTeamMemberWhere(communityId) } } },
       game: { select: { name: true } },
       createdBy: { select: { discordName: true, memberships: { where: { communityId, status: "ACTIVE" }, select: { id: true } } } },
-      members: { where: activeTeamMemberWhere(communityId), select: { userId: true, joinedAt: true, user: { select: { discordName: true, communityMemberStats: { where: { communityId }, select: { xpTotal: true } } } } }, orderBy: { joinedAt: "asc" } },
+      members: { where: activeTeamMemberWhere(communityId), select: {
+        title: true, // affichage seul : aucun droit n'en dépend
+        userId: true, joinedAt: true, user: { select: { discordName: true, communityMemberStats: { where: { communityId }, select: { xpTotal: true } } } } }, orderBy: { joinedAt: "asc" } },
       sessions: {
         // `Session.date` est une heure murale de Paris, jamais comparable à `new Date()` (instant réel).
         where: { AND: [accessibleSessions, { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: wallClockNow() } }] },
@@ -97,11 +102,12 @@ export async function listMemberCommunityTeamOptions(userId: string, communityId
   return scopedDb.communityTeam.findMany({
     where: {
       communityId,
+      OR: [{ captainId: userId }, { captainId: null, createdById: userId }],
       members: { some: { userId, ...activeTeamMemberWhere(communityId) } },
     },
-    select: { id: true, name: true },
+    select: { id: true, name: true, members: { where: activeTeamMemberWhere(communityId), select: { userId: true } } },
     orderBy: { name: "asc" },
-  });
+  }).then((teams) => teams.map((team) => ({ ...team, memberIds: team.members.map(({ userId: memberId }) => memberId) })));
 }
 
 export async function canAttachSessionToTeam(userId: string, teamId: string, communityId: string): Promise<boolean> {
@@ -111,6 +117,7 @@ export async function canAttachSessionToTeam(userId: string, teamId: string, com
     where: {
       id: teamId,
       communityId,
+      OR: [{ captainId: userId }, { captainId: null, createdById: userId }],
       members: { some: { userId, ...activeTeamMemberWhere(communityId) } },
     },
     select: { id: true },
@@ -134,6 +141,7 @@ export async function assertSessionTeamLinkInTransaction(
     where: {
       id: teamId,
       communityId,
+      OR: [{ captainId: userId }, { captainId: null, createdById: userId }],
       community: { status: "ACTIVE", communityTeamsEnabled: true },
       members: { some: { userId, communityId, user: { memberships: { some: { communityId, status: "ACTIVE" } } } } },
     },
@@ -142,43 +150,64 @@ export async function assertSessionTeamLinkInTransaction(
   if (!team) throw new Error("invalid_session_team_link");
 }
 
-const TEAM_REJOIN_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Must be evaluated in the same serializable transaction as the membership write. */
-async function teamJoinEligibility(tx: Prisma.TransactionClient, userId: string, communityId: string): Promise<"eligible" | "already_team" | "cooldown"> {
+export async function teamJoinEligibility(tx: Prisma.TransactionClient, userId: string, communityId: string): Promise<"eligible" | "already_team" | "cooldown"> {
   const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
   if (await scopedDb.communityTeamMember.findFirst({ where: { userId, communityId }, select: { id: true } })) return "already_team";
   const membership = await tx.membership.findUnique({
     where: { communityId_userId: { communityId, userId } }, select: { lastTeamLeftAt: true },
   });
-  if (membership?.lastTeamLeftAt && membership.lastTeamLeftAt.getTime() + TEAM_REJOIN_WAIT_MS > Date.now()) return "cooldown";
+  if (teamCooldownEnd(membership?.lastTeamLeftAt)) return "cooldown";
   return "eligible";
+}
+
+/** Fin du délai de 7 jours après un départ (null : aucun délai en cours). Sert aux messages de refus « cooldown » : ils disent QUAND réessayer. */
+export async function teamCooldownEndFor(
+  client: Pick<Prisma.TransactionClient, "membership">, userId: string, communityId: string,
+): Promise<Date | null> {
+  const membership = await client.membership.findUnique({
+    where: { communityId_userId: { communityId, userId } }, select: { lastTeamLeftAt: true },
+  });
+  return teamCooldownEnd(membership?.lastTeamLeftAt);
 }
 
 export type TeamInput = {
   userId: string;
   communityId: string;
-  gameId: string;
+  /** Null : équipe créée par `/equipe creer` (nom seul), sans jeu principal. */
+  gameId: string | null;
   name: string;
   description: string;
   platform: string;
   maxMembers: number;
+  recruitmentMode?: TeamRecruitmentMode;
 };
 
-export async function createCommunityTeam(input: TeamInput): Promise<"created" | "limit" | "invalid_game" | "unavailable" | "already_team" | "cooldown"> {
+export async function createCommunityTeam(input: TeamInput): Promise<"created" | "limit" | "invalid_game" | "unavailable" | "already_team" | "cooldown" | "duplicate_name"> {
   if (await getCommunityTeamsCommunityId(input.userId) !== input.communityId) return "unavailable";
   const attempt = () => prisma.$transaction(async (tx) => {
     if (!await canUseTeams(tx, input.userId, input.communityId)) return "unavailable";
     const eligible = await teamJoinEligibility(tx, input.userId, input.communityId);
     if (eligible !== "eligible") return eligible;
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [input.communityId], includesDefault: false });
-    const game = await scopedDb.game.findUnique({ where: { id: input.gameId }, select: { id: true } });
-    if (!game) return "invalid_game";
+    if (input.gameId !== null) {
+      const game = await scopedDb.game.findUnique({ where: { id: input.gameId }, select: { id: true } });
+      if (!game) return "invalid_game";
+    }
+    // Nom unique par communauté, sans tenir compte de la casse ; une équipe dissoute (plus aucun membre) ne réserve plus son nom.
+    if (await scopedDb.communityTeam.findFirst({
+      where: { communityId: input.communityId, name: { equals: input.name, mode: "insensitive" }, members: { some: {} } }, select: { id: true },
+    })) return "duplicate_name";
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     if (await scopedDb.communityTeam.count({ where: { communityId: input.communityId, createdById: input.userId, createdAt: { gte: since } } }) >= 3) return "limit";
     const { userId, communityId, gameId, name, description, platform, maxMembers } = input;
     const team = await scopedDb.communityTeam.create({
-      data: { communityId, gameId, createdById: userId, captainId: userId, name, description, platform, maxMembers },
+      data: {
+        communityId, gameId, createdById: userId, captainId: userId, name, description, platform, maxMembers,
+        recruitmentMode: input.recruitmentMode ?? TeamRecruitmentMode.OPEN,
+        isRecruiting: (input.recruitmentMode ?? TeamRecruitmentMode.OPEN) !== TeamRecruitmentMode.CLOSED,
+      },
       select: { id: true },
     });
     await scopedDb.communityTeamMember.create({ data: { communityId: input.communityId, teamId: team.id, userId: input.userId } });
@@ -195,18 +224,22 @@ export async function createCommunityTeam(input: TeamInput): Promise<"created" |
   }
 }
 
-export async function joinCommunityTeam(userId: string, communityId: string, teamId: string): Promise<"joined" | "already" | "closed" | "full" | "missing" | "unavailable" | "already_team" | "cooldown"> {
+export async function joinCommunityTeam(userId: string, communityId: string, teamId: string, source: "DIRECT" | "INVITE_LINK" | "APPLICATION" = "DIRECT"): Promise<"joined" | "already" | "closed" | "application_required" | "missing" | "unavailable" | "already_team" | "cooldown" | "full"> {
   if (await getCommunityTeamsCommunityId(userId) !== communityId) return "unavailable";
   const attempt = () => prisma.$transaction(async (tx) => {
     if (!await canUseTeams(tx, userId, communityId)) return "unavailable";
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-    const team = await scopedDb.communityTeam.findFirst({ where: { id: teamId, communityId } });
+    const team = await scopedDb.communityTeam.findFirst({ where: { id: teamId, communityId }, select: { id: true, isRecruiting: true, recruitmentMode: true, maxMembers: true } });
     if (!team) return "missing";
-    if (!team.isRecruiting) return "closed";
     if (await scopedDb.communityTeamMember.findUnique({ where: { teamId_userId: { teamId, userId } } })) return "already";
+    if (!team.isRecruiting || team.recruitmentMode === TeamRecruitmentMode.CLOSED) return "closed";
+    if (source === "DIRECT" && team.recruitmentMode === TeamRecruitmentMode.APPLICATION) return "application_required";
+    if (source === "DIRECT" && team.recruitmentMode === TeamRecruitmentMode.INVITE_ONLY) return "closed";
+    if (source === "APPLICATION" && team.recruitmentMode === TeamRecruitmentMode.INVITE_ONLY) return "closed";
+    if (source === "INVITE_LINK" && team.recruitmentMode === TeamRecruitmentMode.APPLICATION) return "application_required";
     const eligible = await teamJoinEligibility(tx, userId, communityId);
     if (eligible !== "eligible") return eligible;
-    if (await scopedDb.communityTeamMember.count({ where: { teamId, communityId, ...activeTeamMemberWhere(communityId) } }) >= team.maxMembers) return "full";
+    if (await scopedDb.communityTeamMember.count({ where: { teamId, communityId, ...activeTeamMemberWhere(communityId) } }) >= teamCapacity(team.maxMembers)) return "full";
     await scopedDb.communityTeamMember.create({ data: { communityId, teamId, userId } });
     return "joined";
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -231,14 +264,29 @@ export async function recordTeamDissolution(actorId: string, communityId: string
   }
 }
 
+/** Défi d'ÉQUIPE « en cours » de cette équipe : tentative rattachée à l'équipe (`teamId`), soumise au vote, ou attribuée ET non expirée.
+ * Un défi SOLO (`teamId` nul) n'est jamais compté : il reste au joueur. Une tentative ASSIGNED dont l'échéance est passée n'est plus en
+ * cours (aucun statut « expiré » n'existe : sans ce filtre, un vieux défi d'équipe jamais clos bloquait pour toujours). */
+function liveTeamAttemptWhere(communityId: string, teamId: string): Prisma.TowerChallengeAttemptWhereInput {
+  return { communityId, teamId, OR: [{ status: "SUBMITTED" }, { status: "ASSIGNED", expiresAt: { gt: new Date() } }] };
+}
+
+/** Titre du défi d'équipe en cours qui bloque (le plus récent), pour NOMMER le blocage dans le message ; null s'il n'y en a pas. */
+export async function blockingTeamChallengeTitle(scopedDb: Prisma.TransactionClient, communityId: string, teamId: string): Promise<string | null> {
+  const attempt = await scopedDb.towerChallengeAttempt.findFirst({
+    where: liveTeamAttemptWhere(communityId, teamId),
+    orderBy: { assignedAt: "desc" },
+    select: { title: true },
+  });
+  return attempt?.title ?? null;
+}
+
 /** Blocages COMMUNS de toute dissolution (manuelle ou au départ du dernier membre, D5) : défi non terminé, signalement ouvert sur
  * un des salons enregistrés, contestation Tower ouverte sur un défi de l'équipe. Même lecture partout, jamais deux règles. */
 export async function dissolutionBlocker(
   scopedDb: Prisma.TransactionClient, communityId: string, teamId: string,
 ): Promise<"active_challenges" | "open_report_or_appeal" | null> {
-  const pending = await scopedDb.towerChallengeAttempt.count({
-    where: { communityId, teamId, status: { in: ["ASSIGNED", "SUBMITTED"] } },
-  });
+  const pending = await scopedDb.towerChallengeAttempt.count({ where: liveTeamAttemptWhere(communityId, teamId) });
   if (pending) return "active_challenges";
   const space = await scopedDb.discordTeamSpace.findUnique({ where: { teamId }, select: { channelId: true, voiceChannelId: true } });
   const channels = [space?.channelId, space?.voiceChannelId].filter((id): id is string => Boolean(id));
@@ -287,6 +335,11 @@ export async function leaveCommunityTeam(
       });
       return "dissolved_last_member";
     }
+    // Un membre qui PARTICIPE à un défi d'équipe en cours de SON équipe ne part pas avant la fin (un défi solo ne bloque jamais).
+    const participates = await scopedDb.towerChallengeAttemptParticipant.count({
+      where: { communityId, userId, attempt: liveTeamAttemptWhere(communityId, teamId) },
+    });
+    if (participates) return "active_challenges";
     if ((team.captainId ?? team.createdById) === userId) {
       const changed = await scopedDb.communityTeam.updateMany({
         where: { id: teamId, communityId, captainId: team.captainId },
@@ -339,8 +392,39 @@ export async function setCommunityTeamRecruitment(userId: string, communityId: s
       : team.createdBy.memberships.length > 0;
     const leaderId = activeCaptain ? configuredCaptainId : team.members[0]?.userId;
     if (leaderId !== userId) return "missing";
-    if (open && team._count.members >= team.maxMembers) return "full";
-    const updated = await scopedDb.communityTeam.updateMany({ where: { id: teamId, communityId }, data: { isRecruiting: open, captainLastActivityAt: new Date() } });
+    if (open && team._count.members >= teamCapacity(team.maxMembers)) return "full";
+    const updated = await scopedDb.communityTeam.updateMany({ where: { id: teamId, communityId }, data: { isRecruiting: open, recruitmentMode: open ? TeamRecruitmentMode.OPEN : TeamRecruitmentMode.CLOSED, captainLastActivityAt: new Date() } });
+    return updated.count ? "saved" : "missing";
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+export async function setCommunityTeamRecruitmentMode(
+  userId: string, communityId: string, teamId: string, mode: TeamRecruitmentMode,
+): Promise<"saved" | "full" | "missing" | "unavailable"> {
+  if (await getCommunityTeamsCommunityId(userId) !== communityId) return "unavailable";
+  return prisma.$transaction(async (tx) => {
+    if (!await canUseTeams(tx, userId, communityId)) return "unavailable";
+    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+    const team = await scopedDb.communityTeam.findFirst({
+      where: { id: teamId, communityId, members: { some: { userId, ...activeTeamMemberWhere(communityId) } } },
+      select: {
+        id: true, captainId: true, createdById: true, maxMembers: true,
+        createdBy: { select: { memberships: { where: { communityId, status: "ACTIVE" }, select: { id: true } } } },
+        captain: { select: { memberships: { where: { communityId, status: "ACTIVE" }, select: { id: true } } } },
+        members: { where: activeTeamMemberWhere(communityId), orderBy: { joinedAt: "asc" }, take: 1, select: { userId: true } },
+        _count: { select: { members: { where: activeTeamMemberWhere(communityId) } } },
+      },
+    });
+    if (!team) return "missing";
+    const captainId = team.captainId ?? team.createdById;
+    const captainActive = team.captainId ? Boolean(team.captain?.memberships.length) : team.createdBy.memberships.length > 0;
+    const leaderId = captainActive ? captainId : team.members[0]?.userId;
+    if (leaderId !== userId) return "missing";
+    if (mode !== TeamRecruitmentMode.CLOSED && mode !== TeamRecruitmentMode.INVITE_ONLY && team._count.members >= teamCapacity(team.maxMembers)) return "full";
+    const updated = await scopedDb.communityTeam.updateMany({
+      where: { id: teamId, communityId },
+      data: { recruitmentMode: mode, isRecruiting: mode !== TeamRecruitmentMode.CLOSED, captainLastActivityAt: new Date() },
+    });
     return updated.count ? "saved" : "missing";
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
@@ -412,6 +496,8 @@ export async function transferCommunityTeamCaptain(
  */
 export async function dissolveCommunityTeam(
   userId: string, communityId: string, teamId: string,
+  /** `creator` : seul le CRÉATEUR de l'équipe (`createdById`) dissout (`/equipe dissoudre`) ; défaut : le capitaine. */
+  options: { authority?: "captain" | "creator" } = {},
 ): Promise<"dissolved" | "active_challenges" | "open_report_or_appeal" | "invalid" | "unavailable"> {
   if (await getCommunityTeamsCommunityId(userId) !== communityId) return "unavailable";
   const result = await prisma.$transaction(async tx => {
@@ -420,7 +506,8 @@ export async function dissolveCommunityTeam(
     const team = await scopedDb.communityTeam.findFirst({ where: { id: teamId, communityId },
       select: { captainId: true, createdById: true, isRecruiting: true,
         members: { select: { userId: true } } } });
-    if (!team || (team.captainId ?? team.createdById) !== userId || team.members.length === 0) return "invalid";
+    const authorityId = options.authority === "creator" ? team?.createdById : team && (team.captainId ?? team.createdById);
+    if (!team || authorityId !== userId || team.members.length === 0) return "invalid";
     const blocked = await dissolutionBlocker(scopedDb, communityId, teamId);
     if (blocked) return blocked;
     await scopedDb.communityTeam.update({

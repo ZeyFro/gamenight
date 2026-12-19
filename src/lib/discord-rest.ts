@@ -1178,6 +1178,25 @@ export async function archiveThread(input: ArchiveThreadInput): Promise<DiscordR
   });
 }
 
+export interface RenameThreadInput {
+  threadId: string;
+  name: string;
+  deadline: Date;
+  now?: Date;
+}
+
+/** Renomme un fil (le nom est borné à 100 caractères, comme à la création). Ne touche ni à l'archivage ni aux membres. */
+export async function renameThread(input: RenameThreadInput): Promise<DiscordRestResult<ThreadInfo>> {
+  return discordRequest({
+    method: "PATCH",
+    path: `/channels/${input.threadId}`,
+    body: { name: normalizeThreadName(input.name) },
+    deadline: input.deadline,
+    now: input.now,
+    parse: parseThread,
+  });
+}
+
 export interface OpenDmChannelInput {
   userId: string;
   deadline: Date;

@@ -45,7 +45,8 @@ describe("conditions pour postuler", () => {
   it("refuse un membre, un recrutement fermé, une équipe complète et un doublon en attente", () => {
     expect(teamApplicationBlock({ ...base, isMember: true })).toBe("already_member");
     expect(teamApplicationBlock({ ...base, isRecruiting: false })).toBe("closed");
-    expect(teamApplicationBlock({ ...base, activeMembers: 4 })).toBe("full");
+    expect(teamApplicationBlock({ ...base, activeMembers: 50 })).toBe("full");
+    expect(teamApplicationBlock({ ...base, activeMembers: 4 })).toBeNull(); // ancienne capacité de 4 : la règle des 50 s'applique
     expect(teamApplicationBlock({ ...base, existingStatus: "PENDING" })).toBe("pending");
   });
 });

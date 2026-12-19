@@ -155,7 +155,7 @@ Attribution, retrait et création **idempotents** (jamais de doublon), rôle cr�
 
 ## Groupe 3 — Équipes et espaces d'équipe
 
-**Risque : élevé.** Crée des **salons** (un écrit privé et un vocal privé **permanents**) par équipe, **sans aucun rôle d'équipe** : la création d'équipe consomme 2 salons du plafond de 500 salons du serveur (le plafond de 250 rôles n'est pas concerné).
+**Risque : élevé.** Crée **un salon écrit privé permanent** par équipe (plus de vocal depuis le 05/12/2026 ; les vocaux déjà créés restent gérés), **sans aucun rôle d'équipe** : la création d'équipe consomme 1 salon du plafond de 500 salons du serveur (le plafond de 250 rôles n'est pas concerné).
 
 ### Variables
 
@@ -166,6 +166,7 @@ Attribution, retrait et création **idempotents** (jamais de doublon), rôle cr�
 | `TEAM_RECRUITMENT_CRITERIA_ENABLED` | Vercel | `true` (critères de recrutement affichés) |
 | `DISCORD_PROJECT_COMMAND_ENABLED` puis `DISCORD_PROJECT_WRITE_ENABLED` | Vercel | `true` (`/projet`) |
 | `DISCORD_TEAM_SPACES_ENABLED` | Vercel | `true` (**en dernier**) ; exige executor, bot (droit « Gérer les salons »), `communityTeamsEnabled` et un serveur relié |
+| `DISCORD_TEAM_SPACES_CATEGORY_ID` | Vercel | optionnel : identifiant de la catégorie « LE HALL DES ÉQUIPES » où créer les nouveaux salons d'équipe ; absent ou invalide = salons sans catégorie. Le salon créé (texte seul, plus de vocal) porte le nom de l'équipe seul (`apex-squad` pour « Apex Squad », suffixe `-2` en cas de doublon) |
 | `DISCORD_TEAM_SPACES_MAX_PER_COMMUNITY` | Vercel | par défaut 20 espaces **actifs** (les espaces archivés ou supprimés ne comptent plus) : **laisser le défaut**, ou mettre une valeur basse (2 ou 3) pour tester le comportement « quota atteint » |
 
 Migrations : `20261118110000_discord_team_space` puis `20261118110100_discord_team_space_voice` (sans elles, `migration_required` et aucune écriture Discord).
@@ -179,7 +180,7 @@ Retirer `DISCORD_TEAM_SPACES_ENABLED` en premier : plus aucune création, plus a
 1. `/equipe liste` : les équipes du serveur, sans erreur.
 2. `/equipe moi` : ses équipes (ou « aucune »).
 3. `/equipe rejoindre equipe_id:<identifiant>` (l'identifiant est donné par `/equipe liste`) : il rejoint l'équipe ; **aucun rôle** ne lui est attribué : il reçoit directement l'accès aux deux salons de l'équipe (permissions posées membre par membre).
-4. Avec `DISCORD_TEAM_SPACES_ENABLED` : **deux salons privés** (un écrit, un vocal) apparaissent à la création de l'équipe, **sans aucun rôle d'équipe** ; **seuls les membres de l'équipe les voient** (@everyone n'a pas « Voir les salons »). Le testeur membre voit les salons ; un compte non membre de l'équipe **ne les voit pas**.
+4. Avec `DISCORD_TEAM_SPACES_ENABLED` : **un salon privé écrit** (nommé d'après l'équipe, dans la catégorie « LE HALL DES ÉQUIPES » si `DISCORD_TEAM_SPACES_CATEGORY_ID` est posé) apparaît à la création de l'équipe, sans vocal, **sans aucun rôle d'équipe** ; **seuls les membres de l'équipe les voient** (@everyone n'a pas « Voir les salons »). Le testeur membre voit les salons ; un compte non membre de l'équipe **ne les voit pas**.
 5. `/projet liste` puis `/projet voir`, puis (avec l'écriture) `/projet creer`, `/projet rejoindre`, `/projet quitter` : mêmes équipes, 2 à 8 places.
 6. Quitter l'équipe (depuis l'application, ou `/projet quitter` avec l'écriture activée) : l'accès aux salons **disparaît** au passage suivant de l'executor.
 
@@ -323,7 +324,7 @@ Textes d'ouverture lisibles, profil masquable **sans fuite** (un profil masqué 
 | Besoin | Fonction | Interrupteur | Durée de vie |
 | --- | --- | --- | --- |
 | Un vocal **temporaire** pour une soirée | **Espace temporaire de soirée** : un fil privé **et** un vocal privé créés **30 minutes avant** le début d'une soirée planifiée qui a au moins un invité actif ; supprimés après la fin **seulement si le vocal est vide** | `SESSION_VISIBILITY_ENABLED` (+ `NOTIFICATION_EXECUTOR_ENABLED`, `DISCORD_BOT_TOKEN`, serveur et salon des soirées configurés) ; création et nettoyage par le cron `/api/cron/reminders` ; migration `20261118130300_session_visibility_waitlist` | Temporaire (supprimé quand la soirée est finie et le vocal vide) |
-| Un vocal **permanent** pour une équipe | Espace d'équipe | `DISCORD_TEAM_SPACES_ENABLED` | Permanent (archivé = renommé, jamais supprimé) |
+| Un vocal pour une équipe | **Plus créé** (décision du 05/12/2026) ; les vocaux d'équipe déjà existants restent gérés | `DISCORD_TEAM_SPACES_ENABLED` | Existants : archivé = renommé, supprimé à la dissolution |
 | Un vocal réservé aux boosters | Salons boosters | `DISCORD_BOOSTERS_ENABLED` | Permanent |
 
 **Solution la plus simple pour tester un vocal temporaire** : allumer `SESSION_VISIBILITY_ENABLED` et créer une **soirée planifiée dans un peu plus de 30 minutes**, avec le compte de test invité. Au passage du cron `reminders` après T-30 min, le **vocal privé** apparaît (visible des seuls participants) ; après la fin de la soirée et quand il est vide, il est supprimé aux passages suivants.

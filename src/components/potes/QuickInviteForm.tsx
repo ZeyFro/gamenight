@@ -29,10 +29,10 @@ export function QuickInviteForm({ guestId, sessions }: { guestId: string; sessio
   );
 }
 
-/** Lien de repli quand je n'ai aucune soirée à venir à inviter. */
-export function NewSessionLink() {
+/** Lien de repli vers le vrai formulaire, avec le pote proposé présélectionné. */
+export function NewSessionLink({ guestId }: { guestId: string }) {
   return (
-    <Link href="/sessions/new" className="text-xs text-accent hover:underline">
+    <Link href={`/sessions?notifyUserId=${encodeURIComponent(guestId)}#nouvelle-soiree`} className="text-xs text-accent hover:underline">
       Créer une soirée pour pouvoir inviter
     </Link>
   );

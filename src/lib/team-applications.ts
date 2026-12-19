@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { getScopedPrisma, scopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
-import { getCommunityTeamsCommunityId, joinCommunityTeam } from "@/lib/community-teams";
+import { getCommunityTeamsCommunityId, joinCommunityTeam, teamCooldownEndFor } from "@/lib/community-teams";
 import { prisma } from "@/lib/prisma";
 import { isTeamApplicationsEnabled, teamApplicationBlock, type ApplyBlock } from "@/lib/team-applications-rules";
 import { isTeamRecruitersEnabled } from "@/lib/team-recruiters-rules";
@@ -45,7 +45,7 @@ export async function applyToTeam(userId: string, communityId: string, input: { 
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
     const team = await scopedDb.communityTeam.findFirst({
       where: { id: input.teamId, communityId },
-      select: { isRecruiting: true, maxMembers: true },
+      select: { isRecruiting: true, recruitmentMode: true, maxMembers: true },
     });
     if (!team) return "missing";
     const [member, activeMembers, existing] = await Promise.all([
@@ -54,7 +54,7 @@ export async function applyToTeam(userId: string, communityId: string, input: { 
       scopedDb.teamApplication.findUnique({ where: { teamId_applicantId: { teamId: input.teamId, applicantId: userId } }, select: { status: true } }),
     ]);
     const block = teamApplicationBlock({
-      isMember: Boolean(member), isRecruiting: team.isRecruiting, activeMembers, maxMembers: team.maxMembers,
+      isMember: Boolean(member), isRecruiting: team.isRecruiting, recruitmentMode: team.recruitmentMode, activeMembers, maxMembers: team.maxMembers,
       existingStatus: existing?.status ?? null,
     });
     if (block) return block;
@@ -80,7 +80,7 @@ export async function withdrawTeamApplication(userId: string, communityId: strin
   return updated.count ? "withdrawn" : "missing";
 }
 
-export type DecideResult = "accepted" | "declined" | "closed" | "full" | "already_team" | "cooldown" | "missing" | "forbidden" | "unavailable";
+export type DecideResult = "accepted" | "declined" | "closed" | "application_required" | "full" | "already_team" | "cooldown" | "missing" | "forbidden" | "unavailable";
 
 /** Le recruteur nommé décide au même titre que le capitaine, seulement s'il est toujours membre actif de l'équipe. */
 async function isActiveRecruiter(communityId: string, teamId: string, userId: string): Promise<boolean> {
@@ -113,8 +113,8 @@ export async function decideTeamApplication(userId: string, communityId: string,
   if (!application) return "missing";
   if (leaderIdOf(application.team) !== userId && !await isActiveRecruiter(communityId, application.teamId, userId)) return "forbidden";
   if (accept) {
-    const joined = await joinCommunityTeam(application.applicantId, communityId, application.teamId);
-    if (joined === "closed" || joined === "full" || joined === "already_team" || joined === "cooldown") return joined;
+    const joined = await joinCommunityTeam(application.applicantId, communityId, application.teamId, "APPLICATION");
+    if (joined === "closed" || joined === "application_required" || joined === "full" || joined === "already_team" || joined === "cooldown") return joined;
     if (joined === "missing" || joined === "unavailable") return "unavailable";
   }
   const updated = await scopedDb.teamApplication.updateMany({
@@ -124,6 +124,16 @@ export async function decideTeamApplication(userId: string, communityId: string,
   if (!updated.count) return "missing";
   if (accept) await requestTeamSpaceMemberSync({ communityId, teamId: application.teamId, discordId: application.applicant.discordId });
   return accept ? "accepted" : "declined";
+}
+
+/**
+ * Fin du délai de 7 jours du CANDIDAT d'une candidature, pour dire au responsable quand réessayer après un refus « cooldown »
+ * (null si introuvable ou plus de délai). À n'appeler qu'après `decideTeamApplication`, qui a vérifié le droit de décider.
+ */
+export async function applicantCooldownEnd(userId: string, communityId: string, applicationId: string): Promise<Date | null> {
+  const scopedDb = await getScopedPrisma(userId);
+  const application = await scopedDb.teamApplication.findFirst({ where: { id: applicationId, communityId }, select: { applicantId: true } });
+  return application ? teamCooldownEndFor(prisma, application.applicantId, communityId) : null;
 }
 
 /** Candidatures en attente sur les équipes dont l'utilisateur est le responsable ou un recruteur nommé. */

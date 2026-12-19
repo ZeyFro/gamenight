@@ -19,7 +19,7 @@ export async function BadgesTab() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-muted">
-        Achievements automatiques, débloqués sans action volontaire. Réservé
+        Succès automatiques, débloqués sans action volontaire. Réservé
         aux administrateurs du groupe : les autres membres ne peuvent ni voir
         ni modifier cette liste.
       </p>

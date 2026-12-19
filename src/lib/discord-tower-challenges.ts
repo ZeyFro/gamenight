@@ -6,11 +6,13 @@ import type { InteractionOutput } from "@/lib/discord-interactions";
 import type { DiscordActionRow } from "@/lib/discord-rest";
 import { editSetupResponse, getTowerProofMessage } from "@/lib/discord-rest";
 import { logger } from "@/lib/logger";
-import { claimSoloTowerChallenge, getTowerChallengeState, resolveTowerDiscordActor,
+import { getTowerChallengeState, resolveTowerDiscordActor,
   settleTowerChallenge, submitTowerChallengeProof, voteTowerChallenge, getTowerSeasonLeaderboard,
   getTowerSeasonVote, castTowerSeasonVote, getTeamDailyTowerChallenge, listDiscordTowerTeams,
   joinTowerTeamChallenge, confirmTowerTeamParticipant } from "@/lib/tower-challenges";
-import { captureTowerMeasureBaseline, reportTowerChallengeDoubt } from "@/lib/tower-steam-measure";
+import { reportTowerChallengeDoubt } from "@/lib/tower-steam-measure";
+import { drawSoloTowerChallenge } from "@/lib/tower-solo-draw";
+import { towerProofExpectation } from "@/lib/tower-proof-expectation";
 
 const snowflake = z.string().regex(/^[0-9]{16,20}$/);
 const commonSchema = z.object({
@@ -85,7 +87,7 @@ function renderState(state: State) {
   const proofCode = latest?.allowsPastProof
     ? `\n${towerProofRuleNotice(true)}`
     : latest?.proofCode
-    ? `\nCode de preuve : **${latest.proofCode}**. Inscris-le dans le jeu si possible, sinon dans la composition GameNight qui accompagne la capture. Il associe les éléments, mais ne prouve pas la date de capture.` : "";
+    ? "\n" + (towerProofExpectation({ allowsPastProof: false, proofCode: latest.proofCode }) ?? "").replace(`Code de preuve : ${latest.proofCode}.`, `Code de preuve : **${latest.proofCode}**.`) : "";
   const measure = !expired && latest?.measureKind && latest.status === "ASSIGNED"
     ? latest.measureStatus === "PRIVATE"
       ? "\n🔒 Mesure Steam impossible (profil privé ou non lié) : dépose une preuve, la communauté votera."
@@ -257,7 +259,10 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const confirmTeam = /^gn:tower:confirm:([a-zA-Z0-9_-]{1,64}):([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   if ((!action && !proof && !view && !vote && !doubt && !settle && !seasonBallot && !team && !joinTeam && !confirmTeam) || (i.type === 5 && !proof) || (i.type === 3 && i.data.component_type !== 2)) return { status: 400 };
   // Mauvais salon (commande ou bouton) : réponse privée qui dit où l’utiliser, jamais un 400 nu.
-  if (!towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
+  // Les commandes /tower (défi, progression, classement, vote, équipe) répondent dans tous les salons (décision de Maxime du 07/12).
+  // Seuls les dépôts et votes de preuve restent liés au salon des épreuves, où vivent les fils de vote.
+  const proofFlow = Boolean(proof || vote || doubt || settle);
+  if (proofFlow && !towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return quiet("Les défis de la Tour ne sont pas encore ouverts.");
   if (i.type === 3 && proof) return { status: 200, body: proofModal(proof[1]) };
   const messageId = i.type === 3 ? i.message.id : null;
@@ -323,13 +328,11 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
             if (state.status === "TEAM_CHALLENGE") { response = renderTeamState(state); response.content = feedback.JOINED + "\n\n" + response.content; }
           }
         } else if (action?.[1] === "claim" || action?.[1] === "mine" || view) {
-          const claim = action?.[1] === "claim" ? await claimSoloTowerChallenge({ ...actor, requestKey: i.id }) : null;
+          const claim = action?.[1] === "claim" ? await drawSoloTowerChallenge({ ...actor, requestKey: i.id }) : null;
           if (!claim || claim.status === "CLAIMED") {
             const state = await getTowerChallengeState({ ...actor, ...(view ? { attemptId: view[1] } : claim?.status === "CLAIMED" ? { attemptId: claim.attemptId } : {}) });
             if (state.status === "STATE") response = renderState(state);
           } else response.content = feedback[claim.status] ?? response.content;
-          // Défi mesuré Steam : départ du temps de jeu relevé dès l'attribution (le cron prend le relais en cas d'échec).
-          if (claim?.status === "CLAIMED" && !claim.replayed && claim.measured) await captureTowerMeasureBaseline({ ...actor, attemptId: claim.attemptId });
         } else if (submittedProof && proof) {
           const source = await getTowerProofMessage({ channelId: submittedProof.proofChannelId, messageId: submittedProof.proofMessageId, deadline: new Date(Date.now() + 10000) });
           if (!source.ok || source.data.authorId !== i.member.user.id) response.content = "Je ne peux pas confirmer que ce message de preuve t’appartient.";

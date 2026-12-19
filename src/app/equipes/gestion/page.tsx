@@ -83,9 +83,9 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
         </label>
         <button type="submit" className="rounded-lg border border-border px-4 py-2">Transmettre</button>
       </form>
-      <form action={dissolveCommunityTeamAction} className="mt-6 grid gap-3 border-t border-border pt-4">
+      {team.createdById === user.id && <form action={dissolveCommunityTeamAction} className="mt-6 grid gap-3 border-t border-border pt-4">
         <input type="hidden" name="teamId" value={team.id} />
-        <p className="text-sm">Dissoudre l’équipe : impossible tant qu’un défi est en cours. Les anciennes récompenses restent conservées.</p>
+        <p className="text-sm">Dissoudre l’équipe (réservé à son créateur) : impossible tant qu’un défi est en cours. Les anciennes récompenses restent conservées.</p>
         <label className="grid gap-1">Pour confirmer, sélectionne Dissoudre
           <select name="confirm" required className="rounded-lg border border-border bg-background p-3">
             <option value="">Ne rien faire</option>
@@ -93,7 +93,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
           </select>
         </label>
         <button type="submit" className="rounded-lg border border-border px-4 py-2">Confirmer la dissolution</button>
-      </form>
+      </form>}
     </section>)}
     <Link href="/equipes" className="text-accent underline">Retour aux équipes</Link>
   </main>;

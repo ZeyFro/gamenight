@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * compréhensible par un nouveau venu : une phrase, un exemple concret, aucun jeton à recopier.
  */
 describe("(A13) aide du rappel personnalisé de soirée", () => {
-  const page = readFileSync("src/app/sessions/page.tsx", "utf8");
+  const page = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
 
   it("n'affiche plus les jetons {pote}, {jeu} ni {heure} dans l'aide ni dans l'exemple", () => {
     expect(page).not.toContain("{pote}");

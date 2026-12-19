@@ -86,6 +86,16 @@ describe("substituteVariables", () => {
 });
 
 describe("pickMessageTemplate", () => {
+  it("traduit l’ancien modèle de badge enregistré sans modifier les noms ni les annonces personnalisées", async () => {
+    const vars = { user: "Zoé", badge_icon: "⭐", badge_name: "Superstar", rarity: "Commun" };
+    findMany.mockResolvedValue([{ text: "⚡ {user} unlock {badge_icon} {badge_name}, {rarity} édition !" }]);
+    expect(await pickMessageTemplate("BADGE_UNLOCKED", vars)).toBe("⚡ Zoé débloque ⭐ Superstar (Commun) !");
+    findMany.mockResolvedValue([{ text: "⚡ {user} débloque {badge_icon} {badge_name}, édition {rarity} !" }]);
+    expect(await pickMessageTemplate("BADGE_UNLOCKED", vars)).toBe("⚡ Zoé débloque ⭐ Superstar (Commun) !");
+    findMany.mockResolvedValue([{ text: "Bravo {user} pour {badge_name} !" }]);
+    expect(await pickMessageTemplate("BADGE_UNLOCKED", vars)).toBe("Bravo Zoé pour Superstar !");
+  });
+
   it("interroge les templates actifs de la catégorie", async () => {
     findMany.mockResolvedValue([{ text: "Hello {user}" }]);
     expect(await pickMessageTemplate("BADGE_UNLOCKED", { user: "Zoé" })).toBe("Hello Zoé");

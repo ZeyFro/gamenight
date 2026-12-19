@@ -26,7 +26,7 @@ export default async function GameSuggestionsPage({ searchParams }: { searchPara
       </fieldset>
       <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">Chercher des jeux</button>
     </form>
-    <Link href="/profil/parametres" className="text-sm text-accent underline">Renseigner mes préférences et refus</Link>
+    <Link href="/profil/jeux" className="text-sm text-accent underline">Renseigner mes préférences et refus</Link>
     {result.error && <p role="alert">La sélection est invalide ou contient une personne devenue inaccessible. Aucune suggestion n’est calculée sur une sélection réduite.</p>}
     {!selected.length && <p>Choisis au moins un participant.</p>}
     {result.unknownMetadataCount > 0 && <p role="status" className="text-sm text-muted">Certaines fiches n’ont pas assez de données pour vérifier les refus et restent hors des suggestions. Leurs détails peuvent être actualisés depuis la fiche du jeu.</p>}

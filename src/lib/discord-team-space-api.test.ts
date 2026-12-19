@@ -35,6 +35,62 @@ describe("permissions d’espace", () => {
   });
 });
 
+describe("création dans la catégorie des salons d’équipe", () => {
+  const CATEGORY = "300000000000000009";
+  const overwrites = [
+    { target: "everyone" as const, deny: "1024" },
+    { target: "member" as const, userId: USER, allow: "3072" },
+  ];
+
+  it("envoie parent_id ET les overwrites complets (rien n'est hérité de la catégorie)", async () => {
+    rest.createSetupChannel.mockReset();
+    rest.createSetupChannel.mockResolvedValue({ ok: true, data: { id: "chan-1", name: "rangers", type: 0, guild_id: GUILD } });
+    const api = createDiscordTeamSpaceApi(new Date(Date.now() + 20_000));
+    await api.createChannel(GUILD, "rangers", 0, overwrites, null, CATEGORY);
+    expect(rest.createSetupChannel).toHaveBeenCalledTimes(1);
+    expect(rest.createSetupChannel.mock.calls[0][0].channel).toEqual({
+      name: "rangers",
+      type: 0,
+      parent_id: CATEGORY,
+      permission_overwrites: [
+        { id: GUILD, type: 0, allow: "0", deny: "1024" },
+        { id: USER, type: 1, allow: "3072", deny: "0" },
+      ],
+    });
+  });
+
+  it("catégorie disparue (404, 10003 ou 50035) : une seule nouvelle tentative sans catégorie, mêmes overwrites", async () => {
+    for (const failure of [
+      { ok: false, kind: "not_found", message: "x", retryable: false },
+      { ok: false, kind: "invalid_request", discordCode: 10003, message: "x", retryable: false },
+      { ok: false, kind: "invalid_request", discordCode: 50035, message: "x", retryable: false },
+    ]) {
+      rest.createSetupChannel.mockReset();
+      rest.createSetupChannel
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce({ ok: true, data: { id: "chan-2", name: "rangers", type: 2, guild_id: GUILD } });
+      const api = createDiscordTeamSpaceApi(new Date(Date.now() + 20_000));
+      expect(await api.createChannel(GUILD, "🔊 Rangers", 2, overwrites, null, CATEGORY)).toBe("chan-2");
+      const [first, second] = rest.createSetupChannel.mock.calls.map((call) => call[0].channel);
+      expect(first.parent_id).toBe(CATEGORY);
+      expect(second).not.toHaveProperty("parent_id");
+      expect(second.permission_overwrites).toEqual(first.permission_overwrites);
+    }
+  });
+
+  it("un autre échec (permission) n'est pas rejoué sans catégorie ; sans catégorie, aucune seconde tentative", async () => {
+    rest.createSetupChannel.mockReset();
+    rest.createSetupChannel.mockResolvedValue({ ok: false, kind: "auth_or_permission", message: "403", retryable: false });
+    const api = createDiscordTeamSpaceApi(new Date(Date.now() + 20_000));
+    await expect(api.createChannel(GUILD, "rangers", 0, overwrites, null, CATEGORY)).rejects.toThrow("discord_auth_or_permission");
+    expect(rest.createSetupChannel).toHaveBeenCalledTimes(1);
+    rest.createSetupChannel.mockReset();
+    rest.createSetupChannel.mockResolvedValue({ ok: false, kind: "not_found", message: "x", retryable: false });
+    await expect(api.createChannel(GUILD, "rangers", 0, overwrites, null, null)).rejects.toThrow("discord_not_found");
+    expect(rest.createSetupChannel).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("adaptateur sous l’executor", () => {
   it("crée le salon vocal (type 2) avec les overwrites privés du plan", async () => {
     const deadline = new Date(Date.now() + 20_000);

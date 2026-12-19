@@ -14,6 +14,11 @@ export interface MissingPlayer {
 
 export interface ProposalAvailability {
   owners: User[];
+  /**
+   * Joueurs comptés pour le quorum du jeu : propriétaires disponibles UNION
+   * votants (un vote est une déclaration de présence, même sans le jeu en
+   * bibliothèque), dédoublonnés par personne. Nom historique conservé.
+   */
   availableOwners: User[];
   jouable: boolean;
   /** Votants pour ce jeu qui ne comptent pas comme joueurs, avec la raison. */
@@ -25,16 +30,21 @@ type OwnerWithSlots = User & {
   availabilityOverrides: (OverrideForDate & { date: Date })[];
 };
 
+type VoterWithOverrides = User & { availabilityOverrides?: (OverrideForDate & { date: Date })[] };
+
 /**
  * Un possesseur est compté s'il est dispo sur le créneau OU s'il a voté pour
  * le jeu (le vote est une déclaration de présence : sans créneau saisi, il ne
  * doit pas être écarté) ; une indisponibilité explicite du jour l'emporte.
+ * Un votant qui ne possède PAS le jeu est compté lui aussi (recette du 04/12,
+ * « Rob Run » : 3 votes, aucun propriétaire, soirée annulée à tort), sauf
+ * indisponibilité explicite du jour. Personne n'est compté deux fois.
  */
 export function resolveProposalAvailability(
   game: Pick<Game, "minPlayers" | "maxPlayers">,
   sessionDate: Date,
   owners: OwnerWithSlots[],
-  voters: User[]
+  voters: VoterWithOverrides[]
 ): ProposalAvailability {
   const voterIds = new Set(voters.map((v) => v.id));
   const missing: MissingPlayer[] = [];
@@ -48,10 +58,19 @@ export function resolveProposalAvailability(
     return ok;
   });
   const ownerIds = new Set(owners.map((o) => o.id));
-  for (const v of voters) if (!ownerIds.has(v.id)) missing.push({ name: v.discordName, reason: "no_game" });
+  const seen = new Set(availableOwners.map((o) => o.id));
+  const nonOwnerVoters: User[] = [];
+  for (const v of voters) {
+    if (ownerIds.has(v.id) || seen.has(v.id)) continue;
+    seen.add(v.id);
+    const override = v.availabilityOverrides?.find((o) => sameUtcDate(o.date, sessionDate));
+    if (override?.available === false) missing.push({ name: v.discordName, reason: "unavailable" });
+    else nonOwnerVoters.push(v);
+  }
+  const players = [...availableOwners, ...nonOwnerVoters];
   // 2 par défaut si non renseigné (cohérent avec l'ajout manuel et l'import Steam).
-  const jouable = isPlayerCountCompatible(game.minPlayers, game.maxPlayers, availableOwners.length);
-  return { owners, availableOwners, jouable, missing };
+  const jouable = isPlayerCountCompatible(game.minPlayers, game.maxPlayers, players.length);
+  return { owners, availableOwners: players, jouable, missing };
 }
 
 /** « X ne possède pas le jeu ; Y n'est pas dispo sur le créneau » ; null si personne ne manque. */
@@ -89,10 +108,15 @@ export async function getProposalAvailability(
     },
     include: { user: { include: { weeklyAvailability: true, availabilityOverrides: true } } },
   });
+  // Soirée privée : seuls le créateur et les invités ACTIFS comptent (un invité
+  // révoqué ou parti ne compte pas) ; les votes sont déjà limités à cette soirée.
   const voteRows = sessionId
     ? await prisma.vote.findMany({
-        where: { proposal: { sessionId, gameId: { in: gameIds } } },
-        include: { user: true, proposal: { select: { gameId: true } } },
+        where: {
+          proposal: { sessionId, gameId: { in: gameIds } },
+          ...(participantIds ? { userId: { in: participantIds } } : {}),
+        },
+        include: { user: { include: { availabilityOverrides: true } }, proposal: { select: { gameId: true } } },
       })
     : [];
 

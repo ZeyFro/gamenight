@@ -50,7 +50,7 @@ export const CRITERIA_TYPE_LABELS: Record<string, string> = {
   VOTES_CAST: "Votes émis",
   SUPERLATIVES_WON: "Récompenses gagnées",
   LIBRARY_SIZE: "Taille de la bibliothèque",
-  STREAK_DAYS: "Streak (jours)",
+  STREAK_DAYS: "Série (jours)",
   ACCOUNT_AGE_DAYS: "Ancienneté du compte (jours)",
 };
 

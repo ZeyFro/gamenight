@@ -13,6 +13,7 @@ import { RankAvatar } from "@/components/RankAvatar";
 import { ColorDot } from "@/components/ColorDot";
 import { levelForXp, rankForLevel } from "@/lib/xp";
 import { PlayerEquipment } from "@/components/PlayerEquipment";
+import { PcConfig } from "@/components/PcConfig";
 import { PlayerMatchingProfile } from "@/components/PlayerMatchingProfile";
 import { isPlayerMatchingEnabled } from "@/lib/player-matching-rules";
 import { GamingIdentifiers } from "@/components/GamingIdentifiers";
@@ -89,6 +90,9 @@ export default async function PoteLayout({
     : ({ kind: "DISABLED" } as const);
   // Affinité entre potes (R09, POTE_AFFINITY_ENABLED) : lue seulement après le contrôle d'accès ci-dessus.
   const affinity = isPoteAffinityEnabled() ? await loadPoteAffinity(user.id, id) : null;
+  // Config PC facultative (point 8) : lue seulement après le contrôle d'accès ci-dessus (`getPoteAccess`
+  // applique déjà `profileVisibilityWhere`), donc jamais pour un profil masqué.
+  const pcConfig = await prisma.userPcConfig.findUnique({ where: { id } });
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -140,6 +144,7 @@ export default async function PoteLayout({
       </ProfileCosmeticsRoot>
 
       <PlayerEquipment user={pote} />
+      <PcConfig config={pcConfig} />
       {isPlayerMatchingEnabled() && <PlayerMatchingProfile user={pote} />}
       {affinity && <PoteAffinityCard affinity={affinity} />}
       <GamingIdentifiers user={pote} />

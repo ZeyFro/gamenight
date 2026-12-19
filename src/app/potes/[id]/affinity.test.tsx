@@ -16,7 +16,12 @@ vi.mock("@/lib/community-isolation", () => ({
 }));
 vi.mock("@/lib/community-stats", () => ({ writeCommunityIdForUser: async () => "community" }));
 vi.mock("@/lib/xp-shop", () => ({ getEquippedShopItems: async () => ({ TITLE: null, FRAME: null, COLOR: null }) }));
-vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.find } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    user: { findUnique: mocks.find },
+    userPcConfig: { findUnique: async () => null },
+  },
+}));
 vi.mock("@/lib/member-stats", () => ({ getMemberStatsForViewer: async () => ({}), projectUserProgress: (user: unknown) => user }));
 vi.mock("@/lib/profile-customization", () => ({ loadProfilePresentation: mocks.presentation }));
 vi.mock("@/lib/pote-affinity", () => ({
