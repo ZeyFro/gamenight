@@ -19,7 +19,7 @@ const props = { children: null, params: Promise.resolve({ id: "friend" }) };
 beforeEach(() => {
   vi.clearAllMocks(); mocks.user.mockResolvedValue({ id: "viewer" }); mocks.canView.mockResolvedValue(true);
   // XP très élevée : le rang Tower ne doit dépendre que de la progression Tower renvoyée.
-  mocks.find.mockResolvedValue({ id: "friend", discordName: "Pote", discordAvatar: null, color: "#ffffff", xpTotal: 999999, steamId64: null });
+  mocks.find.mockResolvedValue({ id: "friend", discordName: "Pote", discordAvatar: null, color: "#ffffff", xpTotal: 999999, xpLifetime: 999999, steamId64: null });
   mocks.tower.mockResolvedValue(null);
   mocks.awards.mockResolvedValue({ active: [], badges: [] });
 });

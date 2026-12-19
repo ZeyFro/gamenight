@@ -21,7 +21,7 @@ beforeEach(() => {
   mocks.user.mockResolvedValue({ id: "viewer" });
   mocks.canView.mockResolvedValue(true);
   mocks.presentation.mockResolvedValue(null);
-  mocks.find.mockResolvedValue({ id: "friend", discordName: "Pote", discordAvatar: null, color: "#ffffff", xpTotal: 0, steamId64: null, inputDevices: [], availablePlatforms: [], microphoneAvailable: false });
+  mocks.find.mockResolvedValue({ id: "friend", discordName: "Pote", discordAvatar: null, color: "#ffffff", xpTotal: 0, xpLifetime: 0, steamId64: null, inputDevices: [], availablePlatforms: [], microphoneAvailable: false });
 });
 
 describe("fiche d'un pote : personnalisation", () => {

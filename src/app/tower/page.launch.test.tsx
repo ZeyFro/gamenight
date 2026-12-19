@@ -42,7 +42,7 @@ import { TOWER_FLOORS_RESET_NOTICE } from "@/lib/launch-texts";
 async function render() {
   mocks.getCurrentUser.mockResolvedValue({ id: "user-1" });
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
-  mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+  mocks.getMemberStats.mockResolvedValue({ xpTotal: 0, xpLifetime: 0 });
   mocks.communityFindUnique.mockResolvedValue({ name: "The Tower", towerLevelsPerFloor: 10, towerChallengesEnabled: true, communityTeamsEnabled: false, discordGuildId: null });
   mocks.membershipFindUnique.mockResolvedValue({ status: "ACTIVE", role: "MEMBER" });
   return renderToStaticMarkup(await TowerPage({ searchParams: Promise.resolve({}) }));

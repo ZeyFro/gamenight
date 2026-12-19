@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ honours: vi.fn() }));
 vi.mock("@/lib/current-user", () => ({
   getCurrentUser: async () => ({
-    id: "me", discordName: "Moi", discordAvatar: null, color: "#ffffff", xpTotal: 120, streakCount: 0, bannerUrl: null,
+    id: "me", discordName: "Moi", discordAvatar: null, color: "#ffffff", xpTotal: 120, xpLifetime: 120, streakCount: 0, bannerUrl: null,
     createdAt: new Date("2026-01-01T00:00:00Z"), steamId64: null, lastPlayedGame: null, lastPlayedAt: null,
   }),
 }));

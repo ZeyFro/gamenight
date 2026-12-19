@@ -46,7 +46,7 @@ beforeEach(() => {
   mocks.badgeCount.mockResolvedValue(7);
   mocks.gameCount.mockResolvedValue(42);
   mocks.teams.mockResolvedValue([]);
-  mocks.stats.mockResolvedValue({ xpTotal: 800, streakCount: 0, streakLastActiveAt: null, bestStreakCount: 0, tournamentsParticipatedCount: 0 });
+  mocks.stats.mockResolvedValue({ xpTotal: 800, xpLifetime: 800, streakCount: 0, streakLastActiveAt: null, bestStreakCount: 0, tournamentsParticipatedCount: 0 });
   mocks.tower.mockResolvedValue({ status: "PROGRESS", floorsClimbed: "12", completedSeasons: 1, rank: { name: "X" }, next: null });
 });
 

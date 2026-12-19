@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ state: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: vi.fn().mockResolvedValue({ id: "user-1" }) }));
 vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: vi.fn().mockResolvedValue("community-1") }));
-vi.mock("@/lib/member-stats", () => ({ getMemberStats: vi.fn().mockResolvedValue({ xpTotal: 0 }) }));
+vi.mock("@/lib/member-stats", () => ({ getMemberStats: vi.fn().mockResolvedValue({ xpTotal: 0, xpLifetime: 0 }) }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     community: { findUnique: vi.fn().mockResolvedValue({ name: "The Tower", towerLevelsPerFloor: 10, towerChallengesEnabled: true, communityTeamsEnabled: false, discordGuildId: null }) },

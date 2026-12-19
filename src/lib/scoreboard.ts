@@ -74,7 +74,7 @@ function periodStart(period: ScoreboardPeriod): Date | null {
  * Classement du groupe (`/classement`, PR 9/9 — dernière étape du
  * chantier XP). Toujours **tous** les users (même à 0 XP sur la période
  * choisie), triés par XP décroissant. Niveau/rang/titre restent calculés
- * sur `xpTotal` courant de la saison (`levelForXp`) **quelle que soit la période
+ * sur `xpLifetime` (XP à vie, jamais remise à zéro ; E01, `levelForXp`) **quelle que soit la période
  * affichée** : un "niveau" hebdomadaire n'a pas de sens (le niveau est un
  * jalon cumulatif), seul le classement (position + XP affiché) change
  * selon le filtre — décision assumée, pas explicitement demandée mais
@@ -117,7 +117,7 @@ export async function getScoreboard(
   // Progressions et agrégats d'XP ne dépendent que de la liste des utilisateurs :
   // lus ensemble (avant, les soldes puis les agrégats, l'un après l'autre).
   const [stats, xpByUser, sessionsByUser, xpLast7Days] = await Promise.all([
-    scopedDb.communityMemberStats.findMany({ where: memberFilter, select: { userId: true, xpTotal: true } }),
+    scopedDb.communityMemberStats.findMany({ where: memberFilter, select: { userId: true, xpTotal: true, xpLifetime: true } }),
     period === "global"
       ? null
       : scopedDb.xpEvent.groupBy({
@@ -166,7 +166,8 @@ export async function getScoreboard(
   const towerIrregularUsers = new Set(towerIrregular.map((row) => row.userId));
   const towerSeasonWinsByUser = new Map(towerSeasonWins.map((row) => [row.userId, row._count._all]));
   const statsById = new Map(stats.map((s) => [s.userId, s.xpTotal]));
-  const users = usersRaw.map((user) => ({ ...user, xpTotal: statsById.get(user.id) ?? 0 }));
+  const lifetimeById = new Map(stats.map((s) => [s.userId, s.xpLifetime]));
+  const users = usersRaw.map((user) => ({ ...user, xpTotal: statsById.get(user.id) ?? 0, xpLifetime: lifetimeById.get(user.id) ?? 0 }));
 
   const xpMap = new Map(xpByUser?.map((row) => [row.userId, row._sum.amount ?? 0]));
   const sessionsMap = new Map(sessionsByUser.map((row) => [row.userId, row._count._all]));
@@ -180,7 +181,7 @@ export async function getScoreboard(
   // Audit visuel du 23/11/2026 (A18) : un pseudo injurieux ne s'affiche plus au classement ni sur ses podiums.
   const words = blockedWords();
   const entries: Omit<ScoreboardEntry, "weekDeltaPosition">[] = users.map((user) => {
-    const level = levelForXp(user.xpTotal);
+    const level = levelForXp(user.xpLifetime);
     const currentLevelXp = xpForLevel(level);
     const nextLevelXp = xpForLevel(level + 1);
     return {
@@ -199,7 +200,7 @@ export async function getScoreboard(
       title: titleForLevel(level),
       periodXp: period === "global" ? user.xpTotal : (xpMap.get(user.id) ?? 0),
       sessionsPlayed: sessionsMap.get(user.id) ?? 0,
-      levelProgress: (user.xpTotal - currentLevelXp) / (nextLevelXp - currentLevelXp),
+      levelProgress: (user.xpLifetime - currentLevelXp) / (nextLevelXp - currentLevelXp),
     };
   });
 

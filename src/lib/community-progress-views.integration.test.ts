@@ -44,9 +44,9 @@ describe.skipIf(!TEST_DATABASE_URL)("progression : vues et système de deux serv
       await db.membership.create({ data: { userId: ids[user], communityId: ids[community], status: "ACTIVE" } });
     await db.user.update({ where: { id: ids.shared }, data: { activeCommunityId: ids.a } });
     await db.communityMemberStats.createMany({ data: [
-      { communityId: ids.a, userId: ids.shared, xpTotal: 30, streakCount: 2, bestStreakCount: 3, streakLastActiveAt: new Date() },
-      { communityId: ids.b, userId: ids.shared, xpTotal: 800, streakCount: 20, bestStreakCount: 25, streakLastActiveAt: new Date() },
-      { communityId: ids.a, userId: ids.alice, xpTotal: 50 }, { communityId: ids.b, userId: ids.bob, xpTotal: 900 },
+      { communityId: ids.a, userId: ids.shared, xpTotal: 30, xpLifetime: 30, streakCount: 2, bestStreakCount: 3, streakLastActiveAt: new Date() },
+      { communityId: ids.b, userId: ids.shared, xpTotal: 800, xpLifetime: 800, streakCount: 20, bestStreakCount: 25, streakLastActiveAt: new Date() },
+      { communityId: ids.a, userId: ids.alice, xpTotal: 50, xpLifetime: 50 }, { communityId: ids.b, userId: ids.bob, xpTotal: 900, xpLifetime: 900 },
     ] });
     ids.game = (await db.game.create({ data: { name: "Jeu", source: "MANUAL", addedById: ids.shared } })).id;
     for (const c of ["a", "b"]) {

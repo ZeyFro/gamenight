@@ -76,7 +76,7 @@ export default async function PoteLayout({
   // Personnalisation (PROFILE_CUSTOMIZATION_ENABLED) : lue seulement après le contrôle d'accès ci-dessus ; `null` si éteinte.
   const presentation = await loadProfilePresentation(user.id, id);
 
-  const level = levelForXp(pote.xpTotal);
+  const level = levelForXp(pote.xpLifetime);
   const rank = rankForLevel(level);
   // Rang The Tower : étages gagnés avec les défis (jamais l'XP) ; `null` tant que la Tour est éteinte.
   const tower = await getTowerProgressForProfile(user.id, id);

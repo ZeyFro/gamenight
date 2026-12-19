@@ -27,6 +27,8 @@ export interface CommunityProfileView {
   rankName: string;
   floor: number;
   xpTotal: number;
+  /** XP à vie (E01) : base du niveau, du grade et de l'étage. */
+  xpLifetime: number;
   xpToNextFloor: number;
   /** `null` quand les défis Tower sont éteints : on n'affiche pas un zéro trompeur. */
   floorsWon: string | null;
@@ -126,7 +128,7 @@ export async function loadCommunityProfile(input: {
     };
   }
 
-  const progress = getTowerProgress(stats.xpTotal, community.towerLevelsPerFloor ?? 10);
+  const progress = getTowerProgress(stats.xpLifetime, community.towerLevelsPerFloor ?? 10);
   const rank = rankForLevel(progress.level);
 
   let floorsWon: string | null = null;
@@ -149,6 +151,7 @@ export async function loadCommunityProfile(input: {
       rankName: rank.name,
       floor: progress.floor,
       xpTotal: stats.xpTotal,
+      xpLifetime: stats.xpLifetime,
       xpToNextFloor: progress.xpToNextFloor,
       floorsWon,
       badges,

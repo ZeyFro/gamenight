@@ -7,8 +7,6 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { ActionForm } from "@/components/ActionForm";
 import { RATE_LIMIT_ERROR_KEY, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
-import { levelForXp } from "@/lib/xp";
-import { levelTierLabel } from "@/lib/level-tier-label";
 import { adjustPlayerXpAction } from "@/app/admin/joueurs/actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -24,9 +22,9 @@ const ERROR_MESSAGES: Record<string, string> = {
 const FIELD_CLASS =
   "w-full rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+// E01 : la correction ne porte que sur l'XP de saison ; le niveau et le grade (XP à vie) ne changent pas.
 function describe(xp: number) {
-  const level = levelForXp(xp);
-  return `${xp.toLocaleString("fr-FR")} XP · ${levelTierLabel(level)}`;
+  return `${xp.toLocaleString("fr-FR")} XP de saison`;
 }
 
 /**

@@ -38,7 +38,7 @@ describe("getScoreboard — communauté", () => {
   beforeEach(() => {
     userFindMany.mockReset().mockResolvedValue([user("a", 50), user("b", 10)]);
     xpGroupBy.mockReset().mockResolvedValue([]);
-    statsFindMany.mockReset().mockResolvedValue([{ userId: "a", xpTotal: 50 }, { userId: "b", xpTotal: 10 }]);
+    statsFindMany.mockReset().mockResolvedValue([{ userId: "a", xpTotal: 50, xpLifetime: 50 }, { userId: "b", xpTotal: 10, xpLifetime: 10 }]);
     gameStatsFindMany.mockReset().mockResolvedValue([]);
   });
 

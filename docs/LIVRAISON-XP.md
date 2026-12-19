@@ -116,7 +116,7 @@ Vérifié localement (base jetable 127.0.0.1) : `src/lib/xp-balance-reconcile.in
 
 ### Reset de saison (décision A du propriétaire, 6 novembre 2026)
 
-Le reset de saison remet `xpTotal` (XP de saison : niveau, grade, classement) à 0 et **conserve `xpBalance`** (solde de la boutique) ainsi que les objets possédés. Le snapshot de saison photographie `xpTotal` avant la remise à zéro. Conséquences : après une première clôture de saison, `xpBalance <> xpTotal` est normal (le retour arrière `01_separate_xp_balance` refuse donc, voir `docs/XP-MIGRATIONS-ROLLBACK.md`) ; l'invariant `xpBalance = xpTotal` n'est valable qu'entre la migration et la première clôture de saison ou le premier achat (`xp-lot-invariants --phase=after`). Couvert par `xp-shop.integration.test.ts` (reset, puis gain, puis achat) et `xp-counter-writers.test.ts` (la clôture de saison est le seul écrivain de `xpTotal` seul).
+Le reset de saison remet `xpTotal` (XP de saison : classement, récap mensuel) à 0 et **conserve `xpBalance`** (solde de la boutique) ainsi que les objets possédés. Le snapshot de saison photographie `xpTotal` avant la remise à zéro (niveau et grade du cliché : `xpLifetime`). Conséquences : après une première clôture de saison, `xpBalance <> xpTotal` est normal (le retour arrière `01_separate_xp_balance` refuse donc, voir `docs/XP-MIGRATIONS-ROLLBACK.md`) ; l'invariant `xpBalance = xpTotal` n'est valable qu'entre la migration et la première clôture de saison ou le premier achat (`xp-lot-invariants --phase=after`). Couvert par `xp-shop.integration.test.ts` (reset, puis gain, puis achat) et `xp-counter-writers.test.ts` (la clôture de saison est le seul écrivain de `xpTotal` seul).
 
 ## 8. Durées mesurées (6 novembre 2026, PostgreSQL 16.15 local jetable, `fsync=on`, 4 cœurs, jamais Neon)
 
@@ -148,3 +148,17 @@ Les 6 migrations ont été renommées pour passer après les migrations de `main
 | `20261022142500_shop_balance_purchase_reason` | `20261105135000_shop_balance_purchase_reason` |
 
 Une base où un ancien nom a été appliqué doit être recréée, ou ses lignes `_prisma_migrations` réconciliées sous accord séparé (checksum identique).
+
+## XP à vie (`xpLifetime`, E01)
+
+Colonne `CommunityMemberStats.xpLifetime` (migration additive `20261219230000_xp_lifetime`, retour arrière `prisma/rollbacks/20261219230000_xp_lifetime.sql`). Décision de Maxime : **elle ne baisse jamais** et sert de base au niveau et au grade.
+
+| Compteur | Rôle | Écrivains |
+|---|---|---|
+| `xpLifetime` | niveau, grade, étage Discord, barre de progression | `awardXp` (gains positifs, même montant) et les deux rattrapages `backfill-xp` / `backfill-badges` seulement |
+| `xpTotal` | XP de saison : classement, récap mensuel, snapshots | gains, pénalité d'absence, paris, correction admin, remise à zéro de saison |
+| `xpBalance` | solde dépensable | gains, pénalité, paris, correction admin, boutique |
+
+Jamais d'écriture dans `xpLifetime` par : pénalité d'absence, `placeBet`, correction admin (`admin-xp.ts`, qui ne corrige que l'XP de saison), remise à zéro de saison, boutique. Le `LevelUpEvent` et l'annonce de niveau se calculent sur `xpLifetime` avant/après dans `awardXp` (sous le verrou de la ligne de stats) : la remise à zéro de saison ne rejoue aucun level-up. `User.xpTotal` (historique) reste pour l'audit.
+
+Rattrapage initial (dans la migration, silencieux : aucun `LevelUpEvent`, aucune notification ni annonce Discord) : `xpLifetime = GREATEST(xpTotal, somme des XpEvent de montant > 0 du même communityId/userId hors ADMIN_ADJUSTMENT)`. Le ledger n'est jamais purgé (rétention), les montants positifs sont les gains `awardXp` ; les pénalités et achats sont négatifs, la correction admin est exclue par décision ; `GREATEST` couvre un ledger incomplet. Limite connue : les mises de paris ne sont pas dans le ledger, donc un pari gagné compte pour 2 x la mise dans l'XP à vie (comme le fait désormais `awardXp`). Test : `src/lib/xp-lifetime.integration.test.ts`.

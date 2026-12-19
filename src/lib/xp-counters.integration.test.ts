@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Contrat des deux compteurs : xpTotal = progression (niveau, grade, classements), xpBalance = solde dépensable.
+// Contrat des deux compteurs : xpTotal = XP de saison (classements), xpLifetime = XP à vie (niveau, grade, jamais remise à zéro), xpBalance = solde dépensable.
 // Complète xp-shop / admin-xp / community-progression : une assertion sur les DEUX compteurs par chemin d'écriture.
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 vi.mock("@/lib/discord-level-up", () => ({ announceLevelUp: vi.fn() }));
@@ -34,13 +34,13 @@ describe.skipIf(!TEST_DATABASE_URL)("compteurs XP : progression et solde, Postgr
     await db.membership.create({ data: { communityId, userId, status: "ACTIVE" } });
     (await import("./default-community")).resetDefaultCommunityIdCache();
   });
-  const seed = (xpTotal: number, xpBalance: number) => db.communityMemberStats.create({ data: { communityId, userId, xpTotal, xpBalance } });
+  const seed = (xpTotal: number, xpBalance: number, xpLifetime = xpTotal) => db.communityMemberStats.create({ data: { communityId, userId, xpTotal, xpBalance, xpLifetime } });
   const stats = () => db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } });
 
   it("awardXp crédite progression et solde du même montant", async () => {
     await seed(100, 40);
     expect(await xp.awardXp(userId, communityId, "VOTE", "v1", 5, { applyStreak: false })).toMatchObject({ awarded: true });
-    expect(await stats()).toMatchObject({ xpTotal: 105, xpBalance: 45 });
+    expect(await stats()).toMatchObject({ xpTotal: 105, xpBalance: 45, xpLifetime: 105 });
   });
 
   it("un pari gagné crédite deux fois la mise sur les deux compteurs, la mise ayant déjà débité les deux", async () => {
@@ -92,14 +92,14 @@ describe.skipIf(!TEST_DATABASE_URL)("compteurs XP : progression et solde, Postgr
     expect(await stats()).toMatchObject({ xpTotal: 0, xpBalance: 97 });
   });
 
-  it("le niveau et le grade suivent xpTotal aux seuils, même solde dépensé à zéro", async () => {
+  it("le niveau et le grade suivent xpLifetime aux seuils, même solde dépensé à zéro", async () => {
     // Niveau 11 (grade Or) à 5 000 XP de progression : 50 × 10².
     await seed(4_999, 4_999);
     await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 250 } });
     expect(await shop.buyShopItem(userId, communityId, "title-strategist")).toBe("purchased");
     expect(await stats()).toMatchObject({ xpTotal: 4_999, xpBalance: 0 });
     expect(await xp.awardXp(userId, communityId, "VOTE", "seuil-10", 1, { applyStreak: false })).toEqual({ awarded: true, leveledUp: true });
-    expect(await stats()).toMatchObject({ xpTotal: 5_000, xpBalance: 1 });
+    expect(await stats()).toMatchObject({ xpTotal: 5_000, xpLifetime: 5_000, xpBalance: 1 });
     expect(await db.levelUpEvent.findMany({ select: { level: true } })).toEqual([{ level: 11 }]);
   });
 

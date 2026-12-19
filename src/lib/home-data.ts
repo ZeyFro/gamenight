@@ -86,7 +86,7 @@ async function loadHomeDataUncached(rawUser: User) {
     }
   }
 
-  const level = levelForXp(user.xpTotal);
+  const level = levelForXp(user.xpLifetime);
 
   return {
     now: nowMs(),
