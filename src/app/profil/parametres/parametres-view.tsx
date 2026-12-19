@@ -4,9 +4,10 @@ import { getCurrentUser } from "@/lib/current-user";
 import { steamPrivacySettingsUrl } from "@/lib/steam";
 import { reimportSteamLibrary } from "@/app/actions";
 import { resyncSteamFamilyAction } from "@/app/profil/family-import-actions";
-import { toggleSoundEnabled, updateNotificationPreferenceAction } from "@/app/profil/actions";
+import { toggleSoundEnabled, toggleSteamPlayXp, updateNotificationPreferenceAction } from "@/app/profil/actions";
 import { createTagAction, toggleUserTagAction } from "@/app/tags-actions";
 import { prisma } from "@/lib/prisma";
+import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { tagColor } from "@/lib/tags";
 import { formatDurationFr, nowMs } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
@@ -320,6 +321,35 @@ export async function ParametresView({ params, group }: { params: ParametresPara
               </ButtonLink>
             </>
           )}
+
+          <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold text-foreground">Gagner de l’XP en jouant sur Steam</h3>
+            <p className="text-sm text-muted">
+              Gagner de l’XP en jouant sur Steam : le temps passé en jeu est compté (3 h par jour à 100 %, 3 h à 50 %), jamais le jeu laissé ouvert. Désactivé par défaut.
+            </p>
+            {!isSteamPlayXpEnabled() && (
+              <p className="text-xs text-faint">Bientôt disponible : ce réglage est enregistré mais n’a pas encore d’effet.</p>
+            )}
+            {!user.steamId64 || !user.steamPublic ? (
+              <>
+                <Button type="button" variant="secondary" disabled fullWidthOnMobile>
+                  Activer le gain d’XP Steam
+                </Button>
+                <p className="text-xs text-faint">
+                  Indisponible : lie ton compte Steam et rends les détails de tes jeux publics (puis réimporte ta bibliothèque) pour l’activer.
+                </p>
+              </>
+            ) : (
+              <form action={toggleSteamPlayXp}>
+                <Button type="submit" variant="secondary" fullWidthOnMobile>
+                  {user.steamPlayXpEnabled ? "Désactiver le gain d'XP Steam" : "Activer le gain d'XP Steam"}
+                </Button>
+              </form>
+            )}
+            {user.steamPlayXpEnabled && (
+              <p className="text-xs text-faint">Activé : l’XP est créditée sur la communauté par défaut.</p>
+            )}
+          </div>
         </Card>
       </StaggerItem>
 

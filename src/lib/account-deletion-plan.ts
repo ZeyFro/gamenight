@@ -84,6 +84,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "InstantSessionInterest.userId": del("intérêt exprimé par la personne"),
 
   // XP, progression, saisons, badges
+  "SteamPlayDay.userId": del("compteurs de temps de jeu Steam de la personne"),
   "XpEvent.userId": del("historique d'XP de la personne"),
   "LevelUpEvent.userId": del("historique de niveaux de la personne"),
   "UserLifetimeStats.userId": del("statistiques à vie de la personne"),
@@ -287,6 +288,7 @@ export function tombstoneUserData(userId: string, now: Date): Prisma.UserUpdateI
     hypixelUsername: null,
     gameRankImportCheckedAt: null,
     steamPublic: false,
+    steamPlayXpEnabled: false,
     preferredGameCategories: [],
     refusedGameCategories: [],
     inputDevices: [],
