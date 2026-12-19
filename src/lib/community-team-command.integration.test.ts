@@ -409,9 +409,9 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       expect(await invite(CREATOR, did(2))).toContain("jusqu’au");
     });
 
-    it("le dernier membre ne peut pas quitter sans dissoudre : message qui dit quoi faire (créateur : /equipe dissoudre)", async () => {
+    it("le dernier membre ne peut pas quitter sans dissoudre : message qui dit quoi faire (créateur : /famille dissoudre)", async () => {
       await run("quitter", did(2));
-      expect(text(await run("quitter", CREATOR))).toContain("`/equipe dissoudre`");
+      expect(text(await run("quitter", CREATOR))).toContain("`/famille dissoudre`");
       expect((await teamOf()).members).toHaveLength(1);
     });
 
