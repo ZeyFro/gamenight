@@ -1547,7 +1547,7 @@ export async function resolveAnnounceRendering(session: SessionWithVotes): Promi
         // de `sessionMessage`, inchangé pour le corps des MP/rappels). Sans
         // aucun vote (aucune proposition, ou toutes à 0, égalité comprise) :
         // pas de champ « Jeu », texte générique conservé tel quel.
-        ...(leading ? [{ name: "Jeu", value: `${leading.game.name} en tête — ${leading.votes} voix`, inline: true }] : []),
+        ...(leading ? [{ name: "Jeu", value: `${leading.game.name}, ${leading.votes} voix`, inline: true }] : []),
         {
           name: "Fin des votes",
           value: formatDateTimeFr(session.votingDeadline ?? session.date),
