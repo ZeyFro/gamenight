@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reminderGameLabel, sessionMessage, type ReminderGameProposal } from "./session-message";
+import { reminderGameLabel, resolveLeadingProposal, sessionMessage, type ReminderGameProposal } from "./session-message";
 
 function proposal(gameId: string, name: string, votes: number): ReminderGameProposal {
   return { gameId, game: { name }, votes: Array.from({ length: votes }, (_, index) => ({ id: `${gameId}-${index}` })) };
@@ -36,11 +36,10 @@ describe("reminderGameLabel — rappel Discord", () => {
     })).toBe("Palworld");
   });
 
-  it("égalité en tête : même format, départage alphabétique déterministe", () => {
-    expect(reminderGameLabel({
-      decidedGameId: null,
-      proposals: [proposal("valheim", "Valheim", 2), proposal("palworld", "Palworld", 2)],
-    })).toBe("Palworld, 2 voix");
+  it("égalité en tête : même format, premier proposé retenu (même règle que l'embed « Soirée »)", () => {
+    const proposals = [proposal("valheim", "Valheim", 2), proposal("palworld", "Palworld", 2)];
+    expect(reminderGameLabel({ decidedGameId: null, proposals })).toBe("Valheim, 2 voix");
+    expect(resolveLeadingProposal(proposals)?.game.name).toBe("Valheim");
   });
 
   it("le libellé du vote est inséré dans le message de rappel", async () => {

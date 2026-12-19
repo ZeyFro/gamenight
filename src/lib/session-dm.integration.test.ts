@@ -468,18 +468,24 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(calls("POST", /\/channels\/dm-[^/]+\/messages$/)).toHaveLength(2);
     });
 
-    it("rappel : le jeu en tête et ses voix ne sont affichés qu'une fois (libellé simplifié dans le texte, pas de champ Jeu dans l'embed du MP)", async () => {
+    it("rappel : le jeu en tête et ses voix ne sont affichés qu'une fois (libellé simplifié dans le texte, pas de champ Jeu dans l'embed du MP, même meneur à égalité)", async () => {
       const creator = await makeUser();
       const a = await makeUser();
       const b = await makeUser();
       const session = await makeReadySession(creator.id, [a.id, b.id]);
-      const game = await db.game.create({ data: { name: "Valheim", source: "MANUAL", addedById: creator.id } });
-      const otherGame = await db.game.create({ data: { name: "Palworld", source: "MANUAL", addedById: creator.id } });
-      const proposal = await db.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: creator.id } });
-      const otherProposal = await db.proposal.create({ data: { sessionId: session.id, gameId: otherGame.id, proposedById: a.id } });
-      await db.vote.create({ data: { proposalId: proposal.id, userId: a.id } });
-      await db.vote.create({ data: { proposalId: proposal.id, userId: b.id } });
-      await db.vote.create({ data: { proposalId: otherProposal.id, userId: creator.id } });
+      const valheim = await db.game.create({ data: { name: "Valheim", source: "MANUAL", addedById: creator.id, coverUrl: "https://example.com/valheim.jpg" } });
+      const palworld = await db.game.create({ data: { name: "Palworld", source: "MANUAL", addedById: creator.id, coverUrl: "https://example.com/palworld.jpg" } });
+      // Égalité 2–2 : le premier proposé (Valheim) gagne, comme dans l'embed « Soirée » (#929).
+      const first = await db.proposal.create({
+        data: { sessionId: session.id, gameId: valheim.id, proposedById: creator.id, createdAt: new Date("2026-01-01T00:00:00Z") },
+      });
+      const second = await db.proposal.create({
+        data: { sessionId: session.id, gameId: palworld.id, proposedById: creator.id, createdAt: new Date("2026-01-02T00:00:00Z") },
+      });
+      await db.vote.create({ data: { proposalId: first.id, userId: a.id } });
+      await db.vote.create({ data: { proposalId: first.id, userId: b.id } });
+      await db.vote.create({ data: { proposalId: second.id, userId: a.id } });
+      await db.vote.create({ data: { proposalId: second.id, userId: b.id } });
       await drain(); // annonce
       fetchMock.mockClear();
 
@@ -497,6 +503,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
         expect(dm.content).toContain("Valheim, 2 voix");
         expect(dm.content).not.toContain("en tête");
         expect(dm.embeds[0].fields.some((f: { name: string }) => f.name === "Jeu")).toBe(false);
+        expect(dm.embeds[0].thumbnail).toEqual({ url: "https://example.com/valheim.jpg" });
       }
     });
 

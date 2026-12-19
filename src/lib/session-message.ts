@@ -9,10 +9,34 @@ export type ReminderGameProposal = {
 };
 
 /**
+ * Jeu en tête du vote d'une soirée encore ouverte, avec son nombre de voix —
+ * `null` si aucune proposition ou si aucun vote n'a encore été déposé
+ * (égalité à 0 comprise, cas qui garde le texte générique). En cas
+ * d'égalité entre plusieurs jeux à voix égales, choisit le PREMIER proposé
+ * (`session.proposals` est déjà trié par `createdAt` croissant, voir
+ * `loadSession`) — règle simple et déterministe, partagée par l'embed
+ * « Soirée » et le libellé des rappels pour qu'ils nomment toujours le même jeu.
+ */
+export function resolveLeadingProposal<G extends { name: string }>(
+  proposals: readonly { game: G; votes: readonly unknown[] }[]
+): { game: G; votes: number } | null {
+  if (proposals.length === 0) return null;
+  let leader: { game: G; votes: number } | null = null;
+  for (const proposal of proposals) {
+    const votes = proposal.votes.length;
+    if (votes > 0 && (!leader || votes > leader.votes)) {
+      leader = { game: proposal.game, votes };
+    }
+  }
+  return leader;
+}
+
+/**
  * Nom du jeu affiché dans un rappel Discord : le jeu décidé s'il existe,
  * sinon le jeu en tête du vote encore ouvert avec son nombre de voix
- * (ex. « Valheim, 2 voix »). `undefined` quand aucun vote n'existe
- * encore : `sessionMessage` garde alors « le jeu à choisir ».
+ * (ex. « Valheim, 2 voix »), même règle de départage que l'embed « Soirée »
+ * (`resolveLeadingProposal`). `undefined` quand aucun vote n'existe encore :
+ * `sessionMessage` garde alors « le jeu à choisir ».
  */
 export function reminderGameLabel(session: {
   decidedGameId: string | null;
@@ -21,12 +45,8 @@ export function reminderGameLabel(session: {
   if (session.decidedGameId) {
     return session.proposals.find((proposal) => proposal.gameId === session.decidedGameId)?.game.name;
   }
-  const leader = session.proposals
-    .map((proposal) => ({ name: proposal.game.name, votes: proposal.votes.length }))
-    .filter((proposal) => proposal.votes > 0)
-    // Départage déterministe à égalité : ordre alphabétique du nom du jeu.
-    .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "fr"))[0];
-  return leader ? `${leader.name}, ${leader.votes} voix` : undefined;
+  const leader = resolveLeadingProposal(session.proposals);
+  return leader ? `${leader.game.name}, ${leader.votes} voix` : undefined;
 }
 
 export async function sessionMessage(session: {

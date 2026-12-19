@@ -55,7 +55,7 @@ describe("resolveInvitedCandidates", () => {
 describe("resolveLeadingProposal", () => {
   function proposal(gameId: string, name: string, coverUrl: string | null, voteCount: number, createdAt: Date) {
     return {
-      game: { id: gameId, name, coverUrl } as never,
+      game: { id: gameId, name, coverUrl },
       votes: Array.from({ length: voteCount }, () => ({})),
       createdAt,
     };
@@ -131,10 +131,11 @@ describe("resolveAnnounceRendering — embed « Soirée »", () => {
     expect(rendering.embed.fields?.[0]).toEqual({ name: "Jeu", value: "Valheim en tête — 2 voix", inline: true });
   });
 
-  it("rappel (MP) : le texte porte le libellé, l'embed ne répète pas le champ Jeu (miniature conservée)", async () => {
+  it("rappel (MP) : le texte porte le libellé, l'embed ne répète pas le champ Jeu (miniature du même meneur, égalité comprise)", async () => {
     const session = baseSession({
       proposals: [
         { game: { id: "g1", name: "Valheim", coverUrl: "https://example.com/valheim.jpg" }, votes: [{}, {}] },
+        { game: { id: "g2", name: "Palworld", coverUrl: "https://example.com/palworld.jpg" }, votes: [{}, {}] },
       ],
     });
     const rendering = await resolveAnnounceRendering(session, { includeLeadingGameField: false });

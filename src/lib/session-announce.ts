@@ -1,4 +1,4 @@
-import { reminderGameLabel, sessionMessage } from "@/lib/session-message";
+import { reminderGameLabel, resolveLeadingProposal, sessionMessage } from "@/lib/session-message";
 import { sessionRsvpComponents } from "@/lib/session-rsvp-components";
 import { isMemberOfCommunity } from "@/lib/community-isolation";
 import { notificationEventMatchesSource } from "@/lib/notification-delivery";
@@ -1572,27 +1572,9 @@ export async function resolveAnnounceRendering(
   };
 }
 
-/**
- * Jeu en tête du vote d'une soirée encore ouverte, avec son nombre de voix —
- * `null` si aucune proposition ou si aucun vote n'a encore été déposé
- * (égalité à 0 comprise, cas qui garde le texte générique). En cas
- * d'égalité entre plusieurs jeux à voix égales, choisit le PREMIER proposé
- * (`session.proposals` est déjà trié par `createdAt` croissant, voir
- * `loadSession`) — règle simple et déterministe, jamais une devinette.
- */
-export function resolveLeadingProposal(
-  proposals: readonly { game: Game; votes: readonly unknown[] }[]
-): { game: Game; votes: number } | null {
-  if (proposals.length === 0) return null;
-  let leader: { game: Game; votes: number } | null = null;
-  for (const proposal of proposals) {
-    const votes = proposal.votes.length;
-    if (votes > 0 && (!leader || votes > leader.votes)) {
-      leader = { game: proposal.game, votes };
-    }
-  }
-  return leader;
-}
+// `resolveLeadingProposal` vit dans `session-message.ts` (pur, partagé avec le
+// libellé des rappels) ; réexporté ici pour les appelants et tests existants.
+export { resolveLeadingProposal };
 
 async function buildMessageContent(
   session: SessionWithVotes,
