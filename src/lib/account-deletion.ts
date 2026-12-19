@@ -2,6 +2,7 @@ import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
+import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { canDeleteBannerBlob, isOwnBlobUrl } from "@/lib/banner-blob";
@@ -105,6 +106,9 @@ async function soleOwnerCommunities(db: Prisma.TransactionClient, userId: string
 /** Fichiers Blob à supprimer : bannière publique (et ses anciennes versions) et médias de galerie privés. */
 async function collectBlobs(user: { id: string; bannerUrl: string | null }, ops: AccountBlobOps): Promise<{ publicUrls: string[]; privatePaths: string[] }> {
   const privatePaths = (await prisma.sessionGalleryMedia.findMany({ where: { uploadedById: user.id }, select: { pathname: true } })).map((media) => media.pathname);
+  // Images de preuve de défis Tower déposées depuis le site (même store privé) : supprimées avec le compte.
+  const proofs = await prisma.towerChallengeAttempt.findMany({ where: { userId: user.id, proofImages: { not: Prisma.DbNull } }, select: { proofImages: true } });
+  for (const proof of proofs) privatePaths.push(...parseTowerProofImages(proof.proofImages).map((image) => image.path));
   const publicUrls = new Set<string>();
   if (user.bannerUrl && isOwnBlobUrl(user.bannerUrl)) {
     // `banners/{id}/…` (actuel) et `banners/{id}-…` (ancien format) : le préfixe couvre les deux, y compris les orphelins.

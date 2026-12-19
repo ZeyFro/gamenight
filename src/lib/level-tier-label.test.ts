@@ -4,7 +4,8 @@ import { RANKS } from "@/lib/xp";
 
 describe("levelTierLabel", () => {
   it("affiche « Niveau <n> · <palier> »", () => {
-    expect(levelTierLabel(4)).toBe("Niveau 4 · Bronze");
+    expect(levelTierLabel(3)).toBe("Niveau 3 · Bronze");
+    expect(levelTierLabel(4)).toBe("Niveau 4 · Argent");
   });
 
   it("change de palier exactement au niveau minimal de chaque rang", () => {

@@ -10,7 +10,8 @@ import { towerRejectionAnnouncementJoin } from "@/lib/tower-rejection-notice";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { canClaimSoloChallenge, canSubmitChallengeProof, canReceiveChallengeReward, canReceiveTeamReward, getTowerParisDayKey, isTowerTeamDailyDue } from "@/lib/tower-challenge-rules";
 import { canResubmitAfterNoQuorum, challengeVoteDeadline, evaluateChallengeVote, isEarlyVoteCloseEnabled, TOWER_CHALLENGE_VOTE_QUORUM } from "@/lib/tower-challenge-voting";
-import { enqueueTowerChallengeEvent, refreshTowerProofMessage, requeueTowerRejectionNotices } from "@/lib/tower-challenge-announcements";
+import { enqueueTowerChallengeEvent, enqueueTowerDrawAnnouncement, refreshTowerProofMessage, requeueTowerRejectionNotices } from "@/lib/tower-challenge-announcements";
+import { parseTowerProofImages, TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH, TOWER_SITE_PROOF_MARKER, type TowerProofImage } from "@/lib/tower-proof-images-shared";
 import { isTowerDiscordVotesEnabled, towerVoterEligibility } from "@/lib/tower-vote-eligibility";
 import { TOWER_SOLO_IMPORT_PACK, TOWER_TEAM_IMPORT_PACK, towerChallengeDefinitionContentSchema, towerImportDefinitionData } from "@/lib/tower-challenge-import-packs";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
@@ -47,6 +48,10 @@ const proofSchema = attemptSchema.extend({
   proofText: z.string().trim().min(1).max(1500),
   proofChannelId: z.string().regex(/^[0-9]{16,20}$/),
   proofMessageId: z.string().regex(/^[0-9]{16,20}$/),
+  publicationConsent: z.boolean(),
+});
+const siteProofSchema = attemptSchema.extend({
+  proofText: z.string().trim().max(TOWER_PROOF_TEXT_MAX_LENGTH).optional(),
   publicationConsent: z.boolean(),
 });
 const voteSchema = attemptSchema.extend({ approve: z.boolean() });
@@ -504,6 +509,8 @@ export async function claimSoloTowerChallenge(input: unknown) {
     });
     await loadChallengeMeta(scopedDb, communityId, attempt.id);
     await scopedDb.towerChallengeProgress.update({ where: { communityId_userId: actor }, data: { lastSoloClaimAt: assignedAt } });
+    // Message « @joueur a tiré le défi » dans ⚡・épreuves (file de notifications, jamais d'appel Discord ici) : tirage du site ET de /tower defi.
+    await enqueueTowerDrawAnnouncement(scopedDb, communityId, attempt.id);
     return { status: "CLAIMED", attemptId: attempt.id, replayed: false, measured: Boolean(chosen.measureKind) } as const;
   });
 }
@@ -847,6 +854,90 @@ export async function submitTowerChallengeProof(input: unknown) {
     await enqueueTowerChallengeEvent(scopedDb, communityId, attemptId, "proof");
     return { status: "SUBMITTED", replayed: false } as const;
   });
+}
+
+/**
+ * Dépôt de la preuve DEPUIS LE SITE (images déjà enregistrées dans `proofImages`) : l'auteur seul, défi solo, au moins une image,
+ * même fenêtre et mêmes états que `submitTowerChallengeProof`. Aucun message Discord source : `proofChannelId` et `proofMessageId`
+ * portent le marqueur du site, le bot publie lui-même le message de vote avec les images. Quand le défi exige le code de preuve, le site l'ajoute
+ * au texte qui accompagne les images (le joueur n'a rien à recopier).
+ */
+export async function submitTowerChallengeProofFromSite(input: unknown) {
+  const parsed = siteProofSchema.safeParse(input);
+  if (!parsed.success) return { status: "INVALID" } as const;
+  const { communityId, userId, attemptId, proofText: typed, publicationConsent } = parsed.data;
+  return withTower({ communityId, userId }, async scopedDb => {
+    await scopedDb.$queryRaw`SELECT id FROM "TowerChallengeAttempt" WHERE id = ${attemptId} AND "communityId" = ${communityId} FOR UPDATE`;
+    const attempt = await scopedDb.towerChallengeAttempt.findFirst({ where: { id: attemptId, communityId } });
+    if (!attempt || attempt.teamId || attempt.userId !== userId) return { status: "UNAVAILABLE" } as const;
+    if (attempt.submittedAt) return { status: "ALREADY_SUBMITTED" } as const;
+    if (attempt.status !== "ASSIGNED") return { status: "CLOSED" } as const;
+    if (parseTowerProofImages(attempt.proofImages).length === 0) return { status: "NO_IMAGE" } as const;
+    const metadata = await loadChallengeMeta(scopedDb, communityId, attemptId);
+    if (!metadata.allowsPastProof && !metadata.proofCode) return { status: "PROOF_CODE_UNAVAILABLE" } as const;
+    const proofText = [typed, metadata.allowsPastProof ? null : "Code de preuve : " + metadata.proofCode].filter(Boolean).join("\n") || "Preuve déposée depuis GameNight.";
+    if (!metadata.allowsPastProof && !towerProofSatisfiesCodeRule(proofText, metadata.proofCode as string)) return { status: "PROOF_CODE_REQUIRED" } as const;
+    const submittedAt = now();
+    const inWindow = attempt.quorumResubmissions > 0 && attempt.resubmitUntil
+      ? submittedAt < attempt.resubmitUntil
+      : canSubmitChallengeProof(attempt.assignedAt, submittedAt) && submittedAt < attempt.expiresAt;
+    if (!inWindow) return { status: "EXPIRED" } as const;
+    await scopedDb.towerChallengeAttempt.update({ where: { id: attemptId }, data: {
+      status: "SUBMITTED", submittedAt, proofText, proofChannelId: TOWER_SITE_PROOF_MARKER, proofMessageId: TOWER_SITE_PROOF_MARKER, publicationConsent,
+    } });
+    await enqueueTowerChallengeEvent(scopedDb, communityId, attemptId, "proof");
+    return { status: "SUBMITTED", replayed: false } as const;
+  });
+}
+
+// Écritures des images de preuve du site (appelées par `tower-proof-images.ts` ; règles et constantes : `tower-proof-images-shared.ts`).
+export type TowerProofImageRegisterResult = { status: "ADDED"; images: TowerProofImage[] } | { status: "FULL" | "UNAVAILABLE" | "CLOSED" };
+
+/** Compte, droits et fenêtre de dépôt, sous le verrou de la tentative : l'auteur seul, jamais plus de 3 images. */
+export async function registerTowerProofImage(input: { communityId: string; userId: string; attemptId: string; image: TowerProofImage }): Promise<TowerProofImageRegisterResult> {
+  const { communityId, userId, attemptId, image } = input;
+  const result = await withTower({ communityId, userId }, async scopedDb => {
+    await scopedDb.$queryRaw`SELECT id FROM "TowerChallengeAttempt" WHERE id = ${attemptId} AND "communityId" = ${communityId} FOR UPDATE`;
+    const attempt = await scopedDb.towerChallengeAttempt.findFirst({ where: { id: attemptId, communityId },
+      select: { userId: true, teamId: true, status: true, proofImages: true } });
+    if (!attempt || attempt.teamId || attempt.userId !== userId) return { status: "UNAVAILABLE" } as const;
+    if (attempt.status !== "ASSIGNED") return { status: "CLOSED" } as const;
+    const images = parseTowerProofImages(attempt.proofImages);
+    if (images.length >= TOWER_PROOF_IMAGE_MAX_COUNT) return { status: "FULL" } as const;
+    const next = [...images, image];
+    await scopedDb.towerChallengeAttempt.update({ where: { id: attemptId }, data: { proofImages: next as unknown as Prisma.InputJsonValue } });
+    return { status: "ADDED", images: next } as const;
+  });
+  return result.status === "ADDED" || result.status === "FULL" || result.status === "CLOSED" ? result : { status: "UNAVAILABLE" };
+}
+
+export async function unregisterTowerProofImage(input: { communityId: string; userId: string; attemptId: string; path: string }): Promise<{ status: "REMOVED" | "UNAVAILABLE" | "CLOSED" }> {
+  const { communityId, userId, attemptId, path } = input;
+  const result = await withTower({ communityId, userId }, async scopedDb => {
+    await scopedDb.$queryRaw`SELECT id FROM "TowerChallengeAttempt" WHERE id = ${attemptId} AND "communityId" = ${communityId} FOR UPDATE`;
+    const attempt = await scopedDb.towerChallengeAttempt.findFirst({ where: { id: attemptId, communityId }, select: { userId: true, teamId: true, status: true, proofImages: true } });
+    if (!attempt || attempt.teamId || attempt.userId !== userId) return { status: "UNAVAILABLE" } as const;
+    if (attempt.status !== "ASSIGNED") return { status: "CLOSED" } as const;
+    const images = parseTowerProofImages(attempt.proofImages);
+    if (!images.some(image => image.path === path)) return { status: "UNAVAILABLE" } as const;
+    const next = images.filter(image => image.path !== path);
+    await scopedDb.towerChallengeAttempt.update({ where: { id: attemptId }, data: { proofImages: (next.length ? next : null) as unknown as Prisma.InputJsonValue } });
+    return { status: "REMOVED" } as const;
+  });
+  return result.status === "REMOVED" || result.status === "CLOSED" ? { status: result.status } : { status: "UNAVAILABLE" };
+}
+
+
+export async function registerPrecheck(input: { communityId: string; userId: string; attemptId: string }): Promise<"FULL" | "UNAVAILABLE" | "CLOSED" | null> {
+  const state = await withTower(input, async scopedDb => {
+    const attempt = await scopedDb.towerChallengeAttempt.findFirst({ where: { id: input.attemptId, communityId: input.communityId }, select: { userId: true, teamId: true, status: true, proofImages: true } });
+    if (!attempt || attempt.teamId || attempt.userId !== input.userId) return "UNAVAILABLE" as const;
+    if (attempt.status !== "ASSIGNED") return "CLOSED" as const;
+    return parseTowerProofImages(attempt.proofImages).length >= TOWER_PROOF_IMAGE_MAX_COUNT ? "FULL" as const : null;
+  });
+  if (state === null) return null;
+  if (typeof state === "string") return state;
+  return "UNAVAILABLE";
 }
 
 export async function voteTowerChallenge(input: unknown) {
@@ -1305,7 +1396,7 @@ export async function getTowerChallengeState(input: unknown) {
         where: { communityId, userId, ...(attemptId ? { id: attemptId } : {}) },
         orderBy: [{ assignedAt: "desc" }, { id: "desc" }], take: 5,
         select: { id: true, title: true, instructions: true, status: true, rewardFloors: true,
-          assignedAt: true, expiresAt: true, submittedAt: true, proofChannelId: true, proofMessageId: true,
+          assignedAt: true, expiresAt: true, submittedAt: true, proofChannelId: true, proofMessageId: true, proofImages: true,
           measureKind: true, measureStatus: true, measureValue: true, measureTarget: true, autoValidatedAt: true },
       }),
     ]);
