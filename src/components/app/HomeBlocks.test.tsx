@@ -140,6 +140,9 @@ describe("bloc « Mon niveau »", () => {
   });
 });
 
+const NOW = new Date("2026-12-18T12:00:00.000Z");
+const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
+
 describe("bloc « Ça bouge sur The Tower »", () => {
   const item = (overrides: Partial<HomeWhatsNewItem> = {}): HomeWhatsNewItem => ({
     type: "session",
@@ -147,18 +150,19 @@ describe("bloc « Ça bouge sur The Tower »", () => {
     title: "Soirée publique",
     subtitle: "Catan",
     href: "/sessions/x1",
-    date: new Date().toISOString(),
+    date: hoursAgo(100),
     ...overrides,
   });
 
   it("aucune nouveauté : le bloc ne s'affiche pas du tout", () => {
-    render(<HomeWhatsNewBlock items={[]} />);
+    render(<HomeWhatsNewBlock items={[]} now={NOW.toISOString()} />);
     expect(screen.queryByRole("heading", { name: "Ça bouge sur The Tower" })).toBeNull();
   });
 
   it("affiche chaque nouveauté dans l'ordre reçu, avec son type et son lien", () => {
     render(
       <HomeWhatsNewBlock
+        now={NOW.toISOString()}
         items={[
           item({ type: "session", id: "s1", title: "Soirée publique", href: "/sessions/s1" }),
           item({ type: "project", id: "p1", title: "Projet retro gaming", href: "/projets/p1" }),
@@ -174,6 +178,27 @@ describe("bloc « Ça bouge sur The Tower »", () => {
     expect(screen.getByText("Projet")).toBeTruthy();
     expect(screen.getByText("Joueur")).toBeTruthy();
     expect(screen.getByText("Équipe")).toBeTruthy();
+  });
+
+  it("badge « Nouveau » à 47 h, absent à 49 h", () => {
+    render(
+      <HomeWhatsNewBlock
+        now={NOW.toISOString()}
+        items={[item({ id: "a", date: hoursAgo(47) }), item({ id: "b", date: hoursAgo(49) })]}
+      />
+    );
+    expect(screen.getAllByText("Nouveau")).toHaveLength(1);
+  });
+
+  it("affiche la date de chaque élément (relative sous 24 h, absolue en Europe/Paris ensuite)", () => {
+    render(
+      <HomeWhatsNewBlock
+        now={NOW.toISOString()}
+        items={[item({ id: "a", date: hoursAgo(3) }), item({ id: "b", date: "2026-12-16T13:05:00.000Z" })]}
+      />
+    );
+    expect(screen.getByText("il y a 3 h")).toBeTruthy();
+    expect(screen.getByText("16 déc., 14:05")).toBeTruthy();
   });
 });
 

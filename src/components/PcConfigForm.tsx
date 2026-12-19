@@ -1,4 +1,5 @@
-import type { PcConfigData } from "@/lib/pc-config";
+import { hasPcConfig, type PcConfigData } from "@/lib/pc-config";
+import { PcConfig } from "@/components/PcConfig";
 import { updatePcConfigAction } from "@/app/profil/pc-config-actions";
 import { RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { Button } from "@/components/ui/Button";
@@ -36,6 +37,11 @@ export function PcConfigForm({ config, feedback }: { config: PcConfigData | null
         <p className="text-sm text-muted">Vide un champ et enregistre pour l&apos;effacer.</p>
         <Button type="submit" variant="primary">Enregistrer ma config PC</Button>
       </form>
+      <div className="flex flex-col gap-2 border-t border-border pt-4" aria-label="Aperçu du rendu public">
+        <h3 className="text-sm font-semibold">Aperçu : ce que voient les autres membres</h3>
+        <p className="text-xs text-muted">D&apos;après la dernière config enregistrée, avec le composant de ton profil public : rien de plus n&apos;est montré.</p>
+        {hasPcConfig(config) ? <PcConfig config={config} /> : <p className="text-sm text-muted">Rien n&apos;est affiché sur ton profil public tant qu&apos;aucun champ n&apos;est renseigné.</p>}
+      </div>
     </Card>
   );
 }
