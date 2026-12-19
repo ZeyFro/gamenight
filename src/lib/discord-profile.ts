@@ -443,7 +443,7 @@ export async function refreshAllDiscordProfiles(): Promise<{
   if (usersToCheckViaBot.length === 0) {
     logger.info(
       "discord-profile",
-      "Tous les users ont un jeton OAuth stocké et lisible — bot Discord non nécessaire cette fois."
+      "Aucun user à rafraîchir via le bot (tous couverts par l'OAuth, comptes anonymisés exclus) — bot Discord non nécessaire cette fois."
     );
     return {
       oauth,
