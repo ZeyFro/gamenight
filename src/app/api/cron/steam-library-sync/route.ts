@@ -5,7 +5,10 @@ import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { processInBatches } from "@/lib/cron-batch";
-import { refreshSteamNowPlaying } from "@/lib/steam-now-playing";
+import { getPlayersGames, isNowPlayingEnabled, refreshSteamNowPlaying } from "@/lib/steam-now-playing";
+import { recordSteamPlayAndAward } from "@/lib/steam-play-xp";
+import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
 import { checkWishlistSteamPriceAlerts } from "@/lib/wishlist-price-alerts";
 
 /**
@@ -73,7 +76,15 @@ export async function GET(request: Request) {
   // défaut : alors aucun appel, aucune écriture) — UN seul appel groupé lancé
   // EN PARALLÈLE des lots d'activité : le pire cas de durée de la route (calculé
   // ci-dessus) n'augmente pas, et cette promesse ne rejette jamais.
-  const nowPlayingPromise = refreshSteamNowPlaying(users);
+  // Les deux fonctions partagent UNE lecture GetPlayerSummaries quand « En jeu maintenant » et l'XP Steam sont allumés ; XP Steam
+  // seule (STEAM_PLAY_XP_ENABLED) lit seulement les inscrits dans sa propre fonction. Éteints : aucun appel.
+  const sharedGames = isNowPlayingEnabled() && isSteamPlayXpEnabled()
+    ? getPlayersGames(users.flatMap((u) => (u.steamId64 ? [u.steamId64] : [])), { signal: AbortSignal.timeout(STEAM_ACTIVITY_CALL_TIMEOUT_MS) })
+    : undefined;
+  sharedGames?.catch(() => undefined); // le rejet est traité (journalisé) par chacun des deux consommateurs
+  const nowPlayingPromise = refreshSteamNowPlaying(users, sharedGames);
+  // XP gagnée en jouant (STEAM_PLAY_XP_ENABLED, éteint par défaut) : ne lève jamais.
+  const steamPlayPromise = recordSteamPlayAndAward(users, sharedGames);
   // Réutilise cette route déjà déclenchée par le cron externe : aucun
   // nouveau déclencheur Vercel/cron n'est ajouté.
   const wishlistPriceAlertsPromise = checkWishlistSteamPriceAlerts().catch((error) => {
@@ -125,6 +136,10 @@ export async function GET(request: Request) {
   if (nowPlaying.enabled) {
     logger.info("cron:steam-library-sync", `en jeu maintenant — ${JSON.stringify(nowPlaying)}`);
   }
+  const steamPlay = await steamPlayPromise;
+  if (steamPlay.enabled) {
+    logger.info("cron:steam-library-sync", `XP Steam — ${JSON.stringify(steamPlay)}`);
+  }
   const wishlistPriceAlerts = await wishlistPriceAlertsPromise;
 
   return NextResponse.json({
@@ -132,6 +147,7 @@ export async function GET(request: Request) {
     processed: processedCount,
     summary,
     nowPlaying,
+    steamPlay,
     wishlistPriceAlerts,
   });
 }

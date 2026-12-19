@@ -50,20 +50,25 @@ export function activeNowPlaying(
   return game;
 }
 
+export interface PlayerGame {
+  name: string;
+  /** `gameid` de Steam (appid) ; `null` s'il est absent ou invalide. */
+  appid: number | null;
+}
+
 /**
- * `ISteamUser/GetPlayerSummaries` pour un lot de comptes → nom du jeu en
- * cours (`null` si pas en jeu ou détails privés). Les identifiants absents de
- * la réponse n'apparaissent PAS dans la `Map` (jamais interprétés comme « pas
- * en jeu »). Lève une erreur sur toute réponse HTTP non valide.
+ * `ISteamUser/GetPlayerSummaries` pour un lot de comptes → jeu en cours (`null` si pas en jeu ou détails privés). Les
+ * identifiants absents de la réponse n'apparaissent PAS dans la `Map` (jamais interprétés comme « pas en jeu »). Lève une
+ * erreur sur toute réponse HTTP non valide. Un seul appel partagé par « En jeu maintenant » et l'XP Steam (`steam-play-xp.ts`).
  */
-export async function getPlayersNowPlaying(
+export async function getPlayersGames(
   steamIds: string[],
   options?: { signal?: AbortSignal }
-): Promise<Map<string, string | null>> {
+): Promise<Map<string, PlayerGame | null>> {
   const apiKey = process.env.STEAM_API_KEY;
   if (!apiKey) throw new Error("STEAM_API_KEY n'est pas configurée.");
 
-  const result = new Map<string, string | null>();
+  const result = new Map<string, PlayerGame | null>();
   for (let i = 0; i < steamIds.length; i += SUMMARIES_BATCH_SIZE) {
     const batch = steamIds.slice(i, i + SUMMARIES_BATCH_SIZE);
     const url = new URL("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/");
@@ -75,15 +80,25 @@ export async function getPlayersNowPlaying(
     if (!res.ok) throw new Error(`Steam GetPlayerSummaries a répondu ${res.status}`);
 
     const data = (await res.json()) as {
-      response?: { players?: Array<{ steamid?: string; gameextrainfo?: string }> };
+      response?: { players?: Array<{ steamid?: string; gameextrainfo?: string; gameid?: string }> };
     };
     for (const player of data.response?.players ?? []) {
       if (!player.steamid) continue;
-      const game = player.gameextrainfo?.trim();
-      result.set(player.steamid, game ? game : null);
+      const name = player.gameextrainfo?.trim();
+      const appid = Number(player.gameid);
+      result.set(player.steamid, name ? { name, appid: Number.isInteger(appid) && appid > 0 ? appid : null } : null);
     }
   }
   return result;
+}
+
+/** Nom du jeu en cours seulement (`null` si pas en jeu ou détails privés). */
+export async function getPlayersNowPlaying(
+  steamIds: string[],
+  options?: { signal?: AbortSignal }
+): Promise<Map<string, string | null>> {
+  const games = await getPlayersGames(steamIds, options);
+  return new Map([...games].map(([id, game]) => [id, game ? game.name : null]));
 }
 
 export interface NowPlayingRefreshResult {
@@ -103,7 +118,9 @@ export interface NowPlayingRefreshResult {
  * déjà en base reste, et s'éteint seul par péremption (`activeNowPlaying`).
  */
 export async function refreshSteamNowPlaying(
-  users: ReadonlyArray<{ id: string; steamId64: string | null }>
+  users: ReadonlyArray<{ id: string; steamId64: string | null }>,
+  /** Lecture déjà lancée par la route (partagée avec l'XP Steam) : évite un second appel `GetPlayerSummaries`. */
+  sharedGames?: Promise<Map<string, PlayerGame | null>>
 ): Promise<NowPlayingRefreshResult> {
   if (!isNowPlayingEnabled()) return { enabled: false, checked: 0, playing: 0, error: false };
 
@@ -112,10 +129,12 @@ export async function refreshSteamNowPlaying(
 
   let snapshot: Map<string, string | null>;
   try {
-    snapshot = await getPlayersNowPlaying(
-      linked.map((u) => u.steamId64),
-      { signal: AbortSignal.timeout(STEAM_ACTIVITY_CALL_TIMEOUT_MS) }
-    );
+    snapshot = sharedGames
+      ? new Map([...(await sharedGames)].map(([id, game]) => [id, game ? game.name : null]))
+      : await getPlayersNowPlaying(
+          linked.map((u) => u.steamId64),
+          { signal: AbortSignal.timeout(STEAM_ACTIVITY_CALL_TIMEOUT_MS) }
+        );
   } catch (error) {
     logger.error("steam-now-playing", error, { accounts: linked.length });
     return { enabled: true, checked: 0, playing: 0, error: true };
