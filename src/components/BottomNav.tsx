@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PLUS_ICON, PLUS_LINKS, isNavLinkActive, pathMatches, visibleNavLinks } from "@/components/nav-links";
+import { LinkPending } from "@/components/ui/LinkPending";
 import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
 
 /**
@@ -36,11 +37,11 @@ export function BottomNav({ towerLink = false, whatsNewLatestAt = null }: { towe
             <Link
               key={href}
               href={href}
-              prefetch={false}
               aria-current={active ? "page" : undefined}
               className={`${cell} ${active ? "text-accent" : "text-muted"}`}
             >
               {active && bar}
+              <LinkPending />
               {href === "/" && <WhatsNewBadge latestAt={whatsNewLatestAt} />}
               <Icon className="h-5 w-5 shrink-0" />
               <span data-nav-label className="max-w-full text-center">
@@ -73,7 +74,6 @@ export function BottomNav({ towerLink = false, whatsNewLatestAt = null }: { towe
                   <Dialog.Close asChild key={href}>
                     <Link
                       href={href}
-                      prefetch={false}
                       aria-current={pathMatches(pathname, href) && !sectionActive ? "page" : undefined}
                       className="gn-nav-link min-h-[48px]"
                     >
