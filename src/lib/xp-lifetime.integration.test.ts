@@ -105,6 +105,60 @@ describe.skipIf(!TEST_DATABASE_URL)("XP à vie : ne baisse jamais, PostgreSQL", 
     expect(announceLevelUp).toHaveBeenCalledTimes(1);
   });
 
+  describe("paris : seul le gain net entre dans xpLifetime", () => {
+    const betSession = () => db.session.create({ data: { communityId, createdById: userId, date: new Date(), status: "SCHEDULED" } });
+
+    it("pari gagné de N : xpTotal et xpBalance +2N après la mise, xpLifetime +N seulement", async () => {
+      await seed(1_000, 1_000, 4_000);
+      const session = await betSession();
+      const { placeBet, resolveBets } = await import("./xp-bets");
+      expect(await placeBet(session.id, userId, userId, 100)).toBe(true);
+      expect(await stats()).toMatchObject({ xpTotal: 900, xpBalance: 900, xpLifetime: 4_000 });
+      await resolveBets(session.id, new Set([userId]));
+      expect(await stats()).toMatchObject({ xpTotal: 1_100, xpBalance: 1_100, xpLifetime: 4_100 });
+      // Le ledger garde le paiement complet (2N), seule la colonne xpLifetime est nette.
+      expect(await db.xpEvent.findFirstOrThrow({ where: { reason: "XP_BET_WON" } })).toMatchObject({ amount: 200 });
+    });
+
+    it("pari perdu : xpLifetime inchangé", async () => {
+      await seed(1_000, 1_000, 4_000);
+      const session = await betSession();
+      const { placeBet, resolveBets } = await import("./xp-bets");
+      expect(await placeBet(session.id, userId, userId, 100)).toBe(true);
+      await resolveBets(session.id, new Set());
+      expect(await stats()).toMatchObject({ xpTotal: 900, xpBalance: 900, xpLifetime: 4_000 });
+      expect(await db.xpEvent.count({ where: { reason: "XP_BET_WON" } })).toBe(0);
+    });
+
+    it("pas de level-up fantôme : 2× la mise franchirait le niveau 11 (5 000), le gain net non", async () => {
+      await seed(1_000, 1_000, 4_850);
+      const session = await betSession();
+      const { placeBet, resolveBets } = await import("./xp-bets");
+      expect(await placeBet(session.id, userId, userId, 100)).toBe(true);
+      await resolveBets(session.id, new Set([userId]));
+      expect(await stats()).toMatchObject({ xpLifetime: 4_950 });
+      expect(await db.levelUpEvent.count()).toBe(0);
+      expect(announceLevelUp).not.toHaveBeenCalled();
+    });
+
+    it("le gain net peut franchir un niveau : level-up annoncé sur le xpLifetime effectivement crédité", async () => {
+      await seed(1_000, 1_000, 4_990);
+      const session = await betSession();
+      const { placeBet, resolveBets } = await import("./xp-bets");
+      expect(await placeBet(session.id, userId, userId, 100)).toBe(true);
+      await resolveBets(session.id, new Set([userId]));
+      expect(await stats()).toMatchObject({ xpLifetime: 5_090 });
+      expect(await db.levelUpEvent.findMany({ select: { level: true } })).toEqual([{ level: 11 }]);
+      expect(announceLevelUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("les autres sources d'XP ne sont pas touchées : lifetimeDeduction est ignorée hors XP_BET_WON", async () => {
+      await seed(100, 100, 300);
+      expect(await xp.awardXp(userId, communityId, "VOTE", "ld1", 5, { applyStreak: false, lifetimeDeduction: 5 })).toMatchObject({ awarded: true });
+      expect(await stats()).toMatchObject({ xpTotal: 105, xpBalance: 105, xpLifetime: 305 });
+    });
+  });
+
   describe("rattrapage de la migration 20261219230000_xp_lifetime", () => {
     const sql = readFileSync(join(process.cwd(), "prisma/migrations/20261219230000_xp_lifetime/migration.sql"), "utf8");
     const backfill = sql.slice(sql.indexOf("UPDATE"));
