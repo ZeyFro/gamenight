@@ -380,6 +380,18 @@
     ]
   },
   {
+    "name": "notifs",
+    "type": 1,
+    "description": "Affiche et modifie tes réglages de notifications",
+    "default_member_permissions": null,
+    "integration_types": [
+      0
+    ],
+    "contexts": [
+      0
+    ]
+  },
+  {
     "name": "boost",
     "type": 1,
     "description": "Tes avantages de soutien : distinction, halo et +10 % d’XP",

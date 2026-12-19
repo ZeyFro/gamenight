@@ -1,5 +1,6 @@
 import { getChannel, listChannelMessages, sendChannelMessage, type DiscordActionRow, type DiscordRestResult, type SentMessage } from "@/lib/discord-rest";
 import { TOWER_ONBOARDING_ACTIONS } from "@/lib/tower-onboarding-actions";
+import { isNotifsCommandEnabled } from "@/lib/discord-notifs-command";
 
 export type OnboardingAction = (typeof TOWER_ONBOARDING_ACTIONS)[number]["id"];
 
@@ -8,13 +9,21 @@ export function welcomeActionUrl(action: string): string | null {
   return destination ? new URL(destination.path, "https://gamenight-zeyfro.vercel.app").href : null;
 }
 
-export function towerWelcomePanel() {
-  const components: DiscordActionRow[] = [{
-    type: 1, components: TOWER_ONBOARDING_ACTIONS
-      .map(({ id, label }) => ({ type: 2 as const, style: 1 as const, label, custom_id: `gn:welcome:${id}` })),
-  }];
+export function towerWelcomePanel(env: NodeJS.ProcessEnv = process.env) {
+  // R07 : le bouton de réglage des notifications n'apparaît que si la commande
+  // /notifs est ouverte (flag OFF par défaut) ; éteint, le panneau est identique à l'historique.
+  const notifsEnabled = isNotifsCommandEnabled(env);
+  const actions: DiscordActionRow["components"] = TOWER_ONBOARDING_ACTIONS
+    .map(({ id, label }) => ({ type: 2 as const, style: 1 as const, label, custom_id: `gn:welcome:${id}` }));
+  if (notifsEnabled) {
+    actions.push({ type: 2, style: 1, label: "Régler mes notifications", custom_id: "gn:notifs:open" });
+  }
+  const components: DiscordActionRow[] = [{ type: 1, components: actions }];
+  const content = notifsEnabled
+    ? "🏰 **Bienvenue dans The Tower**\nChoisis comment commencer. Tu peux régler tes notifications à tout moment avec le bouton ci-dessous ou `/notifs`.\nGameNight est le compagnon du serveur, les permissions restent gérées par Discord."
+    : "🏰 **Bienvenue dans The Tower**\nChoisis comment commencer. GameNight est le compagnon du serveur, les permissions restent gérées par Discord.";
   return {
-    content: "🏰 **Bienvenue dans The Tower**\nChoisis comment commencer. GameNight est le compagnon du serveur, les permissions restent gérées par Discord.",
+    content,
     components, allowedMentions: { parse: [] as [] },
   };
 }

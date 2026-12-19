@@ -66,6 +66,7 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/role` | chercher, attribuer, creer, retirer | aucune restriction |
 | `/aide` | aucune | aucune restriction |
 | `/profil` | aucune | aucune restriction |
+| `/notifs` | aucune | aucune restriction |
 | `/boost` | aucune | aucune restriction |
 | `/joueurs` | annonces, chercher, mes-annonces, publier, retirer | aucune restriction |
 | `/soiree` | liste, voir, creer, rejoindre, quitter (l’option `soiree` de `voir`, `rejoindre` et `quitter` se choisit dans une liste d’autocomplétion ; une référence tapée à la main reste acceptée) | aucune restriction |
@@ -73,4 +74,4 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/projet` | liste, voir, rejoindre, quitter, creer, recrutement, espace | aucune restriction |
 | `Signaler` (clic droit sur un message, type 3) | aucune | aucune restriction |
 
-Le manifeste compte **13 entrées** : 12 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` est une façade sur les équipes (mêmes services que `/equipe`) : `/projet creer` crée une équipe avec ses salons privés (un salon texte et un salon vocal réservés à ses membres, créés automatiquement ; si toutes les places d'espaces de la communauté sont prises, l'espace est créé dès qu'une place se libère). Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
+Le manifeste compte **14 entrées** : 13 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` est une façade sur les équipes (mêmes services que `/equipe`) : `/projet creer` crée une équipe avec ses salons privés (un salon texte et un salon vocal réservés à ses membres, créés automatiquement ; si toutes les places d'espaces de la communauté sont prises, l'espace est créé dès qu'une place se libère). Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).

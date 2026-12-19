@@ -29,6 +29,19 @@ describe("panneau accueil Tower", () => {
     expect(welcomeActionUrl("unknown")).toBeNull();
     expect(welcomeActionUrl("players")).toBe("https://gamenight-zeyfro.vercel.app/joueurs");
   });
+
+  it("R07 : ajoute le bouton de réglage des notifications seulement si /notifs est ouvert", () => {
+    expect(towerWelcomePanel({} as NodeJS.ProcessEnv).components[0].components.map(x => x.custom_id))
+      .toEqual(["gn:welcome:players", "gn:welcome:evening", "gn:welcome:tower"]);
+    const enabled = towerWelcomePanel({ DISCORD_NOTIFS_COMMAND_ENABLED: "true" } as NodeJS.ProcessEnv);
+    expect(enabled.components[0].components.map(x => x.custom_id)).toEqual([
+      "gn:welcome:players", "gn:welcome:evening", "gn:welcome:tower", "gn:notifs:open",
+    ]);
+    expect(enabled.components[0].components.at(-1)?.label).toBe("Régler mes notifications");
+    expect(enabled.content).toContain("/notifs");
+    expect(towerWelcomePanel({ DISCORD_NOTIFS_COMMAND_ENABLED: "TRUE" } as NodeJS.ProcessEnv).content)
+      .not.toContain("/notifs");
+  });
   it("publie une seule fois dans le bon salon et utilise le nonce Discord anti-doublon", async () => {
     const first = await publishTowerWelcomePanel({ guildId: GUILD, channelId: CHANNEL, deadline: DEADLINE });
     expect(first).toMatchObject({ ok: true, data: { alreadyPublished: false, channelId: CHANNEL } });
