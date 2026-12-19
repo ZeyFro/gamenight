@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { getProjectAvailabilityPoll, listAttachablePolls } from "@/lib/project-availability-poll";
 import { getProject, getProjectsCommunityId } from "@/lib/projects";
 import { projectOrganizerEnabled } from "@/lib/projects-rules";
 import { formatDateTimeFr } from "@/lib/wallclock";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { ConfirmSubmitButton } from "@/components/projets/ConfirmSubmitButton";
-import { applyToProjectAction, closeProjectAction, decideProjectEntryAction, deleteProjectAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
+import { applyToProjectAction, attachProjectPollAction, detachProjectPollAction, closeProjectAction, decideProjectEntryAction, deleteProjectAction, renewProjectAction, withdrawFromProjectAction } from "../actions";
 
 export const metadata = pageMetadata("Projet");
 
@@ -19,6 +20,7 @@ const RESULTS: Record<string, string> = {
   own: "Tu es l'organisateur de ce projet.", full: "Le projet est complet.", forbidden: "Seul l'organisateur peut décider.",
   not_pending: "Cette candidature a déjà été traitée.", rate: "Trop de demandes, réessaie dans une minute.", invalid: "Message trop long (300 caractères maximum).",
   deleted: "Projet supprimé, avec ses fils Discord.",
+  poll_attached: "Sondage rattaché au projet.", poll_detached: "Sondage détaché du projet.", poll_missing: "Ce sondage n'est plus disponible pour ce projet.",
 };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string }> }) {
@@ -31,6 +33,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const project = await getProject(user.id, communityId, id);
   if (!project) notFound();
   const open = project.status === "OPEN";
+  const poll = await getProjectAvailabilityPoll(user.id, communityId, project.id);
+  const attachable = project.isOrganizer ? await listAttachablePolls(user.id, communityId) : [];
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -57,6 +61,44 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <p className="text-xs text-muted">
             L&apos;espace privé sera créé dès le premier participant validé (toi et les participants validés y aurez accès).
           </p>
+        )}
+      </Card>
+
+      <Card className="grid gap-2" data-testid="project-poll">
+        <h2 className="font-semibold text-foreground">Sondage de disponibilités</h2>
+        {poll === null ? (
+          <p className="text-sm text-muted">Aucun sondage de disponibilités n&apos;est rattaché à ce projet pour l&apos;instant.</p>
+        ) : (
+          <>
+            <p className="text-sm text-foreground">
+              <span className="font-medium">{poll.statusLabel}</span> · {poll.title} · {poll.responseLabel}
+            </p>
+            <ul className="grid gap-1 text-sm text-muted">
+              {poll.slots.map((slot) => (
+                <li key={slot.id}>{slot.label}{slot.chosen ? " · créneau retenu" : ""}</li>
+              ))}
+            </ul>
+            {project.isOrganizer && (
+              <form action={detachProjectPollAction}>
+                <input type="hidden" name="projectId" value={project.id} />
+                <input type="hidden" name="pollId" value={poll.id} />
+                <Button type="submit" variant="secondary" size="sm">Détacher ce sondage</Button>
+              </form>
+            )}
+          </>
+        )}
+        {project.isOrganizer && attachable.length > 0 && (
+          <form action={attachProjectPollAction} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="projectId" value={project.id} />
+            <label className="grid gap-1 text-sm text-foreground">Rattacher un de mes sondages
+              <select name="pollId" required className="rounded-lg border border-border bg-background px-3 py-2 text-base text-foreground">
+                {attachable.map((option) => (
+                  <option key={option.id} value={option.id}>{option.title}{option.status === "CLOSED" ? " (clos)" : ""}</option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" variant="secondary" size="sm">Rattacher</Button>
+          </form>
         )}
       </Card>
 
