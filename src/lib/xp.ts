@@ -127,6 +127,9 @@ export function xpWindowCap(reason: string): XpWindowCap | null {
  * juger si le barème XP est cohérent avec la courbe) :
  *   niveau 2 → 50 XP · niveau 5 → 800 XP · niveau 10 → 4 050 XP
  *   niveau 20 → 18 050 XP · niveau 50 → 120 050 XP · niveau 100 → 490 050 XP
+ *
+ * Grades (`RANKS`, calculés depuis le niveau, jamais stockés) : Bronze au départ, Argent niveau 4, Or 10, Platine 20,
+ * Diamant 35, Légende 60.
  */
 export function xpForLevel(level: number): number {
   return 50 * (level - 1) ** 2;
@@ -191,31 +194,31 @@ export const RANKS: Rank[] = [
   },
   {
     name: "Argent",
-    minLevel: 11,
+    minLevel: 4,
     colorClass: "text-slate-300 bg-slate-300/10",
     ringClass: "ring-slate-300",
   },
   {
     name: "Or",
-    minLevel: 26,
+    minLevel: 10,
     colorClass: "text-yellow-400 bg-yellow-400/10",
     ringClass: "ring-yellow-400",
   },
   {
     name: "Platine",
-    minLevel: 51,
+    minLevel: 20,
     colorClass: "text-cyan-300 bg-cyan-300/10",
     ringClass: "ring-cyan-300",
   },
   {
     name: "Diamant",
-    minLevel: 76,
+    minLevel: 35,
     colorClass: "text-white bg-white/10",
     ringClass: "ring-white",
   },
   {
     name: "Légende",
-    minLevel: 100,
+    minLevel: 60,
     colorClass: "text-accent bg-accent/10",
     ringClass: "ring-accent",
     glowing: true,

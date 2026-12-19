@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)("compteurs XP : progression et solde, Postgr
   });
 
   it("le niveau et le grade suivent xpTotal aux seuils, même solde dépensé à zéro", async () => {
-    // Niveau 11 (grade Argent) à 5 000 XP de progression : 50 × 10².
+    // Niveau 11 (grade Or) à 5 000 XP de progression : 50 × 10².
     await seed(4_999, 4_999);
     await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 250 } });
     expect(await shop.buyShopItem(userId, communityId, "title-strategist")).toBe("purchased");
