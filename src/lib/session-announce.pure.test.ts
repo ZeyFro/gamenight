@@ -128,7 +128,7 @@ describe("resolveAnnounceRendering — embed « Soirée »", () => {
     });
     const rendering = await resolveAnnounceRendering(session);
     expect(rendering.embed.thumbnail).toEqual({ url: "https://example.com/valheim.jpg" });
-    expect(rendering.embed.fields?.[0]).toEqual({ name: "Jeu", value: "Valheim en tête — 2 voix", inline: true });
+    expect(rendering.embed.fields?.[0]).toEqual({ name: "Jeu", value: "Valheim, 2 voix", inline: true });
   });
 
   it("jeu décidé avec image en base → titre = nom du jeu, image affichée", async () => {
