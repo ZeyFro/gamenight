@@ -28,7 +28,7 @@ export default async function TowerAppealsPage() {
   if (queue.status !== "STAFF_QUEUE") return <main className="mx-auto max-w-4xl px-4 py-8"><Card>La modération des défis Tower n’est pas accessible dans cette communauté.</Card></main>;
 
   const configuration = queue.viewerRole === "OWNER" ? await getTowerChallengeArbiterConfiguration({communityId,userId:user.id}) : null;
-  const proofUrl = (channelId: string | null, messageId: string | null) => community?.discordGuildId && channelId && messageId
+  const proofUrl = (channelId: string | null, messageId: string | null) => community?.discordGuildId && channelId && messageId && messageId !== "0"
     ? `https://discord.com/channels/${community.discordGuildId}/${channelId}/${messageId}` : null;
 
   return <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">

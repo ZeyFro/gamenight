@@ -13,6 +13,7 @@ import {
   purgeEligibleInstantSessionsBatch,
   purgeEligibleSessionsBatch,
   purgeEligibleTournamentsBatch,
+  purgeTowerProofImagesBatch,
   purgeTechnicalDeliveriesBatch,
   scheduleDiscordCleanupForEligibleEvents,
   type SessionPurgeBlockReason,
@@ -65,6 +66,7 @@ export interface RetentionRunReport {
   instantSessionRowPurge: { candidateInstantSessionIds: string[]; purgedInstantSessionIds: string[] } | null;
   notifications: { notificationsAffected: number; seasonCycleAvailable: boolean } | null;
   technicalData: { deliveriesAffected: number } | null;
+  towerProofImages: { attemptsAffected: number; imagesDeleted: number } | null;
   voicePresence: {
     expiredIntervals: number;
     expiredConsents: number;
@@ -107,6 +109,7 @@ export async function runRetentionCleanup(opts: {
     instantSessionRowPurge: null,
     notifications: null,
     technicalData: null,
+    towerProofImages: null,
     voicePresence: null,
     errors,
   };
@@ -227,6 +230,13 @@ export async function runRetentionCleanup(opts: {
     } catch (error) {
       errors.push(`technicalData: ${String(error)}`);
       logger.error("retention-runner", error, { step: "technicalData" });
+    }
+
+    try {
+      report.towerProofImages = await purgeTowerProofImagesBatch({ limit, dryRun: opts.dryRun, now: realStartedAt, scope });
+    } catch (error) {
+      errors.push(`towerProofImages: ${String(error)}`);
+      logger.error("retention-runner", error, { step: "towerProofImages" });
     }
 
     return report;

@@ -104,6 +104,11 @@ export interface DiscordRestEmbed {
   description?: string;
   color?: number;
   fields?: { name: string; value: string; inline?: boolean }[];
+  /** Embeds de même `url` : Discord les regroupe en une galerie (images de preuve Tower). */
+  url?: string;
+  image?: { url: string };
+  /** Image du jeu réutilisée depuis `Game.coverUrl` (jamais téléchargée ici) — affichée en miniature en haut à droite de l'embed. */
+  thumbnail?: { url: string };
 }
 
 /**
