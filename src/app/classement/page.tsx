@@ -1,4 +1,4 @@
-import { xpLevelLabel } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import Link from "next/link";
 import { boostersEnabled } from "@/lib/booster-support";
 import { redirect } from "next/navigation";
@@ -99,7 +99,7 @@ function ScoreboardRow({
               </Badge>
             )}
             <span className="truncate">
-              {xpLevelLabel(entry.level)} · {entry.title} · {entry.rank.name}
+              {levelTierLabel(entry.level)} · {entry.title}
             </span>
             {entry.towerRank ? <TowerRankBadge rank={entry.towerRank} className="shrink-0" /> : null}
           </p>

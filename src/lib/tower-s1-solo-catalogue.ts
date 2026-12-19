@@ -1,5 +1,14 @@
 // Catalogue Tower saison 1 — défis solo. Même format que les packs de départ (title, instructions, rewardFloors).
 // Barème confirmé : facile +1, moyen +2, difficile +3 étages. Limites d'import : titre 120, consigne 1500 caractères.
+//
+// Retrait (04/12/2026, retour Maxime) : « La création de A à Z » — « Conçois une création originale (skin, build,
+// personnage, parcours ou histoire illustrée) dans un jeu » — est exactement le défi flou dénoncé : valable dans
+// n'importe quel jeu, même gratuit, sans lien avec une mécanique précise ; personne ne sait quoi prouver, tout le
+// monde vote « oui ». Retiré de la liste active (jamais réimporté par /tower-admin importer) ; les défis déjà
+// attribués avant ce retrait restent inchangés en base (historique conservé, rien n'est supprimé). Voir
+// tower-challenge-genre-catalogue.ts pour le remplacement par genre (générique dans l'attribution, concret dans
+// l'objectif et la preuve).
+//
 // OBSOLÈTE (PR « claude-a/tower-catalogue-manuel ») : défis génériques sans jeu précis, désactivés en base par
 // la migration 20261204130000_tower_catalogue_manuel_disable_legacy. Remplacé par tower-challenge-manual-catalogue.ts.
 export const TOWER_S1_SOLO_CHALLENGES = [
@@ -334,9 +343,9 @@ export const TOWER_S1_SOLO_CHALLENGES = [
     rewardFloors: 3,
   },
   {
-    title: "La création de A à Z",
+    title: "Le plan de secours",
     instructions:
-      "Conçois une création originale (skin, build, personnage, parcours ou histoire illustrée) dans un jeu. Partage son processus en trois captures et une présentation de cinq phrases. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
+      "Prépare deux stratégies différentes pour un même objectif de jeu, teste la première, puis si elle échoue utilise la seconde pour réussir. Partage une capture de chaque tentative et explique en trois phrases ce qui a changé entre les deux. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 3,
   },
   {

@@ -132,6 +132,16 @@ describe.skipIf(!TEST_DATABASE_URL)("parcours annulation → suppression d'une s
     expect(deleteSessionGalleryBlobs).not.toHaveBeenCalled();
     expect(await db.proposal.count({ where: { sessionId: session.id } })).toBe(1);
 
+    const sentCardsEvent = await db.notificationEvent.create({
+      data: { category: "SESSION", eventType: "SESSION_CREATED", sourceId: session.id, communityId: COMMUNITY },
+    });
+    await db.notificationDelivery.createMany({
+      data: [
+        { eventId: sentCardsEvent.id, transport: "BOT", channel: "DISCORD_CHANNEL", operation: "SEND", recipientKey: "channel", targetSlot: `default-guild:SESSION:${session.id}:announce`, status: "SENT", discordMessageId: "announce-message", discordThreadId: "announce-thread" },
+        { eventId: sentCardsEvent.id, transport: "BOT", channel: "DISCORD_CHANNEL", operation: "SEND", recipientKey: "channel", targetSlot: `default-guild:SESSION:${session.id}:public-card`, status: "SENT", discordMessageId: "public-message", discordChannelId: "public-channel" },
+      ],
+    });
+
     await run(deleteSessionAction, form({ sessionId: session.id }));
 
     // La soirée et TOUTES ses dépendances ont disparu.
@@ -155,6 +165,18 @@ describe.skipIf(!TEST_DATABASE_URL)("parcours annulation → suppression d'une s
       where: { sourceId: session.id, eventType: "SESSION_REMOVED" },
     });
     expect(removedEvent).not.toBeNull();
+    const cardEdits = await db.notificationDelivery.findMany({
+      where: { eventId: removedEvent!.id, operation: "EDIT" },
+      orderBy: { targetSlot: "asc" },
+    });
+    expect(cardEdits.map((delivery) => delivery.targetSlot)).toEqual([
+      `default-guild:SESSION:${session.id}:announce`,
+      `default-guild:SESSION:${session.id}:public-card`,
+    ]);
+    expect(removedEvent?.payload).toMatchObject({ cardMessages: expect.arrayContaining([
+      { targetSlot: `default-guild:SESSION:${session.id}:announce`, messageId: "announce-message", channelId: "announce-thread" },
+      { targetSlot: `default-guild:SESSION:${session.id}:public-card`, messageId: "public-message", channelId: "public-channel" },
+    ]) });
 
     // Aucune ligne de l'autre soirée n'a bougé.
     expect(await db.session.findUnique({ where: { id: other.id } })).toMatchObject({ id: other.id, status: "VOTING" });

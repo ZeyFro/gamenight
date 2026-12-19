@@ -8,7 +8,7 @@ import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { pageMetadata } from "@/lib/page-title";
 import { getTowerSeasonPodium } from "@/lib/tower-season-podium";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
-import type { TowerRankStep } from "@/lib/tower-ranks";
+import { towerRankLabel, type TowerRankStep } from "@/lib/tower-ranks";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { getTowerTeamStandings } from "@/lib/tower-team-standings";
 import { getTowerWeeklyRecap } from "@/lib/tower-weekly-recap";
@@ -22,7 +22,7 @@ export const metadata = pageMetadata("Palmarès The Tower");
 function nextRankText(next: TowerRankStep): string {
   const floors = next.floorsMissing === "0" ? null : `${next.floorsMissing} étage(s) à gagner`;
   const challenges = next.challengesMissing > 0 ? `${next.challengesMissing} défi(s) validé(s) sur la saison en cours` : null;
-  return `Prochain rang, ${next.rank} : encore ${[floors, challenges].filter(Boolean).join(" et ")}.`;
+  return `Prochain rang, ${towerRankLabel(next.rank)} : encore ${[floors, challenges].filter(Boolean).join(" et ")}.`;
 }
 
 export default async function TowerSeasonPodiumPage() {

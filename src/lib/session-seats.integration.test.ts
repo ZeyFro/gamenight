@@ -69,7 +69,9 @@ describe.skipIf(!TEST_DATABASE_URL)("places : transactions, FIFO et isolation Po
     await leave("host");
     expect(await db.notification.count({ where: { userId: "alice" } })).toBe(1);
     expect(mocks.promotionDm).not.toHaveBeenCalled();
-    expect(mocks.enqueue).toHaveBeenCalledTimes(2);
+    // L'inscription en attente ne change pas la carte; seule sa promotion
+    // modifie le roster confirmé et enfile une édition.
+    expect(mocks.enqueue).toHaveBeenCalledTimes(1);
   });
   it("deux retries Discord ne rejouent pas une ancienne réponse après un désistement", async () => {
     await db.sessionSeat.deleteMany({}); const origin = await discordOrigin();
@@ -138,11 +140,13 @@ describe.skipIf(!TEST_DATABASE_URL)("places : transactions, FIFO et isolation Po
   });
   it("une dernière place n'est prise qu'une fois, même par des clics simultanés", async () => {
     await db.sessionSeat.deleteMany({});
+    await db.session.update({ where: { id: "s" }, data: { announceViaBot: true } });
     const results = await Promise.all([join("alice"), join("bob"), join("alice"), join("bob")]);
     expect(results.every(result => result.ok)).toBe(true);
     expect(await db.sessionSeat.count({ where: { status: "CONFIRMED" } })).toBe(1);
     expect(await db.sessionSeat.count({ where: { status: "WAITLIST" } })).toBe(1);
     expect(await db.notification.count()).toBe(1);
+    expect(mocks.enqueue).toHaveBeenCalledTimes(1); // La carte ne change qu'à la première confirmation.
   });
   it("désistement : promotion FIFO durable une seule fois, puis réinscription en fin de file", async () => {
     await join("alice"); await join("bob");

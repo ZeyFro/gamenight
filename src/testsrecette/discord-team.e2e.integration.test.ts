@@ -70,7 +70,7 @@ describe.skipIf(!url)('/equipe : commande et PostgreSQL local, Discord simulé',
     await db.membership.create({ data: { userId: leaderId, communityId: otherId, status: 'ACTIVE' } });
     await db.user.update({ where: { id: leaderId }, data: { activeCommunityId: otherId } });
     const local = await db.communityTeam.findUniqueOrThrow({ where: { id: teamId } });
-    expect(await teams.createCommunityTeam({ userId: leaderId, communityId: otherId, gameId: local.gameId, name: 'Équipe secrète', description: 'Équipe réservée au serveur voisin.', platform: 'PC', maxMembers: 4 })).toBe('created');
+    expect(await teams.createCommunityTeam({ userId: leaderId, communityId: otherId, gameId: local.gameId as string, name: 'Équipe secrète', description: 'Équipe réservée au serveur voisin.', platform: 'PC', maxMembers: 4 })).toBe('created');
     const foreign = await db.communityTeam.findFirstOrThrow({ where: { communityId: otherId } });
     expect(await run('liste')).not.toContain(foreign.id);
     expect(await run('rejoindre', foreign.id)).toContain('pas accessible');

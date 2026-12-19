@@ -81,14 +81,24 @@ export interface TonightPlayer {
   note: string;
 }
 
+/** URL de préremplissage; les invités ne sont enregistrés qu’après confirmation du formulaire. */
+export function instantSessionPrefillHref(gameId: string, playerIds: string[]): string {
+  const params = new URLSearchParams({ gameId });
+  const ids = [...new Set(playerIds.map((id) => id.trim()).filter(Boolean))];
+  if (ids.length > 0) params.set("notifyUserIds", ids.join(","));
+  return `/jouer-maintenant?${params.toString()}`;
+}
+
 /** Regroupe les déclarations par jeu, jeux les plus demandés d'abord, un joueur une seule fois par jeu. */
 export function groupTonightByGame(
-  listings: { message: string; game: { name: string }; createdBy: { id: string; discordName: string } }[]
-): { game: string; players: TonightPlayer[] }[] {
+  listings: { message: string; game: { id: string; name: string }; createdBy: { id: string; discordName: string } }[]
+): { game: string; gameId: string; players: TonightPlayer[] }[] {
   const byGame = new Map<string, Map<string, TonightPlayer>>();
+  const gameIds = new Map<string, string>();
   for (const listing of listings) {
     if (!isTonightMessage(listing.message)) continue;
     const players = byGame.get(listing.game.name) ?? new Map<string, TonightPlayer>();
+    if (!gameIds.has(listing.game.name)) gameIds.set(listing.game.name, listing.game.id);
     if (!players.has(listing.createdBy.id)) {
       players.set(listing.createdBy.id, {
         id: listing.createdBy.id,
@@ -99,6 +109,34 @@ export function groupTonightByGame(
     byGame.set(listing.game.name, players);
   }
   return [...byGame.entries()]
-    .map(([game, players]) => ({ game, players: [...players.values()] }))
+    .map(([game, players]) => ({ game, gameId: gameIds.get(game)!, players: [...players.values()] }))
     .sort((a, b) => b.players.length - a.players.length || a.game.localeCompare(b.game, "fr"));
+}
+
+/** Une nuit reste rattachée au jour de son début jusqu’à 4 h, heure murale de Paris. */
+export function eveningDate(now: Date) {
+  const date = new Date(now);
+  if (date.getUTCHours() < TONIGHT_END_HOUR) date.setUTCDate(date.getUTCDate() - 1);
+  date.setUTCHours(0, 0, 0, 0);
+  return date;
+}
+
+type EveningMember = {
+  id: string;
+  discordName: string;
+  weeklyAvailability: { startTime: string; endTime: string }[];
+  availabilityOverrides: { available: boolean; startTime: string | null; endTime: string | null }[];
+};
+
+/** Créneaux du jour recoupant le raccourci « Dispo en soirée » (20 h–minuit). */
+export function plannedTonight(members: EveningMember[], declared: Set<string>) {
+  return members.filter((member) => {
+    if (declared.has(member.id)) return false;
+    const exception = member.availabilityOverrides[0];
+    if (exception && !exception.available) return false;
+    const slots = exception ? [exception] : member.weeklyAvailability;
+    return slots.some(({ startTime, endTime }) =>
+      !startTime || !endTime || endTime <= startTime || endTime > "20:00"
+    );
+  }).map(({ id, discordName }) => ({ id, discordName }));
 }

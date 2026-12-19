@@ -232,6 +232,11 @@ export default async function PlayerClassifiedsPage({
                       </a>
                     </p>
                   )}
+                  {!listing.forumThreadId && listing.createdBy.id !== user.id && (
+                    <p className="text-xs text-muted">
+                      Pas de fil forum pour cette annonce. Tu peux contacter {listing.createdBy.discordName} depuis son <Link href={`/potes/${listing.createdBy.id}`} className="text-accent underline">profil GameNight</Link>.
+                    </p>
+                  )}
                   {(listing.platform || listing.microphoneRequirement || listing.partyType) && (
                     <p className="text-xs text-muted">
                       {listing.platform && PLAYER_PLATFORMS.find(option => option.key === listing.platform)?.label}

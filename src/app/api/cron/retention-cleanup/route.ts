@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { runRetentionCleanup } from "@/lib/retention-runner";
+import { summarizeRetentionReport } from "@/lib/retention-report-summary";
 
 /**
  * Chantier nettoyage réel du stockage (V2) — route cron dédiée à la
@@ -73,6 +74,8 @@ export async function GET(request: Request) {
         stoppedReason: report.stoppedReason,
         durationMs: report.durationMs,
         errorCount: report.errors.length,
+        // Compteurs seuls : c'est la trace relisible d'une simulation avant le passage à `execute`.
+        counts: summarizeRetentionReport(report),
       });
     } catch (error) {
       persistServerError("cron:retention-cleanup", error, { route: "cron/retention-cleanup" });

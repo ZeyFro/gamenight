@@ -46,6 +46,7 @@ model User {
   gamePingOptIns GamePingOptIn[]
   profileVisibility UserProfileVisibility?
   profileEffectsPreference UserProfileEffectsPreference?
+  pcConfig UserPcConfig?
   profileEntitlements ProfileEntitlement[]
   profileCustomizations ProfileCustomization[]
   boosterSupports BoosterSupport[]
@@ -59,6 +60,8 @@ model User {
   teamRecruitersNamed CommunityTeamRecruiter[] @relation("TeamRecruiterNamer")
   teamTournamentGuests TeamTournamentGuest[] @relation("TeamGuestUser")
   teamTournamentGuestsInvited TeamTournamentGuest[] @relation("TeamGuestInviter")
+  teamInvitationsReceived CommunityTeamInvitation[] @relation("TeamInvitationInvitee")
+  teamInvitationsSent CommunityTeamInvitation[] @relation("TeamInvitationInviter")
   captainTeams CommunityTeam[] @relation("CommunityTeamCaptain")
   towerChallengeAttempts TowerChallengeAttempt[]
   towerChallengeParticipations TowerChallengeAttemptParticipant[]
@@ -3186,6 +3189,7 @@ model Community {
   tournamentMatchReports TournamentMatchReport[]
   teamRecruiters CommunityTeamRecruiter[]
   teamTournamentGuests TeamTournamentGuest[]
+  teamInvitations CommunityTeamInvitation[]
   teamRecruitmentCriteria TeamRecruitmentCriteria[]
   discordTeamSpaces DiscordTeamSpace[]
   boosterSupports BoosterSupport[]
@@ -3370,7 +3374,8 @@ enum MicrophoneRequirement {
 model CommunityTeam {
   id          String   @id @default(cuid())
   communityId String
-  gameId      String
+  // Null = équipe créée par `/equipe creer` (nom seul, sans jeu principal).
+  gameId      String?
   createdById String
   captainId String?
   name        String   @db.VarChar(80)
@@ -3378,6 +3383,7 @@ model CommunityTeam {
   platform    String   @db.VarChar(40)
   maxMembers  Int
   isRecruiting Boolean @default(true)
+  recruitmentMode TeamRecruitmentMode @default(OPEN)
   // §11.2 : identité visuelle choisie par le capitaine (couleur #RRGGBB, emblème parmi TEAM_EMBLEMS).
   color String? @db.VarChar(7)
   emblem String? @db.VarChar(16)
@@ -3386,7 +3392,7 @@ model CommunityTeam {
   updatedAt   DateTime @updatedAt
 
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  game      Game      @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  game      Game?     @relation(fields: [gameId], references: [id], onDelete: Restrict)
   createdBy User      @relation("CommunityTeamCreator", fields: [createdById], references: [id], onDelete: Cascade)
   captain User? @relation("CommunityTeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
   members   CommunityTeamMember[]
@@ -3396,6 +3402,7 @@ model CommunityTeam {
   tournamentEntries TournamentTeamEntry[]
   recruiters CommunityTeamRecruiter[]
   tournamentGuests TeamTournamentGuest[]
+  invitations CommunityTeamInvitation[]
   recruitmentCriteria TeamRecruitmentCriteria?
   discordSpaces DiscordTeamSpace[]
   challengesSent TeamChallenge[] @relation("ChallengerTeam")
@@ -3406,12 +3413,21 @@ model CommunityTeam {
   @@unique([id, communityId])
 }
 
+enum TeamRecruitmentMode {
+  OPEN
+  APPLICATION
+  INVITE_ONLY
+  CLOSED
+}
+
 model CommunityTeamMember {
   id          String   @id @default(cuid())
   communityId String
   teamId      String
   userId      String
   joinedAt    DateTime @default(now())
+  // Titre HONORIFIQUE (« Adjoint », texte libre court) posé par le créateur : aucune règle d'accès n'en dépend. Null = titre par défaut.
+  title       String?  @db.VarChar(24)
 
   community Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
   team      CommunityTeam @relation(fields: [teamId, communityId], references: [id, communityId], onDelete: Cascade)
@@ -3420,6 +3436,39 @@ model CommunityTeamMember {
   @@unique([teamId, userId])
   @@unique([communityId, userId])
   @@index([communityId, userId])
+}
+
+// Invitation à une équipe par `/equipe inviter` (MP Discord avec boutons). Une ligne par (équipe, invité) : une nouvelle
+// invitation après refus, expiration ou départ réutilise la même ligne (`invitedAt` et `expiresAt` réinitialisés).
+// PENDING au-delà de `expiresAt` = expirée (jamais une écriture : l'état est calculé à la lecture).
+enum TeamInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  // Le MP n'a pas pu être remis (MP fermés ou bloqués) : l'invité n'a rien reçu.
+  UNDELIVERED
+}
+
+model CommunityTeamInvitation {
+  id          String               @id @default(cuid())
+  communityId String
+  teamId      String
+  inviteeId   String
+  invitedById String
+  status      TeamInvitationStatus @default(PENDING)
+  invitedAt   DateTime             @default(now())
+  expiresAt   DateTime
+  decidedAt   DateTime?
+
+  community Community     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  team      CommunityTeam @relation(fields: [teamId, communityId], references: [id, communityId], onDelete: Cascade)
+  invitee   User          @relation("TeamInvitationInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  invitedBy User          @relation("TeamInvitationInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, inviteeId])
+  @@index([communityId, inviteeId, status])
+  @@index([teamId, status])
 }
 
 // Visibilité du profil (cahier §12.3 : respecter le choix de visibilité). Table séparée plutôt qu'une colonne de
@@ -3745,6 +3794,7 @@ model Project {
   community Community      @relation(fields: [communityId], references: [id], onDelete: Cascade)
   organizer User           @relation("ProjectOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
   entries   ProjectEntry[]
+  availabilityPolls SessionAvailabilityPoll[]
 
   @@index([communityId, status, endsAt])
   @@index([organizerId])
@@ -3936,6 +3986,9 @@ model SessionAvailabilityPoll {
   status SessionAvailabilityPollStatus @default(OPEN)
   sessionId String? @unique
   session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  // Rattachement facultatif à un projet (fiche projet, lecture seule) ; SetNull : supprimer le projet garde le sondage.
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   chosenSlotId String?
   chosenSlot SessionAvailabilityPollSlot? @relation("PollChoice", fields: [id, chosenSlotId], references: [pollId, id], onDelete: NoAction, onUpdate: NoAction)
   createdAt DateTime @default(now())
@@ -3945,6 +3998,7 @@ model SessionAvailabilityPoll {
 
   @@index([communityId, createdAt])
   @@index([createdById, status])
+  @@index([projectId])
 }
 
 model SessionAvailabilityPollParticipant {
@@ -4565,6 +4619,21 @@ model Friendship {
   @@index([requesterId, status])
 }
 
+
+// Config PC facultative sur le profil (retour utilisateur 16/12, point 8). Table séparée plutôt qu'une colonne
+// de User : aucune lecture de User ne dépend de la migration. Tous les champs sont du texte libre optionnel.
+// Affichée sur le profil public seulement si au moins un champ est renseigné, derrière la même garde de
+// visibilité que le reste du profil (profileVisibilityWhere / getPoteAccess).
+model UserPcConfig {
+  userId      String   @id
+  cpu         String?  @db.VarChar(120)
+  gpu         String?  @db.VarChar(120)
+  ram         String?  @db.VarChar(120)
+  peripherals String?  @db.VarChar(500)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
 
 model PoteFavorite {
   id        String   @id @default(cuid())

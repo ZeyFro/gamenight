@@ -2,6 +2,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import type { DiscordRestFailure, DiscordRestResult } from "@/lib/discord-rest";
 import { createDiscordTeamSpaceApi } from "@/lib/discord-team-space-api";
+import { enqueueTeamSpaceWelcome } from "@/lib/discord-team-space-welcome";
 import {
   deleteTeamSpace,
   provisionTeamSpace,
@@ -95,7 +96,15 @@ export async function runTeamSpaceAction(
 ): Promise<DiscordRestResult<Record<string, never>>> {
   const base = { teamId: input.teamId, communityId: input.communityId, api };
   try {
-    if (input.intent === "provision") return fromStatus((await provisionTeamSpace(base)).status);
+    if (input.intent === "provision") {
+      const provisioned = await provisionTeamSpace(base);
+      // Salon textuel CRÉÉ par ce passage (jamais un salon existant réutilisé) : message de bienvenue, une seule fois (créneau fixe).
+      if (provisioned.channelCreated) {
+        const welcome = await enqueueTeamSpaceWelcome({ communityId: input.communityId, teamId: input.teamId });
+        if (welcome === "error") logger.error("discord-team-space", "Message de bienvenue d'équipe non enfilé.", { teamId: input.teamId });
+      }
+      return fromStatus(provisioned.status);
+    }
     if (input.intent === "reconcile") return fromStatus((await reconcileTeamSpace(base)).status);
     if (input.intent === "delete") {
       const { status } = await deleteTeamSpace({ ...base, actorId: input.actorUserId, formerMemberDiscordIds: input.formerMemberDiscordIds });

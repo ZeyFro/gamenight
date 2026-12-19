@@ -19,12 +19,11 @@ describe("bannière de tournoi de l'accueil (C043)", () => {
     expect(getActiveTournamentStatusLabel("IN_PROGRESS")).toBe("Tournoi en cours");
   });
 
-  it("les deux accueils utilisent le libellé partagé, jamais un « Tournoi en cours » figé", () => {
-    for (const path of ["src/app/page.tsx", "src/app/accueil-v2/page.tsx"]) {
-      const source = read(path);
-      expect(source, path).toMatch(/getActiveTournamentStatusLabel\((?:d\.)?activeTournament\.status\)/);
-      expect(source, path).not.toMatch(/🏆\s*Tournoi en cours/);
-    }
+  it("l'aperçu v2 utilise le libellé partagé, jamais un « Tournoi en cours » figé ; l'accueil à quatre blocs n'a plus de bannière", () => {
+    const v2 = read("src/app/accueil-v2/page.tsx");
+    expect(v2).toMatch(/getActiveTournamentStatusLabel\((?:d\.)?activeTournament\.status\)/);
+    expect(v2).not.toMatch(/🏆\s*Tournoi en cours/);
+    expect(read("src/app/page.tsx")).not.toMatch(/🏆\s*Tournoi en cours/);
   });
 
   it("/tournois range les inscriptions dans « À venir » et l'onglet « En cours » sur IN_PROGRESS", () => {

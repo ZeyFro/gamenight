@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { filterLocalGames } from "@/lib/game-search";
 import { submitRouletteEntriesAction } from "@/app/roulette/actions";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -39,10 +40,7 @@ export function RouletteEntryForm({
   const full = selected.length >= GAMES_PER_PARTICIPANT;
   const alreadyProposed = initialSelection.length === GAMES_PER_PARTICIPANT;
 
-  const filtered = myGames
-    .filter((g) => !selected.some((s) => s.id === g.id))
-    .filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .slice(0, 8);
+  const filtered = filterLocalGames(myGames.filter((g) => !selected.some((s) => s.id === g.id)), query).slice(0, 8);
 
   function addGame(game: RouletteGame) {
     haptics.light();

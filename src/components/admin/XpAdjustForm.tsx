@@ -7,7 +7,8 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { ActionForm } from "@/components/ActionForm";
 import { RATE_LIMIT_ERROR_KEY, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
-import { levelForXp, rankForLevel } from "@/lib/xp";
+import { levelForXp } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { adjustPlayerXpAction } from "@/app/admin/joueurs/actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -25,7 +26,7 @@ const FIELD_CLASS =
 
 function describe(xp: number) {
   const level = levelForXp(xp);
-  return `${xp.toLocaleString("fr-FR")} XP · niveau ${level} · ${rankForLevel(level).name}`;
+  return `${xp.toLocaleString("fr-FR")} XP · ${levelTierLabel(level)}`;
 }
 
 /**

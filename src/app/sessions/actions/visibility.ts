@@ -5,12 +5,11 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
-  applyToSession,
+  requestSessionParticipation,
   decideSessionApplication,
-  joinPublicSession,
   setSessionCoOrganizer,
   setSessionVisibility,
-  withdrawApplication,
+  withdrawSessionParticipation,
 } from "@/lib/session-applications";
 
 /**
@@ -26,7 +25,7 @@ export async function joinPublicSessionAction(formData: FormData) {
   if (!checkRateLimit(user.id, "joinPublicSession")) return;
   const sessionId = String(formData.get("sessionId") ?? "");
   if (!sessionId) return;
-  const result = await joinPublicSession(user.id, sessionId);
+  const result = await requestSessionParticipation(user.id, sessionId);
   revalidatePath("/sessions");
   if (result.ok) redirect(`/sessions/${sessionId}`);
 }
@@ -37,7 +36,7 @@ export async function applyToSessionAction(formData: FormData) {
   if (!checkRateLimit(user.id, "applyToSession")) return;
   const sessionId = String(formData.get("sessionId") ?? "");
   if (!sessionId) return;
-  await applyToSession(user.id, sessionId, String(formData.get("message") ?? ""));
+  await requestSessionParticipation(user.id, sessionId, String(formData.get("message") ?? ""));
   revalidatePath("/sessions");
 }
 
@@ -47,7 +46,7 @@ export async function withdrawSessionApplicationAction(formData: FormData) {
   if (!checkRateLimit(user.id, "withdrawSessionApplication")) return;
   const sessionId = String(formData.get("sessionId") ?? "");
   if (!sessionId) return;
-  await withdrawApplication(user.id, sessionId);
+  await withdrawSessionParticipation(user.id, sessionId);
   revalidatePath("/sessions");
 }
 

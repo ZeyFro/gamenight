@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { isMemberOfCommunity } from "@/lib/community-isolation";
 import { pickCreationCommunityId } from "@/lib/community-channels";
@@ -81,6 +82,33 @@ export async function listProjects(userId: string, communityId: string) {
     acceptedCount: row.entries.filter((entry) => entry.status === "ACCEPTED").length,
     myEntry: row.entries.find((entry) => entry.userId === userId)?.status ?? null,
   }));
+}
+
+export type ProjectAutocompleteMode = "voir" | "rejoindre" | "quitter";
+
+/** Options de Discord limitées aux projets sur lesquels l'action demandée reste éligible. */
+export async function listProjectAutocompleteCandidates(
+  userId: string, communityId: string, mode: ProjectAutocompleteMode, query: string,
+) {
+  if (!projectOrganizerEnabled()) return [];
+  const scopedDb = await getScopedPrisma(userId);
+  const needle = query.trim();
+  const where: Prisma.ProjectWhereInput = mode === "rejoindre"
+    ? { communityId, status: "OPEN", organizerId: { not: userId }, endsAt: { gt: wallClockNow() }, entries: { none: { userId, status: { in: ["PENDING", "ACCEPTED", "DECLINED"] } } } }
+    : mode === "quitter"
+      ? { communityId, status: { in: ["OPEN", "CLOSED"] }, entries: { some: { userId, status: { in: ["PENDING", "ACCEPTED"] } } } }
+      : { communityId, status: { in: ["OPEN", "CLOSED"] } };
+  const rows = await scopedDb.project.findMany({
+    where: { ...where, ...(needle ? { name: { contains: needle, mode: "insensitive" as const } } : {}) },
+    orderBy: [{ name: "asc" }, { id: "asc" }], take: 200,
+    select: {
+      id: true, name: true, gameName: true, maxEntries: true,
+      entries: { where: { status: "ACCEPTED" }, select: { userId: true } },
+    },
+  });
+  return rows
+    .filter((row) => mode !== "rejoindre" || row.maxEntries === null || row.entries.length < row.maxEntries)
+    .map(({ entries, ...row }) => ({ ...row, acceptedCount: entries.length }));
 }
 
 /** Détail : l'organisateur voit les candidatures en attente, les autres seulement les participants validés. */

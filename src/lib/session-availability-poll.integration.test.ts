@@ -220,4 +220,46 @@ describe.skipIf(!TEST_DATABASE_URL)("sondages privés de disponibilités (Postgr
     // Transaction annulée : le compteur reste au plafond, sans dériver.
     expect((await db.rateLimitWindow.findMany({ where: { key: `dailyCreateSession:${creator.id}` } })).map((row) => row.count)).toEqual([10]);
   });
+
+  it("fermeture automatique paresseuse : OPEN avec tous les créneaux passés devient CLOSED à la lecture, sans sessionId", async () => {
+    const poll = await create();
+    const { wallClockNow } = await import("./wallclock");
+    for (const [index, slot] of poll.slots.entries()) {
+      const past = new Date(wallClockNow().getTime() - (60 + index) * 60_000);
+      await db.sessionAvailabilityPollSlot.update({ where: { id: slot.id }, data: { start: past, end: new Date(past.getTime() + 5 * 60_000) } });
+    }
+    const viaLoad = await polls.loadAvailabilityPoll(creator.id, poll.id);
+    expect(viaLoad.status).toBe("CLOSED");
+    expect(viaLoad.sessionId).toBeNull();
+    expect(viaLoad.chosenSlotId).toBeNull();
+    expect((await db.sessionAvailabilityPoll.findUniqueOrThrow({ where: { id: poll.id } })).status).toBe("CLOSED");
+    const viaList = await polls.listAvailabilityPolls(creator.id);
+    expect(viaList.find(row => row.id === poll.id)?.status).toBe("CLOSED");
+  });
+
+  it("fermeture automatique : un sondage OPEN avec au moins un créneau futur reste OPEN", async () => {
+    const poll = await create();
+    const { wallClockNow } = await import("./wallclock");
+    const past = new Date(wallClockNow().getTime() - 60 * 60_000);
+    const pastEnd = new Date(past.getTime() + 5 * 60_000);
+    await db.sessionAvailabilityPollSlot.update({ where: { id: poll.slots[0].id }, data: { start: past, end: pastEnd } });
+    const viaLoad = await polls.loadAvailabilityPoll(creator.id, poll.id);
+    expect(viaLoad.status).toBe("OPEN");
+    const viaList = await polls.listAvailabilityPolls(creator.id);
+    expect(viaList.find(row => row.id === poll.id)?.status).toBe("OPEN");
+  });
+
+  it("fermeture automatique : un sondage déjà CLOSED via un choix de créneau (sessionId posé) n'est pas affecté", async () => {
+    const poll = await create();
+    const { session } = await polls.chooseAvailabilityPollSlot(creator.id, poll.id, poll.slots[0].id);
+    const { wallClockNow } = await import("./wallclock");
+    for (const [index, slot] of poll.slots.entries()) {
+      const past = new Date(wallClockNow().getTime() - (60 + index) * 60_000);
+      await db.sessionAvailabilityPollSlot.update({ where: { id: slot.id }, data: { start: past, end: new Date(past.getTime() + 5 * 60_000) } });
+    }
+    const viaLoad = await polls.loadAvailabilityPoll(creator.id, poll.id);
+    expect(viaLoad.status).toBe("CLOSED");
+    expect(viaLoad.sessionId).toBe(session.id);
+    expect(viaLoad.chosenSlotId).toBe(poll.slots[0].id);
+  });
 });

@@ -7,6 +7,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 if (!TEST_DATABASE_URL) console.warn("[community-teams] TEST_DATABASE_URL absente : tests PostgreSQL ignorés.");
 
+import { fillTeamToSize } from "./test-helpers/fill-team";
+
 describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé", () => {
   let db: import("@prisma/client").PrismaClient;
   let teams: typeof import("./community-teams");
@@ -32,9 +34,11 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
 
   it("creates a project with its leader, enforces capacity under concurrent joins, and allows leaving", async () => {
     expect(await teams.getCommunityTeamsCommunityId(ids.leader)).toBe(ids.community);
-    expect(await teams.createCommunityTeam({ userId: ids.leader, communityId: ids.community, gameId: ids.game, name: "Expédition", description: "Construire et explorer ensemble.", platform: "PC", maxMembers: 2 })).toBe("created");
+    expect(await teams.createCommunityTeam({ userId: ids.leader, communityId: ids.community, gameId: ids.game, name: "Expédition", description: "Construire et explorer ensemble.", platform: "PC", maxMembers: 50 })).toBe("created");
     let [row] = await db.communityTeam.findMany({ where: { communityId: ids.community }, include: { members: true } });
     expect(row.members).toHaveLength(1);
+    // Règle des 50 : il ne reste qu'UNE place, deux inscriptions simultanées s'y disputent.
+    await fillTeamToSize(db, ids.community, row.id, 49);
 
     const joins = await Promise.all([
       teams.joinCommunityTeam(ids.member, ids.community, row.id),
@@ -42,12 +46,28 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
     ]);
     expect(joins.filter((r) => r === "joined")).toHaveLength(1);
     expect(joins.filter((r) => r === "full")).toHaveLength(1);
+    expect(await db.communityTeamMember.count({ where: { teamId: row.id } })).toBe(50);
     row = await db.communityTeam.findFirstOrThrow({ where: { id: row.id }, include: { members: true } });
-    const joined = row.members.find((m) => m.userId !== ids.leader)!;
+    const joined = row.members.find((m) => m.userId === ids.member || m.userId === ids.racer)!;
+    // Les comptes de remplissage s'en vont : il ne reste que le chef et la personne qui a obtenu la dernière place.
+    await db.communityTeamMember.deleteMany({ where: { teamId: row.id, userId: { notIn: [ids.leader, joined.userId] } } });
     expect(await teams.leaveCommunityTeam(joined.userId, ids.community, row.id)).toBe("left");
     expect(await teams.leaveCommunityTeam(ids.leader, ids.community, row.id)).toBe("confirm_dissolution");
     expect(await teams.leaveCommunityTeam(ids.leader, ids.community, row.id, { confirmDissolution: true })).toBe("dissolved_last_member");
     expect(await db.communityTeamMember.count({ where: { teamId: row.id } })).toBe(0);
+  });
+
+  it("non-régression : une équipe créée par l'ancien projet avec maxMembers 4 n'est plus plafonnée à 4 (règle des 50)", async () => {
+    const legacy = await db.communityTeam.create({ data: { communityId: ids.community, gameId: ids.game, createdById: ids.leader, captainId: ids.leader, name: "Ancienne équipe", description: "Équipe de l'ancien projet limité.", platform: "PC", maxMembers: 4, isRecruiting: true } });
+    await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: legacy.id, userId: ids.leader } });
+    await fillTeamToSize(db, ids.community, legacy.id, 4);
+    expect(await db.communityTeamMember.count({ where: { teamId: legacy.id } })).toBe(4);
+    expect(await teams.joinCommunityTeam(ids.member, ids.community, legacy.id)).toBe("joined");
+    expect((await teams.listCommunityTeams(ids.leader, ids.community)).find((team) => team.id === legacy.id)?._count.members).toBe(5);
+    // La limite reste atteignable : à 50 membres, l'équipe est complète.
+    await fillTeamToSize(db, ids.community, legacy.id, 50);
+    expect(await teams.joinCommunityTeam(ids.racer, ids.community, legacy.id)).toBe("full");
+    expect(await db.communityTeamMember.count({ where: { teamId: legacy.id } })).toBe(50);
   });
 
   it("limits teams to 8 and blocks joining or creating a second team", async () => {

@@ -1,3 +1,4 @@
+import { BADGE_LIGHTNING_TEMPLATE } from "@/lib/message-templates";
 import { prisma } from "@/lib/prisma";
 import type { MessageCategory } from "@prisma/client";
 
@@ -61,7 +62,7 @@ const SESSION_AWARDS_MESSAGES = [
 const BADGE_UNLOCKED_MESSAGES = [
   "🏆 {user} vient de débloquer {badge_icon} {badge_name} — {rarity} !",
   "🎉 Nouveau badge pour {user} : {badge_icon} {badge_name}",
-  "⚡ {user} unlock {badge_icon} {badge_name}, {rarity} édition !",
+  BADGE_LIGHTNING_TEMPLATE,
 ];
 
 async function seedCategoryGroup(

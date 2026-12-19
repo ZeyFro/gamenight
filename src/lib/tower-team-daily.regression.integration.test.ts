@@ -117,12 +117,20 @@ describe.skipIf(!url)("#396 — contre-tests du lot, des reprises et du budget",
 
   it("borne une attribution qui attend un verrou et ne laisse pas d'écriture continuer après le budget", async () => {
     await seedTeams(1);
+    const [selectedMember] = await db.communityTeamMember.findMany({
+      where: { communityId, teamId: teamId(0), user: { memberships: { some: { communityId, status: "ACTIVE" } } } },
+      orderBy: [{ joinedAt: "asc" }, { userId: "asc" }],
+      take: 1,
+      select: { userId: true },
+    });
+    expect(selectedMember).toBeDefined();
+    const selectedUserId = selectedMember!.userId;
     let unlock!: () => void;
     let ready!: () => void;
     const released = new Promise<void>(resolve => { unlock = resolve; });
     const locked = new Promise<void>(resolve => { ready = resolve; });
     const blocker = db.$transaction(async tx => {
-      await tx.$queryRaw`SELECT id FROM "Membership" WHERE "communityId" = ${communityId} AND "userId" = ${userId(0)} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "Membership" WHERE "communityId" = ${communityId} AND "userId" = ${selectedUserId} FOR UPDATE`;
       ready();
       await released;
     }, { timeout: 5_000, maxWait: 1_000 });

@@ -36,7 +36,7 @@ export function FavoritesPanel({ favorites, sessions }: { favorites: PoteFavorit
                 <Link href={`/potes/${favorite.id}`} className="min-w-0 truncate font-medium hover:underline">{favorite.name}</Link>
               </span>
               <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                {sessions.length > 0 ? <QuickInviteForm guestId={favorite.id} sessions={sessions} /> : <NewSessionLink />}
+                {sessions.length > 0 ? <QuickInviteForm guestId={favorite.id} sessions={sessions} /> : <NewSessionLink guestId={favorite.id} />}
                 <form action={removePoteFavoriteAction}>
                   <input type="hidden" name="targetId" value={favorite.id} />
                   <Button type="submit" size="sm" variant="secondary" aria-label={`Retirer ${favorite.name} des favoris`}>
