@@ -171,7 +171,7 @@ export default async function TournoiDetailPage({
 
       {predictionsEnabled && <TournamentPredictions tournament={tournament} predictions={predictions} />}
       {tournament.format === "TEAMS" && isTournamentPredictionsEnabled() && (
-        <p className="text-xs text-muted">Les pronostics individuels ne sont pas proposés pour les tournois en équipes.</p>
+        <p className="text-xs text-muted">Les pronostics individuels ne sont pas proposés pour les tournois en familles.</p>
       )}
 
       {announceStatus && (

@@ -117,7 +117,7 @@ try {
   for (const [path, heading] of [
     ["/calendrier", page.getByRole("heading", { name: "Le calendrier", exact: true })],
     ["/guide", page.locator("h1").first()],
-    ["/profil/parametres", page.getByRole("heading", { name: "Mon style de jeu en équipe", exact: true })],
+    ["/profil/parametres", page.getByRole("heading", { name: "Mon style de jeu en famille", exact: true })],
   ]) {
     console.log(`Vérification navigation : ${path}`);
     assert.equal((await page.goto(`${origin}${path}`)).status(), 200);

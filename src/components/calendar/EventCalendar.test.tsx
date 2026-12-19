@@ -76,7 +76,7 @@ describe("calendrier approuvé : mois, semaine, agenda", () => {
     render(<EventCalendar days={data} selectedDate={selectedDate} today={selectedDate} mode="collectif" view="mois" totalUsers={2} viewerId="me" canManageCommunityDates={false} />);
     const agenda = within(screen.getByRole("complementary", { name: "Programme du jour" }));
     expect(agenda.getByRole("link", { name: /Jeu réel/ }).getAttribute("href")).toBe("/sessions/soirée-a");
-    expect(agenda.getByText("Équipe · Expédition Minecraft")).toBeTruthy();
+    expect(agenda.getByText("Famille · Expédition Minecraft")).toBeTruthy();
     expect(agenda.getByRole("link", { name: /Le hasard choisira/ }).getAttribute("href")).toBe("/roulette/roulette-a");
     expect(agenda.getByRole("link", { name: /Proposer une soirée/ }).getAttribute("href")).toBe("/sessions?date=2026-10-08#nouvelle-soiree");
   });

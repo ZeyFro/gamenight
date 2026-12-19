@@ -15,7 +15,7 @@ export default function ConditionsPage() {
         <h2>Objet et accès</h2>
         <p>GameNight est un service gratuit et sans publicité édité par {LEGAL_PUBLISHER_NAME}.</p>
         <p>
-          GameNight aide les membres de serveurs Discord à organiser leurs soirées jeux (soirées, votes, tournois, équipes, défis The Tower). L’accès est
+          GameNight aide les membres de serveurs Discord à organiser leurs soirées jeux (soirées, votes, tournois, familles, défis The Tower). L’accès est
           gratuit et réservé aux membres actifs d’un serveur Discord relié au service ; la connexion se fait uniquement avec ton compte Discord. Si tu quittes
           le serveur, ton accès aux données de ce serveur s’arrête.
         </p>

@@ -20,7 +20,7 @@ export function CopyInviteLink({ url }: { url: string }) {
   }
   return (
     <div className="grid min-w-0 gap-2">
-      <input readOnly value={url} aria-label="Lien d’invitation de l’équipe" onFocus={(event) => event.currentTarget.select()}
+      <input readOnly value={url} aria-label="Lien d’invitation de la famille" onFocus={(event) => event.currentTarget.select()}
         className="min-w-0 w-full rounded-lg border border-border bg-background px-3 py-3 text-base" />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" onClick={copy}>Copier le lien d’invitation</Button>

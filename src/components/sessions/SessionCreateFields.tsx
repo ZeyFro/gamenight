@@ -53,15 +53,15 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <div ref={setTeamTarget} className="flex items-center gap-2 text-sm">
-      {potes.length > 0 && <span>Inviter les membres de mon équipe</span>}
+      {potes.length > 0 && <span>Inviter les membres de ma famille</span>}
     </div>
     {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
-      Associer à une équipe (facultatif)
+      Associer à une famille (facultatif)
       <select name="communityTeamId" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-        <option value="">Aucune équipe</option>
+        <option value="">Aucune famille</option>
         {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
       </select>
-      <span>La création de la soirée confirme l’invitation des membres cochés de l’équipe. Tu peux modifier la sélection avant de créer.</span>
+      <span>La création de la soirée confirme l’invitation des membres cochés de la famille. Tu peux modifier la sélection avant de créer.</span>
     </label>}
     {visibilityEnabled && <label className="flex flex-col gap-1 text-xs text-muted">
       Visibilité de la soirée

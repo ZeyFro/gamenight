@@ -194,7 +194,7 @@ async function resolveProofUpdate({ event, delivery, now }: ResolveInput): Promi
       submittedAt: true, status: true, user: { select: { discordName: true } } },
   });
   if (!attempt) return refuse("expired");
-  const who = attempt.team ? "L’équipe **" + plain(attempt.team.name, 80) + "**" : plain(attempt.user.discordName, 80);
+  const who = attempt.team ? "La famille **" + plain(attempt.team.name, 80) + "**" : plain(attempt.user.discordName, 80);
   const site = siteProofEmbeds(event.communityId, attempt);
   let content: string;
   let components: DiscordActionRow[] = [];
@@ -295,7 +295,7 @@ export const towerChallengeAnnounceResolver: DeliveryResolver = {
       const endsAt = challengeVoteDeadline(attempt.submittedAt, Boolean(attempt.voteExtendedAt)).getTime();
       if (attempt.status !== "SUBMITTED" || now.getTime() >= endsAt) return { eligible: false, reason: "expired" };
       content = "🧪 **Preuve à juger : " + plain(attempt.title, 120) + "**\n"
-        + (attempt.team ? "L’équipe **" + plain(attempt.team.name, 80) + "** propose sa réalisation au vote :" : plain(attempt.user.discordName, 80) + " propose sa réalisation au vote :") + "\n"
+        + (attempt.team ? "La famille **" + plain(attempt.team.name, 80) + "** propose sa réalisation au vote :" : plain(attempt.user.discordName, 80) + " propose sa réalisation au vote :") + "\n"
         + (tvHint ? "\n" + tvHint : "")
         + "\n" + proofLink("Voir la preuve") + "\nVote jusqu’à <t:" + Math.floor(endsAt / 1000)
         + ":f> · 1 votant minimum (hors auteur et participants), majorité favorable, aucun vote pour soi.";
@@ -308,9 +308,9 @@ export const towerChallengeAnnounceResolver: DeliveryResolver = {
     } else {
       if (attempt.status !== "APPROVED" || !attempt.rewardedAt) return { eligible: false, reason: "expired" };
       content = attempt.team
-        ? "🏆 **La Tour valide… et prend des notes.**\nL’équipe **" + plain(attempt.team.name, 80)
+        ? "🏆 **La Tour valide… et prend des notes.**\nLa famille **" + plain(attempt.team.name, 80)
           + "** a réussi **" + plain(attempt.title, 120) + "**. Chaque participant confirmé gagne +" + attempt.rewardFloors
-          + " étage(s) sur son parcours personnel, dans la limite des deux réussites quotidiennes communes aux défis solo et équipe.\n"
+          + " étage(s) sur son parcours personnel, dans la limite des deux réussites quotidiennes communes aux défis solo et famille.\n"
           + plain(attempt.proofText, 700) + "\n" + proofLink("Admirer la réalisation")
         : "🏆 **La Tour valide… et prend des notes.**\n" + plain(attempt.user.discordName, 80)
           + " a réussi **" + plain(attempt.title, 120) + "** : +" + attempt.rewardFloors

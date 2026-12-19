@@ -42,8 +42,8 @@ const button = (label: string, custom_id: string, style: 1 | 2 | 3 = 2) => ({ ty
 
 export function towerChallengePanel(): { content: string; components: DiscordActionRow[]; allowedMentions: { parse: [] } } {
   return {
-    content: "🏰 **The Tower — les défis**\nDéfi solo toutes les 12 h · 48 h pour déposer ta preuve · deux réussites récompensées par jour, solo et équipe confondus (heure de Paris). Une réussite d'équipe crédite les étages personnels des participants confirmés, sans score d'équipe supplémentaire.",
-    components: [{ type: 1, components: [button("Mon défi", "gn:tower:claim", 1), button("Défi d’équipe", "gn:tower:teams"), button("Ma progression", "gn:tower:mine"), button("Classement", "gn:tower:leaderboard"), button("Vote saison", "gn:tower:season-vote")] }],
+    content: "🏰 **The Tower — les défis**\nDéfi solo toutes les 12 h · 48 h pour déposer ta preuve · deux réussites récompensées par jour, solo et famille confondus (heure de Paris). Une réussite de famille crédite les étages personnels des participants confirmés, sans score de famille supplémentaire.",
+    components: [{ type: 1, components: [button("Mon défi", "gn:tower:claim", 1), button("Défi de famille", "gn:tower:teams"), button("Ma progression", "gn:tower:mine"), button("Classement", "gn:tower:leaderboard"), button("Vote saison", "gn:tower:season-vote")] }],
     allowedMentions: { parse: [] },
   };
 }
@@ -124,10 +124,10 @@ function renderTeamState(state: TeamState) {
   if (attempt.status === "ASSIGNED" && !state.joined) buttons.push(button("Je participe", `gn:tower:join:${attempt.id}`, 1));
   if (attempt.status === "ASSIGNED" && state.joined && state.confirmed) buttons.push(button("Déposer la preuve", `gn:tower:proof:${attempt.id}`, 1));
   if (attempt.status === "SUBMITTED" && state.joined) buttons.push(button("Voir le résultat", `gn:tower:settle:${attempt.id}`, 1));
-  buttons.push(button("Mes équipes", "gn:tower:teams"));
+  buttons.push(button("Mes familles", "gn:tower:teams"));
   const awaiting = state.joined && !state.confirmed;
   const reward = awaiting
-    ? " Ta participation attend la confirmation du capitaine de l’équipe : sans elle, aucune récompense."
+    ? " Ta participation attend la confirmation du capitaine de la famille : sans elle, aucune récompense."
     : state.joined && attempt.status === "APPROVED"
     ? state.pendingReward ? " Ta récompense personnelle sera créditée demain, après la remise à zéro du plafond parisien."
       : " Tes étages personnels sont crédités."
@@ -140,7 +140,7 @@ function renderTeamState(state: TeamState) {
   // Jeu déjà préfixé par le moteur d'attribution (PR séparée) dans `title` : affiché une seule fois, jamais dupliqué.
   const { gameName, title: teamChallengeTitle } = splitTowerChallengeGameTitle(attempt.title);
   const gameLine = gameName ? `\n🎮 Lance : ${gameName}` : "";
-  const details = `🏰 **Défi quotidien · ${team.name}**${gameLine}\n**${teamChallengeTitle}** — ${phase}\nObjectif : ${attempt.instructions}\n${proofCode}\n${team.memberCount} membre(s) actif(s) · ${state.participantCount} participant(s) confirmé(s) · ${towerChallengeRewardLabel(attempt.rewardFloors)} personnels chacun après validation.${reward}\nDeux réussites récompensées par jour, solo et équipe confondus. Défi attribué jusqu’au <t:${Math.floor(attempt.expiresAt.getTime() / 1000)}:f>.`;
+  const details = `🏰 **Défi quotidien · ${team.name}**${gameLine}\n**${teamChallengeTitle}** — ${phase}\nObjectif : ${attempt.instructions}\n${proofCode}\n${team.memberCount} membre(s) actif(s) · ${state.participantCount} participant(s) confirmé(s) · ${towerChallengeRewardLabel(attempt.rewardFloors)} personnels chacun après validation.${reward}\nDeux réussites récompensées par jour, solo et famille confondus. Défi attribué jusqu’au <t:${Math.floor(attempt.expiresAt.getTime() / 1000)}:f>.`;
   const rows: { type: 1; components: ReturnType<typeof button>[] }[] = [{ type: 1 as const, components: buttons.slice(0, 5) }];
   // Capitaine : un bouton par participant à confirmer (4 au plus), identifiants de composants existants du bot, rien à enregistrer chez Discord.
   const toConfirm = attempt.status === "APPROVED" || attempt.status === "REJECTED" ? [] : state.pendingParticipants;
@@ -185,8 +185,8 @@ const feedback: Record<string, string> = {
   SEASON_VOTE_SELF: "Tu ne peux pas voter pour toi-même.",
   SEASON_VOTE_CLOSED: "Le vote de saison est terminé.",
   SEASON_VOTE_NOT_OPEN: "Le vote de saison n’est pas encore ouvert.",
-  NOT_YET: "Le défi d’équipe du jour est attribué à 18:00 (heure de Paris). Reviens après 18:00.",
-  DISABLED: "Les défis d’équipe du jour ne sont pas activés pour le moment.",
+  NOT_YET: "Le défi de famille du jour est attribué à 18:00 (heure de Paris). Reviens après 18:00.",
+  DISABLED: "Les défis de famille du jour ne sont pas activés pour le moment.",
   COOLDOWN: "Tu as déjà reçu un défi récemment. Le prochain sera disponible 12 heures après son attribution.",
   NO_CHALLENGE: "Aucun défi n’est disponible pour tes jeux pour le moment.",
   SUBMITTED: "Ta preuve est enregistrée.",
@@ -198,10 +198,10 @@ const feedback: Record<string, string> = {
   SELF_VOTE: "Tu ne peux pas voter pour ta propre preuve.",
   OPEN: "Le vote est encore ouvert (24 heures, prolongées une fois de 24 heures sans votant).",
   NO_QUORUM_RESUBMIT: "Aucun votant distinct de l’auteur : preuve rejetée sans pénalité. Tu peux déposer une nouvelle preuve une seule fois, sous 48 heures.",
-  TEAM_NEEDS_PARTICIPANTS: "Il faut au moins deux membres confirmés avant de déposer la preuve d'équipe.",
-  JOINED: "Tu participes à ce défi d'équipe. Le capitaine doit te confirmer pour que tu sois récompensé.",
+  TEAM_NEEDS_PARTICIPANTS: "Il faut au moins deux membres confirmés avant de déposer la preuve de famille.",
+  JOINED: "Tu participes à ce défi de famille. Le capitaine doit te confirmer pour que tu sois récompensé.",
   CONFIRMED: "Participant confirmé.",
-  NOT_CAPTAIN: "Seul le capitaine de l'équipe peut confirmer les participants.",
+  NOT_CAPTAIN: "Seul le capitaine de la famille peut confirmer les participants.",
   DAILY_LIMIT: "Tu as atteint tes deux réussites récompensées pour cette journée.",
   APPROVED: "Défi validé ! Ton étage a été mis à jour.",
   REJECTED: "La preuve n’a pas obtenu un vote favorable d’un autre membre dans le délai de vote.",
@@ -300,18 +300,18 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
           const result = await listDiscordTowerTeams(actor);
           if (result.status === "TEAMS" && result.teams.length) {
             response = {
-              content: "🏰 **Choisis ton équipe** — son défi est attribué une fois par jour à Paris et partagé par tous ses membres.",
+              content: "🏰 **Choisis ta famille** — son défi est attribué une fois par jour à Paris et partagé par tous ses membres.",
               components: Array.from({ length: Math.ceil(result.teams.length / 5) }, (_, index) => ({
                 type: 1 as const,
                 components: result.teams.slice(index * 5, index * 5 + 5).map(teamInfo => button(teamInfo.name.slice(0, 80), "gn:tower:team:" + teamInfo.id)),
               })),
             };
-          } else response.content = "Tu n’as pas d’équipe accessible ou le mode équipes n’est pas activé pour cette communauté.";
+          } else response.content = "Tu n’as pas de famille accessible ou le mode familles n’est pas activé pour cette communauté.";
         } else if (team) {
           const result = await getTeamDailyTowerChallenge({ ...actor, teamId: team[1] });
           if (result.status === "TEAM_CHALLENGE") response = renderTeamState(result);
           else response.content = result.status === "NO_CHALLENGE"
-            ? "Aucun défi d’équipe n’est dans le catalogue. Un administrateur peut importer le pack avec /tower-admin importer-equipe."
+            ? "Aucun défi de famille n’est dans le catalogue. Un administrateur peut importer le pack avec /tower-admin importer-equipe."
             : feedback[result.status] ?? response.content;
         } else if (confirmTeam) {
           const result = await confirmTowerTeamParticipant({ ...actor, attemptId: confirmTeam[1], participantId: confirmTeam[2] });

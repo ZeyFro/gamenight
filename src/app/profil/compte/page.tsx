@@ -27,18 +27,18 @@ const ERASED = [
   "tes votes, vetos, places, candidatures, invitations reçues, pronostics et paris, participations aux roulettes, sondages et projets",
   "tes médias de galerie (fichiers supprimés) et tes présences vocales",
   "tes défis Tower solo avec leurs preuves, votes et recours, et ton grade",
-  "tes appartenances aux serveurs et aux équipes",
+  "tes appartenances aux serveurs et aux familles",
 ];
 
 const KEPT = [
-  "les soirées, tournois, équipes et projets que tu as créés, qui concernent d’autres membres : ils restent, avec « Ancien membre » comme auteur",
+  "les soirées, tournois, familles et projets que tu as créés, qui concernent d’autres membres : ils restent, avec « Ancien membre » comme auteur",
   "tes résultats de soirée et de tournoi, tes présences et tes notes, sans lien avec une personne identifiable",
   "les archives de classement de saisons closes et les journaux d’administration, sans identifiant",
   "tes dettes (gages) non réglées envers le groupe, sans identité",
 ];
 
 const LIMITS = [
-  "les messages et fils déjà publiés sur Discord (annonces, preuves, messages privés du bot) ne sont pas effacés par GameNight : demande leur retrait à l’équipe d’administration du serveur",
+  "les messages et fils déjà publiés sur Discord (annonces, preuves, messages privés du bot) ne sont pas effacés par GameNight : demande leur retrait à la famille d’administration du serveur",
   "ton compte Discord n’est pas touché : tu pourras te reconnecter plus tard, avec un compte neuf et vide",
   "la suppression est définitive : rien n’est récupérable",
 ];
@@ -106,19 +106,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <div role="note" className="rounded-lg border border-destructive/40 p-3 text-sm text-foreground">
             {lastMemberTeams === null ? (
               <p>
-                La liste de tes équipes n’a pas pu être lue. Si tu es le dernier membre d’une équipe, elle sera dissoute et ses deux salons Discord
+                La liste de tes familles n’a pas pu être lue. Si tu es le dernier membre d’une famille, elle sera dissoute et ses deux salons Discord
                 (texte et vocal) seront supprimés.
               </p>
             ) : (
               <>
-                <p className="font-medium">Équipes dont tu es le dernier membre : {lastMemberTeams.join(", ")}</p>
+                <p className="font-medium">Familles dont tu es le dernier membre : {lastMemberTeams.join(", ")}</p>
                 <p className="mt-1 text-muted">
-                  En supprimant ton compte, ces équipes seront dissoutes et leurs deux salons Discord (texte et vocal) supprimés.
+                  En supprimant ton compte, ces familles seront dissoutes et leurs deux salons Discord (texte et vocal) supprimés.
                 </p>
               </>
             )}
             <p className="mt-1 text-muted">
-              Si un défi est en cours, ou si un signalement ou une contestation est ouvert, l’équipe est conservée telle quelle jusqu’à la fin du
+              Si un défi est en cours, ou si un signalement ou une contestation est ouvert, la famille est conservée telle quelle jusqu’à la fin du
               blocage, puis dissoute.
             </p>
           </div>

@@ -75,7 +75,7 @@ describe("displayTeamTitle", () => {
 describe("teamLeaveBlockMessage (réutilisable par le site)", () => {
   it("défi en cours : dit quoi faire (le terminer ou demander son retrait à l'arbitre, puis réessayer)", () => {
     const generic = teamLeaveBlockMessage("active_challenges");
-    expect(generic).toContain("défi d’équipe en cours");
+    expect(generic).toContain("défi de famille en cours");
     expect(generic).toContain("/tower-admin retirer-defi");
     expect(teamLeaveBlockMessage("active_challenges", { challengeTitle: "Joue 1 partie" })).toContain("« Joue 1 partie »");
   });
@@ -87,10 +87,10 @@ describe("teamLeaveBlockMessage (réutilisable par le site)", () => {
   });
 
   it("dernier membre : la voie dépend du créateur (commande) ou non (site)", () => {
-    expect(teamLeaveBlockMessage("confirm_dissolution", { isCreator: true })).toContain("`/equipe dissoudre`");
+    expect(teamLeaveBlockMessage("confirm_dissolution", { isCreator: true })).toContain("`/famille dissoudre`");
     const other = teamLeaveBlockMessage("confirm_dissolution", { isCreator: false });
     expect(other).toContain("GameNight");
-    expect(other).not.toContain("`/equipe dissoudre`");
+    expect(other).not.toContain("`/famille dissoudre`");
   });
 
   it("seul dans l'équipe : propose la dissolution", () => {

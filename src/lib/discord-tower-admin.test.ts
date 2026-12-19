@@ -82,7 +82,7 @@ describe("droits des commandes The Tower", () => {
     expect(response.status).toBe(200);
     await response.runTower?.();
     expect(mocks.importTeamPack).toHaveBeenCalledWith({ guildId: guild });
-    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Catalogue d'équipe prêt : 8") }));
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Catalogue de famille prêt : 8") }));
   });
   it("ajouter : option facultative « jeu » (appid Steam) transmise comme jeu exigé ; option inconnue refusée", async () => {
     const now = String(Math.floor(Date.now() / 1000));
@@ -202,7 +202,7 @@ describe("retirer-defi", () => {
     await handleSignedTowerAdminInteraction(request("32", options), now()).runTower?.();
     expect(mocks.retireTeam).toHaveBeenCalledWith({ guildId: guild, memberId: "100000000000000005", adminUserId: "100000000000000004" });
     expect(mocks.retire).not.toHaveBeenCalled();
-    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Défi d’équipe en cours retiré") }));
+    expect(mocks.edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Défi de famille en cours retiré") }));
   });
 
   it("equipe:false reste le retrait solo ; equipe mal typée refusée", async () => {

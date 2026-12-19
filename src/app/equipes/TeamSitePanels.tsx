@@ -90,16 +90,16 @@ export function TeamInviteForm({ candidates }: { candidates: Array<{ id: string;
 export function TeamDissolveForm({ teamId }: { teamId: string }) {
   return (
     <details className="min-w-0 rounded-lg border border-border p-3">
-      <summary className="cursor-pointer text-sm font-medium text-foreground">Dissoudre l’équipe (créateur)</summary>
+      <summary className="cursor-pointer text-sm font-medium text-foreground">Dissoudre la famille (créateur)</summary>
       <form action={dissolveCommunityTeamAction} className="mt-3 grid min-w-0 gap-2">
         <input type="hidden" name="teamId" value={teamId} />
         <input type="hidden" name="from" value="equipes" />
         <p className="text-sm text-muted">Tous les membres sont retirés et le salon privé est supprimé. Impossible tant qu’un défi est en cours. Cette action est définitive.</p>
         <label className="flex items-start gap-2 text-sm text-foreground">
           <input type="checkbox" name="confirm" value="DISSOLVE" required className="mt-1" />
-          <span>Je confirme la dissolution de cette équipe.</span>
+          <span>Je confirme la dissolution de cette famille.</span>
         </label>
-        <Button type="submit" size="sm" variant="destructive">Dissoudre l’équipe</Button>
+        <Button type="submit" size="sm" variant="destructive">Dissoudre la famille</Button>
       </form>
     </details>
   );

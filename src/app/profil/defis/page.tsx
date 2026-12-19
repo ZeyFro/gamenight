@@ -15,7 +15,7 @@ export const metadata = pageMetadata("Mes défis");
 const LINKS = [
   { href: "/tower", label: "The Tower", description: "Tes défis en cours et le tirage du jour." },
   { href: "/tower/palmares", label: "Palmarès Tower", description: "Podium de la saison, classement des équipes et récapitulatif de la semaine." },
-  { href: "/equipes", label: "Mes équipes", description: "Tes équipes, leurs candidatures et leurs défis communs." },
+  { href: "/equipes", label: "Mes familles", description: "Tes familles, leurs candidatures et leurs défis communs." },
 ];
 
 /** Onglet « Défis » du profil : progression Tower du joueur (lecture seule, déjà calculée pour le palmarès) et accès aux pages de défis. */
@@ -52,7 +52,7 @@ export default async function ProfilDefisPage() {
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="profil-defis-liens">
-        <h2 id="profil-defis-liens" className="text-sm font-semibold text-muted">Défis et équipes</h2>
+        <h2 id="profil-defis-liens" className="text-sm font-semibold text-muted">Défis et familles</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
           {LINKS.map((link) => (
             <li key={link.href}>

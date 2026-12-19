@@ -78,7 +78,7 @@ export default async function JouerMaintenantPage({
       />
       <div className="flex flex-wrap gap-3">
         <Link href="/joueurs" className="text-sm font-medium text-accent">Il te manque un joueur ? Publie une annonce →</Link>
-        <Link href="/equipes" className="text-sm font-medium text-accent">Créer un projet d’équipe durable →</Link>
+        <Link href="/equipes" className="text-sm font-medium text-accent">Créer un projet de famille durable →</Link>
       </div>
 
       {errorMessage && (

@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes : défis en cours et départ (Post
     await participate(teamAttempt.id, ids.bob);
     const result = await leave(ids.bob, teamId);
     expect(result).toBe("active_challenges");
-    expect(rules.teamLeaveBlockMessage(result as "active_challenges")).toContain("défi d’équipe en cours");
+    expect(rules.teamLeaveBlockMessage(result as "active_challenges")).toContain("défi de famille en cours");
     expect(await memberOf(teamId, ids.bob)).toBe(1);
   });
 

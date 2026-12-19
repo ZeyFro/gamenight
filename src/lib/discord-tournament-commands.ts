@@ -90,7 +90,7 @@ const STATUS_LABELS: Record<TournamentStatus, string> = {
   CANCELLED: "annulé",
 };
 
-const FORMAT_LABELS: Record<string, string> = { INDIVIDUAL: "solo", TEAMS: "par équipes" };
+const FORMAT_LABELS: Record<string, string> = { INDIVIDUAL: "solo", TEAMS: "par familles" };
 
 export interface TournamentView {
   id: string;

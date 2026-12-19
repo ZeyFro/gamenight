@@ -45,7 +45,7 @@ describe("NotifyRecipientsField : cases cochées au départ", () => {
     expect(boxes().every((box) => !box.checked)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Mes potes" }));
     expect(boxes().map((box) => box.checked)).toEqual([true, false, false]);
-    fireEvent.click(screen.getByRole("button", { name: "Équipe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Famille" }));
     expect(boxes().map((box) => box.checked)).toEqual([false, true, false]);
     fireEvent.click(screen.getByRole("button", { name: "Serveur" }));
     expect(boxes().every((box) => box.checked)).toBe(true);

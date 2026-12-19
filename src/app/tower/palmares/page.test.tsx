@@ -111,15 +111,15 @@ it("n'affiche aucune progression quand la Tour est éteinte ou indisponible", as
   }
 });
 
-it("classement des équipes : saison et depuis toujours, ex æquo signalé, emblème affiché", async () => {
+it("classement des familles : saison et depuis toujours, ex æquo signalé, emblème affiché", async () => {
   const team = (teamId: string, name: string, rank: number, exAequo = false) => ({ teamId, name, color: "#ff0000", emblem: "🐉", floors: 6, wins: 2, reachedAt: new Date(), rank, exAequo });
   mocks.teams.mockResolvedValueOnce({ status: "STANDINGS", season: { name: "S1 · 2026-2027" }, seasonTeams: [team("a", "Les Dragons", 1, true), team("b", "Les Loups", 1, true)], allTimeTeams: [] });
   render(await Page());
-  expect(screen.getByRole("heading", { name: "Classement des équipes" })).toBeTruthy();
-  const season = screen.getByRole("region", { name: "Classement des équipes : S1 · 2026-2027" });
+  expect(screen.getByRole("heading", { name: "Classement des familles" })).toBeTruthy();
+  const season = screen.getByRole("region", { name: "Classement des familles : S1 · 2026-2027" });
   expect(season.textContent).toContain("1. 🐉Les Dragons (ex æquo)");
   expect(season.textContent).toContain("6 étage(s) · 2 défi(s)");
-  expect(screen.getByRole("region", { name: "Classement des équipes : Depuis toujours" }).textContent).toContain("Aucun défi d’équipe validé.");
+  expect(screen.getByRole("region", { name: "Classement des familles : Depuis toujours" }).textContent).toContain("Aucun défi de famille validé.");
 });
 it("présente le récapitulatif de la semaine et les joueurs les plus actifs, en échappant les noms", async () => {
   mocks.weekly.mockResolvedValueOnce({ status: "RECAP", recap: { since: new Date(), until: new Date(), totalWins: 3, totalFloors: 7, activePlayers: [{ userId: "u1", displayName: "<b>Zoé</b>", wins: 2, floors: 4 }] } });

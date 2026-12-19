@@ -28,7 +28,7 @@ describe("délai d'équipe : messages", () => {
 
   it("donne la date de fin à la personne concernée et à une autre personne", () => {
     expect(teamCooldownMessage("self", end)).toContain("jusqu’au lun. 7 déc. à 21:00");
-    expect(teamCooldownMessage("other", end)).toContain("Cette personne ne peut pas rejoindre d’équipe jusqu’au lun. 7 déc. à 21:00");
+    expect(teamCooldownMessage("other", end)).toContain("Cette personne ne peut pas rejoindre de famille jusqu’au lun. 7 déc. à 21:00");
   });
 
   it("garde un texte clair sans date connue", () => {

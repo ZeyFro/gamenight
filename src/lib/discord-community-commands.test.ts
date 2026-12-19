@@ -70,6 +70,7 @@ describe("/aide", () => {
       DISCORD_ROLE_COMMAND_ENABLED: "true",
       TOWER_CHALLENGES_ENABLED: "true",
       DISCORD_PROFILE_COMMAND_ENABLED: "true",
+      DISCORD_FAMILLE_COMMAND_ENABLED: "true",
       DISCORD_NOTIFS_COMMAND_ENABLED: "true",
       COMMUNITY_SETUP_COMMAND_ENABLED: "true",
       DISCORD_BOOSTER_ENABLED: "true",
@@ -82,6 +83,18 @@ describe("/aide", () => {
     expect(on).toContain("actif");
     expect(on).not.toContain("en attente d’activation");
     expect(on).toContain("Aucune commande ne donne de permission administrative");
+  });
+
+  it("annonce /famille selon son interrupteur et garde /equipe comme alias", () => {
+    const offLine = buildHelpContent({} as NodeJS.ProcessEnv).split("\n").find((line) => line.includes("/famille")) ?? "";
+    expect(offLine).toContain("`liste`");
+    expect(offLine).toContain("en attente d’activation");
+    expect(offLine).toContain("`/equipe` reste l’alias");
+    const onLine = buildHelpContent({ DISCORD_FAMILLE_COMMAND_ENABLED: "true" } as unknown as NodeJS.ProcessEnv)
+      .split("\n")
+      .find((line) => line.includes("/famille")) ?? "";
+    expect(onLine).not.toContain("en attente d’activation");
+    expect(onLine).toContain("actif");
   });
 
   it("liste /projet avec ses sous-commandes selon les interrupteurs (production du 24/11 : absente de /aide)", () => {
@@ -100,20 +113,21 @@ describe("/aide", () => {
     const full = buildHelpContent({ DISCORD_PROJECT_COMMAND_ENABLED: "true", DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
     const fullLine = full.split("\n").find((line) => line.includes("/projet")) ?? "";
     for (const name of sub) expect(fullLine).toContain(`\`${name}\``);
-    // /projet ne crée plus d'équipe : il renvoie vers /equipe creer, toujours annoncé.
+    // /projet ne crée plus de famille : il renvoie vers /famille creer, toujours annoncé.
     expect(fullLine).not.toContain("salons privés");
-    for (const line of [readLine, fullLine]) expect(line).toContain("/equipe creer");
+    for (const line of [readLine, fullLine]) expect(line).toContain("/famille creer");
   });
 
-  it("liste toutes les sous-commandes de /equipe, celles du manifeste (le créateur seul pour dissoudre et titre)", async () => {
+  it("liste toutes les sous-commandes de /famille, celles du manifeste (le créateur seul pour dissoudre et titre)", async () => {
     const help = buildHelpContent({} as NodeJS.ProcessEnv);
-    const line = help.split("\n").find((candidate) => candidate.startsWith("• `/equipe`")) ?? "";
+    const line = help.split("\n").find((candidate) => candidate.startsWith("• `/famille`")) ?? "";
     const manifest = (await import("../../scripts/discord-commands.json")).default as Array<{ name: string; options?: Array<{ name: string }> }>;
-    const names = manifest.find((command) => command.name === "equipe")?.options?.map((option) => option.name) ?? [];
+    const names = manifest.find((command) => command.name === "famille")?.options?.map((option) => option.name) ?? [];
     expect(names).toEqual(["liste", "moi", "rejoindre", "creer", "inviter", "quitter", "dissoudre", "titre", "infos"]);
     for (const name of names) expect(line).toContain(`\`${name}\``);
     expect(line).toContain("50 joueurs");
     expect(line).toContain("honorifique");
+    expect(line).toContain("/equipe");
   });
 
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {
@@ -213,7 +227,7 @@ describe("chargement du profil communautaire", () => {
     expect(result.profile.games).toBe(42);
   });
 
-  it("ajoute les étages gagnés et les équipes quand Tower est actif", async () => {
+  it("ajoute les étages gagnés et les familles quand Tower est actif", async () => {
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "true");
     mocks.teams.mockResolvedValue([
       { team: { name: "Paped", createdById: "user-0", captainId: "user-1", maxMembers: 8, game: { name: "Deep Rock Galactic" }, _count: { members: 6 } } },
@@ -236,7 +250,7 @@ describe("chargement du profil communautaire", () => {
     const content = renderProfile(result.profile);
     expect(content).not.toContain(USER);
     expect(content).not.toContain("token");
-    expect(content).toContain("Équipes : aucune pour le moment.");
+    expect(content).toContain("Familles : aucune pour le moment.");
   });
 });
 

@@ -134,7 +134,7 @@ it("A29 : seul le filtre Équipe est avancé et il met à jour les invités du f
   for (const label of ["Mes potes", "Serveur", "✦ Trouver le bon créneau"]) {
     expect(details.contains(screen.getByText(label))).toBe(false);
   }
-  const team = screen.getByText("Équipe");
+  const team = screen.getByText("Famille");
   expect(details.contains(team)).toBe(true);
   details.open = true;
   fireEvent.click(team);

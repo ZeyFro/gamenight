@@ -92,7 +92,7 @@ export const teamApplicationNoticeResolver: DeliveryResolver = {
         message: {
           embeds: [{
             title: reminder ? `Rappel : candidature en attente pour ${application.team.name}` : `Nouvelle candidature pour ${application.team.name}`,
-            description: `${application.applicant.discordName} souhaite rejoindre l’équipe.\n\n> ${application.message.slice(0, 500).replace(/\n/g, "\n> ")}\n\n${reminder ? "Sans réponse, la candidature expirera 7 jours après son dépôt.\n" : ""}Décider : ${origin}`,
+            description: `${application.applicant.discordName} souhaite rejoindre la famille.\n\n> ${application.message.slice(0, 500).replace(/\n/g, "\n> ")}\n\n${reminder ? "Sans réponse, la candidature expirera 7 jours après son dépôt.\n" : ""}Décider : ${origin}`,
             color: 0x8b5cf6,
           }],
           allowedMentions: { parse: [] },

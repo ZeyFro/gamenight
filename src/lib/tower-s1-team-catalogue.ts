@@ -4,7 +4,7 @@
 // la migration 20261204130000_tower_catalogue_manuel_disable_legacy. Remplacé par tower-team-challenge-manual-catalogue.ts.
 export const TOWER_S1_TEAM_CHALLENGES = [
   {
-    title: "La photo d’équipe en pleine action",
+    title: "La photo de famille en pleine action",
     instructions:
       "Réunissez tous les participants sur une même capture pendant une partie, avec une légende choisie ensemble. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 1,
@@ -54,7 +54,7 @@ export const TOWER_S1_TEAM_CHALLENGES = [
   {
     title: "Le match amical",
     instructions:
-      "Organisez un match amical équilibré entre membres de l’équipe, dans un jeu compétitif. Partagez une capture du score et un moment fort. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
+      "Organisez un match amical équilibré entre membres de la famille, dans un jeu compétitif. Partagez une capture du score et un moment fort. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 2,
   },
   {
@@ -64,7 +64,7 @@ export const TOWER_S1_TEAM_CHALLENGES = [
     rewardFloors: 2,
   },
   {
-    title: "L’exposition de l’équipe",
+    title: "L’exposition de la famille",
     instructions:
       "Chaque membre présente une capture de jeu qu’il juge marquante ; compilez les captures avec un titre d’exposition. Aucun contenu privé n’est demandé. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 2,
@@ -90,7 +90,7 @@ export const TOWER_S1_TEAM_CHALLENGES = [
   {
     title: "Le monument commémoratif",
     instructions:
-      "Construisez un monument qui célèbre un moment de votre équipe. Partagez une capture et l’histoire derrière en deux phrases. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
+      "Construisez un monument qui célèbre un moment de votre famille. Partagez une capture et l’histoire derrière en deux phrases. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 2,
   },
   {
@@ -100,7 +100,7 @@ export const TOWER_S1_TEAM_CHALLENGES = [
     rewardFloors: 3,
   },
   {
-    title: "L’expédition d’équipe",
+    title: "L’expédition de famille",
     instructions:
       "Menez une expédition coopérative de trente minutes avec un objectif clair. Partagez trois captures jalons et le bilan de chaque membre en une phrase. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 3,
@@ -112,7 +112,7 @@ export const TOWER_S1_TEAM_CHALLENGES = [
     rewardFloors: 3,
   },
   {
-    title: "La série d’équipe",
+    title: "La série de famille",
     instructions:
       "Enchaînez trois victoires ou trois objectifs réussis ensemble dans la même soirée. Partagez une capture par réussite et le rôle de chacun. Preuve postérieure à l’attribution, jamais réutilisée d’un autre défi. Aucun achat requis : un jeu gratuit convient.",
     rewardFloors: 3,

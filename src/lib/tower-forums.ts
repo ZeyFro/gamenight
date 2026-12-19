@@ -18,7 +18,7 @@ import { towerGuildId } from "@/lib/tower-config";
 const FORUMS = [
   { id: "players", name: "🔎・recherche-de-joueurs", label: "Recherche de joueurs",
     suggestedTags: ["PC", "PlayStation", "Xbox", "Switch", "Cross-play"] },
-  { id: "teams", name: "🛡️・recrutement-équipes", label: "Recrutement d’équipes",
+  { id: "teams", name: "🛡️・recrutement-équipes", label: "Recrutement de familles",
     suggestedTags: ["Débutants bienvenus", "Détente", "Compétitif", "Long terme", "Recherche capitaine"] },
   { id: "projects", name: "🌍・projets-et-aventures", label: "Projets et aventures",
     suggestedTags: ["Coop", "Construction", "Exploration", "Survival", "Événement"] },

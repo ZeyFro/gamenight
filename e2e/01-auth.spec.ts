@@ -46,7 +46,7 @@ test.describe("authentification et autorisations", () => {
   test("le membre voit les équipes de sa communauté", async ({ page, login }) => {
     await login("member");
     await page.goto("/equipes");
-    await expect(page.locator("main").last()).toContainText("Équipes et aventures");
+    await expect(page.locator("main").last()).toContainText("Familles et aventures");
     await expect(page.locator("main").last()).toContainText("Les Recrues de Recette");
   });
 

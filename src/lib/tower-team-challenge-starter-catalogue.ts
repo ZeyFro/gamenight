@@ -45,7 +45,7 @@ export const TOWER_TEAM_STARTER_CHALLENGES = [
   },
   {
     title: "Le salut de l’escouade",
-    instructions: "Lancez une partie commune et réalisez une capture où tous les participants sont présents dans le même écran ou objectif. Ajoutez simplement le nom de l’équipe et une légende courte.",
+    instructions: "Lancez une partie commune et réalisez une capture où tous les participants sont présents dans le même écran ou objectif. Ajoutez simplement le nom de la famille et une légende courte.",
     rewardFloors: 1,
   },
   {

@@ -74,9 +74,9 @@ function messageFor(status: string): string {
     case "MEMBER_BUSY": return "Ce membre a déjà un défi solo en cours non expiré.";
     case "MEMBER_NOT_FOUND": return "Ce membre n’est pas un membre actif de ce serveur.";
     case "RETIRED": return "✅ Défi solo en cours retiré. Rien n’est supprimé, aucun étage n’est accordé ; le joueur pourra en tirer un autre selon les règles habituelles.";
-    case "RETIRED_TEAM": return "✅ Défi d’équipe en cours retiré (clôturé comme rejeté : aucune XP, aucune victoire, rien n’est supprimé). Les membres peuvent de nouveau quitter l’équipe.";
-    case "NO_ACTIVE_TEAM": return "L’équipe de ce joueur n’a aucun défi d’équipe en cours : rien n’a été modifié.";
-    case "NO_TEAM": return "Ce joueur n’a pas d’équipe dans ce serveur : rien n’a été modifié.";
+    case "RETIRED_TEAM": return "✅ Défi de famille en cours retiré (clôturé comme rejeté : aucune XP, aucune victoire, rien n’est supprimé). Les membres peuvent de nouveau quitter la famille.";
+    case "NO_ACTIVE_TEAM": return "La famille de ce joueur n’a aucun défi de famille en cours : rien n’a été modifié.";
+    case "NO_TEAM": return "Ce joueur n’a pas de famille dans ce serveur : rien n’a été modifié.";
     case "NO_ACTIVE": return "Ce joueur n’a aucun défi solo en cours : rien n’a été modifié.";
     case "SUBMITTED": return "Le défi de ce joueur est déjà soumis au vote : il ne peut pas être retiré. Rien n’a été modifié.";
     case "UNAVAILABLE": return "Aucune communauté GameNight active n’est configurée pour ce serveur.";
@@ -169,7 +169,7 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
       } else if (command.name === "importer-equipe") {
         const result = await importTeamTowerChallengeStarterPack({ guildId: interaction.guild_id });
         content = result.status === "IMPORTED"
-          ? "✅ Catalogue d'équipe prêt : " + result.added + " défis ajoutés, " + result.alreadyPresent + " déjà présents. Aucune annonce n'a été envoyée."
+          ? "✅ Catalogue de famille prêt : " + result.added + " défis ajoutés, " + result.alreadyPresent + " déjà présents. Aucune annonce n'a été envoyée."
           : messageFor(result.status);
       } else {
         const pageInput = z.object({ page: z.number().int().min(1).max(10000).optional() }).parse(parsedArgs);

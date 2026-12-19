@@ -37,17 +37,17 @@ const interactionSchema = z.object({
 });
 
 const ANSWER_MESSAGES: Record<Exclude<TeamInvitationAnswer["status"], "accepted" | "declined" | "cooldown">, string> = {
-  already_member: "Tu fais déjà partie de cette équipe.",
+  already_member: "Tu fais déjà partie de cette famille.",
   already_accepted: "Tu as déjà accepté cette invitation.",
   already_declined: "Tu as déjà refusé cette invitation : demande une nouvelle invitation si tu changes d’avis.",
   expired: "Cette invitation a expiré : demande une nouvelle invitation.",
   cancelled: "Cette invitation n’est plus valable.",
-  closed: "Cette équipe a fermé son recrutement et cette invitation ne peut plus être acceptée.",
+  closed: "Cette famille a fermé son recrutement et cette invitation ne peut plus être acceptée.",
   stale: "Cette invitation a déjà été utilisée : demande une nouvelle invitation.",
-  dissolved: "Cette équipe n’existe plus.",
-  full: "Cette équipe est complète.",
-  already_team: "Tu fais déjà partie d’une équipe de ce serveur : quitte-la d’abord (`/equipe quitter`), puis redemande une invitation.",
-  unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
+  dissolved: "Cette famille n’existe plus.",
+  full: "Cette famille est complète.",
+  already_team: "Tu fais déjà partie d’une famille de ce serveur : quitte-la d’abord (`/famille quitter`), puis redemande une invitation.",
+  unavailable: "Les familles ne sont pas disponibles pour ton compte GameNight.",
   not_found: "Cette invitation ne t’est pas destinée ou n’existe plus.",
 };
 
@@ -59,7 +59,7 @@ async function channelLine(communityId: string, teamId: string): Promise<string>
     where: { teamId }, select: { channelId: true, guildId: true, archived: true, deletedAt: true },
   });
   return space && !space.deletedAt && !space.archived
-    ? `\nSalon de l’équipe : ${teamChannelUrl(space.guildId, space.channelId)} (l’accès est activé dans quelques instants).`
+    ? `\nSalon de la famille : ${teamChannelUrl(space.guildId, space.channelId)} (l’accès est activé dans quelques instants).`
     : "\nSon salon privé apparaîtra automatiquement.";
 }
 
@@ -70,7 +70,7 @@ async function answerInvitation(kind: "accept" | "decline", invitationId: string
   if (answer.status !== "accepted") return ANSWER_MESSAGES[answer.status];
   // Accès au salon privé : file des espaces (aucun appel Discord direct, no-op sans les verrous existants).
   await requestTeamSpaceMemberSync({ communityId: answer.communityId!, teamId: answer.teamId!, discordId });
-  return `✅ Bienvenue dans l’équipe **${clean(answer.teamName ?? "")}** !${await channelLine(answer.communityId!, answer.teamId!)}\n\`/equipe infos\` montre les membres.`;
+  return `✅ Bienvenue dans la famille **${clean(answer.teamName ?? "")}** !${await channelLine(answer.communityId!, answer.teamId!)}\n\`/famille infos\` montre les membres.`;
 }
 
 async function findVisibleTeam(userId: string, teamId: string) {
@@ -81,18 +81,18 @@ async function findVisibleTeam(userId: string, teamId: string) {
 async function dissolveFromButton(teamId: string, expiresAt: number, discordId: string): Promise<string> {
   if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) return "Cette confirmation a expiré : relance `/equipe dissoudre`.";
   const user = await prisma.user.findUnique({ where: { discordId }, select: { id: true } });
-  if (!user) return "Seul le créateur de l’équipe peut la dissoudre.";
+  if (!user) return "Seul le créateur de la famille peut la dissoudre.";
   const team = await findVisibleTeam(user.id, teamId);
   // L'autorité est RELUE ici : le customId ne désigne qu'une équipe, jamais une personne.
-  if (!team || team.createdById !== user.id) return "Seul le créateur de l’équipe peut la dissoudre.";
+  if (!team || team.createdById !== user.id) return "Seul le créateur de la famille peut la dissoudre.";
   const formerMemberDiscordIds = await listTeamMemberDiscordIds(team.communityId, teamId);
   const result = await dissolveCommunityTeam(user.id, team.communityId, teamId, { authority: "creator" });
   if (result === "dissolved") {
     await requestTeamSpaceAfterDissolution({ communityId: team.communityId, teamId, actorUserId: user.id, formerMemberDiscordIds });
-    return `✅ L’équipe **${clean(team.name)}** est dissoute : ses membres sont libérés et son salon privé va être supprimé.`;
+    return `✅ La famille **${clean(team.name)}** est dissoute : ses membres sont libérés et son salon privé va être supprimé.`;
   }
   if (result === "active_challenges" || result === "open_report_or_appeal") return teamLeaveBlockMessage(result, { isCreator: true });
-  return result === "unavailable" ? "Les équipes ne sont pas disponibles pour ton compte GameNight." : "Cette équipe est déjà dissoute ou tu n’en es plus le créateur.";
+  return result === "unavailable" ? "Les familles ne sont pas disponibles pour ton compte GameNight." : "Cette famille est déjà dissoute ou tu n’en es plus le créateur.";
 }
 
 export function handleSignedTeamComponent(input: unknown, timestamp: string | null): InteractionOutput {
@@ -122,11 +122,11 @@ export function handleSignedTeamComponent(input: unknown, timestamp: string | nu
       try {
         if (invitation) content = await answerInvitation(invitation.kind, invitation.invitationId, discordId);
         else if (dissolve?.kind === "confirm") content = await dissolveFromButton(dissolve.teamId, dissolve.expiresAt, discordId);
-        else content = "Dissolution annulée : l’équipe est conservée.";
+        else content = "Dissolution annulée : la famille est conservée.";
       } catch (error) {
         persistServerError("discord-equipe-button", error, { route: "discord/interactions" });
         logger.error("discord-equipe-button", error, { customId });
-        content = "Ta demande n’a pas pu être traitée. Réessaie dans un instant ; vérifie ton équipe dans GameNight.";
+        content = "Ta demande n’a pas pu être traitée. Réessaie dans un instant ; vérifie ta famille dans GameNight.";
       }
       const sent = await editSetupResponse({ applicationId, token, content, components: [], deadline: new Date(Date.now() + 10_000) });
       if (!sent.ok) logger.error("discord-equipe-button", "Réponse Discord non livrée.", { kind: sent.kind });

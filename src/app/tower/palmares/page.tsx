@@ -83,8 +83,8 @@ export default async function TowerSeasonPodiumPage() {
       </ol> : <Card><p className="text-muted">Aucune récompense créditée aux membres actifs pendant cette saison.</p></Card>}
     </> : <Card><p className="text-muted">Le palmarès n’est pas disponible pour la communauté sélectionnée.</p></Card>}
     {teams?.status === "STANDINGS" ? <Card>
-      <h2 className="text-xl font-semibold text-foreground">Classement des équipes</h2>
-      <p className="mt-2 text-sm text-muted">Étages remportés avec les défis d’équipe validés. Départage : défis validés, puis première équipe arrivée à ce total. Seules les équipes qui ont encore un membre actif sont classées.</p>
+      <h2 className="text-xl font-semibold text-foreground">Classement des familles</h2>
+      <p className="mt-2 text-sm text-muted">Étages remportés avec les défis de famille validés. Départage : défis validés, puis première famille arrivée à ce total. Seules les familles qui ont encore un membre actif sont classées.</p>
       <TeamStandingList title={teams.season.name} teams={teams.seasonTeams} />
       <TeamStandingList title="Depuis toujours" teams={teams.allTimeTeams} />
     </Card> : null}
@@ -92,13 +92,13 @@ export default async function TowerSeasonPodiumPage() {
 }
 
 function TeamStandingList({ title, teams }: { title: string; teams: readonly TowerTeamStanding[] }) {
-  return <section className="mt-4" aria-label={`Classement des équipes : ${title}`}>
+  return <section className="mt-4" aria-label={`Classement des familles : ${title}`}>
     <h3 className="font-semibold text-foreground">{title}</h3>
     {teams.length ? <ol className="mt-2 flex flex-col gap-1">
       {teams.map(team => <li key={team.teamId} className="flex justify-between gap-3 text-sm">
         <span className="text-foreground">{team.rank}. <TeamBadge color={team.color} emblem={team.emblem} />{team.name}{team.exAequo ? <span className="text-muted"> (ex æquo)</span> : null}</span>
         <span className="whitespace-nowrap text-muted">{team.floors} étage(s) · {team.wins} défi(s)</span>
       </li>)}
-    </ol> : <p className="mt-2 text-sm text-muted">Aucun défi d’équipe validé.</p>}
+    </ol> : <p className="mt-2 text-sm text-muted">Aucun défi de famille validé.</p>}
   </section>;
 }

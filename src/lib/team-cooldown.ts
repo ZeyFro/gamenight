@@ -28,7 +28,7 @@ export function formatTeamCooldownEnd(end: Date): string {
  * Sans date connue (ligne introuvable), le délai de 7 jours est dit sans date.
  */
 export function teamCooldownMessage(who: "self" | "other", end: Date | null | undefined): string {
-  const subject = who === "self" ? "Tu ne peux pas rejoindre ni créer d’équipe" : "Cette personne ne peut pas rejoindre d’équipe";
+  const subject = who === "self" ? "Tu ne peux pas rejoindre ni créer de famille" : "Cette personne ne peut pas rejoindre de famille";
   const reason = who === "self" ? "ton dernier départ" : "son dernier départ";
   return end
     ? `${subject} jusqu’au ${formatTeamCooldownEnd(end)} (heure de Paris, 7 jours après ${reason}).`
@@ -53,6 +53,6 @@ const LEFT_CODES = new Set(["left", "dissolved_last_member", "dissolve_dissolved
 export function cooldownResultMessage(code: string, base: string | undefined, until: Date | null): string | undefined {
   if (SELF_COOLDOWN_CODES.has(code)) return teamCooldownMessage("self", until);
   if (OTHER_COOLDOWN_CODES.has(code)) return teamCooldownMessage("other", until);
-  if (base && until && LEFT_CODES.has(code)) return `${base} Tu pourras rejoindre ou créer une autre équipe à partir du ${formatTeamCooldownEnd(until)} (heure de Paris).`;
+  if (base && until && LEFT_CODES.has(code)) return `${base} Tu pourras rejoindre ou créer une autre famille à partir du ${formatTeamCooldownEnd(until)} (heure de Paris).`;
   return base;
 }
