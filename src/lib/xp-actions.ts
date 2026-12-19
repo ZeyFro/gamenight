@@ -39,11 +39,14 @@ async function sessionVoteCapReached(scopedDb: ScopedTx, communityId: string, us
 /**
  * Ledger, progression, solde et niveau atomiques ; l'incrément fournit le vrai solde précédent.
  * `voteSession` (motif `VOTE` seulement) : la soirée de la proposition votée, pour le plafond de gains par soirée.
+ * `lifetimeDeduction` (motif `XP_BET_WON` seulement) : part du montant créditée qui REND une mise déjà débitée (la mise n'a
+ * jamais été retirée de xpLifetime). xpTotal et xpBalance reçoivent le paiement complet ; xpLifetime seulement le gain net
+ * (montant − déduction, jamais négatif), et le niveau se calcule sur ce xpLifetime effectivement crédité.
  */
 export async function awardXp(
   userId: string, communityId: string | null, reason: XpReason,
   sourceId: string, baseAmount: number,
-  { applyStreak = true, rewardNotice, voteSession }: { applyStreak?: boolean; rewardNotice?: RewardNotice; voteSession?: { id: string; createdAt: Date } } = {},
+  { applyStreak = true, rewardNotice, voteSession, lifetimeDeduction = 0 }: { applyStreak?: boolean; rewardNotice?: RewardNotice; voteSession?: { id: string; createdAt: Date }; lifetimeDeduction?: number } = {},
 ): Promise<{ leveledUp: boolean; awarded: boolean }> {
   const id = await statsCommunityIdForSession(communityId);
   const defaultId = await getDefaultCommunityId();
@@ -101,14 +104,16 @@ export async function awardXp(
       } else {
         await scopedDb.xpEvent.create({ data: { communityId: id, userId, reason, sourceId, amount } });
       }
+      // Remboursement de mise (pari gagné) : seul le gain net entre dans xpLifetime, la mise n'en ayant jamais été retirée.
+      const lifetimeAmount = reason === "XP_BET_WON" ? Math.max(0, amount - Math.max(0, lifetimeDeduction)) : amount;
       const updated = await scopedDb.communityMemberStats.update({
         where: { communityId_userId: { communityId: id, userId } },
-        data: { xpTotal: { increment: amount }, xpBalance: { increment: amount }, xpLifetime: { increment: amount } },
+        data: { xpTotal: { increment: amount }, xpBalance: { increment: amount }, xpLifetime: { increment: lifetimeAmount } },
       });
       // E01 : niveau et grade reposent sur l'XP à vie (jamais remise à zéro) ; la remise à zéro de saison ne rejoue donc aucun level-up.
-      const beforeLevel = levelForXp(updated.xpLifetime - amount);
+      const beforeLevel = levelForXp(updated.xpLifetime - lifetimeAmount);
       const afterLevel = levelForXp(updated.xpLifetime);
-      const leveledUp = didLevelUp(updated.xpLifetime - amount, updated.xpLifetime);
+      const leveledUp = didLevelUp(updated.xpLifetime - lifetimeAmount, updated.xpLifetime);
       if (leveledUp) await scopedDb.levelUpEvent.create({ data: { communityId: id, userId, level: afterLevel } });
       return { leveledUp, beforeLevel, afterLevel, discordId: user.discordId, awarded: true, rewardCreditId };
     });
