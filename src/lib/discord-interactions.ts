@@ -73,6 +73,7 @@ export interface InteractionOutput {
   runTournament?: () => Promise<void>;
   runPlayers?: () => Promise<void>;
   runReport?: () => Promise<void>;
+  runNotifs?: () => Promise<void>;
 }
 
 const reply = (content: string): InteractionOutput => ({
@@ -137,6 +138,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     const { handleSignedCommunityInteraction } = await import("@/lib/discord-community-commands");
     return handleSignedCommunityInteraction(json, input.timestamp);
   }
+  if (interaction.type === 2 && interaction.data?.name === "notifs") {
+    // /notifs : réglages de notifications existants du site, réponse privée.
+    const { handleSignedNotifsCommand } = await import("@/lib/discord-notifs-command");
+    return handleSignedNotifsCommand(json, input.timestamp);
+  }
   if (interaction.type === 2 && interaction.data?.name === "tournoi") {
     // /tournoi : lecture seule sur les tournois de la communauté.
     const { handleSignedTournamentInteraction } = await import("@/lib/discord-tournament-commands");
@@ -177,6 +183,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     // Approbation de l'annonce d'un podium de saison (MP à l'approbateur, C050) : décision après l'ACK.
     const { handleSignedTowerSeasonInteraction } = await import("@/lib/tower-season-announce-interaction");
     return handleSignedTowerSeasonInteraction(json, input.timestamp);
+  }
+  if (interaction.type === 3 && interaction.data?.custom_id?.startsWith("gn:notifs:")) {
+    // Boutons /notifs et bouton « Régler mes notifications » du message d'accueil.
+    const { handleSignedNotifsComponent } = await import("@/lib/discord-notifs-command");
+    return handleSignedNotifsComponent(json, input.timestamp);
   }
   if (interaction.type === 3 && interaction.data?.custom_id?.startsWith("gn:equipe:")) {
     // Boutons de /equipe (invitation Accepter / Refuser, confirmation de dissolution) : l'identité est celle de la personne qui clique.

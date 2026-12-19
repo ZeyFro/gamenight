@@ -67,6 +67,7 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/role` | chercher, attribuer, creer, retirer | aucune restriction |
 | `/aide` | aucune | aucune restriction |
 | `/profil` | aucune | aucune restriction |
+| `/notifs` | aucune | aucune restriction |
 | `/boost` | aucune | aucune restriction |
 | `/joueurs` | annonces, chercher, mes-annonces, publier, retirer | aucune restriction |
 | `/soiree` | liste, voir, creer, rejoindre, quitter, postuler, retirer-candidature, admettre, refuser-candidature (les choix ne montrent que les soirées visibles et les transitions permises) | aucune restriction |
@@ -74,7 +75,7 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/projet` | liste, voir, rejoindre, quitter, creer (renvoie vers `/famille creer`), recrutement, espace | aucune restriction |
 | `Signaler` (clic droit sur un message, type 3) | aucune | aucune restriction |
 
-Le manifeste compte **14 entrées** : 13 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` reste pour les vrais projets ; il ne crée plus de famille (`/projet creer` renvoie vers `/famille creer`). `/projet espace` (demande d'espace) est conservé tel quel, à reconsidérer. Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
+Le manifeste compte **15 entrées** : 14 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` reste pour les vrais projets ; il ne crée plus de famille (`/projet creer` renvoie vers `/famille creer`). `/projet espace` (demande d'espace) est conservé tel quel, à reconsidérer. Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
 
 ## `/famille` : créer et gérer sa famille (30 à 50 joueurs)
 
