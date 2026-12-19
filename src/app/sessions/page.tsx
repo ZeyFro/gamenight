@@ -1,6 +1,5 @@
 
 import { CreationForm } from "@/components/CreationForm";
-import { GameWarnings } from "@/components/GameWarnings";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
@@ -9,7 +8,6 @@ import { prisma } from "@/lib/prisma";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { closeSessionIfDue, isSessionVisibleInHistory } from "@/lib/sessions";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
-import { creationMemberUserWhere } from "@/lib/community-isolation";
 import {
   finalizeSuperlativeVotingIfDue,
   getPendingSuperlativeVoteSessionIds,
@@ -28,8 +26,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { Stagger, StaggerItem } from "@/components/motion";
-import { ReminderTimingsField } from "@/components/ReminderTimingsField";
-import { SessionPlanningFields } from "@/components/sessions/SessionPlanningFields";
+import { SessionCreateFields } from "@/components/sessions/SessionCreateFields";
 import { SessionRow } from "@/components/sessions/SessionRow";
 import { DiscoverableSessions } from "@/components/sessions/DiscoverableSessions";
 import { listDiscoverableSessions } from "@/lib/session-applications";
@@ -39,12 +36,13 @@ import { SESSION_QUOTA_ERROR_KEY, SESSION_QUOTA_MESSAGE } from "@/lib/creation-q
 import { tagColor } from "@/lib/tags";
 import { VALIDATION_ERROR_KEY, VALIDATION_ERROR_MESSAGE } from "@/lib/validations";
 import { pageMetadata } from "@/lib/page-title";
-import { MAX_MESSAGE_TEXT_LENGTH } from "@/lib/message-templates";
 import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 import { getCommunityTeamsCommunityId, listMemberCommunityTeamOptions } from "@/lib/community-teams";
 import { pickCreationCommunityId } from "@/lib/community-channels";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
+import { listSessionAudienceCandidates } from "@/lib/session-audience";
+import { partitionSessionList } from "@/lib/session-list-sections";
 
 export const metadata = pageMetadata("Soirées");
 
@@ -66,6 +64,7 @@ export default async function SessionsPage({
     gameId?: string;
     date?: string;
     time?: string;
+    notifyUserId?: string;
     tab?: string;
     cancelled?: string;
   }>;
@@ -92,6 +91,7 @@ export default async function SessionsPage({
     gameId,
     date: prefillDate,
     time: prefillTime,
+    notifyUserId,
     tab,
     cancelled,
   } = await searchParams;
@@ -102,31 +102,27 @@ export default async function SessionsPage({
     ? await prisma.game.findUnique({ where: { id: gameId } })
     : null;
 
-  const [potesRaw, tags] = await Promise.all([
-    prisma.user.findMany({
-      // Multi-communautés (PR4) : potes proposables = membres de la
-      // communauté active du créateur (aucun filtre si l'isolation est éteinte).
-      where: { AND: [{ id: { not: user.id } }, await creationMemberUserWhere(user.id)] },
-      select: {
-        id: true,
-        discordName: true,
-        discordAvatar: true,
-        color: true,
-        userTags: { select: { tagId: true } },
-      },
-      orderBy: { discordName: "asc" },
-    }),
+  const [potes, tags] = await Promise.all([
+    listSessionAudienceCandidates(user.id),
     prisma.tag.findMany({ orderBy: { name: "asc" } }),
   ]);
-  // Sprint 3 (FEATURE 6) — sélection groupée par tag dans `NotifyRecipientsField`.
-  const potes = potesRaw.map((p) => ({ ...p, tagIds: p.userTags.map((t) => t.tagId) }));
+  // Le lien de création rapide depuis Potes peut présélectionner un destinataire,
+  // mais uniquement s'il est toujours proposé dans la communauté courante.
+  const initialGuestIds = notifyUserId && potes.some((pote) => pote.id === notifyUserId) ? [notifyUserId] : [];
   const tagOptions = tags.map((t) => ({ id: t.id, name: t.name, color: tagColor(t.name) }));
   // Personne n'est prévenu par défaut (MP seulement pour ce qui vise personnellement le joueur),
   // quel que soit l'utilisateur connecté : aucune case n'est pré-cochée, même quand Potes = amis est allumé (A13).
 
   const scopedDb = await getActiveScopedPrisma(user.id);
+  const sessionListNow = wallClockNow();
   const dueSessions = await scopedDb.session.findMany({
-    where: { status: "VOTING", date: { lte: wallClockNow() } },
+    where: {
+      status: "VOTING",
+      OR: [
+        { votingDeadline: { lte: sessionListNow } },
+        { votingDeadline: null, date: { lte: sessionListNow } },
+      ],
+    },
     select: { id: true },
   });
   await Promise.all(dueSessions.map((s) => closeSessionIfDue(s.id)));
@@ -159,6 +155,14 @@ export default async function SessionsPage({
           },
         },
       },
+      seats: {
+        where: { status: "CONFIRMED" },
+        select: {
+          userId: true,
+          status: true,
+          user: { select: { discordName: true, discordAvatar: true, color: true } },
+        },
+      },
     },
     orderBy: { date: "desc" },
   });
@@ -166,9 +170,7 @@ export default async function SessionsPage({
   // "À venir" : les plus proches en premier (le tri global desc ci-dessus
   // convient à l'historique mais pas ici — on veut voir ce qui arrive,
   // pas ce qui arrive le plus tard).
-  const upcoming = sessions
-    .filter((s) => s.status === "VOTING" || s.status === "SCHEDULED")
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const { upcoming, pastVotingToClose } = partitionSessionList(sessions, user.id, sessionListNow);
   // Cycle de vie de l'historique (V2, bug remonté en test réel) — une
   // soirée terminée/annulée depuis plus de 7 jours sort de CETTE LISTE
   // (jamais de la base ni de l'accès direct par id, voir
@@ -223,9 +225,12 @@ export default async function SessionsPage({
           </ButtonLink>
           {/* Projets à organisateur (PROJECT_ORGANIZER_ENABLED) : page livrée sans aucun lien d’accès avant l’audit du 23/11. */}
           {projectOrganizerEnabled() && (
-            <ButtonLink href="/projets" variant="secondary" size="sm">
-              📁 Projets
-            </ButtonLink>
+            <span className="flex flex-col items-start gap-1">
+              <ButtonLink href="/projets" variant="secondary" size="sm">
+                📁 Projets
+              </ButtonLink>
+              <span className="text-xs text-muted">Projet = objectif sur plusieurs jours.</span>
+            </span>
           )}
         </>}
       />
@@ -242,127 +247,12 @@ export default async function SessionsPage({
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[380px_1fr] lg:items-start">
         <Card>
           <CreationForm action={createSession} className="flex flex-col gap-3">
-            <h2 id="nouvelle-soiree" className="scroll-mt-24 font-semibold text-foreground">Nouvelle soirée</h2>
-
-            <label className="flex flex-col gap-1 text-xs text-muted">
-              Nom (facultatif)
-              <input name="name" type="text" maxLength={80} placeholder="Ex. : Soirée coop du vendredi" autoComplete="off" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background" />
-            </label>
-
-            {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
-              Associer à une famille (facultatif)
-              <select name="communityTeamId" defaultValue="" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-                <option value="">Aucune famille</option>
-                {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-              </select>
-              <span>La soirée reste privée selon ses invitations habituelles.</span>
-            </label>}
-
-            {visibilityEnabled && (
-              <label className="flex flex-col gap-1 text-xs text-muted">
-                Visibilité
-                <select name="visibility" defaultValue="PRIVATE" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-                  <option value="PRIVATE">Privée — sur invitation uniquement</option>
-                  <option value="PUBLIC">Publique — tout membre peut rejoindre</option>
-                  <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
-                </select>
-                <span>
-                  Une soirée privée reste invisible à toute personne non invitée. Une soirée
-                  publique est annoncée dans #🎮・soirées dès sa création, même avant le choix du
-                  jeu : la carte indique « vote en cours », puis le jeu retenu y apparaît une
-                  fois le vote terminé. Pour une soirée sur candidature, le nombre de places se
-                  règle sur la page de la soirée, dans le bloc « Places et liste d’attente »,
-                  une fois le jeu retenu : au-delà, les participants passent en liste d’attente.
-                </span>
-              </label>
-            )}
-
-            {preselectedGame && (
-              <div className="flex flex-col gap-2 rounded-lg bg-accent/10 p-3 text-sm text-accent">
-                <input type="hidden" name="gameId" value={preselectedGame.id} />
-                <p>🎮 Cette soirée proposera automatiquement <strong>{preselectedGame.name}</strong></p>
-                <GameWarnings game={preselectedGame} />
-              </div>
-            )}
-
-            <SessionPlanningFields potes={potes} tags={tagOptions} minDate={toDateInputValue(todayDateOnly())} initialDate={prefillDate} initialTime={prefillTime} />
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-muted" htmlFor="deadline-offset">
-                Fin des votes
-              </label>
-              <select
-                id="deadline-offset"
-                name="deadlineOffset"
-                defaultValue="6"
-                className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <option value="0.5">30 min avant la soirée</option>
-                <option value="1">1h avant la soirée</option>
-                <option value="2">2h avant la soirée</option>
-                <option value="6">6h avant la soirée</option>
-                <option value="12">12h avant la soirée</option>
-                <option value="24">24h avant la soirée</option>
-                <option value="48">48h avant la soirée</option>
-              </select>
-              <p className="text-xs text-muted">
-                Si la soirée est trop proche pour ce délai, la fin des votes est automatiquement placée 30 min avant la soirée (jamais dans le passé).
-              </p>
-            </div>
-
-            <details className="text-sm text-muted">
-              <summary className="cursor-pointer py-1 select-none">
-                Choisir une date/heure précise à la place
-              </summary>
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs text-muted" htmlFor="deadline-date">
-                    Date limite
-                  </label>
-                  <input
-                    id="deadline-date"
-                    type="date"
-                    name="deadlineDate"
-                    className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs text-muted" htmlFor="deadline-time">
-                    Heure limite
-                  </label>
-                  <input
-                    id="deadline-time"
-                    type="time"
-                    name="deadlineTime"
-                    className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  />
-                </div>
-              </div>
-            </details>
-
-            <ReminderTimingsField />
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-muted" htmlFor="custom-reminder">
-                Message de rappel personnalisé (optionnel)
-              </label>
-              <textarea
-                id="custom-reminder"
-                name="customReminderMessage"
-                rows={2}
-                maxLength={MAX_MESSAGE_TEXT_LENGTH}
-                placeholder="Ex. : Yo, ce soir on joue à Valheim à 21 h, tu viens ?"
-                aria-describedby="custom-reminder-help"
-                className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              />
-              <p id="custom-reminder-help" className="text-xs text-muted">
-                Ce message remplace le texte habituel du rappel. Exemple : « Yo, ce soir on joue à Valheim à 21 h, tu viens ? »
-              </p>
-            </div>
+            <SessionCreateFields teamOptions={teamOptions} visibilityEnabled={visibilityEnabled} preselectedGame={preselectedGame} potes={potes} tagOptions={tagOptions} minDate={toDateInputValue(todayDateOnly())} prefillDate={prefillDate} prefillTime={prefillTime} initialGuestIds={initialGuestIds} error={error} />
 
             <Button type="submit" variant="primary" fullWidthOnMobile>
               Créer la soirée
             </Button>
+            <p className="text-xs text-muted">Soirée = jouer à une date précise.</p>
           </CreationForm>
         </Card>
 
@@ -380,8 +270,17 @@ export default async function SessionsPage({
 
           {activeTab === "upcoming" ? (
             <section className="flex flex-col gap-3">
-              {upcoming.length === 0 && (
+              {upcoming.length === 0 && pastVotingToClose.length === 0 && (
                 <EmptyState icon="🎮" title="Pas encore de soirée — crée la première 🎮" />
+              )}
+              {pastVotingToClose.length > 0 && (
+                <div className="flex flex-col gap-3">
+                  <h2 className="text-lg font-semibold">À clôturer</h2>
+                  <p className="text-sm text-muted">Ces votes ont dépassé la date prévue. Tu peux les clôturer depuis leur fiche.</p>
+                  {pastVotingToClose.map((session) => (
+                    <SessionRow key={session.id} session={session} needsSuperlativeVote={false} />
+                  ))}
+                </div>
               )}
               <Stagger className="flex flex-col gap-3">
                 {upcoming.map((session) => (

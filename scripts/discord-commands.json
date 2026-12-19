@@ -239,13 +239,32 @@
         "type": 1,
         "name": "importer-equipe",
         "description": "Importe une fois le pack de départ des défis de famille"
+      },
+      {
+        "type": 1,
+        "name": "retirer-defi",
+        "description": "Retire le défi solo (ou, avec equipe, le défi de famille) en cours d’un joueur",
+        "options": [
+          {
+            "type": 6,
+            "name": "joueur",
+            "description": "Joueur dont le défi en cours est retiré",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "equipe",
+            "description": "Oui : retire le défi de famille en cours de la famille du joueur (au lieu de son défi solo)",
+            "required": false
+          }
+        ]
       }
     ]
   },
   {
     "name": "famille",
     "type": 1,
-    "description": "Retrouve et rejoins les familles de ce serveur",
+    "description": "Crée, rejoins et gère ta famille de ce serveur",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -272,19 +291,103 @@
           {
             "type": 3,
             "name": "famille_id",
-            "description": "Identifiant affiché par /famille liste",
+            "description": "Identifiant affiché par /famille liste (ou /equipe liste)",
             "required": true,
             "min_length": 1,
             "max_length": 191
           }
         ]
+      },
+      {
+        "type": 1,
+        "name": "creer",
+        "description": "Crée ta famille (jusqu’à 50 joueurs) avec son salon privé",
+        "options": [
+          {
+            "type": 3,
+            "name": "nom",
+            "description": "Nom de la famille (3 à 32 caractères)",
+            "required": true,
+            "min_length": 3,
+            "max_length": 32
+          },
+          {
+            "type": 3,
+            "name": "mode",
+            "description": "Ouvert, sur candidature ou sur invitation",
+            "required": false,
+            "choices": [
+              {
+                "name": "Ouvert — rejoindre directement",
+                "value": "OPEN"
+              },
+              {
+                "name": "Candidature — validation du capitaine",
+                "value": "APPLICATION"
+              },
+              {
+                "name": "Sur invitation",
+                "value": "INVITE_ONLY"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "inviter",
+        "description": "Invite un membre du serveur dans ta famille (message privé)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "La personne à inviter",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "quitter",
+        "description": "Quitte ta famille"
+      },
+      {
+        "type": 1,
+        "name": "dissoudre",
+        "description": "Dissout ta famille (créateur seulement, avec confirmation)"
+      },
+      {
+        "type": 1,
+        "name": "titre",
+        "description": "Donne un titre honorifique à un membre (créateur seulement)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Le membre de ta famille",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "titre",
+            "description": "chef, adjoint, membre ou un titre court (24 caractères)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 24
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "infos",
+        "description": "Affiche ta famille : membres, titres et salon (réponse privée)"
       }
     ]
   },
   {
     "name": "equipe",
     "type": 1,
-    "description": "Alias de /famille : retrouve et rejoins les familles de ce serveur",
+    "description": "Alias de /famille : crée, rejoins et gère ta famille de ce serveur",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -317,6 +420,90 @@
             "max_length": 191
           }
         ]
+      },
+      {
+        "type": 1,
+        "name": "creer",
+        "description": "Crée ta famille (jusqu’à 50 joueurs) avec son salon privé",
+        "options": [
+          {
+            "type": 3,
+            "name": "nom",
+            "description": "Nom de la famille (3 à 32 caractères)",
+            "required": true,
+            "min_length": 3,
+            "max_length": 32
+          },
+          {
+            "type": 3,
+            "name": "mode",
+            "description": "Ouvert, sur candidature ou sur invitation",
+            "required": false,
+            "choices": [
+              {
+                "name": "Ouvert — rejoindre directement",
+                "value": "OPEN"
+              },
+              {
+                "name": "Candidature — validation du capitaine",
+                "value": "APPLICATION"
+              },
+              {
+                "name": "Sur invitation",
+                "value": "INVITE_ONLY"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "inviter",
+        "description": "Invite un membre du serveur dans ta famille (message privé)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "La personne à inviter",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "quitter",
+        "description": "Quitte ta famille"
+      },
+      {
+        "type": 1,
+        "name": "dissoudre",
+        "description": "Dissout ta famille (créateur seulement, avec confirmation)"
+      },
+      {
+        "type": 1,
+        "name": "titre",
+        "description": "Donne un titre honorifique à un membre (créateur seulement)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Le membre de ta famille",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "titre",
+            "description": "chef, adjoint, membre ou un titre court (24 caractères)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 24
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "infos",
+        "description": "Affiche ta famille : membres, titres et salon (réponse privée)"
       }
     ]
   },
@@ -637,6 +824,89 @@
             "autocomplete": true
           }
         ]
+      },
+      {
+        "type": 1,
+        "name": "postuler",
+        "description": "Candidater à une soirée",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Soirée sur candidature",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          },
+          {
+            "type": 3,
+            "name": "message",
+            "description": "Message à l’organisateur",
+            "required": false,
+            "max_length": 300
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "retirer-candidature",
+        "description": "Retirer une candidature en attente",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Candidature en attente",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "admettre",
+        "description": "Accepter une candidature",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Soirée à organiser",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          },
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Membre à accepter",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "refuser-candidature",
+        "description": "Refuser une candidature",
+        "options": [
+          {
+            "type": 3,
+            "name": "soiree",
+            "description": "Soirée à organiser",
+            "required": true,
+            "min_length": 1,
+            "max_length": 40,
+            "autocomplete": true
+          },
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Membre à refuser",
+            "required": true
+          }
+        ]
       }
     ]
   },
@@ -712,7 +982,7 @@
   {
     "name": "projet",
     "type": 1,
-    "description": "Projets et aventures : façade sur les familles de ce serveur",
+    "description": "Découvre, crée et gère les projets GameNight",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -724,57 +994,67 @@
       {
         "type": 1,
         "name": "liste",
-        "description": "Liste les projets qui recrutent dans ce serveur"
+        "description": "Liste les projets ouverts de ce serveur"
       },
       {
         "type": 1,
         "name": "voir",
-        "description": "Affiche un projet",
+        "description": "Consulte un projet et sa fiche",
         "options": [
           {
             "type": 3,
             "name": "projet",
-            "description": "Nom exact ou identifiant du projet",
+            "description": "Nom ou identifiant du projet",
             "required": true,
             "min_length": 1,
-            "max_length": 191
+            "max_length": 100,
+            "autocomplete": true
           }
         ]
       },
       {
         "type": 1,
         "name": "rejoindre",
-        "description": "Rejoins un projet qui recrute",
+        "description": "Candidate à un projet",
         "options": [
           {
             "type": 3,
             "name": "projet",
-            "description": "Nom exact ou identifiant du projet",
+            "description": "Projet éligible à une candidature",
             "required": true,
             "min_length": 1,
-            "max_length": 191
+            "max_length": 100,
+            "autocomplete": true
+          },
+          {
+            "type": 3,
+            "name": "message",
+            "description": "Mot pour l’organisateur (facultatif)",
+            "required": false,
+            "max_length": 300
           }
         ]
       },
       {
         "type": 1,
         "name": "quitter",
-        "description": "Quitte un projet",
+        "description": "Retire ta candidature ou participation",
         "options": [
           {
             "type": 3,
             "name": "projet",
-            "description": "Nom exact ou identifiant du projet",
+            "description": "Projet auquel tu participes",
             "required": true,
             "min_length": 1,
-            "max_length": 191
+            "max_length": 100,
+            "autocomplete": true
           }
         ]
       },
       {
         "type": 1,
         "name": "creer",
-        "description": "Crée un projet (famille de 2 à 8 joueurs)",
+        "description": "Crée un projet avec une date de fin",
         "options": [
           {
             "type": 3,
@@ -786,15 +1066,7 @@
           },
           {
             "type": 3,
-            "name": "jeu",
-            "description": "Nom du jeu",
-            "required": true,
-            "min_length": 1,
-            "max_length": 100
-          },
-          {
-            "type": 3,
-            "name": "objectif",
+            "name": "description",
             "description": "Objectif du projet",
             "required": true,
             "min_length": 10,
@@ -802,55 +1074,74 @@
           },
           {
             "type": 3,
-            "name": "plateforme",
-            "description": "Plateforme (PC, PlayStation...)",
+            "name": "fin",
+            "description": "Date de fin (AAAA-MM-JJ)",
             "required": true,
-            "min_length": 1,
-            "max_length": 40
+            "min_length": 10,
+            "max_length": 10
+          },
+          {
+            "type": 3,
+            "name": "jeu",
+            "description": "Jeu principal (facultatif)",
+            "required": false,
+            "max_length": 80
+          },
+          {
+            "type": 3,
+            "name": "heure",
+            "description": "Heure de fin (HH:mm)",
+            "required": false,
+            "min_length": 5,
+            "max_length": 5
           },
           {
             "type": 4,
             "name": "places",
-            "description": "Nombre de places (2 à 8)",
-            "required": true,
+            "description": "Participants maximum (2 à 200)",
+            "required": false,
             "min_value": 2,
-            "max_value": 8
+            "max_value": 200
           }
         ]
       },
       {
         "type": 1,
-        "name": "recrutement",
-        "description": "Ouvre ou ferme le recrutement (capitaine)",
+        "name": "valider",
+        "description": "Accepte ou refuse une candidature",
         "options": [
           {
             "type": 3,
             "name": "projet",
-            "description": "Nom exact ou identifiant du projet",
+            "description": "Projet organisateur",
+            "required": true,
+            "min_length": 1,
+            "max_length": 100,
+            "autocomplete": true
+          },
+          {
+            "type": 3,
+            "name": "candidature",
+            "description": "ID affiché par /projet voir",
             "required": true,
             "min_length": 1,
             "max_length": 191
           },
           {
-            "type": 5,
-            "name": "ouvert",
-            "description": "Recruter ?",
-            "required": true
-          }
-        ]
-      },
-      {
-        "type": 1,
-        "name": "espace",
-        "description": "Demande les salons privés du projet (texte + vocal, capitaine)",
-        "options": [
-          {
             "type": 3,
-            "name": "projet",
-            "description": "Nom exact ou identifiant du projet",
+            "name": "decision",
+            "description": "Décision",
             "required": true,
-            "min_length": 1,
-            "max_length": 191
+            "choices": [
+              {
+                "name": "Valider",
+                "value": "ACCEPT"
+              },
+              {
+                "name": "Refuser",
+                "value": "DECLINE"
+              }
+            ]
           }
         ]
       }

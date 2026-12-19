@@ -13,6 +13,7 @@ vi.mock("@/lib/notifications", () => ({ getUnreadNotificationCount: async () => 
 vi.mock("@/lib/chat", () => ({ getChatMessages: async () => [] }));
 vi.mock("@/lib/community-picker", () => ({ isCommunityPickerEnabled: () => false }));
 vi.mock("@/lib/community-read-context", () => ({ withCommunityReadContext: (render: () => unknown) => render() }));
+vi.mock("@/lib/home-whats-new", () => ({ latestWhatsNewAt: async () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 vi.mock("@/app/notifications-actions", () => ({ markAllNotificationsReadAction: vi.fn() }));
 vi.mock("@/app/chat/actions", () => ({ getChatMessagesAction: vi.fn(), sendChatMessageAction: vi.fn(), toggleReactionAction: vi.fn() }));

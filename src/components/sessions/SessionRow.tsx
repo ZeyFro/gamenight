@@ -17,23 +17,11 @@ export type SessionRowData = Session & {
   communityTeam: { name: string } | null;
   _count: { proposals: number };
   proposals: { gameId: string; votes: { userId: string; user: SessionParticipant }[] }[];
+  seats: { userId: string; user: SessionParticipant }[];
 };
 
-// Même logique que la home ("joueurs inscrits") : voteurs de la
-// proposition gagnante une fois le jeu décidé, sinon l'ensemble des
-// voteurs toutes propositions confondues (VOTING).
-function getParticipants(session: SessionRowData) {
-  const relevantProposals = session.decidedGameId
-    ? session.proposals.filter((p) => p.gameId === session.decidedGameId)
-    : session.proposals;
-  const byUser = new Map<string, SessionParticipant>();
-  for (const p of relevantProposals) {
-    for (const v of p.votes) {
-      if (!byUser.has(v.userId)) byUser.set(v.userId, v.user);
-    }
-  }
-  return [...byUser.entries()].map(([userId, user]) => ({ userId, ...user }));
-}
+// Le compteur correspond aux places effectivement confirmées, comme sur la
+// fiche de soirée. Les votes servent au choix du jeu, pas aux inscriptions.
 
 /**
  * Carte de soirée de la liste `/sessions`. Extraite de la page pour être
@@ -51,7 +39,7 @@ export function SessionRow({
   needsSuperlativeVote: boolean;
 }) {
   const status = SESSION_STATUS_LABELS[session.status];
-  const participants = getParticipants(session);
+  const participants = session.seats.map(({ userId, user }) => ({ userId, ...user }));
   return (
     <Link href={`/sessions/${session.id}`}>
       <div className="card-glow flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 transition-all duration-200">

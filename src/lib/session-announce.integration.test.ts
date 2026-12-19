@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
+import { buildSessionThreadName } from "@/lib/discord-thread-name";
 
 /**
  * Chantier annonces Discord bot (salons #🎮-soirées/#🏆-tournois et fils par
@@ -270,7 +271,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const threadReqBody = JSON.parse(String(threadInit.body));
         expect(threadReqBody.type).toBe(12);
         expect(threadReqBody.invitable).toBe(false);
-        expect(threadReqBody.name).toContain(session.id.slice(0, 8));
+        // Nom lisible (libellé neutre + date), jamais un fragment d'identifiant.
+        expect(threadReqBody.name).toBe(buildSessionThreadName({ date: session.date }));
+        expect(threadReqBody.name).not.toContain(session.id.slice(0, 8));
 
         // Le SEND vérifie d'abord (GET) que le fil référencé est bien
         // PRIVÉ avant d'y écrire quoi que ce soit.
@@ -287,6 +290,63 @@ describe.skipIf(!TEST_DATABASE_URL)(
           where: { targetSlot: `default-guild:SESSION:${session.id}:thread` },
         });
         expect(threadRow.discordThreadId).toBe("thread-1");
+      });
+
+      it("le fil est RENOMMÉ (PATCH) avec le jeu retenu et la nouvelle date ; un renommage sans fil créé attend, sans appel Discord", async () => {
+        const creator = await makeUser({ discordName: "createur-rename" });
+        const session = await makeSession(creator.id);
+        await announceLib.enqueueSessionCreationDeliveries(session.id);
+        // Fil pas encore créé : le renommage attend (aucun PATCH).
+        await announceLib.enqueueSessionThreadRename(session.id);
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
+        expect((await processOne())?.outcome).toBe("sent");
+        const game = await makeGame(creator.id);
+        const newDate = new Date(session.date.getTime() + 26 * 3_600_000);
+        await db.session.update({ where: { id: session.id }, data: { date: newDate } });
+        const proposal = await propose(session.id, game.id, creator.id);
+        await db.session.update({ where: { id: session.id }, data: { decidedGameId: game.id, status: "SCHEDULED" } });
+        expect(proposal).toBeDefined();
+        await announceLib.enqueueSessionThreadRename(session.id);
+        fetchMock.mockClear();
+        fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+          if ((init?.method ?? "GET") === "PATCH" && String(url).endsWith("/channels/thread-1")) return jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" });
+          return jsonResponse(200, { id: "msg-x", channel_id: "thread-1", type: 12 });
+        });
+        for (let i = 0; i < 6; i += 1) await processOne();
+        const patches = fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith("/channels/thread-1") && (init as RequestInit | undefined)?.method === "PATCH");
+        expect(patches.length).toBeGreaterThanOrEqual(1);
+        const body = JSON.parse(String((patches[patches.length - 1][1] as RequestInit).body));
+        expect(body.name).toBe(buildSessionThreadName({ gameName: game.name, date: newDate }));
+        expect(body.name.length).toBeLessThanOrEqual(100);
+        expect(Object.keys(body)).toEqual(["name"]);
+      });
+
+      it.each([["auto", true], ["manuelle", false]] as const)("annonce d'annulation (%s) : « ❌ Soirée annulée » + date ; « Pas assez de joueurs » seulement pour la clôture automatique", async (_label, auto) => {
+        const creator = await makeUser({ discordName: "createur-annule-" + _label });
+        const session = await makeSession(creator.id, { announceViaBot: true, status: "VOTING", date: futureDate() });
+        const unplayable = await db.game.create({ data: { name: uniq("game"), source: "MANUAL", addedById: creator.id, minPlayers: 4 } });
+        await propose(session.id, unplayable.id, creator.id);
+        await announceLib.enqueueSessionCreationDeliveries(session.id);
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
+        await processOne(); // thread
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", type: 12 }));
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "msg-announce", channel_id: "thread-1" }));
+        await processOne(); // announce SEND
+
+        if (auto) await sessionsLib.closeSession(session.id);
+        else await sessionsLib.cancelSession(session.id);
+        expect((await db.session.findUniqueOrThrow({ where: { id: session.id } })).status).toBe("CANCELLED");
+
+        fetchMock.mockClear();
+        fetchMock.mockImplementation(async () => jsonResponse(200, { id: "msg-announce", channel_id: "thread-1", type: 12 }));
+        for (let i = 0; i < 6; i += 1) await processOne();
+        const edit = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/channels/thread-1/messages/msg-announce") && (init as RequestInit | undefined)?.method === "PATCH");
+        expect(edit).toBeDefined();
+        const embed = JSON.parse(String((edit?.[1] as RequestInit).body)).embeds[0] as { title: string; description: string };
+        expect(embed.title).toBe("❌ Soirée annulée");
+        expect(embed.description).toContain(formatDateTimeFr(session.date));
+        if (auto) expect(embed.description).toContain("Pas assez de joueurs");
+        else expect(embed.description).not.toContain("Pas assez de joueurs");
       });
 
       it("C093 — SENT avec discordMessageId, un seul SEND par targetSlot, message posté conforme à l'événement de la soirée", async () => {
@@ -2574,9 +2634,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // Traite dans l'ordre RÉEL de réclamation (`sequence` global,
         // `claimNextDelivery`) : thread → announce SEND → creator-member
         // (les trois enqueue-és par `enqueueSessionCreationDeliveries`,
-        // AVANT le tirage) → announce EDIT → thread-validated (les deux
-        // enqueue-és PAR `drawSessionGame`, donc après, forcément une
-        // séquence plus récente ; B02 : plus de thread-summary, une seule carte). `invite()` ci-dessus est l'aide de test
+        // AVANT le tirage) → announce EDIT. La carte initiale est éditée en
+        // place ; aucun second message Discord n'est envoyé. La notification
+        // in-app de validation est enregistrée atomiquement au tirage.
+        // `invite()` ci-dessus est l'aide de test
         // BAS NIVEAU (écriture directe `SessionInvite`, jamais
         // `enqueueSessionInviteSyncForNewInvite`) — aucune livraison
         // invite-sync n'existe donc ici, volontairement (pas l'objet de
@@ -2598,18 +2659,78 @@ describe.skipIf(!TEST_DATABASE_URL)(
         // B02 : aucun résumé séparé n'est enfilé — l'annonce éditée est l'unique carte.
         expect(await db.notificationDelivery.count({ where: { targetSlot: { endsWith: ":thread-summary" } } })).toBe(0);
 
-        // Message distinct « Soirée validée : {jeu} » (avec mention), aussi
-        // enqueue-é par drawSessionGame.
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", type: 12 }));
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "msg-validated", channel_id: "thread-1" }));
-        const validatedOutcome = await processOne();
-        expect(validatedOutcome?.outcome).toBe("sent");
+        expect(await db.notificationDelivery.count({ where: { channel: "DISCORD_CHANNEL", targetSlot: { contains: `${session.id}:thread-validated` } } })).toBe(0);
+        expect(await db.notification.count({ where: { relatedSessionId: session.id, type: "SESSION_RESULT" } })).toBe(1);
+
+        // Le jeu retenu renomme le fil (« <jeu> · <date> ») : un seul PATCH, rien d'autre que le nom.
+        fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: "thread-1", parent_id: "chan-sessions" }));
+        const renameOutcome = await processOne();
+        expect(renameOutcome?.outcome).toBe("sent");
+        const [renameUrl, renameInit] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+        expect(String(renameUrl)).toBe("https://discord.com/api/v10/channels/thread-1");
+        expect(renameInit.method).toBe("PATCH");
+        expect(JSON.parse(String(renameInit.body))).toEqual({ name: buildSessionThreadName({ gameName: game.name, date: session.date }) });
 
         expect(await processOne()).toBeNull(); // plus rien à traiter
 
         const stored = await db.session.findUniqueOrThrow({ where: { id: session.id } });
         expect(stored.status).toBe("SCHEDULED");
         expect(stored.decidedGameId).toBe(game.id);
+      });
+
+      it("validation : exactement une notification et un MP par invitée, sans carte Discord supplémentaire, même au rejeu", async () => {
+        vi.stubEnv("DISCORD_DM_SESSION_ENABLED", "true");
+        const creator = await makeUser();
+        const melah = await makeUser({ discordName: "Melah" });
+        const secondInvitee = await makeUser({ discordName: "Autre invitée" });
+        const game = await makeJouableGame(creator.id, creator.id);
+        const session = await makeSession(creator.id, { announceViaBot: true });
+        await invite(session.id, melah.id, creator.id);
+        await invite(session.id, secondInvitee.id, creator.id);
+        const proposal = await propose(session.id, game.id, creator.id);
+        await vote(proposal.id, melah.id);
+
+        const inviteDmEvent = await db.notificationEvent.create({
+          data: {
+            category: "SESSION",
+            eventType: "SESSION_DM",
+            sourceId: session.id,
+            occurrence: "announce",
+          },
+        });
+        await db.notificationDelivery.create({
+          data: {
+            eventId: inviteDmEvent.id,
+            channel: "DISCORD_DM",
+            transport: "BOT",
+            operation: "SEND",
+            recipientKey: `user:${melah.id}`,
+            targetSlot: `default-guild:SESSION:${session.id}:dm:announce:${melah.id}`,
+            status: "SENT",
+            discordChannelId: "dm-melah",
+            discordMessageId: "msg-invite-melah",
+          },
+        });
+
+        const outcome = await sessionsLib.drawSessionGame(session.id, creator.id);
+        expect(outcome).toMatchObject({ kind: "drawn", winnerGameId: game.id });
+        await announceLib.enqueueSessionValidated(session.id); // rejeu applicatif
+
+        for (const invitee of [melah, secondInvitee]) {
+          const notifications = await db.notification.findMany({
+            where: { userId: invitee.id, relatedSessionId: session.id, type: "SESSION_RESULT" },
+          });
+          expect(notifications).toHaveLength(1);
+          expect(notifications[0].title).toContain("Soirée validée");
+
+          const dmSlot = `default-guild:SESSION:${session.id}:dm:announce:${invitee.id}`;
+          const deliveries = await db.notificationDelivery.findMany({ where: { targetSlot: dmSlot } });
+          expect(deliveries.filter((delivery) => delivery.operation === "SEND")).toHaveLength(1);
+          expect(deliveries.filter((delivery) => delivery.operation === "EDIT")).toHaveLength(1);
+        }
+        expect(await db.notificationDelivery.count({
+          where: { channel: "DISCORD_CHANNEL", targetSlot: { contains: `${session.id}:thread-validated` } },
+        })).toBe(0);
       });
 
       it("préserve le fil privé existant, n'en crée jamais un second, et l'annonce éditée ne mentionne QUE les vrais votants du jeu retenu — jamais un reping de tout le groupe invité", async () => {
@@ -2671,6 +2792,18 @@ describe.skipIf(!TEST_DATABASE_URL)(
         await propose(single.id, gameA.id, creator.id);
         expect((await sessionsLib.closeSession(single.id))?.pending).toBeUndefined(); // (sans bot : l'annonce webhook publique est désactivée, son résultat n'est pas l'objet du test)
         expect(await db.session.findUniqueOrThrow({ where: { id: single.id } })).toMatchObject({ status: "SCHEDULED", decidedGameId: gameA.id });
+
+        const unplayable = await makeSession(creator.id);
+        const gameUnplayable = await makeJouableGame(creator.id, creator.id);
+        await db.game.update({ where: { id: gameUnplayable.id }, data: { minPlayers: 2 } });
+        await propose(unplayable.id, gameUnplayable.id, creator.id);
+        expect((await sessionsLib.closeSession(unplayable.id))?.pending).toBeUndefined();
+        const cancelled = await db.session.findUniqueOrThrow({
+          where: { id: unplayable.id },
+          include: { proposals: { include: { game: true } } },
+        });
+        expect(cancelled.status).toBe("CANCELLED");
+        expect(await announceLib.getSessionCancelReason(cancelled)).toContain(`Pas assez de joueurs — ${gameUnplayable.name}`);
 
         const several = await makeSession(creator.id, { announceViaBot: false });
         const gameB = await makeJouableGame(creator.id, creator.id);

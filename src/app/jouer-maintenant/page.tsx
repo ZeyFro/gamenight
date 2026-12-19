@@ -17,6 +17,7 @@ import type { NotifyRecipientCandidate } from "@/components/NotifyRecipientsFiel
 import { pageMetadata } from "@/lib/page-title";
 import { plural } from "@/lib/plural";
 import { teamRivalriesEnabled } from "@/lib/team-rivalries-rules";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 
 export const metadata = pageMetadata("Jouer maintenant");
 
@@ -37,15 +38,16 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default async function JouerMaintenantPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; gameId?: string; notifyUserIds?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
 
-  const { error } = await searchParams;
+  const { error, gameId: requestedGameId, notifyUserIds: requestedGuestIds } = await searchParams;
   const errorMessage = error ? (ERROR_MESSAGES[error] ?? null) : null;
   const maxDurationLabel = teamRivalriesEnabled() ? "2 h maximum" : "3 h maximum";
 
+  const memberScope = await creationMemberUserWhere(user.id);
   const [activeSessions, myActiveSession, gamesRaw, potesRaw] = await Promise.all([
     listActiveInstantSessions(user.id),
     getActiveInstantSessionForUser(user.id),
@@ -54,7 +56,7 @@ export default async function JouerMaintenantPage({
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
     prisma.user.findMany({
-      where: { id: { not: user.id }, ...(await creationMemberUserWhere(user.id)) },
+      where: { AND: [{ id: { not: user.id } }, memberScope, profileVisibilityWhere()] },
       select: { id: true, discordName: true, discordAvatar: true, color: true },
       orderBy: { discordName: "asc" },
     }),
@@ -63,6 +65,9 @@ export default async function JouerMaintenantPage({
   // Sélecteur (recherche locale + IGDB) sans doublon visible ; les éditions
   // distinctes restent deux choix, aucune ligne n'est fusionnée en base.
   const games = uniqueGameOptions(gamesRaw);
+  const selectedGame = games.find((game) => game.id === requestedGameId) ?? null;
+  const requestedIds = new Set((requestedGuestIds ?? "").split(",").map((id) => id.trim()).filter(Boolean));
+  const initialGuestIds = potes.filter((pote) => requestedIds.has(pote.id)).map((pote) => pote.id);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12 lg:max-w-4xl">
@@ -89,7 +94,7 @@ export default async function JouerMaintenantPage({
         </Card>
       ) : (
         <Card>
-          <InstantSessionCreateForm localGames={games} potes={potes} defaultSelection="none" />
+          <InstantSessionCreateForm localGames={games} potes={potes} defaultSelection="none" initialGame={selectedGame} initialGuestIds={initialGuestIds} />
         </Card>
       )}
 

@@ -249,7 +249,7 @@ function CommunityCard({ community: c }: { community: AdminCommunityRow }) {
           <input type="hidden" name="communityId" value={c.id} />
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="enabled" defaultChecked={c.sessionGalleryEnabled} />
-            <span>Galerie photo privée des soirées (nécessite SESSION_MEDIA_BLOB_TOKEN d’un store privé)</span>
+            <span>Galerie photo privée des soirées (nécessite SESSION_MEDIA_BLOB_TOKEN d’un stockage privé)</span>
           </label>
           <Button type="submit" size="sm">Enregistrer</Button>
         </form>

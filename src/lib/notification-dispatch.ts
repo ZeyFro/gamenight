@@ -17,6 +17,8 @@ import { TOURNAMENT_TEAM_NOTIFY, teamTournamentNoticeResolver } from "@/lib/tour
 import { sessionSpaceSyncResolver } from "@/lib/session-space-queue";
 import { SESSION_SPACE_EVENT } from "@/lib/session-space-plan";
 import { TEAM_APPLICATION_NOTIFY, teamApplicationNoticeResolver } from "@/lib/team-application-notify";
+import { TEAM_INVITE_EVENT, teamInvitationResolver, handleTeamInvitationTerminalFailure } from "@/lib/team-invitation-notify";
+import { TEAM_SPACE_WELCOME_EVENT, teamSpaceWelcomeResolver } from "@/lib/discord-team-space-welcome";
 import { TOWER_SEASON_CHAMPION_ROLE_EVENT, TOWER_SEASON_PODIUM_ANNOUNCE_EVENT, TOWER_SEASON_PODIUM_PROPOSAL_EVENT } from "@/lib/tower-season-announce-rules";
 import { towerSeasonAnnounceResolver, towerSeasonChampionRoleResolver, towerSeasonProposalResolver } from "@/lib/tower-season-announce";
 
@@ -44,6 +46,8 @@ export const DISPATCH_RESOLVER: DeliveryResolver = {
     if (input.event.category === "ROULETTE") return rouletteDmResolver.resolve(input);
     if (input.event.category === "REWARD") return communitySystemAnnounceResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === TEAM_SPACE_EVENT) return teamSpaceSyncResolver.resolve(input);
+    if (input.event.category === "ADMIN" && input.event.eventType === TEAM_SPACE_WELCOME_EVENT) return teamSpaceWelcomeResolver.resolve(input);
+    if (input.event.category === "ADMIN" && input.event.eventType === TEAM_INVITE_EVENT) return teamInvitationResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === BOOSTER_SYNC_EVENT) return boosterSyncResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === MODERATION_REPORT_EVENT) return reportTicketResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === PROJECT_SYNC_EVENT) return projectSyncResolver.resolve(input);
@@ -65,5 +69,7 @@ export const DISPATCH_RESOLVER: DeliveryResolver = {
     // MP des tournois (V2) — mention de secours dans le fil. La roulette n'a
     // pas de fil : un MP fermé y est seulement tracé (aucun hook).
     if (input.event.category === "TOURNAMENT") await tournamentAnnounceResolver.onTerminalDiscordFailure?.(input);
+    // Invitation d'équipe : MP fermé = invitation « non remise » + prévenir l'inviteur.
+    if (input.event.category === "ADMIN" && input.event.eventType === TEAM_INVITE_EVENT) await handleTeamInvitationTerminalFailure(input);
   },
 };

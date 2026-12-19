@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlayerClassifiedCommunityId } from "@/lib/player-classifieds";
 import { getTonightBoard } from "@/lib/tonight";
 import { uniqueGameOptions } from "@/lib/game-search";
-import { TONIGHT_MAX_GAMES, TONIGHT_NOTE_MAX_LENGTH, isTonightEnabled } from "@/lib/tonight-rules";
+import { TONIGHT_MAX_GAMES, TONIGHT_NOTE_MAX_LENGTH, instantSessionPrefillHref, isTonightEnabled } from "@/lib/tonight-rules";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -97,7 +97,10 @@ export default async function TonightPage({
 
       <section className="flex flex-col gap-3" aria-labelledby="tonight-players-title">
         <h2 id="tonight-players-title" className="text-sm font-medium text-foreground">Joueurs dispo ce soir</h2>
-        {board.players.length === 0 ? <EmptyState icon="🌙" title="Personne ne s’est encore déclaré." /> : (
+        {!!board.planned?.length && (
+          <p className="text-sm">Planning · {board.planned.map((p) => p.discordName).join(", ")}</p>
+        )}
+        {board.players.length === 0 && !board.planned?.length ? <EmptyState icon="🌙" title="Personne ne s’est encore déclaré." /> : board.players.length > 0 && (
           <ul className="flex flex-col gap-2">
             {board.players.map((group) => (
               <li key={group.game}>
@@ -106,6 +109,11 @@ export default async function TonightPage({
                   <p className="text-sm text-muted">
                     {group.players.map((p) => (p.note ? `${p.discordName} (${p.note})` : p.discordName)).join(" · ")}
                   </p>
+                  {group.players.some((player) => player.id !== user.id) && (
+                    <Link href={instantSessionPrefillHref(group.gameId, group.players.filter((player) => player.id !== user.id).map((player) => player.id))} className="self-start text-sm font-medium text-accent underline">
+                      Jouer ensemble
+                    </Link>
+                  )}
                 </Card>
               </li>
             ))}

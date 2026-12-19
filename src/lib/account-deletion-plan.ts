@@ -136,6 +136,8 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "CommunityTeamRecruiter.namedById": keep(DECISION),
   "TeamTournamentGuest.userId": del("invitation de la personne comme joueur invité"),
   "TeamTournamentGuest.invitedById": keep(DECISION),
+  "CommunityTeamInvitation.inviteeId": del("invitations d'équipe reçues par la personne"),
+  "CommunityTeamInvitation.invitedById": del("invitations d'équipe envoyées par la personne"),
   "Project.organizerId": keep("projet avec d'autres participants : conservé, organisateur affiché « Ancien membre »"),
   "ProjectEntry.userId": del("participation de la personne aux projets"),
   "ProjectEntry.decidedById": keep(DECISION),
@@ -173,6 +175,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   // Profil
   "UserProfileVisibility.userId": del("réglage de visibilité du profil"),
   "UserProfileEffectsPreference.userId": del("préférence d'effets de profil"),
+  "UserPcConfig.userId": del("config PC facultative du profil"),
   "ProfileEntitlement.userId": del("droits cosmétiques du profil"),
   "ProfileCustomization.userId": del("personnalisation du profil"),
 };

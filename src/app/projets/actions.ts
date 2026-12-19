@@ -16,6 +16,7 @@ import {
   renewProject,
   withdrawFromProject,
 } from "@/lib/projects";
+import { attachPollToProject, detachPollFromProject } from "@/lib/project-availability-poll";
 
 function back(path: string, result: string): never {
   revalidatePath("/projets");
@@ -106,4 +107,26 @@ export async function closeProjectAction(formData: FormData): Promise<void> {
   const { user, communityId } = await authorized("closeProject", path);
   const result = await closeProject(user.id, communityId, projectId.data);
   back(path, result.ok ? "closed" : result.reason);
+}
+
+export async function attachProjectPollAction(formData: FormData): Promise<void> {
+  const projectId = idSchema.safeParse(formData.get("projectId"));
+  const pollId = idSchema.safeParse(formData.get("pollId"));
+  if (!projectId.success) redirect("/projets");
+  const path = `/projets/${projectId.data}`;
+  if (!pollId.success) back(path, "poll_missing");
+  const { user, communityId } = await authorized("attachProjectPoll", path);
+  const result = await attachPollToProject(user.id, communityId, projectId.data, pollId.data);
+  back(path, result.ok ? "poll_attached" : result.reason);
+}
+
+export async function detachProjectPollAction(formData: FormData): Promise<void> {
+  const projectId = idSchema.safeParse(formData.get("projectId"));
+  const pollId = idSchema.safeParse(formData.get("pollId"));
+  if (!projectId.success) redirect("/projets");
+  const path = `/projets/${projectId.data}`;
+  if (!pollId.success) back(path, "poll_missing");
+  const { user, communityId } = await authorized("detachProjectPoll", path);
+  const result = await detachPollFromProject(user.id, communityId, projectId.data, pollId.data);
+  back(path, result.ok ? "poll_detached" : result.reason);
 }

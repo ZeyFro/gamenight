@@ -80,6 +80,17 @@ describe.skipIf(!TEST_DATABASE_URL)("bibliothèque et compteurs de la communaut�
     expect(await library.getGroupLibraryGames(ids.both, [ids.bob, ids.both])).toEqual([]);
   });
 
+  it("filtre les profils masqués avant de lire les possesseurs et les compteurs", async () => {
+    vi.stubEnv("PROFILE_VISIBILITY_ENABLED", "true");
+    await db.userProfileVisibility.create({ data: { userId: ids.both, visibility: "HIDDEN" } });
+    expect(await library.getGroupLibraryMembers(ids.alice)).toEqual(expect.not.arrayContaining([expect.objectContaining({ id: ids.both })]));
+    expect(await library.getGroupLibraryGames(ids.alice, [ids.alice, ids.both])).toEqual([]);
+    expect((await library.getGroupLibraryGames(ids.alice)).find((game) => game.name === "shared")?.userGames.map((row) => row.user.id)).toEqual([ids.alice]);
+    expect(Object.fromEntries(await library.getGameOwnerCounts(ids.alice))).toEqual({ [ids.onlyA]: 1, [ids.shared]: 1 });
+    expect(await library.getTotalUserCount(ids.alice)).toBe(1);
+    expect(await library.getGroupLibraryGames(ids.both)).toEqual(expect.arrayContaining([expect.objectContaining({ id: ids.shared })]));
+  });
+
   it("OFF : aucun fallback global pour un utilisateur sans membership", async () => {
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "false");
     expect(await library.getGroupLibraryGames(ids.none, [ids.alice, ids.bob, ids.both])).toEqual([]);

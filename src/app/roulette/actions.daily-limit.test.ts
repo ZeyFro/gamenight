@@ -14,13 +14,21 @@ const mocks = vi.hoisted(() => ({
   createRouletteResultSession: vi.fn(),
   awardXp: vi.fn(),
   announce: vi.fn(),
+  userFindMany: vi.fn(),
+  refusalCount: vi.fn(),
+  commonGames: vi.fn(),
 }));
 
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: mocks.checkRateLimit, RATE_LIMIT_ERROR_KEY: "rate_limited" }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { game: { findUnique: vi.fn(async () => ({ id: "game-1" })) }, user: { findMany: vi.fn(async () => [{ id: "guest" }]) } },
+  prisma: {
+    game: { findUnique: vi.fn(async () => ({ id: "game-1" })) },
+    user: { findMany: mocks.userFindMany },
+    userGameRefusal: { count: mocks.refusalCount },
+  },
 }));
+vi.mock("@/lib/game-library", () => ({ getGroupLibraryGames: mocks.commonGames }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/creation-resume", () => ({ resumeCreation: vi.fn(async () => null) }));
@@ -61,6 +69,9 @@ describe("createSessionFromRouletteAction — plafond de soirées par jour", () 
     vi.clearAllMocks();
     mocks.getCurrentUser.mockResolvedValue({ id: "creator" });
     mocks.checkRateLimit.mockReturnValue(true);
+    mocks.userFindMany.mockResolvedValue([{ id: "guest" }]);
+    mocks.refusalCount.mockResolvedValue(0);
+    mocks.commonGames.mockResolvedValue([]);
   });
 
   it("demande le plafond du jour à la création et le refuse avec un message clair, sans XP ni annonce", async () => {
@@ -74,5 +85,14 @@ describe("createSessionFromRouletteAction — plafond de soirées par jour", () 
   it("une autre erreur remonte telle quelle", async () => {
     mocks.createRouletteResultSession.mockRejectedValue(new Error("base indisponible"));
     await expect(createSessionFromRouletteAction(form())).rejects.toThrow("base indisponible");
+  });
+
+  it("refuse un jeu commun qui n'appartient plus à l'intersection avant toute création de soirée", async () => {
+    const data = form();
+    data.set("gameMode", "common");
+    mocks.userFindMany.mockResolvedValue([{ id: "guest" }, { id: "creator" }]);
+    await expect(createSessionFromRouletteAction(data)).rejects.toThrow("REDIRECT:/roulette?error=donnees_invalides");
+    expect(mocks.commonGames).toHaveBeenCalledWith("creator", ["guest", "creator"]);
+    expect(mocks.createRouletteResultSession).not.toHaveBeenCalled();
   });
 });

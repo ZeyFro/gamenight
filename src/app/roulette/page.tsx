@@ -28,6 +28,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { createRouletteAction } from "./actions";
 import { pageMetadata } from "@/lib/page-title";
+import { listSessionAudienceCandidates } from "@/lib/session-audience";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 
 export const metadata = pageMetadata("Roulette");
 
@@ -214,12 +216,7 @@ async function CreerTab({
   defaultDate: string;
   defaultTime: string;
 }) {
-  const potesRaw = await prisma.user.findMany({
-    where: { id: { not: userId }, ...(await creationMemberUserWhere(userId)) },
-    select: { id: true, discordName: true, discordAvatar: true, color: true },
-    orderBy: { discordName: "asc" },
-  });
-  const potes = potesRaw.map((p) => ({ ...p, tagIds: [] as string[] }));
+  const potes = await listSessionAudienceCandidates(userId);
 
   return (
     <Card>
@@ -273,7 +270,7 @@ async function CreerTab({
           </select>
         </div>
 
-        <NotifyRecipientsField potes={potes} fieldName="participantId" label="Participants" />
+        <NotifyRecipientsField potes={potes} fieldName="participantId" label="Participants" defaultSelection="none" showScopes />
 
         <Button type="submit" variant="primary" fullWidthOnMobile>
           Créer la roulette 🎰
@@ -345,21 +342,23 @@ async function InstantMode({ user }: { user: User }) {
   const [meGames, meStyle, potesRaw] = await Promise.all([
     prisma.userGame.findMany({
       where: { userId: user.id, owned: true },
-      select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true } } },
+      select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true, isCoop: true, playInfoManual: true, igdbDetails: true } } },
       orderBy: { game: { name: "asc" } },
     }),
     communityId ? prisma.gameStyleProfile.findUnique({ where: { communityId_userId: { communityId, userId: user.id } }, select: { tryharder: true, ambianceur: true, stratege: true, chaos: true } }) : null,
     prisma.user.findMany({
-      where: { id: { not: user.id }, ...(await creationMemberUserWhere(user.id)) },
+      where: { AND: [{ id: { not: user.id } }, await creationMemberUserWhere(user.id), profileVisibilityWhere()] },
       select: {
         id: true,
         discordName: true,
         discordAvatar: true,
         color: true,
+        preferredGameCategories: true,
+        refusedGameCategories: true,
         gameStyleProfiles: { where: { communityId: communityId ?? "" }, select: { tryharder: true, ambianceur: true, stratege: true, chaos: true }, take: 1 },
         userGames: {
           where: { owned: true },
-          select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true } } },
+          select: { game: { select: { id: true, name: true, coverUrl: true, minPlayers: true, maxPlayers: true, isCoop: true, playInfoManual: true, igdbDetails: true } } },
           orderBy: { game: { name: "asc" } },
         },
       },
@@ -374,6 +373,8 @@ async function InstantMode({ user }: { user: User }) {
       discordAvatar: (user as { discordAvatar: string | null }).discordAvatar,
       color: (user as { color: string }).color,
       games: meGames.map((g) => g.game),
+      preferredGameCategories: user.preferredGameCategories,
+      refusedGameCategories: user.refusedGameCategories,
       styleProfile: meStyle ? [meStyle.tryharder, meStyle.ambianceur, meStyle.stratege, meStyle.chaos] : undefined,
     },
     ...potesRaw.map((p) => ({
@@ -382,6 +383,8 @@ async function InstantMode({ user }: { user: User }) {
       discordAvatar: p.discordAvatar,
       color: p.color,
       games: p.userGames.map((g) => g.game),
+      preferredGameCategories: p.preferredGameCategories,
+      refusedGameCategories: p.refusedGameCategories,
       styleProfile: p.gameStyleProfiles[0] ? [p.gameStyleProfiles[0].tryharder, p.gameStyleProfiles[0].ambianceur, p.gameStyleProfiles[0].stratege, p.gameStyleProfiles[0].chaos] : undefined,
     })),
   ];

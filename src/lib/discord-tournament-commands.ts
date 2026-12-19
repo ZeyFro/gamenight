@@ -1,6 +1,6 @@
 import { tournamentVisibleWhere } from "@/lib/tournament-private";
 import { z } from "zod";
-import { publicTeamTournamentWhere } from "@/lib/tournament-team-guards";
+import { privateTeamTournamentWhere } from "@/lib/tournament-team-guards";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { editSetupResponse } from "@/lib/discord-rest";
@@ -99,6 +99,11 @@ export interface TournamentView {
   status: TournamentStatus;
   statusLabel: string;
   format: string;
+  registeredCount: number;
+  capacity: number;
+  unit: "joueurs" | "équipes";
+  isTeamTournament: boolean;
+  roundRobin: boolean;
   players: number;
   maxPlayers: number;
   creatorName: string;
@@ -142,7 +147,8 @@ const tournamentSelect = {
   createdBy: { select: { discordName: true } },
   champion: { select: { discordName: true } },
   championTeam: { select: { name: true } },
-  _count: { select: { participants: true } },
+  teamSettings: { select: { isPrivate: true, maxTeams: true, roundRobin: true } },
+  _count: { select: { participants: true, teamEntries: { where: { status: "REGISTERED" } } } },
 } as const;
 
 type TournamentRow = {
@@ -155,22 +161,32 @@ type TournamentRow = {
   createdBy: { discordName: string };
   champion: { discordName: string } | null;
   championTeam: { name: string } | null;
-  _count: { participants: number };
+  teamSettings: { isPrivate: boolean; maxTeams: number; roundRobin: boolean } | null;
+  _count: { participants: number; teamEntries: number };
 };
 
-const toView = (row: TournamentRow): TournamentView => ({
-  id: row.id,
-  name: row.name,
-  game: row.game.name,
-  status: row.status,
-  statusLabel: STATUS_LABELS[row.status],
-  format: FORMAT_LABELS[row.format] ?? row.format.toLowerCase(),
-  players: row._count.participants,
-  maxPlayers: row.maxPlayers,
-  creatorName: row.createdBy.discordName,
-  championName: row.champion?.discordName ?? null,
-  championTeamName: row.championTeam?.name ?? null,
-});
+const toView = (row: TournamentRow): TournamentView => {
+  const teamSettings = row.teamSettings;
+  const isTeamTournament = teamSettings !== null;
+  return {
+    id: row.id,
+    name: row.name,
+    game: row.game.name,
+    status: row.status,
+    statusLabel: STATUS_LABELS[row.status],
+    format: FORMAT_LABELS[row.format] ?? row.format.toLowerCase(),
+    registeredCount: isTeamTournament ? row._count.teamEntries : row._count.participants,
+    capacity: teamSettings?.maxTeams ?? row.maxPlayers,
+    unit: isTeamTournament ? "équipes" : "joueurs",
+    isTeamTournament,
+    roundRobin: teamSettings?.roundRobin ?? false,
+    players: row._count.participants,
+    maxPlayers: row.maxPlayers,
+    creatorName: row.createdBy.discordName,
+    championName: row.champion?.discordName ?? null,
+    championTeamName: row.championTeam?.name ?? null,
+  };
+};
 
 /** Statuts affichés selon le filtre demandé (défaut : à venir + en cours). */
 export function statusesForFilter(filter: string): TournamentStatus[] {
@@ -190,10 +206,15 @@ export function statusesForFilter(filter: string): TournamentStatus[] {
 
 export async function loadTournaments(input: {
   communityId: string;
+  userId: string;
   filter?: string;
 }): Promise<TournamentView[]> {
   const rows = await prisma.tournament.findMany({
-    where: { communityId: input.communityId, status: { in: statusesForFilter(input.filter ?? "") }, ...publicTeamTournamentWhere() },
+    where: {
+      communityId: input.communityId,
+      status: { in: statusesForFilter(input.filter ?? "") },
+      AND: [tournamentVisibleWhere(input.userId), privateTeamTournamentWhere(input.userId)],
+    },
     select: tournamentSelect,
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take: MAX_LISTED,
@@ -203,11 +224,16 @@ export async function loadTournaments(input: {
 
 export async function loadTournamentDetail(input: {
   communityId: string;
+  userId: string;
   tournamentId: string;
 }): Promise<TournamentView | null> {
   if (!z.string().min(1).max(40).safeParse(input.tournamentId).success) return null;
   const row = await prisma.tournament.findFirst({
-    where: { id: input.tournamentId, communityId: input.communityId, ...publicTeamTournamentWhere() },
+    where: {
+      id: input.tournamentId,
+      communityId: input.communityId,
+      AND: [tournamentVisibleWhere(input.userId), privateTeamTournamentWhere(input.userId)],
+    },
     select: tournamentSelect,
   });
   return row ? toView(row as TournamentRow) : null;
@@ -221,7 +247,7 @@ export function renderTournamentList(tournaments: TournamentView[], communityNam
     `🏆 **Tournois — ${communityName}**`,
     ...tournaments.map(
       (tournament) =>
-        `• **${tournament.name}** (${tournament.game}) — ${tournament.statusLabel} · ${tournament.players}/${tournament.maxPlayers} · ${tournament.format} · \`${tournament.id}\``
+        `• **${tournament.name}** (${tournament.game}) — ${tournament.statusLabel} · ${tournament.registeredCount}/${tournament.capacity} ${tournament.unit} · ${tournament.format}${tournament.roundRobin ? " · poule unique" : ""} · \`${tournament.id}\` · ${gameNightLine(tournament.isTeamTournament ? `/tournois/equipes/${tournament.id}` : `/tournois/${tournament.id}`)}`
     ),
     "Lecture seule : inscriptions, scores et annonces restent sur GameNight.",
   ].join("\n").slice(0, MAX_CONTENT);
@@ -232,11 +258,14 @@ export function renderTournamentDetail(tournament: TournamentView): string {
   return [
     `🏆 **${tournament.name}**`,
     `${tournament.game} · ${tournament.statusLabel} · ${tournament.format}`,
-    `Participants : ${tournament.players}/${tournament.maxPlayers}`,
+    `${tournament.isTeamTournament ? "Équipes" : "Participants"} : ${tournament.registeredCount}/${tournament.capacity} ${tournament.unit}`,
     `Organisateur : ${tournament.creatorName}`,
     tournament.status === "DONE" && champion ? `Vainqueur : ${champion}` : "",
-    gameNightLine(`/tournois/${tournament.id}`),
-    "Cette commande n’inscrit personne par elle-même : utilise les boutons de l’annonce ou les sous-commandes d’inscription.",
+    tournament.isTeamTournament ? `Poule unique : ${tournament.roundRobin ? "oui" : "non"}` : "",
+    gameNightLine(tournament.isTeamTournament ? `/tournois/equipes/${tournament.id}` : `/tournois/${tournament.id}`),
+    tournament.isTeamTournament
+      ? "L’inscription d’une équipe et les résultats se gèrent sur GameNight, par son capitaine."
+      : "Cette commande n’inscrit personne par elle-même : utilise les boutons de l’annonce ou les sous-commandes d’inscription.",
   ]
     .filter(Boolean)
     .join("\n")
@@ -291,7 +320,7 @@ export function handleSignedTournamentInteraction(body: unknown, timestamp: stri
               : "Cette demande est invalide. Réessaie depuis le serveur de la communauté.";
         } else if (subName === "liste") {
           content = renderTournamentList(
-            await loadTournaments({ communityId: context.communityId, filter: filterValue }),
+            await loadTournaments({ communityId: context.communityId, userId: context.userId, filter: filterValue }),
             context.communityName
           );
         } else if (subName === "mes-inscriptions") {
@@ -312,7 +341,7 @@ export function handleSignedTournamentInteraction(body: unknown, timestamp: stri
           });
         } else {
           const id = text("tournoi");
-          const detail = id ? await loadTournamentDetail({ communityId: context.communityId, tournamentId: id }) : null;
+          const detail = id ? await loadTournamentDetail({ communityId: context.communityId, userId: context.userId, tournamentId: id }) : null;
           content = detail ? renderTournamentDetail(detail) : "Tournoi introuvable sur cette communauté.";
         }
       } catch (error) {
@@ -374,7 +403,17 @@ export async function listMyRegistrations(input: {
   userId: string;
 }): Promise<TournamentView[]> {
   const rows = await prisma.tournament.findMany({
-    where: { communityId: input.communityId, participants: { some: { userId: input.userId } }, AND: [tournamentVisibleWhere(input.userId)] },
+    where: {
+      communityId: input.communityId,
+      AND: [tournamentVisibleWhere(input.userId), privateTeamTournamentWhere(input.userId)],
+      OR: [
+        { teamSettings: null, participants: { some: { userId: input.userId } } },
+        {
+          teamSettings: { isNot: null },
+          teamEntries: { some: { status: "REGISTERED", team: { members: { some: { userId: input.userId } } } } },
+        },
+      ],
+    },
     select: tournamentSelect,
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take: MAX_LISTED,
@@ -390,7 +429,7 @@ export function renderMyRegistrations(tournaments: TournamentView[]): string {
     "🏆 **Tes inscriptions**",
     ...tournaments.map(
       (tournament) =>
-        `• **${tournament.name}** (${tournament.game}) — ${tournament.statusLabel} · ${tournament.players}/${tournament.maxPlayers} · \`${tournament.id}\``
+        `• **${tournament.name}** (${tournament.game}) — ${tournament.statusLabel} · ${tournament.registeredCount}/${tournament.capacity} ${tournament.unit} · ${tournament.format}${tournament.roundRobin ? " · poule unique" : ""} · \`${tournament.id}\` · ${gameNightLine(tournament.isTeamTournament ? `/tournois/equipes/${tournament.id}` : `/tournois/${tournament.id}`)}`
     ),
     "`/tournoi desinscription` tant que les inscriptions sont ouvertes.",
   ].join("\n").slice(0, MAX_CONTENT);

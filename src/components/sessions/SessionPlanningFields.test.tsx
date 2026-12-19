@@ -41,6 +41,12 @@ it("sans invités de départ (défaut), personne n'est coché et on coche à la 
   await waitFor(() => expect(suggest).toHaveBeenLastCalledWith({ guestIds: ["b"], durationMinutes: 120 }));
 });
 
+it("affiche le résumé de visibilité fourni par le formulaire de création", () => {
+  render(<form><SessionPlanningFields potes={potes} tags={[]} minDate="2026-10-08" visibility="PUBLIC" /><button type="submit">Créer</button></form>);
+  expect(screen.getByText("Publique · 0 invités")).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: /Visibilité de la soirée/ })).toBeNull();
+});
+
 it("la sélection individuelle, par tag, tout et rien restent synchronisées", async () => {
   setup(["a", "b"]);
   await userEvent.click(screen.getByRole("button", { name: /Team/ })); // Retire Alice.

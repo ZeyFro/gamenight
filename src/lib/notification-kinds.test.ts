@@ -13,7 +13,7 @@ import {
 /** Lot 5 Notifications (Q17 à Q19, D09, D10) : chaque type d'événement a un genre, chaque genre ses canaux ; le reste est refusé. */
 describe("politique de livraison (évaluée avant tout envoi)", () => {
   it("MP : seulement pour un événement personnel (Q17)", () => {
-    for (const eventType of ["SESSION_DM", "TOURNAMENT_DM", "ROULETTE_DM", "INSTANT_SESSION_INVITE", "TEAM_APPLICATION_NOTIFY", "TOWER_AUTO_VALIDATED"]) {
+    for (const eventType of ["SESSION_DM", "SESSION_DM_EDIT", "SESSION_VALIDATED_DM", "TOURNAMENT_DM", "ROULETTE_DM", "INSTANT_SESSION_INVITE", "TEAM_APPLICATION_NOTIFY", "TOWER_AUTO_VALIDATED"]) {
       expect(evaluateDeliveryPolicy({ eventType, channel: "DISCORD_DM" }), eventType).toMatchObject({ allowed: true, kind: "PERSONAL_DM" });
     }
     for (const eventType of ["SESSION_CREATED", "TOURNAMENT_RESULT", "COMMUNITY_SYSTEM_ANNOUNCE", "SESSION_REMINDER", "TOWER_PROOF_SUBMITTED", "SESSION_SPACE_SYNC"]) {
@@ -97,7 +97,7 @@ describe("tous les types d'événements du code sont classés", () => {
   });
 
   it("les constantes de type d'événement connues sont classées", () => {
-    const constants = [...code.matchAll(/(?:SPACE_EVENT|SYNC_EVENT|ALERT_EVENT|AUTOCREATE_EVENT|REPORT_EVENT|NOTIFY|REMINDER|AUTO_VALIDATED|AUTO_VALIDATION|AUTO_VALIDATION_UPDATED|PROOF_THREAD|PROOF_VOTE_UPDATED) *= *"([A-Z_]+)"/g)].map((m) => m[1]);
+    const constants = [...code.matchAll(/(?:SPACE_EVENT|INVITE_EVENT|WELCOME_EVENT|SYNC_EVENT|ALERT_EVENT|AUTOCREATE_EVENT|REPORT_EVENT|NOTIFY|REMINDER|AUTO_VALIDATED|AUTO_VALIDATION|AUTO_VALIDATION_UPDATED|PROOF_THREAD|PROOF_VOTE_UPDATED) *= *"([A-Z_]+)"/g)].map((m) => m[1]);
     expect(constants.length).toBeGreaterThan(8);
     expect(constants.filter((type) => kindOfEvent(type) === null)).toEqual([]);
   });
@@ -115,6 +115,21 @@ describe("tous les types d'événements du code sont classés", () => {
     expect(policyAt).toBeGreaterThan(0);
     expect(policyAt).toBeLessThan(resolveAt);
     expect(executor).toMatch(/errorClass: "policy:" \+ policy\.reason/);
+  });
+});
+
+describe("/equipe : invitation et bienvenue", () => {
+  it("TEAM_INVITE est un MP personnel : jamais un message de salon, jamais dans l'app seule", () => {
+    expect(kindOfEvent("TEAM_INVITE")).toBe("PERSONAL_DM");
+    expect(evaluateDeliveryPolicy({ eventType: "TEAM_INVITE", channel: "DISCORD_DM" })).toMatchObject({ allowed: true, kind: "PERSONAL_DM" });
+    expect(evaluateDeliveryPolicy({ eventType: "TEAM_INVITE", channel: "DISCORD_CHANNEL" })).toMatchObject({ allowed: false, reason: "channel_not_allowed_for_kind" });
+  });
+
+  it("TEAM_SPACE_WELCOME est une action système dans le salon privé de l'équipe : jamais un MP, jamais un moment marquant public", () => {
+    expect(kindOfEvent("TEAM_SPACE_WELCOME")).toBe("SYSTEM_ACTION");
+    expect(evaluateDeliveryPolicy({ eventType: "TEAM_SPACE_WELCOME", channel: "DISCORD_CHANNEL" })).toMatchObject({ allowed: true, kind: "SYSTEM_ACTION" });
+    expect(evaluateDeliveryPolicy({ eventType: "TEAM_SPACE_WELCOME", channel: "DISCORD_DM" })).toMatchObject({ allowed: false });
+    expect(PUBLIC_MILESTONE_EVENT_TYPES as readonly string[]).not.toContain("TEAM_SPACE_WELCOME");
   });
 });
 

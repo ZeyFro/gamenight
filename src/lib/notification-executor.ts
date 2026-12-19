@@ -19,6 +19,7 @@ import {
   addThreadMember,
   addThreadMemberVerified,
   archiveThread,
+  renameThread,
   deleteChannelMessage,
   deleteThreadPermanently,
   editChannelMessage,
@@ -173,6 +174,8 @@ export type ResolvedAction =
     }
   | { kind: "send_thread_message"; threadId: string; message: ResolvedMessageContent }
   | { kind: "archive_thread"; threadId: string; locked?: boolean }
+  /** Renommage du fil d'une soirée (date ou jeu retenu modifié) : un fil absent n'a plus rien à renommer (404 = succès). */
+  | { kind: "rename_thread"; threadId: string; name: string }
   | {
       /** Chantier confidentialité des soirées — fil PRIVÉ (`type: 12`),
        * jamais rattaché à un message (`startPrivateThread`,
@@ -611,6 +614,14 @@ export async function performDiscordAction(
       if (!result.ok && result.kind === "not_found") {
         return { ok: true, data: { discordThreadId: action.threadId } };
       }
+      return mapDiscordResult(result, (data) => ({
+        discordThreadId: data.threadId,
+        discordChannelId: data.parentId ?? undefined,
+      }));
+    }
+    case "rename_thread": {
+      const result = await renameThread({ threadId: action.threadId, name: action.name, deadline, now });
+      if (!result.ok && result.kind === "not_found") return { ok: true, data: { discordThreadId: action.threadId } };
       return mapDiscordResult(result, (data) => ({
         discordThreadId: data.threadId,
         discordChannelId: data.parentId ?? undefined,

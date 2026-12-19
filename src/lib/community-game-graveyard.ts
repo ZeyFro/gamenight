@@ -1,3 +1,4 @@
+import { gameNameSearchWhere } from "@/lib/game-search-aliases";
 import type { CommunityRole, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
@@ -37,7 +38,7 @@ export async function listCommunityGameGraveyard(userId: string, query = "") {
         select: { id: true, epitaph: true, createdById: true, game: { select: { id: true, name: true } } },
       }),
       scopedDb.game.findMany({
-        where: { ...eligibleGameWhere(access.community.id), name: { contains: query.trim(), mode: "insensitive" }, epitaphs: { none: { communityId: access.community.id } } },
+        where: { AND: [eligibleGameWhere(access.community.id), gameNameSearchWhere(query.trim())], epitaphs: { none: { communityId: access.community.id } } },
         select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 101,
       }),
     ]);

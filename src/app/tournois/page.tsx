@@ -66,6 +66,8 @@ export default async function TournoisPage({
       championTeam: { select: { name: true } },
       participants: { select: { userId: true } },
       matches: { select: { completedAt: true } },
+      teamSettings: { select: { maxTeams: true, roundRobin: true } },
+      teamEntries: { where: { status: "REGISTERED" }, select: { id: true } },
     },
   });
 
@@ -111,23 +113,26 @@ export default async function TournoisPage({
           <Stagger className="flex flex-col gap-3">
             {tournaments.map((t) => (
               <StaggerItem key={t.id}>
-                <Link href={`/tournois/${t.id}`}>
+                <Link href={t.teamSettings ? `/tournois/equipes/${t.id}` : `/tournois/${t.id}`}>
                   <Card className="card-glow flex items-center gap-3 transition-all duration-200">
                     <div className="min-w-0 flex-1">
                       {/* Mobile : un titre de tournoi était coupé à 320 px ;
                           deux lignes suffisent et restent bornées. */}
                       <p className="line-clamp-2 font-medium text-foreground">{t.name}</p>
                       <p className="truncate text-sm text-muted">{t.game.name}</p>
-                      {t.status === "DONE" && (t.champion || t.championTeam) ? (
+                      {t.status === "DONE" && (t.champion || t.championTeam) && (
                         <p className="mt-1 flex items-center gap-1.5 text-xs text-accent">
                           {t.champion && <Avatar src={t.champion.discordAvatar} alt={t.champion.discordName} size={18} />}
                           Champion : {t.championTeam?.name ?? t.champion?.discordName}
                         </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-muted">
-                          {t.participants.length}/{t.maxPlayers} {plural(t.maxPlayers, "joueur")}
-                        </p>
                       )}
+                      {t.teamSettings ? (
+                        <p className="mt-1 text-xs text-muted">
+                          {t.teamEntries.length}/{t.teamSettings.maxTeams} équipes{t.teamSettings.roundRobin ? " · poule unique" : ""}
+                        </p>
+                      ) : !(t.status === "DONE" && (t.champion || t.championTeam)) ? (
+                        <p className="mt-1 text-xs text-muted">{t.participants.length}/{t.maxPlayers} {plural(t.maxPlayers, "joueur")}</p>
+                      ) : null}
                     </div>
                     <span className="shrink-0 text-lg" aria-hidden>
                       🏆

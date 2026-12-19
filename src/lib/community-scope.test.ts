@@ -29,7 +29,7 @@ const COLLECTIVE_MODELS = [
   "FreeGameOffer",
   "SessionPreparation", "Session", "SessionInvite", "SessionSeat", "Proposal", "Vote", "SessionResult", "SessionAttendance", "SessionRating", "Pronostic", "XpBet", "Debt",
   "PlayerClassified",
-  "CommunityTeam", "CommunityTeamMember", "DiscordTeamSpace", "SessionDiscordSpace", "SessionApplication", "DiscordRoleRequest", "Project", "ProjectEntry", "TeamChallenge", "InstantSessionInterest", "ModerationReport", "BoosterSupport", "BoosterSupportSpace",
+  "CommunityTeam", "CommunityTeamMember", "CommunityTeamInvitation", "DiscordTeamSpace", "SessionDiscordSpace", "SessionApplication", "DiscordRoleRequest", "Project", "ProjectEntry", "TeamChallenge", "InstantSessionInterest", "ModerationReport", "BoosterSupport", "BoosterSupportSpace",
   "SuperlativeVote", "SuperlativeAward", "SuperlativeCategory", "GameStatType", "Superlative",
   "MessageTemplate", "Roulette", "RouletteEntry", "InstantSession", "InstantSessionPresenceInterval",
   "Tournament", "TournamentParticipant", "TournamentMatch", "TournamentPrediction", "ChatMessage", "ChatReaction",
@@ -98,7 +98,6 @@ const EXISTING_EXCEPTIONS: Record<string, string[]> = {
   "src/lib/discord-player-listing-rsvp.ts": ["playerClassified"],
   // Relais forum D3 : lit l'annonce pour son communityId, puis écrit la clé forum idempotente sur cette même ligne.
   "src/lib/player-classified-forum.ts": ["playerClassified"],
-  "src/lib/discord-session-commands.ts": ["proposal", "session", "sessionInvite"],
   "src/lib/discord-tournament-autocomplete.ts": ["tournament"],
   "src/lib/discord-tournament-commands.ts": ["tournament"],
   "src/lib/discord-tournament-rsvp.ts": ["tournamentParticipant"],

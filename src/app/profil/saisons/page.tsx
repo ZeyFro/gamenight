@@ -42,7 +42,7 @@ export default async function ProfilSaisonsPage() {
               {snap.position === 1 && <span title="Champion">🏆</span>}
             </p>
             <p className="text-xs text-muted">
-              {snap.rank} · niveau {snap.level}
+              Niveau {snap.level} · {snap.rank}
             </p>
           </div>
           <div className="text-right">

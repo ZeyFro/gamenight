@@ -12,6 +12,9 @@ import { getCurrentUser } from "@/lib/current-user";
 import { Header } from "@/components/Header";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { BottomNav } from "@/components/BottomNav";
+import { SectionTabs } from "@/components/SectionTabs";
+import { isNavTowerEnabled } from "@/lib/launch-texts";
+import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { TranslationGuard } from "@/components/TranslationGuard";
 import { GuideFab } from "@/components/GuideFab";
@@ -26,6 +29,8 @@ import { isSkipLinkEnabled, SKIP_LINK_TARGET_ID } from "@/lib/skip-link";
 import { getSeasonalTheme } from "@/lib/seasonal-theme";
 import { resolveAppOrigin } from "@/lib/app-url";
 import { siteMetadata } from "@/lib/site-metadata";
+import { latestWhatsNewAt } from "@/lib/home-whats-new";
+import { wallClockNow } from "@/lib/wallclock";
 
 const geistSans = DM_Sans({
   variable: "--font-geist-sans",
@@ -81,6 +86,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   }
   const skipLink = isSkipLinkEnabled();
   const seasonalTheme = getSeasonalTheme(new Date());
+  const whatsNewLatestAt = user ? (await latestWhatsNewAt(user.id, wallClockNow()))?.toISOString() ?? null : null;
 
   return (
     <html
@@ -100,10 +106,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             tabIndex={skipLink ? -1 : undefined}
             className={`gn-main flex flex-1 flex-col ${skipLink ? "focus:outline-none " : ""}${user ? "pb-16 lg:pb-0" : ""}`}
           >
+            {user && <SectionTabs notifications={isNotificationCenterEnabled()} tower={isNavTowerEnabled()} />}
             <PageTransition>{children}</PageTransition>
           </main>
           <LegalFooter raised={Boolean(user)} />
-          {user && <BottomNav />}
+          {user && <BottomNav towerLink={isNavTowerEnabled()} whatsNewLatestAt={whatsNewLatestAt} />}
           <OfflineBanner raised={Boolean(user)} />
           {user && <GuideFab />}
           {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}

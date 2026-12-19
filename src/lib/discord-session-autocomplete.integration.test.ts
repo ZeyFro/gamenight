@@ -53,6 +53,8 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     inDays?: number;
     status?: "VOTING" | "SCHEDULED" | "DONE";
     game?: string;
+  visibility?: "PRIVATE" | "PUBLIC" | "APPLICATION";
+  attendanceCapacity?: number | null;
   }) {
     const creator = input.creator ?? ids.other;
     const session = await db.session.create({
@@ -60,6 +62,8 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
         communityId: input.communityId ?? ids.a,
         createdById: creator,
         status: input.status ?? "SCHEDULED",
+        visibility: input.visibility ?? "PRIVATE",
+        attendanceCapacity: input.attendanceCapacity ?? null,
         date: new Date(Date.now() + (input.inDays ?? 3) * DAY),
       },
     });
@@ -73,7 +77,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     return session.id;
   }
 
-  async function choices(query = "", guildId = GUILD_A, discordId = ME) {
+  async function choices(query = "", guildId = GUILD_A, discordId = ME, mode = "quitter") {
     const { buildSessionAutocompleteResponse } = await import("./discord-session-autocomplete");
     const response = await buildSessionAutocompleteResponse(
       {
@@ -81,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
         application_id: APP,
         guild_id: guildId,
         member: { user: { id: discordId } },
-        data: { name: "soiree", options: [{ name: "quitter", options: [{ name: "soiree", focused: true, value: query }] }] },
+        data: { name: "soiree", options: [{ name: mode, options: [{ name: "soiree", focused: true, value: query }] }] },
       },
       String(Math.floor(Date.now() / 1000))
     );
@@ -89,19 +93,25 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     return (response as unknown as { body: Choices }).body.data.choices;
   }
 
-  it("ne propose que les soirées où le joueur est invité ACTIF, non terminées, de la communauté de la guilde, triées par date", async () => {
+  it("propose les soirées où le joueur est invité ACTIF ou qu'il organise (avec le suffixe Annuler), non terminées, de la communauté de la guilde, triées par date", async () => {
     const later = await makeSession({ invited: [ids.me], inDays: 9, game: "Valheim" });
     const sooner = await makeSession({ invited: [ids.me], inDays: 2, game: "Deadlock" });
     await makeSession({ invited: [], inDays: 4, game: "Pas inscrit" });
     await makeSession({ invited: [ids.me], status: "DONE", inDays: 5, game: "Terminée" });
     await makeSession({ invited: [ids.me], inDays: -2, game: "Passée" });
     await makeSession({ invited: [ids.me], communityId: ids.b, game: "Autre communauté" });
-    await makeSession({ creator: ids.me, game: "Organisée par moi" });
+    const organised = await makeSession({ creator: ids.me, game: "Organisée par moi", inDays: 3 });
+    await makeSession({ creator: ids.me, game: "Organisée terminée", status: "DONE" });
+    await makeSession({ creator: ids.me, game: "Organisée ailleurs", communityId: ids.b });
+    await makeSession({ creator: ids.other, invited: [ids.other], game: "Organisée par un autre" });
     const revoked = await makeSession({ invited: [ids.me], inDays: 6, game: "Quittée" });
     await db.sessionInvite.updateMany({ where: { sessionId: revoked, userId: ids.me }, data: { status: "REVOKED", revokedAt: new Date() } });
 
     const result = await choices();
-    expect(result.map((choice) => choice.value)).toEqual([sooner, later]);
+    expect(result.map((choice) => choice.value)).toEqual([sooner, organised, later]);
+    expect(result[1].name).toContain("Organisée par moi");
+    expect(result[1].name).toContain("tu l’organises : utilise Annuler");
+    expect(result[0].name).not.toContain("tu l’organises");
     expect(result[0].name).toContain("Deadlock");
     expect(result[0].name).toMatch(/\d{2}/);
     for (const choice of result) expect(choice.name.length).toBeLessThanOrEqual(100);
@@ -124,6 +134,29 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     expect(await choices("zzz")).toEqual([]);
   });
 
+  it("sépare les choix consultables, rejoignables, postulables, retirables et administrables", async () => {
+    vi.stubEnv("SESSION_VISIBILITY_ENABLED", "true");
+    const invitedPrivate = await makeSession({ invited: [ids.me], game: "Privé invité" });
+    const privateUnknown = await makeSession({ game: "Privé inconnu" });
+    const publicOpen = await makeSession({ visibility: "PUBLIC", game: "Public" });
+    const publicFull = await makeSession({ visibility: "PUBLIC", game: "Public complet", attendanceCapacity: 1 });
+    await db.sessionSeat.create({ data: { sessionId: publicFull, userId: ids.other, status: "CONFIRMED" } });
+    const application = await makeSession({ visibility: "APPLICATION", game: "Candidature en attente" });
+    const applicationOpen = await makeSession({ visibility: "APPLICATION", game: "Candidature ouverte" });
+    const managed = await makeSession({ creator: ids.me, visibility: "APPLICATION", game: "À gérer" });
+    const apps = await import("./session-applications");
+    await apps.applyToSession(ids.me, application, "Je viens");
+    await apps.applyToSession(ids.other, managed, "Accepte-moi");
+
+    expect((await choices("", GUILD_A, ME, "voir")).map(choice => choice.value)).toEqual(expect.arrayContaining([invitedPrivate, publicOpen, publicFull, application, applicationOpen, managed]));
+    expect((await choices("", GUILD_A, ME, "voir")).map(choice => choice.value)).not.toContain(privateUnknown);
+    expect((await choices("", GUILD_A, ME, "rejoindre")).map(choice => choice.value)).toEqual(expect.arrayContaining([publicOpen, publicFull]));
+    expect((await choices("", GUILD_A, ME, "rejoindre")).map(choice => choice.value)).not.toContain(application);
+    expect((await choices("", GUILD_A, ME, "postuler")).map(choice => choice.value)).toEqual([applicationOpen]);
+    expect((await choices("", GUILD_A, ME, "retirer-candidature")).map(choice => choice.value)).toEqual([application]);
+    expect((await choices("", GUILD_A, ME, "admettre")).map(choice => choice.value)).toEqual([managed]);
+  });
+
   it("plafonne à 25 choix, mais le filtre retrouve une soirée au-delà des 25 premières", async () => {
     for (let index = 0; index < 30; index += 1) {
       await makeSession({ invited: [ids.me], game: `Jeu ${index}`, inDays: 1 + index / 100 });
@@ -143,6 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree quitter : choix proposés au joueur
     expect(await leaveSession({ userId: ids.me, sessionId: organised })).toBe("creator");
     expect(await leaveSession({ userId: ids.me, sessionId: "reference-ancienne" })).toBe("missing");
     expect(await leaveSession({ userId: ids.me, sessionId: mine })).toBe("left");
-    expect(await choices()).toEqual([]);
+    // Il ne reste que la soirée organisée par le joueur, signalée comme telle ; celle d'un autre joueur reste invisible.
+    expect((await choices()).map((choice) => choice.value)).toEqual([organised]);
   });
 });

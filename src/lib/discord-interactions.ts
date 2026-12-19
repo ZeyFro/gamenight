@@ -178,6 +178,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     const { handleSignedTowerSeasonInteraction } = await import("@/lib/tower-season-announce-interaction");
     return handleSignedTowerSeasonInteraction(json, input.timestamp);
   }
+  if (interaction.type === 3 && interaction.data?.custom_id?.startsWith("gn:equipe:")) {
+    // Boutons de /equipe (invitation Accepter / Refuser, confirmation de dissolution) : l'identité est celle de la personne qui clique.
+    const { handleSignedTeamComponent } = await import("@/lib/discord-team-components");
+    return handleSignedTeamComponent(json, input.timestamp);
+  }
   if (interaction.type === 3 && interaction.data?.custom_id?.startsWith("gn:listing:")) {
     // Boutons d'une annonce de joueur : réponse privée, aucune écriture.
     const { parsePlayerListingComponent } = await import("@/lib/discord-player-listing-components");

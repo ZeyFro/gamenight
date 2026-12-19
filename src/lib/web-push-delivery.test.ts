@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { findMany, deleteMany, sendNotification, warn } = vi.hoisted(() => ({ findMany: vi.fn(), deleteMany: vi.fn(), sendNotification: vi.fn(), warn: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { webPushSubscription: { findMany, deleteMany } } }));
 vi.mock("@/lib/logger", () => ({ logger: { warn, error: vi.fn(), info: vi.fn() } }));
-vi.mock("web-push", () => ({ default: { sendNotification } }));
+vi.mock("web-push", () => ({ sendNotification }));
 
 import { sendUserWebPush } from "./web-push-delivery";
 

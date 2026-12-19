@@ -4,6 +4,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { XpAdjustForm } from "@/components/admin/XpAdjustForm";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import {
   getAdminCurrentCommunity,
   getAdminPlayerDetail,
@@ -107,8 +108,7 @@ function PlayerCard({ detail, communityId, communityName }: { detail: AdminPlaye
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold text-foreground">{detail.discordName}</h2>
           <p className="text-sm text-muted">
-            <span className="font-semibold text-accent">{detail.xpTotal.toLocaleString("fr-FR")} XP de progression</span> · niveau{" "}
-            {detail.level} · {detail.title} · {detail.rankName}
+            <span className="font-semibold text-accent">{detail.xpTotal.toLocaleString("fr-FR")} XP de progression</span> · {levelTierLabel(detail.level)} · {detail.title}
           </p>
           <p className="text-sm text-muted">Solde dépensable : {detail.xpBalance.toLocaleString("fr-FR")} XP</p>
         </div>
