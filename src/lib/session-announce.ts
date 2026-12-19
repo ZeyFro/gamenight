@@ -1,4 +1,4 @@
-import { sessionMessage } from "@/lib/session-message";
+import { reminderGameLabel, sessionMessage } from "@/lib/session-message";
 import { sessionRsvpComponents } from "@/lib/session-rsvp-components";
 import { isMemberOfCommunity } from "@/lib/community-isolation";
 import { notificationEventMatchesSource } from "@/lib/notification-delivery";
@@ -1676,7 +1676,9 @@ async function resolveSessionDirectMessage(
     body = `${subject} — Ta place est confirmée pour la soirée. ${absoluteSessionUrl(session.id)}`;
   } else if (operation === "SEND" && (parsed.base === "reminder" || parsed.base === "date" || parsed.base === "announce")) {
     const previousDate = parsed.base === "date" ? await previousDateForChange(session.id, parsed.kind.slice("date:".length)) : undefined;
-    body = `${subject} — ${await sessionMessage(session, parsed.base === "announce" ? "created" : parsed.base, { creatorName: session.createdBy.discordName, recipientName: recipient.discordName, previousDate, gameName: session.proposals.find((p) => p.gameId === session.decidedGameId)?.game.name })}`;
+    const decidedGameName = session.proposals.find((p) => p.gameId === session.decidedGameId)?.game.name;
+    const gameName = parsed.base === "reminder" ? reminderGameLabel(session) : decidedGameName;
+    body = `${subject} — ${await sessionMessage(session, parsed.base === "announce" ? "created" : parsed.base, { creatorName: session.createdBy.discordName, recipientName: recipient.discordName, previousDate, gameName })}`;
   }
   const message = { content: body, embeds: [rendering.embed], components: sessionRsvpComponents(session), allowedMentions: NO_MENTIONS_PARSE };
 
@@ -2192,7 +2194,7 @@ async function resolveThreadReminder(
   }
 
   const reminderTitle = `⏰ Rappel — dans ${formatReminderTimingShort(Math.round(minutesRemaining))} !`;
-  const reminderBody = await sessionMessage(session, "reminder", { creatorName: session.createdBy.discordName, gameName: session.proposals.find((p) => p.gameId === session.decidedGameId)?.game.name });
+  const reminderBody = await sessionMessage(session, "reminder", { creatorName: session.createdBy.discordName, gameName: reminderGameLabel(session) });
   const message = await buildMessageContent(
     session,
     candidates,
