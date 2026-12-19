@@ -104,6 +104,8 @@ export async function resolveBets(
 
     await awardXp(bet.voterId, session.communityId, "XP_BET_WON", bet.id, bet.amount * 2, {
       applyStreak: false,
+      // La mise a été débitée de xpTotal/xpBalance sans toucher xpLifetime : seul le gain net (= la mise) y entre.
+      lifetimeDeduction: bet.amount,
       rewardNotice: {
         type: "XP_BET", title: "🎲 Pari gagné !",
         message: `Ton pari sur ${bet.target.discordName} était le bon — +${bet.amount * 2} XP`,
