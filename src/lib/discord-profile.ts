@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { isTombstoneDiscordId, TOMBSTONE_DISCORD_ID_PREFIX } from "@/lib/account-deletion-plan";
 import {
   DiscordTokenEncryptionKeyError,
   encryptToken,
@@ -153,17 +154,24 @@ export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
   /** Discord a répondu 429 : le lot s'est arrêté, le reste est repris au passage horaire suivant. */
   rateLimited: boolean;
 }> {
-  const users = await prisma.user.findMany({
-    where: { discordRefreshToken: { not: null } },
-    select: {
-      discordId: true,
-      discordName: true,
-      discordAvatar: true,
-      discordAccessToken: true,
-      discordRefreshToken: true,
-      discordTokenExpiresAt: true,
-    },
-  });
+  // Comptes anonymisés (`discordId` = `deleted:…`, docs/SUPPRESSION_COMPTE.md) exclus de la sélection :
+  // ce ne sont plus des identifiants Discord, tout appel OAuth/bot finirait en 400.
+  const users = (
+    await prisma.user.findMany({
+      where: {
+        discordRefreshToken: { not: null },
+        NOT: { discordId: { startsWith: TOMBSTONE_DISCORD_ID_PREFIX } },
+      },
+      select: {
+        discordId: true,
+        discordName: true,
+        discordAvatar: true,
+        discordAccessToken: true,
+        discordRefreshToken: true,
+        discordTokenExpiresAt: true,
+      },
+    })
+  ).filter((u) => !isTombstoneDiscordId(u.discordId));
   logger.info("discord-profile", `Cron OAuth : ${users.length} utilisateur(s) avec jeton stocké.`);
 
   let encryptionKey;
@@ -204,6 +212,8 @@ export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
   const unreadableUsers: OAuthProfileUser[] = [];
 
   for (const user of users) {
+    // Défense en profondeur : jamais de renouvellement ni d'appel `/users/@me` pour un identifiant anonymisé.
+    if (isTombstoneDiscordId(user.discordId)) continue;
     try {
       const storedRefresh = resolveStoredToken(user.discordRefreshToken, encryptionKey);
       if (!storedRefresh.ok) {
@@ -408,10 +418,16 @@ export async function refreshAllDiscordProfiles(): Promise<{
     return { oauth, bot: { checked: 0, updated: 0, failed: 0, botTokenConfigured: true, rateLimited: false } };
   }
 
-  const usersWithoutTokenInDb = await prisma.user.findMany({
-    where: { discordRefreshToken: null },
-    select: { discordId: true, discordName: true, discordAvatar: true },
-  });
+  // Comptes anonymisés exclus aussi du repli bot : leur `discordId` (`deleted:…`) n'est plus un identifiant Discord.
+  const usersWithoutTokenInDb = (
+    await prisma.user.findMany({
+      where: {
+        discordRefreshToken: null,
+        NOT: { discordId: { startsWith: TOMBSTONE_DISCORD_ID_PREFIX } },
+      },
+      select: { discordId: true, discordName: true, discordAvatar: true },
+    })
+  ).filter((u) => !isTombstoneDiscordId(u.discordId));
 
   // Dédoublonne par discordId — un user ne peut apparaître dans les deux
   // listes (`unreadableUsers` exige un `discordRefreshToken` non nul par
@@ -419,7 +435,9 @@ export async function refreshAllDiscordProfiles(): Promise<{
   // mais on fusionne proprement plutôt que de supposer l'exclusivité.
   const botCandidates = new Map<string, OAuthProfileUser>();
   for (const user of usersWithoutTokenInDb) botCandidates.set(user.discordId, user);
-  for (const user of oauth.unreadableUsers) botCandidates.set(user.discordId, user);
+  for (const user of oauth.unreadableUsers) {
+    if (!isTombstoneDiscordId(user.discordId)) botCandidates.set(user.discordId, user);
+  }
   const usersToCheckViaBot = [...botCandidates.values()];
 
   if (usersToCheckViaBot.length === 0) {
@@ -504,6 +522,8 @@ async function refreshAllDiscordProfilesViaBotFor(
   let failed = 0;
   let rateLimited = false;
   for (const user of users) {
+    // Compte anonymisé : identifiant qui n'est plus Discord, aucun appel réseau (même si la liste en contenait un).
+    if (isTombstoneDiscordId(user.discordId)) continue;
     try {
       const res = await fetch(`https://discord.com/api/users/${user.discordId}`, {
         headers: { Authorization: `Bot ${botToken}` },

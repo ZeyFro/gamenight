@@ -178,6 +178,26 @@ describe("refreshAllDiscordProfiles", () => {
     expect(result.oauth).toMatchObject({ failed: 1, updated: 1, rateLimited: false });
   });
 
+  it("comptes anonymisés exclus de la sélection OAuth et bot (filtre en base + garde, aucun appel Discord)", async () => {
+    // Le mock ignore le `where` : on renvoie volontairement des identifiants `deleted:…` pour prouver la garde.
+    const expiredTombstone = { ...oauthUser("deleted:u1"), discordTokenExpiresAt: new Date(Date.now() - 1000) };
+    stubUsers([expiredTombstone, oauthUser("2")], [{ discordId: "deleted:u2" }, { discordId: "9" }]);
+    fetchMock.mockImplementation(async (url: string) => profileOk(String(url).includes("@me") ? "2" : "9"));
+
+    const result = await refreshAllDiscordProfiles();
+
+    expect(prismaMock.user.findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of prismaMock.user.findMany.mock.calls) {
+      expect(args.where.NOT).toEqual({ discordId: { startsWith: "deleted:" } });
+    }
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://discord.com/api/v10/users/@me",
+      "https://discord.com/api/users/9",
+    ]);
+    expect(result.oauth).toMatchObject({ checked: 1, updated: 1, failed: 0, revoked: 0 });
+    expect(result.bot).toMatchObject({ checked: 1, updated: 1, failed: 0 });
+  });
+
   it("rotation réussie mais écriture en base échouée : log distinct « rotation perdue », compté en échec", async () => {
     const expired = { ...oauthUser("1"), discordTokenExpiresAt: new Date(Date.now() - 1000) };
     stubUsers([expired]);
