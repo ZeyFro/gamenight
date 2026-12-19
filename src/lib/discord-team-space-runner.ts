@@ -61,15 +61,15 @@ function fromStatus(status: string): DiscordRestResult<Record<string, never>> {
       return ok;
     case "partial":
     case "failed":
-      return retryable(`Espace d'équipe : ${status}.`);
+      return retryable(`Espace de famille : ${status}.`);
     // Capacité Discord insuffisante : aucune reprise automatique, le staff décide.
     // Un identifiant enregistré ne désigne plus notre salon (type ou salon système) : jamais supprimé, jamais rejoué, le staff décide.
     case "mismatch":
     case "capacity":
     case "quota":
-      return definitive("Capacité Discord des espaces d'équipe atteinte.");
+      return definitive("Capacité Discord des espaces de famille atteinte.");
     default:
-      return definitive(`Espace d'équipe non appliqué : ${status}.`);
+      return definitive(`Espace de famille non appliqué : ${status}.`);
   }
 }
 
@@ -113,6 +113,6 @@ export async function runTeamSpaceAction(
       intent: input.intent,
       errorType: error instanceof Error ? error.name : "unknown",
     });
-    return retryable("Exécution d'espace d'équipe impossible.");
+    return retryable("Exécution d'espace de famille impossible.");
   }
 }

@@ -63,7 +63,7 @@ export default async function AdminDashboardV2Page() {
 
       {dashboard.communities.some((community) => community.channels.count !== null && community.channels.count >= 350) && (
         <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-          Alerte capacité : au moins un serveur utilise 70 % du plafond de 500 salons Discord. Vérifie aussi la limite de 50 salons par catégorie avant de créer un espace d’équipe.
+          Alerte capacité : au moins un serveur utilise 70 % du plafond de 500 salons Discord. Vérifie aussi la limite de 50 salons par catégorie avant de créer un espace de famille.
         </p>
       )}
 
@@ -72,14 +72,14 @@ export default async function AdminDashboardV2Page() {
         <Card key={community.id} className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold text-foreground">{community.name}</h2>
           <ul>
-            <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Candidatures d’équipe en attente</span><span>{community.pendingApplications}</span></li>
+            <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Candidatures de famille en attente</span><span>{community.pendingApplications}</span></li>
             <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Contestations Tower ouvertes (en retard)</span><span>{community.openAppeals} ({community.overdueAppeals})</span></li>
             <li className="flex justify-between gap-4 border-b border-border py-2 text-sm"><span>Échecs d’envoi Discord (total)</span><span>{community.failedOperations}</span></li>
             <CapacityLine label="Rôles Discord" capacity={community.roles} />
             <CapacityLine label="Salons Discord" capacity={community.channels} />
           </ul>
           <div>
-            <h3 className="text-sm font-medium text-foreground">Espaces d’équipe archivés à nettoyer</h3>
+            <h3 className="text-sm font-medium text-foreground">Espaces de famille archivés à nettoyer</h3>
             {community.archivedSpaces.length === 0 ? (
               <p className="text-sm text-muted">Aucun. (Le code ne supprime jamais un salon ou un rôle : le nettoyage reste manuel.)</p>
             ) : (

@@ -77,7 +77,7 @@ describe("/projet : verrous et validation", () => {
       expect(out.runTeam, sub).toBeUndefined();
       expect(JSON.stringify(out.body)).toContain("pas encore ouvert");
     }
-    expect(await finish(handleSignedProjectCommand(input("liste")))).toContain("Équipes qui recrutent");
+    expect(await finish(handleSignedProjectCommand(input("liste")))).toContain("Familles qui recrutent");
   });
 
   it.each([
@@ -108,7 +108,7 @@ describe("/projet : lecture", () => {
     ]);
     const content = await finish(handleSignedProjectCommand(input("liste")));
     expect(content).toContain("TEST RECETTE — équipe temporaire");
-    expect(content).toContain("Équipes qui recrutent");
+    expect(content).toContain("Familles qui recrutent");
     expect(content).not.toContain("Projets qui recrutent");
     expect(content).not.toContain("Pleine");
     expect(content).toContain("/projets");

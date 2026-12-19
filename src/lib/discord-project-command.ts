@@ -96,8 +96,8 @@ export function renderProjectList(teams: Team[]): string {
   // n'est donc pas un projet à organisateur : ne jamais la présenter comme telle (constat Production
   // du 02/12/2026 : « TEST RECETTE — équipe temporaire » affichée comme projet recrutant).
   const hint = "ℹ️ Les projets à organisateur (date de fin, candidatures validées) sont sur GameNight : /projets.";
-  if (open.length === 0) return `Aucune équipe ne recrute pour le moment.\n${hint}`;
-  return `🛡️ Équipes qui recrutent :\n${open
+  if (open.length === 0) return `Aucune famille ne recrute pour le moment.\n${hint}`;
+  return `🛡️ Familles qui recrutent :\n${open
     .slice(0, 12)
     .map((team) => `• ${clean(team.name)} — ${team.game.name} · ${clean(team.platform)} · ${team._count.members}/${team.maxMembers} · ID ${team.id}`)
     .join("\n")}\n${hint}`.slice(0, MAX_CONTENT);
@@ -106,7 +106,7 @@ export function renderProjectList(teams: Team[]): string {
 export function renderProjectDetail(team: Team): string {
   const captain = team.captain?.discordName ?? team.createdBy.discordName;
   return [
-    `🛡️ Équipe **${clean(team.name)}** — ${team.game.name} · ${clean(team.platform)}`,
+    `🛡️ Famille **${clean(team.name)}** — ${team.game.name} · ${clean(team.platform)}`,
     `Objectif : ${clean(team.description ?? "")}`.slice(0, 600),
     `Places : ${team._count.members}/${team.maxMembers} · ${team.isRecruiting ? "recrute" : "ne recrute pas"}`,
     `Capitaine : ${clean(captain)}`,
@@ -122,17 +122,17 @@ const JOIN_MESSAGES = {
   full: "Ce projet est complet.",
   missing: "Projet introuvable dans ce serveur.",
   unavailable: "Les projets ne sont pas disponibles pour ton compte GameNight.",
-  already_team: "Tu fais déjà partie d’une équipe de cette communauté.",
-  cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
+  already_team: "Tu fais déjà partie d’une famille de cette communauté.",
+  cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre famille.",
 } as const;
 
 const CREATE_MESSAGES = {
   created: "✅ Projet créé : il apparaît dans GameNight (`/equipes`) et dans `/projet liste`. Ouvre le recrutement avec `/projet recrutement`.",
   limit: "Tu as déjà créé 3 projets ces dernières 24 h.",
   invalid_game: "Jeu invalide pour cette communauté.",
-  unavailable: "Le projet n’a pas pu être créé : vérifie que tu es membre et que les équipes sont activées.",
-  already_team: "Tu fais déjà partie d’une équipe de cette communauté.",
-  cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
+  unavailable: "Le projet n’a pas pu être créé : vérifie que tu es membre et que les familles sont activées.",
+  already_team: "Tu fais déjà partie d’une famille de cette communauté.",
+  cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre famille.",
 } as const;
 
 async function createProject(userId: string, communityId: string, options: Options): Promise<string> {
@@ -144,7 +144,7 @@ async function createProject(userId: string, communityId: string, options: Optio
     maxMembers: places,
   });
   if (!parsed.success) {
-    return "Projet invalide : nom de 3 à 80 caractères, objectif de 10 à 1000, plateforme renseignée, 2 à 8 places. 3 créations par 24 h, une seule équipe par joueur.";
+    return "Projet invalide : nom de 3 à 80 caractères, objectif de 10 à 1000, plateforme renseignée, 2 à 8 places. 3 créations par 24 h, une seule famille par joueur.";
   }
   const game = await resolveGameId(text(options, "jeu"));
   if (game.kind === "NONE") return "Jeu introuvable : précise le nom exact.";
@@ -169,7 +169,7 @@ async function requestSpace(userId: string, communityId: string, team: Team): Pr
     const result = await enqueueTeamSpaceSync({ teamId: team.id, communityId, intent: "reconcile" });
     return result === "queued"
       ? "✅ Les deux salons privés (texte et vocal) sont associés à ce projet. GameNight vérifie qu’ils existent toujours ; si l’un a été supprimé, le staff est prévenu (aucune recréation automatique pour éviter un doublon)."
-      : "L’espace Discord n’a pas pu être vérifié : le serveur de la communauté n’est pas relié ou les équipes sont désactivées.";
+      : "L’espace Discord n’a pas pu être vérifié : le serveur de la communauté n’est pas relié ou les familles sont désactivées.";
   }
 
   // Refus explicite avant toute écriture quand le quota produit est atteint.
@@ -184,7 +184,7 @@ async function requestSpace(userId: string, communityId: string, team: Team): Pr
   const result = await enqueueTeamSpaceSync({ teamId: team.id, communityId, intent: "provision" });
   return result === "queued"
     ? "✅ Demande enregistrée : GameNight prépare le salon textuel privé permanent et le salon vocal privé permanent du projet. Rien n’est créé en direct ; l’état sera confirmé après l’exécution."
-    : "L’espace Discord n’a pas pu être demandé : le serveur de la communauté n’est pas relié ou les équipes sont désactivées.";
+    : "L’espace Discord n’a pas pu être demandé : le serveur de la communauté n’est pas relié ou les familles sont désactivées.";
 }
 
 async function commandResult(guildId: string, discordId: string, subcommand: Subcommand, options: Options): Promise<string> {
@@ -209,7 +209,7 @@ async function commandResult(guildId: string, discordId: string, subcommand: Sub
     const result = await leaveCommunityTeam(userId, communityId, team.id);
     if (result === "left") {
       await requestTeamSpaceMemberSync({ communityId, teamId: team.id, discordId });
-      return `Tu as quitté **${clean(team.name)}**. Un délai de 7 jours s’applique avant de rejoindre une autre équipe.`;
+      return `Tu as quitté **${clean(team.name)}**. Un délai de 7 jours s’applique avant de rejoindre une autre famille.`;
     }
     // D5 : le dernier départ dissout le projet et supprime ses salons ; la confirmation explicite se donne sur le site (jamais depuis Discord).
     if (result === "confirm_dissolution" || result === "leader") return "Tu es le dernier membre : quitter dissout le projet et supprime ses salons. Confirme depuis GameNight (`/equipes`).";
@@ -233,10 +233,10 @@ export function handleSignedProjectCommand(input: unknown): InteractionOutput {
   if (!parsed.success) return ephemeral("Commande invalide.");
   const interaction = parsed.data;
   if (!interaction.guild_id || !interaction.member?.user.id) return ephemeral("Cette commande s’utilise dans un serveur.");
-  if (!projectCommandEnabled()) return ephemeral("`/projet` n’est pas encore ouvert sur ce serveur. `/equipe` donne déjà accès aux mêmes équipes.");
+  if (!projectCommandEnabled()) return ephemeral("`/projet` n’est pas encore ouvert sur ce serveur. `/famille` donne déjà accès aux mêmes familles.");
   const subcommand = interaction.data.options[0];
   if (WRITE_SUBCOMMANDS.has(subcommand.name) && !projectWriteEnabled()) {
-    return ephemeral("Créer, rejoindre, quitter ou recruter depuis `/projet` n’est pas encore ouvert. `/equipe` reste disponible.");
+    return ephemeral("Créer, rejoindre, quitter ou recruter depuis `/projet` n’est pas encore ouvert. `/famille` reste disponible.");
   }
   const options: Options = (subcommand.options ?? []).map(({ name, value }) => ({ name, value }));
   const { application_id: applicationId, token, guild_id: guildId } = interaction;

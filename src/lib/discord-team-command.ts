@@ -15,7 +15,7 @@ const interactionSchema = z.object({
   guild_id: snowflake.optional(),
   member: z.object({ user: z.object({ id: snowflake, bot: z.literal(false).optional() }) }).optional(),
   data: z.object({
-    name: z.literal("equipe"),
+    name: z.enum(["equipe", "famille"]),
     options: z.array(z.object({
       type: z.literal(1),
       name: z.enum(["liste", "moi", "rejoindre"]),
@@ -29,6 +29,11 @@ const ephemeral = (content: string): InteractionOutput => ({
   body: { type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } },
 });
 
+/** `/famille` (nouvelle commande) : ouverte seulement si la valeur exacte est `true` ; `/equipe` reste l'alias actif. */
+export function isFamilleCommandEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.DISCORD_FAMILLE_COMMAND_ENABLED === "true";
+}
+
 /**
  * Contexte commun aux commandes d'équipe (`/equipe`, `/projet`) : compte lié,
  * communauté d'équipes active, serveur Discord correspondant. Un seul endroit
@@ -39,10 +44,10 @@ export async function resolveTeamCommandContext(
   discordId: string
 ): Promise<{ ok: true; userId: string; communityId: string } | { ok: false; message: string }> {
   const user = await prisma.user.findUnique({ where: { discordId }, select: { id: true } });
-  if (!user) return { ok: false, message: "Associe d’abord ton compte Discord à GameNight pour utiliser les équipes." };
+  if (!user) return { ok: false, message: "Associe d’abord ton compte Discord à GameNight pour utiliser les familles." };
 
   const communityId = await getCommunityTeamsCommunityId(user.id);
-  if (!communityId) return { ok: false, message: "Les équipes ne sont pas disponibles pour ton compte GameNight." };
+  if (!communityId) return { ok: false, message: "Les familles ne sont pas disponibles pour ton compte GameNight." };
   const community = await prisma.community.findUnique({
     where: { id: communityId },
     select: { discordGuildId: true, status: true, communityTeamsEnabled: true },
@@ -60,19 +65,19 @@ async function commandResult(guildId: string, discordId: string, action: "liste"
   const communityId = context.communityId;
 
   if (action === "rejoindre") {
-    if (!teamId) return "Indique l’identifiant de l’équipe affiché par `/equipe liste`.";
+    if (!teamId) return "Indique l’identifiant de la famille affiché par `/famille liste` (ou `/equipe liste`).";
     const result = await joinCommunityTeam(user.id, communityId, teamId);
-    // Accès au salon privé de l'équipe : file des espaces (aucun appel Discord direct, no-op sans le drapeau).
+    // Accès au salon privé de la famille : file des espaces (aucun appel Discord direct, no-op sans le drapeau).
     if (result === "joined") await requestTeamSpaceMemberSync({ communityId, teamId, discordId });
     return {
-      joined: "Tu as rejoint l’équipe.",
-      already: "Tu fais déjà partie de cette équipe.",
-      closed: "Le recrutement de cette équipe est fermé.",
-      full: "Cette équipe est complète.",
-      missing: "Cette équipe n’est pas accessible dans ce serveur.",
-      unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
-      already_team: "Tu fais déjà partie d’une équipe de cette communauté.",
-      cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre équipe.",
+      joined: "Tu as rejoint la famille.",
+      already: "Tu fais déjà partie de cette famille.",
+      closed: "Le recrutement de cette famille est fermé.",
+      full: "Cette famille est complète.",
+      missing: "Cette famille n’est pas accessible dans ce serveur.",
+      unavailable: "Les familles ne sont pas disponibles pour ton compte GameNight.",
+      already_team: "Tu fais déjà partie d’une famille de cette communauté.",
+      cooldown: "Tu dois attendre la fin de ton délai avant de rejoindre une autre famille.",
     }[result];
   }
 
@@ -80,9 +85,9 @@ async function commandResult(guildId: string, discordId: string, action: "liste"
   const visible = action === "moi"
     ? teams.filter(team => team.members.some(member => member.userId === user.id))
     : teams.filter(team => team.isRecruiting && team._count.members < team.maxMembers);
-  if (visible.length === 0) return action === "moi" ? "Tu n’as pas d’équipe active dans ce serveur." : "Aucune équipe ne recrute pour le moment.";
+  if (visible.length === 0) return action === "moi" ? "Tu n’as pas de famille active dans ce serveur." : "Aucune famille ne recrute pour le moment.";
 
-  return `${action === "moi" ? "Tes équipes" : "Équipes qui recrutent"} :\n${visible.slice(0, 12).map(team => {
+  return `${action === "moi" ? "Tes familles" : "Familles qui recrutent"} :\n${visible.slice(0, 12).map(team => {
     const count = team._count.members;
     return `• ${team.name.replace(/[\r\n]/g, " ")} — ${team.game.name} · ${team.platform} · ${count}/${team.maxMembers} · ID ${team.id}`;
   }).join("\n")}`.slice(0, 1900);
@@ -93,16 +98,25 @@ export function handleSignedTeamCommand(input: unknown): InteractionOutput {
   if (!parsed.success) return ephemeral("Commande invalide.");
   const interaction = parsed.data;
   if (!interaction.guild_id || !interaction.member?.user.id) return ephemeral("Cette commande s’utilise dans un serveur.");
+  if (interaction.data.name === "famille" && !isFamilleCommandEnabled()) {
+    return ephemeral("La commande /famille est en préparation sur ce serveur. Utilise `/equipe` en attendant.");
+  }
 
   const subcommand = interaction.data.options[0];
   const options = subcommand.options ?? [];
   let teamId: string | undefined;
   if (subcommand.name === "rejoindre") {
-    if (options.length !== 1 || options[0].name !== "equipe_id" || options[0].type !== 3 || typeof options[0].value !== "string") {
-      return ephemeral("Indique l’identifiant de l’équipe affiché par `/equipe liste`.");
+    const idOption = options[0];
+    if (
+      options.length !== 1 ||
+      (idOption.name !== "equipe_id" && idOption.name !== "famille_id") ||
+      idOption.type !== 3 ||
+      typeof idOption.value !== "string"
+    ) {
+      return ephemeral("Indique l’identifiant de la famille affiché par `/famille liste` (ou `/equipe liste`).");
     }
-    const id = z.string().trim().min(1).max(191).safeParse(options[0].value);
-    if (!id.success) return ephemeral("Identifiant d’équipe invalide.");
+    const id = z.string().trim().min(1).max(191).safeParse(idOption.value);
+    if (!id.success) return ephemeral("Identifiant de famille invalide.");
     teamId = id.data;
   } else if (options.length !== 0) {
     return ephemeral("Commande invalide.");
@@ -127,7 +141,7 @@ export function handleSignedTeamCommand(input: unknown): InteractionOutput {
         content = await commandResult(guildId, discordId, action, teamId);
       } catch (error) {
         logger.error("discord-team-command", error, { guildId });
-        content = "La commande n’a pas pu aboutir. Vérifie ton équipe dans GameNight avant de réessayer.";
+        content = "La commande n’a pas pu aboutir. Vérifie ta famille dans GameNight avant de réessayer.";
       }
       const sent = await editSetupResponse({ applicationId, token, content, deadline: new Date(Date.now() + 10_000) });
       if (!sent.ok) logger.error("discord-team-command", "Réponse éphémère Discord non livrée.", { guildId, kind: sent.kind });

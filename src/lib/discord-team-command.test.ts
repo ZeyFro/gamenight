@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   communityId: vi.fn(), list: vi.fn(), join: vi.fn(), user: vi.fn(), community: vi.fn(), edit: vi.fn(),
@@ -12,7 +12,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.user }, com
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: mocks.edit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
-import { handleSignedTeamCommand } from "./discord-team-command";
+import { handleSignedTeamCommand, isFamilleCommandEnabled } from "./discord-team-command";
 
 const guildId = "123456789012345678";
 let discordId = "234567890123456789";
@@ -32,6 +32,10 @@ const input = (subcommand: string, options?: unknown[], overrides: Record<string
   data: { name: "equipe", options: [{ type: 1, name: subcommand, ...(options ? { options } : {}) }] },
   ...overrides,
 });
+const familleInput = (subcommand: string, options?: unknown[], overrides: Record<string, unknown> = {}) => ({
+  ...input(subcommand, options, overrides),
+  data: { name: "famille", options: [{ type: 1, name: subcommand, ...(options ? { options } : {}) }] },
+});
 
 async function finish(output: ReturnType<typeof handleSignedTeamCommand>) {
   expect(output.body).toEqual({ type: 5, data: { flags: 64 } });
@@ -42,6 +46,7 @@ async function finish(output: ReturnType<typeof handleSignedTeamCommand>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("DISCORD_FAMILLE_COMMAND_ENABLED", "");
   discordId = `23456789012${String(++seq).padStart(7, "0")}`; // id unique par test : le compteur de débit est global au process
   mocks.user.mockResolvedValue({ id: "user-1" });
   mocks.communityId.mockResolvedValue("community-1");
@@ -49,6 +54,10 @@ beforeEach(() => {
   mocks.list.mockResolvedValue([]);
   mocks.join.mockResolvedValue("joined");
   mocks.edit.mockResolvedValue({ ok: true, data: { messageId: "message-1" } });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("/equipe", () => {
@@ -105,6 +114,11 @@ describe("/equipe", () => {
     expect(forged.body).toMatchObject({ data: { flags: 64, content: "Commande invalide." } });
     expect(mocks.user).not.toHaveBeenCalled();
   });
+  it("reste l’alias actif quand /famille est encore fermée", async () => {
+    const text = await finish(handleSignedTeamCommand(input("liste")));
+    expect(text).toContain("Aucune famille ne recrute pour le moment.");
+  });
+
   it("limite le débit par discordId : la 6e commande est éphémère, sans DB ni runTeam", () => {
     for (let i = 0; i < 5; i++) expect(handleSignedTeamCommand(input("liste")).runTeam).toBeDefined();
     const blocked = handleSignedTeamCommand(input("liste"));
@@ -114,5 +128,53 @@ describe("/equipe", () => {
     expect(mocks.edit).not.toHaveBeenCalled();
     discordId = "345678901234567890";
     expect(handleSignedTeamCommand(input("liste")).runTeam).toBeDefined();
+  });
+});
+
+describe("/famille — nouvelle commande, /equipe reste l’alias", () => {
+  it("seule la valeur exacte `true` ouvre /famille", () => {
+    for (const value of [undefined, "", "false", "TRUE", "1", "yes", " true"]) {
+      vi.stubEnv("DISCORD_FAMILLE_COMMAND_ENABLED", value as string);
+      expect(isFamilleCommandEnabled(), String(value)).toBe(false);
+    }
+    vi.stubEnv("DISCORD_FAMILLE_COMMAND_ENABLED", "true");
+    expect(isFamilleCommandEnabled()).toBe(true);
+  });
+
+  it("fermée par défaut : réponse éphémère claire, aucune lecture ni écriture", () => {
+    const output = handleSignedTeamCommand(familleInput("liste"));
+    expect(output.body).toMatchObject({ data: { flags: 64, content: expect.stringContaining("en préparation") } });
+    expect(JSON.stringify(output.body)).toContain("/equipe");
+    expect(output.runTeam).toBeUndefined();
+    expect(mocks.user).not.toHaveBeenCalled();
+    expect(mocks.edit).not.toHaveBeenCalled();
+  });
+
+  it("ouverte : liste les familles et accepte famille_id comme equipe_id", async () => {
+    vi.stubEnv("DISCORD_FAMILLE_COMMAND_ENABLED", "true");
+    mocks.list.mockResolvedValue([team({ id: "open", name: "Maison Khun" })]);
+    const text = await finish(handleSignedTeamCommand(familleInput("liste")));
+    expect(text).toContain("Familles qui recrutent");
+    expect(text).toContain("Maison Khun");
+
+    mocks.edit.mockClear();
+    const withFamilleId = await finish(
+      handleSignedTeamCommand(familleInput("rejoindre", [{ type: 3, name: "famille_id", value: teamId }]))
+    );
+    expect(mocks.join).toHaveBeenCalledWith("user-1", "community-1", teamId);
+    expect(withFamilleId).toBe("Tu as rejoint la famille.");
+
+    mocks.edit.mockClear();
+    discordId = "456789012345678901";
+    const withEquipeId = await finish(
+      handleSignedTeamCommand(familleInput("rejoindre", [{ type: 3, name: "equipe_id", value: teamId }]))
+    );
+    expect(withEquipeId).toBe("Tu as rejoint la famille.");
+    expect(mocks.join).toHaveBeenCalledTimes(2);
+  });
+
+  it("l’alias /equipe répond avec le vocabulaire famille", async () => {
+    const text = await finish(handleSignedTeamCommand(input("moi")));
+    expect(text).toBe("Tu n’as pas de famille active dans ce serveur.");
   });
 });

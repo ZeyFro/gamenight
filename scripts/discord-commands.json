@@ -53,7 +53,7 @@
       {
         "type": 1,
         "name": "equipe",
-        "description": "Ouvre le défi quotidien de tes équipes"
+        "description": "Ouvre le défi quotidien de tes familles"
       }
     ]
   },
@@ -238,14 +238,14 @@
       {
         "type": 1,
         "name": "importer-equipe",
-        "description": "Importe une fois le pack de départ des défis d'équipe"
+        "description": "Importe une fois le pack de départ des défis de famille"
       }
     ]
   },
   {
-    "name": "equipe",
+    "name": "famille",
     "type": 1,
-    "description": "Retrouve et rejoins les équipes de ce serveur",
+    "description": "Retrouve et rejoins les familles de ce serveur",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -257,22 +257,61 @@
       {
         "type": 1,
         "name": "liste",
-        "description": "Liste les équipes qui recrutent dans ce serveur"
+        "description": "Liste les familles qui recrutent dans ce serveur"
       },
       {
         "type": 1,
         "name": "moi",
-        "description": "Retrouve ton équipe dans ce serveur"
+        "description": "Retrouve ta famille dans ce serveur"
       },
       {
         "type": 1,
         "name": "rejoindre",
-        "description": "Rejoins une équipe qui recrute",
+        "description": "Rejoins une famille qui recrute",
+        "options": [
+          {
+            "type": 3,
+            "name": "famille_id",
+            "description": "Identifiant affiché par /famille liste",
+            "required": true,
+            "min_length": 1,
+            "max_length": 191
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "equipe",
+    "type": 1,
+    "description": "Alias de /famille : retrouve et rejoins les familles de ce serveur",
+    "default_member_permissions": null,
+    "integration_types": [
+      0
+    ],
+    "contexts": [
+      0
+    ],
+    "options": [
+      {
+        "type": 1,
+        "name": "liste",
+        "description": "Liste les familles qui recrutent dans ce serveur"
+      },
+      {
+        "type": 1,
+        "name": "moi",
+        "description": "Retrouve ta famille dans ce serveur"
+      },
+      {
+        "type": 1,
+        "name": "rejoindre",
+        "description": "Rejoins une famille qui recrute",
         "options": [
           {
             "type": 3,
             "name": "equipe_id",
-            "description": "Identifiant affiché par /equipe liste",
+            "description": "Identifiant affiché par /famille liste (ou /equipe liste)",
             "required": true,
             "min_length": 1,
             "max_length": 191
@@ -370,7 +409,7 @@
   {
     "name": "profil",
     "type": 1,
-    "description": "Ton étage, ton niveau, tes badges et tes équipes",
+    "description": "Ton étage, ton niveau, tes badges et tes familles",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -673,7 +712,7 @@
   {
     "name": "projet",
     "type": 1,
-    "description": "Projets et aventures : façade sur les équipes de ce serveur",
+    "description": "Projets et aventures : façade sur les familles de ce serveur",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -735,7 +774,7 @@
       {
         "type": 1,
         "name": "creer",
-        "description": "Crée un projet (équipe de 2 à 8 joueurs)",
+        "description": "Crée un projet (famille de 2 à 8 joueurs)",
         "options": [
           {
             "type": 3,

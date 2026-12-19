@@ -92,7 +92,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     <header className="rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/15 via-surface to-surface p-6 sm:p-9">
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">GameNight · {community?.name ?? "Communauté"}</p>
       <h1 className="mt-2 text-4xl font-bold text-foreground">The Tower</h1>
-      <p className="mt-3 max-w-2xl text-muted">Défis solo et d’équipe, étages personnels, saisons et classement réunis au même endroit.</p>
+      <p className="mt-3 max-w-2xl text-muted">Défis solo et de famille, étages personnels, saisons et classement réunis au même endroit.</p>
       {towerProgress.status === "PROGRESS" ? <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
         <span>Ton grade Tower :</span>
         <TowerRankBadge rank={towerProgress.rank} />
@@ -161,7 +161,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         </div>)}
       </Card>}
       <Card className="flex flex-col gap-3">
-        <p className="text-sm font-medium text-accent">Défis d’équipe · aujourd’hui</p>
+        <p className="text-sm font-medium text-accent">Défis de famille · aujourd’hui</p>
         {teamStates.status === "TEAM_STATES" && teamStates.teams.length ? teamStates.teams.map(team => <div key={team.id} className="min-w-0 border-t border-border pt-3 first:border-0 first:pt-0">
           <h2 className="min-w-0 break-words font-semibold text-foreground">{team.name}</h2>
           {team.attempt ? <TowerChallengeCard
@@ -179,12 +179,12 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
               <p className="min-w-0 break-words text-xs text-muted">{team.attempt.joined
                 ? team.attempt.pendingReward ? "Ta récompense attend la remise à zéro du plafond quotidien."
                   : team.attempt.status === "APPROVED" && team.attempt.userRewarded ? "Tes étages personnels sont crédités."
-                    : "Tu participes à ce défi d’équipe."
-                : "Tu n’as pas encore rejoint ce défi d’équipe."}</p>
+                    : "Tu participes à ce défi de famille."
+                : "Tu n’as pas encore rejoint ce défi de famille."}</p>
             </>}
           /> : <p className="mt-1 text-sm text-muted">Défi du jour à ouvrir dans Discord avec /tower equipe.</p>}
-        </div>) : <p className="text-sm text-muted">{community?.communityTeamsEnabled ? "Aucune équipe active pour ton compte." : "Les équipes ne sont pas activées pour cette communauté."}</p>}
-        <p className="text-xs text-muted">Une réussite confirmée ajoute des étages personnels aux participants inscrits ; aucun score ni étage d’équipe supplémentaire n’est créé.</p>
+        </div>) : <p className="text-sm text-muted">{community?.communityTeamsEnabled ? "Aucune famille active pour ton compte." : "Les familles ne sont pas activées pour cette communauté."}</p>}
+        <p className="text-xs text-muted">Une réussite confirmée ajoute des étages personnels aux participants inscrits ; aucun score ni étage de famille supplémentaire n’est créé.</p>
       </Card>
     </section>
 
@@ -207,7 +207,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
             <span className="whitespace-nowrap text-sm text-muted">+{entry.rewardFloors} étage(s)</span>
           </li>)}
         </ol> : <p className="text-sm text-muted">{leaderboard.status === "LEADERBOARD" ? "Aucune réussite récompensée pour cette saison." : "Le classement apparaîtra quand les défis seront activés."}</p>}
-        <p className="text-xs text-muted">Chaque participant reçoit ses propres étages. Le score d’équipe XP GameNight et le détail par membre sont visibles dans <Link href="/equipes" className="text-accent underline-offset-4 hover:underline">Équipes</Link>.</p>
+        <p className="text-xs text-muted">Chaque participant reçoit ses propres étages. Le score de famille XP GameNight et le détail par membre sont visibles dans <Link href="/equipes" className="text-accent underline-offset-4 hover:underline">Familles</Link>.</p>
       </Card>
     </section>
   </main>;

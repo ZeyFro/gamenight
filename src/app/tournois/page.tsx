@@ -82,9 +82,9 @@ export default async function TournoisPage({
         <PageHeader
           eyebrow="La compétition"
           title="Tournois"
-          description="Crée un tournoi, inscris les équipes et suis les matchs jusqu’à la finale."
+          description="Crée un tournoi, inscris les familles et suis les matchs jusqu’à la finale."
           actions={<>
-            {isTournamentTeamsEnabled() && <ButtonLink href="/tournois/equipes" size="sm">Tournois d’équipes</ButtonLink>}
+            {isTournamentTeamsEnabled() && <ButtonLink href="/tournois/equipes" size="sm">Tournois de familles</ButtonLink>}
             <ButtonLink href="/tournois/creer" variant="primary" size="sm">
               + Créer
             </ButtonLink>

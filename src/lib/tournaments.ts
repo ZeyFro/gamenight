@@ -116,7 +116,7 @@ export function launchBlockedMessage(participantCount: number, maxPlayers: numbe
       ? `Il faut au moins ${min} inscrits (en nombre pair) pour lancer le tournoi : il en manque ${missing}.`
       : `Il faut au moins ${min} inscrits pour lancer ce tournoi (tableau de ${tournamentBracketSize(maxPlayers, format)} places, un joueur au moins par match) : il en manque ${missing}.`;
   }
-  return "Il faut un nombre pair d'inscrits pour lancer un tournoi par équipes.";
+  return "Il faut un nombre pair d'inscrits pour lancer un tournoi par familles.";
 }
 
 /** Nombre de rounds pour une taille de bracket donnée (4 → 2, 8 → 3). */
@@ -390,7 +390,7 @@ export async function buildBracketInTransaction(
     competitors = [];
     for (const [i, pair] of pairs.entries()) {
       const team = await tx.tournamentTeam.create({
-        data: { tournamentId, name: `Équipe ${i + 1}`, position: i + 1 },
+        data: { tournamentId, name: `Famille ${i + 1}`, position: i + 1 },
         select: { id: true },
       });
       await tx.tournamentTeamMember.createMany({

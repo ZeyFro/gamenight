@@ -84,10 +84,10 @@ export const teamTournamentNoticeResolver: DeliveryResolver = {
       if (!entry || captainIdOf(entry.team) !== recipientId) return { eligible: false, reason: "expired" };
       if (kind === "invited") {
         if (entry.status !== "INVITED" || tournament.status !== "REGISTRATION") return { eligible: false, reason: "expired" };
-        text = `Ton équipe **${entry.team.name}** est invitée au tournoi **${tournament.name}**. Accepte ou refuse l'invitation en tant que capitaine :`;
+        text = `Ta famille **${entry.team.name}** est invitée au tournoi **${tournament.name}**. Accepte ou refuse l'invitation en tant que capitaine :`;
       } else {
         if (entry.status !== "REGISTERED" || tournament.status !== "IN_PROGRESS") return { eligible: false, reason: "expired" };
-        text = `Le tournoi **${tournament.name}** est lancé : l'équipe **${entry.team.name}** y participe. Chaque résultat doit être confirmé par les deux capitaines :`;
+        text = `Le tournoi **${tournament.name}** est lancé : la famille **${entry.team.name}** y participe. Chaque résultat doit être confirmé par les deux capitaines :`;
       }
     } else {
       if (!matchId || tournament.status !== "IN_PROGRESS") return { eligible: false, reason: "expired" };
@@ -111,8 +111,8 @@ export const teamTournamentNoticeResolver: DeliveryResolver = {
         const opponent = slot === 0 ? match.team2 : match.team1;
         if (match.reports.some((report) => report.teamId === ownTeamId) || match.reports.length !== 1) return { eligible: false, reason: "expired" };
         text = kind === "reminder"
-          ? `Rappel : l'équipe **${opponent?.name ?? "adverse"}** a déclaré son résultat du tournoi **${tournament.name}** et attend ta confirmation :`
-          : `L'équipe **${opponent?.name ?? "adverse"}** a déclaré le résultat de votre match du tournoi **${tournament.name}**. Confirme-le ou déclare le tien :`;
+          ? `Rappel : la famille **${opponent?.name ?? "adverse"}** a déclaré son résultat du tournoi **${tournament.name}** et attend ta confirmation :`
+          : `La famille **${opponent?.name ?? "adverse"}** a déclaré le résultat de votre match du tournoi **${tournament.name}**. Confirme-le ou déclare le tien :`;
       }
     }
     const origin = resolveAbsoluteUrl(`/tournois/equipes/${tournament.id}`, {
@@ -128,7 +128,7 @@ export const teamTournamentNoticeResolver: DeliveryResolver = {
       eligible: true,
       action: {
         kind: "send_direct_message", userId: user.discordId,
-        message: { embeds: [{ title: `Tournoi d'équipes : ${tournament.name}`, description: `${text}\n${origin}`, color: 0x8b5cf6 }], allowedMentions: { parse: [] } },
+        message: { embeds: [{ title: `Tournoi de familles : ${tournament.name}`, description: `${text}\n${origin}`, color: 0x8b5cf6 }], allowedMentions: { parse: [] } },
       },
     };
   },

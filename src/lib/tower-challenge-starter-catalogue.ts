@@ -116,7 +116,7 @@ export const TOWER_STARTER_CHALLENGES = [
   },
   {
     "title": "Premier contact GameNight",
-    "instructions": "Rejoins une soirée GameNight avec au moins un membre avec qui tu n’avais encore jamais joué. Après la partie, partage une capture de jeu et cite une chose positive découverte dans cette nouvelle équipe. Aucun contact privé hors GameNight n’est demandé.",
+    "instructions": "Rejoins une soirée GameNight avec au moins un membre avec qui tu n’avais encore jamais joué. Après la partie, partage une capture de jeu et cite une chose positive découverte dans cette nouvelle famille. Aucun contact privé hors GameNight n’est demandé.",
     "rewardFloors": 1
   },
   {

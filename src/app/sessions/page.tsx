@@ -250,9 +250,9 @@ export default async function SessionsPage({
             </label>
 
             {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
-              Associer à une équipe (facultatif)
+              Associer à une famille (facultatif)
               <select name="communityTeamId" defaultValue="" className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
-                <option value="">Aucune équipe</option>
+                <option value="">Aucune famille</option>
                 {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
               </select>
               <span>La soirée reste privée selon ses invitations habituelles.</span>

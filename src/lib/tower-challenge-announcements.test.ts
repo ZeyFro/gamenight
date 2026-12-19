@@ -134,7 +134,7 @@ describe("annonces The Tower", () => {
     }));
     const result = await towerChallengeAnnounceResolver.resolve(input("success"));
     if (!result.eligible || result.action.kind !== "send_channel_message_verified") throw new Error("L'équipe consentante doit pouvoir être annoncée après validation.");
-    expect(result.action.message.content).toContain("L’équipe **Les grimpeurs**");
+    expect(result.action.message.content).toContain("La famille **Les grimpeurs**");
     expect(result.action.message.content).toContain("parcours personnel");
     expect(result.action.message.content).toContain("deux réussites quotidiennes communes");
     expect(result.action.message.content).not.toContain("score d'équipe");

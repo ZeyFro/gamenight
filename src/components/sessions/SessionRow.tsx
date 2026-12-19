@@ -65,7 +65,7 @@ export function SessionRow({
                 ? session.decidedGame.name
                 : `${session._count.proposals} ${plural(session._count.proposals, "proposition")}`}
             </p>
-            {session.communityTeam && <p className="truncate text-xs text-accent">Équipe · {session.communityTeam.name}</p>}
+            {session.communityTeam && <p className="truncate text-xs text-accent">Famille · {session.communityTeam.name}</p>}
           </div>
           <span
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}

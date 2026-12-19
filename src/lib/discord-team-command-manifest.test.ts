@@ -23,6 +23,25 @@ describe("définition installable de /equipe", () => {
     expect(command?.options).toHaveLength(3);
   });
 
+  it("déclare /famille comme commande principale et garde /equipe comme alias", () => {
+    const famille = commands.find(command => command.name === "famille");
+    expect(famille).toMatchObject({
+      name: "famille", type: 1, default_member_permissions: null,
+      integration_types: [0], contexts: [0],
+      options: [
+        { type: 1, name: "liste" },
+        { type: 1, name: "moi" },
+        { type: 1, name: "rejoindre", options: [
+          { type: 3, name: "famille_id", required: true, min_length: 1, max_length: 191 },
+        ] },
+      ],
+    });
+    expect(famille?.description).toContain("familles");
+    const equipe = commands.find(command => command.name === "equipe");
+    expect(equipe?.description).toContain("Alias de /famille");
+    expect(equipe?.options).toHaveLength(3);
+  });
+
   it("inclut /equipe dans la simulation du script existant sans identifiants", () => {
     const env = { ...process.env };
     delete env.DISCORD_CLIENT_ID;
@@ -37,7 +56,7 @@ describe("définition installable de /equipe", () => {
     expect(result.stderr).toBe("");
     const manifest = JSON.parse(result.stdout.slice(result.stdout.indexOf("["))) as Array<{name: string}>;
     expect(manifest).toEqual(commands);
-    expect(manifest.map(command => command.name)).toContain("equipe");
+    expect(manifest.map(command => command.name)).toEqual(expect.arrayContaining(["famille", "equipe"]));
     expect(manifest.map(command => command.name)).toEqual(expect.arrayContaining(["gamenight", "tower", "tower-admin"]));
   });
 });

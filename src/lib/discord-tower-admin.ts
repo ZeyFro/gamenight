@@ -154,7 +154,7 @@ export function handleSignedTowerAdminInteraction(body: unknown, timestamp: stri
       } else if (command.name === "importer-equipe") {
         const result = await importTeamTowerChallengeStarterPack({ guildId: interaction.guild_id });
         content = result.status === "IMPORTED"
-          ? "✅ Catalogue d'équipe prêt : " + result.added + " défis ajoutés, " + result.alreadyPresent + " déjà présents. Aucune annonce n'a été envoyée."
+          ? "✅ Catalogue de famille prêt : " + result.added + " défis ajoutés, " + result.alreadyPresent + " déjà présents. Aucune annonce n'a été envoyée."
           : messageFor(result.status);
       } else {
         const pageInput = z.object({ page: z.number().int().min(1).max(10000).optional() }).parse(parsedArgs);

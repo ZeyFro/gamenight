@@ -82,7 +82,7 @@ export function TournamentCreateForm({
           <input type="radio" name="format" value="INDIVIDUAL" defaultChecked /> Chacun pour soi
         </label>
         <label className="flex items-center gap-2 text-sm text-foreground">
-          <input type="radio" name="format" value="TEAMS" /> Équipes de 2 tirées au lancement
+          <input type="radio" name="format" value="TEAMS" /> Familles de 2 tirées au lancement
         </label>
       </fieldset>
 
