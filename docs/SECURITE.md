@@ -90,6 +90,6 @@
 - **Correctif** : seules les adresses `https:` des actualités Steam sont gardées à la lecture de l’API (`src/lib/steam-news.ts`, test `src/lib/steam-news.test.ts`) ; les actualités déjà en cache ne sont pas retouchées (`createMany` sans mise à jour) ; React 19 bloque de toute façon un lien `javascript:`.
 
 ### S12 : crons protégés par secret — OK
-- **Constat** : toutes les routes `/api/cron/*`, `/api/backfill/*` et `/api/health` appellent `verifyCronRequest` avant tout traitement : 503 sans secret, 401 si faux, comparaison à temps constant, toujours refusé sur Preview (`src/lib/cron-auth.ts:21-35`) ; garde automatique `src/lib/cron-routes-auth.test.ts` (appel présent, avant tout `await`, secret jamais lu à la main).
-- **Correctif** : aucun.
+- **Constat** : toutes les routes `/api/cron/*` et `/api/backfill/*` appellent `verifyCronRequest` avant tout traitement : 503 sans secret, 401 si faux, comparaison à temps constant, toujours refusé sur Preview (`src/lib/cron-auth.ts:21-35`) ; garde automatique `src/lib/cron-routes-auth.test.ts` (appel présent, avant tout `await`, secret jamais lu à la main).
+- **Correctif** : la sonde de santé `/api/health` n'utilise plus `CRON_SECRET` (un outil de supervision aurait pu déclencher les tâches métier) : elle appelle `checkCronAuth(process.env.HEALTH_CHECK_SECRET, …)`, secret dédié, même comportement fail-closed (503 sans `HEALTH_CHECK_SECRET`, 401 si faux ou si `CRON_SECRET` est présenté), couvert par `src/app/api/health/route.test.ts` et `src/lib/api-routes-auth.test.ts`.
 - **Preuve réelle à consigner** : `GET /api/cron/notification-executor` sans en-tête : 401.

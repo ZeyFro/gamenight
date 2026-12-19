@@ -497,16 +497,27 @@ Pourquoi : avant, cette route (déconnexion de tous les membres) s'ouvrait avec 
    - Ne PAS tester avec le vrai secret : cela déconnecterait tous les membres.
 6. **Ailleurs** : rien d'autre à changer (aucun script, workflow ni job cron-job.org n'appelle cette route ; vérifié dans le dépôt). Noter dans le journal ci-dessous la date, sans la valeur. **Rotation** : refaire les étapes 2 à 4 (la nouvelle valeur remplace l'ancienne) ; à faire si le secret a pu fuir.
 
+### (a bis) Nouveau secret `HEALTH_CHECK_SECRET` (sonde `GET /api/health`)
+
+Pourquoi : la sonde de santé s'ouvrait avec `CRON_SECRET`, partagé avec tous les jobs cron-job.org ; un outil de supervision muni de ce secret pouvait aussi déclencher les tâches métier `/api/cron/*`. Depuis la PR « secret dédié à la sonde », **`CRON_SECRET` n'ouvre plus `/api/health`** et, sans `HEALTH_CHECK_SECRET`, la sonde répond **503 (désactivée)**.
+
+1. **Nom exact de la variable** : `HEALTH_CHECK_SECRET`.
+2. **Générer la valeur** (sur un poste de confiance, jamais dans une conversation) : `openssl rand -base64 48`. La valeur doit être **différente** de `CRON_SECRET`, `AUTH_SECRET` et de tout autre secret.
+3. **Vercel → Project gamenight → Settings → Environment Variables → Add** : nom `HEALTH_CHECK_SECRET`, valeur générée, environnement **Production uniquement**, marquer **Sensitive** si proposé.
+4. **Redéployer la production** (Deployments → dernier déploiement de `main` → Redeploy) : une variable ajoutée n'agit qu'au déploiement suivant.
+5. **Vérifier** : mauvais secret → **401** ; sans en-tête → **401** ; ancien `CRON_SECRET` → **401** ; bon secret → **200** `{"ok":true,"db":"ok"}` (**503** = variable absente, mauvais environnement ou pas redéployé).
+6. **Ailleurs** : dans la tâche cron-job.org #4 (`/api/health`), remplacer l'en-tête par `Authorization: Bearer <HEALTH_CHECK_SECRET>` (jamais `CRON_SECRET`). **Rotation** : refaire les étapes 2 à 4, puis mettre à jour le moniteur.
+
 ### (b) Tâches cron-job.org (à créer ou à vérifier)
 
 Le dépôt ne déclare **aucune** tâche planifiée dans `vercel.json` : tout le travail de fond (livraison des MP, rappels, clôtures) dépend de cron-job.org. Sans ces tâches : plus de MP, plus de rappels, plus de clôtures.
 
 **Réglages communs à CHAQUE tâche**
 - Adresse : `https://gamenight-zeyfro.vercel.app` + le chemin du tableau.
-- En-tête de requête : `Authorization` = `Bearer ` suivi de la valeur de `CRON_SECRET` (la même que dans Vercel Production). Aucune autre en-tête.
+- En-tête de requête : `Authorization` = `Bearer ` suivi de la valeur de `CRON_SECRET` (la même que dans Vercel Production). Aucune autre en-tête. **Exception — tâche #4 `/api/health`** : en-tête `Authorization` = `Bearer ` suivi de la valeur de `HEALTH_CHECK_SECRET` (secret dédié, jamais `CRON_SECRET`), voir (a bis).
 - Fuseau horaire de la tâche : **Europe/Paris**. Délai d'attente (timeout) : **30 s** (les routes longues répondent 202 et travaillent en arrière-plan, voir `docs/CRONS.md`).
 - Notifications : **e-mail en cas d'échec** activé pour chaque tâche ; activer aussi « désactivation automatique après échecs » seulement si on veut être prévenu avant, jamais en silence.
-- Réponse attendue : **200** ou **202**. **401** = mauvais secret. **503** = `CRON_SECRET` absent de Vercel (ou Preview). Une route dont l'interrupteur est éteint n'est pas une erreur : elle répond sans rien faire (à constater au premier appel manuel avec « Tester l'exécution »).
+- Réponse attendue : **200** ou **202**. **401** = mauvais secret. **503** = `CRON_SECRET` absent de Vercel (ou Preview) — ou `HEALTH_CHECK_SECRET` absent pour `/api/health`. Une route dont l'interrupteur est éteint n'est pas une erreur : elle répond sans rien faire (à constater au premier appel manuel avec « Tester l'exécution »).
 - Après création : cliquer **Tester l'exécution** sur chaque tâche et lire le statut ; puis provoquer UN échec volontaire (mauvais secret sur une tâche de test) pour vérifier que l'e-mail arrive.
 
 **Tâches à créer** (méthode GET sauf indication). « Documenté » = cadence écrite dans le dépôt ; « Proposition » = à confirmer par Maxime.
@@ -516,7 +527,7 @@ Le dépôt ne déclare **aucune** tâche planifiée dans `vercel.json` : tout le
 | 1 | `/api/cron/notification-executor` | toutes les minutes | Proposition (livraison des MP et éditions différées, retries ; `docs/RUNBOOK.md` § 175) | **Oui** |
 | 2 | `/api/cron/reminders` | toutes les 5 minutes | Proposition (rappels de soirée à la minute près, clôture des projets) | **Oui** |
 | 3 | `/api/cron/close-sessions` | toutes les 5 minutes | Proposition | **Oui** |
-| 4 | `/api/health` | toutes les 5 minutes, **e-mail à Maxime en cas d'échec** | Proposition (alerte de panne, réveil de la base : `docs/audit/02-bot-cron-sauvegarde.md`) | **Oui** |
+| 4 | `/api/health` | toutes les 5 minutes, **e-mail à Maxime en cas d'échec** | Proposition (alerte de panne, réveil de la base : `docs/audit/02-bot-cron-sauvegarde.md`) ; en-tête `Bearer <HEALTH_CHECK_SECRET>` (secret dédié, voir (a bis)) | **Oui** |
 | 5 | `/api/cron/hosting-usage` | 1 fois par jour à 08:00 | Proposition (lot I, `HOSTING_ALERT_ENABLED` ; répond 503 `alert` au-delà de 70 % : l'e-mail d'échec sert d'alerte) | Si lot I allumé |
 | 6 | `/api/cron/monthly-tasks` | 1 fois par jour à 03:00 | Documenté (« un seul cron quotidien », commentaire de la route) | Oui |
 | 7 | `/api/cron/refresh-discord-profiles` | toutes les heures | Documenté (commentaire de la route : « externe toutes les heures ») | Oui |
@@ -547,7 +558,7 @@ Les interrupteurs du relevé du 27/11 sont déjà allumés ; l'ordre ci-dessous 
 
 | Ordre | Lot | Variables (Production) | Branche Neon avant | Tâches cron-job.org à créer en même temps (numéros du tableau (b)) |
 | --- | --- | --- | --- | --- |
-| 0 | Prérequis P1 à P6 | aucune | non | #1 à #4 (exécuteur, rappels, clôtures, `/api/health`) |
+| 0 | Prérequis P1 à P6 | aucune | non | #1 à #4 (exécuteur, rappels, clôtures, `/api/health` avec `HEALTH_CHECK_SECRET`, (a bis)) |
 | 1 | A1 | 7 variables, affichage seulement | non | — |
 | 2 | A2 | `COMMUNITY_ADMIN_ENABLED` (+ `HOME_V2_ENABLED` facultatif) | non | — |
 | 3 | B (The Tower) | 7 variables, dont `TOWER_STEAM_AUTOVALIDATE_ENABLED` (plafond de 2 h par jour actif) et `TOWER_TEAM_DAILY_ENABLED` (variable GitHub aussi) | **oui** | #15 ; #19 seulement si le workflow GitHub est abandonné |
