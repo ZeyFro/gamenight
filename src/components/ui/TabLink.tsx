@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { LinkPending } from "@/components/ui/LinkPending";
 import type { ReactNode } from "react";
 
 /**
@@ -35,6 +36,7 @@ export function TabLink({
       } ${className}`}
     >
       <span className="flex items-center gap-1.5">{children}</span>
+      <LinkPending />
       {active && (
         <motion.span
           layoutId={layoutId}

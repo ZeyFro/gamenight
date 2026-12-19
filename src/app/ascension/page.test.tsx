@@ -17,6 +17,7 @@ vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mock
 
 import AscensionPage from "./page";
 import { TOWER_FLOORS_RESET_NOTICE } from "@/lib/launch-texts";
+import { RANKS, xpForLevel } from "@/lib/xp";
 
 it("uses only the active community's XP, not the historical User total", async () => {
   mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
@@ -143,5 +144,48 @@ describe("phrase décidée le 18/11 sur les étages (V3-12)", () => {
     expect(on.split(TOWER_FLOORS_RESET_NOTICE)).toHaveLength(2);
     expect(on.indexOf("Niveau 1 · Bronze")).toBeLessThan(on.indexOf(TOWER_FLOORS_RESET_NOTICE));
     expect(on.replace(`<p class="mt-2 text-xs text-muted">${TOWER_FLOORS_RESET_NOTICE}</p>`, "")).toBe(off);
+  });
+});
+
+describe("retour audit 18/12 : /ascension lisible", () => {
+  async function render() {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 0 });
+    mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
+    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "5",
+      completedSeasons: 0,
+      seasonChallenges: 0,
+      rank: "Régulars",
+      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+    });
+    return renderToStaticMarkup(await AscensionPage());
+  }
+
+  it("n'affiche aucun texte technique (noms de classes ou de clés internes)", async () => {
+    const html = await render();
+    const text = html.replace(/<[^>]*>/g, " ");
+    expect(text).not.toMatch(/colorClass|ringClass|dans le code|ring-|text-amber|bg-/);
+    expect(html).not.toMatch(/(aria-label|title)="[^"]*(colorClass|ringClass)/);
+  });
+
+  it("affiche l'XP cumulée requise par grade, tirée de xpForLevel", async () => {
+    const html = await render();
+    for (const rank of RANKS) {
+      const total = xpForLevel(rank.minLevel).toLocaleString("fr-FR");
+      expect(html).toContain(`Niveau ${rank.minLevel}+ · ${total} XP au total`);
+    }
+    expect(html).toContain("Niveau 11+ · 5&nbsp;000 XP au total".replace("&nbsp;", "\u202f"));
+  });
+
+  it("sépare les grades XP des rangs The Tower en deux sections titrées", async () => {
+    const html = await render();
+    expect(html).toContain("Grades XP");
+    expect(html).toContain("Rangs The Tower");
+    expect(html.indexOf("Grades XP")).toBeLessThan(html.indexOf("Rangs The Tower"));
+    const xpSection = html.slice(html.indexOf('aria-labelledby="xp-grades-title"'), html.indexOf('aria-labelledby="tower-progress-title"'));
+    expect(xpSection).not.toContain("Ranker");
+    expect(xpSection).not.toContain("Irregular");
   });
 });
