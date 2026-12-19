@@ -8,9 +8,11 @@ vi.mock("@/app/admin/joueurs/actions", () => ({ adjustPlayerXpAction }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { levelForXp } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { XpAdjustForm } from "./XpAdjustForm";
 
-const props = { communityId: "c1", communityName: "Serveur test", userId: "u1", userName: "Titouan", currentXp: 1596 };
+const props = { communityId: "c1", communityName: "Serveur test", userId: "u1", userName: "Titouan", currentXp: 1596, xpLifetime: 5000 };
 beforeEach(() => { vi.clearAllMocks(); adjustPlayerXpAction.mockResolvedValue({ ok: true }); });
 afterEach(cleanup);
 
@@ -45,6 +47,16 @@ describe("XpAdjustForm", () => {
       userId: "u1", communityId: "c1", expectedOldXp: "1596", newXp: "500", reason: " abus ",
     });
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("confirmation : le niveau vient de l'XP à vie, pas de l'XP de saison", async () => {
+    render(<XpAdjustForm {...props} />);
+    fireEvent.change(screen.getByLabelText(/Nouvelle valeur d'XP/), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: /Corriger l'XP/ }));
+    const line = await screen.findByTestId("xp-adjust-level");
+    expect(line.textContent).toContain(levelTierLabel(levelForXp(5000)));
+    expect(line.textContent).not.toContain(levelTierLabel(levelForXp(1596)));
+    expect(line.textContent).toMatch(/le niveau ne baisse pas/);
   });
 
   it("Annuler n'envoie rien", async () => {
