@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)("C124 — une seule source pour profils, éq
       data: { communityId, userId, status: "ACTIVE", joinedAt: new Date() },
     });
     await db.communityMemberStats.create({
-      data: { communityId, userId, xpTotal: 120, xpBalance: 40, streakCount: 3 },
+      data: { communityId, userId, xpTotal: 120, xpLifetime: 120, xpBalance: 40, streakCount: 3 },
     });
     await db.game.create({
       data: { id: gameId, name: "Valheim", source: "MANUAL", addedById: userId },
@@ -128,7 +128,7 @@ describe.skipIf(!TEST_DATABASE_URL)("C124 — une seule source pour profils, éq
 
     const stats = await statsModule.getMemberStats(userId, communityId);
     const siteTeams = await teams.listCommunityTeams(userId, communityId);
-    const siteProgress = progressModule.getTowerProgress(stats.xpTotal, 10);
+    const siteProgress = progressModule.getTowerProgress(stats.xpLifetime, 10);
 
     expect(profile.profile).toMatchObject({
       displayName: "Maxime",

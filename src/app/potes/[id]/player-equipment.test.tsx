@@ -14,7 +14,7 @@ import PoteLayout from "./layout";
 const props = { children: null, params: Promise.resolve({ id: "friend" }) };
 beforeEach(() => {
   vi.clearAllMocks(); mocks.user.mockResolvedValue({ id: "viewer" }); mocks.canView.mockResolvedValue(true);
-  mocks.find.mockResolvedValue({ id: "friend", discordName: "Pote", discordAvatar: null, color: "#ffffff", xpTotal: 0, steamId64: null, inputDevices: ["CONTROLLER"], availablePlatforms: ["WINDOWS"], microphoneAvailable: false });
+  mocks.find.mockResolvedValue({ id: "friend", discordName: "Pote", discordAvatar: null, color: "#ffffff", xpTotal: 0, xpLifetime: 0, steamId64: null, inputDevices: ["CONTROLLER"], availablePlatforms: ["WINDOWS"], microphoneAvailable: false });
 });
 describe("matériel sur la fiche autorisée", () => {
   it("refuse les visiteurs anonymes et les profils inaccessibles avant lecture", async () => {

@@ -249,7 +249,7 @@ async function HomeContent({
   if (dueSession) await closeSessionIfDue(dueSession.id);
   const nextSession = dueSession ? await loadNextSession() : firstSession;
 
-  const level = levelForXp(user.xpTotal);
+  const level = levelForXp(user.xpLifetime);
 
   return (
     <PullToRefresh>

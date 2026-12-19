@@ -74,7 +74,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
   const user = await getCurrentUser();
   if (!user) redirect("/");
 
-  const level = levelForXp(user.xpTotal);
+  const level = levelForXp(user.xpLifetime);
   const rank = rankForLevel(level);
   const communityId = await writeCommunityIdForUser(user.id);
   const cosmetics = communityId
@@ -174,7 +174,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
           <p className="text-xs text-muted">🎮 {steamActivityLabel}</p>
         )}
 
-        <XpProgress xp={user.xpTotal} />
+        <XpProgress xp={user.xpLifetime} />
 
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
           <StatCard label="Soirées jouées" value={stats.sessionsParticipated} />

@@ -106,7 +106,7 @@ export function renderProfile(profile: CommunityProfileView): string {
   const lines = [
     `🏰 **${profile.displayName}** · ${profile.communityName}`,
     `${levelTierLabel(profile.level)} (${profile.levelTitle})`,
-    `XP communauté : ${formatNumber(profile.xpTotal)} · encore ${formatNumber(levelProgress(profile.xpTotal).remaining)} avant le niveau d’XP ${profile.level + 1}`,
+    `XP communauté : ${formatNumber(profile.xpLifetime)} · encore ${formatNumber(levelProgress(profile.xpLifetime).remaining)} avant le niveau d’XP ${profile.level + 1}`,
   ];
   if (profile.floorsWon !== null) {
     lines.push(`Étages gagnés par les défis : ${formatNumber(profile.floorsWon)}`);

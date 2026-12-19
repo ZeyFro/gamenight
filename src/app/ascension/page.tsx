@@ -34,7 +34,7 @@ export default async function AscensionPage() {
 
   const communityId = await resolveActiveCommunityId(user.id);
   const stats = communityId ? await getMemberStats(user.id, communityId) : null;
-  const xp = stats?.xpTotal ?? 0;
+  const xp = stats?.xpLifetime ?? 0;
   const progress = levelProgress(xp);
   const rank = rankForLevel(progress.level);
   const rankStep = rankProgress(xp);

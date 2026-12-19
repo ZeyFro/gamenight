@@ -108,8 +108,9 @@ function PlayerCard({ detail, communityId, communityName }: { detail: AdminPlaye
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold text-foreground">{detail.discordName}</h2>
           <p className="text-sm text-muted">
-            <span className="font-semibold text-accent">{detail.xpTotal.toLocaleString("fr-FR")} XP de progression</span> · {levelTierLabel(detail.level)} · {detail.title}
+            <span className="font-semibold text-accent">{detail.xpTotal.toLocaleString("fr-FR")} XP de saison</span> · {levelTierLabel(detail.level)} · {detail.title}
           </p>
+          <p className="text-sm text-muted">XP à vie (niveau et grade, jamais corrigée ici) : {detail.xpLifetime.toLocaleString("fr-FR")} XP</p>
           <p className="text-sm text-muted">Solde dépensable : {detail.xpBalance.toLocaleString("fr-FR")} XP</p>
         </div>
       </div>

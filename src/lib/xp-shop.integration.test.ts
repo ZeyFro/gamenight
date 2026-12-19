@@ -33,7 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
     const user = await db.user.create({ data: { discordId: "shopper", discordName: "Shopper" } });
     userId = user.id;
     await db.membership.create({ data: { communityId, userId, status: "ACTIVE" } });
-    await db.communityMemberStats.create({ data: { communityId, userId, xpTotal: 2_000, xpBalance: 2_000 } });
+    await db.communityMemberStats.create({ data: { communityId, userId, xpTotal: 2_000, xpLifetime: 2_000, xpBalance: 2_000 } });
     (await import("./default-community")).resetDefaultCommunityIdCache();
   });
 

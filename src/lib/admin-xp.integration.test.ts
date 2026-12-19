@@ -86,11 +86,12 @@ describe.skipIf(!TEST_DATABASE_URL)("correction d'XP par un admin, Postgres sans
       expect(await db.levelUpEvent.count()).toBe(0);
     });
 
-    it("le niveau et le rang suivent le nouveau solde (calcul à la volée)", async () => {
+    it("le niveau et le rang suivent l'XP à vie : la correction ne touche que l'XP de saison (E01)", async () => {
       await setXp("alice", "a", 1596);
+      await db.communityMemberStats.update({ where: { communityId_userId: { communityId: ids.a, userId: ids.alice } }, data: { xpLifetime: 1596 } });
       await adjust();
       const detail = await lib.getAdminPlayerDetail(ids.a, ids.alice);
-      expect(detail).toMatchObject({ xpTotal: 500, level: 4 });
+      expect(detail).toMatchObject({ xpTotal: 500, xpLifetime: 1596, level: 6 });
     });
 
     it("un joueur sans ligne de stats est corrigeable à partir de 0", async () => {

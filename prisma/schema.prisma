@@ -2234,6 +2234,9 @@ model CommunityMemberStats {
   userId String
   // Progression de la saison, indépendante des dépenses de boutique.
   xpTotal Int @default(0)
+  // XP à vie (E01) : ne baisse jamais, base du niveau et du grade. Seul `awardXp` (gains positifs) l'incrémente ;
+  // remise à zéro de saison, pénalité d'absence, paris, correction admin et boutique n'y touchent pas.
+  xpLifetime Int @default(0)
   // Réserve dépensable, remise à zéro avec la saison.
   xpBalance Int @default(0)
   streakCount Int @default(0)
