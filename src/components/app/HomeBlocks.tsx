@@ -9,6 +9,7 @@ import { levelTierLabel } from "@/lib/level-tier-label";
 import { formatDateTimeFr } from "@/lib/wallclock";
 import { plural } from "@/lib/plural";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
+import { formatWhatsNewDate, isWhatsNewRecent } from "@/lib/home-whats-new-format";
 import { WhatsNewSeenMarker } from "@/components/app/WhatsNewSeenMarker";
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -210,27 +211,40 @@ export interface HomeWhatsNewItem {
  * Bloc « Ça bouge sur The Tower » (retour Maxime du 16/12, point 3) : les nouveautés publiques
  * récentes, tous types confondus, 6 au plus. Lecture seule, aucune action, donc aucun ping Discord.
  */
-export function HomeWhatsNewBlock({ items }: { items: HomeWhatsNewItem[] }) {
+export function HomeWhatsNewBlock({ items, now }: { items: HomeWhatsNewItem[]; now: string }) {
   if (!items.length) return null;
+  const nowDate = new Date(now);
   // Le plus récent affiché ici marque le bloc comme vu (la liste est déjà triée, items[0] est le plus récent).
   const latestAt = items[0].date;
   return (
     <Block id="home-whats-new" title="Ça bouge sur The Tower">
       <WhatsNewSeenMarker latestAt={latestAt} />
       <ul aria-label="Nouveautés publiques" className="flex flex-col gap-2">
-        {items.map((item) => (
+        {items.map((item) => {
+          const itemDate = new Date(item.date);
+          const isNew = isWhatsNewRecent(itemDate, nowDate);
+          return (
           <li key={`${item.type}-${item.id}`} className="min-w-0">
             <Link href={item.href} prefetch={false} className="flex items-start justify-between gap-3">
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-foreground">{item.title}</span>
                 <span className="block truncate text-xs text-muted">{item.subtitle}</span>
               </span>
-              <span className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-muted">
-                {WHATS_NEW_TYPE_LABELS[item.type]}
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="flex items-center gap-1">
+                  {isNew ? (
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">Nouveau</span>
+                  ) : null}
+                  <span className="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-muted">
+                    {WHATS_NEW_TYPE_LABELS[item.type]}
+                  </span>
+                </span>
+                <time dateTime={item.date} className="text-[11px] text-muted">{formatWhatsNewDate(itemDate, nowDate)}</time>
               </span>
             </Link>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </Block>
   );

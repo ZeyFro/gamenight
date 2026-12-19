@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { getProjectsCommunityId } from "@/lib/projects";
 import { projectOrganizerEnabled } from "@/lib/projects-rules";
@@ -42,15 +43,15 @@ async function loadPublicSessions(userId: string): Promise<WhatsNewItem[]> {
   const scopedDb = await getScopedPrisma(userId);
   const rows = await scopedDb.session.findMany({
     where: { visibility: "PUBLIC", status: { in: ["VOTING", "SCHEDULED"] } },
-    select: { id: true, createdAt: true, decidedGame: { select: { name: true } }, _count: { select: { proposals: true } } },
+    select: { id: true, name: true, createdAt: true, decidedGame: { select: { name: true } }, _count: { select: { proposals: true } } },
     orderBy: { createdAt: "desc" },
     take: WHATS_NEW_LIMIT,
   });
   return rows.map((row) => ({
     type: "session",
     id: row.id,
-    title: "Soirée publique",
-    subtitle: row.decidedGame?.name ?? `${row._count.proposals} proposition(s)`,
+    title: row.name?.trim() || "Soirée publique",
+    subtitle: row.decidedGame?.name ?? `${row._count.proposals} ${plural(row._count.proposals, "proposition")}`,
     href: `/sessions/${row.id}`,
     date: row.createdAt,
   }));
@@ -126,6 +127,22 @@ async function loadRecruitingTeams(userId: string): Promise<WhatsNewItem[]> {
   }));
 }
 
+/**
+ * Un même élément ne doit apparaître qu'une fois : clé = type + identifiant (une soirée = une ligne).
+ * Garde la première occurrence ; l'entrée est triée par date décroissante, donc la plus récente.
+ */
+export function dedupeWhatsNew(items: WhatsNewItem[]): WhatsNewItem[] {
+  const seen = new Set<string>();
+  const out: WhatsNewItem[] = [];
+  for (const item of items) {
+    const key = `${item.type}:${item.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 /** Les N nouveautés publiques les plus récentes, tous types confondus, triées par date décroissante. */
 export async function listWhatsNew(userId: string, now: Date, limit: number = WHATS_NEW_LIMIT): Promise<WhatsNewItem[]> {
   const [sessions, projects, classifieds, teams] = await Promise.all([
@@ -134,9 +151,8 @@ export async function listWhatsNew(userId: string, now: Date, limit: number = WH
     loadPlayerClassifieds(userId, now),
     loadRecruitingTeams(userId),
   ]);
-  return [...sessions, ...projects, ...classifieds, ...teams]
-    .sort((a, b) => b.date.getTime() - a.date.getTime())
-    .slice(0, limit);
+  const sorted = [...sessions, ...projects, ...classifieds, ...teams].sort((a, b) => b.date.getTime() - a.date.getTime());
+  return dedupeWhatsNew(sorted).slice(0, limit);
 }
 
 /** Horodatage le plus récent du bloc (pour la pastille « nouveau » du menu), ou `null` s'il n'y a rien à montrer. */

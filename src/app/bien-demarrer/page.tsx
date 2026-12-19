@@ -38,7 +38,9 @@ const STEPS: readonly Step[] = [
     title: "Créer une soirée",
     icon: "✨",
     text: "Propose ta propre soirée : choisis un jeu, une date, et invite le groupe à te rejoindre.",
-    href: "/sessions",
+    // Ancre du formulaire de création de /sessions (SessionCreateFields, id="nouvelle-soiree") : le lien
+    // arrive sur le formulaire, plus sur la liste visée par « Voir les soirées ».
+    href: "/sessions#nouvelle-soiree",
     label: "Créer une soirée",
   },
 ];
