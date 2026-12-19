@@ -15,6 +15,8 @@ import { getPlayerClassifiedCommunityId } from "@/lib/player-classifieds";
 import { getTonightBoard } from "@/lib/tonight";
 import { isTonightEnabled, tonightSessionWindow } from "@/lib/tonight-rules";
 import { getTowerChallengeState } from "@/lib/tower-challenges";
+import { logger } from "@/lib/logger";
+import { countTowerVotesWaiting } from "@/lib/tower-proof-review";
 import { isChallengeExpired } from "@/lib/tower-challenge-expiry";
 import { listWhatsNew } from "@/lib/home-whats-new";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +27,7 @@ import {
   HomeTonightBlock,
   HomeUpcomingSessionBlock,
   HomeTowerBlock,
+  HomeTowerVotesBlock,
   HomeWhatsNewBlock,
   type HomeAvailability,
   type HomeTower,
@@ -204,7 +207,17 @@ async function HomeContent({
     };
   };
 
-  const [dueSession, firstSession, upcomingSession, availability, tower, whatsNew] = await Promise.all([
+  // Petit bloc « N défis attendent ton vote » (masqué à 0) : une lecture de plus, jamais bloquante pour l'accueil.
+  const loadVotesWaiting = async () => {
+    const communityId = await resolveActiveCommunityId(user.id);
+    if (!communityId) return 0;
+    return countTowerVotesWaiting({ communityId, userId: user.id }).catch((error: unknown) => {
+      logger.warn("home", "Compte des votes Tower indisponible.", { errorType: error instanceof Error ? error.name : "unknown" });
+      return 0;
+    });
+  };
+
+  const [dueSession, firstSession, upcomingSession, availability, tower, whatsNew, votesWaiting] = await Promise.all([
     accessibleSessionWhereFor(user.id).then((accessibleWhere) =>
       scopedDb.session.findFirst({
         where: { status: "VOTING", date: { lte: wallClockNow() }, ...accessibleWhere },
@@ -231,6 +244,7 @@ async function HomeContent({
     loadAvailability(),
     loadTower(),
     listWhatsNew(user.id, wallClockNow()),
+    loadVotesWaiting(),
   ]);
   if (dueSession) await closeSessionIfDue(dueSession.id);
   const nextSession = dueSession ? await loadNextSession() : firstSession;
@@ -272,6 +286,7 @@ async function HomeContent({
         />
         <HomeAvailabilityBlock availability={availability} viewerId={user.id} />
         <HomeTowerBlock tower={tower} />
+        <HomeTowerVotesBlock count={votesWaiting} />
       </div>
     </PullToRefresh>
   );
