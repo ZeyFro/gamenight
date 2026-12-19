@@ -66,21 +66,37 @@ describe("titleForLevel", () => {
 describe("rankForLevel", () => {
   it("respecte les paliers de rang", () => {
     expect(rankForLevel(1).name).toBe("Bronze");
-    expect(rankForLevel(10).name).toBe("Bronze");
-    expect(rankForLevel(11).name).toBe("Argent");
-    expect(rankForLevel(25).name).toBe("Argent");
-    expect(rankForLevel(26).name).toBe("Or");
-    expect(rankForLevel(50).name).toBe("Or");
-    expect(rankForLevel(51).name).toBe("Platine");
-    expect(rankForLevel(75).name).toBe("Platine");
-    expect(rankForLevel(76).name).toBe("Diamant");
-    expect(rankForLevel(99).name).toBe("Diamant");
+    expect(rankForLevel(3).name).toBe("Bronze");
+    expect(rankForLevel(4).name).toBe("Argent");
+    expect(rankForLevel(9).name).toBe("Argent");
+    expect(rankForLevel(10).name).toBe("Or");
+    expect(rankForLevel(19).name).toBe("Or");
+    expect(rankForLevel(20).name).toBe("Platine");
+    expect(rankForLevel(34).name).toBe("Platine");
+    expect(rankForLevel(35).name).toBe("Diamant");
+    expect(rankForLevel(59).name).toBe("Diamant");
+    expect(rankForLevel(60).name).toBe("Légende");
     expect(rankForLevel(100).name).toBe("Légende");
   });
 
   it("seul le rang Légende a le halo pulsant", () => {
-    expect(rankForLevel(99).glowing).toBeUndefined();
-    expect(rankForLevel(100).glowing).toBe(true);
+    expect(rankForLevel(59).glowing).toBeUndefined();
+    expect(rankForLevel(60).glowing).toBe(true);
+  });
+});
+
+describe("changement de seuils des grades : silencieux, annonce normale ensuite", () => {
+  it("aucune annonce rétroactive : sans gain d'XP, didLevelUp ne se déclenche pas même si le grade calculé a changé", () => {
+    const xp = xpForLevel(5);
+    expect(didLevelUp(xp, xp)).toBe(false);
+  });
+  it("un gain qui franchit un seuil de grade déclenche l'annonce, y compris à 4, 10, 20, 35 et 60", () => {
+    for (const level of [4, 10, 20, 35, 60]) {
+      const before = xpForLevel(level) - 1;
+      const after = xpForLevel(level);
+      expect(didLevelUp(before, after)).toBe(true);
+      expect(rankForLevel(levelForXp(after)).name).not.toBe(rankForLevel(levelForXp(before)).name);
+    }
   });
 });
 
@@ -149,12 +165,18 @@ describe("vocabulaire unique de la progression XP (audit du 23/11/2026)", () => 
     expect(levelProgress(0)).toMatchObject({ level: 1, earned: 0, needed: 50, remaining: 50, fraction: 0 });
     expect(levelProgress(-5).level).toBe(1);
   });
-  it("progression vers le rang suivant : même XP, 4 229 XP avant Argent (niveau 11)", () => {
+  it("progression vers le rang suivant : 771 XP (niveau 4) = déjà Argent, 3 279 XP avant Or (niveau 10)", () => {
     const r = rankProgress(771);
+    expect(r.current.name).toBe("Argent");
+    expect(r.next?.name).toBe("Or");
+    expect(r.remaining).toBe(3279);
+    expect(Math.floor(r.fraction * 100)).toBe(8);
+  });
+  it("progression vers Argent depuis Bronze : 100 XP (niveau 3), 350 XP restants avant le niveau 4", () => {
+    const r = rankProgress(100);
     expect(r.current.name).toBe("Bronze");
     expect(r.next?.name).toBe("Argent");
-    expect(r.remaining).toBe(4229);
-    expect(Math.floor(r.fraction * 100)).toBe(15);
+    expect(r.remaining).toBe(xpForLevel(4) - 100);
   });
   it("rang maximal : pas de rang suivant", () => {
     const r = rankProgress(xpForLevel(120));
