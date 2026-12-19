@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import BienDemarrerPage from "./page";
 
@@ -13,6 +14,21 @@ describe("page Bien démarrer", () => {
     expect(html).toContain('href="/profil"');
     expect(html).toContain('href="/bibliotheque"');
     expect(html).toContain('href="/sessions"');
+  });
+
+  it("« Créer une soirée » ouvre le formulaire de création, « Voir les soirées » la liste", () => {
+    const html = renderToStaticMarkup(<BienDemarrerPage />);
+    const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map((m) => ({ href: m[1], label: m[2] }));
+    const create = links.find((l) => l.label === "Créer une soirée");
+    const list = links.find((l) => l.label === "Voir les soirées");
+    expect(create?.href).toBe("/sessions#nouvelle-soiree");
+    expect(list?.href).toBe("/sessions");
+    expect(create?.href).not.toBe(list?.href);
+  });
+
+  it("l'ancre visée existe dans le formulaire de création", () => {
+    const source = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
+    expect(source).toContain('id="nouvelle-soiree"');
   });
 
   it("reprend les commandes Discord utiles cohérentes avec /aide", () => {
