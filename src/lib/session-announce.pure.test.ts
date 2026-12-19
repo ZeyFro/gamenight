@@ -131,6 +131,17 @@ describe("resolveAnnounceRendering — embed « Soirée »", () => {
     expect(rendering.embed.fields?.[0]).toEqual({ name: "Jeu", value: "Valheim en tête — 2 voix", inline: true });
   });
 
+  it("rappel (MP) : le texte porte le libellé, l'embed ne répète pas le champ Jeu (miniature conservée)", async () => {
+    const session = baseSession({
+      proposals: [
+        { game: { id: "g1", name: "Valheim", coverUrl: "https://example.com/valheim.jpg" }, votes: [{}, {}] },
+      ],
+    });
+    const rendering = await resolveAnnounceRendering(session, { includeLeadingGameField: false });
+    expect(rendering.embed.fields?.some((f) => f.name === "Jeu")).toBe(false);
+    expect(rendering.embed.thumbnail).toEqual({ url: "https://example.com/valheim.jpg" });
+  });
+
   it("jeu décidé avec image en base → titre = nom du jeu, image affichée", async () => {
     const session = baseSession({
       status: "SCHEDULED",

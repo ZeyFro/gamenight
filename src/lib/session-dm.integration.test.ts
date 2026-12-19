@@ -468,6 +468,38 @@ describe.skipIf(!TEST_DATABASE_URL)("MP des soirées (intégration Postgres isol
       expect(calls("POST", /\/channels\/dm-[^/]+\/messages$/)).toHaveLength(2);
     });
 
+    it("rappel : le jeu en tête et ses voix ne sont affichés qu'une fois (libellé simplifié dans le texte, pas de champ Jeu dans l'embed du MP)", async () => {
+      const creator = await makeUser();
+      const a = await makeUser();
+      const b = await makeUser();
+      const session = await makeReadySession(creator.id, [a.id, b.id]);
+      const game = await db.game.create({ data: { name: "Valheim", source: "MANUAL", addedById: creator.id } });
+      const otherGame = await db.game.create({ data: { name: "Palworld", source: "MANUAL", addedById: creator.id } });
+      const proposal = await db.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: creator.id } });
+      const otherProposal = await db.proposal.create({ data: { sessionId: session.id, gameId: otherGame.id, proposedById: a.id } });
+      await db.vote.create({ data: { proposalId: proposal.id, userId: a.id } });
+      await db.vote.create({ data: { proposalId: proposal.id, userId: b.id } });
+      await db.vote.create({ data: { proposalId: otherProposal.id, userId: creator.id } });
+      await drain(); // annonce
+      fetchMock.mockClear();
+
+      await announceLib.enqueueSessionReminderDelivery(session.id, 60);
+      await drain();
+
+      const threadBody = JSON.parse(String(calls("POST", /\/channels\/thread-1\/messages$/).at(-1)![1].body));
+      expect(threadBody.content).toContain("Valheim, 2 voix");
+      expect(threadBody.content).not.toContain("en tête");
+      expect(threadBody.embeds ?? []).toHaveLength(0);
+
+      const dms = calls("POST", /\/channels\/dm-[^/]+\/messages$/).map(([, init]) => JSON.parse(String(init.body)));
+      expect(dms).toHaveLength(3); // a + b + créateur
+      for (const dm of dms) {
+        expect(dm.content).toContain("Valheim, 2 voix");
+        expect(dm.content).not.toContain("en tête");
+        expect(dm.embeds[0].fields.some((f: { name: string }) => f.name === "Jeu")).toBe(false);
+      }
+    });
+
     it("nouvelle date : même palier renvoyé en fil et MP une seule fois pour la nouvelle génération", async () => {
       const creator = await makeUser();
       const guest = await makeUser();

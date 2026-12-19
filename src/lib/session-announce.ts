@@ -1482,8 +1482,16 @@ interface AnnounceRendering {
  * de l'enqueue (voir le commentaire de fichier). Couvre les 4 états
  * observables : VOTING (création/modification), SCHEDULED/DONE avec
  * gagnant (résultat), CANCELLED (annulée).
+ *
+ * `includeLeadingGameField` (défaut `true`) : en vote ouvert, ajoute le champ
+ * « Jeu » (jeu en tête + voix) à l'embed. Le MP de rappel le passe à `false` :
+ * son texte porte déjà le libellé (`reminderGameLabel`, ex. « Valheim, 2 voix »),
+ * l'embed ne doit pas répéter la même information.
  */
-export async function resolveAnnounceRendering(session: SessionWithVotes): Promise<AnnounceRendering> {
+export async function resolveAnnounceRendering(
+  session: SessionWithVotes,
+  options: { includeLeadingGameField?: boolean } = {}
+): Promise<AnnounceRendering> {
   if (session.status === "CANCELLED") {
     return {
       embed: {
@@ -1543,11 +1551,15 @@ export async function resolveAnnounceRendering(session: SessionWithVotes): Promi
       ...(leading?.game.coverUrl ? { thumbnail: { url: leading.game.coverUrl } } : {}),
       fields: [
         // Vote encore ouvert, AVEC au moins un vote : jeu en tête + nombre de
-        // voix, à la place du texte générique « le jeu à choisir » (vars.jeu
-        // de `sessionMessage`, inchangé pour le corps des MP/rappels). Sans
-        // aucun vote (aucune proposition, ou toutes à 0, égalité comprise) :
-        // pas de champ « Jeu », texte générique conservé tel quel.
-        ...(leading ? [{ name: "Jeu", value: `${leading.game.name} en tête — ${leading.votes} voix`, inline: true }] : []),
+        // voix (champ « Jeu ») et miniature, à la place du texte générique
+        // « le jeu à choisir ». Sans aucun vote (aucune proposition, ou toutes
+        // à 0, égalité comprise) : pas de champ « Jeu », texte générique
+        // conservé tel quel. Le MP de rappel passe `includeLeadingGameField:
+        // false` : son texte porte déjà le libellé (`reminderGameLabel`), le
+        // champ « Jeu » y serait un doublon.
+        ...(leading && options.includeLeadingGameField !== false
+          ? [{ name: "Jeu", value: `${leading.game.name} en tête — ${leading.votes} voix`, inline: true }]
+          : []),
         {
           name: "Fin des votes",
           value: formatDateTimeFr(session.votingDeadline ?? session.date),
@@ -1859,7 +1871,11 @@ async function resolveSessionDirectMessage(
   const eligibilitySession = parsed.base === "accepted" ? { ...session, notifiedUserIds: null } : session;
   if (!(await isDmRecipientEligible(eligibilitySession, recipient, operation === "SEND"))) return { eligible: false, reason: "preference_declined" };
 
-  const rendering = await resolveAnnounceRendering(session);
+  // MP de rappel : le texte porte déjà le libellé du jeu (`reminderGameLabel`) —
+  // l'embed ne répète pas le champ « Jeu ».
+  const rendering = await resolveAnnounceRendering(session, {
+    includeLeadingGameField: parsed.base !== "reminder",
+  });
   let body = subject;
   if (operation === "SEND" && parsed.base === "accepted") {
     body = `${subject} — Tu as été accepté·e à la soirée. ${absoluteSessionUrl(session.id)}`;

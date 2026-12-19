@@ -6,16 +6,16 @@ function proposal(gameId: string, name: string, votes: number): ReminderGameProp
 }
 
 describe("reminderGameLabel — rappel Discord", () => {
-  it("vote encore ouvert : jeu en tête et son nombre de voix", () => {
+  it("vote encore ouvert : nom du jeu et nombre de voix, sans « en tête »", () => {
     expect(reminderGameLabel({
       decidedGameId: null,
       proposals: [proposal("palworld", "Palworld", 1), proposal("valheim", "Valheim", 2)],
-    })).toBe("Valheim en tête, 2 voix");
+    })).toBe("Valheim, 2 voix");
   });
 
   it("une seule voix : même format, « voix » invariable", () => {
     expect(reminderGameLabel({ decidedGameId: null, proposals: [proposal("valheim", "Valheim", 1)] }))
-      .toBe("Valheim en tête, 1 voix");
+      .toBe("Valheim, 1 voix");
   });
 
   it("aucun vote : repli « le jeu à choisir » via sessionMessage", async () => {
@@ -36,11 +36,11 @@ describe("reminderGameLabel — rappel Discord", () => {
     })).toBe("Palworld");
   });
 
-  it("égalité en tête : départage alphabétique déterministe", () => {
+  it("égalité en tête : même format, départage alphabétique déterministe", () => {
     expect(reminderGameLabel({
       decidedGameId: null,
       proposals: [proposal("valheim", "Valheim", 2), proposal("palworld", "Palworld", 2)],
-    })).toBe("Palworld en tête, 2 voix");
+    })).toBe("Palworld, 2 voix");
   });
 
   it("le libellé du vote est inséré dans le message de rappel", async () => {
@@ -53,6 +53,6 @@ describe("reminderGameLabel — rappel Discord", () => {
       "reminder",
       { creatorName: "Créateur", gameName }
     );
-    expect(text).toBe("Rappel : Valheim en tête, 2 voix !");
+    expect(text).toBe("Rappel : Valheim, 2 voix !");
   });
 });

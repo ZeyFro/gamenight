@@ -11,7 +11,7 @@ export type ReminderGameProposal = {
 /**
  * Nom du jeu affiché dans un rappel Discord : le jeu décidé s'il existe,
  * sinon le jeu en tête du vote encore ouvert avec son nombre de voix
- * (ex. « Valheim en tête, 2 voix »). `undefined` quand aucun vote n'existe
+ * (ex. « Valheim, 2 voix »). `undefined` quand aucun vote n'existe
  * encore : `sessionMessage` garde alors « le jeu à choisir ».
  */
 export function reminderGameLabel(session: {
@@ -26,7 +26,7 @@ export function reminderGameLabel(session: {
     .filter((proposal) => proposal.votes > 0)
     // Départage déterministe à égalité : ordre alphabétique du nom du jeu.
     .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "fr"))[0];
-  return leader ? `${leader.name} en tête, ${leader.votes} voix` : undefined;
+  return leader ? `${leader.name}, ${leader.votes} voix` : undefined;
 }
 
 export async function sessionMessage(session: {
