@@ -56,6 +56,9 @@ const SESSION = {
       })),
     },
   ],
+  seats: [
+    { userId: "u0", user: { discordName: "Maxime", discordAvatar: null, color: "blue" } },
+  ],
 } as unknown as SessionRowData;
 
 const TOURNOIS_OPTIONS = [
@@ -154,7 +157,7 @@ it.each([320, 360])("onglets bibliothèque atteignables à %ipx", async (width) 
   const result = await browser.evaluate<TabsPage>(TABS);
   expect(result.overflow).toBe(0);
   expect(result.navLabel).toBe("Vues de la bibliothèque");
-  expect(result.heights).toHaveLength(6);
+  expect(result.heights).toHaveLength(5);
   for (const height of result.heights) expect(height).toBeGreaterThanOrEqual(44);
   expect(result.scrollable).toBe(true);
   expect(result.lastReachableAfterScroll).toBe(true);

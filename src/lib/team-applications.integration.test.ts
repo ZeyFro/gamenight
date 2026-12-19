@@ -7,11 +7,14 @@ vi.mock("@/lib/prisma", async () => {
 });
 if (!TEST_DATABASE_URL) console.warn("[team-applications] TEST_DATABASE_URL absente : tests PostgreSQL SKIPPÉS, candidatures NON validées sur SQL réel.");
 
+import { fillTeamToSize } from "./test-helpers/fill-team";
+
 describe.skipIf(!TEST_DATABASE_URL)("candidatures d'équipe : PostgreSQL isolé", () => {
   let db: import("@prisma/client").PrismaClient;
   let apps: typeof import("./team-applications");
   let teams: typeof import("./community-teams");
   let criteria: typeof import("./team-recruitment-criteria");
+  let teamInvitations: typeof import("./community-team-invitations");
   const ids: Record<string, string> = {};
 
   beforeAll(async () => {
@@ -19,6 +22,7 @@ describe.skipIf(!TEST_DATABASE_URL)("candidatures d'équipe : PostgreSQL isolé"
     apps = await import("./team-applications");
     teams = await import("./community-teams");
     criteria = await import("./team-recruitment-criteria");
+    teamInvitations = await import("./community-team-invitations");
   });
   afterAll(async () => { await db?.$disconnect(); vi.unstubAllEnvs(); });
   beforeEach(async () => {
@@ -77,10 +81,29 @@ describe.skipIf(!TEST_DATABASE_URL)("candidatures d'équipe : PostgreSQL isolé"
     const pending = await apps.listPendingApplicationsForLeader(ids.leader, ids.community);
     await db.communityTeam.update({ where: { id: ids.team }, data: { isRecruiting: false } });
     expect(await apps.decideTeamApplication(ids.leader, ids.community, pending[0].id, true)).toBe("closed");
-    await db.communityTeam.update({ where: { id: ids.team }, data: { isRecruiting: true, maxMembers: 2 } });
+    await db.communityTeam.update({ where: { id: ids.team }, data: { isRecruiting: true } });
+    await fillTeamToSize(db, ids.community, ids.team, 49);
     expect(await apps.decideTeamApplication(ids.leader, ids.community, pending[0].id, true)).toBe("accepted");
     expect(await apps.decideTeamApplication(ids.leader, ids.community, pending[1].id, true)).toBe("full");
     expect(await db.teamApplication.count({ where: { status: "PENDING" } })).toBe(1);
+  });
+
+  it("applique le mode INVITE_ONLY aux accès directs et aux candidatures des équipes existantes", async () => {
+    await db.communityTeam.update({
+      where: { id: ids.team },
+      data: { recruitmentMode: "INVITE_ONLY" },
+    });
+
+    expect(await teams.joinCommunityTeam(ids.ana, ids.community, ids.team)).toBe("closed");
+    expect(await apps.applyToTeam(ids.ana, ids.community, { teamId: ids.team, message: "Salut" })).toBe("closed");
+    expect(await db.communityTeamMember.count({ where: { teamId: ids.team, userId: ids.ana } })).toBe(0);
+    expect(await db.teamApplication.count({ where: { teamId: ids.team, applicantId: ids.ana } })).toBe(0);
+    const ana = await db.user.findUniqueOrThrow({ where: { id: ids.ana }, select: { discordId: true } });
+    const invitation = await teamInvitations.inviteToTeam(ids.leader, ids.community, ana.discordId);
+    expect(invitation.status).toBe("invited");
+    if (invitation.status !== "invited") return;
+    expect(await teamInvitations.answerTeamInvitation({ invitationId: invitation.invitationId, discordId: ana.discordId, action: "accept" })).toMatchObject({ status: "accepted" });
+    expect(await db.communityTeamMember.count({ where: { teamId: ids.team, userId: ids.ana } })).toBe(1);
   });
 
   it("l'acceptation hérite de la règle une équipe par joueur : la candidature reste en attente", async () => {
@@ -96,7 +119,8 @@ describe.skipIf(!TEST_DATABASE_URL)("candidatures d'équipe : PostgreSQL isolé"
   it("refuse de postuler quand le recrutement est fermé ou l'équipe complète", async () => {
     await db.communityTeam.update({ where: { id: ids.team }, data: { isRecruiting: false } });
     expect(await apps.applyToTeam(ids.ana, ids.community, { teamId: ids.team, message: "Salut" })).toBe("closed");
-    await db.communityTeam.update({ where: { id: ids.team }, data: { isRecruiting: true, maxMembers: 1 } });
+    await db.communityTeam.update({ where: { id: ids.team }, data: { isRecruiting: true } });
+    await fillTeamToSize(db, ids.community, ids.team, 50);
     expect(await apps.applyToTeam(ids.ana, ids.community, { teamId: ids.team, message: "Salut" })).toBe("full");
   });
 

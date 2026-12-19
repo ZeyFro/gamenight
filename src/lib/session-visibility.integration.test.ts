@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
 
 /**
  * Visibilité des soirées — tests d'intégration Postgres (CI uniquement, jamais en local : base partagée).
@@ -52,7 +53,8 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
   });
 
   let counter = 0;
-  const uniq = (label: string) => `${label}-${++counter}`;
+  const runId = randomUUID();
+  const uniq = (label: string) => `${label}-${runId}-${++counter}`;
 
   async function defaultCommunityId() {
     const community = await db.community.upsert({
@@ -178,6 +180,24 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
   });
 
   describe("soirée publique", () => {
+    it("le service partagé admet un invité privé, refuse un privé inconnu, met un public complet en attente et isole les communautés", async () => {
+      const { creator, stranger } = await makeScene();
+      const communityB = await db.community.create({ data: { slug: uniq("b"), name: "Communauté B", status: "ACTIVE" } });
+      const memberB = await makeUser(communityB.id);
+      const privateSession = await makeSession(creator.id, "PRIVATE", { status: "SCHEDULED", attendanceCapacity: 3 });
+      await access.inviteToSession(privateSession.id, creator.id, stranger.id);
+      const publicSession = await makeSession(creator.id, "PUBLIC", { status: "SCHEDULED", attendanceCapacity: 1 });
+      await db.sessionSeat.create({ data: { sessionId: publicSession.id, userId: creator.id, status: "CONFIRMED" } });
+      const fullSession = await makeSession(creator.id, "PUBLIC", { status: "SCHEDULED", attendanceCapacity: 1 });
+      await db.sessionSeat.create({ data: { sessionId: fullSession.id, userId: creator.id, status: "CONFIRMED" } });
+
+      expect(await apps.requestSessionParticipation(creator.id, privateSession.id)).toEqual({ ok: true, status: "CONFIRMED" });
+      expect(await apps.requestSessionParticipation(stranger.id, privateSession.id)).toEqual({ ok: true, status: "CONFIRMED" });
+      expect(await apps.requestSessionParticipation(memberB.id, publicSession.id)).toEqual({ ok: false, reason: "not_found" });
+      expect(await apps.requestSessionParticipation(stranger.id, fullSession.id)).toEqual({ ok: true, status: "WAITLIST" });
+      expect(await db.sessionSeat.findUniqueOrThrow({ where: { sessionId_userId: { sessionId: fullSession.id, userId: stranger.id } } })).toMatchObject({ status: "WAITLIST" });
+    });
+
     it("« Rejoindre » crée une invitation ACTIVE et ouvre l'accès", async () => {
       const { stranger, pub } = await makeScene();
       expect(await apps.joinPublicSession(stranger.id, pub.id)).toMatchObject({ ok: true });
@@ -216,6 +236,42 @@ describe.skipIf(!TEST_DATABASE_URL)("visibilité des soirées (intégration Post
       const session = await makeSession(creator.id, "PUBLIC", { status: "SCHEDULED", attendanceCapacity: 1 });
       expect(await apps.joinPublicSession(first.id, session.id)).toEqual({ ok: true, seat: "CONFIRMED" });
       expect(await apps.joinPublicSession(second.id, session.id)).toEqual({ ok: true, seat: "WAITLIST" });
+    });
+
+    it("deux demandes simultanées partagent la dernière place sans double édition Discord", async () => {
+      const creator = await makeUser();
+      const first = await makeUser();
+      const second = await makeUser();
+      const session = await makeSession(creator.id, "PUBLIC", { status: "SCHEDULED", attendanceCapacity: 2, announceViaBot: true });
+      await db.sessionSeat.create({ data: { sessionId: session.id, userId: creator.id, status: "CONFIRMED" } });
+      const results = await Promise.all([
+        apps.joinPublicSession(first.id, session.id),
+        apps.joinPublicSession(second.id, session.id),
+      ]);
+      expect(results.filter(result => result.ok && result.seat === "CONFIRMED")).toHaveLength(1);
+      expect(results.filter(result => result.ok && result.seat === "WAITLIST")).toHaveLength(1);
+      expect(await db.sessionSeat.count({ where: { sessionId: session.id, status: "CONFIRMED" } })).toBe(2);
+      expect(await db.sessionSeat.count({ where: { sessionId: session.id, status: "WAITLIST" } })).toBe(1);
+      // L'ajout au fil privé crée aussi un événement SESSION_MODIFIED de rôle
+      // invite-sync. La carte annonce, elle, ne doit avoir qu'une édition.
+      expect(await db.notificationDelivery.count({ where: { event: { sourceId: session.id, eventType: "SESSION_MODIFIED" }, operation: "EDIT", targetSlot: { contains: ":announce" } } })).toBe(1);
+    });
+
+    it("le retrait partagé d'une candidature la retire, et le retrait d'un confirmé promeut le premier de la file", async () => {
+      const { creator, stranger, application } = await makeScene();
+      expect(await apps.requestSessionParticipation(stranger.id, application.id, "Présent !")).toEqual({ ok: true, status: "PENDING" });
+      expect(await apps.withdrawSessionParticipation(stranger.id, application.id)).toEqual({ ok: true, status: "WITHDRAWN" });
+      expect(await db.sessionApplication.findUniqueOrThrow({ where: { sessionId_applicantId: { sessionId: application.id, applicantId: stranger.id } } })).toMatchObject({ status: "WITHDRAWN" });
+
+      const confirmed = await makeUser();
+      const waiting = await makeUser();
+      const full = await makeSession(creator.id, "PUBLIC", { status: "SCHEDULED", attendanceCapacity: 2 });
+      await db.sessionSeat.create({ data: { sessionId: full.id, userId: creator.id, status: "CONFIRMED" } });
+      await expect(apps.requestSessionParticipation(confirmed.id, full.id)).resolves.toMatchObject({ ok: true, status: "CONFIRMED" });
+      await expect(apps.requestSessionParticipation(waiting.id, full.id)).resolves.toMatchObject({ ok: true, status: "WAITLIST" });
+      expect(await apps.withdrawSessionParticipation(confirmed.id, full.id)).toEqual({ ok: true, status: "LEFT" });
+      expect(await db.sessionSeat.findUniqueOrThrow({ where: { sessionId_userId: { sessionId: full.id, userId: waiting.id } } })).toMatchObject({ status: "CONFIRMED" });
+      expect(await access.canAccessSession(confirmed.id, full.id)).toBe(false);
     });
   });
 

@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
  */
 const VISIBLE_TEXT_FILES = [
   "src/app/sessions/page.tsx",
+  "src/components/sessions/SessionCreateFields.tsx",
+  "src/components/sessions/AdvancedOptions.tsx",
   "src/app/jouer-maintenant/page.tsx",
   "src/app/disponibilites/page.tsx",
   "src/components/jouer-maintenant/EndInstantSessionDialog.tsx",
@@ -56,7 +58,7 @@ describe("vocabulaire visible : « soirée », jamais « session »", () => {
   });
 
   it("les options de « Fin des votes » disent « avant la soirée »", () => {
-    const page = readFileSync("src/app/sessions/page.tsx", "utf8");
+    const page = readFileSync("src/components/sessions/SessionCreateFields.tsx", "utf8");
     const options = [...page.matchAll(/<option value="[\d.]+">([^<]*avant la [^<]*)<\/option>/g)].map((m) => m[1]);
     expect(options).toEqual(["30 min avant la soirée", "1h avant la soirée", "2h avant la soirée", "6h avant la soirée", "12h avant la soirée", "24h avant la soirée", "48h avant la soirée"]);
   });

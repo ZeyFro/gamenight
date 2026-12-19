@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/current-user";
+import { requireCommunityChosen } from "@/lib/community-picker";
 import { getTournamentTeamsCommunityId } from "@/lib/tournament-teams";
 import { getTeamTournamentView, listCaptainedTeams, listInvitableTeams } from "@/lib/tournament-teams-read";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
@@ -32,11 +33,13 @@ const STATUS_LABELS = { REGISTRATION: "Inscriptions ouvertes", IN_PROGRESS: "En 
 const inputClass = "rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground";
 
 export default async function TeamTournamentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/");
+  const [{ id }, { result }] = await Promise.all([params, searchParams]);
+  const returnTo = `/tournois/equipes/${encodeURIComponent(id)}`;
+  const user = await getCurrentUser({ allowCommunitySelection: true });
+  if (!user) redirect(`/?redirect=${encodeURIComponent(returnTo)}`);
+  await requireCommunityChosen(user.id, returnTo);
   const communityId = await getTournamentTeamsCommunityId(user.id);
   if (!communityId) redirect("/tournois/equipes");
-  const [{ id }, { result }] = await Promise.all([params, searchParams]);
   const view = await getTeamTournamentView(user.id, communityId, id);
   if (!view) notFound();
   const [captained, invitable] = await Promise.all([

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { requireCommunityChosen } from "@/lib/community-picker";
 import { getProjectsCommunityId, listProjects } from "@/lib/projects";
 import { projectOrganizerEnabled } from "@/lib/projects-rules";
 import { formatDateTimeFr, toDateInputValue, todayDateOnly } from "@/lib/wallclock";
@@ -25,6 +26,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   if (!projectOrganizerEnabled()) notFound();
   const user = await getCurrentUser();
   if (!user) redirect("/");
+  await requireCommunityChosen(user.id, "/projets");
   const communityId = await getProjectsCommunityId(user.id);
   if (!communityId) notFound();
   const [{ result }, projects] = await Promise.all([searchParams, listProjects(user.id, communityId)]);
@@ -57,6 +59,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       <Card>
         <form action={createProjectAction} className="grid gap-3">
           <h2 className="font-semibold text-foreground">Lancer un projet</h2>
+          <p className="text-xs text-muted">Projet = objectif sur plusieurs jours.</p>
           <label className="grid gap-1 text-sm text-foreground">Nom<input name="name" required minLength={3} maxLength={80} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
           <label className="grid gap-1 text-sm text-foreground">Description et objectif<textarea name="description" required minLength={10} maxLength={1000} rows={3} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
           <label className="grid gap-1 text-sm text-foreground">Jeu (facultatif)<input name="gameName" maxLength={80} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>

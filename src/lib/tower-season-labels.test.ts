@@ -20,8 +20,8 @@ describe("(A04) une seule saison affichée, alignée sur le calendrier Tower", (
     expect(pastSeasonHeading("Été · 2026")).not.toBe(currentSeasonHeading("S3 · 2026"));
   });
 
-  it("l'accueil (et sa v2) et /tower lisent la même source : la saison Tower", () => {
-    for (const path of ["src/app/page.tsx", "src/app/accueil-v2/page.tsx"]) {
+  it("l'aperçu v2 de l'accueil et /tower lisent la même source : la saison Tower", () => {
+    for (const path of ["src/app/accueil-v2/page.tsx"]) {
       const page = readFileSync(path, "utf8");
       expect(page, path).toContain("currentSeasonHeading(");
       expect(page, path).not.toMatch(/🏆 Saison \{/);

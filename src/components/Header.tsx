@@ -5,7 +5,8 @@ import { getChatMessages } from "@/lib/chat";
 import { Logo } from "@/components/Logo";
 import { Sidebar } from "@/components/app/Sidebar";
 import { Avatar } from "@/components/ui/Avatar";
-import { levelForXp, xpLevelLabel } from "@/lib/xp";
+import { levelForXp } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { isNavTowerEnabled } from "@/lib/launch-texts";
 import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
 import { NotificationBell, type NotificationItem } from "@/components/NotificationBell";
@@ -13,6 +14,8 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { CommunitySwitcher } from "@/components/CommunitySwitcher";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
 import { withCommunityReadContext } from "@/lib/community-read-context";
+import { latestWhatsNewAt } from "@/lib/home-whats-new";
+import { wallClockNow } from "@/lib/wallclock";
 
 export async function Header() {
   // Mutations et livraisons Discord hors de ce contexte. Le layout et les
@@ -42,6 +45,7 @@ async function renderHeader() {
   let currentUser: { id: string; discordName: string; discordAvatar: string | null; color: string } | null =
     null;
   let initialChatMessages: Awaited<ReturnType<typeof getChatMessages>> = [];
+  let whatsNewLatestAt: string | null = null;
   if (user) {
     currentUser = {
       id: user.id,
@@ -49,28 +53,30 @@ async function renderHeader() {
       discordAvatar: user.discordAvatar,
       color: user.color,
     };
-    const [count, recent, chatMessages] = await Promise.all([
+    const [count, recent, chatMessages, latestWhatsNew] = await Promise.all([
       getUnreadNotificationCount(user.id),
       listRecentNotifications(user.id, 20),
       getChatMessages(null, user.id),
+      latestWhatsNewAt(user.id, wallClockNow()),
     ]);
     unreadCount = count;
     notifications = await groupNotifications(recent, user.id);
     initialChatMessages = chatMessages;
+    whatsNewLatestAt = latestWhatsNew?.toISOString() ?? null;
   }
 
   return (
     <header className={`gn-topbar ${user ? "gn-topbar-authenticated" : ""} ${pickerEnabled ? "gn-topbar-with-picker" : ""}`}>
       <div className="gn-topbar-inner">
         <div className="flex min-w-0 items-center gap-3">
-          {user && <Sidebar user={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpTotal), xp: user.xpTotal }} towerLink={isNavTowerEnabled()} />}
+          {user && <Sidebar user={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpTotal), xp: user.xpTotal }} towerLink={isNavTowerEnabled()} whatsNewLatestAt={whatsNewLatestAt} />}
           <Link href="/" className={`shrink-0 ${user ? "lg:hidden" : ""}`} aria-label="GameNight — accueil"><Logo /></Link>
           {pickerEnabled && <CommunitySwitcher communities={communities} currentId={communityId} />}
           {user && !pickerEnabled && <span className="gn-eyebrow hidden lg:block">Ton prochain bon moment</span>}
         </div>
         {user && (
           <div className="flex shrink-0 items-center gap-1 max-sm:pointer-coarse:gap-2 sm:gap-3">
-            <Link href="/profil" className="gn-header-xp hidden xl:flex">✦ {xpLevelLabel(levelForXp(user.xpTotal))} <span className="text-muted">· {user.xpTotal.toLocaleString("fr-FR")} XP</span></Link>
+            <Link href="/profil" className="gn-header-xp hidden xl:flex">✦ {levelTierLabel(levelForXp(user.xpTotal))} <span className="text-muted">· {user.xpTotal.toLocaleString("fr-FR")} XP</span></Link>
             {currentUser && (
               <ChatPanel
                 key={`chat:${communityId ?? "none"}`}

@@ -114,6 +114,7 @@ describe("deleteSessionAction", () => {
       const result = await callback({
         $queryRaw: queryRaw.mockResolvedValue([]),
         session: { delete: sessionDelete },
+        notificationDelivery: { findMany: vi.fn().mockResolvedValue([]) },
         sessionDiscordSpace: { findUnique: sessionDiscordSpaceFindUnique.mockResolvedValue({ threadId: "300000000000000001", voiceChannelId: "400000000000000001" }) },
         sessionGalleryMedia: { findMany: galleryMediaFindMany.mockResolvedValue([]) },
       });
@@ -164,7 +165,7 @@ describe("deleteSessionAction", () => {
     expect(transactionFn).toHaveBeenCalledTimes(1);
     expect(deleteSessionGalleryBlobs).toHaveBeenCalledWith([]);
     expect(transactionCommitted.value).toBe(true);
-    expect(enqueueSessionThreadDelete).toHaveBeenCalledWith("session-1", expect.anything());
+    expect(enqueueSessionThreadDelete).toHaveBeenCalledWith("session-1", expect.anything(), []);
     expect(enqueueSessionSpaceSync).toHaveBeenCalledWith({
       intent: "cleanup", sessionId: "session-1", communityId: undefined,
       threadId: "300000000000000001", voiceChannelId: "400000000000000001",
@@ -183,7 +184,7 @@ describe("deleteSessionAction", () => {
 
     await expect(deleteSessionAction(formData("session-1"))).rejects.toThrow("REDIRECT:/sessions");
 
-    expect(enqueueSessionThreadDelete).toHaveBeenCalledWith("session-1", expect.anything());
+    expect(enqueueSessionThreadDelete).toHaveBeenCalledWith("session-1", expect.anything(), []);
     expect(sessionDelete).toHaveBeenCalledWith({ where: { id: "session-1" } });
     expect(enqueueSessionThreadDelete.mock.invocationCallOrder[0]).toBeLessThan(sessionDelete.mock.invocationCallOrder[0]);
   });

@@ -156,7 +156,7 @@ export async function loadCommunityProfile(input: {
       visuals,
       teams: teamMemberships.map((entry) => ({
         name: entry.team.name,
-        game: entry.team.game.name,
+        game: entry.team.game?.name ?? "Multi-jeux",
         // Même règle que `/equipes` : `captainId`, à défaut le créateur (#370).
         captain: (entry.team.captainId ?? entry.team.createdById) === user.id,
         members: entry.team._count.members,

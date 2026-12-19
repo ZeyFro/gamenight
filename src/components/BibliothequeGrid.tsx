@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { filterLocalGames } from "@/lib/game-search";
 import Link from "next/link";
 import Image from "next/image";
 import { toggleGameCoop } from "@/app/actions";
@@ -32,9 +33,7 @@ export function BibliothequeGrid({ games }: { games: BibliothequeGame[] }) {
   const [filter, setFilter] = useState("");
 
   const filtered = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return games;
-    return games.filter((game) => game.name.toLowerCase().includes(q));
+    return filterLocalGames(games, filter);
   }, [games, filter]);
 
   if (games.length === 0) {

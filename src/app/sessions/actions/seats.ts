@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { changeSessionSeat, type SeatResult } from "@/lib/session-seats";
+import { withdrawSessionParticipation } from "@/lib/session-applications";
 import { logger } from "@/lib/logger";
 
 const schema = z.object({ sessionId: z.string().min(1).max(128), command: z.discriminatedUnion("kind", [
@@ -18,7 +19,11 @@ export async function sessionSeatAction(input: unknown): Promise<SeatResult | { 
   if (!parsed.success) return { ok: false, error: "capacity" };
   if (!checkRateLimit(user.id, "sessionSeat", { limit: 12 })) return { ok: false, error: "rate_limited" };
   try {
-    const result = await changeSessionSeat(user.id, parsed.data.sessionId, parsed.data.command);
+    const result: SeatResult = parsed.data.command.kind === "leave"
+      ? await withdrawSessionParticipation(user.id, parsed.data.sessionId).then(outcome => outcome.ok
+        ? { ok: true as const, status: "DECLINED" as const }
+        : { ok: false as const, error: outcome.reason === "closed" ? "closed" as const : outcome.reason === "unavailable" ? "disabled" as const : "access" as const })
+      : await changeSessionSeat(user.id, parsed.data.sessionId, parsed.data.command);
     if (result.ok) {
       revalidatePath(`/sessions/${parsed.data.sessionId}`);
       revalidatePath(`/sessions/${parsed.data.sessionId}/resultats`);

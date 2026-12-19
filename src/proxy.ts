@@ -1,5 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { discordActivityRedirectTarget } from "@/lib/discord-activity-redirect";
 import { hasAdminAccess } from "@/lib/admin";
+import { DISCORD_ACTIVITY_FRAME_ANCESTORS } from "@/lib/discord-activity-origin";
 
 /**
  * Refus d'accès admin AVANT l'envoi de la réponse (S01, production du 01/12/2026).
@@ -33,7 +35,22 @@ const NOT_FOUND_HTML = [
   "</html>",
 ].join("");
 
-export async function proxy() {
+export async function proxy(request: NextRequest) {
+  // C099 : lancement d'une Activity Discord sur `/` (frame_id + instance_id). 307, cible relative
+  // au même hôte, requête conservée ; sans les deux paramètres `/` est inchangé.
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/") {
+    const target = discordActivityRedirectTarget(pathname, search);
+    if (!target) return NextResponse.next();
+    const url = request.nextUrl.clone();
+    url.pathname = "/discord/activity";
+    const redirect = NextResponse.redirect(url, 307);
+    // La redirection n'est jamais un document affiché ; on l'aligne pourtant sur la page cible (mêmes ancêtres autorisés, et
+    // seulement ceux-là) plutôt que de la laisser porter un « frame-ancestors 'none' » contradictoire.
+    redirect.headers.set("Content-Security-Policy", `frame-ancestors ${DISCORD_ACTIVITY_FRAME_ANCESTORS}`);
+    redirect.headers.delete("X-Frame-Options");
+    return redirect;
+  }
   if (await hasAdminAccess()) return NextResponse.next();
   return new NextResponse(NOT_FOUND_HTML, {
     status: 404,
@@ -45,4 +62,4 @@ export async function proxy() {
   });
 }
 
-export const config = { matcher: ["/admin", "/admin/:path*"] };
+export const config = { matcher: ["/", "/admin", "/admin/:path*"] };
