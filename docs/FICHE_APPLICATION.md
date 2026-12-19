@@ -213,7 +213,7 @@ Toutes les données sont dans une base PostgreSQL chez **Neon**, à Francfort. U
 | `SessionDiscordSpace` | Fil et vocal Discord temporaires de la soirée. |
 | `SessionPreparation` | Checklist de préparation de chacun. |
 | `SessionVoicePresenceInterval`, `…Consent`, `…Control`, `…Gap` | Temps passé en vocal, accord et réglages de collecte (éteint). |
-| `SessionAvailabilityPoll`, `…Participant`, `…Slot`, `…Response` | Sondages de date. |
+| `SessionAvailabilityPoll`, `…Participant`, `…Slot`, `…Response` | Sondages de date (rattachement facultatif à un projet : `SessionAvailabilityPoll.projectId`). |
 | `WeeklyAvailability`, `AvailabilityOverride` | Jours libres habituels et exceptions. |
 | `Pronostic`, `XpBet` | Pronostics et paris d'XP sur une soirée. |
 | `Superlative`, `SuperlativeCategory`, `SuperlativeVote`, `SuperlativeAward` | Les superlatifs, leurs votes et leurs gagnants. |
