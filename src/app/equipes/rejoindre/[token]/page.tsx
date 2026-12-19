@@ -10,18 +10,18 @@ import { teamInviteLinkPath } from "@/lib/team-invite-link";
 import { cooldownResultMessage, parseCooldownParam } from "@/lib/team-cooldown";
 import { joinTeamByLinkAction } from "./actions";
 
-export const metadata = pageMetadata("Rejoindre une équipe");
+export const metadata = pageMetadata("Rejoindre une famille");
 
 /** Refus affichés après « Rejoindre » ; le code vient de l'URL et n'est affiché que s'il figure ici. */
 const RESULTS: Record<string, string> = {
-  closed: "Le recrutement de cette équipe est fermé : demande au chef de le rouvrir, puis réessaie avec le même lien.",
-  application_required: "Cette équipe recrute sur candidature : passe par l’onglet Candidatures de GameNight.",
-  full: "Cette équipe est complète.",
-  missing: "Cette équipe n’existe plus.",
-  already: "Tu fais déjà partie de cette équipe.",
-  already_team: "Tu fais déjà partie d’une équipe de cette communauté : quitte-la d’abord (page Équipes), puis reviens avec ce lien.",
+  closed: "Le recrutement de cette famille est fermé : demande au chef de le rouvrir, puis réessaie avec le même lien.",
+  application_required: "Cette famille recrute sur candidature : passe par l’onglet Candidatures de GameNight.",
+  full: "Cette famille est complète.",
+  missing: "Cette famille n’existe plus.",
+  already: "Tu fais déjà partie de cette famille.",
+  already_team: "Tu fais déjà partie d’une famille de cette communauté : quitte-la d’abord (page Familles), puis reviens avec ce lien.",
   cooldown: "",
-  unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
+  unavailable: "Les familles ne sont pas disponibles pour ton compte GameNight.",
 };
 
 const Shell = ({ children }: { children: React.ReactNode }) => (
@@ -38,36 +38,36 @@ export default async function TeamInviteLinkPage({ params, searchParams }: {
       "use server";
       // Chemin interne reconstruit depuis le jeton déjà au format attendu par la page ; jamais une URL fournie par le client.
       await signIn("discord", { redirectTo: teamInviteLinkPath(encodeURIComponent(token)) });
-    }}><Button type="submit" variant="primary">Se connecter pour rejoindre l’équipe</Button></form></LoginLanding>;
+    }}><Button type="submit" variant="primary">Se connecter pour rejoindre la famille</Button></form></LoginLanding>;
   }
 
   const landing = await loadTeamInviteLanding(user.id, token);
   if (landing.status === "invalid" || landing.status === "missing") {
-    return <Shell><h1 className="text-2xl font-semibold text-foreground">Lien d’invitation</h1><Card className="text-sm text-muted">Ce lien d’invitation n’est plus valable : demande un nouveau lien au chef de l’équipe.</Card><Link className="text-sm text-accent" href="/equipes">Voir les équipes →</Link></Shell>;
+    return <Shell><h1 className="text-2xl font-semibold text-foreground">Lien d’invitation</h1><Card className="text-sm text-muted">Ce lien d’invitation n’est plus valable : demande un nouveau lien au chef de la famille.</Card><Link className="text-sm text-accent" href="/equipes">Voir les familles →</Link></Shell>;
   }
   if (landing.status === "rate") {
     return <Shell><h1 className="text-2xl font-semibold text-foreground">Lien d’invitation</h1><Card className="text-sm text-muted">Trop d’essais avec des liens invalides : réessaie dans un quart d’heure.</Card></Shell>;
   }
   if (landing.status === "unavailable") {
-    return <Shell><h1 className="text-2xl font-semibold text-foreground">Lien d’invitation</h1><Card className="text-sm text-muted">Les équipes ne sont pas disponibles pour ton compte GameNight : il faut être membre actif de la communauté de cette équipe.</Card><Link className="text-sm text-accent" href="/equipes">Voir les équipes →</Link></Shell>;
+    return <Shell><h1 className="text-2xl font-semibold text-foreground">Lien d’invitation</h1><Card className="text-sm text-muted">Les familles ne sont pas disponibles pour ton compte GameNight : il faut être membre actif de la communauté de cette famille.</Card><Link className="text-sm text-accent" href="/equipes">Voir les familles →</Link></Shell>;
   }
 
   const message = result ? cooldownResultMessage(result, RESULTS[result], parseCooldownParam(until)) : undefined;
   return (
     <Shell>
-      <h1 className="text-2xl font-semibold text-foreground">Rejoindre l’équipe {landing.teamName}</h1>
+      <h1 className="text-2xl font-semibold text-foreground">Rejoindre la famille {landing.teamName}</h1>
       {message && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{message}</p>}
       <Card className="grid min-w-0 grid-cols-1 gap-3">
         <p className="min-w-0 break-words text-sm text-foreground">Tu es invité à rejoindre <strong>{landing.teamName}</strong> ({landing.members}/{landing.capacity} joueurs).</p>
-        {landing.isMember ? <p className="text-sm text-muted">Tu fais déjà partie de cette équipe.</p>
-          : !landing.recruiting ? <p className="text-sm text-muted">Le recrutement de cette équipe est fermé pour le moment.</p>
+        {landing.isMember ? <p className="text-sm text-muted">Tu fais déjà partie de cette famille.</p>
+          : !landing.recruiting ? <p className="text-sm text-muted">Le recrutement de cette famille est fermé pour le moment.</p>
           : <form action={joinTeamByLinkAction} className="grid gap-2">
             <input type="hidden" name="token" value={token} />
-            <Button type="submit" variant="primary">Rejoindre l’équipe {landing.teamName}</Button>
-            <p className="text-xs text-muted">Une seule équipe par joueur ; si tu quittes une équipe, tu attends 7 jours avant d’en rejoindre une autre.</p>
+            <Button type="submit" variant="primary">Rejoindre la famille {landing.teamName}</Button>
+            <p className="text-xs text-muted">Une seule famille par joueur ; si tu quittes une famille, tu attends 7 jours avant d’en rejoindre une autre.</p>
           </form>}
       </Card>
-      <Link className="text-sm text-accent" href="/equipes">Voir toutes les équipes →</Link>
+      <Link className="text-sm text-accent" href="/equipes">Voir toutes les familles →</Link>
     </Shell>
   );
 }

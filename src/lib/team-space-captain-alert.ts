@@ -17,9 +17,9 @@ export type TeamSpaceAlertReason = "quota" | "error";
 
 export const TEAM_SPACE_ALERT_MESSAGES: Record<TeamSpaceAlertReason, string> = {
   quota:
-    "Ton équipe n’a pas encore ses salons Discord privés : toutes les places d’espaces de la communauté sont prises pour le moment. Ton espace sera créé automatiquement dès qu’une place se libère, sans rien à faire de ton côté.",
+    "Ta famille n’a pas encore ses salons Discord privés : toutes les places d’espaces de la communauté sont prises pour le moment. Ton espace sera créé automatiquement dès qu’une place se libère, sans rien à faire de ton côté.",
   error:
-    "Les salons Discord privés de ton équipe n’ont pas pu être créés pour le moment. GameNight réessaie automatiquement ; si rien n’apparaît dans les prochains jours, préviens le staff de ta communauté.",
+    "Les salons Discord privés de ta famille n’ont pas pu être créés pour le moment. GameNight réessaie automatiquement ; si rien n’apparaît dans les prochains jours, préviens le staff de ta communauté.",
 };
 
 export interface TeamSpaceAlertRow {

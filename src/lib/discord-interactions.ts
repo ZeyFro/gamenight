@@ -282,12 +282,13 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
   const commandTimestamp = Number(input.timestamp);
   if (!Number.isFinite(commandTimestamp) || Math.abs(Date.now() / 1000 - commandTimestamp) > 300) return { status: 400 };
 
-  if (interaction.data?.name === "equipe") {
+  if (interaction.data?.name === "famille" || interaction.data?.name === "equipe") {
+    // `/famille` (nouvelle commande, derrière DISCORD_FAMILLE_COMMAND_ENABLED) ; `/equipe` reste l'alias.
     const { handleSignedTeamCommand } = await import("@/lib/discord-team-command");
     return handleSignedTeamCommand(json);
   }
   if (interaction.data?.name === "projet") {
-    // Façade « projet » sur les mêmes équipes et services que /equipe ; réponse différée par `runTeam`.
+    // Façade « projet » sur les mêmes familles et services que /famille ; réponse différée par `runTeam`.
     const { handleSignedProjectCommand } = await import("@/lib/discord-project-command");
     return handleSignedProjectCommand(json);
   }

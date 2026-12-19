@@ -35,7 +35,7 @@ export const PROFIL_ONGLETS: readonly ProfilOnglet[] = [
       { href: "/profil/defis", label: "Mes défis" },
       { href: "/tower", label: "The Tower" },
       { href: "/tower/palmares", label: "Palmarès Tower" },
-      { href: "/equipes", label: "Mes équipes" },
+      { href: "/equipes", label: "Mes familles" },
     ],
   },
   {

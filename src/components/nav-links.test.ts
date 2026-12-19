@@ -77,8 +77,8 @@ describe("onglets de section", () => {
   });
 
   it("Moi regroupe profil, potes, équipes et notifications (celle-ci derrière son interrupteur)", () => {
-    expect(sectionTabsFor("/potes", flags)?.tabs.map(({ label }) => label)).toEqual(["Profil", "Potes", "Équipes", "Notifications"]);
-    expect(sectionTabsFor("/potes", { ...flags, notifications: false })?.tabs.map(({ label }) => label)).toEqual(["Profil", "Potes", "Équipes"]);
+    expect(sectionTabsFor("/potes", flags)?.tabs.map(({ label }) => label)).toEqual(["Profil", "Potes", "Familles", "Notifications"]);
+    expect(sectionTabsFor("/potes", { ...flags, notifications: false })?.tabs.map(({ label }) => label)).toEqual(["Profil", "Potes", "Familles"]);
   });
 
   it("pas de barre sur les pages de détail ni hors section", () => {

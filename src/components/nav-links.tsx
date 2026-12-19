@@ -98,7 +98,7 @@ export const SECTION_TABS: readonly { id: string; label: string; tabs: readonly 
   { id: "moi", label: "Moi", tabs: [
     { href: "/profil", label: "Profil" },
     { href: "/potes", label: "Potes" },
-    { href: "/equipes", label: "Équipes" },
+    { href: "/equipes", label: "Familles" },
     { href: "/notifications", label: "Notifications", requires: "notifications" },
   ] },
 ];

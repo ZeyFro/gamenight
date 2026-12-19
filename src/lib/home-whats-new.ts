@@ -121,7 +121,7 @@ async function loadRecruitingTeams(userId: string): Promise<WhatsNewItem[]> {
     type: "team",
     id: row.id,
     title: row.name,
-    subtitle: row.game?.name ?? "Équipe qui recrute",
+    subtitle: row.game?.name ?? "Famille qui recrute",
     href: "/equipes",
     date: row.updatedAt,
   }));

@@ -6,7 +6,7 @@
 /** Taille maximale d'une équipe créée par `/equipe creer` : un groupe d'amis de 30 à 50 joueurs doit tenir. Égale à `MAX_MEMBERS_PER_SPACE` (un salon Discord privé reste sous les 100 surcharges de permission), garde : test. */
 export const TEAM_COMMAND_MAX_MEMBERS = 50;
 /** Valeurs de remplissage des champs obligatoires du modèle pour une équipe créée par son seul nom. */
-export const TEAM_COMMAND_DEFAULT_DESCRIPTION = "Équipe créée depuis Discord.";
+export const TEAM_COMMAND_DEFAULT_DESCRIPTION = "Famille créée depuis Discord.";
 export const TEAM_COMMAND_DEFAULT_PLATFORM = "Multiplateforme";
 
 /** Une invitation envoyée par `/equipe inviter` expire au bout de 7 jours. */
@@ -38,10 +38,10 @@ export function parseTeamName(raw: string): TeamTextResult {
   const value = collapse(raw);
   const length = Array.from(value).length;
   if (length < TEAM_NAME_MIN || length > TEAM_NAME_MAX) {
-    return { ok: false, message: `Le nom de l’équipe doit faire de ${TEAM_NAME_MIN} à ${TEAM_NAME_MAX} caractères.` };
+    return { ok: false, message: `Le nom de la famille doit faire de ${TEAM_NAME_MIN} à ${TEAM_NAME_MAX} caractères.` };
   }
   if (LINK_LIKE.test(value) || !NAME_CHARACTERS.test(value)) {
-    return { ok: false, message: "Le nom de l’équipe ne peut contenir que des lettres, des chiffres, des espaces et - ' . & ! ? , ( ) + : pas de mention, de lien ni de mise en forme." };
+    return { ok: false, message: "Le nom de la famille ne peut contenir que des lettres, des chiffres, des espaces et - ' . & ! ? , ( ) + : pas de mention, de lien ni de mise en forme." };
   }
   return { ok: true, value };
 }
@@ -88,16 +88,16 @@ export function teamLeaveBlockMessage(reason: TeamLeaveBlockReason, context: { i
   switch (reason) {
     case "active_challenges": {
       const named = context.challengeTitle ? ` « ${context.challengeTitle} »` : "";
-      return `Ton équipe a un défi d’équipe en cours${named} : termine-le, ou demande à un arbitre (Gérer le serveur) de le retirer avec \`/tower-admin retirer-defi\` (option \`equipe\`), puis réessaie.`;
+      return `Ta famille a un défi de famille en cours${named} : termine-le, ou demande à un arbitre (Gérer le serveur) de le retirer avec \`/tower-admin retirer-defi\` (option \`equipe\`), puis réessaie.`;
     }
     case "open_report_or_appeal":
-      return "Un signalement ou une contestation est encore ouvert sur ton équipe : attends qu’un modérateur l’ait clos (ou écris au staff), puis réessaie.";
+      return "Un signalement ou une contestation est encore ouvert sur ta famille : attends qu’un modérateur l’ait clos (ou écris au staff), puis réessaie.";
     case "confirm_dissolution":
       return context.isCreator
-        ? "Tu es le dernier membre : quitter dissout l’équipe et supprime son salon. Si c’est ce que tu veux, utilise `/equipe dissoudre` et confirme."
-        : "Tu es le dernier membre : quitter dissout l’équipe et supprime son salon. Confirme depuis GameNight (page Équipes), en cochant « Confirmer la dissolution ».";
+        ? "Tu es le dernier membre : quitter dissout la famille et supprime son salon. Si c’est ce que tu veux, utilise `/famille dissoudre` et confirme."
+        : "Tu es le dernier membre : quitter dissout la famille et supprime son salon. Confirme depuis GameNight (page Familles), en cochant « Confirmer la dissolution ».";
     case "leader":
-      return "Tu es seul dans l’équipe : tu ne peux la quitter qu’en la dissolvant. Utilise `/equipe dissoudre` (réservé au créateur) ou confirme depuis GameNight (page Équipes).";
+      return "Tu es seul dans la famille : tu ne peux la quitter qu’en la dissolvant. Utilise `/famille dissoudre` (réservé au créateur) ou confirme depuis GameNight (page Familles).";
   }
 }
 

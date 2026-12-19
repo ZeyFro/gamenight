@@ -44,9 +44,9 @@ const RESULT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   "classifieds-ok": { ok: true, text: "Réglage des petites annonces enregistré." },
   "classifieds-invalid": { ok: false, text: "Demande invalide." },
   "classifieds-unavailable": { ok: false, text: "Seule une communauté active peut activer les annonces." },
-  "teams-ok": { ok: true, text: "Réglage des équipes enregistré." },
+  "teams-ok": { ok: true, text: "Réglage des familles enregistré." },
   "teams-invalid": { ok: false, text: "Demande invalide." },
-  "teams-unavailable": { ok: false, text: "Seule une communauté active peut activer les équipes." },
+  "teams-unavailable": { ok: false, text: "Seule une communauté active peut activer les familles." },
   "tower-challenges-ok": { ok: true, text: "Réglage « The Tower (défis) » enregistré." },
   "tower-challenges-invalid": { ok: false, text: "Demande invalide." },
   "tower-challenges-unavailable": { ok: false, text: "Seule une communauté active peut activer The Tower." },
@@ -194,7 +194,7 @@ function CommunityCard({ community: c }: { community: AdminCommunityRow }) {
         <form action={setCommunityTeamsAction} className="flex items-center justify-between gap-3 border-t border-border pt-4">
           <input type="hidden" name="communityId" value={c.id} />
           <input type="hidden" name="enabled" value={String(!c.communityTeamsEnabled)} />
-          <p className="text-sm text-muted">Équipes et projets durables : {c.communityTeamsEnabled ? "activés" : "désactivés"}. Aucun message Discord n’est envoyé.</p>
+          <p className="text-sm text-muted">Familles et projets durables : {c.communityTeamsEnabled ? "activés" : "désactivés"}. Aucun message Discord n’est envoyé.</p>
           <Button type="submit" size="sm">{c.communityTeamsEnabled ? "Désactiver" : "Activer"}</Button>
         </form>
       )}

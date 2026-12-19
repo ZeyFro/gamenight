@@ -47,7 +47,7 @@ const STEPS: readonly Step[] = [
 
 const DISCORD_COMMANDS: readonly { command: string; text: string }[] = [
   { command: "/aide", text: "la liste complète des commandes disponibles sur le serveur." },
-  { command: "/profil", text: "ton étage, ton niveau, tes badges et tes équipes." },
+  { command: "/profil", text: "ton étage, ton niveau, tes badges et tes familles." },
   { command: "/soiree", text: "voir, rejoindre ou créer une soirée sans quitter Discord." },
 ];
 

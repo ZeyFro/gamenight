@@ -46,7 +46,7 @@ import { GAME_RANK_LABELS } from "@/lib/game-rank-import";
 
 const GAME_STYLE_QUIZ_QUESTIONS = [
   { question: "Qu’est-ce qui te motive le plus pendant une partie ?", options: [["tryharder", "Atteindre l’objectif et gagner"], ["ambianceur", "Passer un bon moment ensemble"], ["stratege", "Trouver le meilleur plan"], ["chaos", "Tenter des choses inattendues"]] },
-  { question: "Quand l’équipe est bloquée, tu as plutôt envie de…", options: [["tryharder", "Relancer l’effort pour avancer"], ["ambianceur", "Garder tout le monde de bonne humeur"], ["stratege", "Analyser les options et coordonner"], ["chaos", "Essayer une idée surprenante"]] },
+  { question: "Quand la famille est bloquée, tu as plutôt envie de…", options: [["tryharder", "Relancer l’effort pour avancer"], ["ambianceur", "Garder tout le monde de bonne humeur"], ["stratege", "Analyser les options et coordonner"], ["chaos", "Essayer une idée surprenante"]] },
   { question: "Dans un jeu que tu connais peu, tu préfères…", options: [["tryharder", "Apprendre vite les mécaniques pour progresser"], ["ambianceur", "Découvrir le jeu avec les autres"], ["stratege", "Comprendre les rôles et les possibilités"], ["chaos", "Explorer librement sans trop prévoir"]] },
   { question: "Ta soirée idéale ressemble plutôt à…", options: [["tryharder", "Des objectifs à relever"], ["ambianceur", "Des échanges et des rires"], ["stratege", "Des décisions à construire ensemble"], ["chaos", "Des rebondissements imprévisibles"]] },
 ] as const;
@@ -183,8 +183,8 @@ export async function ParametresView({ params, group }: { params: ParametresPara
   const jeuxBlocks = (
     <>
       <StaggerItem><Card className="flex flex-col gap-4">
-        <h2 className="font-semibold">Mon style de jeu en équipe</h2>
-        <p className="text-sm text-muted">Évalue chaque tendance de 0 (pas du tout) à 5 (beaucoup). Ces préférences servent à équilibrer les équipes de ta communauté.</p>
+        <h2 className="font-semibold">Mon style de jeu en famille</h2>
+        <p className="text-sm text-muted">Évalue chaque tendance de 0 (pas du tout) à 5 (beaucoup). Ces préférences servent à équilibrer les familles de ta communauté.</p>
         {style === "ok" && <p role="status" className="text-sm text-accent">Profil enregistré.</p>}
         {style === "quiz_ok" && <p role="status" className="text-sm text-accent">Quiz enregistré : {quizLeaders.length > 0 ? quizLeaders.length === 1 ? `ton style dominant est ${quizLeaders[0]}` : `ton profil est mixte (${quizLeaders.join(" / ")})` : "profil prêt"}. Tu peux toujours ajuster les scores manuellement.</p>}
         {style === "invalide" && <p role="alert" className="text-sm text-destructive">Choisis une valeur entre 0 et 5 pour chaque tendance.</p>}

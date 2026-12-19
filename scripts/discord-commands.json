@@ -53,7 +53,7 @@
       {
         "type": 1,
         "name": "equipe",
-        "description": "Ouvre le défi quotidien de tes équipes"
+        "description": "Ouvre le défi quotidien de tes familles"
       }
     ]
   },
@@ -238,12 +238,12 @@
       {
         "type": 1,
         "name": "importer-equipe",
-        "description": "Importe une fois le pack de départ des défis d'équipe"
+        "description": "Importe une fois le pack de départ des défis de famille"
       },
       {
         "type": 1,
         "name": "retirer-defi",
-        "description": "Retire le défi solo (ou, avec equipe, le défi d’équipe) en cours d’un joueur",
+        "description": "Retire le défi solo (ou, avec equipe, le défi de famille) en cours d’un joueur",
         "options": [
           {
             "type": 6,
@@ -254,7 +254,7 @@
           {
             "type": 5,
             "name": "equipe",
-            "description": "Oui : retire le défi d’équipe en cours de l’équipe du joueur (au lieu de son défi solo)",
+            "description": "Oui : retire le défi de famille en cours de la famille du joueur (au lieu de son défi solo)",
             "required": false
           }
         ]
@@ -262,9 +262,9 @@
     ]
   },
   {
-    "name": "equipe",
+    "name": "famille",
     "type": 1,
-    "description": "Crée, rejoins et gère ton équipe de ce serveur",
+    "description": "Crée, rejoins et gère ta famille de ce serveur",
     "default_member_permissions": null,
     "integration_types": [
       0
@@ -276,22 +276,22 @@
       {
         "type": 1,
         "name": "liste",
-        "description": "Liste les équipes qui recrutent dans ce serveur"
+        "description": "Liste les familles qui recrutent dans ce serveur"
       },
       {
         "type": 1,
         "name": "moi",
-        "description": "Retrouve ton équipe dans ce serveur"
+        "description": "Retrouve ta famille dans ce serveur"
       },
       {
         "type": 1,
         "name": "rejoindre",
-        "description": "Rejoins une équipe qui recrute",
+        "description": "Rejoins une famille qui recrute",
         "options": [
           {
             "type": 3,
-            "name": "equipe_id",
-            "description": "Identifiant affiché par /equipe liste",
+            "name": "famille_id",
+            "description": "Identifiant affiché par /famille liste (ou /equipe liste)",
             "required": true,
             "min_length": 1,
             "max_length": 191
@@ -301,12 +301,12 @@
       {
         "type": 1,
         "name": "creer",
-        "description": "Crée ton équipe (jusqu’à 50 joueurs) avec son salon privé",
+        "description": "Crée ta famille (jusqu’à 50 joueurs) avec son salon privé",
         "options": [
           {
             "type": 3,
             "name": "nom",
-            "description": "Nom de l’équipe (3 à 32 caractères)",
+            "description": "Nom de la famille (3 à 32 caractères)",
             "required": true,
             "min_length": 3,
             "max_length": 32
@@ -336,7 +336,7 @@
       {
         "type": 1,
         "name": "inviter",
-        "description": "Invite un membre du serveur dans ton équipe (message privé)",
+        "description": "Invite un membre du serveur dans ta famille (message privé)",
         "options": [
           {
             "type": 6,
@@ -349,12 +349,12 @@
       {
         "type": 1,
         "name": "quitter",
-        "description": "Quitte ton équipe"
+        "description": "Quitte ta famille"
       },
       {
         "type": 1,
         "name": "dissoudre",
-        "description": "Dissout ton équipe (créateur seulement, avec confirmation)"
+        "description": "Dissout ta famille (créateur seulement, avec confirmation)"
       },
       {
         "type": 1,
@@ -364,7 +364,7 @@
           {
             "type": 6,
             "name": "membre",
-            "description": "Le membre de ton équipe",
+            "description": "Le membre de ta famille",
             "required": true
           },
           {
@@ -380,7 +380,130 @@
       {
         "type": 1,
         "name": "infos",
-        "description": "Affiche ton équipe : membres, titres et salon (réponse privée)"
+        "description": "Affiche ta famille : membres, titres et salon (réponse privée)"
+      }
+    ]
+  },
+  {
+    "name": "equipe",
+    "type": 1,
+    "description": "Alias de /famille : crée, rejoins et gère ta famille de ce serveur",
+    "default_member_permissions": null,
+    "integration_types": [
+      0
+    ],
+    "contexts": [
+      0
+    ],
+    "options": [
+      {
+        "type": 1,
+        "name": "liste",
+        "description": "Liste les familles qui recrutent dans ce serveur"
+      },
+      {
+        "type": 1,
+        "name": "moi",
+        "description": "Retrouve ta famille dans ce serveur"
+      },
+      {
+        "type": 1,
+        "name": "rejoindre",
+        "description": "Rejoins une famille qui recrute",
+        "options": [
+          {
+            "type": 3,
+            "name": "equipe_id",
+            "description": "Identifiant affiché par /famille liste (ou /equipe liste)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 191
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "creer",
+        "description": "Crée ta famille (jusqu’à 50 joueurs) avec son salon privé",
+        "options": [
+          {
+            "type": 3,
+            "name": "nom",
+            "description": "Nom de la famille (3 à 32 caractères)",
+            "required": true,
+            "min_length": 3,
+            "max_length": 32
+          },
+          {
+            "type": 3,
+            "name": "mode",
+            "description": "Ouvert, sur candidature ou sur invitation",
+            "required": false,
+            "choices": [
+              {
+                "name": "Ouvert — rejoindre directement",
+                "value": "OPEN"
+              },
+              {
+                "name": "Candidature — validation du capitaine",
+                "value": "APPLICATION"
+              },
+              {
+                "name": "Sur invitation",
+                "value": "INVITE_ONLY"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "inviter",
+        "description": "Invite un membre du serveur dans ta famille (message privé)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "La personne à inviter",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "quitter",
+        "description": "Quitte ta famille"
+      },
+      {
+        "type": 1,
+        "name": "dissoudre",
+        "description": "Dissout ta famille (créateur seulement, avec confirmation)"
+      },
+      {
+        "type": 1,
+        "name": "titre",
+        "description": "Donne un titre honorifique à un membre (créateur seulement)",
+        "options": [
+          {
+            "type": 6,
+            "name": "membre",
+            "description": "Le membre de ta famille",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "titre",
+            "description": "chef, adjoint, membre ou un titre court (24 caractères)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 24
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "infos",
+        "description": "Affiche ta famille : membres, titres et salon (réponse privée)"
       }
     ]
   },
@@ -473,7 +596,7 @@
   {
     "name": "profil",
     "type": 1,
-    "description": "Ton étage, ton niveau, tes badges et tes équipes",
+    "description": "Ton étage, ton niveau, tes badges et tes familles",
     "default_member_permissions": null,
     "integration_types": [
       0

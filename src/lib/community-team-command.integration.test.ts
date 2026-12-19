@@ -113,7 +113,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
   describe("création par le nom seul", () => {
     it("crée l'équipe avec le seul nom : créateur chef, 50 places, sans jeu, un seul événement de provisionnement", async () => {
       enableSpaces();
-      expect(await create("Apex Squad")).toContain("Équipe **Apex Squad** créée");
+      expect(await create("Apex Squad")).toContain("Famille **Apex Squad** créée");
       const team = await teamOf();
       expect(team).toMatchObject({ name: "Apex Squad", gameId: null, createdById: ids.creator, captainId: ids.creator, maxMembers: 50, isRecruiting: true });
       expect(team.members.map((m) => m.userId)).toEqual([ids.creator]);
@@ -130,7 +130,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
 
     it.each([["trop court", "ab"], ["mention", "@everyone"], ["lien", "https://discord.gg/x"], ["salon", "#hall"]])("refuse un nom invalide (%s) sans rien écrire", async (_label, name) => {
       const reply = await create(name);
-      expect(reply).toMatch(/nom de l’équipe/);
+      expect(reply).toMatch(/nom de la famille/);
       expect(await db.communityTeam.count()).toBe(0);
     });
 
@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       for (let i = 0; i < 3; i++) {
         await db.communityTeam.create({ data: { communityId: ids.community, gameId: null, createdById: ids.creator, captainId: ids.creator, name: `Ancienne ${i}`, description: "Équipe historique.", platform: "PC", maxMembers: 4, isRecruiting: false } });
       }
-      expect(await create("Quatrième")).toContain("3 équipes ces dernières 24 h");
+      expect(await create("Quatrième")).toContain("3 familles ces dernières 24 h");
     });
   });
 
@@ -186,7 +186,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
 
     it("refuse : non-membre de l'équipe, invité non connecté, hors communauté, déjà membre, dans une autre équipe, soi-même, bot", async () => {
       // Bob n'a pas d'équipe : il ne peut pas inviter.
-      expect(await invite(did(2), did(3))).toContain("pas d’équipe");
+      expect(await invite(did(2), did(3))).toContain("pas de famille");
       // Compte GameNight inconnu.
       expect(await invite(CREATOR, did(99))).toContain("doit d’abord se connecter à GameNight");
       // Compte connu mais sans Membership ACTIVE dans cette communauté.
@@ -197,16 +197,16 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       expect(await run("inviter", CREATOR, [{ name: "membre", value: did(3) }], { targetIsBot: true })).toContain("bot");
       // Déjà membre.
       await join(ids.bob, did(2));
-      expect(await invite(CREATOR, did(2))).toContain("fait déjà partie de ton équipe");
+      expect(await invite(CREATOR, did(2))).toContain("fait déjà partie de ta famille");
       // Dans une autre équipe.
       await teams.createCommunityTeam({ userId: ids.carl, communityId: ids.community, gameId: null, name: "Les Loups", description: "Équipe créée depuis Discord.", platform: "Multiplateforme", maxMembers: 50 });
-      expect(await invite(CREATOR, did(3))).toContain("fait déjà partie d’une équipe");
+      expect(await invite(CREATOR, did(3))).toContain("fait déjà partie d’une famille");
       expect(await db.communityTeamInvitation.count({ where: { inviteeId: { in: [ids.carl, ids.dina] } } })).toBe(0);
     });
 
     it("refuse si la personne vient de quitter une équipe (délai de 7 jours) ou a coupé les MP", async () => {
       await db.membership.update({ where: { communityId_userId: { communityId: ids.community, userId: ids.carl } }, data: { lastTeamLeftAt: new Date() } });
-      expect(await invite(CREATOR, did(3))).toMatch(/Cette personne ne peut pas rejoindre d’équipe jusqu’au \p{L}+\. \d{1,2} \p{L}+\.? à \d{2}:\d{2}/u);
+      expect(await invite(CREATOR, did(3))).toMatch(/Cette personne ne peut pas rejoindre de famille jusqu’au \p{L}+\. \d{1,2} \p{L}+\.? à \d{2}:\d{2}/u);
       await db.user.update({ where: { id: ids.dina }, data: { silenceReminders: true } });
       expect(await invite(CREATOR, did(4))).toContain("pas recevoir de messages privés");
       expect(await db.communityTeamInvitation.count()).toBe(0);
@@ -270,7 +270,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       await invite(CREATOR, did(2));
       const id = (await invitationFor(ids.bob)).id;
       const message = await press(`gn:equipe:acc:${id}`, did(2));
-      expect(message).toContain("Bienvenue dans l’équipe **Apex Squad**");
+      expect(message).toContain("Bienvenue dans la famille **Apex Squad**");
       expect((await teamOf()).members.map((m) => m.userId).sort()).toEqual([ids.creator, ids.bob].sort());
       expect((await invitationFor(ids.bob)).status).toBe("ACCEPTED");
       const sync = await db.notificationEvent.findMany({ where: { eventType: "TEAM_SPACE_SYNC" } });
@@ -325,7 +325,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       await invite(CREATOR, did(2));
       const id = (await invitationFor(ids.bob)).id;
       await teams.createCommunityTeam({ userId: ids.bob, communityId: ids.community, gameId: null, name: "Les Loups", description: "Équipe créée depuis Discord.", platform: "Multiplateforme", maxMembers: 50 });
-      expect(await press(`gn:equipe:acc:${id}`, did(2))).toContain("fais déjà partie d’une équipe");
+      expect(await press(`gn:equipe:acc:${id}`, did(2))).toContain("fais déjà partie d’une famille");
     });
 
     it("les boutons refusent un corps périmé ou d'une autre application", () => {
@@ -405,13 +405,13 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       expect((await teamOf()).members.map((m) => m.userId)).toEqual([ids.creator]);
       const sync = await db.notificationEvent.findMany({ where: { eventType: "TEAM_SPACE_SYNC", payload: { path: ["discordId"], equals: did(2) } } });
       expect(sync.length).toBeGreaterThan(0);
-      expect(text(await run("quitter", did(2)))).toContain("pas d’équipe");
+      expect(text(await run("quitter", did(2)))).toContain("pas de famille");
       expect(await invite(CREATOR, did(2))).toContain("jusqu’au");
     });
 
-    it("le dernier membre ne peut pas quitter sans dissoudre : message qui dit quoi faire (créateur : /equipe dissoudre)", async () => {
+    it("le dernier membre ne peut pas quitter sans dissoudre : message qui dit quoi faire (créateur : /famille dissoudre)", async () => {
       await run("quitter", did(2));
-      expect(text(await run("quitter", CREATOR))).toContain("`/equipe dissoudre`");
+      expect(text(await run("quitter", CREATOR))).toContain("`/famille dissoudre`");
       expect((await teamOf()).members).toHaveLength(1);
     });
 
@@ -437,7 +437,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       expect(typeof reply).not.toBe("string");
       const { content, components: rows } = reply as { content: string; components: Array<{ components: Array<{ custom_id: string; label: string }> }> };
       expect(content).toContain("Confirme");
-      expect(rows[0].components.map((c) => c.label)).toEqual(["Dissoudre l’équipe", "Annuler"]);
+      expect(rows[0].components.map((c) => c.label)).toEqual(["Dissoudre la famille", "Annuler"]);
       expect((await teamOf()).members).toHaveLength(2);
       const [confirm, cancel] = rows[0].components.map((c) => c.custom_id);
       // Annuler : rien ne change.
@@ -539,8 +539,8 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       const resolution = await dispatch.DISPATCH_RESOLVER.resolve({ delivery: delivery as never, event: delivery.event, now: new Date() });
       expect(resolution).toMatchObject({ eligible: true, action: { kind: "send_channel_message", channelId: "chan-1" } });
       const message = (resolution as { action: { message: { content: string; allowedMentions: unknown } } }).action.message;
-      expect(message.content).toContain("Bienvenue dans l’équipe **Apex Squad**");
-      expect(message.content).toContain("/equipe inviter");
+      expect(message.content).toContain("Bienvenue dans la famille **Apex Squad**");
+      expect(message.content).toContain("/famille inviter");
       expect(message.content).toContain("/soiree creer");
       expect(message.content).toContain("TempVoice");
       expect(message.content).not.toMatch(/@everyone|@here|<@/);

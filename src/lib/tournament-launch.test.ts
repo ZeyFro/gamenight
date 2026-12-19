@@ -14,7 +14,7 @@ describe("lancement anticipé d'un tournoi : minimum d'inscrits affiché", () =>
     expect(canLaunchTournament(4, 8, "TEAMS")).toBe(true);
     expect(canLaunchTournament(5, 8, "TEAMS")).toBe(false);
     expect(canLaunchTournament(6, 8, "TEAMS")).toBe(true);
-    expect(launchBlockedMessage(5, 8, "TEAMS")).toBe("Il faut un nombre pair d'inscrits pour lancer un tournoi par équipes.");
+    expect(launchBlockedMessage(5, 8, "TEAMS")).toBe("Il faut un nombre pair d'inscrits pour lancer un tournoi par familles.");
   });
   it("2 inscrits sur un tournoi de 8 places : lancement impossible, message explicite (le cas du POST 200 sans effet)", () => {
     expect(canLaunchTournament(2, 8, "INDIVIDUAL")).toBe(false);

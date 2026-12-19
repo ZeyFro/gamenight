@@ -177,7 +177,7 @@ describe("bloc « Ça bouge sur The Tower »", () => {
     expect(screen.getByText("Soirée")).toBeTruthy();
     expect(screen.getByText("Projet")).toBeTruthy();
     expect(screen.getByText("Joueur")).toBeTruthy();
-    expect(screen.getByText("Équipe")).toBeTruthy();
+    expect(screen.getByText("Famille")).toBeTruthy();
   });
 
   it("badge « Nouveau » à 47 h, absent à 49 h", () => {

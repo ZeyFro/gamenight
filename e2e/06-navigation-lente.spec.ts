@@ -64,7 +64,7 @@ const MENU: { name: string; path: string }[] = [
 const SECTION_TABS: { start: string; tabs: { name: string; path: string }[] }[] = [
   { start: "/sessions", tabs: [{ name: "Calendrier", path: "/calendrier" }, { name: "Roulette", path: "/roulette" }, { name: "Tournois", path: "/tournois" }, { name: "Soirées", path: "/sessions" }] },
   { start: "/tower", tabs: [{ name: "Classement", path: "/classement" }, { name: "Saisons", path: "/saisons" }, { name: "Ascension", path: "/ascension" }, { name: "Défis", path: "/tower" }] },
-  { start: "/profil", tabs: [{ name: "Potes", path: "/potes" }, { name: "Équipes", path: "/equipes" }, { name: "Notifications", path: "/notifications" }, { name: "Profil", path: "/profil" }] },
+  { start: "/profil", tabs: [{ name: "Potes", path: "/potes" }, { name: "Familles", path: "/equipes" }, { name: "Notifications", path: "/notifications" }, { name: "Profil", path: "/profil" }] },
 ];
 
 for (const [label, viewport] of [

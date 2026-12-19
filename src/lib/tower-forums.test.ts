@@ -71,7 +71,7 @@ describe("recherche dans les trois forums The Tower", () => {
       { label: "Recherche de joueurs", suggestedTags: expect.arrayContaining(["PC"]), posts: [
         { title: "Coop Pokémon", tags: ["PC"], url: `https://discord.com/channels/${guildId}/${match.id}` },
       ] },
-      { label: "Recrutement d’équipes", posts: [] },
+      { label: "Recrutement de familles", posts: [] },
       { label: "Projets et aventures", posts: [{ title: "Équipe du vendredi", tags: ["Pokémon"] }] },
     ] });
   });

@@ -93,7 +93,7 @@ export const BOOSTER_PERK_DEFINITIONS = [
   },
   {
     key: "teamSpaceCustomization",
-    label: `Personnalisation de l’espace d’équipe : description (${BOOSTER_TEAM_DESCRIPTION_CHARS} caractères) et emoji`,
+    label: `Personnalisation de l’espace de famille : description (${BOOSTER_TEAM_DESCRIPTION_CHARS} caractères) et emoji`,
     availability: "PREPARING",
     surface: "BOTH",
   },
@@ -140,7 +140,7 @@ export interface BoosterStatusInput {
 /** Ligne lisible pour `/boost` et le profil ; horodatage Discord quand il est connu. */
 export function describeBoosterStatus(input: BoosterStatusInput): string {
   if (!input.active) {
-    return "Tu ne boosts pas le serveur en ce moment. Les avantages de soutien sont inactifs ; tes données personnelles et tes équipes restent intactes.";
+    return "Tu ne boosts pas le serveur en ce moment. Les avantages de soutien sont inactifs ; tes données personnelles et tes familles restent intactes.";
   }
   const since = input.since ? Date.parse(input.since) : Number.NaN;
   if (!Number.isFinite(since)) return "Tu boosts le serveur. Statut de soutien vérifié.";

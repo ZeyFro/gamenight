@@ -14,14 +14,14 @@ import {
   respondToChallengeAction,
 } from "./actions";
 
-export const metadata = pageMetadata("Rivalités d'équipe");
+export const metadata = pageMetadata("Rivalités de famille");
 
 const RESULTS: Record<string, string> = {
   proposed: "Défi envoyé au capitaine adverse.", accepted: "Défi accepté.", declined: "Défi refusé.", cancelled: "Défi annulé.",
   reported: "Résultat déclaré : l'autre capitaine doit le confirmer.", confirmed: "Résultat confirmé.", disputed: "Résultat contesté : il doit être redéclaré.",
-  forbidden: "Seul le capitaine concerné peut faire cette action.", pair_open: "Un défi est déjà en cours entre ces deux équipes.",
-  too_many: "Trop de défis en cours pour l'une des équipes.", same_team: "Choisis une autre équipe.", invalid: "Vérifie les informations saisies.",
-  expired: "Cette proposition a expiré.", rate: "Trop de demandes, réessaie dans une minute.", missing: "Défi ou équipe introuvable.",
+  forbidden: "Seul le capitaine concerné peut faire cette action.", pair_open: "Un défi est déjà en cours entre ces deux familles.",
+  too_many: "Trop de défis en cours pour l'une des familles.", same_team: "Choisis une autre famille.", invalid: "Vérifie les informations saisies.",
+  expired: "Cette proposition a expiré.", rate: "Trop de demandes, réessaie dans une minute.", missing: "Défi ou famille introuvable.",
 };
 const STATUS_LABELS: Record<string, string> = {
   PROPOSED: "Proposé", ACCEPTED: "Accepté", RESULT_REPORTED: "Résultat à confirmer", COMPLETED: "Terminé", DECLINED: "Refusé", CANCELLED: "Annulé", EXPIRED: "Expiré",
@@ -47,7 +47,7 @@ export default async function TeamRivalriesPage({ params, searchParams }: { para
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
-        <Link href="/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Équipes</Link>
+        <Link href="/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Familles</Link>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">⚔️ Rivalités — {view.team.name}</h1>
         <p className="mt-2 text-sm text-muted">Les capitaines se défient et confirment ensemble chaque résultat. Aucun XP ni étage n&apos;est en jeu.</p>
       </header>
@@ -62,8 +62,8 @@ export default async function TeamRivalriesPage({ params, searchParams }: { para
         <Card>
           <form action={proposeChallengeAction} className="grid gap-3">
             <input type="hidden" name="teamId" value={view.team.id} />
-            <h2 className="font-semibold text-foreground">Défier une équipe</h2>
-            <label className="grid gap-1 text-sm text-foreground">Équipe adverse
+            <h2 className="font-semibold text-foreground">Défier une famille</h2>
+            <label className="grid gap-1 text-sm text-foreground">Famille adverse
               <select name="opponentTeamId" required className="rounded-lg border border-border bg-background px-3 py-3 text-base">
                 {view.opponents.map((opponent) => <option key={opponent.id} value={opponent.id}>{opponent.name}</option>)}
               </select>

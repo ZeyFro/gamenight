@@ -44,13 +44,13 @@ export async function enqueueTeamSpaceWelcome(input: { communityId: string; team
 
 /** Texte du message (pur, testé) : pistes `/equipe inviter`, `/soiree creer` et vocaux temporaires, sans aucune mention. */
 export function teamWelcomeMessage(teamName: string): string {
-  const name = teamName.replace(/[@#`*_~|<>\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "l’équipe";
+  const name = teamName.replace(/[@#`*_~|<>\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "la famille";
   return [
-    `Bienvenue dans l’équipe **${name}** ! 🎉`,
-    "Ce salon est privé : seuls les membres de l’équipe et le bot le voient.",
-    "• Invite tes amis avec `/equipe inviter` (un membre à la fois, ils reçoivent un message privé avec Accepter / Refuser).",
+    `Bienvenue dans la famille **${name}** ! 🎉`,
+    "Ce salon est privé : seuls les membres de la famille et le bot le voient.",
+    "• Invite tes amis avec `/famille inviter` (un membre à la fois, ils reçoivent un message privé avec Accepter / Refuser).",
     "• Planifie une partie avec `/soiree creer`.",
-    "• Pour jouer à la voix, ouvre un vocal temporaire du serveur (TempVoice) : l’équipe n’a pas de salon vocal fixe.",
+    "• Pour jouer à la voix, ouvre un vocal temporaire du serveur (TempVoice) : la famille n’a pas de salon vocal fixe.",
   ].join("\n");
 }
 

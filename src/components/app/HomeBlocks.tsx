@@ -205,7 +205,7 @@ const WHATS_NEW_TYPE_LABELS: Record<string, string> = {
   session: "Soirée",
   project: "Projet",
   classified: "Joueur",
-  team: "Équipe",
+  team: "Famille",
 };
 
 export interface HomeWhatsNewItem {

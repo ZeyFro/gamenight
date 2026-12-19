@@ -102,7 +102,7 @@ export const teamInvitationResolver: DeliveryResolver = {
         action: {
           kind: "send_direct_message", userId: invitation.invitedBy.discordId,
           message: {
-            content: `Ton invitation à rejoindre l’équipe **${plain(invitation.team.name)}** n’a pas pu être remise à ${plain(invitation.invitee.discordName)} : ses messages privés sont fermés ou bloqués pour ce bot. Demande-lui de les ouvrir (paramètres de confidentialité du serveur), puis relance \`/equipe inviter\`.`,
+            content: `Ton invitation à rejoindre la famille **${plain(invitation.team.name)}** n’a pas pu être remise à ${plain(invitation.invitee.discordName)} : ses messages privés sont fermés ou bloqués pour ce bot. Demande-lui de les ouvrir (paramètres de confidentialité du serveur), puis relance \`/famille inviter\`.`,
             allowedMentions: { parse: [] },
           },
         },
@@ -117,7 +117,7 @@ export const teamInvitationResolver: DeliveryResolver = {
       action: {
         kind: "send_direct_message", userId: invitation.invitee.discordId,
         message: {
-          content: `${plain(invitation.invitedBy.discordName)} t’invite à rejoindre l’équipe **${plain(invitation.team.name)}** (${invitation.team._count.members} ${plural(invitation.team._count.members, "membre")}). Tu auras accès à son salon privé. L’invitation expire <t:${unix}:R>.`,
+          content: `${plain(invitation.invitedBy.discordName)} t’invite à rejoindre la famille **${plain(invitation.team.name)}** (${invitation.team._count.members} ${plural(invitation.team._count.members, "membre")}). Tu auras accès à son salon privé. L’invitation expire <t:${unix}:R>.`,
           components: teamInviteComponents(event.sourceId),
           allowedMentions: { parse: [] },
         },

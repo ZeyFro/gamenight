@@ -56,6 +56,7 @@ export function commandStates(env: NodeJS.ProcessEnv = process.env) {
     tower: env.TOWER_CHALLENGES_ENABLED === "true",
     setup: env.COMMUNITY_SETUP_COMMAND_ENABLED === "true",
     profile: env.DISCORD_PROFILE_COMMAND_ENABLED === "true",
+    famille: env.DISCORD_FAMILLE_COMMAND_ENABLED === "true",
     notifs: env.DISCORD_NOTIFS_COMMAND_ENABLED === "true",
     boost: env.DISCORD_BOOSTER_ENABLED === "true",
     sessions: env.DISCORD_SESSION_COMMAND_ENABLED === "true",
@@ -76,14 +77,14 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     "Ces commandes marchent dans tous les salons du serveur. Seules les preuves de défi se postent dans ⚡・épreuves.",
     "**Pour toi**",
     `• \`/aide\` — cette liste.`,
-    `• \`/profil\` — ton étage, ton niveau, tes badges et tes équipes (${state(flags.profile)}).`,
+    `• \`/profil\` — ton étage, ton niveau, tes badges et tes familles (${state(flags.profile)}).`,
     `• \`/notifs\` — tes réglages de notifications, affichés et modifiables en privé (${state(flags.notifs)}).`,
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
     `• \`/boost\` — tes avantages de soutien : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
     `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans n’importe quel salon (preuves dans ⚡・épreuves).`,
     "• Preuve Tower : un seul votant distinct de l’auteur suffit (vote de 24 h, prolongé une fois de 24 h sans votant).",
-    "• `/equipe` — `liste`, `moi`, `rejoindre`, `creer` (ton équipe en un nom, jusqu’à 50 joueurs, un salon privé), `inviter` (tes amis reçoivent un message privé Accepter / Refuser), `quitter`, `dissoudre` (créateur), `titre` (créateur, honorifique), `infos` (selon l’activation des équipes sur ton serveur).",
-    `• \`/projet\` — équipes existantes : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `recrutement`, `espace`" : ""} (pour créer une équipe : \`/equipe creer\`) (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
+    `• \`/famille\` — \`liste\`, \`moi\`, \`rejoindre\`, \`creer\` (ta famille en un nom, jusqu’à 50 joueurs, un salon privé), \`inviter\` (tes amis reçoivent un message privé Accepter / Refuser), \`quitter\`, \`dissoudre\` (créateur), \`titre\` (créateur, honorifique), \`infos\` (${state(flags.famille)}) ; \`/equipe\` reste l’alias. Selon l’activation des familles sur ton serveur.`,
+    `• \`/projet\` — projets de famille : \`liste\`, \`voir\`${flags.projectWrite ? ", `rejoindre`, `quitter`, `recrutement`, `espace`" : ""} (pour créer une famille : \`/famille creer\`) (${flags.project ? (flags.projectWrite ? "actif" : "lecture seule, écriture en attente d’activation") : "en attente d’activation"}).`,
     `• \`/soiree\` — soirées : \`liste\`, \`voir\`, \`creer\`, \`rejoindre\`, \`quitter\` (${state(flags.sessions)}).`,
     `• \`/tournoi\` — tournois : \`liste\`, \`voir\`, \`inscription\`, \`desinscription\`, \`mes-inscriptions\` (${state(flags.tournaments)}).`,
     `• \`/joueurs\` — recherche de partenaires : \`chercher\`, \`annonces\`, \`mes-annonces\`, \`publier\`, \`retirer\` (${state(flags.players)}).`,
@@ -124,10 +125,10 @@ export function renderProfile(profile: CommunityProfileView): string {
     if (styles.length) lines.push(`Style et vitrine : ${styles.slice(0, 8).join(" · ")}`);
   }
   if (profile.teams.length === 0) {
-    lines.push("Équipes : aucune pour le moment.");
+    lines.push("Familles : aucune pour le moment.");
   } else {
     lines.push(
-      "Équipes : " +
+      "Familles : " +
         profile.teams
           .map((team) => `**${team.name}** (${team.game})${team.captain ? " · capitaine" : ""} · ${team.members}/${teamCapacity(team.maxMembers)}`)
           .join(" · ")

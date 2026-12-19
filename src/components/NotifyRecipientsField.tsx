@@ -94,7 +94,7 @@ export function NotifyRecipientsField({
     select(eligible.map(({ id }) => id));
   }
 
-  const teamButton = <button type="button" onClick={() => chooseScope("team")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Équipe</button>;
+  const teamButton = <button type="button" onClick={() => chooseScope("team")} className="rounded-full border border-border px-3 py-1 text-xs font-medium">Famille</button>;
 
   if (potes.length === 0) return null;
 

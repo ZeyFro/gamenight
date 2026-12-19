@@ -70,7 +70,7 @@ export async function proposeChallenge(
       gameName: gameName ?? null, message: message ?? null, expiresAt: new Date(now.getTime() + CHALLENGE_PROPOSAL_TTL_MS),
     },
   });
-  await createNotification({ communityId, userId: captainIdOf(opponent), type: "REMINDER", title: "Défi d'une autre équipe", message: `${challenger.name} défie ${opponent.name}. Réponds depuis la fiche de ton équipe.` });
+  await createNotification({ communityId, userId: captainIdOf(opponent), type: "REMINDER", title: "Défi d'une autre famille", message: `${challenger.name} défie ${opponent.name}. Réponds depuis la fiche de ta famille.` });
   return { ok: true };
 }
 

@@ -244,7 +244,7 @@ describe("parcours Discord The Tower signé", () => {
     const join = await run(payload("gn:tower:join:team_attempt_1"));
     await join.runTower?.();
     expect(mocks.joinTeam).toHaveBeenCalledWith({ ...actor, attemptId: "team_attempt_1" });
-    expect(mocks.edit.mock.calls.at(-1)?.[0].content).toContain("Tu participes à ce défi d'équipe.");
+    expect(mocks.edit.mock.calls.at(-1)?.[0].content).toContain("Tu participes à ce défi de famille.");
   });
   // Audit du 23/11/2026 (1.5) : le capitaine confirme les participants ; boutons existants du bot, aucune commande à enregistrer.
   describe("confirmation des participants d'équipe par le capitaine", () => {
@@ -272,7 +272,7 @@ describe("parcours Discord The Tower signé", () => {
       expect(buttonsOf(mocks.edit.mock.calls.at(-1)?.[0]).some(item => item.custom_id.startsWith("gn:tower:confirm:"))).toBe(false);
       mocks.confirmTeam.mockResolvedValue({ status: "NOT_CAPTAIN" });
       const click = await run(payload("gn:tower:confirm:team_attempt_1:member_2")); await click.runTower?.();
-      expect(mocks.edit.mock.calls.at(-1)?.[0].content).toBe("Seul le capitaine de l'équipe peut confirmer les participants.");
+      expect(mocks.edit.mock.calls.at(-1)?.[0].content).toBe("Seul le capitaine de la famille peut confirmer les participants.");
     });
 
     it("un participant en attente voit la mention d'attente et n'a pas le bouton « Déposer la preuve »", async () => {

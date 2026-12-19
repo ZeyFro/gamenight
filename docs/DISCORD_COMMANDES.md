@@ -62,7 +62,8 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/gamenight` | setup | « Gérer le serveur » (`default_member_permissions` = 32) |
 | `/tower` | defi, progression, classement, vote, equipe | aucune restriction (tous les membres) |
 | `/tower-admin` | ajouter, ajouter-mesure, attribuer, defis, desactiver, importer, importer-equipe, retirer-defi | « Gérer le serveur » (32) |
-| `/equipe` | liste, moi, rejoindre, creer, inviter, quitter, dissoudre, titre, infos | aucune restriction (`dissoudre` et `titre` : créateur de l'équipe) |
+| `/famille` | liste, moi, rejoindre, creer, inviter, quitter, dissoudre, titre, infos | aucune restriction (`dissoudre` et `titre` : créateur de la famille) |
+| `/equipe` | liste, moi, rejoindre, creer, inviter, quitter, dissoudre, titre, infos (alias de `/famille`) | aucune restriction (`dissoudre` et `titre` : créateur de la famille) |
 | `/role` | chercher, attribuer, creer, retirer | aucune restriction |
 | `/aide` | aucune | aucune restriction |
 | `/profil` | aucune | aucune restriction |
@@ -71,25 +72,27 @@ Définies dans `scripts/discord-commands.json` (état de `main`), toutes enregis
 | `/joueurs` | annonces, chercher, mes-annonces, publier, retirer | aucune restriction |
 | `/soiree` | liste, voir, creer, rejoindre, quitter, postuler, retirer-candidature, admettre, refuser-candidature (les choix ne montrent que les soirées visibles et les transitions permises) | aucune restriction |
 | `/tournoi` | liste, voir, inscription, desinscription, mes-inscriptions | aucune restriction |
-| `/projet` | liste, voir, rejoindre, quitter, creer (renvoie vers `/equipe creer`), recrutement, espace | aucune restriction |
+| `/projet` | liste, voir, rejoindre, quitter, creer (renvoie vers `/famille creer`), recrutement, espace | aucune restriction |
 | `Signaler` (clic droit sur un message, type 3) | aucune | aucune restriction |
 
-Le manifeste compte **14 entrées** : 13 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` reste pour les vrais projets ; il ne crée plus d'équipe (`/projet creer` renvoie vers `/equipe creer`). `/projet espace` (demande d'espace) est conservé tel quel, à reconsidérer. Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
+Le manifeste compte **15 entrées** : 14 commandes `/…` et la commande contextuelle « Signaler » (clic droit sur un message → Applications → Signaler). `/projet` reste pour les vrais projets ; il ne crée plus de famille (`/projet creer` renvoie vers `/famille creer`). `/projet espace` (demande d'espace) est conservé tel quel, à reconsidérer. Messages prêts à publier dans chaque salon : [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
 
-## `/equipe` : créer et gérer son équipe (30 à 50 joueurs)
+## `/famille` : créer et gérer sa famille (30 à 50 joueurs)
+
+`/famille` est la nouvelle commande (drapeau `DISCORD_FAMILLE_COMMAND_ENABLED` = `true` pour l'activer) ; `/equipe` reste l'alias actif avec les mêmes sous-commandes.
 
 Toutes les réponses sont éphémères. Interrupteurs existants (aucune variable nouvelle) : `communityTeamsEnabled`, `DISCORD_TEAM_SPACES_ENABLED`, `NOTIFICATION_EXECUTOR_ENABLED` + `DISCORD_BOT_TOKEN` (sans eux, `inviter` répond « pas encore activées » et n'écrit rien). Les commandes doivent être **réenregistrées** après fusion (procédure d'administration existante).
 
 | Sous-commande | Qui | Effet |
 | --- | --- | --- |
-| `creer nom:<texte>` | tout membre sans équipe | Le nom est le seul paramètre : 3 à 32 caractères (lettres, chiffres, espaces et `'’.&!?,()+-`), sans lien ni mention, unique dans la communauté (casse ignorée). Le créateur devient chef, 50 places, sans jeu. Règles existantes inchangées (3 équipes par 24 h, une équipe par joueur, délai de 7 jours après un départ). |
-| `inviter membre:<@>` | tout membre de l'équipe | MP à la personne avec boutons Accepter / Refuser (valable 7 jours, idempotent : une seule invitation par équipe et par personne). Refus clairs : pas d'équipe, personne non connectée à GameNight, déjà membre, déjà dans une équipe, délai de 7 jours, MP coupés, équipe pleine, 100 invitations en attente. MP fermé : l'invitation passe à « non remise » et l'inviteur est prévenu par MP. |
+| `creer nom:<texte>` | tout membre sans famille | Le nom est le seul paramètre : 3 à 32 caractères (lettres, chiffres, espaces et `'’.&!?,()+-`), sans lien ni mention, unique dans la communauté (casse ignorée). Le créateur devient chef, 50 places, sans jeu. Règles existantes inchangées (3 familles par 24 h, une famille par joueur, délai de 7 jours après un départ). |
+| `inviter membre:<@>` | tout membre de la famille | MP à la personne avec boutons Accepter / Refuser (valable 7 jours, idempotent : une seule invitation par famille et par personne). Refus clairs : pas de famille, personne non connectée à GameNight, déjà membre, déjà dans une famille, délai de 7 jours, MP coupés, famille pleine, 100 invitations en attente. MP fermé : l'invitation passe à « non remise » et l'inviteur est prévenu par MP. |
 | `quitter` | membre | Retire le membre et son accès au salon. Bloqué (message qui dit quoi faire, `teamLeaveBlockMessage`, réutilisable par le site) si un défi est en cours, un signalement ou une contestation est ouvert, ou si c'est le dernier membre. |
 | `dissoudre` | créateur seulement | Confirmation par bouton (5 minutes), puis suppression du salon et retrait des accès. |
 | `titre membre titre` | créateur seulement | Titre honorifique : `chef`, `adjoint`, `membre` (efface) ou texte libre de 24 caractères max, sans @, # ni lien. **Aucun droit** n'y est attaché (tests). |
 | `infos` | membre | Nom, membres et titres, lien du salon, invitations en attente ou non remises. |
 
-Salon : UN salon texte privé par équipe (aucun vocal), dans la catégorie « LE HALL DES ÉQUIPES », accès aux membres et au bot, donné à l'arrivée et retiré au départ par la file de synchronisation ; un message de bienvenue du bot (sans mention) est posté une seule fois à la création du salon.
+Salon : UN salon texte privé par famille (aucun vocal), dans la catégorie « LE HALL DES ÉQUIPES », accès aux membres et au bot, donné à l'arrivée et retiré au départ par la file de synchronisation ; un message de bienvenue du bot (sans mention) est posté une seule fois à la création du salon.
 
 Boutons : `gn:equipe:acc|ref:<id invitation>`, `gn:equipe:dis:<équipe>:<échéance>`, `gn:equipe:non:<équipe>`. L'identité est celle de la personne qui clique (jamais un identifiant du `custom_id`).
 

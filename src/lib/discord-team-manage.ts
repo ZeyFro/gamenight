@@ -52,7 +52,7 @@ export const TEAM_DISSOLVE_CANCEL_PREFIX = "gn:equipe:non:";
 /** Boutons de confirmation de dissolution : l'échéance n'est qu'un garde de péremption, l'autorité est revérifiée au clic. */
 export function teamDissolveComponents(teamId: string, now: number = Date.now()): DiscordActionRow[] {
   return [{ type: 1, components: [
-    { type: 2, style: 4, label: "Dissoudre l’équipe", custom_id: `${TEAM_DISSOLVE_CONFIRM_PREFIX}${teamId}:${(now + TEAM_DISSOLVE_CONFIRM_TTL_MS).toString(36)}` },
+    { type: 2, style: 4, label: "Dissoudre la famille", custom_id: `${TEAM_DISSOLVE_CONFIRM_PREFIX}${teamId}:${(now + TEAM_DISSOLVE_CONFIRM_TTL_MS).toString(36)}` },
     { type: 2, style: 2, label: "Annuler", custom_id: `${TEAM_DISSOLVE_CANCEL_PREFIX}${teamId}` },
   ] }];
 }
@@ -76,7 +76,7 @@ async function myTeam(userId: string, communityId: string) {
   return { scopedDb, team: row?.team ?? null };
 }
 
-const NO_TEAM = "Tu n’as pas d’équipe dans ce serveur. Crée la tienne avec `/equipe creer`.";
+const NO_TEAM = "Tu n’as pas de famille dans ce serveur. Crée la tienne avec `/famille creer`.";
 
 async function createTeam(userId: string, communityId: string, options: TeamCommandOption[]): Promise<TeamCommandReply> {
   const name = parseTeamName(option(options, "nom"));
@@ -92,30 +92,30 @@ async function createTeam(userId: string, communityId: string, options: TeamComm
   if (result === "cooldown") return teamCooldownMessage("self", await teamCooldownEndFor(prisma, userId, communityId));
   if (result !== "created") {
     return {
-      limit: "Tu as déjà créé 3 équipes ces dernières 24 h.",
-      duplicate_name: "Une équipe de ce serveur porte déjà ce nom : choisis-en un autre.",
-      already_team: "Tu fais déjà partie d’une équipe de cette communauté : quitte-la d’abord (`/equipe quitter`).",
-      invalid_game: "L’équipe n’a pas pu être créée.",
-      unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
+      limit: "Tu as déjà créé 3 familles ces dernières 24 h.",
+      duplicate_name: "Une famille de ce serveur porte déjà ce nom : choisis-en un autre.",
+      already_team: "Tu fais déjà partie d’une famille de cette communauté : quitte-la d’abord (`/famille quitter`).",
+      invalid_game: "La famille n’a pas pu être créée.",
+      unavailable: "Les familles ne sont pas disponibles pour ton compte GameNight.",
     }[result];
   }
   // Un seul salon textuel privé, créé par la file des espaces (no-op sans les verrous existants).
   await requestTeamSpaceProvisionForCreator({ communityId, userId });
   const modeName = { OPEN: "ouverte", APPLICATION: "sur candidature", INVITE_ONLY: "sur invitation", CLOSED: "fermée" }[recruitmentMode];
-  return `✅ Équipe **${name.value}** créée : tu en es le chef (jusqu’à ${TEAM_COMMAND_MAX_MEMBERS} joueurs), recrutement ${modeName}.${teamSpaceQueueEnabled() ? " Son salon privé est préparé automatiquement." : ""}\nInvite tes amis avec \`/equipe inviter membre:@ami\`.`;
+  return `✅ Famille **${name.value}** créée : tu en es le chef (jusqu’à ${TEAM_COMMAND_MAX_MEMBERS} joueurs), recrutement ${modeName}.${teamSpaceQueueEnabled() ? " Son salon privé est préparé automatiquement." : ""}\nInvite tes amis avec \`/famille inviter membre:@ami\`.`;
 }
 
 const INVITE_MESSAGES = {
-  unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
+  unavailable: "Les familles ne sont pas disponibles pour ton compte GameNight.",
   no_team: NO_TEAM,
-  closed: "Le recrutement de ton équipe est fermé : elle n’accepte plus de nouvelles invitations.",
-  self: "Tu fais déjà partie de ton équipe.",
+  closed: "Le recrutement de ta famille est fermé : elle n’accepte plus de nouvelles invitations.",
+  self: "Tu fais déjà partie de ta famille.",
   invitee_unknown: "Cette personne doit d’abord se connecter à GameNight (une fois suffit) avant de pouvoir être invitée.",
   invitee_not_member: "Cette personne doit d’abord se connecter à GameNight sur ce serveur avant de pouvoir être invitée.",
-  already_member: "Cette personne fait déjà partie de ton équipe.",
-  invitee_in_team: "Cette personne fait déjà partie d’une équipe de ce serveur : elle doit d’abord la quitter.",
-  full: `Ton équipe est complète (${TEAM_COMMAND_MAX_MEMBERS} joueurs).`,
-  too_many_pending: "Trop d’invitations sont en attente pour ton équipe : attends que certaines soient acceptées ou expirent.",
+  already_member: "Cette personne fait déjà partie de ta famille.",
+  invitee_in_team: "Cette personne fait déjà partie d’une famille de ce serveur : elle doit d’abord la quitter.",
+  full: `Ta famille est complète (${TEAM_COMMAND_MAX_MEMBERS} joueurs).`,
+  too_many_pending: "Trop d’invitations sont en attente pour ta famille : attends que certaines soient acceptées ou expirent.",
   dm_off: "Cette personne a choisi de ne pas recevoir de messages privés du bot : elle peut rejoindre via GameNight, ou te demander de réactiver ses messages.",
 } as const;
 
@@ -126,7 +126,7 @@ async function invite(userId: string, communityId: string, options: TeamCommandO
   // Chemin partagé avec la page Équipes : MP disponibles, limite partagée, règles d'invitation, MP en file (rejeu sans doublon).
   const result = await inviteDiscordMemberToTeam(userId, communityId, targetId);
   if (result.status === "delivery_off") {
-    return "Les invitations par message privé ne sont pas encore activées sur ce serveur. La personne peut rejoindre une équipe qui recrute avec `/equipe liste` puis `/equipe rejoindre`.";
+    return "Les invitations par message privé ne sont pas encore activées sur ce serveur. La personne peut rejoindre une famille qui recrute avec `/famille liste` puis `/famille rejoindre`.";
   }
   if (result.status === "rate") return `Trop d’invitations en peu de temps (${TEAM_INVITE_RATE.limit} par minute au maximum) : réessaie dans un instant.`;
   if (result.status === "queue_error") return "L’invitation n’a pas pu être envoyée pour le moment : réessaie dans un instant.";
@@ -135,7 +135,7 @@ async function invite(userId: string, communityId: string, options: TeamCommandO
   const days = Math.round(TEAM_INVITATION_TTL_MS / 86_400_000);
   return result.status === "invited"
     ? `✅ Invitation envoyée à <@${targetId}> par message privé (valable ${days} jours). Si ses messages privés sont fermés, tu en seras prévenu.`
-    : `<@${targetId}> a déjà une invitation en attente pour ton équipe (valable ${days} jours).`;
+    : `<@${targetId}> a déjà une invitation en attente pour ta famille (valable ${days} jours).`;
 }
 
 async function leave(userId: string, communityId: string, discordId: string): Promise<TeamCommandReply> {
@@ -144,19 +144,19 @@ async function leave(userId: string, communityId: string, discordId: string): Pr
   const result = await leaveCommunityTeam(userId, communityId, team.id);
   if (result === "left") {
     await requestTeamSpaceMemberSync({ communityId, teamId: team.id, discordId });
-    return `Tu as quitté l’équipe **${plain(team.name)}** et ton accès à son salon est retiré. Tu ne pourras pas rejoindre ni créer d’autre équipe jusqu’au ${formatTeamCooldownEnd(new Date(Date.now() + TEAM_REJOIN_WAIT_MS))} (heure de Paris, 7 jours après ton départ).`;
+    return `Tu as quitté la famille **${plain(team.name)}** et ton accès à son salon est retiré. Tu ne pourras pas rejoindre ni créer d’autre famille jusqu’au ${formatTeamCooldownEnd(new Date(Date.now() + TEAM_REJOIN_WAIT_MS))} (heure de Paris, 7 jours après ton départ).`;
   }
   if (result === "active_challenges" || result === "open_report_or_appeal" || result === "confirm_dissolution" || result === "leader") {
     const challengeTitle = result === "active_challenges" ? challengeTitleForMessage(await blockingTeamChallengeTitle(scopedDb as never, communityId, team.id)) : null;
     return teamLeaveBlockMessage(result satisfies TeamLeaveBlockReason, { isCreator: team.createdById === userId, challengeTitle });
   }
-  return result === "unavailable" ? "Les équipes ne sont pas disponibles pour ton compte GameNight." : NO_TEAM;
+  return result === "unavailable" ? "Les familles ne sont pas disponibles pour ton compte GameNight." : NO_TEAM;
 }
 
 async function dissolve(userId: string, communityId: string): Promise<TeamCommandReply> {
   const { scopedDb, team } = await myTeam(userId, communityId);
   if (!team) return NO_TEAM;
-  if (team.createdById !== userId) return "Seul le créateur de l’équipe peut la dissoudre. Pour partir, utilise `/equipe quitter`.";
+  if (team.createdById !== userId) return "Seul le créateur de la famille peut la dissoudre. Pour partir, utilise `/famille quitter`.";
   const blocked = await dissolutionBlocker(scopedDb as never, communityId, team.id);
   if (blocked) {
     const challengeTitle = blocked === "active_challenges" ? challengeTitleForMessage(await blockingTeamChallengeTitle(scopedDb as never, communityId, team.id)) : null;
@@ -164,7 +164,7 @@ async function dissolve(userId: string, communityId: string): Promise<TeamComman
   }
   const members = await scopedDb.communityTeamMember.count({ where: { teamId: team.id, communityId } });
   return {
-    content: `⚠️ Dissoudre l’équipe **${plain(team.name)}** ? Ses ${members} ${plural(members, "membre")} ${plural(members, "sera retiré", "seront retirés")} et son salon privé sera supprimé. Cette action est définitive. Confirme dans les 5 minutes.`,
+    content: `⚠️ Dissoudre la famille **${plain(team.name)}** ? Ses ${members} ${plural(members, "membre")} ${plural(members, "sera retiré", "seront retirés")} et son salon privé sera supprimé. Cette action est définitive. Confirme dans les 5 minutes.`,
     components: teamDissolveComponents(team.id),
   };
 }
@@ -181,11 +181,11 @@ async function title(userId: string, communityId: string, options: TeamCommandOp
       : `✅ Titre de <@${targetId}> : « ${parsed.value} ». Les titres sont honorifiques : ils ne donnent aucun droit.`;
   }
   return {
-    unavailable: "Les équipes ne sont pas disponibles pour ton compte GameNight.",
+    unavailable: "Les familles ne sont pas disponibles pour ton compte GameNight.",
     no_team: NO_TEAM,
-    not_creator: "Seul le créateur de l’équipe peut donner un titre.",
+    not_creator: "Seul le créateur de la famille peut donner un titre.",
     target_unknown: "Cette personne n’a pas de compte GameNight.",
-    target_not_member: "Cette personne ne fait pas partie de ton équipe.",
+    target_not_member: "Cette personne ne fait pas partie de ta famille.",
   }[result];
 }
 

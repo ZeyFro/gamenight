@@ -91,8 +91,8 @@ describe.skipIf(!TEST_DATABASE_URL)("rivalités et intérêt (intégration Postg
         communityId,
         userId: capB.id,
         type: "REMINDER",
-        title: "Défi d'une autre équipe",
-        message: `${teamA.name} défie ${teamB.name}. Réponds depuis la fiche de ton équipe.`,
+        title: "Défi d'une autre famille",
+        message: `${teamA.name} défie ${teamB.name}. Réponds depuis la fiche de ta famille.`,
       });
       expect(await propose(capA.id, teamA.id, teamB.id)).toEqual({ ok: false, reason: "pair_open" });
       expect(mocks.createNotification).toHaveBeenCalledTimes(1);

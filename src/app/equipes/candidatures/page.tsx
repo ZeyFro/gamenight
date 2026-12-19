@@ -19,15 +19,15 @@ import { TeamCriteriaSummary } from "../TeamCriteria";
 import { cooldownResultMessage, parseCooldownParam, teamCooldownMessage } from "@/lib/team-cooldown";
 import { applyToTeamAction, decideTeamApplicationAction, withdrawTeamApplicationAction } from "./actions";
 
-export const metadata = pageMetadata("Candidatures d’équipe");
+export const metadata = pageMetadata("Candidatures de famille");
 
 const RESULTS: Record<string, string> = {
-  applied: "Ta candidature est envoyée au responsable.", accepted: "Candidature acceptée : le joueur a rejoint l’équipe.",
-  declined: "Candidature refusée.", withdrawn: "Candidature retirée.", already_member: "Tu fais déjà partie de cette équipe.",
-  already_team: "Ce joueur fait déjà partie d’une autre équipe : une seule équipe par joueur.", cooldown: teamCooldownMessage("other", null),
-  pending: "Tu as déjà une candidature en attente pour cette équipe.", closed: "Cette équipe n’accepte pas les candidatures avec son mode actuel.", application_required: "Cette équipe recrute sur candidature.", full: "Cette équipe est complète.",
-  missing: "Candidature ou équipe introuvable.", forbidden: "Seuls le responsable de l’équipe et ses recruteurs peuvent décider.",
-  guest_accepted: "Invitation acceptée : tu joueras ce tournoi avec cette équipe, sans quitter la tienne.", guest_declined: "Invitation refusée.", guest_missing: "Invitation introuvable ou tournoi déjà lancé.",
+  applied: "Ta candidature est envoyée au responsable.", accepted: "Candidature acceptée : le joueur a rejoint la famille.",
+  declined: "Candidature refusée.", withdrawn: "Candidature retirée.", already_member: "Tu fais déjà partie de cette famille.",
+  already_team: "Ce joueur fait déjà partie d’une autre famille : une seule famille par joueur.", cooldown: teamCooldownMessage("other", null),
+  pending: "Tu as déjà une candidature en attente pour cette famille.", closed: "Cette famille n’accepte pas les candidatures avec son mode actuel.", application_required: "Cette famille recrute sur candidature.", full: "Cette famille est complète.",
+  missing: "Candidature ou famille introuvable.", forbidden: "Seuls le responsable de la famille et ses recruteurs peuvent décider.",
+  guest_accepted: "Invitation acceptée : tu joueras ce tournoi avec cette famille, sans quitter la tienne.", guest_declined: "Invitation refusée.", guest_missing: "Invitation introuvable ou tournoi déjà lancé.",
   invalid: "Écris un message de 1 à 500 caractères.", rate: "Trop de demandes, réessaie dans une minute.",
   unavailable: "Les candidatures ne sont pas disponibles dans ta communauté.",
 };
@@ -38,7 +38,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
   if (!user) redirect("/");
   const communityId = await getTeamApplicationsCommunityId(user.id);
   if (!communityId) {
-    return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">📨 Candidatures d’équipe</h1><Card className="text-sm text-muted">Les candidatures ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/equipes">Voir les équipes →</Link></main>;
+    return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">📨 Candidatures de famille</h1><Card className="text-sm text-muted">Les candidatures ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/equipes">Voir les familles →</Link></main>;
   }
   const recruiters = isTeamRecruitersEnabled();
   const [{ result, until }, teams, mine, received, guestInvitations] = await Promise.all([
@@ -56,9 +56,9 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
-        <Link href="/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Équipes et aventures</Link>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">📨 Candidatures d’équipe</h1>
-        <p className="mt-2 text-sm text-muted">Présente-toi au responsable d’une équipe qui recrute. {recruiters ? "Le responsable et les recruteurs de l’équipe sont prévenus par message privé Discord ; sans réponse, ta candidature expire après 7 jours." : "Aucun ping ni message Discord n’est envoyé."}</p>
+        <Link href="/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Familles et aventures</Link>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">📨 Candidatures de famille</h1>
+        <p className="mt-2 text-sm text-muted">Présente-toi au responsable d’une famille qui recrute. {recruiters ? "Le responsable et les recruteurs de la famille sont prévenus par message privé Discord ; sans réponse, ta candidature expire après 7 jours." : "Aucun ping ni message Discord n’est envoyé."}</p>
       </header>
       {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{cooldownResultMessage(result === "cooldown" ? "applicant_cooldown" : result, RESULTS[result], parseCooldownParam(until))}</p>}
 
@@ -79,7 +79,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
 
       {guestInvitations.length > 0 && <section aria-labelledby="guest-title" className="grid gap-3">
         <h2 id="guest-title" className="font-semibold text-foreground">Invitations à un tournoi ({guestInvitations.length})</h2>
-        <p className="text-sm text-muted">Tu peux jouer un tournoi comme invité d’une autre équipe sans quitter la tienne.</p>
+        <p className="text-sm text-muted">Tu peux jouer un tournoi comme invité d’une autre famille sans quitter la tienne.</p>
         {guestInvitations.map(item => <Card key={item.id} className="grid gap-2">
           <p className="text-sm font-semibold text-foreground">{item.team.name} → {item.tournament.name}</p>
           {item.status === "ACCEPTED" ? <p className="text-xs text-muted">Invitation acceptée.</p> : <div className="flex flex-wrap gap-2">
@@ -92,8 +92,8 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
       </section>}
 
       <section aria-labelledby="open-title" className="grid gap-3">
-        <h2 id="open-title" className="font-semibold text-foreground">Équipes qui recrutent ({openTeams.length})</h2>
-        {openTeams.length === 0 ? <EmptyState icon="🧭" title="Aucune équipe ne recrute pour le moment." /> : openTeams.map(team => <Card key={team.id} className="grid gap-2">
+        <h2 id="open-title" className="font-semibold text-foreground">Familles qui recrutent ({openTeams.length})</h2>
+        {openTeams.length === 0 ? <EmptyState icon="🧭" title="Aucune famille ne recrute pour le moment." /> : openTeams.map(team => <Card key={team.id} className="grid gap-2">
           <div><p className="font-semibold text-foreground">{team.name}</p><p className="text-sm text-muted">{teamGameLabel(team)} · {team.platform} · {team._count.members}/{teamCapacity(team.maxMembers)} joueurs</p></div>
           <p className="whitespace-pre-wrap text-sm text-foreground">{team.description}</p>
           <TeamCriteriaSummary criteria={criteriaByTeam.get(team.id)} />
