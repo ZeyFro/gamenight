@@ -26,10 +26,10 @@ describe("libellés affichés (A16)", () => {
   });
 
   it("traduit les six badges restés en anglais (A16, constat du 03/12/2026)", () => {
-    expect(badgeLabel("First Blood")).toBe("Premier sang");
-    expect(badgeLabel("GOAT")).toBe("Le meilleur de tous");
-    expect(badgeLabel("Challenger")).toBe("Prétendant");
-    expect(badgeLabel("High Roller")).toBe("Gros joueur");
+    expect(badgeLabel("First Blood")).toBe("Première soirée");
+    expect(badgeLabel("GOAT")).toBe("Légende");
+    expect(badgeLabel("Challenger")).toBe("As des défis");
+    expect(badgeLabel("High Roller")).toBe("Gros parieur");
     expect(badgeLabel("All In")).toBe("Tapis");
     expect(badgeLabel("Star")).toBe("Étoile");
   });

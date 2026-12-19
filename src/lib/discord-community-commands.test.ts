@@ -60,8 +60,8 @@ describe("/aide", () => {
   it("reflète l'état réel des variables, sans promettre une commande inactive", () => {
     const off = buildHelpContent({} as NodeJS.ProcessEnv);
     expect(off).toContain("/role");
-    // A14 : /aide doit dire dans quel salon taper les commandes, et que /tower se joue dans #épreuves.
-    expect(off).toContain("🤖・commandes-bot");
+    // 07/12 : /aide dit que les commandes marchent partout, et que les preuves se postent dans #épreuves.
+    expect(off).toContain("tous les salons");
     expect(off).toContain("⚡・épreuves");
     expect(off).toContain("en attente d’activation");
     expect(off).not.toContain("actif");
@@ -85,7 +85,7 @@ describe("/aide", () => {
   });
 
   it("liste /projet avec ses sous-commandes selon les interrupteurs (production du 24/11 : absente de /aide)", () => {
-    const sub = ["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"];
+    const sub = ["liste", "voir", "rejoindre", "quitter", "recrutement", "espace"];
     const off = buildHelpContent({} as NodeJS.ProcessEnv);
     expect(off).toContain("/projet");
     expect(off).toContain("en attente d’activation");
@@ -93,22 +93,33 @@ describe("/aide", () => {
     const readLine = read.split("\n").find((line) => line.includes("/projet")) ?? "";
     expect(readLine).toContain("`liste`");
     expect(readLine).toContain("`voir`");
-    expect(readLine).not.toContain("`creer`");
+    expect(readLine).not.toContain("`quitter`");
     expect(readLine).toContain("lecture seule");
     const writeOnly = buildHelpContent({ DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
-    expect(writeOnly.split("\n").find((line) => line.includes("/projet"))).not.toContain("`creer`");
+    expect(writeOnly.split("\n").find((line) => line.includes("/projet"))).not.toContain("`quitter`");
     const full = buildHelpContent({ DISCORD_PROJECT_COMMAND_ENABLED: "true", DISCORD_PROJECT_WRITE_ENABLED: "true" } as unknown as NodeJS.ProcessEnv);
     const fullLine = full.split("\n").find((line) => line.includes("/projet")) ?? "";
     for (const name of sub) expect(fullLine).toContain(`\`${name}\``);
-    // Création d'équipe = salons privés (texte + vocal) automatiques ; annoncé seulement quand l'écriture est ouverte.
-    expect(fullLine).toContain("crée une équipe avec ses salons privés");
-    expect(readLine).not.toContain("salons privés");
+    // /projet ne crée plus d'équipe : il renvoie vers /equipe creer, toujours annoncé.
+    expect(fullLine).not.toContain("salons privés");
+    for (const line of [readLine, fullLine]) expect(line).toContain("/equipe creer");
+  });
+
+  it("liste toutes les sous-commandes de /equipe, celles du manifeste (le créateur seul pour dissoudre et titre)", async () => {
+    const help = buildHelpContent({} as NodeJS.ProcessEnv);
+    const line = help.split("\n").find((candidate) => candidate.startsWith("• `/equipe`")) ?? "";
+    const manifest = (await import("../../scripts/discord-commands.json")).default as Array<{ name: string; options?: Array<{ name: string }> }>;
+    const names = manifest.find((command) => command.name === "equipe")?.options?.map((option) => option.name) ?? [];
+    expect(names).toEqual(["liste", "moi", "rejoindre", "creer", "inviter", "quitter", "dissoudre", "titre", "infos"]);
+    for (const name of names) expect(line).toContain(`\`${name}\``);
+    expect(line).toContain("50 joueurs");
+    expect(line).toContain("honorifique");
   });
 
   it("les sous-commandes annoncées pour /projet sont celles du manifeste", async () => {
     const manifest = (await import("../../scripts/discord-commands.json")).default as Array<{ name: string; options?: Array<{ name: string }> }>;
     const names = manifest.find((command) => command.name === "projet")?.options?.map((option) => option.name);
-    expect(names).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "recrutement", "espace"]);
+    expect(names).toEqual(["liste", "voir", "rejoindre", "quitter", "creer", "valider"]);
   });
 
   it("répond en privé et ne dépend d'aucune activation", () => {
@@ -174,7 +185,7 @@ describe("/profil", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const sent = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body)) as { content: string };
     expect(sent.content).toContain("Maxime");
-    expect(sent.content).toContain("Niveau d’XP 5");
+    expect(sent.content).toContain("Niveau 5 · Bronze");
     expect(sent.content).not.toContain("étage");
     expect(sent.content).not.toContain(USER);
   });
@@ -216,7 +227,7 @@ describe("chargement du profil communautaire", () => {
     ]);
     const content = renderProfile(result.profile);
     expect(content).toContain("Étages gagnés par les défis : 12");
-    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/8");
+    expect(content).toContain("**Paped** (Deep Rock Galactic) · capitaine · 6/50");
   });
 
   it("n'affiche ni identifiant Discord ni donnée privée", async () => {

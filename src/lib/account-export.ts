@@ -24,6 +24,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "Membership.userId",
   "UserProfileVisibility.userId",
   "UserProfileEffectsPreference.userId",
+  "UserPcConfig.userId",
   "ProfileCustomization.userId",
   "ProfileEntitlement.userId",
   "UserNotificationPreference.userId",
@@ -86,6 +87,8 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "TeamApplication.applicantId",
   "CommunityTeamRecruiter.userId",
   "TeamTournamentGuest.userId",
+  "CommunityTeamInvitation.inviteeId",
+  "CommunityTeamInvitation.invitedById",
   "Project.organizerId",
   "ProjectEntry.userId",
   // Messages, annonces, contenus

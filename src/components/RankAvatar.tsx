@@ -1,6 +1,7 @@
 "use client";
 
-import { xpLevelLabel, type Rank } from "@/lib/xp";
+import type { Rank } from "@/lib/xp";
+import { levelTierLabel } from "@/lib/level-tier-label";
 import { useLayoutEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Avatar } from "@/components/ui/Avatar";
@@ -115,8 +116,8 @@ export function RankAvatar({
         </span>
       </button>
       <span
-        title={xpLevelLabel(level)}
-        aria-label={xpLevelLabel(level)}
+        title={levelTierLabel(level)}
+        aria-label={levelTierLabel(level)}
         className="pointer-events-none absolute -bottom-1 -right-1 flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-background bg-accent px-1.5 text-xs font-bold text-accent-foreground"
       >
         {level}

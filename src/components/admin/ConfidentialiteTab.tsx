@@ -10,6 +10,27 @@ const ROLE_LABELS: Record<string, string> = {
   "thread-summary": "Résumé de fil",
 };
 
+const OPERATION_LABELS: Record<string, string> = {
+  SEND: "Envoi",
+  EDIT: "Modification",
+  ARCHIVE: "Archivage",
+};
+
+const SESSION_STATUS_LABELS: Record<string, string> = {
+  VOTING: "Vote en cours",
+  SCHEDULED: "Planifiée",
+  DONE: "Terminée",
+  CANCELLED: "Annulée",
+};
+
+function operationLabel(operation: string): string {
+  return OPERATION_LABELS[operation] ?? operation;
+}
+
+function sessionStatusLabel(status: string): string {
+  return SESSION_STATUS_LABELS[status] ?? status;
+}
+
 function roleLabel(role: string): string {
   if (role in ROLE_LABELS) return ROLE_LABELS[role];
   if (role.startsWith("thread-reminder-")) return `Rappel (${role.slice("thread-reminder-".length)} min)`;
@@ -66,12 +87,12 @@ export async function ConfidentialiteTab({ userId }: { userId: string }) {
             <Card key={entry.deliveryId} className="flex flex-col gap-1 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">{roleLabel(entry.role)}</Badge>
-                <span className="text-muted">{entry.operation}</span>
+                <span className="text-muted">{operationLabel(entry.operation)}</span>
                 {entry.sentAt && <span className="text-muted">{formatDateTimeFr(entry.sentAt)}</span>}
               </div>
               <p className="text-foreground">
                 Soirée {entry.sessionId}
-                {entry.sessionStatus ? ` — ${entry.sessionStatus}` : " — supprimée depuis"}
+                {entry.sessionStatus ? ` — ${sessionStatusLabel(entry.sessionStatus)}` : " — supprimée depuis"}
                 {entry.sessionDate ? ` — ${formatDateTimeFr(entry.sessionDate)}` : ""}
               </p>
               <p className="text-xs text-muted">

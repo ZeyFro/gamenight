@@ -34,6 +34,21 @@ describe("/api/cron/retention-cleanup", () => {
     expect(runRetentionCleanup).toHaveBeenCalledWith({ dryRun: true });
   });
 
+  it("journalise les compteurs du rapport (jamais d'identifiant), même en simulation", async () => {
+    runRetentionCleanup.mockResolvedValue({
+      stoppedReason: "completed",
+      durationMs: 5,
+      errors: [],
+      chat: { candidateSessionIds: ["secret-id-1"], messagesAffected: 12 },
+      sessionRowPurge: { candidateSessionIds: ["secret-id-1", "secret-id-2"], purgedSessionIds: ["secret-id-1"], blockedSessions: [{ sessionId: "secret-id-2", reason: "debt_unpaid" }] },
+    });
+    await GET(req("Bearer s3cret"));
+    await afterTasks[0]();
+    const done = logger.info.mock.calls.find((c) => c[1] === "Passage terminé.");
+    expect(done?.[2]).toMatchObject({ dryRun: true, counts: { chatMessages: 12, sessionsCandidates: 2, sessionsPurged: 1, sessionsBlocked: 1, deliveries: 0 } });
+    expect(JSON.stringify(done?.[2])).not.toContain("secret-id");
+  });
+
   it("MODE=execute → dryRun false", async () => {
     vi.stubEnv("RETENTION_CLEANUP_MODE", "execute");
     await GET(req("Bearer s3cret"));

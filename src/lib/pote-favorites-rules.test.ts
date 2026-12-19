@@ -34,9 +34,9 @@ describe("pagination de la recherche de joueurs", () => {
     expect(directorySkip(1)).toBe(0);
     expect(directorySkip(3)).toBe(2 * POTE_DIRECTORY_PAGE_SIZE);
     expect(directoryPageCount(0)).toBe(1);
-    expect(directoryPageCount(20)).toBe(1);
-    expect(directoryPageCount(21)).toBe(2);
-    // 5 644 membres : 283 pages de 20, jamais une seule liste de 5 644 lignes.
-    expect(directoryPageCount(5644)).toBe(283);
+    expect(directoryPageCount(50)).toBe(1);
+    expect(directoryPageCount(51)).toBe(2);
+    // 5 644 membres : 113 pages de 50, jamais une seule liste de 5 644 lignes.
+    expect(directoryPageCount(5644)).toBe(113);
   });
 });

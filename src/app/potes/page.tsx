@@ -1,3 +1,4 @@
+import { gameNameSearchWhere } from "@/lib/game-search-aliases";
 import { plural } from "@/lib/plural";
 import { otherMembersLabel } from "@/lib/group-stats-rules";
 import { publicPlayerName } from "@/lib/public-name";
@@ -81,7 +82,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   const gameQuery = levelsEnabled && typeof params.gameQuery === "string" ? params.gameQuery.trim().slice(0, 100) : "";
   const gamesRawForFilter = levelsEnabled
     ? await prisma.game.findMany({
-        where: gameQuery ? { name: { contains: gameQuery, mode: "insensitive" } } : {},
+        where: gameQuery ? gameNameSearchWhere(gameQuery) : {},
         select: { id: true, name: true, igdbId: true, steamAppId: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         take: 100,
@@ -112,9 +113,11 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   // Favoris personnels (§ C128, évolution) : mon petit cercle, sans demande d'ami ni permission supplémentaire.
   const favoritesEnabled = isPoteFavoritesEnabled();
   const favorites = favoritesEnabled ? await listPoteFavorites(user.id) : [];
-  // Recherche paginée côté serveur (20 par page) : jamais toute la communauté dans le navigateur.
+  // Liste/recherche paginée côté serveur (20 par page) : jamais toute la communauté dans le navigateur. Sans
+  // recherche, la liste complète des membres actifs (triée par pseudo) est affichée ; taper dans la recherche filtre
+  // cette même liste, ce n'est pas un mode séparé.
   const searchQuery = friendsEnabled && typeof params.q === "string" ? params.q : "";
-  const directory = friendsEnabled && searchQuery.trim() ? await searchCommunityMembers(user.id, searchQuery, params.page) : null;
+  const directory = friendsEnabled ? await searchCommunityMembers(user.id, searchQuery, params.page) : null;
   // Invitation directe à une de mes soirées, sans amitié GameNight préalable.
   const invitableSessions = friendsEnabled ? await listQuickInviteSessions(user.id) : [];
   const inviteSent = friendsEnabled && params.invite === "sent";
@@ -224,9 +227,9 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
         </Card>
       )}
 
-      {friendsEnabled && <FavoritesPanel favorites={favorites} sessions={invitableSessions} />}
+      {friendsEnabled && favoritesEnabled && <FavoritesPanel favorites={favorites} sessions={invitableSessions} />}
 
-      {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} directory={directory} />}
+      {friendsEnabled && <FriendsPanel incoming={friendRequests.incoming} outgoing={friendRequests.outgoing} directory={directory} favoritesEnabled={favoritesEnabled} />}
 
       {(levelsEnabled || importedRanksEnabled || matchingEnabled) && <PotesFilterForm
         levelsEnabled={levelsEnabled}

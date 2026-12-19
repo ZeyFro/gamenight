@@ -13,7 +13,7 @@ const FEEDBACK: Record<string, string> = {
   indisponible: "Cette fonction n’est pas activée.", rate_limited: RATE_LIMIT_MESSAGE,
 };
 
-/** Section « Mes niveaux de jeu » de /profil/parametres. Rien n'est rendu (ni lu) flag éteint. */
+/** Section « Mes niveaux de jeu » de /profil/jeux. Rien n'est rendu (ni lu) flag éteint. */
 export async function GameLevelsSettings({ userId, feedback, query }: { userId: string; feedback?: string; query?: string }) {
   if (!isGameLevelsEnabled()) return null;
   const [levels, { choices, total }] = await Promise.all([
@@ -35,7 +35,7 @@ export async function GameLevelsSettings({ userId, feedback, query }: { userId: 
         <input type="search" name="q" defaultValue={query ?? ""} placeholder="Nom du jeu" className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" />
       </label>
       <Button type="submit" size="sm" variant="secondary">Chercher</Button>
-      {query && <Link href="/profil/parametres" className="text-sm text-accent hover:underline">Effacer</Link>}
+      {query && <Link href="/profil/jeux" className="text-sm text-accent hover:underline">Effacer</Link>}
     </form>
     {total > choices.length && <p role="status" className="text-xs text-muted">
       {choices.length} {plural(choices.length, "jeu", "jeux")} sur {total} {plural(total, "affiché", "affichés")} : précise la recherche pour retrouver les autres.

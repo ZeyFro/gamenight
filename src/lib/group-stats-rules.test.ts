@@ -38,8 +38,7 @@ describe("libellés partagés (accord et définitions uniques)", () => {
 });
 
 describe("les pages utilisent les définitions communes", () => {
-  it("accueil, accueil-v2, Potes et classement lisent les libellés partagés", () => {
-    expect(readFileSync("src/app/page.tsx", "utf8")).toContain("activePlayersCaption(");
+  it("accueil-v2, Potes et classement lisent les libellés partagés", () => {
     expect(readFileSync("src/app/accueil-v2/page.tsx", "utf8")).toContain("activePlayersCaption(");
     expect(readFileSync("src/app/potes/page.tsx", "utf8")).toContain("otherMembersLabel(");
     expect(readFileSync("src/app/classement/page.tsx", "utf8")).toContain("membersLabel(");
@@ -70,11 +69,9 @@ describe("les pages utilisent les définitions communes", () => {
     });
   });
 
-  it("(A08) l'accueil branche la somme des occurrences et les libellés distinguent temps et soirées", () => {
+  it("(A08) getGroupStats branche la somme des occurrences et les libellés distinguent temps et soirées", () => {
     const home = readFileSync("src/lib/home.ts", "utf8");
     expect(home).toContain("totalGameOccurrences:");
-    const page = readFileSync("src/app/page.tsx", "utf8");
-    expect(page).toContain("Joué lors de");
     const classement = readFileSync("src/app/classement/page.tsx", "utf8");
     expect(classement).toContain("Temps de jeu par jeu");
     expect(classement).toContain("Soirées terminées par jeu");

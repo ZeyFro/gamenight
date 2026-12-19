@@ -51,6 +51,7 @@ vi.mock("@/lib/community-channels", () => ({
 vi.mock("@/lib/community-isolation", () => ({ isCommunityIsolationEnabled: () => false }));
 vi.mock("@/lib/community-announcement-required", () => ({ requireCommunityBotAnnouncement: vi.fn() }));
 vi.mock("@/lib/community-teams", () => ({ canAttachSessionToTeam: vi.fn(async () => true) }));
+vi.mock("@/lib/session-audience", () => ({ resolveSessionAudienceIds: vi.fn(async (_userId: string, ids: string[]) => ids) }));
 vi.mock("@/lib/default-community", () => ({ getDefaultCommunityId: vi.fn(async () => "c1") }));
 vi.mock("@/lib/session-gallery", () => ({ deleteSessionGalleryBlobs: vi.fn() }));
 vi.mock("@/lib/discord-session-created", () => ({ announceSessionCreated: mocks.announce }));

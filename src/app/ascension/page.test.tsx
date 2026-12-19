@@ -6,26 +6,30 @@ const mocks = vi.hoisted(() => ({
   resolveActiveCommunityId: vi.fn(),
   getMemberStats: vi.fn(),
   findUnique: vi.fn(),
+  getTowerPersonalProgress: vi.fn(),
 }));
 
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/community-isolation", () => ({ resolveActiveCommunityId: mocks.resolveActiveCommunityId }));
 vi.mock("@/lib/member-stats", () => ({ getMemberStats: mocks.getMemberStats }));
 vi.mock("@/lib/prisma", () => ({ prisma: { community: { findUnique: mocks.findUnique } } }));
+vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mocks.getTowerPersonalProgress }));
 
 import AscensionPage from "./page";
 import { TOWER_FLOORS_RESET_NOTICE } from "@/lib/launch-texts";
+import { RANKS, xpForLevel } from "@/lib/xp";
 
 it("uses only the active community's XP, not the historical User total", async () => {
   mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
   mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
   mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
+  mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
 
   const html = renderToStaticMarkup(await AscensionPage());
 
   expect(mocks.getMemberStats).toHaveBeenCalledWith("user-1", "community-1");
-  expect(html).toContain("Niveau d’XP 1");
+  expect(html).toContain("Niveau 1 · Bronze");
   expect(html).not.toContain("Étage 1");
 });
 
@@ -34,8 +38,97 @@ async function renderAscension() {
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
   mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
   mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
+  mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
   return renderToStaticMarkup(await AscensionPage());
 }
+
+describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
+  function baseMocks() {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
+    mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
+    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+    mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
+  }
+
+  it("affiche les vrais seuils XP (Bronze, Argent 11, Or 26, Platine 51, Diamant 76, Légende 100)", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Bronze");
+    expect(html).toContain("Argent");
+    expect(html).toContain("Niveau 11+");
+    expect(html).toContain("Or");
+    expect(html).toContain("Niveau 26+");
+    expect(html).toContain("Platine");
+    expect(html).toContain("Niveau 51+");
+    expect(html).toContain("Diamant");
+    expect(html).toContain("Niveau 76+");
+    expect(html).toContain("Légende");
+    expect(html).toContain("Niveau 100+");
+  });
+
+  it("affiche les vrais seuils Tower (Ranker 30 étages, High Ranker 100 étages + 5 défis saison)", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "5",
+      completedSeasons: 0,
+      seasonChallenges: 0,
+      rank: "Régulars",
+      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+    });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("30 étages gagnés");
+    expect(html).toContain("100 étages gagnés + 5 défis validés sur la saison en cours");
+  });
+
+  it("joueur sous le premier seuil Tower : affiche ce qu'il manque pour Ranker", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "5",
+      completedSeasons: 0,
+      seasonChallenges: 0,
+      rank: "Régulars",
+      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+    });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Prochain rang, Ranker : il reste 25 étages.");
+  });
+
+  it("joueur au-dessus de High Ranker : nextTowerRankStep renvoie null, le rang maximal est annoncé", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "150",
+      completedSeasons: 1,
+      seasonChallenges: 6,
+      rank: "High Ranker",
+      next: null,
+    });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Tu as atteint le rang le plus élevé.");
+  });
+
+  it("Tower indisponible (fonction éteinte ou aucune communauté) : message explicite, aucun identifiant Discord exposé", async () => {
+    baseMocks();
+    mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
+
+    const html = renderToStaticMarkup(await AscensionPage());
+
+    expect(html).toContain("Les défis The Tower ne sont pas ouverts pour toi pour l’instant");
+    expect(html).not.toContain("discordId");
+    expect(html).not.toContain("user-1");
+  });
+});
 
 describe("phrase décidée le 18/11 sur les étages (V3-12)", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -49,7 +142,50 @@ describe("phrase décidée le 18/11 sur les étages (V3-12)", () => {
     vi.stubEnv("LAUNCH_TEXTS_ENABLED", "true");
     const on = await renderAscension();
     expect(on.split(TOWER_FLOORS_RESET_NOTICE)).toHaveLength(2);
-    expect(on.indexOf("Niveau d’XP 1")).toBeLessThan(on.indexOf(TOWER_FLOORS_RESET_NOTICE));
+    expect(on.indexOf("Niveau 1 · Bronze")).toBeLessThan(on.indexOf(TOWER_FLOORS_RESET_NOTICE));
     expect(on.replace(`<p class="mt-2 text-xs text-muted">${TOWER_FLOORS_RESET_NOTICE}</p>`, "")).toBe(off);
+  });
+});
+
+describe("retour audit 18/12 : /ascension lisible", () => {
+  async function render() {
+    mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 0 });
+    mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
+    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+    mocks.getTowerPersonalProgress.mockResolvedValue({
+      status: "PROGRESS",
+      floorsClimbed: "5",
+      completedSeasons: 0,
+      seasonChallenges: 0,
+      rank: "Régulars",
+      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+    });
+    return renderToStaticMarkup(await AscensionPage());
+  }
+
+  it("n'affiche aucun texte technique (noms de classes ou de clés internes)", async () => {
+    const html = await render();
+    const text = html.replace(/<[^>]*>/g, " ");
+    expect(text).not.toMatch(/colorClass|ringClass|dans le code|ring-|text-amber|bg-/);
+    expect(html).not.toMatch(/(aria-label|title)="[^"]*(colorClass|ringClass)/);
+  });
+
+  it("affiche l'XP cumulée requise par grade, tirée de xpForLevel", async () => {
+    const html = await render();
+    for (const rank of RANKS) {
+      const total = xpForLevel(rank.minLevel).toLocaleString("fr-FR");
+      expect(html).toContain(`Niveau ${rank.minLevel}+ · ${total} XP au total`);
+    }
+    expect(html).toContain("Niveau 11+ · 5&nbsp;000 XP au total".replace("&nbsp;", "\u202f"));
+  });
+
+  it("sépare les grades XP des rangs The Tower en deux sections titrées", async () => {
+    const html = await render();
+    expect(html).toContain("Grades XP");
+    expect(html).toContain("Rangs The Tower");
+    expect(html.indexOf("Grades XP")).toBeLessThan(html.indexOf("Rangs The Tower"));
+    const xpSection = html.slice(html.indexOf('aria-labelledby="xp-grades-title"'), html.indexOf('aria-labelledby="tower-progress-title"'));
+    expect(xpSection).not.toContain("Ranker");
+    expect(xpSection).not.toContain("Irregular");
   });
 });

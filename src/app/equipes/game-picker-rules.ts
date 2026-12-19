@@ -1,3 +1,5 @@
+import { expandGameSearchQuery } from "@/lib/game-search-aliases";
+
 export interface TeamGameOption { id: string; name: string }
 
 function normalizedGameName(name: string): string {
@@ -16,7 +18,8 @@ export function uniqueTeamGameOptions(games: readonly TeamGameOption[]): TeamGam
 }
 
 export function filterTeamGameOptions(games: readonly TeamGameOption[], query: string): TeamGameOption[] {
-  const normalized = normalizedGameName(query);
-  if (!normalized) return [...games];
-  return games.filter((game) => normalizedGameName(game.name).includes(normalized));
+  // Alias connu (« CS2 » trouve « Counter-Strike 2 ») : la saisie et son nom développé.
+  const terms = expandGameSearchQuery(query).map(normalizedGameName).filter((term) => term.length > 0);
+  if (terms.length === 0) return [...games];
+  return games.filter((game) => { const name = normalizedGameName(game.name); return terms.some((term) => name.includes(term)); });
 }

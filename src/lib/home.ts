@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCalendarData } from "@/lib/calendar";
 import { addDays, buildCalendarHref, getWeekStart } from "@/lib/calendar-dates";
-import { todayDateOnly, DAY_LABELS_MON_FIRST } from "@/lib/wallclock";
+import { todayDateOnly, wallClockNow, DAY_LABELS_MON_FIRST } from "@/lib/wallclock";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { creationMemberUserWhere, memberUserWhereFor } from "@/lib/community-isolation";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
@@ -10,6 +10,7 @@ import { isFrenchNewsTitle, isLatinScriptNewsTitle } from "@/lib/news-language";
 import { reconcileGroupStats } from "@/lib/group-stats-rules";
 import { getGroupMemberCounts } from "@/lib/member-counts";
 import { badgeLabel } from "@/lib/visible-labels";
+import { levelTierLabel } from "@/lib/level-tier-label";
 
 /**
  * Données agrégées pour la home (refonte : "Activité récente", "Stats du
@@ -128,7 +129,7 @@ export async function getRecentActivity(viewerId: string, limit = 5): Promise<Ac
     ...levelUps.map((l) => ({
       id: `levelup-${l.id}`,
       icon: "🎉",
-      text: `${l.user.discordName} est passé niveau ${l.level}`,
+      text: `${l.user.discordName} est passé à ${levelTierLabel(l.level)}`,
       timestamp: l.createdAt,
     })),
   ];
@@ -354,9 +355,10 @@ export async function getWeekAvailability(viewerId: string): Promise<WeekAvailab
 
 /**
  * Prochaine soirée visible par `viewerId` (VOTING ou SCHEDULED), avec ce qu'il
- * faut pour l'accueil : jeu décidé, covers et votes des propositions. Même
- * requête que la carte « Prochaine soirée » de `src/app/page.tsx`, ici pour
- * l'accueil v2 (`src/lib/home-data.ts`) : l'accès direct à `prisma.session`
+ * faut pour l'accueil : jeu décidé, covers et votes des propositions. La
+ * requête retient toute soirée à venir, car la carte est libellée
+ * « Prochaine soirée », y compris si elle est demain. L'accès direct à
+ * `prisma.session`
  * reste dans ce module (déjà dans `EXISTING_EXCEPTIONS` de
  * `community-scope.test.ts`) plutôt que dans un nouveau fichier.
  * Confidentialité : jamais une soirée privée dont `viewerId` n'est ni créateur
@@ -365,8 +367,9 @@ export async function getWeekAvailability(viewerId: string): Promise<WeekAvailab
  */
 export async function getNextSessionForHome(viewerId: string) {
   const scopedDb = await getActiveScopedPrisma(viewerId);
+  const now = wallClockNow();
   return scopedDb.session.findFirst({
-    where: { status: { in: ["VOTING", "SCHEDULED"] }, ...(await accessibleSessionWhereFor(viewerId)) },
+    where: { status: { in: ["VOTING", "SCHEDULED"] }, date: { gte: now }, ...(await accessibleSessionWhereFor(viewerId)) },
     orderBy: { date: "asc" },
     include: {
       decidedGame: { select: { name: true, coverUrl: true } },

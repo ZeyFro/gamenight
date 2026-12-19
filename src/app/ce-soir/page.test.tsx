@@ -48,3 +48,10 @@ describe("sélecteurs de jeux de /ce-soir", () => {
     expect(mocks.games).not.toHaveBeenCalled();
   });
 });
+
+it("A31 : le planning seul suffit à remplir la liste de ce soir", async () => {
+  mocks.board.mockResolvedValue({ players: [], planned: [{ id: "p", discordName: "Alice" }], myGames: [], sessions: [], instantSessions: [] });
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+  expect(html).toContain("Planning · Alice");
+  expect(html).not.toContain("Personne ne s’est encore déclaré");
+});
