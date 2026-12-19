@@ -26,6 +26,8 @@ import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadMemberBoosterState } from "@/lib/booster-profile";
+import { isPoteAffinityEnabled, loadPoteAffinity } from "@/lib/pote-affinity";
+import { PoteAffinityCard } from "@/components/potes/PoteAffinityCard";
 
 /**
  * En-tête + onglets partagés par les 5 sous-routes de `/potes/[id]`
@@ -85,6 +87,8 @@ export default async function PoteLayout({
   const booster = communityId
     ? await loadMemberBoosterState({ userId: id, communityId })
     : ({ kind: "DISABLED" } as const);
+  // Affinité entre potes (R09, POTE_AFFINITY_ENABLED) : lue seulement après le contrôle d'accès ci-dessus.
+  const affinity = isPoteAffinityEnabled() ? await loadPoteAffinity(user.id, id) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -137,6 +141,7 @@ export default async function PoteLayout({
 
       <PlayerEquipment user={pote} />
       {isPlayerMatchingEnabled() && <PlayerMatchingProfile user={pote} />}
+      {affinity && <PoteAffinityCard affinity={affinity} />}
       <GamingIdentifiers user={pote} />
       </PoteHero>
 
