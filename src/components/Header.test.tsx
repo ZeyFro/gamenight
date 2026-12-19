@@ -1,7 +1,7 @@
 import { isValidElement, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixture", discordName: "Recette", color: "blue", xpTotal: 0 }) }));
+vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixture", discordName: "Recette", color: "blue", xpTotal: 0, xpLifetime: 0 }) }));
 vi.mock("@/lib/notifications", () => ({ getUnreadNotificationCount: async () => 0, listRecentNotifications: async () => [], groupNotifications: async () => [] }));
 vi.mock("@/lib/chat", () => ({ getChatMessages: async () => [] }));
 vi.mock("@/lib/community-picker", () => ({ isCommunityPickerEnabled: () => false }));

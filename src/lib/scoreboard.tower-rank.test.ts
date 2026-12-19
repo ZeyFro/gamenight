@@ -35,8 +35,8 @@ afterEach(() => {
 
 function arrange() {
   scopedDb.communityMemberStats.findMany.mockResolvedValue([
-    { userId: "irregular-user", xpTotal: 100 },
-    { userId: "regulars-user", xpTotal: 50 },
+    { userId: "irregular-user", xpTotal: 100, xpLifetime: 100 },
+    { userId: "regulars-user", xpTotal: 50, xpLifetime: 50 },
   ]);
   scopedDb.xpEvent.groupBy.mockResolvedValue([]);
   scopedDb.towerChallengeProgress.findMany.mockResolvedValue([{ userId: "regulars-user", floorsClimbed: 31 }]);

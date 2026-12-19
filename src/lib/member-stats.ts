@@ -6,6 +6,8 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 
 export interface CommunityProgress {
   xpTotal: number;
+  /** XP à vie (E01) : ne baisse jamais, base du niveau et du grade ; `xpTotal` = XP de saison. */
+  xpLifetime: number;
   xpBalance: number;
   streakCount: number;
   streakLastActiveAt: Date | null;
@@ -13,7 +15,7 @@ export interface CommunityProgress {
   tournamentsParticipatedCount: number;
 }
 export const ZERO_MEMBER_STATS: CommunityProgress = {
-  xpTotal: 0, xpBalance: 0, streakCount: 0, streakLastActiveAt: null,
+  xpTotal: 0, xpLifetime: 0, xpBalance: 0, streakCount: 0, streakLastActiveAt: null,
   bestStreakCount: 0, tournamentsParticipatedCount: 0,
 };
 

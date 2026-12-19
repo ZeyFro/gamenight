@@ -28,15 +28,15 @@ describe("XpAdjustForm", () => {
     expect(button.disabled).toBe(false);
   });
 
-  it("confirmation : montre avant → après avec niveau et rang, puis envoie les champs attendus", async () => {
+  it("confirmation : montre avant → après en XP de saison, puis envoie les champs attendus", async () => {
     render(<XpAdjustForm {...props} />);
     fireEvent.change(screen.getByLabelText(/Nouvelle valeur d'XP/), { target: { value: "500" } });
     fireEvent.change(screen.getByLabelText(/Raison/), { target: { value: " abus " } });
     fireEvent.click(screen.getByRole("button", { name: /Corriger l'XP/ }));
 
     expect(await screen.findByText(/Corriger l'XP de Titouan/)).toBeTruthy();
-    expect(screen.getByText(/1\s?596 XP · Niveau 6/)).toBeTruthy();
-    expect(screen.getByText(/500 XP · Niveau 4/)).toBeTruthy();
+    expect(screen.getByText(/1\s?596 XP de saison/)).toBeTruthy();
+    expect(screen.getByText(/500 XP de saison/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirmer" }));
     await vi.waitFor(() => expect(adjustPlayerXpAction).toHaveBeenCalledOnce());

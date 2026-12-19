@@ -263,7 +263,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
       ) : (
         <Stagger className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {potes.map((pote) => {
-            const level = levelForXp(pote.xpTotal);
+            const level = levelForXp(pote.xpLifetime);
             const rank = rankForLevel(level);
             const sessionsPlayed = sessionsPlayedByUser.get(pote.id) ?? 0;
             const gamesOwned = gamesOwnedByUser.get(pote.id) ?? 0;
@@ -329,7 +329,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                           value={sessionsPlayed}
                           label={plural(sessionsPlayed, "soirée")}
                         />
-                        <QuickStat value={pote.xpTotal} label="XP" />
+                        <QuickStat value={pote.xpLifetime} label="XP" />
                         <QuickStat
                           value={
                             pote.streakCount > 0 ? (

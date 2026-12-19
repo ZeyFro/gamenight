@@ -8,7 +8,7 @@ import { LocalChromium } from "@/test-utils/local-chromium";
 
 // Seules les entrées serveur/routage sont fictives : le vrai Header, le vrai sélecteur et le vrai CSS sont conservés.
 const NAME = "The 1 Percent Gaming Club";
-vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixture", discordName: "Recette", discordAvatar: null, color: "blue", xpTotal: 100 }) }));
+vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixture", discordName: "Recette", discordAvatar: null, color: "blue", xpTotal: 100, xpLifetime: 100 }) }));
 vi.mock("@/lib/notifications", () => ({ getUnreadNotificationCount: async () => 0, listRecentNotifications: async () => [], groupNotifications: async () => [] }));
 vi.mock("@/lib/chat", () => ({ getChatMessages: async () => [] }));
 vi.mock("@/lib/community-picker", () => ({

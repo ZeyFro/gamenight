@@ -7,8 +7,8 @@ import { levelForXp, rankForLevel, titleForLevel } from "@/lib/xp";
 /**
  * Correction manuelle de l'XP d'un joueur (onglet « Joueurs » de /admin).
  *
- * L'XP vit PAR COMMUNAUTÉ (`CommunityMemberStats.xpTotal`) ; le niveau et le rang
- * se calculent à la volée depuis cette progression (`levelForXp`). Une correction :
+ * L'XP de saison vit PAR COMMUNAUTÉ (`CommunityMemberStats.xpTotal`, seule valeur corrigée ici) ; le niveau et le rang
+ * se calculent depuis l'XP à vie (`xpLifetime`, E01), que la correction ne touche JAMAIS. Une correction :
  *  - remplace la progression de la communauté ACTUELLE de l'admin (jamais une autre),
  *  - applique le même écart au solde dépensable, plafonné à zéro,
  *  - ajoute un `XpEvent` ADMIN_ADJUSTMENT de l'écart, pour que les classements par
@@ -84,6 +84,8 @@ export interface AdminPlayerAdjustment {
 }
 
 export interface AdminPlayerDetail extends AdminPlayerSummary {
+  /** XP à vie (E01) : base du niveau et du grade, jamais modifiée par la correction. */
+  xpLifetime: number;
   xpBalance: number;
   level: number;
   rankName: string;
@@ -105,7 +107,7 @@ export async function getAdminPlayerDetail(communityId: string, userId: string):
   const [stats, events, creationEvents, adjustments] = await Promise.all([
     scopedDb.communityMemberStats.findUnique({
       where: { communityId_userId: { communityId, userId } },
-      select: { xpTotal: true, xpBalance: true },
+      select: { xpTotal: true, xpLifetime: true, xpBalance: true },
     }),
     scopedDb.xpEvent.findMany({
       where: { communityId, userId },
@@ -129,10 +131,12 @@ export async function getAdminPlayerDetail(communityId: string, userId: string):
     ? new Set((await scopedDb.session.findMany({ where: { id: { in: creationSourceIds } }, select: { id: true } })).map((s) => s.id))
     : new Set<string>();
   const xpTotal = stats?.xpTotal ?? 0;
-  const level = levelForXp(xpTotal);
+  const xpLifetime = stats?.xpLifetime ?? 0;
+  const level = levelForXp(xpLifetime);
   return {
     ...user,
     xpTotal,
+    xpLifetime,
     xpBalance: stats?.xpBalance ?? 0,
     level,
     rankName: rankForLevel(level).name,

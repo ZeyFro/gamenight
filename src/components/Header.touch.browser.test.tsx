@@ -8,7 +8,7 @@ import { LocalChromium } from "@/test-utils/local-chromium";
 
 // Seules les entrées serveur/routage sont fictives : Header, Sidebar, ChatPanel,
 // NotificationBell, leur markup et le vrai globals.css/Tailwind sont conservés.
-vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixture", discordName: "Recette", discordAvatar: null, color: "blue", xpTotal: 100 }) }));
+vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => ({ id: "fixture", discordName: "Recette", discordAvatar: null, color: "blue", xpTotal: 100, xpLifetime: 100 }) }));
 vi.mock("@/lib/notifications", () => ({ getUnreadNotificationCount: async () => 12, listRecentNotifications: async () => [], groupNotifications: async () => [] }));
 vi.mock("@/lib/chat", () => ({ getChatMessages: async () => [] }));
 vi.mock("@/lib/community-picker", () => ({ isCommunityPickerEnabled: () => false }));

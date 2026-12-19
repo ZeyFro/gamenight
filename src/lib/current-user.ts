@@ -4,14 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { touchStreak } from "@/lib/xp-actions";
 import { checkTemporalBadges } from "@/lib/badges";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
-import { getMemberStats, projectUserProgress, ZERO_MEMBER_STATS } from "@/lib/member-stats";
+import { getMemberStats, projectUserProgress, ZERO_MEMBER_STATS, type CommunityProgress } from "@/lib/member-stats";
 import { shouldForceRelogin } from "@/lib/force-relogin";
 import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 import { getActiveCommunityState } from "@/lib/community-picker";
 
 export async function getCurrentUser(
   options: { recordActivity?: boolean; allowPlatformAdminWithoutMembership?: boolean; allowCommunitySelection?: boolean } = {}
-): Promise<User | null> {
+): Promise<(User & CommunityProgress) | null> {
   const session = await auth();
   if (!session?.user?.discordId) return null;
 

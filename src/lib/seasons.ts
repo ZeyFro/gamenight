@@ -145,10 +145,10 @@ async function finalizeCommunitySeasonIfDue(communityId: string): Promise<void> 
       } } },
     });
     if (progress.length === 0) throw new NoUsersToCloseSeasonError();
-    const ranked = rankUsersByXp(progress.map((p) => ({ ...p.user, xpTotal: p.xpTotal })));
+    const ranked = rankUsersByXp(progress.map((p) => ({ ...p.user, xpTotal: p.xpTotal, xpLifetime: p.xpLifetime })));
     await scopedDb.seasonSnapshot.createMany({ data: ranked.map((u) => ({
       seasonId: season.id, userId: u.id, xp: u.xpTotal,
-      level: levelForXp(u.xpTotal), rank: rankForLevel(levelForXp(u.xpTotal)).name, position: u.position,
+      level: levelForXp(u.xpLifetime), rank: rankForLevel(levelForXp(u.xpLifetime)).name, position: u.position,
     })) });
     await scopedDb.communityMemberStats.updateMany({ where: { communityId }, data: { xpTotal: 0 } }); // décision A : la progression de saison repart à 0, le solde de la boutique (xpBalance) est conservé
     await scopedDb.season.create({ data: {

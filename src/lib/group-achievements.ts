@@ -192,7 +192,7 @@ export async function checkGroupAchievements(communityId: string): Promise<Group
       // `markSessionDone`, jamais retouchée par la purge.
       scopedDb.groupActiveWeek.findMany({ where: { communityId }, select: { weekStart: true }, orderBy: { weekStart: "asc" } }),
       prisma.userGame.groupBy({ by: ["gameId"], where: { owned: true, user: members } }),
-      scopedDb.communityMemberStats.findMany({ where: { communityId, user: members }, select: { xpTotal: true } }),
+      scopedDb.communityMemberStats.findMany({ where: { communityId, user: members }, select: { xpLifetime: true } }),
     ]);
 
   const totalDone = sessionStats?.totalSessionsPlayed ?? 0;
@@ -210,7 +210,7 @@ export async function checkGroupAchievements(communityId: string): Promise<Group
   }
 
   const libraryGamesCount = libraryGameGroups.length;
-  const hasLegendaryUser = users.some((u) => rankForLevel(levelForXp(u.xpTotal)).name === "Légende");
+  const hasLegendaryUser = users.some((u) => rankForLevel(levelForXp(u.xpLifetime)).name === "Légende");
 
   const predicateByKey: Record<string, boolean> = {
     "premiere-soiree": totalDone >= 1,

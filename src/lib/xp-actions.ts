@@ -103,11 +103,12 @@ export async function awardXp(
       }
       const updated = await scopedDb.communityMemberStats.update({
         where: { communityId_userId: { communityId: id, userId } },
-        data: { xpTotal: { increment: amount }, xpBalance: { increment: amount } },
+        data: { xpTotal: { increment: amount }, xpBalance: { increment: amount }, xpLifetime: { increment: amount } },
       });
-      const beforeLevel = levelForXp(updated.xpTotal - amount);
-      const afterLevel = levelForXp(updated.xpTotal);
-      const leveledUp = didLevelUp(updated.xpTotal - amount, updated.xpTotal);
+      // E01 : niveau et grade reposent sur l'XP à vie (jamais remise à zéro) ; la remise à zéro de saison ne rejoue donc aucun level-up.
+      const beforeLevel = levelForXp(updated.xpLifetime - amount);
+      const afterLevel = levelForXp(updated.xpLifetime);
+      const leveledUp = didLevelUp(updated.xpLifetime - amount, updated.xpLifetime);
       if (leveledUp) await scopedDb.levelUpEvent.create({ data: { communityId: id, userId, level: afterLevel } });
       return { leveledUp, beforeLevel, afterLevel, discordId: user.discordId, awarded: true, rewardCreditId };
     });

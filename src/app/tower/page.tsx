@@ -74,7 +74,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   ]);
   const review = await getTowerReviewState({ communityId, userId: user.id });
   const waiting = review.status === "REVIEW" && review.eligibility === "ELIGIBLE" ? review.cards.filter(card => card.myVote === null).length : 0;
-  const ascension = levelProgress(stats?.xpTotal ?? 0);
+  const ascension = levelProgress(stats?.xpLifetime ?? 0);
   // `challenges.floor` est le PROCHAIN étage (gagnés + 1). La carte annonce les
   // étages réellement remportés, jamais « Étage 1 » quand le compteur est à zéro.
   const floorsWon = challenges.status === "STATE"

@@ -22,7 +22,7 @@ import { RANKS, xpForLevel } from "@/lib/xp";
 it("uses only the active community's XP, not the historical User total", async () => {
   mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
-  mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+  mocks.getMemberStats.mockResolvedValue({ xpTotal: 0, xpLifetime: 0 });
   mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
   mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
 
@@ -36,7 +36,7 @@ it("uses only the active community's XP, not the historical User total", async (
 async function renderAscension() {
   mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
   mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
-  mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+  mocks.getMemberStats.mockResolvedValue({ xpTotal: 0, xpLifetime: 0 });
   mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
   mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
   return renderToStaticMarkup(await AscensionPage());
@@ -46,7 +46,7 @@ describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
   function baseMocks() {
     mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 5_000 });
     mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
-    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0, xpLifetime: 0 });
     mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
   }
 
@@ -151,7 +151,7 @@ describe("retour audit 18/12 : /ascension lisible", () => {
   async function render() {
     mocks.getCurrentUser.mockResolvedValue({ id: "user-1", xpTotal: 0 });
     mocks.resolveActiveCommunityId.mockResolvedValue("community-1");
-    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0 });
+    mocks.getMemberStats.mockResolvedValue({ xpTotal: 0, xpLifetime: 0 });
     mocks.getTowerPersonalProgress.mockResolvedValue({
       status: "PROGRESS",
       floorsClimbed: "5",
