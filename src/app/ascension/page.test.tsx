@@ -50,7 +50,7 @@ describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
     mocks.findUnique.mockResolvedValue({ towerLevelsPerFloor: 10 });
   }
 
-  it("affiche les vrais seuils XP (Bronze, Argent 11, Or 26, Platine 51, Diamant 76, Légende 100)", async () => {
+  it("affiche les vrais seuils XP (Bronze, Argent 4, Or 10, Platine 20, Diamant 35, Légende 60)", async () => {
     baseMocks();
     mocks.getTowerPersonalProgress.mockResolvedValue({ status: "DISABLED" });
 
@@ -58,15 +58,15 @@ describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
 
     expect(html).toContain("Bronze");
     expect(html).toContain("Argent");
-    expect(html).toContain("Niveau 11+");
+    expect(html).toContain("Niveau 4+");
     expect(html).toContain("Or");
-    expect(html).toContain("Niveau 26+");
+    expect(html).toContain("Niveau 10+");
     expect(html).toContain("Platine");
-    expect(html).toContain("Niveau 51+");
+    expect(html).toContain("Niveau 20+");
     expect(html).toContain("Diamant");
-    expect(html).toContain("Niveau 76+");
+    expect(html).toContain("Niveau 35+");
     expect(html).toContain("Légende");
-    expect(html).toContain("Niveau 100+");
+    expect(html).toContain("Niveau 60+");
   });
 
   it("affiche les vrais seuils Tower (Ranker 30 étages, High Ranker 100 étages + 5 défis saison)", async () => {
@@ -176,7 +176,7 @@ describe("retour audit 18/12 : /ascension lisible", () => {
       const total = xpForLevel(rank.minLevel).toLocaleString("fr-FR");
       expect(html).toContain(`Niveau ${rank.minLevel}+ · ${total} XP au total`);
     }
-    expect(html).toContain("Niveau 11+ · 5&nbsp;000 XP au total".replace("&nbsp;", "\u202f"));
+    expect(html).toContain("Niveau 4+ · 450 XP au total".replace("&nbsp;", "\u202f"));
   });
 
   it("sépare les grades XP des rangs The Tower en deux sections titrées", async () => {

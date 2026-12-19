@@ -135,8 +135,8 @@ describe("bloc « Mon défi Tower »", () => {
 
 describe("bloc « Mon niveau »", () => {
   it("affiche « Niveau <n> · <palier> »", () => {
-    render(<HomeLevelBadge level={4} />);
-    expect(screen.getByText("Niveau 4 · Bronze")).toBeTruthy();
+    render(<HomeLevelBadge level={3} />);
+    expect(screen.getByText("Niveau 3 · Bronze")).toBeTruthy();
   });
 });
 
