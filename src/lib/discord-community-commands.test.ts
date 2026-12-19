@@ -185,7 +185,7 @@ describe("/profil", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const sent = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body)) as { content: string };
     expect(sent.content).toContain("Maxime");
-    expect(sent.content).toContain("Niveau 5 · Bronze");
+    expect(sent.content).toContain("Niveau 5 · Argent");
     expect(sent.content).not.toContain("étage");
     expect(sent.content).not.toContain(USER);
   });

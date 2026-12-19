@@ -304,7 +304,7 @@ Défi d'équipe du jour : `/tower equipe`
 🏅 **Progression et rangs** : ton niveau d'XP et ton rang viennent de tout ce que tu fais (soirées, tournois, votes…).
 Ton résumé : `/profil` · Tes étages Tower : `/tower progression`
 Le classement du trimestre : `/tower classement`
-Les rangs : Bronze, Argent, Or, Platine, Diamant, Légende.
+Les rangs : Bronze, Argent (niveau 4), Or (10), Platine (20), Diamant (35), Légende (60).
 🌐 Classement : https://gamenight-zeyfro.vercel.app/classement
 🌐 Ton profil : https://gamenight-zeyfro.vercel.app/profil
 ````

@@ -191,6 +191,16 @@ export function HomeTowerBlock({ tower }: { tower: HomeTower }) {
   );
 }
 
+/** Petit bloc sous « Mon défi Tower » : les preuves que le lecteur peut juger. Masqué quand il n'y en a aucune. */
+export function HomeTowerVotesBlock({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <Block id="home-tower-votes" title={`${count} ${plural(count, "défi attend", "défis attendent")} ton vote`}>
+      <ButtonLink href="/tower?onglet=a-valider" prefetch={false} variant="secondary" className="self-start">Voir les défis à valider</ButtonLink>
+    </Block>
+  );
+}
+
 const WHATS_NEW_TYPE_LABELS: Record<string, string> = {
   session: "Soirée",
   project: "Projet",
