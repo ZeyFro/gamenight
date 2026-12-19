@@ -92,7 +92,7 @@ export default async function PoteLayout({
   const affinity = isPoteAffinityEnabled() ? await loadPoteAffinity(user.id, id) : null;
   // Config PC facultative (point 8) : lue seulement après le contrôle d'accès ci-dessus (`getPoteAccess`
   // applique déjà `profileVisibilityWhere`), donc jamais pour un profil masqué.
-  const pcConfig = await prisma.userPcConfig.findUnique({ where: { id } });
+  const pcConfig = await prisma.userPcConfig.findUnique({ where: { userId: id } });
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
