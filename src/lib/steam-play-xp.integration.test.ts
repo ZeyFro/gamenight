@@ -84,6 +84,15 @@ describe.skipIf(!TEST_DATABASE_URL)("XP gagnée en jouant sur Steam (PostgreSQL 
     expect(await gains()).toHaveLength(0);
   });
 
+  it("R06 : sans Membership ACTIVE, un joueur n'est jamais compté (R01) : ni ligne de jour, ni gain", async () => {
+    await db.membership.updateMany({ where: { userId }, data: { status: "REMOVED" } });
+    const r = await tick(0);
+    for (let t = 15; t <= 200; t += 15) await tick(t);
+    expect(r.eligible).toBe(0);
+    expect(await days()).toHaveLength(0);
+    expect(await gains()).toHaveLength(0);
+  });
+
   it("une heure complète rapporte 20 XP (xpTotal, xpBalance, xpLifetime) et un rejeu du cron ne double rien", async () => {
     for (let t = 0; t <= 60; t += 15) await tick(t);
     expect(await gains()).toHaveLength(0); // heure atteinte, recoupement au passage suivant
@@ -221,6 +230,23 @@ describe.skipIf(!TEST_DATABASE_URL)("XP gagnée en jouant sur Steam (PostgreSQL 
       await db.user.update({ where: { id: userB }, data: { steamPlayXpEnabled: true, steamPublic: false } });
       expect((await pass(15, [[A(), G], [B(), G]])).parties).toBe(0);
       expect(await parties()).toHaveLength(0);
+    });
+
+    it("R06 : un non-consentant ne fait pas passer un joueur seul en partie, et n'est ni payé ni suivi, même à 3 sur le même jeu", async () => {
+      const userC = await makeUser("c", { steamPlayXpEnabled: false, steamPublic: true }, ID_C);
+      const userD = await makeUser("d", { steamPlayXpEnabled: true, steamPublic: false }, "76561190000000004");
+      const C = { id: userC, steamId64: ID_C };
+      const D = { id: userD, steamId64: "76561190000000004" };
+      const r = await pass(0, [[A(), G], [C, G], [D, G]]);
+      await pass(15, [[A(), G], [C, G], [D, G]]);
+      expect([r.eligible, r.parties, r.partyBonusPaid]).toEqual([1, 0, 0]);
+      expect(await parties()).toHaveLength(0);
+      expect(await db.steamPlayDay.count({ where: { userId: { in: [userC, userD] } } })).toBe(0);
+      expect(await db.xpEvent.count({ where: { userId: { in: [userC, userD] } } })).toBe(0);
+      // Avec un 2e consentant, seuls les deux consentants forment la partie.
+      const both = await pass(30, [[A(), G], [B(), G], [C, G], [D, G]]);
+      expect([both.parties, both.partyBonusPaid]).toEqual([1, 2]);
+      expect((await parties()).map((e) => e.userId).sort()).toEqual([userId, userB].sort());
     });
 
     it("un joueur sans Membership ACTIVE ne fait pas une partie (même communauté seulement)", async () => {

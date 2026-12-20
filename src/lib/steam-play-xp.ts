@@ -184,15 +184,20 @@ export async function recordSteamPlayAndAward(
   try {
     const linked = users.filter((u): u is { id: string; steamId64: string } => Boolean(u.steamId64));
     if (linked.length === 0) return { ...OFF, enabled: true };
+    const communityId = await getDefaultCommunityId();
+    // R06 : SEULS les joueurs qui ont activé le réglage, au profil public ET membres ACTIFS de la communauté créditée sont lus,
+    // comptés (R01) et rapprochés (R02). Les autres ne sont ni échantillonnés, ni payés, ni pris en compte dans une partie.
     const optedIn = await prisma.user.findMany({
-      where: { id: { in: linked.map((u) => u.id) }, steamPlayXpEnabled: true, steamPublic: true, steamId64: { not: null } },
+      where: {
+        id: { in: linked.map((u) => u.id) }, steamPlayXpEnabled: true, steamPublic: true, steamId64: { not: null },
+        memberships: { some: { communityId, status: "ACTIVE" } },
+      },
       select: { id: true, steamId64: true },
     });
     const eligible = optedIn.filter((u): u is { id: string; steamId64: string } => Boolean(u.steamId64));
     if (eligible.length === 0) return { ...OFF, enabled: true };
 
     const games = sharedGames ? await sharedGames : await getPlayersGames(eligible.map((u) => u.steamId64), callOptions());
-    const communityId = await getDefaultCommunityId();
     const result: SteamPlayXpResult = { enabled: true, eligible: eligible.length, sampled: 0, hoursPaid: 0, parties: 0, partyBonusPaid: 0, errors: 0 };
     const partySamples: PartySample[] = [];
     for (const user of eligible) {
