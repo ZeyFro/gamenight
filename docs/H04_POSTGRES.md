@@ -1,0 +1,5 @@
+# H04.1 — Connexion PostgreSQL de GameNight
+
+Le client actuel impose le transport Neon même pour une URL PostgreSQL classique. Ajouter PrismaPg (pg) au même niveau que PrismaNeon. Choisir explicitement le pilote avec GAMENIGHT_DB_DRIVER=pg sur le serveur maison et conserver neon par défaut pendant la transition. DATABASE_URL désigne une seule cible par instance. Refuser les pilotes inconnus. La recette locale conserve sa restriction au loopback. Ne jamais essayer une autre base après une erreur.
+
+Risque Vercel : un mauvais pilote peut changer le transport et la charge du pool. Laisser la variable absente sur Vercel et tester une Preview isolée. Côté maison, fournir une URL PostgreSQL sans option propriétaire Neon, avec TLS validé si la connexion traverse le réseau. Mesurer les connexions par processus. Tester lecture, transaction annulée et reconnexion sur une copie jetable. Le choix du pilote ne configure ni réplication ni secours en lecture seule. Avant transfert, arrêter les écritures concurrentes et attribuer un rôle SQL de lecture au secours. Revenir au pilote Neon seulement avec une base Neon cohérente. Aucune bascule dans cette PR.
