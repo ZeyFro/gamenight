@@ -31,7 +31,7 @@ Ne pas merger ces trois PR via l'aperçu seul. Les appliquer dans l'ordre des ho
 | #148 | Accessibilité | Rien de visuel (libellés, `aria-pressed`, `sizes`) | faible | 9 |
 | #145 | Tests unitaires `src/lib` | Rien | faible | 10 |
 | #154 | Test `.env.example` ↔ code | Rien | faible | 11 |
-| #152 | Route `/api/health` | Rien ; sonde pour un monitoring (Bearer `CRON_SECRET`) | faible | 12 |
+| #152 | Route `/api/health` | Rien ; sonde pour un monitoring (Bearer `HEALTH_CHECK_SECRET`, secret dédié ; `CRON_SECRET` refusé) | faible | 12 |
 | #155 | `robots.txt` | Page nouvelle `/robots.txt` (`Disallow: /`) | faible | 12 bis |
 | #156 | Titres d'onglet par page | Rien tant que `PAGE_TITLES_ENABLED` est éteint ; sinon « Calendrier · GameNight »… | faible | 12 ter |
 | #157 | Test docs/CRONS.md « routes cron » ↔ code | Rien (test seul) | faible | 12 quater |

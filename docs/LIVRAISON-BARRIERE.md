@@ -90,7 +90,7 @@ Routes HTTP (41) :
 | `/api/csp-report` | POST | autre | non | non | non | aucune détectée |
 | `/api/discord/interactions` | POST | webhook-discord | via 60 fichier(s) | oui | oui | signature Ed25519 Discord |
 | `/api/discord/webhook-events` | POST | webhook-discord | via 1 fichier(s) | non | non | signature Ed25519 Discord |
-| `/api/health` | GET | autre | via 1 fichier(s) | non | non | CRON_SECRET (Bearer) |
+| `/api/health` | GET | autre | via 1 fichier(s) | non | non | HEALTH_CHECK_SECRET (Bearer, dédié, jamais CRON_SECRET) |
 | `/api/igdb/search` | GET | autre | via 6 fichier(s) | oui | non | session utilisateur |
 | `/api/push/subscription` | POST, DELETE | autre | directe | oui | non | session utilisateur |
 | `/api/sessions/[sessionId]/media/[mediaId]` | GET | autre | via 60 fichier(s) | oui | oui | session utilisateur |
