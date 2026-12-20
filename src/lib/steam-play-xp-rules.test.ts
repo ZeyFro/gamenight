@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { xpWindowCap } from "./xp";
 import {
   STEAM_PLAY_CONTINUITY_CAP_MIN, STEAM_PLAY_MAX_CREDIT_MIN, STEAM_PLAY_MAX_GAP_MIN, XP_STEAM_MAX_DAILY_XP,
+  STEAM_PARTY_MAX_PER_DAY, STEAM_PARTY_WINDOW_MIN, XP_STEAM_HOUR_XP, XP_STEAM_PARTY_BONUS, detectParties, partySourceId, partySourcePrefix,
   computeSampleCredit, hourXp, isSteamPlayXpEnabled, payableHours, payableMinutes, steamPlayDayKey,
 } from "./steam-play-xp-rules";
 
@@ -96,5 +98,34 @@ describe("jour civil Europe/Paris", () => {
     for (let offset = -400; offset <= 400; offset += 37) {
       expect(steamPlayDayKey(parisInstant(0, 30, offset + 1))).not.toBe(steamPlayDayKey(parisInstant(23, 30, offset)));
     }
+  });
+});
+
+describe("R02 — partie détectée (règles pures)", () => {
+  const now = new Date();
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000);
+  const s = (userId: string, appid: number | null, min = 0) => ({ userId, appid, observedAt: ago(min) });
+
+  it("2 joueurs sur le même jeu = une partie, 1 seul = aucune, jeux différents = aucune", () => {
+    expect(detectParties([s("a", 10), s("b", 10)], now)).toEqual([{ appid: 10, userIds: ["a", "b"] }]);
+    expect(detectParties([s("a", 10)], now)).toEqual([]);
+    expect(detectParties([s("a", 10), s("b", 20)], now)).toEqual([]);
+  });
+  it("le même joueur deux fois ne fait pas une partie ; appid nul ou invalide ignoré", () => {
+    expect(detectParties([s("a", 10), s("a", 10)], now)).toEqual([]);
+    expect(detectParties([s("a", null), s("b", null), s("c", 0), s("d", 0)], now)).toEqual([]);
+  });
+  it("fenêtre : observation plus vieille que STEAM_PARTY_WINDOW_MIN ou dans le futur exclue", () => {
+    expect(detectParties([s("a", 10), s("b", 10, STEAM_PARTY_WINDOW_MIN)], now)).toHaveLength(1);
+    expect(detectParties([s("a", 10), s("b", 10, STEAM_PARTY_WINDOW_MIN + 1)], now)).toEqual([]);
+    expect(detectParties([s("a", 10), s("b", 10, -1)], now)).toEqual([]);
+  });
+  it("plusieurs parties, ordre déterministe ; constantes et filet de awardXp cohérents", () => {
+    const parties = detectParties([s("c", 20), s("a", 10), s("d", 20), s("b", 10), s("e", 20)], now);
+    expect(parties).toEqual([{ appid: 10, userIds: ["a", "b"] }, { appid: 20, userIds: ["c", "d", "e"] }]);
+    expect(xpWindowCap("STEAM_PLAY")?.max).toBe(XP_STEAM_HOUR_XP.length + STEAM_PARTY_MAX_PER_DAY);
+    expect(partySourceId("2026-12-20", 7)).toBe("party:2026-12-20:7");
+    expect(partySourceId("2026-12-20", 7).startsWith(partySourcePrefix("2026-12-20"))).toBe(true);
+    expect(XP_STEAM_PARTY_BONUS).toBeGreaterThan(0);
   });
 });

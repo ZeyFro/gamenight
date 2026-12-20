@@ -8,6 +8,7 @@ export const XP_REASON_LABELS: Record<XpReason, string> = {
   AVAILABILITY_FIRST: "a réglé ses disponibilités",
   STEAM_LINK_FIRST: "a lié son compte Steam",
   STEAM_PLAY: "a gagné de l'XP en jouant sur Steam",
+  SESSION_VALIDATED_BONUS: "a eu le bonus d'une soirée validée",
   SESSION_RESULT: "a reçu un bonus de résultats",
   SESSION_ATTENDANCE: "a été présent à une soirée",
   SESSION_ABSENCE: "a été absent d'une soirée",
