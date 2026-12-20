@@ -1,3 +1,4 @@
+import { STEAM_ACTIVITY_SHARED_WHERE } from "@/lib/steam-privacy";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyCronRequest } from "@/lib/cron-auth";
@@ -15,8 +16,8 @@ export async function GET(request: Request) {
   if (!isGameRankImportEnabled()) return NextResponse.json({ enabled: false, imported: 0 });
 
   const users = await prisma.user.findMany({
-    where: { OR: [{ riotId: { not: null } }, { faceitNickname: { not: null } }, { hypixelUsername: { not: null } }, { steamId64: { not: null } }] },
-    select: { id: true, riotId: true, faceitNickname: true, hypixelUsername: true, steamId64: true, gameRankImportCheckedAt: true },
+    where: { OR: [{ riotId: { not: null } }, { faceitNickname: { not: null } }, { hypixelUsername: { not: null } }, STEAM_ACTIVITY_SHARED_WHERE] },
+    select: { id: true, riotId: true, faceitNickname: true, hypixelUsername: true, steamId64: true, steamPlayXpEnabled: true, gameRankImportCheckedAt: true },
     orderBy: [{ gameRankImportCheckedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
   });
   const startedAt = Date.now();
