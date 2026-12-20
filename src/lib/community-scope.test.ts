@@ -42,6 +42,8 @@ const COLLECTIVE_MODELS = [
   "Badge", "UserBadge",
   // TCG (T04/T05) : inventaire, boosters, journal et fragments sont collectifs (communityId obligatoire). `Card` est un catalogue global.
   "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost",
+  // Missions (R08) : attributions par membre et par période, collectives (communityId obligatoire).
+  "MissionAssignment",
 ] as const;
 
 /** Modules autorisés à accéder directement aux modèles collectifs (point de contrôle). */

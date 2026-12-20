@@ -250,6 +250,7 @@ model User {
   boosterOpenings       BoosterOpening[]
   cardXpBoosts          CardXpBoost[]
   fragmentBalances      FragmentBalance[]
+  missionAssignments    MissionAssignment[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -4821,5 +4822,42 @@ model FragmentBalance {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([communityId, userId, rarity])
+  @@index([userId])
+}
+
+// ─── Missions (R08) : attributions par membre et par période ───
+// Pas de table de définitions : le catalogue des types est du code (src/lib/missions/catalog.ts). `missionType` est donc un texte
+// (identifiant du catalogue), jamais un enum : ajouter un type ne demande aucune migration. Une mission non terminée n'a aucune
+// conséquence : elle n'est jamais pénalisée, la période suivante en génère simplement de nouvelles.
+enum MissionScope {
+  DAILY
+  WEEKLY
+}
+
+enum MissionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+// periodKey : jour civil Europe/Paris « AAAA-MM-JJ » (DAILY) ou semaine ISO « AAAA-Www » (WEEKLY).
+// La clé unique (communauté, membre, portée, période, emplacement) rend la génération idempotente.
+model MissionAssignment {
+  id          String        @id @default(cuid())
+  communityId String
+  userId      String
+  scope       MissionScope
+  periodKey   String        @db.VarChar(10)
+  slot        Int
+  missionType String        @db.VarChar(40)
+  target      Int
+  progress    Int           @default(0)
+  status      MissionStatus @default(ACTIVE)
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, scope, periodKey, slot])
   @@index([userId])
 }
