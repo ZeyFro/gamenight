@@ -40,6 +40,8 @@ const COLLECTIVE_MODELS = [
   // Décision 3 (catalogues copiés par communauté) : le catalogue de badges et
   // les badges gagnés deviennent collectifs.
   "Badge", "UserBadge",
+  // TCG (T04/T05) : inventaire, boosters, journal et fragments sont collectifs (communityId obligatoire). `Card` est un catalogue global.
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance",
 ] as const;
 
 /** Modules autorisés à accéder directement aux modèles collectifs (point de contrôle). */

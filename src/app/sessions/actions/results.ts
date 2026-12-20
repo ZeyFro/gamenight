@@ -12,6 +12,7 @@ import { checkRevancheAfterSessionResults } from "@/lib/revanche";
 import { detectDebts } from "@/lib/debts";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getWinningProposalParticipants } from "@/lib/superlative-voting";
+import { grantDailyPlayBooster, runTcgHook } from "@/lib/tcg/booster-service";
 
 /**
  * Saisie des résultats d'une soirée (Axe 2) — réservée au créateur, une
@@ -100,6 +101,9 @@ export async function submitSessionResultsAction(formData: FormData) {
     if (attendanceSettings?.attendanceXpEnabled && attendanceSettings.attendanceBonusXp > 0) {
       await awardXp(participantId, attendanceCommunityId, "SESSION_ATTENDANCE", sessionId, attendanceSettings.attendanceBonusXp, { applyStreak: false });
     }
+
+    // T04 : présence confirmée = « jour joué » du TCG (1 booster gratuit par jour, sans effet si TCG_ENABLED est éteint).
+    await runTcgHook("daily-play-session", false, () => grantDailyPlayBooster(participantId, attendanceCommunityId, "SESSION_PLAYED"));
 
     let placement: number | null = null;
 
