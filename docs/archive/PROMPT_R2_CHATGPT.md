@@ -15,7 +15,7 @@ RÈGLES ABSOLUES
 ÉTAPE 0 : CONDITIONS À CONSTATER (lecture seule). Si UNE seule est fausse, arrête-toi et préviens Maxime.
 a) Les redéploiements R0 et R1 sont faits (journal des allumages de `docs/ALLUMAGES.md` : lots A1 et A2 cochés). Dans Vercel → Settings → Environment Variables (Production) les variables suivantes existent et valent `true` (si l'une est « Sensitive » et illisible, demande à Maxime de confirmer qu'elle vaut `true`) : `TOWER_CHALLENGES_ENABLED`, `TOWER_DISCORD_ANNOUNCE_ENABLED`, `NOTIFICATION_EXECUTOR_ENABLED`. Existent aussi (valeur non lue) : `STEAM_API_KEY`, `TOWER_DISCORD_GUILD_ID`, `TOWER_DISCORD_CHANNEL_ID` (salon des preuves), `CRON_SECRET`.
 b) Dans le site, connecté en administrateur : `/admin` → onglet « Communautés » → The Tower : les réglages **Équipes**, **Petites annonces de joueurs** et **The Tower (défis)** sont activés (fait au lot A2). Sans eux, le défi d'équipe quotidien et `/ce-soir` ne font rien.
-c) Les 13 commandes Discord sont enregistrées et le catalogue de défis est importé : `/tower` affiche des défis (pas « aucun défi »).
+c) Les 15 commandes Discord sont enregistrées et le catalogue de défis est importé : `/tower` affiche des défis (pas « aucun défi »).
 d) GitHub → Actions → « Migrations Production » : le dernier run est **vert**.
 e) cron-job.org : les tâches `/api/cron/notification-executor` (toutes les minutes), `/api/cron/reminders` et `/api/cron/close-sessions` (toutes les 5 minutes) existent et leur dernier résultat est 200 ou 202. Sans l'exécuteur, aucun message Discord ne part (votes, annonces) et les trophées de saison ne s'attribuent pas.
 f) Aucun redéploiement n'a eu lieu dans l'heure et il n'est pas entre 17:45 et 18:15 (heure de Paris).

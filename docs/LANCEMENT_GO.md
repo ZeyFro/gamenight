@@ -48,11 +48,11 @@
 
 | # | Critère | Responsable | Statut réel | Preuve attendue |
 | --- | --- | --- | --- | --- |
-| C1 | **13 commandes enregistrées** | ChatGPT (guidé) + Maxime | 🔴 l'enregistrement s'arrêtait à 5/13 sur la limite de débit Discord ; **corrigé par la PR #518 (fusionnée)**. Reste à faire : ouvrir `/admin/discord-commands`, « Enregistrer », recliquer tant qu'il reste des lignes « en attente ». | Capture du tableau : 13 lignes « enregistrée » ou « déjà à jour ». Procédure de preuve : [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) § C002. |
+| C1 | **15 commandes enregistrées** | ChatGPT (guidé) + Maxime | 🔴 l'enregistrement s'arrêtait à 5/13 sur la limite de débit Discord ; **corrigé par la PR #518 (fusionnée)**. Reste à faire : ouvrir `/admin/discord-commands`, « Enregistrer », recliquer tant qu'il reste des lignes « en attente ». | Capture du tableau : 15 lignes « enregistrée » ou « déjà à jour ». Procédure de preuve : [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) § C002. |
 | C2 | **Catalogue de défis rempli** | ChatGPT (guidé) | ✅ Vérifié en Production le 25/11 : 90 définitions solo actives et 30 définitions d'équipe actives pour The Tower ; un défi attribué est visible sur `/tower`. | Requête `SELECT mode, active, count(*)` sur `TowerChallengeDefinition` filtrée par `Community.discordGuildId` (lecture seule), plus affichage réel de `/tower`. |
 | C3 | Bot sans Administrateur | ChatGPT (guidé) | 🔴 le rôle **Workshop** (Administrateur) est porté par 12 bots, et GameNight a Administrateur via **AppBot** : suivre [PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md) | Capture des rôles de chaque bot, sans Administrateur ; tests de [PERMISSIONS_BOTS.md](PERMISSIONS_BOTS.md) passés. Procédure de preuve : [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) § C011 et § C056. |
 | C4 | Message du guide corrigé | ChatGPT | 🔴 il dit encore « Tes étages actuels restent en place » ; texte de remplacement dans [MESSAGES_LANCEMENT.md](MESSAGES_LANCEMENT.md) | Capture du message édité, datée. |
-| C5 | Salon de retours et de bugs | ChatGPT | 🔴 salon décidé le 29/11 : **#retours** ; à créer ou désigner, avec un message épinglé ; texte prêt dans [MESSAGES_SALONS.md](MESSAGES_SALONS.md) (29 salons, 13 commandes) | Lien du salon #retours avec son message épinglé. |
+| C5 | Salon de retours et de bugs | ChatGPT | 🔴 salon décidé le 29/11 : **#retours** ; à créer ou désigner, avec un message épinglé ; texte prêt dans [MESSAGES_SALONS.md](MESSAGES_SALONS.md) (29 salons, 15 commandes) | Lien du salon #retours avec son message épinglé. |
 | C6 | Portail Discord Developer vérifié | Maxime | ⬜ adresse de retour OAuth, adresse des interactions, scopes | Capture des réglages. |
 | C7 | Annonces et MP partent bien | Maxime | ⬜ `NOTIFICATION_EXECUTOR_ENABLED` présent mais valeur cachée ; dépend aussi de cron-job.org | Une soirée de test crée une annonce dans le bon salon et un MP. Procédure de preuve : [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) § C003 et § C093. |
 
@@ -125,7 +125,7 @@ Le triage de l'audit marque 15 constats « corrigé ». **Mais 5 d'entre eux ne 
 
 > Tout ce qui relève du code est fait. Les points ci-dessous demandent une action humaine ou un geste guidé de ChatGPT : pas à pas dans [ALLUMAGES.md](ALLUMAGES.md) (section « Pour ChatGPT », lots A à J, redéploiements R0 à R5), [PROCEDURES_PREUVES.md](PROCEDURES_PREUVES.md) et [MESSAGES_SALONS.md](MESSAGES_SALONS.md).
 
-1. **C1** : 13 commandes enregistrées (après fusion de #518).
+1. **C1** : 15 commandes enregistrées (après fusion de #518).
 2. **C2** : catalogue de défis vide.
 3. **C3** : bots et GameNight sans Administrateur.
 4. **C4, C5** : message du guide corrigé, salon de retours.
