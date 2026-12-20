@@ -1,3 +1,4 @@
+import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
  *
@@ -48,12 +49,12 @@ export type ProfileCustomizationField = (typeof PROFILE_KIND_FIELD)[ProfileCosme
 /** Drapeau d'éligibilité aux exclusifs boosters (`ProfileEntitlement.key`, source BOOSTER). */
 export const BOOSTER_ELIGIBILITY_KEY = "booster-support";
 
-export const TOWER_GRADES = ["Régulars", "Irregular", "Ranker", "High Ranker"] as const;
-export type EarnGrade = (typeof TOWER_GRADES)[number];
+export const TOWER_GRADES = [...TOWER_STEPS.map(step => step.rank), "King of the Tower"] as const;
+export type EarnGrade = TowerPersonalRank;
 
 export type EarnRule =
   | { type: "floors"; min: number } // étages gagnés (permanents)
-  | { type: "grade"; grade: Exclude<EarnGrade, "Régulars"> } // Ranker : atteint aussi par High Ranker
+  | { type: "grade"; grade: Exclude<EarnGrade, "Régulier"> } // Ranker : atteint aussi par High Ranker
   | { type: "seasons"; min: number } // saisons Tower terminées
   | { type: "tournamentWins"; min: number } // tournois remportés
   | { type: "challenges"; min: number }; // défis validés
@@ -87,7 +88,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "name-orchid", kind: "NAME_STYLE", name: "Orchidée", description: "Dégradé violet vers rose.", acquisition: shop(500), preview: ["#c4b5fd", "#f9a8d4"] },
   { id: "name-gold", kind: "NAME_STYLE", name: "Or des Rankers", description: "Or uni, réservé aux Rankers.", acquisition: earned({ type: "grade", grade: "Ranker" }, "Atteindre le grade Ranker."), preview: ["#fbbf24", "#fde68a"] },
   { id: "name-crimson", kind: "NAME_STYLE", name: "Rouge High Ranker", description: "Dégradé rouge clair, réservé aux High Rankers.", acquisition: earned({ type: "grade", grade: "High Ranker" }, "Atteindre le grade High Ranker."), preview: ["#fca5a5", "#f87171"] },
-  { id: "name-violet", kind: "NAME_STYLE", name: "Violet Irregular", description: "Violet de prestige, attribué par le staff.", acquisition: earned({ type: "grade", grade: "Irregular" }, "Grade Irregular attribué par le staff."), preview: ["#d8b4fe", "#c4b5fd"] },
+  { id: "name-violet", kind: "NAME_STYLE", name: "Violet Irrégulier", description: "Violet du centième étage.", acquisition: earned({ type: "grade", grade: "Irrégulier" }, "Atteindre le grade Irrégulier."), preview: ["#d8b4fe", "#c4b5fd"] },
   { id: "name-nitro", kind: "NAME_STYLE", name: "Soutien de la Tour", description: "Dégradé rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." }, preview: ["#f9a8d4", "#fcd34d"] },
 
   // Thèmes de carte (fond sombre + texte clair, contraste ≥ 4,5:1 vérifié par test).
@@ -156,16 +157,13 @@ export type EarnProgress = {
   challengesValidated: number;
 };
 
-const GRADE_ORDER: Record<EarnGrade, number> = { "Régulars": 0, Irregular: 1, Ranker: 2, "High Ranker": 3 };
 
 export function ruleSatisfied(rule: EarnRule, progress: EarnProgress): boolean {
   switch (rule.type) {
     case "floors":
       return BigInt(progress.floors) >= BigInt(rule.min);
     case "grade":
-      // Irregular est une attribution manuelle (prestige) : seul ce grade exact la satisfait, jamais Ranker ni High Ranker.
-      if (rule.grade === "Irregular") return progress.grade === "Irregular";
-      return GRADE_ORDER[progress.grade] >= GRADE_ORDER[rule.grade];
+      return compareTowerRanks(progress.grade, rule.grade) >= 0;
     case "seasons":
       return progress.seasonsCompleted >= rule.min;
     case "tournamentWins":

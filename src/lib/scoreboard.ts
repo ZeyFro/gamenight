@@ -5,7 +5,6 @@ import { levelForXp, rankForLevel, titleForLevel, xpForLevel, type Rank } from "
 import { blockedWords, isOffensiveName, publicPlayerName } from "@/lib/public-name";
 import { getTowerPersonalRank, type TowerPersonalRank } from "@/lib/tower-ranks";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
-import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 
 const WEEK_DELTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVE_STREAK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -27,7 +26,7 @@ export interface ScoreboardEntry {
   level: number;
   rank: Rank;
   /**
-   * Grade Tower (Régulars / Irregular / Ranker / High Ranker, C008) — distinct
+   * Grade Tower (E02) — distinct
    * du rang XP ci-dessus. `null` quand The Tower est éteint pour la
    * communauté : aucune pastille n'est alors affichée (jamais un faux grade).
    */
@@ -106,7 +105,7 @@ export async function getScoreboard(
     scopedPrismaForCommunityId(communityId),
     prisma.user.findMany({
       ...(requestedId ? { where: { memberships: { some: { communityId, status: "ACTIVE" as const, community: { status: "ACTIVE" as const } } } } } : {}),
-      select: { id: true, discordName: true, discordAvatar: true, color: true },
+      select: { id: true, discordId: true, discordName: true, discordAvatar: true, color: true },
     }),
   ]);
   if (community?.status !== "ACTIVE") return [];
@@ -145,26 +144,30 @@ export async function getScoreboard(
         })
       : null,
   ]);
-  // Grade Tower (C008) : le palmarès l'affichait, pas le classement. Les
-  // étages et les défis de la saison sont lus seulement si The Tower est
-  // allumé ; un grade gagné l'emporte sur Irregular (tower-ranks.ts).
+  // Comme sur le profil, compter les crédits individuels et ceux des participants.
   const towerEnabled = process.env.TOWER_CHALLENGES_ENABLED === "true";
-  const [towerProgress, towerIrregular, towerSeasonWins] = towerEnabled
+  const season = getTowerSchoolSeason();
+  const rewardedAt = { gte: season.startAt, lt: season.endAt };
+  const [towerProgress, teamWins, towerSeasonWins] = towerEnabled
     ? await Promise.all([
         scopedDb.towerChallengeProgress.findMany({ where: memberFilter, select: { userId: true, floorsClimbed: true } }),
-        isTowerIrregularGrantsEnabled()
-          ? scopedDb.towerIrregularGrant.findMany({ where: { ...memberFilter, revokedAt: null }, select: { userId: true } })
-          : Promise.resolve([]),
+        scopedDb.towerChallengeAttemptParticipant.groupBy({
+          by: ["userId"],
+          where: { ...memberFilter, rewardedAt, attempt: { teamId: { not: null }, status: "APPROVED" } },
+          _count: { _all: true },
+        }),
         scopedDb.towerChallengeAttempt.groupBy({
           by: ["userId"],
-          where: { ...memberFilter, status: "APPROVED" as const, rewardedAt: { gte: getTowerSchoolSeason().startAt, lt: getTowerSchoolSeason().endAt } },
+          where: { ...memberFilter, status: "APPROVED" as const, teamId: null, rewardedAt },
           _count: { _all: true },
         }),
       ])
     : [[], [], []];
   const towerFloorsByUser = new Map(towerProgress.map((row) => [row.userId, row.floorsClimbed]));
-  const towerIrregularUsers = new Set(towerIrregular.map((row) => row.userId));
   const towerSeasonWinsByUser = new Map(towerSeasonWins.map((row) => [row.userId, row._count._all]));
+  for (const row of teamWins) {
+    towerSeasonWinsByUser.set(row.userId, (towerSeasonWinsByUser.get(row.userId) ?? 0) + row._count._all);
+  }
   const statsById = new Map(stats.map((s) => [s.userId, s.xpTotal]));
   const lifetimeById = new Map(stats.map((s) => [s.userId, s.xpLifetime]));
   const users = usersRaw.map((user) => ({ ...user, xpTotal: statsById.get(user.id) ?? 0, xpLifetime: lifetimeById.get(user.id) ?? 0 }));
@@ -194,7 +197,7 @@ export async function getScoreboard(
       rank: rankForLevel(level),
       towerRank: towerEnabled
         ? getTowerPersonalRank(towerFloorsByUser.get(user.id) ?? 0, towerSeasonWinsByUser.get(user.id) ?? 0, {
-            irregularGranted: towerIrregularUsers.has(user.id),
+            discordId: user.discordId,
           })
         : null,
       title: titleForLevel(level),

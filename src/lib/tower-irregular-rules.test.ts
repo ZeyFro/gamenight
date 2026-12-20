@@ -27,10 +27,8 @@ describe("Irregular manuel : règles pures", () => {
     expect(towerIrregularTargetSchema.safeParse({ userId: "x".repeat(192) }).success).toBe(false);
     expect(towerIrregularTargetSchema.safeParse({ userId: null }).success).toBe(false);
   });
-  it("un grade gagné l'emporte sur Irregular, qui l'emporte sur Régulars (aucun droit associé)", () => {
-    expect(getTowerPersonalRank(0, 0, { irregularGranted: true })).toBe("Irregular");
-    expect(getTowerPersonalRank(30, 0, { irregularGranted: true })).toBe("Ranker");
-    expect(getTowerPersonalRank(100, 5, { irregularGranted: true })).toBe("High Ranker");
-    expect(getTowerPersonalRank(0, 0, { irregularGranted: false })).toBe("Régulars");
+  it("le prestige Discord ne détermine plus le rang", () => {
+    expect(getTowerPersonalRank(0, 0)).toBe("Régulier");
+    expect(getTowerPersonalRank(100, 0)).toBe("Irrégulier");
   });
 });

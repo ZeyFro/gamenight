@@ -60,7 +60,7 @@ describe.skipIf(!url)("bascule depuis les anciens étages (§22.2)", () => {
     const before = await xpSnapshot();
     const level = levelForXp(before.stats.xpTotal);
     expect(level).toBeGreaterThan(1);
-    expect(await read()).toMatchObject({ status: "PROGRESS", floorsClimbed: "0", seasonChallenges: 0, rank: "Régulars" });
+    expect(await read()).toMatchObject({ status: "PROGRESS", floorsClimbed: "0", seasonChallenges: 0, rank: "Régulier" });
     const after = await xpSnapshot();
     expect(after).toEqual(before);
     expect(levelForXp(after.stats.xpTotal)).toBe(level);
@@ -75,7 +75,7 @@ describe.skipIf(!url)("bascule depuis les anciens étages (§22.2)", () => {
       rewardFloors: 3, status: "APPROVED", assignedAt: new Date("2027-05-01T10:00:00Z"), expiresAt: new Date("2027-05-03T10:00:00Z"), rewardedAt: new Date("2027-05-02T10:00:00Z"),
     } });
     await db.towerChallengeProgress.create({ data: { communityId, userId: id("veteran"), floorsClimbed: BigInt(3) } });
-    expect(await read()).toMatchObject({ floorsClimbed: "3", seasonChallenges: 1, rank: "Régulars", next: { rank: "Ranker", floorsMissing: "27" } });
+    expect(await read()).toMatchObject({ floorsClimbed: "3", seasonChallenges: 1, rank: "Régulier", next: { rank: "Ranker", floorsMissing: "12" } });
     expect(await xpSnapshot()).toEqual(before);
   });
 });
