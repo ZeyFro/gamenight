@@ -9,6 +9,7 @@ import { getPlayersGames, isNowPlayingEnabled, refreshSteamNowPlaying } from "@/
 import { recordSteamPlayAndAward } from "@/lib/steam-play-xp";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
+import { STEAM_ACTIVITY_SHARED_WHERE } from "@/lib/steam-privacy";
 import { checkWishlistSteamPriceAlerts } from "@/lib/wishlist-price-alerts";
 
 /**
@@ -63,7 +64,8 @@ export async function GET(request: Request) {
   const startedAt = Date.now();
 
   const users = await prisma.user.findMany({
-    where: { steamId64: { not: null } },
+    // Réglage de confidentialité Steam unique : seuls les joueurs qui partagent leur activité sont lus (ni activité, ni « en jeu », ni XP).
+    where: STEAM_ACTIVITY_SHARED_WHERE,
     select: { id: true, steamId64: true },
     // Rotation : si `TIME_BUDGET_MS` est atteint avant la fin de la liste, ce
     // sont les comptes vérifiés le moins récemment (ou jamais) qui passent

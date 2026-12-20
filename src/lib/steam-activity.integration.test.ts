@@ -85,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)("activité Steam sur /potes — diagnostic (
   }
 
   let counter = 0;
-  async function makeUser(overrides: Partial<{ lastPlayedGame: string | null; lastPlayedAt: Date | null; steamPublic: boolean }> = {}) {
+  async function makeUser(overrides: Partial<{ lastPlayedGame: string | null; lastPlayedAt: Date | null; steamPublic: boolean; steamPlayXpEnabled: boolean }> = {}) {
     counter += 1;
     return db.user.create({
       data: {
@@ -93,6 +93,8 @@ describe.skipIf(!TEST_DATABASE_URL)("activité Steam sur /potes — diagnostic (
         discordName: `steam-${counter}`,
         steamId64: `7656119800000${String(counter).padStart(4, "0")}`,
         steamPublic: overrides.steamPublic ?? true,
+        // Réglage de confidentialité Steam unique : partagé par défaut dans ces fixtures.
+        steamPlayXpEnabled: overrides.steamPlayXpEnabled ?? true,
         lastPlayedGame: overrides.lastPlayedGame ?? null,
         lastPlayedAt: overrides.lastPlayedAt ?? null,
       },

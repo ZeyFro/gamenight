@@ -1,4 +1,5 @@
 import "server-only";
+import { sharesSteamActivity } from "@/lib/steam-privacy";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -34,14 +35,17 @@ const emptySummary = (enabled: boolean): TowerSteamSummary => ({ enabled, checke
 type MeasuredRow = {
   id: string; communityId: string; userId: string; assignedAt: Date; expiresAt: Date;
   measureKind: MeasureKind; measureAppId: number; measureTarget: number; measureAchievement: string | null; measureBaseline: number | null;
-  user: { steamId64: string | null };
+  user: { steamId64: string | null; steamPlayXpEnabled: boolean };
 };
 type Reading = { kind: "PRIVATE" } | { kind: "VALUE"; evaluation: MeasureEvaluation; current: number };
 
-/** Une lecture Steam pour une tentative. Un profil privé (ou sans compte lié) n'est pas une erreur : repli sur la preuve et le vote. */
+/**
+ * Une lecture Steam pour une tentative. Un profil privé, sans compte lié ou qui ne partage pas son activité (réglage de
+ * confidentialité Steam unique, `steam-privacy.ts`) n'est pas une erreur : AUCUN appel Steam, repli sur la preuve et le vote.
+ */
 async function readMeasure(row: MeasuredRow): Promise<Reading> {
   const steamId64 = row.user.steamId64;
-  if (!steamId64) return { kind: "PRIVATE" };
+  if (!steamId64 || !row.user.steamPlayXpEnabled) return { kind: "PRIVATE" };
   const signal = AbortSignal.timeout(STEAM_ACTIVITY_CALL_TIMEOUT_MS);
   if (row.measureKind === "STEAM_PLAYTIME") {
     const playtime = await getGamePlaytimeMinutes(steamId64, row.measureAppId, { signal });
@@ -74,7 +78,7 @@ export async function captureTowerMeasureBaseline(input: unknown): Promise<"CAPT
   const row = await inScope(communityId, scopedDb => scopedDb.towerChallengeAttempt.findFirst({
     where: { id: attemptId, communityId, userId, status: "ASSIGNED", measureKind: "STEAM_PLAYTIME", measureBaseline: null },
     select: { id: true, communityId: true, userId: true, assignedAt: true, expiresAt: true, measureKind: true, measureAppId: true, measureTarget: true,
-      measureAchievement: true, measureBaseline: true, user: { select: { steamId64: true } } },
+      measureAchievement: true, measureBaseline: true, user: { select: { steamId64: true, steamPlayXpEnabled: true } } },
   }));
   if (!row?.measureKind || row.measureAppId === null || row.measureTarget === null) return "SKIPPED";
   try {
@@ -174,7 +178,7 @@ export async function runTowerSteamAutovalidation(deadline: Date): Promise<Tower
       OR: [{ measureCheckedAt: null }, { measureCheckedAt: { lt: new Date(current.getTime() - TOWER_MEASURE_CHECK_INTERVAL_MS) } }] },
     orderBy: [{ measureCheckedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }], take: TOWER_MEASURE_BATCH_SIZE,
     select: { id: true, communityId: true, userId: true, assignedAt: true, expiresAt: true, measureKind: true, measureAppId: true, measureTarget: true,
-      measureAchievement: true, measureBaseline: true, user: { select: { steamId64: true } } },
+      measureAchievement: true, measureBaseline: true, user: { select: { steamId64: true, steamPlayXpEnabled: true } } },
   }));
   for (const candidate of rows) {
     if (Date.now() >= deadline.getTime()) break;
@@ -182,7 +186,7 @@ export async function runTowerSteamAutovalidation(deadline: Date): Promise<Tower
     const row = candidate as MeasuredRow;
     summary.checked++;
     try {
-      if (row.user.steamId64) summary.steamCalls++;
+      if (sharesSteamActivity(row.user)) summary.steamCalls++;
       const reading = await readMeasure(row);
       if (reading.kind === "PRIVATE") {
         // Profil Steam privé ou non lié : plus de lecture automatique, le joueur dépose une preuve et la communauté vote.

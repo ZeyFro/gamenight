@@ -59,7 +59,7 @@ describe.skipIf(!url)("validation automatique Steam des défis Tower", () => {
     await db.community.deleteMany({ where: { id: communityId } });
     await db.user.deleteMany({ where: { id: { in: users } } });
     await db.community.create({ data: { id: communityId, slug: communityId, name: communityId, status: "ACTIVE", towerChallengesEnabled: true, discordGuildId: guildId } });
-    await db.user.createMany({ data: users.map(id => ({ id, discordId: id, discordName: id, ...(id === "sm-author" ? { steamId64: "76561198000000001" } : {}) })) });
+    await db.user.createMany({ data: users.map(id => ({ id, discordId: id, discordName: id, ...(id === "sm-author" ? { steamId64: "76561198000000001", steamPlayXpEnabled: true } : {}) })) });
     await db.membership.createMany({ data: users.map(userId => ({
       communityId, userId, status: "ACTIVE" as const, joinedAt: userId === "sm-new" ? new Date("2026-12-09T00:00:00Z") : new Date("2026-11-01T00:00:00Z"),
     })) });
@@ -94,6 +94,15 @@ describe.skipIf(!url)("validation automatique Steam des défis Tower", () => {
     expect(summary).toMatchObject({ checked: 1, achieved: 0 });
     const row = await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: attemptId } });
     expect(row).toMatchObject({ measureStatus: "WATCHING", measureValue: 120, autoValidatedAt: null });
+  });
+
+  it("repli sur le vote, sans AUCUN appel Steam, pour un joueur qui ne partage pas son activité (réglage Steam unique)", async () => {
+    await db.user.update({ where: { id: "sm-author" }, data: { steamPlayXpEnabled: false } });
+    steam.playtime.mockResolvedValue({ ok: true, minutes: 565 });
+    const summary = await measure.runTowerSteamAutovalidation(new Date(clock.now.getTime() + 30_000));
+    expect(summary).toMatchObject({ checked: 1, fallbackToVote: 1, achieved: 0, steamCalls: 0 });
+    expect(steam.playtime).not.toHaveBeenCalled();
+    expect((await db.towerChallengeAttempt.findUniqueOrThrow({ where: { id: attemptId } })).measureStatus).toBe("PRIVATE");
   });
 
   it("repli sur le vote pour un profil Steam privé, sans plus aucune lecture", async () => {

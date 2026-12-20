@@ -71,8 +71,10 @@ export async function toggleSilenceReminders() {
 }
 
 /**
- * Réglage « Gagner de l'XP en jouant sur Steam » (R01), désactivé par défaut, uniquement dans /profil/parametres. Exige Steam lié et
- * détails de jeu publics (`steamPublic`) pour s'ACTIVER ; se désactive toujours. Ne touche que le compte de la session.
+ * Réglage de confidentialité Steam UNIQUE (colonne `steamPlayXpEnabled`, `src/lib/steam-privacy.ts`) : « Partager mon activité Steam »
+ * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Désactivé par défaut, uniquement dans
+ * /profil/parametres. Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER ; se désactive toujours, et efface
+ * alors la présence « en jeu » stockée. Ne touche que le compte de la session.
  */
 export async function toggleSteamPlayXp() {
   const user = await getCurrentUser();
@@ -81,7 +83,10 @@ export async function toggleSteamPlayXp() {
 
   const enable = !user.steamPlayXpEnabled;
   if (enable && (!user.steamId64 || !user.steamPublic)) return;
-  await prisma.user.update({ where: { id: user.id }, data: { steamPlayXpEnabled: enable } });
+  await prisma.user.update({
+    where: { id: user.id },
+    data: enable ? { steamPlayXpEnabled: true } : { steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null },
+  });
 
   revalidatePath("/profil/parametres");
 }
