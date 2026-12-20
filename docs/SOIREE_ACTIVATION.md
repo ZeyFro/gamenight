@@ -32,7 +32,7 @@ Le 3 est **déjà à `true`** : il ne reste que les variables 1 et 2. **Le redé
 | 2 | H+0:15 | **Variables Vercel** (interrupteurs 1 et 2) | Maxime | 1 | 5 min |
 | 3 | H+0:20 | **Un seul redéploiement** : la Tour s'ouvre d'un coup | Maxime | 6 | 10 min |
 | 4 | H+0:30 | **`/tower-admin importer`** puis `importer-equipe`, **avant toute annonce** | Maxime | 3 | 5 min |
-| 5 | H+0:40 | **Enregistrement des 13 commandes** depuis le PC de Maxime (`--check`, `--execute`, `--check`) | Maxime | 8 | 15 min |
+| 5 | H+0:40 | **Enregistrement des 15 commandes** depuis le PC de Maxime (`--check`, `--execute`, `--check`) | Maxime | 8 | 15 min |
 | 6 | H+0:55 | **Test minimal** | Maxime | 7 | 10 min |
 | — | H+1:10 | Parcours réel avec les testeurs, puis annonce ([ACTIVATION_TOUR.md](ACTIVATION_TOUR.md), « Déroulé ») | tous | — | — |
 
@@ -168,7 +168,7 @@ Sur le serveur The Tower, avec un compte qui a « Gérer le serveur » :
 | --- | --- | --- |
 | **Étages gagnés par les défis** (nouvelle Ascension, base du grade) | Table `TowerChallengeProgress`, colonne `floorsClimbed`, une ligne par communauté et par joueur. Elle augmente de `rewardFloors` (1, 2 ou 3) à chaque défi validé (`src/lib/tower-challenges.ts`, `src/lib/tower-steam-measure.ts`). L'historique de chaque défi est dans `TowerChallengeAttempt` (`rewardFloors`, `status` = `APPROVED`) et `TowerChallengeAttemptParticipant` pour les défis d'équipe | **Non** |
 | **Étage « XP »** affiché sur `/ascension`, `/tower` et dans le profil Discord | Calculé à la lecture par `getTowerProgress(xpTotal, towerLevelsPerFloor)` (`src/lib/tower-progression.ts`) à partir de `CommunityMemberStats.xpTotal` (progression de la saison) et de `Community.towerLevelsPerFloor` | **Non** |
-| **Grade** (Régulars, Irregular, Ranker, High Ranker) | Calculé à la lecture depuis `floorsClimbed` et les défis de la saison (`src/lib/tower-ranks.ts`) ; Irregular = ligne `TowerIrregularGrant` posée à la main par le staff | **Non** : aucun rôle Discord de grade |
+| **Rang E02** (voir [les seuils](CAHIER_REATSU_TCG.md)) | Calculé à la lecture depuis `floorsClimbed` et les défis de la saison (`src/lib/tower-ranks.ts`) ; Irrégulier à 100 étages, King of the Tower réservé à Maxime | **Non** : aucun rôle Discord de grade |
 | **Ancien étage d'Atlas** | Rôles Discord « Étage N » et base interne d'Atlas | **Oui** : cette donnée n'a **jamais été copiée dans GameNight** |
 
 Aucune fonction du dépôt ne lit les rôles Discord d'un joueur pour calculer un étage. Le script `scripts/audit-tower-etage-roles.mjs` ne fait que lister les rôles et les salons (deux `GET`, aucune suppression ni écriture) et marque lui-même les membres de chaque rôle « non vérifié ».
@@ -188,7 +188,7 @@ Aucune fonction du dépôt ne lit les rôles Discord d'un joueur pour calculer u
 
 - `/tower-admin importer` et `/tower-admin importer-equipe` importent le **catalogue de défis** (titres, consignes, barème), **pas les étages des joueurs**.
 - `audit-tower-etage-roles.mjs` est en lecture seule : il ne peut rien resynchroniser.
-- Décision du cahier §7.2 : « le nouveau compteur démarre de zéro sans effacer les profils GameNight, les soirées ou les autres historiques ». Ce que chaque joueur retrouve donc, en une phrase exacte : **Ton niveau, ton niveau d’XP et ton rang XP sont conservés ; tes étages Tower repartent de zéro et se gagnent par les défis, et ton grade Tower (Régulars, Irregular, Ranker, High Ranker) repart avec eux.** (le niveau, le niveau d’XP et le rang XP viennent de `CommunityMemberStats.xpTotal`, intacts en base ; les étages Tower viennent de `TowerChallengeProgress.floorsClimbed`, à 0 ; le grade Tower est calculé à partir de ces étages, Irregular étant attribué à la main).
+- Décision du cahier §7.2 : « le nouveau compteur démarre de zéro sans effacer les profils GameNight, les soirées ou les autres historiques ». Ce que chaque joueur retrouve donc, en une phrase exacte : **Ton niveau, ton niveau d’XP et ton rang XP sont conservés ; tes étages Tower repartent de zéro et se gagnent par les défis, et ton grade Tower repart avec eux.** (le niveau, le niveau d’XP et le rang XP viennent de `CommunityMemberStats.xpTotal`, intacts en base ; les étages Tower viennent de `TowerChallengeProgress.floorsClimbed`, à 0 ; le grade Tower est calculé à partir de ces étages, avec le titre de propriétaire réservé à Maxime).
 
 ### Qu'est-ce qui a pu être perdu ?
 
@@ -319,7 +319,7 @@ Le test est volontairement **en lecture seule** : il ne crée aucun défi réel 
 
 ## 8. Étape 5 — Enregistrer les commandes du bot depuis le PC de Maxime
 
-> **Étape 5 de la soirée.** Si `/tower-admin` n'apparaît pas dans Discord quand tu arrives à l'étape 4, fais cette section **avant** l'étape 4 (ou, mieux, la veille). Le script `scripts/register-tower-guild-commands.mjs` enregistre **les 13 commandes** du manifeste `scripts/discord-commands.json` (`/gamenight`, `/tower`, `/tower-admin`, `/equipe`, `/role`, `/aide`, `/profil`, `/boost`, `/joueurs`, `/soiree`, `/tournoi`, `/projet` et la commande de message « Signaler ») **dans le serveur The Tower seulement** (`553922938101825536`), jamais en global, sans rien supprimer ni toucher aux commandes hors manifeste. Il n'affiche jamais le jeton. Il n'y a **pas de choix commande par commande** : les 13 sont enregistrées d'un coup, et celles dont l'interrupteur reste éteint sont visibles des membres mais sans effet utile (vérifié pour `/role`, qui répond « pas encore ouverte » ; à constater pour les autres).
+> **Étape 5 de la soirée.** Si `/tower-admin` n'apparaît pas dans Discord quand tu arrives à l'étape 4, fais cette section **avant** l'étape 4 (ou, mieux, la veille). Le script `scripts/register-tower-guild-commands.mjs` enregistre **les 15 commandes** du manifeste `scripts/discord-commands.json` (`/gamenight`, `/tower`, `/tower-admin`, `/equipe`, `/role`, `/aide`, `/profil`, `/boost`, `/joueurs`, `/soiree`, `/tournoi`, `/projet` et la commande de message « Signaler ») **dans le serveur The Tower seulement** (`553922938101825536`), jamais en global, sans rien supprimer ni toucher aux commandes hors manifeste. Il n'affiche jamais le jeton. Il n'y a **pas de choix commande par commande** : les 15 sont enregistrées d'un coup, et celles dont l'interrupteur reste éteint sont visibles des membres mais sans effet utile (vérifié pour `/role`, qui répond « pas encore ouverte » ; à constater pour les autres).
 
 Les commandes ci-dessous se **tapent une à une dans un terminal** : ce n'est pas un script à enregistrer.
 
@@ -377,10 +377,10 @@ node scripts/register-tower-guild-commands.mjs --execute
 node scripts/register-tower-guild-commands.mjs --check
 ```
 
-1. **Sans option** = simulation : aucun appel réseau, tu relis le plan (13 commandes, dans l'ordre du manifeste).
+1. **Sans option** = simulation : aucun appel réseau, tu relis le plan (15 commandes, dans l'ordre du manifeste).
 2. **`--check`** = lecture seule (un GET) : une ligne par commande, `absente`, `présente` ou `différente`, puis le nombre de commandes du serveur hors manifeste (non touchées).
-3. **`--execute`** = écriture : un POST par commande. Attendu : `/gamenight : enregistrée sur The Tower.` et ainsi de suite, **13 lignes**. Lance-le **une fois**.
-4. **`--check`** de nouveau : les 13 doivent être `présente`.
+3. **`--execute`** = écriture : un POST par commande. Attendu : `/gamenight : enregistrée sur The Tower.` et ainsi de suite, **15 lignes**. Lance-le **une fois**.
+4. **`--check`** de nouveau : les 15 doivent être `présente`.
 
 Tu peux coller ces sorties dans le chat : elles ne contiennent que des statuts HTTP et des codes numériques, jamais le jeton.
 
@@ -491,11 +491,11 @@ La réponse ne contient **que** : pour chaque commande, `présente`, `absente`, 
 1. **Créer le secret.** Génère une valeur aléatoire d'au moins 32 caractères (gestionnaire de mots de passe, ou PowerShell 7 : `[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))`). Garde-la sous la main : tu la saisiras toi-même à l'étape 4.
 2. **Poser les deux variables** dans Vercel → Settings → Environment Variables → **Production** seulement : `DISCORD_COMMAND_REGISTRATION_SECRET` (type **Sensitive**) et `DISCORD_COMMAND_REGISTRATION_ENABLED` = `true`. Puis **Redeploy** (section 6) et attends **Ready**.
 3. **Ouvrir la page** `/admin/discord-commands` du site, **connecté avec ton compte administrateur** (elle n'existe que pendant que l'interrupteur est allumé : sinon 404 ; un compte non administrateur est renvoyé à l'accueil). Plus besoin de la console du navigateur.
-4. **Vérifier** (lecture seule). Saisis le secret dans le champ « Secret d’enregistrement » (masqué, ni enregistré ni journalisé, effacé après chaque appel), puis clique **Vérifier**. Attendu : un tableau de **13** commandes (`absente` la première fois) et « HTTP 200 · Terminé. ».
-5. **Enregistrer.** Clique **Enregistrer** et confirme (le secret reste saisi tant que la page est ouverte). L'enregistrement peut durer jusqu'à 45 s : GameNight attend entre deux écritures et respecte la limite de débit de Discord. Attendu : 13 lignes, chacune `enregistrée` ou `déjà à jour`.
+4. **Vérifier** (lecture seule). Saisis le secret dans le champ « Secret d’enregistrement » (masqué, ni enregistré ni journalisé, effacé après chaque appel), puis clique **Vérifier**. Attendu : un tableau de **15** commandes (`absente` la première fois) et « HTTP 200 · Terminé. ».
+5. **Enregistrer.** Clique **Enregistrer** et confirme (le secret reste saisi tant que la page est ouverte). L'enregistrement peut durer jusqu'à 45 s : GameNight attend entre deux écritures et respecte la limite de débit de Discord. Attendu : 15 lignes, chacune `enregistrée` ou `déjà à jour`.
    - **Réponse « HTTP 202 » (partiel)** : Discord a demandé de ralentir. Attends le délai affiché, puis clique à nouveau sur **Enregistrer** : les commandes déjà à jour sont sautées, seules les lignes `en attente` sont envoyées. Recommence jusqu'à ce qu'il n'y ait plus de ligne `en attente` (au plus 5 clics par minute).
    - Rien n'est jamais supprimé ; relancer ne crée pas de doublon.
-6. **Contrôler.** Refais l'étape 4 : les 13 doivent être `présente`. Sur Discord (compte membre) : `/aide` répond ; avec « Gérer le serveur », `/tower-admin` apparaît.
+6. **Contrôler.** Refais l'étape 4 : les 15 doivent être `présente`. Sur Discord (compte membre) : `/aide` répond ; avec « Gérer le serveur », `/tower-admin` apparaît.
 7. **Éteindre.** Supprime `DISCORD_COMMAND_REGISTRATION_ENABLED` **et** `DISCORD_COMMAND_REGISTRATION_SECRET` dans Vercel, puis **Redeploy**. Vérifie : la page `/admin/discord-commands` répond maintenant **404**.
 
 | Réponse | Cause | Que faire |

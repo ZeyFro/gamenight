@@ -10,9 +10,7 @@ import { getMemberStats } from "@/lib/member-stats";
 import { TOWER_FLOORS_RESET_NOTICE, isLaunchTextsEnabled } from "@/lib/launch-texts";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import {
-  TOWER_HIGH_RANKER_FLOORS,
-  TOWER_HIGH_RANKER_SEASON_CHALLENGES,
-  TOWER_RANKER_FLOORS,
+  TOWER_STEPS,
   TOWER_RANK_PRESENTATION,
   towerRankLabel,
 } from "@/lib/tower-ranks";
@@ -119,7 +117,7 @@ export default async function AscensionPage() {
       <section className="flex flex-col gap-3" aria-labelledby="tower-progress-title">
         <div className="border-l-4 border-foreground/30 pl-3">
           <h2 id="tower-progress-title" className="text-lg font-semibold text-foreground">Rangs The Tower</h2>
-          <p className="text-sm text-muted">Irregular, Régulars, Ranker, High Ranker : ils se gagnent avec les étages des défis, pas avec l’XP.</p>
+          <p className="text-sm text-muted">Les étages gagnés restent acquis entre les saisons, indépendamment de l’XP.</p>
         </div>
         {towerProgress?.status === "PROGRESS" ? (
           <>
@@ -151,25 +149,18 @@ export default async function AscensionPage() {
             <Card className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-foreground">Échelle des rangs The Tower</h3>
               <ul className="flex flex-col gap-1.5 text-sm">
-                <li className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-muted">
-                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: TOWER_RANK_PRESENTATION.Ranker.hex }} />
-                    Ranker
-                  </span>
-                  <span className="text-xs tabular-nums text-muted">{TOWER_RANKER_FLOORS} étages gagnés</span>
-                </li>
-                <li className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-muted">
-                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: TOWER_RANK_PRESENTATION["High Ranker"].hex }} />
-                    High Ranker
-                  </span>
-                  <span className="text-xs tabular-nums text-muted">
-                    {TOWER_HIGH_RANKER_FLOORS} étages gagnés + {TOWER_HIGH_RANKER_SEASON_CHALLENGES} défis validés sur la saison en cours
-                  </span>
-                </li>
+                {TOWER_STEPS.map(step => (
+                  <li key={step.rank} className="flex flex-wrap justify-between gap-2">
+                    <span><span aria-hidden className="mr-2 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: TOWER_RANK_PRESENTATION[step.rank].hex }} />{step.rank}</span>
+                    <span className="text-xs text-muted">
+                      {step.floors ? step.floors + " étages gagnés" : "Dès le départ"}
+                      {step.challenges > 0 && " + " + step.challenges + " défis validés sur la saison en cours"}
+                    </span>
+                  </li>
+                ))}
               </ul>
               <p className="text-xs text-muted">
-                Irregular est attribué à la main par le staff, jamais par les étages. Les rangs The Tower sont cosmétiques (couleur de pastille) : aucun droit de modération, aucun rôle Discord automatique, aucun avantage de jeu.
+                King of the Tower est réservé à Maxime. Les rangs The Tower sont cosmétiques (couleur de pastille) : aucun droit de modération, aucun rôle Discord automatique, aucun avantage de jeu.
               </p>
             </Card>
           </>

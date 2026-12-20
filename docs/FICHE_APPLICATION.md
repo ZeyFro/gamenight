@@ -138,7 +138,7 @@ Tous les autres sont éteints. Les plus visibles pour un membre :
 
 | Interrupteur | Si on l'allume |
 | --- | --- |
-| `DISCORD_COMMAND_REGISTRATION_ENABLED` | Page `/admin/discord-commands` pour enregistrer les 13 commandes du bot. **Absent** : les commandes ne peuvent pas être enregistrées depuis le site. |
+| `DISCORD_COMMAND_REGISTRATION_ENABLED` | Page `/admin/discord-commands` pour enregistrer les 15 commandes du bot. **Absent** : les commandes ne peuvent pas être enregistrées depuis le site. |
 | `TOWER_TEAM_DAILY_ENABLED` | Un défi d'équipe chaque jour à 18 h. |
 | `TOWER_DISCORD_VOTES_ENABLED` | Voter sur les preuves avec des boutons dans Discord. |
 | `TOWER_STEAM_AUTOVALIDATE_ENABLED` | Validation automatique des défis mesurables par Steam. |
