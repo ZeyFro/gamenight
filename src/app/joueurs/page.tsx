@@ -1,3 +1,4 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { GAME_LEVELS, GAME_LEVEL_LABELS, isGameLevelsEnabled } from "@/lib/game-levels-rules";
 import { parsePlayerClassifiedFilters, type PlayerClassifiedSearchParams } from "@/lib/player-classified-filters";
 import { PLAYER_PLATFORMS } from "@/lib/player-equipment";
@@ -9,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlayerClassifiedCommunityId, listPlayerClassifieds } from "@/lib/player-classifieds";
 import { equivalentGameIds, uniqueGameOptions } from "@/lib/game-search";
 import { formatDateTimeFr, formatDurationFr, wallClockNow } from "@/lib/wallclock";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -73,7 +74,7 @@ export default async function PlayerClassifiedsPage({
         filterGameIds.length > 1 ? { ...filters, gameIds: filterGameIds } : filters
       )
     : [];
-  const admin = isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS));
+  const admin = isAdminUser(user, await getEffectiveAdminDiscordIds());
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">

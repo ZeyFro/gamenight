@@ -1,8 +1,9 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import type { VoiceInterval } from "./discord-voice-presence";
 import { prisma } from "@/lib/prisma";
 import { getSessionAccessRole } from "@/lib/session-access";
 import { findActiveMembership, hasCommunityRole } from "@/lib/community-access";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { toWallClock, wallClockNow } from "@/lib/wallclock";
@@ -250,7 +251,7 @@ export async function readSessionVoicePresence(sessionId: string, viewerId: stri
   if (!session) return null;
 
   const viewer = await prisma.user.findUnique({ where: { id: viewerId }, select: { discordId: true, role: true } });
-  const isSiteAdmin = !!viewer && isAdminUser(viewer, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS));
+  const isSiteAdmin = !!viewer && isAdminUser(viewer, await getEffectiveAdminDiscordIds());
   const isCreator = session.createdById === viewerId;
   const membership = await findActiveMembership(viewerId, await statsCommunityIdForSession(session.communityId));
   const isCommunityAdmin = !!membership && hasCommunityRole(membership.role, "ADMIN");

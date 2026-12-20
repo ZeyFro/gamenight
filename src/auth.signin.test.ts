@@ -11,7 +11,7 @@ vi.mock("next-auth", () => ({ default: (config: AuthConfig) => {
   return { handlers: {}, signIn: vi.fn(), signOut: vi.fn(), auth: vi.fn() };
 } }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
-  user: { upsert: mocks.upsert, findUnique: mocks.findUnique }, $transaction: mocks.transaction,
+  user: { upsert: mocks.upsert, findUnique: mocks.findUnique }, $transaction: mocks.transaction, sensitiveOperationLog: { findMany: async () => [] },
 } }));
 vi.mock("@/lib/community-oauth", async (original) => ({
   ...(await original<typeof import("@/lib/community-oauth")>()), syncOAuthMemberships: mocks.sync,

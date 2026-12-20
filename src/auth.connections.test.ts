@@ -21,7 +21,7 @@ vi.mock("next-auth/providers/discord", () => ({ default: () => ({ id: "discord" 
 vi.mock("@/lib/prisma", () => ({ prisma: {
   user: { upsert: mocks.upsert, findUnique: mocks.findUnique, update: mocks.update },
   platformConnectionSuggestion: { deleteMany: mocks.deleteMany, createMany: mocks.createMany },
-  $transaction: mocks.transaction,
+  $transaction: mocks.transaction, sensitiveOperationLog: { findMany: async () => [] },
 } }));
 vi.mock("@/lib/community-oauth", async (original) => ({
   ...(await original<typeof import("@/lib/community-oauth")>()), syncOAuthMemberships: mocks.sync,

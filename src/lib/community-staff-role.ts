@@ -1,5 +1,6 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import type { Prisma } from "@prisma/client";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 
 /**
  * Rôle EFFECTIF de staff sur un serveur pour les écrans Tower réservés au staff (/admin/tower-propositions, /admin/tower-irregular).
@@ -11,6 +12,6 @@ import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 export async function effectiveCommunityRole(tx: Prisma.TransactionClient, userId: string, membershipRole: string): Promise<string> {
   if (membershipRole === "OWNER" || membershipRole === "ADMIN") return membershipRole;
   const user = await tx.user.findUnique({ where: { id: userId }, select: { discordId: true, role: true } });
-  if (user && isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS))) return "ADMIN";
+  if (user && isAdminUser(user, await getEffectiveAdminDiscordIds(tx))) return "ADMIN";
   return membershipRole;
 }

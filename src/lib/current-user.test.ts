@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
-vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.userFindUnique } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.userFindUnique }, sensitiveOperationLog: { findMany: async () => [] } } }));
 vi.mock("@/lib/community-stats", () => ({ writeCommunityIdForUser: mocks.writeCommunityIdForUser }));
 vi.mock("@/lib/community-picker", () => ({ getActiveCommunityState: mocks.getActiveCommunityState }));
 vi.mock("@/lib/member-stats", () => ({

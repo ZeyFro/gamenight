@@ -1,6 +1,8 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { revokeAdminAccess } from "@/lib/admin-revocation";
 import { requireAdmin } from "@/lib/admin";
 import { RATE_LIMIT_ERROR_KEY } from "@/lib/rate-limit";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
@@ -46,4 +48,23 @@ export async function forceReloginAction(): Promise<ActionFormResult> {
 
   revalidatePath("/admin");
   return { ok: true };
+}
+
+/**
+ * Révocation d'un administrateur (docs/REVOCATION_ADMIN.md) : rôle retiré en base, sessions du compte coupées, liste de secours
+ * `ADMIN_DISCORD_IDS` neutralisée pour ce compte. Le marqueur « ok » est écrit dans la transaction par `revokeAdminAccess` ;
+ * ici seuls les refus sont journalisés.
+ */
+export async function revokeAdminAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  if (!admin) redirect("/");
+  if (!(await checkSharedRateLimit(admin.id, "revokeAdmin", { limit: 5, windowMs: 10 * 60_000 }))) {
+    redirect("/admin?tab=reglages&revoke=rate");
+  }
+  const code = await revokeAdminAccess(admin.id, formData.get("discordId"));
+  if (code !== "ok") {
+    await recordSensitiveOperation({ actorId: admin.id, action: "admin.revoke", outcome: code });
+  }
+  revalidatePath("/admin");
+  redirect(`/admin?tab=reglages&revoke=${code}`);
 }
