@@ -100,22 +100,22 @@ describe.skipIf(!url)("Irregular manuel (PostgreSQL)", () => {
     expect(listed.status).toBe("LISTED");
   });
 
-  it("alimente le rang personnel : Irregular à 0 étage, Régulars après retrait, grade gagné prioritaire", async () => {
+  it("le prestige manuel ne modifie pas le rang par étages", async () => {
     const read = () => progress.getTowerPersonalProgress({ viewerId: id("owner"), memberId: id("target"), communityId });
-    expect(await read()).toMatchObject({ status: "PROGRESS", rank: "Régulars" });
+    expect(await read()).toMatchObject({ status: "PROGRESS", rank: "Régulier" });
     await lib.grantTowerIrregular(id("owner"), communityId, { userId: id("target") });
-    expect(await read()).toMatchObject({ rank: "Irregular" });
+    expect(await read()).toMatchObject({ rank: "Régulier" });
     await db.towerChallengeProgress.create({ data: { communityId, userId: id("target"), floorsClimbed: BigInt(30) } });
     expect(await read()).toMatchObject({ rank: "Ranker" });
     await db.towerChallengeProgress.delete({ where: { communityId_userId: { communityId, userId: id("target") } } });
     await lib.revokeTowerIrregular(id("owner"), communityId, { userId: id("target") });
-    expect(await read()).toMatchObject({ rank: "Régulars" });
+    expect(await read()).toMatchObject({ rank: "Régulier" });
   });
 
   it("n'expose pas l'Irregular d'une autre communauté", async () => {
     await db.membership.create({ data: { userId: id("target"), communityId: otherId, role: "MEMBER", status: "ACTIVE" } });
     await lib.grantTowerIrregular(id("owner"), communityId, { userId: id("target") });
     const result = await progress.getTowerPersonalProgress({ viewerId: id("outsider"), memberId: id("target"), communityId: otherId });
-    expect(result).toMatchObject({ status: "PROGRESS", rank: "Régulars" });
+    expect(result).toMatchObject({ status: "PROGRESS", rank: "Régulier" });
   });
 });

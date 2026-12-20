@@ -75,7 +75,8 @@ Adresse testée : `https://gamenight-zeyfro.vercel.app`.
 
 | Route | Contrôle | Gravité |
 | --- | --- | --- |
-| `/api/cron/*`, `/api/backfill/*`, `/api/health` | `CRON_SECRET` obligatoire : 503 sans secret configuré, 401 si faux. | OK |
+| `/api/cron/*`, `/api/backfill/*` | `CRON_SECRET` obligatoire : 503 sans secret configuré, 401 si faux. | OK |
+| `/api/health` | Secret DÉDIÉ `HEALTH_CHECK_SECRET` (jamais `CRON_SECRET` ; 503 sans lui, 401 si faux). | OK |
 | `/api/calendrier/feed/[token]` | Jeton secret, stocké brouillé (empreinte) et révocable ; membre et serveur actifs exigés à chaque lecture. | OK |
 | `/api/igdb/search`, `/api/push/subscription`, `/api/steam/link`, `/api/steam/callback`, `/api/calendrier/export`, `/api/sessions/[id]/media/[id]` | Session valide exigée (sinon 401 ou retour à l'accueil). | OK |
 | `/api/csp-report` | 404 si `CSP_REPORT_ENABLED` est éteint ; limite de débit. | OK |

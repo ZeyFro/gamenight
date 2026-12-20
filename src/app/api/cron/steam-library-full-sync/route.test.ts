@@ -45,6 +45,11 @@ describe("/api/cron/steam-library-full-sync", () => {
     expect(opts.deadlineMs).toBeGreaterThan(Date.now());
   });
 
+  it("ne parcourt que les joueurs qui partagent leur activité (réglage de confidentialité Steam unique)", async () => {
+    await GET(req("Bearer s3cret"));
+    expect(findFirst.mock.calls[0][0].where).toEqual({ steamId64: { not: null }, steamPlayXpEnabled: true });
+  });
+
   it("POST avec le bon Bearer → 202 et lance l'import (même handler que GET)", async () => {
     const res = await POST(req("Bearer s3cret", "POST"));
     expect(res.status).toBe(202);

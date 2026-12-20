@@ -76,13 +76,13 @@ it("affiche les co-lauréats à la même place avec la mention ex æquo, sans en
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
 });
 it("montre la progression du lecteur : étages gagnés, rang, saisons terminées et prochaine marche", async () => {
-  mocks.progress.mockResolvedValueOnce({ status: "PROGRESS", floorsClimbed: "42", completedSeasons: 0, seasonChallenges: 2, rank: "Ranker", next: { rank: "High Ranker", floorsMissing: "58", challengesMissing: 3 } });
+  mocks.progress.mockResolvedValueOnce({ status: "PROGRESS", floorsClimbed: "42", completedSeasons: 0, seasonChallenges: 2, rank: "Ranker", next: { rank: "High Ranker", floorsMissing: "8", challengesMissing: 3 } });
   render(await Page());
   expect(mocks.progress).toHaveBeenCalledWith({ viewerId: "viewer", memberId: "viewer", communityId: "community" });
   expect(screen.getByRole("heading", { name: "Ta progression" })).toBeTruthy();
   expect(screen.getByText(/42 étage\(s\) gagné\(s\) avec les défis · 2 défi\(s\) validé\(s\) cette saison/)).toBeTruthy();
   expect(screen.getByTitle("Rang The Tower : Ranker")).toBeTruthy();
-  expect(screen.getByText("Prochain rang, High Ranker : encore 58 étage(s) à gagner et 3 défi(s) validé(s) sur la saison en cours.")).toBeTruthy();
+  expect(screen.getByText("Prochain rang, High Ranker : encore 8 étage(s) à gagner et 3 défi(s) validé(s) sur la saison en cours.")).toBeTruthy();
   expect(screen.getByText(/jamais de l’XP/)).toBeTruthy();
 });
 it.each([

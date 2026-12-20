@@ -1,62 +1,33 @@
-import { describe, expect, it } from "vitest";
-import {
-  compareTowerRanks, getTowerPersonalRank, nextTowerRankStep, TOWER_HIGH_RANKER_FLOORS, TOWER_HIGH_RANKER_SEASON_CHALLENGES,
-  TOWER_RANKER_FLOORS, TOWER_RANK_PRESENTATION,
-} from "./tower-ranks";
+import { expect, it, vi } from "vitest";
+import { compareTowerRanks, getTowerPersonalRank, nextTowerRankStep, TOWER_RANK_PRESENTATION } from "./tower-ranks";
+vi.mock("./tower-config", () => ({ isTowerOwner: (id?: string) => id === "owner" }));
 
-describe("grades Tower (décisions du 17/11/2026)", () => {
-  it.each([
-    [0, 0, "Régulars"], [1, 0, "Régulars"], [29, 10, "Régulars"], [30, 0, "Ranker"],
-    [99, 9, "Ranker"], [100, 0, "Ranker"], [100, 4, "Ranker"], [100, 5, "High Ranker"],
-    [150, 5, "High Ranker"], [99, 5, "Ranker"],
-  ] as const)("%i étages, %i défis sur la saison : %s", (floor, challenges, expected) => {
-    expect(getTowerPersonalRank(floor, challenges)).toBe(expected);
-  });
-  it("Irregular n'est jamais déduit : attribution manuelle, prestige sans droit, dépassé par un grade gagné", () => {
-    expect(getTowerPersonalRank(0, 0)).toBe("Régulars");
-    expect(getTowerPersonalRank(5, 0, { irregularGranted: true })).toBe("Irregular");
-    expect(getTowerPersonalRank(30, 0, { irregularGranted: true })).toBe("Ranker");
-    expect(getTowerPersonalRank(100, 5, { irregularGranted: true })).toBe("High Ranker");
-  });
-  it("ne tolère pas une progression invalide", () => {
-    expect(() => getTowerPersonalRank(-1, 0)).toThrow(RangeError);
-    expect(() => getTowerPersonalRank(20, -1)).toThrow(RangeError);
-    expect(() => getTowerPersonalRank(20, 1.5)).toThrow(RangeError);
-  });
-  it("garde les seuils décidés : 30 étages, 100 étages et 5 défis de la saison", () => {
-    expect([TOWER_RANKER_FLOORS, TOWER_HIGH_RANKER_FLOORS, TOWER_HIGH_RANKER_SEASON_CHALLENGES]).toEqual([30, 100, 5]);
-  });
-  it.each([
-    [0, 0, { rank: "Ranker", floorsMissing: "30", challengesMissing: 0 }],
-    [29, 3, { rank: "Ranker", floorsMissing: "1", challengesMissing: 0 }],
-    [30, 0, { rank: "High Ranker", floorsMissing: "70", challengesMissing: 5 }],
-    [99, 2, { rank: "High Ranker", floorsMissing: "1", challengesMissing: 3 }],
-    [100, 4, { rank: "High Ranker", floorsMissing: "0", challengesMissing: 1 }],
-    [250, 0, { rank: "High Ranker", floorsMissing: "0", challengesMissing: 5 }],
-    [100, 5, null],
-  ] as const)("%i étages, %i défis : prochaine marche %o", (floor, challenges, expected) => {
-    expect(nextTowerRankStep(floor, challenges)).toEqual(expected);
-  });
-  it("accepte les grands étages en bigint et refuse une progression invalide pour la prochaine marche", () => {
-    expect(nextTowerRankStep(BigInt("9007199254740993"), 0)).toEqual({ rank: "High Ranker", floorsMissing: "0", challengesMissing: 5 });
-    expect(() => nextTowerRankStep(-1, 0)).toThrow(RangeError);
-    expect(() => nextTowerRankStep(10, 1.5)).toThrow(RangeError);
-  });
-  it("couleurs décidées : gris, violet, or, rouge", () => {
-    expect(Object.fromEntries(Object.entries(TOWER_RANK_PRESENTATION).map(([rank, value]) => [rank, value.colorName]))).toEqual({
-      "Régulars": "gris", Irregular: "violet", Ranker: "or", "High Ranker": "rouge",
-    });
-  });
-  it("aucun grade ne porte de droit : la présentation n'expose que des couleurs", () => {
-    for (const value of Object.values(TOWER_RANK_PRESENTATION)) expect(Object.keys(value).sort()).toEqual(["colorName", "hex"]);
-  });
-  it("compare les quatre grades dans l'ordre de la hiérarchie", () => {
-    expect(compareTowerRanks("Régulars", "Irregular") < 0).toBe(true);
-    expect(compareTowerRanks("Irregular", "Ranker") < 0).toBe(true);
-    expect(compareTowerRanks("Ranker", "High Ranker") < 0).toBe(true);
-    expect(compareTowerRanks("High Ranker", "Régulars") > 0).toBe(true);
-    expect(compareTowerRanks("Ranker", "Ranker")).toBe(0);
-    expect(() => compareTowerRanks("Boss" as never, "Ranker")).toThrow(RangeError);
-    expect(() => compareTowerRanks("Ranker", "toString" as never)).toThrow(RangeError);
-  });
+it.each([
+  [0, 0, "Régulier"], [14, 5, "Régulier"], [15, 0, "Ranker"], [49, 5, "Ranker"],
+  [50, 4, "Ranker"], [50, 5, "High Ranker"], [99, 5, "High Ranker"],
+  [100, 0, "Irrégulier"], [174, 5, "Irrégulier"], [175, 0, "Examinateur"],
+  [274, 5, "Examinateur"], [275, 0, "Gardien"], [399, 0, "Gardien"], [400, 0, "Grande Famille"],
+] as const)("%i étages et %i défis donnent %s", (floor, count, rank) => {
+  expect(getTowerPersonalRank(floor, count)).toBe(rank);
+  expect(getTowerPersonalRank(BigInt(floor), count)).toBe(rank);
+  const next = nextTowerRankStep(floor, count);
+  if (next) expect(compareTowerRanks(next.rank, rank)).toBe(1);
+  else expect(rank).toBe("Grande Famille");
+});
+
+it("réserve le titre au propriétaire indépendamment du score", () => {
+  expect(getTowerPersonalRank(0, 0, { discordId: "owner" })).toBe("King of the Tower");
+  expect(nextTowerRankStep(0, 0, { discordId: "owner" })).toBeNull();
+  expect(getTowerPersonalRank(BigInt("9999999999999999999"), 10, { discordId: "admin" })).toBe("Grande Famille");
+});
+it("indique les étages et les défis restants", () => {
+  expect(nextTowerRankStep(15, 2)).toEqual({ rank: "High Ranker", floorsMissing: "35", challengesMissing: 3 });
+  expect(nextTowerRankStep(70, 4)).toEqual({ rank: "High Ranker", floorsMissing: "0", challengesMissing: 1 });
+  expect(nextTowerRankStep(175, 0)).toEqual({ rank: "Gardien", floorsMissing: "100", challengesMissing: 0 });
+});
+it("rejette les entrées invalides et ne confère aucun droit", () => {
+  expect(() => getTowerPersonalRank(-1, 0)).toThrow(RangeError);
+  expect(() => nextTowerRankStep(10, 1.5)).toThrow(RangeError);
+  expect(() => compareTowerRanks("Ranker", "toString" as never)).toThrow(RangeError);
+  for (const value of Object.values(TOWER_RANK_PRESENTATION)) expect(Object.keys(value).sort()).toEqual(["colorName", "hex"]);
 });

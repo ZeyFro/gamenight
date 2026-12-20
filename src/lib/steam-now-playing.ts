@@ -15,7 +15,8 @@ import { STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
  * seulement pendant une partie). Un SEUL appel groupé (jusqu'à 100 comptes)
  * par passage du cron léger `steam-library-sync`. La cadence reste celle
  * de l'opérateur. Drapeau éteint : aucun appel,
- * aucune écriture, aucun affichage.
+ * aucune écriture, aucun affichage. Réglage de confidentialité Steam unique (`User.steamPlayXpEnabled`, `steam-privacy.ts`) :
+ * un joueur qui ne le partage pas n'est ni lu ni affiché.
  *
  * Limite assumée : Steam ne renvoie `gameextrainfo` que si les « Détails du
  * jeu » du profil sont publics — un compte privé n'apparaît jamais « en jeu »
@@ -149,7 +150,7 @@ export async function refreshSteamNowPlaying(
   try {
     stored = await prisma.user.findMany({
       where: { OR: observed.map(({ id, steamId64 }) => ({ id, steamId64 })) },
-      select: { id: true, steamNowPlaying: true, steamNowPlayingSeenAt: true },
+      select: { id: true, steamNowPlaying: true, steamNowPlayingSeenAt: true, steamPlayXpEnabled: true },
     });
   } catch (error) {
     logger.error("steam-now-playing", error, { accounts: observed.length, step: "read" });
@@ -169,7 +170,10 @@ export async function refreshSteamNowPlaying(
       writeFailed = true;
       continue;
     }
-    if (!game && previous.steamNowPlaying === null && previous.steamNowPlayingSeenAt === null) {
+    // Réglage de confidentialité Steam unique : un joueur qui ne partage pas son activité n'a jamais de présence « en jeu » stockée
+    // (un reste éventuel est effacé, jamais une observation écrite), même si l'appelant l'a inclus par erreur.
+    const shares = previous.steamPlayXpEnabled;
+    if ((!shares || !game) && previous.steamNowPlaying === null && previous.steamNowPlayingSeenAt === null) {
       checked += 1;
       continue;
     }
@@ -179,7 +183,7 @@ export async function refreshSteamNowPlaying(
         // un détachement ou un changement de liaison pendant le passage.
         where: { id: user.id, steamId64: user.steamId64 },
         select: { id: true },
-        data: game
+        data: game && shares
           ? { steamNowPlaying: game, steamNowPlayingSeenAt: seenAt }
           : { steamNowPlaying: null, steamNowPlayingSeenAt: null },
       });
@@ -191,7 +195,7 @@ export async function refreshSteamNowPlaying(
       continue;
     }
     checked += 1;
-    if (game) playing += 1;
+    if (game && shares) playing += 1;
   }
   return { enabled: true, checked, playing, error: writeFailed };
 }

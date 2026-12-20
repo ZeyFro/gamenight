@@ -93,13 +93,15 @@ describe.skipIf(!TEST_DATABASE_URL)("En jeu maintenant (Postgres isolée + Steam
   const summariesCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("GetPlayerSummaries"));
 
   let counter = 0;
-  async function makeUser(overrides: Partial<{ steamId64: string | null; discordName: string; steamNowPlaying: string; steamNowPlayingSeenAt: Date; lastPlayedGame: string }> = {}) {
+  async function makeUser(overrides: Partial<{ steamId64: string | null; discordName: string; steamNowPlaying: string; steamNowPlayingSeenAt: Date; lastPlayedGame: string; steamPlayXpEnabled: boolean }> = {}) {
     counter += 1;
     const user = await db.user.create({
       data: {
         discordId: `now-${counter}`,
         discordName: overrides.discordName ?? `Pote ${counter}`,
         steamId64: "steamId64" in overrides ? overrides.steamId64 : `7656119800000${String(counter).padStart(4, "0")}`,
+        // Réglage de confidentialité Steam unique : partagé par défaut dans ces fixtures, `false` explicite pour les cas « non partagé ».
+        steamPlayXpEnabled: overrides.steamPlayXpEnabled ?? true,
         steamNowPlaying: overrides.steamNowPlaying ?? null,
         steamNowPlayingSeenAt: overrides.steamNowPlayingSeenAt ?? null,
         lastPlayedGame: overrides.lastPlayedGame ?? null,
@@ -115,6 +117,22 @@ describe.skipIf(!TEST_DATABASE_URL)("En jeu maintenant (Postgres isolée + Steam
 
   const row = (id: string) => db.user.findUniqueOrThrow({ where: { id } });
   const asList = (users: Array<{ id: string; steamId64: string | null }>) => users.map(({ id, steamId64 }) => ({ id, steamId64 }));
+
+  describe("réglage de confidentialité Steam unique", () => {
+    it("refreshSteamNowPlaying : un joueur qui ne partage pas n'est jamais écrit, un reste stocké est effacé", async () => {
+      vi.stubEnv(nowPlayingLib.NOW_PLAYING_FLAG, "true");
+      const discret = await makeUser({ steamPlayXpEnabled: false });
+      const reste = await makeUser({ steamPlayXpEnabled: false, steamNowPlaying: "Ancien", steamNowPlayingSeenAt: new Date() });
+      playing.set(discret.steamId64!, "Secret Game");
+      playing.set(reste.steamId64!, "Secret Game");
+
+      const result = await nowPlayingLib.refreshSteamNowPlaying(asList([discret, reste]));
+
+      expect(result).toMatchObject({ enabled: true, checked: 2, playing: 0, error: false });
+      expect(await row(discret.id)).toMatchObject({ steamNowPlaying: null, steamNowPlayingSeenAt: null });
+      expect(await row(reste.id)).toMatchObject({ steamNowPlaying: null, steamNowPlayingSeenAt: null });
+    });
+  });
 
   describe("drapeau éteint (défaut) : rien ne se passe", () => {
     it("refreshSteamNowPlaying : aucun appel Steam, aucune écriture", async () => {
@@ -433,6 +451,17 @@ describe.skipIf(!TEST_DATABASE_URL)("En jeu maintenant (Postgres isolée + Steam
 
       expect(html).not.toContain("En jeu");
       expect(html).toContain("A joué récemment à Ancien jeu");
+    });
+
+    it("pote qui ne partage pas son activité : ni « En jeu » ni dernière activité, même avec des données stockées", async () => {
+      vi.stubEnv(nowPlayingLib.NOW_PLAYING_FLAG, "true");
+      await makeUser({
+        discordName: "Discret", steamPlayXpEnabled: false, steamNowPlaying: "Secret Game", steamNowPlayingSeenAt: new Date(), lastPlayedGame: "Vieux Secret",
+      });
+      const html = await renderPotes();
+      expect(html).not.toContain("Secret Game");
+      expect(html).not.toContain("Vieux Secret");
+      expect(html).not.toContain("En jeu");
     });
 
     it("pote sans Steam lié : jamais d'indicateur", async () => {
