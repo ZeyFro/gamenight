@@ -34,7 +34,7 @@ describe("C102 — import des rangs", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null, steamPlayXpEnabled: false });
     expect(result.imported).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(db.upsert).toHaveBeenCalledTimes(2);
@@ -50,7 +50,7 @@ describe("C102 — import des rangs", () => {
     db.findFirst.mockResolvedValue({ id: "game" });
     db.upsert.mockResolvedValue({});
     vi.stubGlobal("fetch", vi.fn());
-    const result = await importRanksForUser({ id: "user", riotId: "Pseudo#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    const result = await importRanksForUser({ id: "user", riotId: "Pseudo#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null, steamPlayXpEnabled: false });
     expect(result.imported).toBe(0);
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -75,7 +75,7 @@ describe("C102 — import des rangs", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await importRanksForUser({ id: "user", riotId: null, faceitNickname: "faceit-player", hypixelUsername: "hypixel-player", steamId64: "76561198000000000" });
+    const result = await importRanksForUser({ id: "user", riotId: null, faceitNickname: "faceit-player", hypixelUsername: "hypixel-player", steamId64: "76561198000000000", steamPlayXpEnabled: true });
     expect(result.imported).toBe(3);
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(db.upsert).toHaveBeenCalledTimes(3);
@@ -88,7 +88,7 @@ describe("C102 — import des rangs", () => {
     vi.stubEnv("GAME_RANK_IMPORT_ENABLED", "true");
     vi.stubEnv("RIOT_LOL_API_KEY", "test-riot-lol-key");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
-    const result = await importRanksForUser({ id: "user", riotId: "Pseudo#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    const result = await importRanksForUser({ id: "user", riotId: "Pseudo#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null, steamPlayXpEnabled: false });
     expect(result.imported).toBe(0);
     expect(db.upsert).not.toHaveBeenCalled();
   });
@@ -111,7 +111,7 @@ describe("C102 — import des rangs", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(fixtures.shift() ?? []), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null, steamPlayXpEnabled: false });
     expect(result.imported).toBe(1);
     expect(db.upsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ gameCode: "tft", rank: "DIAMOND", division: "III", points: 44 }),
@@ -136,7 +136,7 @@ describe("C102 — import des rangs", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null });
+    const result = await importRanksForUser({ id: "user", riotId: "GameName#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null, steamPlayXpEnabled: false });
     expect(result.imported).toBe(1);
     expect(db.upsert).toHaveBeenCalledTimes(1);
     expect(db.upsert).toHaveBeenCalledWith(expect.objectContaining({
@@ -165,7 +165,9 @@ describe("C102 — import des rangs", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await importRanksForUser({ id: "user", riotId: null, faceitNickname: null, hypixelUsername: "hypixel-player", steamId64: null });
+    vi.stubEnv("STEAM_API_KEY", "test-steam-key");
+    const result = await importRanksForUser({ id: "user", riotId: null, faceitNickname: null, hypixelUsername: "hypixel-player", steamId64: "76561198000000000", steamPlayXpEnabled: false });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("steampowered.com"))).toBe(false);
     expect(result.imported).toBe(1);
     expect(db.upsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ gameCode: "hypixel", rank: "MVP++" }),
