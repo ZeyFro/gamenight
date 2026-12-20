@@ -1,8 +1,9 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { shouldForceRelogin } from "@/lib/force-relogin";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 
 export { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 
@@ -26,7 +27,7 @@ export { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
 export async function requireAdmin(): Promise<User | null> {
   const user = await getCurrentUser({ allowPlatformAdminWithoutMembership: true });
   if (!user) return null;
-  const adminIds = parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS);
+  const adminIds = await getEffectiveAdminDiscordIds();
   return isAdminUser(user, adminIds) ? user : null;
 }
 
@@ -49,5 +50,5 @@ export async function hasAdminAccess(): Promise<boolean> {
   });
   if (!user) return false;
   if (shouldForceRelogin(user.forceReloginAt, session.user.sessionCreatedAt)) return false;
-  return isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS));
+  return isAdminUser(user, await getEffectiveAdminDiscordIds());
 }

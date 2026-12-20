@@ -45,11 +45,13 @@
 - [Plan d’allumage par lots](ALLUMAGES.md) — lots A à J pour ChatGPT : variables exactes, vérifications, retour arrière.
 - [Rétention : préparer la bascule vers l’effacement réel (Q5)](RETENTION_BASCULE.md) — périmètre exact, ce qui est conservé, sauvegarde Neon, retour arrière, checklist et critères d’arrêt ; constats à trancher avant `execute`.
 - [Hébergement : rester en gratuit, surveiller, savoir partir](HEBERGEMENT.md) — limites, alerte avant saturation, migration future vers un serveur local ou OVH.
+- [Audit serveur maison H01, H02, H04 (20/12/2026)](AUDIT_SERVEUR_MAISON_20261220.md) — constats Vercel/Neon, inventaire des 19 crons et recommandations de cadence pour un serveur 24/7.
 - [Notifications sur le téléphone : les 3 clés VAPID](WEB_PUSH_VAPID.md) — générer et poser les clés dans Vercel.
 - [Questions pour Maxime](QUESTIONS_MAXIME.md) — les choix à faire, en une seule liste, avec recommandation.
 - [Fiche de l'application](FICHE_APPLICATION.md) — pages, rôles, interrupteurs en Production, données, tâches automatiques, limites des offres gratuites, 10 risques d'ouverture.
 - [Plan de tests par rôle](PLAN_TESTS.md) — parcours, résultat et preuve attendus du visiteur à l'admin, et tests à faire par un humain.
 - [Contrôle de sécurité passif](CONTROLE_SECURITE.md) — en-têtes, cookies, pages refusées, routes sensibles, constats classés par gravité.
+- [Révocation d'un administrateur](REVOCATION_ADMIN.md) — retrait du rôle, sessions coupées, compte de secours neutralisé.
 - [Runbook : retour arrière et incidents](RUNBOOK.md) — couper un interrupteur, revenir au déploiement précédent, restauration Neon, migration en échec, incident Discord, fuite de secret, contacts à compléter.
 - [Checklist de lancement](CHECKLIST_LANCEMENT.md) — points à prouver avant l'annonce publique (pages légales, portail Discord, saison 1, catalogue, alertes, sauvegardes, tests de compte), avec la preuve attendue pour chacun.
 - [Routes cron et backfill](CRONS.md) — routes, méthodes et garde d’authentification ; les cadences sont hors dépôt.

@@ -34,13 +34,13 @@ function isAdminTabKey(value: string | undefined): value is AdminTabKey {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; r?: string; q?: string; u?: string }>;
+  searchParams: Promise<{ tab?: string; r?: string; q?: string; u?: string; revoke?: string }>;
 }) {
   const user = await requireAdmin();
   // Non-admin : 404, jamais une redirection qui confirmerait l'existence de /admin.
   if (!user) notFound();
 
-  const { tab: tabRaw, r, q, u } = await searchParams;
+  const { tab: tabRaw, r, q, u, revoke } = await searchParams;
   const communitiesEnabled = isCommunityAdminEnabled();
   // Onglet « Communautés » : absent (retour à « Messages ») tant que le drapeau est éteint.
   const tab: AdminTabKey =
@@ -92,7 +92,7 @@ export default async function AdminPage({
       {tab === "badges" && <BadgesTab />}
       {tab === "joueurs" && <PlayersTab adminId={user.id} query={q} playerId={u} />}
       {tab === "jeux-stats" && <JeuxStatsTab />}
-      {tab === "reglages" && <ReglagesTab />}
+      {tab === "reglages" && <ReglagesTab revoke={revoke} />}
       {tab === "confidentialite" && <ConfidentialiteTab userId={user.id} />}
       {tab === "nettoyage" && <NettoyageTab userId={user.id} />}
       {tab === "communautes" && <CommunitiesTab result={r} />}

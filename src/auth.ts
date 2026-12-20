@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { encryptToken, getEncryptionKey } from "@/lib/discord-token-crypto";
 import { logger as appLogger } from "@/lib/logger";
 import { safeAuthErrorType, safeAuthCauseType } from "@/lib/safe-auth-error-type";
-import { parseAdminDiscordIds } from "@/lib/admin-rules";
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { listOAuthUserGuildIds } from "@/lib/discord-user-guilds";
 import { syncOAuthMemberships } from "@/lib/community-oauth";
 import { ensureDefaultCommunityRecord } from "@/lib/default-community";
@@ -37,7 +37,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (!profile?.id) return false;
 
       const verifiedAt = new Date();
-      const isAdmin = parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS).has(profile.id as string);
+      // Liste de secours moins les admins révoqués en base (src/lib/admin-revocation.ts). Révocations illisibles
+      // (base indisponible) : échec fermé, aucun compte n'est traité comme admin de secours.
+      let isAdmin = false;
+      try {
+        isAdmin = (await getEffectiveAdminDiscordIds()).has(profile.id as string);
+      } catch {
+        appLogger.warn("auth", "Admin revocations unreadable; break-glass admin login disabled for this attempt.");
+      }
 
       // Connexion fermée par défaut : un instantané Discord complet est TOUJOURS
       // demandé. Un compte sans communauté ACTIVE est refusé, quelle que soit la

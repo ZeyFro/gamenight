@@ -2,6 +2,9 @@
 
 OFF par défaut. Migration `20261118130200_tower_challenge_measure` (additive : une enum et des colonnes nullables, aucun défi existant n'est mesuré). Aucune IA : des comparaisons de valeurs renvoyées par l'API Steam officielle.
 
+## Confidentialité : réglage Steam unique
+La lecture Steam d'un joueur n'a lieu que s'il a activé « Partager mon activité Steam » dans `/profil/parametres` (colonne `User.steamPlayXpEnabled`, éteinte par défaut, même réglage que l'XP Steam ; aucune migration). Sans lui : un défi mesurable n'est pas proposé à ce joueur (comme un compte non lié), aucun défi « succès » n'est généré pour lui, le cron ne fait AUCUN appel Steam pour ses tentatives et une tentative déjà mesurée retombe sur la preuve et le vote (comme un profil privé).
+
 ## Prérequis d'activation
 `TOWER_CHALLENGES_ENABLED`, `TOWER_DISCORD_ANNOUNCE_ENABLED`, `NOTIFICATION_EXECUTOR_ENABLED`, `STEAM_API_KEY`, `TOWER_DISCORD_GUILD_ID`, `TOWER_DISCORD_CHANNEL_ID`, `CRON_SECRET`. Sans la configuration Discord complète, rien ne démarre (le bouton de doute serait inatteignable). La route `/api/cron/tower-steam-autovalidate` (GET/POST, documentée dans `docs/CRONS.md`) n'est déclenchée par aucun cron créé par le dépôt : cadence externe, 10 minutes conseillées.
 
@@ -42,7 +45,7 @@ Limites (non résolues par cette règle) :
 3. Objectif atteint : message public « Validation automatique en attente » dans le salon des preuves (file de notifications) avec le bouton **Signaler un doute**. Les étages ne sont pas encore crédités.
 4. **Fenêtre de doute de 6 h** (`TOWER_MEASURE_DOUBT_WINDOW_MS`). Sans doute : le cron crédite les étages (même plafond de 2 réussites par jour que les autres défis ; si le plafond est atteint, le crédit est repris au passage suivant), édite le message (✅) et envoie un **MP au joueur** par la file.
 5. Doute : membre actif depuis au moins 3 jours, jamais l'auteur, un seul doute par défi. Le défi redevient une preuve classique : message « Preuve à juger », vote 24 h (1 votant minimum hors auteur, majorité stricte, règles existantes). Aucun étage n'est retiré : le crédit n'a pas eu lieu.
-6. **Profil Steam privé ou compte non lié** : plus de lecture automatique, le joueur dépose une preuve et la communauté vote (le panneau « Mon défi » l'indique).
+6. **Profil Steam privé, compte non lié ou activité non partagée (réglage ci-dessus)** : plus de lecture automatique, le joueur dépose une preuve et la communauté vote (le panneau « Mon défi » l'indique).
 
 ## Limites
 - `playtime_forever` est mis à jour par Steam à la fermeture du jeu, avec retard possible.

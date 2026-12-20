@@ -52,7 +52,7 @@ describe.skipIf(!url)("propositions de défis Tower (PostgreSQL)", () => {
       })),
     });
     const users: [string, string, "OWNER" | "ADMIN" | "MEMBER", number][] = [
-      ["ranker", communityId, "MEMBER", 30], ["high", communityId, "MEMBER", 150], ["regular", communityId, "MEMBER", 29],
+      ["ranker", communityId, "MEMBER", 30], ["high", communityId, "MEMBER", 150], ["regular", communityId, "MEMBER", 14],
       ["staff", communityId, "ADMIN", 0], ["owner", communityId, "OWNER", 0], ["outsider", otherId, "ADMIN", 99],
     ];
     for (const [name, community, role, floors] of users) {

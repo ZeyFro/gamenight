@@ -11,14 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   config: null as AuthConfig | null,
   upsert: vi.fn(), findUnique: vi.fn(), transaction: vi.fn(), sync: vi.fn(),
-  ensureDefault: vi.fn(), http: vi.fn(), warn: vi.fn(), error: vi.fn(),
+  revoked: vi.fn(), ensureDefault: vi.fn(), http: vi.fn(), warn: vi.fn(), error: vi.fn(),
 }));
 vi.mock("next-auth", () => ({ default: (config: AuthConfig) => {
   mocks.config = config;
   return { handlers: {}, signIn: vi.fn(), signOut: vi.fn(), auth: vi.fn() };
 } }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
-  user: { upsert: mocks.upsert, findUnique: mocks.findUnique }, $transaction: mocks.transaction,
+  user: { upsert: mocks.upsert, findUnique: mocks.findUnique }, $transaction: mocks.transaction, sensitiveOperationLog: { findMany: mocks.revoked },
 } }));
 vi.mock("@/lib/community-oauth", async (original) => ({
   ...(await original<typeof import("@/lib/community-oauth")>()), syncOAuthMemberships: mocks.sync,
@@ -33,6 +33,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe("S0 — connexion fermée par défaut", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    mocks.revoked.mockResolvedValue([]);
     mocks.upsert.mockResolvedValue({ id: "user" });
     mocks.findUnique.mockResolvedValue(null);
     mocks.sync.mockResolvedValue([]); // aucune communauté ACTIVE par défaut
@@ -69,6 +70,21 @@ describe("S0 — connexion fermée par défaut", () => {
   it("un admin (ADMIN_DISCORD_IDS) passe toujours, même sans aucune communauté", async () => {
     expect(await call("999")).toBe(true);
     expect(mocks.findUnique).not.toHaveBeenCalled();
+  });
+  it("révocation : un admin de secours révoqué en base est traité comme un compte ordinaire (refusé sans communauté)", async () => {
+    mocks.revoked.mockResolvedValue([{ target: "999" }]);
+    expect(await call("999")).toBe(false);
+  });
+  it("révocation : un admin de secours révoqué est refusé même si l'API Discord échoue", async () => {
+    mocks.revoked.mockResolvedValue([{ target: "999" }]);
+    mocks.http.mockRejectedValue(new Error("réseau"));
+    expect(await call("999")).toBe(false);
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+  it("révocations illisibles (base indisponible) : échec fermé, le secours ne s'applique pas", async () => {
+    mocks.revoked.mockRejectedValue(new Error("base"));
+    mocks.http.mockRejectedValue(new Error("réseau"));
+    expect(await call("999")).toBe(false);
   });
   it("instantané Discord indisponible : un compte ordinaire est refusé (fermé par défaut)", async () => {
     mocks.http.mockRejectedValue(new Error("réseau"));

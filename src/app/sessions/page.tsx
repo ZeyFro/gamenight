@@ -1,4 +1,5 @@
 
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { CreationForm } from "@/components/CreationForm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -36,7 +37,7 @@ import { SESSION_QUOTA_ERROR_KEY, SESSION_QUOTA_MESSAGE } from "@/lib/creation-q
 import { tagColor } from "@/lib/tags";
 import { VALIDATION_ERROR_KEY, VALIDATION_ERROR_MESSAGE } from "@/lib/validations";
 import { pageMetadata } from "@/lib/page-title";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 import { getCommunityTeamsCommunityId, listMemberCommunityTeamOptions } from "@/lib/community-teams";
 import { pickCreationCommunityId } from "@/lib/community-channels";
 import { getDefaultCommunityId } from "@/lib/default-community";
@@ -72,7 +73,7 @@ export default async function SessionsPage({
   const user = await getCurrentUser();
   if (!user) redirect("/");
   await requireCommunityChosen(user.id, "/sessions");
-  const isVoicePresenceAdmin = isVoicePresenceEnabled() && (isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS)) || !!await prisma.membership.findFirst({
+  const isVoicePresenceAdmin = isVoicePresenceEnabled() && (isAdminUser(user, await getEffectiveAdminDiscordIds()) || !!await prisma.membership.findFirst({
     where: { userId: user.id, status: "ACTIVE", role: { in: ["ADMIN", "OWNER"] }, community: { status: "ACTIVE" } },
     select: { communityId: true },
   }));

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({ auth: vi.fn(), userFindUnique: vi.fn(), userUp
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    sensitiveOperationLog: { findMany: async () => [] },
     user: {
       findUnique: mocks.userFindUnique,
       update: mocks.userUpdate,
