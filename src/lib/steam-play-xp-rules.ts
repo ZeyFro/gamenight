@@ -89,3 +89,53 @@ export function computeSampleCredit(input: SampleInput): SampleResult {
   const credit = Math.round(Math.min(gapMs / MIN_MS, STEAM_PLAY_MAX_CREDIT_MIN, allowance));
   return { creditMinutes: credit, streakStartedAt: started };
 }
+
+/**
+ * R02 « Partie détectée » : 2 joueurs (ou plus) de la même communauté en train de jouer au MÊME jeu au même passage du cron.
+ * Bonus modeste par joueur et par partie (valeur proposée, à valider par Maxime), versé une seule fois par (joueur, jeu, jour).
+ */
+export const XP_STEAM_PARTY_BONUS = 10;
+export const STEAM_PARTY_MIN_PLAYERS = 2;
+/** Au plus 2 parties payées par joueur et par jour civil Paris (jeux différents). */
+export const STEAM_PARTY_MAX_PER_DAY = 2;
+/** Une observation compte pour une partie si elle date d'au plus une cadence du cron (≈ 15 min). */
+export const STEAM_PARTY_WINDOW_MIN = 15;
+
+/** Identifiant du gain (ledger `STEAM_PLAY`) : une partie = un jeu un jour donné ; préfixe `party:` distinct des heures `<jour>:h<k>`. */
+export function partySourceId(dayKey: string, appid: number): string {
+  return `party:${dayKey}:${appid}`;
+}
+export function partySourcePrefix(dayKey: string): string {
+  return `party:${dayKey}:`;
+}
+
+export interface PartySample {
+  userId: string;
+  /** `null` = pas en jeu, ou jeu non Steam sans appid : jamais compté. */
+  appid: number | null;
+  observedAt: Date;
+}
+export interface DetectedParty {
+  appid: number;
+  userIds: string[];
+}
+
+/**
+ * Parties détectées parmi des échantillons DÉJÀ filtrés (option activée, profil public, membre de la communauté) : même appid,
+ * observation fraîche (`STEAM_PARTY_WINDOW_MIN`), au moins `STEAM_PARTY_MIN_PLAYERS` joueurs distincts. Pure, ordre déterministe.
+ */
+export function detectParties(samples: readonly PartySample[], now: Date): DetectedParty[] {
+  const byApp = new Map<number, Set<string>>();
+  for (const s of samples) {
+    if (s.appid === null || !Number.isInteger(s.appid) || s.appid <= 0) continue;
+    const age = now.getTime() - s.observedAt.getTime();
+    if (age < 0 || age > STEAM_PARTY_WINDOW_MIN * MIN_MS) continue;
+    const set = byApp.get(s.appid) ?? new Set<string>();
+    set.add(s.userId);
+    byApp.set(s.appid, set);
+  }
+  return [...byApp.entries()]
+    .filter(([, users]) => users.size >= STEAM_PARTY_MIN_PLAYERS)
+    .map(([appid, users]) => ({ appid, userIds: [...users].sort() }))
+    .sort((a, b) => a.appid - b.appid);
+}

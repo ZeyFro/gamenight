@@ -129,7 +129,8 @@ export function xpWindowCap(reason: string): XpWindowCap | null {
   if (reason === "SESSION_VALIDATED_BONUS") return { max: SESSION_VALIDATED_BONUS_DAILY_CAP, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   if (reason === "PARTICIPATE") return { max: DAILY_XP_CAPS.PARTICIPATE, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   // R01 : filet de l'XP Steam (au plus 6 heures payées par jour, voir steam-play-xp-rules.ts). Jamais recréé par le backfill.
-  if (reason === "STEAM_PLAY") return { max: 6, windowMs: CREATE_SESSION_XP_WINDOW_MS };
+  // R02 : les bonus de partie détectée (au plus STEAM_PARTY_MAX_PER_DAY = 2) partagent le motif STEAM_PLAY : 6 + 2 (test d'égalité).
+  if (reason === "STEAM_PLAY") return { max: 8, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   if (reason === "TOURNAMENT_RESULT") return { max: TOURNAMENT_XP_WEEKLY_CAP, windowMs: TOURNAMENT_XP_WINDOW_MS };
   return null;
 }
