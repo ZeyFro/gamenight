@@ -149,10 +149,10 @@ describe.skipIf(!TEST_DATABASE_URL)("XP gagnée en jouant sur Steam (PostgreSQL 
     expect(row.streakStartedAt).toBeNull();
   });
 
-  it("filet glissant : au plus 6 gains par 24 h dans le ledger", async () => {
-    for (let k = 1; k <= 6; k += 1) await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: `ancien:h${k}`, amount: 10 } });
+  it("filet glissant : au plus 8 gains STEAM_PLAY (6 heures + 2 parties) par 24 h dans le ledger", async () => {
+    for (let k = 1; k <= 8; k += 1) await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: `ancien:h${k}`, amount: 10 } });
     for (let t = 0; t <= 100; t += 15) await tick(t);
-    expect(await gains()).toHaveLength(6);
+    expect(await gains()).toHaveLength(8);
     expect((await days())[0].paidHours).toBe(1); // l'heure est close même refusée : pas de reprise infinie
   });
 
@@ -180,5 +180,88 @@ describe.skipIf(!TEST_DATABASE_URL)("XP gagnée en jouant sur Steam (PostgreSQL 
     await tick(0); await tick(15);
     expect(await lib.purgeSteamPlayDays()).toBe(1);
     expect(await days()).toHaveLength(1);
+  });
+
+  describe("R02 — partie détectée", () => {
+    const optIn = { steamPlayXpEnabled: true, steamPublic: true };
+    const G = { name: "Jeu A", appid: 111 };
+    const ID_B = "76561190000000002";
+    const ID_C = "76561190000000003";
+    let userB: string;
+    beforeEach(async () => { userB = await makeUser("b", optIn, ID_B); });
+
+    const pass = (minutes: number, entries: Array<[{ id: string; steamId64: string }, { name: string; appid: number } | null]>) => {
+      steam.playtime = 1000 + minutes;
+      return lib.recordSteamPlayAndAward(entries.map(([u]) => u), Promise.resolve(new Map(entries.map(([u, g]) => [u.steamId64, g]))), new Date(base.getTime() + minutes * MIN));
+    };
+    const A = () => ({ id: userId, steamId64: STEAM_ID });
+    const B = () => ({ id: userB, steamId64: ID_B });
+    const parties = () => db.xpEvent.findMany({ where: { reason: "STEAM_PLAY", sourceId: { startsWith: "party:" } }, orderBy: { userId: "asc" } });
+
+    it("2 potes sur le même jeu : chacun reçoit le bonus une fois, rejeu sans double crédit, xpLifetime = xpTotal = xpBalance", async () => {
+      const r = await pass(0, [[A(), G], [B(), G]]);
+      expect([r.parties, r.partyBonusPaid]).toEqual([1, 2]);
+      await pass(0, [[A(), G], [B(), G]]); await pass(15, [[A(), G], [B(), G]]);
+      const rows = await parties();
+      expect(rows).toHaveLength(2);
+      expect(rows.every((g) => g.amount === rules.XP_STEAM_PARTY_BONUS && g.communityId === communityId)).toBe(true);
+      const s = await stats();
+      expect([s.xpTotal, s.xpBalance, s.xpLifetime]).toEqual([10, 10, 10]);
+    });
+
+    it("un seul joueur, ou deux jeux différents : aucune partie", async () => {
+      expect((await pass(0, [[A(), G], [B(), null]])).parties).toBe(0);
+      expect((await pass(15, [[A(), G], [B(), { name: "Jeu B", appid: 222 }]])).parties).toBe(0);
+      expect(await parties()).toHaveLength(0);
+    });
+
+    it("joueur sans option ou profil privé : jamais compté, jamais déduit", async () => {
+      await db.user.update({ where: { id: userB }, data: { steamPlayXpEnabled: false } });
+      expect((await pass(0, [[A(), G], [B(), G]])).parties).toBe(0);
+      await db.user.update({ where: { id: userB }, data: { steamPlayXpEnabled: true, steamPublic: false } });
+      expect((await pass(15, [[A(), G], [B(), G]])).parties).toBe(0);
+      expect(await parties()).toHaveLength(0);
+    });
+
+    it("un joueur sans Membership ACTIVE ne fait pas une partie (même communauté seulement)", async () => {
+      await db.membership.updateMany({ where: { userId: userB }, data: { status: "REMOVED" } });
+      expect((await pass(0, [[A(), G], [B(), G]])).parties).toBe(0);
+      expect(await parties()).toHaveLength(0);
+    });
+
+    it("plafond : au plus 2 parties par joueur et par jour", async () => {
+      const userC = await makeUser("c", optIn, ID_C);
+      const C = { id: userC, steamId64: ID_C };
+      await pass(0, [[A(), G], [B(), G]]);
+      await pass(15, [[A(), { name: "Jeu B", appid: 222 }], [B(), { name: "Jeu B", appid: 222 }]]);
+      await pass(30, [[A(), { name: "Jeu C", appid: 333 }], [B(), { name: "Jeu C", appid: 333 }], [C, { name: "Jeu C", appid: 333 }]]);
+      const rows = await parties();
+      expect(rows.filter((g) => g.userId === userId)).toHaveLength(rules.STEAM_PARTY_MAX_PER_DAY);
+      expect(rows.filter((g) => g.userId === userB)).toHaveLength(rules.STEAM_PARTY_MAX_PER_DAY);
+      expect(rows.filter((g) => g.userId === userC)).toHaveLength(1); // C n'a pas atteint son plafond
+    });
+
+    it("s'ajoute à l'XP de jeu sans la remplacer et sans toucher à l'heure payée", async () => {
+      for (let t = 0; t <= 75; t += 15) await pass(t, [[A(), G], [B(), G]]);
+      expect((await gains()).filter((g) => g.sourceId.includes(":h"))).toHaveLength(2); // 1 heure chacun
+      expect(await parties()).toHaveLength(2);
+      expect((await stats()).xpLifetime).toBe(30);
+    });
+
+    it("interrupteur éteint : aucune partie, aucune écriture", async () => {
+      vi.stubEnv("STEAM_PLAY_XP_ENABLED", "false");
+      expect((await pass(0, [[A(), G], [B(), G]])).enabled).toBe(false);
+      expect(await parties()).toHaveLength(0);
+      expect(await db.xpEvent.count()).toBe(0);
+    });
+
+    it("isolation : une autre communauté n'est jamais créditée ni lue", async () => {
+      const other = await db.community.create({ data: { name: "Autre", slug: "autre", discordGuildId: "g-other" } as never });
+      await db.membership.create({ data: { userId, communityId: other.id, status: "ACTIVE" } });
+      await db.membership.create({ data: { userId: userB, communityId: other.id, status: "ACTIVE" } });
+      await pass(0, [[A(), G], [B(), G]]);
+      expect(await db.xpEvent.count({ where: { communityId: other.id } })).toBe(0);
+      expect(await db.xpEvent.count({ where: { communityId, sourceId: { startsWith: "party:" } } })).toBe(2);
+    });
   });
 });

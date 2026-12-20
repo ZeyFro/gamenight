@@ -9,7 +9,13 @@ import { getGamePlaytimeMinutes, STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/st
 import { getPlayersGames, type PlayerGame } from "@/lib/steam-now-playing";
 import {
   STEAM_PLAY_CHECK_INTERVAL_MIN,
+  STEAM_PARTY_MAX_PER_DAY,
   STEAM_PLAY_MAX_TRACKED_GAMES,
+  XP_STEAM_PARTY_BONUS,
+  detectParties,
+  partySourceId,
+  partySourcePrefix,
+  type PartySample,
   computeSampleCredit,
   hourXp,
   isSteamPlayXpEnabled,
@@ -39,10 +45,13 @@ export interface SteamPlayXpResult {
   eligible: number;
   sampled: number;
   hoursPaid: number;
+  /** R02 : parties détectées à ce passage et bonus effectivement versés. */
+  parties: number;
+  partyBonusPaid: number;
   errors: number;
 }
 
-const OFF: SteamPlayXpResult = { enabled: false, eligible: 0, sampled: 0, hoursPaid: 0, errors: 0 };
+const OFF: SteamPlayXpResult = { enabled: false, eligible: 0, sampled: 0, hoursPaid: 0, parties: 0, partyBonusPaid: 0, errors: 0 };
 
 type Baselines = Record<string, number>;
 
@@ -129,6 +138,40 @@ async function processUser(
 }
 
 /**
+ * R02 « Partie détectée » : parmi les joueurs de CE passage (option activée, profil public, membre ACTIF de la communauté), ceux qui
+ * jouent au même jeu au même moment forment une partie. Représentation : aucune table, la partie EST le gain du ledger
+ * (`XpEvent` motif `STEAM_PLAY`, `sourceId` = `party:<jour Paris>:<appid>`, unique par communauté, joueur, motif et source), donc
+ * un rejeu du cron ne paie rien deux fois. Plafond : `STEAM_PARTY_MAX_PER_DAY` parties par joueur et par jour (comptées par préfixe
+ * de `sourceId`) ; le filet glissant de `awardXp` (8 gains STEAM_PLAY par 24 h) couvre heures et parties. Sans bonus de série.
+ */
+async function awardParties(samples: PartySample[], now: Date, communityId: string): Promise<{ parties: number; paid: number }> {
+  const parties = detectParties(samples, now);
+  if (parties.length === 0) return { parties: 0, paid: 0 };
+  const members = await prisma.membership.findMany({
+    where: { communityId, status: "ACTIVE", userId: { in: parties.flatMap((p) => p.userIds) } }, select: { userId: true },
+  });
+  const active = new Set(members.map((m) => m.userId));
+  const scopedDb = scopedPrismaForCommunity(communityId);
+  const dayKey = steamPlayDayKey(now);
+  let detected = 0;
+  let paid = 0;
+  for (const party of parties) {
+    const players = party.userIds.filter((id) => active.has(id));
+    if (players.length < 2) continue; // un « pote » hors communauté ne fait pas une partie
+    detected += 1;
+    const sourceId = partySourceId(dayKey, party.appid);
+    for (const userId of players) {
+      if (await scopedDb.xpEvent.findFirst({ where: { communityId, userId, reason: STEAM_PLAY_REASON, sourceId }, select: { id: true } })) continue;
+      const today = await scopedDb.xpEvent.count({ where: { communityId, userId, reason: STEAM_PLAY_REASON, sourceId: { startsWith: partySourcePrefix(dayKey) } } });
+      if (today >= STEAM_PARTY_MAX_PER_DAY) continue;
+      const result = await awardXp(userId, communityId, STEAM_PLAY_REASON, sourceId, XP_STEAM_PARTY_BONUS, { applyStreak: false });
+      if (result.awarded) paid += 1;
+    }
+  }
+  return { parties: detected, paid };
+}
+
+/**
  * Appelé par `steam-library-sync`. Ne lève JAMAIS : une erreur par joueur est journalisée (`persistServerError` + `logger.error`)
  * sans arrêter les autres. `sharedGames` : lecture `GetPlayerSummaries` déjà lancée pour « En jeu maintenant » (aucun appel de plus).
  */
@@ -150,17 +193,28 @@ export async function recordSteamPlayAndAward(
 
     const games = sharedGames ? await sharedGames : await getPlayersGames(eligible.map((u) => u.steamId64), callOptions());
     const communityId = await getDefaultCommunityId();
-    const result: SteamPlayXpResult = { enabled: true, eligible: eligible.length, sampled: 0, hoursPaid: 0, errors: 0 };
+    const result: SteamPlayXpResult = { enabled: true, eligible: eligible.length, sampled: 0, hoursPaid: 0, parties: 0, partyBonusPaid: 0, errors: 0 };
+    const partySamples: PartySample[] = [];
     for (const user of eligible) {
       if (!games.has(user.steamId64)) continue; // absent de la réponse : jamais interprété comme « pas en jeu »
       try {
         result.hoursPaid += await processUser(user, games.get(user.steamId64) ?? null, now, communityId);
         result.sampled += 1;
+        partySamples.push({ userId: user.id, appid: games.get(user.steamId64)?.appid ?? null, observedAt: now });
       } catch (error) {
         result.errors += 1;
         persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-play-xp" });
         logger.error("steam-play-xp", error, { userId: user.id });
       }
+    }
+    try {
+      const party = await awardParties(partySamples, now, communityId);
+      result.parties = party.parties;
+      result.partyBonusPaid = party.paid;
+    } catch (error) {
+      result.errors += 1;
+      persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-party-xp" });
+      logger.error("steam-party-xp", error);
     }
     return result;
   } catch (error) {
