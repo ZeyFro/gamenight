@@ -1,7 +1,8 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 import { prisma } from "@/lib/prisma";
 import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { formatDateTimeFr } from "@/lib/wallclock";
@@ -16,7 +17,7 @@ export default async function VoicePresenceAdminPage() {
   if (!isVoicePresenceEnabled()) notFound();
   const user = await getCurrentUser({ allowPlatformAdminWithoutMembership: true });
   if (!user) redirect("/");
-  const isSiteAdmin = isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS));
+  const isSiteAdmin = isAdminUser(user, await getEffectiveAdminDiscordIds());
   const communityIds = isSiteAdmin
     ? (await prisma.community.findMany({ select: { id: true } })).map(community => community.id)
     : (await prisma.membership.findMany({
