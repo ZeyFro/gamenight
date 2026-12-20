@@ -29,7 +29,7 @@ export default async function TowerSeasonPodiumPage() {
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
-  // C008 : relit le rôle Irregular après la réponse (au plus toutes les 5 min) ; visible au chargement suivant.
+  // C008 : relit le rôle Irregular après la réponse (au plus toutes les 5 min) ; distinct du rang E02.
   after(() => syncMemberIrregularNow({ userId: user.id }));
   const result = communityId ? await getTowerSeasonPodium({ userId: user.id, communityId }) : null;
   const progress = communityId ? await getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId }) : null;
@@ -63,7 +63,7 @@ export default async function TowerSeasonPodiumPage() {
       </div>
       <p className="mt-2 text-muted">{progress.floorsClimbed} étage(s) gagné(s) avec les défis · {progress.seasonChallenges} défi(s) validé(s) cette saison</p>
       <p className="mt-2 text-sm text-muted">{progress.next ? nextRankText(progress.next) : "Tu as atteint le rang le plus élevé."}</p>
-      <p className="mt-2 text-sm text-muted">Le rang dépend uniquement des étages gagnés avec les défis, jamais de l’XP. Régulars dès l’inscription, Irregular attribué par le staff (prestige), Ranker dès 30 étages, High Ranker dès 100 étages et 5 défis validés sur la saison en cours. Aucun grade ne donne de droit de modération.</p>
+      <p className="mt-2 text-sm text-muted">Le rang dépend uniquement des étages gagnés avec les défis, jamais de l’XP. Régulier au départ, Ranker à 15 étages, High Ranker à 50 avec 5 défis réussis cette saison, Irrégulier à 100, Examinateur à 175, Gardien à 275 et Grande Famille à 400. King of the Tower est réservé à Maxime. Aucun grade ne donne de droit de modération.</p>
     </Card> : null}
     {result?.status === "PODIUM" ? <>
       <Card>

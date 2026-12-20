@@ -168,7 +168,7 @@ Sur le serveur The Tower, avec un compte qui a « Gérer le serveur » :
 | --- | --- | --- |
 | **Étages gagnés par les défis** (nouvelle Ascension, base du grade) | Table `TowerChallengeProgress`, colonne `floorsClimbed`, une ligne par communauté et par joueur. Elle augmente de `rewardFloors` (1, 2 ou 3) à chaque défi validé (`src/lib/tower-challenges.ts`, `src/lib/tower-steam-measure.ts`). L'historique de chaque défi est dans `TowerChallengeAttempt` (`rewardFloors`, `status` = `APPROVED`) et `TowerChallengeAttemptParticipant` pour les défis d'équipe | **Non** |
 | **Étage « XP »** affiché sur `/ascension`, `/tower` et dans le profil Discord | Calculé à la lecture par `getTowerProgress(xpTotal, towerLevelsPerFloor)` (`src/lib/tower-progression.ts`) à partir de `CommunityMemberStats.xpTotal` (progression de la saison) et de `Community.towerLevelsPerFloor` | **Non** |
-| **Grade** (Régulars, Irregular, Ranker, High Ranker) | Calculé à la lecture depuis `floorsClimbed` et les défis de la saison (`src/lib/tower-ranks.ts`) ; Irregular = ligne `TowerIrregularGrant` posée à la main par le staff | **Non** : aucun rôle Discord de grade |
+| **Rang E02** (voir [les seuils](CAHIER_REATSU_TCG.md)) | Calculé à la lecture depuis `floorsClimbed` et les défis de la saison (`src/lib/tower-ranks.ts`) ; Irrégulier à 100 étages, King of the Tower réservé à Maxime | **Non** : aucun rôle Discord de grade |
 | **Ancien étage d'Atlas** | Rôles Discord « Étage N » et base interne d'Atlas | **Oui** : cette donnée n'a **jamais été copiée dans GameNight** |
 
 Aucune fonction du dépôt ne lit les rôles Discord d'un joueur pour calculer un étage. Le script `scripts/audit-tower-etage-roles.mjs` ne fait que lister les rôles et les salons (deux `GET`, aucune suppression ni écriture) et marque lui-même les membres de chaque rôle « non vérifié ».
@@ -188,7 +188,7 @@ Aucune fonction du dépôt ne lit les rôles Discord d'un joueur pour calculer u
 
 - `/tower-admin importer` et `/tower-admin importer-equipe` importent le **catalogue de défis** (titres, consignes, barème), **pas les étages des joueurs**.
 - `audit-tower-etage-roles.mjs` est en lecture seule : il ne peut rien resynchroniser.
-- Décision du cahier §7.2 : « le nouveau compteur démarre de zéro sans effacer les profils GameNight, les soirées ou les autres historiques ». Ce que chaque joueur retrouve donc, en une phrase exacte : **Ton niveau, ton niveau d’XP et ton rang XP sont conservés ; tes étages Tower repartent de zéro et se gagnent par les défis, et ton grade Tower (Régulars, Irregular, Ranker, High Ranker) repart avec eux.** (le niveau, le niveau d’XP et le rang XP viennent de `CommunityMemberStats.xpTotal`, intacts en base ; les étages Tower viennent de `TowerChallengeProgress.floorsClimbed`, à 0 ; le grade Tower est calculé à partir de ces étages, Irregular étant attribué à la main).
+- Décision du cahier §7.2 : « le nouveau compteur démarre de zéro sans effacer les profils GameNight, les soirées ou les autres historiques ». Ce que chaque joueur retrouve donc, en une phrase exacte : **Ton niveau, ton niveau d’XP et ton rang XP sont conservés ; tes étages Tower repartent de zéro et se gagnent par les défis, et ton grade Tower repart avec eux.** (le niveau, le niveau d’XP et le rang XP viennent de `CommunityMemberStats.xpTotal`, intacts en base ; les étages Tower viennent de `TowerChallengeProgress.floorsClimbed`, à 0 ; le grade Tower est calculé à partir de ces étages, avec le titre de propriétaire réservé à Maxime).
 
 ### Qu'est-ce qui a pu être perdu ?
 

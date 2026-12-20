@@ -29,7 +29,7 @@ export const towerProposalDecisionSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
-/** Ranker et High Ranker proposent ; le grade dépend des étages permanents (30 pour Ranker, High Ranker en inclut ≥ 100). */
+/** Ranker et High Ranker proposent ; le grade dépend des étages permanents (15 pour Ranker, High Ranker en inclut ≥ 50). */
 export function canProposeTowerChallenge(floorsClimbed: number | bigint): boolean {
   return compareTowerRanks(getTowerPersonalRank(floorsClimbed, 0), "Ranker") >= 0;
 }

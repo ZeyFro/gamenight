@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { getTowerPersonalRank, nextTowerRankStep } from "@/lib/tower-ranks";
-import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 import { countCompletedTowerSeasons, countValidatedChallengesInCurrentSeason } from "@/lib/tower-personal-progress-rules";
 
 const id = z.string().min(1).max(191);
@@ -27,8 +26,9 @@ export async function getTowerPersonalProgress(input: unknown, current = new Dat
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return { status: "DISABLED" } as const;
   const { viewerId, memberId, communityId } = parsed.data;
   return prisma.$transaction(async tx => {
-    const access = await tx.$queryRaw<{ userId: string }[]>`
-      SELECT m."userId" FROM "Membership" m
+    const access = await tx.$queryRaw<{ discordId: string | null; userId: string }[]>`
+      SELECT m."userId", u."discordId" FROM "Membership" m
+      JOIN "User" u ON u.id = m."userId"
       JOIN "Community" c ON c.id = m."communityId"
       WHERE m."communityId" = ${communityId} AND m."userId" IN (${viewerId}, ${memberId})
         AND m.status = 'ACTIVE' AND c.status = 'ACTIVE' AND c."towerChallengesEnabled" = true
@@ -39,11 +39,7 @@ export async function getTowerPersonalProgress(input: unknown, current = new Dat
     const progress = await scopedDb.towerChallengeProgress.findUnique({
       where: { communityId_userId: { communityId, userId: memberId } }, select: { floorsClimbed: true },
     });
-    // Irregular manuel (cahier 6.1) : lu seulement si son drapeau est allumé ; un grade gagné l'emporte (tower-ranks.ts).
-    const irregularGrant = isTowerIrregularGrantsEnabled()
-      ? await scopedDb.towerIrregularGrant.findFirst({ where: { communityId, userId: memberId, revokedAt: null }, select: { userId: true } })
-      : null;
-    const irregularGranted = irregularGrant !== null;
+    const discordId = access.find(row => row.userId === memberId)?.discordId;
     const credits = await scopedDb.$queryRaw<{ rewardedAt: Date; floors: number }[]>`
       SELECT a."rewardedAt", a."rewardFloors" AS floors
       FROM "TowerChallengeAttempt" a
@@ -64,8 +60,8 @@ export async function getTowerPersonalProgress(input: unknown, current = new Dat
       floorsClimbed: floorsClimbed.toString(),
       completedSeasons,
       seasonChallenges,
-      rank: getTowerPersonalRank(floorsClimbed, seasonChallenges, { irregularGranted }),
-      next: nextTowerRankStep(floorsClimbed, seasonChallenges, { irregularGranted }),
+      rank: getTowerPersonalRank(floorsClimbed, seasonChallenges, { discordId }),
+      next: nextTowerRankStep(floorsClimbed, seasonChallenges, { discordId }),
     } as const;
   }, { isolationLevel: "RepeatableRead", timeout: 5000, maxWait: 1000 });
 }
