@@ -61,7 +61,7 @@ Refus communs (réponse immédiate privée) : hors serveur, « Utilise cette com
 | `/aide` (ligne `/tower`) | « … dans le salon ⚡・épreuves. » (ne mentionne pas commandes-bot, alors que le code l'autorise quand `TOWER_DISCORD_COMMANDS_CHANNEL_ID` est posée : texte et code divergent) | `src/lib/discord-community-commands.ts:79` | `discord-community-commands.test.ts:63-65` (vérifie seulement la présence des deux salons) |
 | Page `/guide` | « Pour interroger le bot (jeux, soirées, profil…), utilise les commandes dans le salon Discord 🤖・commandes-bot. » | `src/app/guide/page.tsx:72` | `src/app/accueil-mineurs.test.tsx:38-42` (exige le nom du salon, aucun lien) |
 | Page `/bienvenue` (parcours d'accueil) | Lien « salon des commandes » construit vers `TOWER_DISCORD_COMMANDS_CHANNEL_ID` pour la communauté du serveur Tower ; sans variable, pas de lien | `src/lib/onboarding-commands-link.ts:12-23`, `src/app/bienvenue/page.tsx:19-43` | `onboarding-commands-link.test.ts` |
-| Messages de salons à publier (docs) | Chaque salon renvoie vers #commandes-bot pour les commandes ; section dédiée « 🤖 commandes-bot » (13 commandes en deux messages) | `docs/MESSAGES_SALONS.md:31,42,59,97,132` | aucun |
+| Messages de salons à publier (docs) | Chaque salon renvoie vers #commandes-bot pour les commandes ; section dédiée « 🤖 commandes-bot » (15 commandes en deux messages) | `docs/MESSAGES_SALONS.md:31,42,59,97,132` | aucun |
 | Plan de salons The Tower | Définition du salon #⚡・épreuves dans le gabarit de serveur | `src/lib/tower-discord-layout.json:128` | aucun |
 | Documentation de la variable | Salon des commandes Tower | `docs/ALLUMAGES.md:74` et `:168` | `src/lib/claude-md-switches.test.ts` (existence dans `.env.example`) |
 

@@ -93,7 +93,7 @@ Le rôle n'existe pas dans le site. On teste les droits Discord.
 | --- | --- | --- | --- |
 | A1 | Ouvrir `/admin` | Le tableau de bord s'affiche. | Capture |
 | A2 | Trancher une contestation dans `/admin/tower-appeals` | La décision est enregistrée. Refusée si l'admin a lui-même voté ou participé. | Captures |
-| A3 | Enregistrer les commandes (quand prêt : `docs/SOIREE_ACTIVATION.md` § 9 sexies) | Sur `/admin/discord-commands`, « Vérifier » affiche 13 commandes, puis « Enregistrer » les marque « enregistrée ». | 2 captures |
+| A3 | Enregistrer les commandes (quand prêt : `docs/SOIREE_ACTIVATION.md` § 9 sexies) | Sur `/admin/discord-commands`, « Vérifier » affiche 15 commandes, puis « Enregistrer » les marque « enregistrée ». | 2 captures |
 | A4 | Un admin **non** membre du serveur se connecte | Il entre, mais ne voit pas les données du serveur. | Capture |
 
 ---
