@@ -1,6 +1,6 @@
 # Messages à publier dans chaque salon Discord
 
-Un message court par salon, prêt à copier-coller, en français simple. Chaque message dit : à quoi sert le salon, quelles commandes GameNight taper (exactes), et le lien du site quand la page existe. **8 lignes au maximum par message**, sauf `commandes-bot` (liste des 13 commandes, en deux messages à cause de la limite de 2 000 caractères de Discord).
+Un message court par salon, prêt à copier-coller, en français simple. Chaque message dit : à quoi sert le salon, quelles commandes GameNight taper (exactes), et le lien du site quand la page existe. **8 lignes au maximum par message**, sauf `commandes-bot` (liste des 15 commandes, en deux messages à cause de la limite de 2 000 caractères de Discord).
 
 ## Comment s'en servir
 
@@ -11,7 +11,7 @@ Un message court par salon, prêt à copier-coller, en français simple. Chaque 
 
 ## Ce qui a été vérifié (et ce qui dépend d'une activation)
 
-- **Commandes** : lues dans `scripts/discord-commands.json` (13 entrées : 12 commandes `/…` et « Signaler » par clic droit), nom, sous-commandes et options exacts. La description de chaque commande est celle du manifeste. Aucune commande inventée.
+- **Commandes** : lues dans `scripts/discord-commands.json` (15 entrées : 14 commandes `/…` et « Signaler » par clic droit), nom, sous-commandes et options exacts. La description de chaque commande est celle du manifeste. Aucune commande inventée.
 - **Valeurs du niveau** de `/joueurs chercher` : `DEBUTANT`, `INTERMEDIAIRE`, `AVANCE`, `EXPERT` (sans accent, en majuscules).
 - **Pages du site** : chaque lien correspond à un dossier existant de `src/app`.
 - **Activation** : plusieurs fonctions sont éteintes par défaut. Une commande dont la fonction est éteinte répond « en attente d’activation » (`/aide` donne l'état de chacune) ; une page derrière un interrupteur (`/ce-soir`, `/projets`, rivalités d'équipe, calendrier à abonnement, `/profil/personnalisation`, `/profil/lore`) ne s'ouvre pas tant qu'il n'est pas allumé. Publier un message n'allume rien : vérifier `/aide` avant.
@@ -131,7 +131,7 @@ Pour signaler le MESSAGE d'un membre (pas un bug) : clic droit → Applications 
 
 ### 🤖 commandes-bot
 
-Liste complète des 13 commandes (12 commandes `/…` plus « Signaler »), en **deux messages** (limite de 2 000 caractères par message de Discord) : c'est le seul salon qui dépasse 8 lignes, comme demandé.
+Liste complète des 15 commandes (14 commandes `/…` plus « Signaler »), en **deux messages** (limite de 2 000 caractères par message de Discord) : c'est le seul salon qui dépasse 8 lignes, comme demandé.
 
 **Message 1 sur 2**
 
@@ -140,6 +140,8 @@ Liste complète des 13 commandes (12 commandes `/…` plus « Signaler »), en *
 **Pour tous**
 `/aide` : la liste des commandes et leur état
 `/profil` : ton niveau d'XP, ton rang, tes étages, tes badges et tes équipes
+`/notifs` : régler tes notifications
+`/famille` : consulter ta famille
 `/boost` : tes avantages de Booster Discord
 `/role chercher | attribuer | creer | retirer` : gérer tes rôles de jeu. Ex. `/role attribuer jeu:Valheim`
 `/tower defi | progression | classement | vote | equipe` : ton défi, tes étages et ta preuve, le classement du trimestre, le vote du champion, le défi d'équipe du jour

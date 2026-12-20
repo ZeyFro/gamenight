@@ -84,7 +84,7 @@ Constantes relevées dans `src/lib/tower-challenge-rules.ts`, `tower-challenge-v
 | --- | --- | --- | --- |
 | 1 | `LEGAL_PAGES_ENABLED` et les cinq `LEGAL_*` ne sont pas posés en Production : les pages légales sont **éteintes** (404) | relevé Vercel de la phase 1 (20-21/11) | Fournir les valeurs, puis suivre `docs/SOIREE_ACTIVATION.md` § 9 bis |
 | 2 | `SESSION_MEDIA_BLOB_TOKEN` absent : la galerie des soirées et les médias privés ne sont pas disponibles | relevé Vercel | Décider avant l'annonce (voir `docs/CHECKLIST_LANCEMENT.md`) |
-| 3 | `DISCORD_COMMAND_REGISTRATION_*` non posés : les 13 commandes ne sont pas enregistrées tant que `docs/SOIREE_ACTIVATION.md` § 9 sexies n'est pas faite | relevé Vercel | Attendre le « prêt » de Maxime |
+| 3 | `DISCORD_COMMAND_REGISTRATION_*` non posés : les 15 commandes ne sont pas enregistrées tant que `docs/SOIREE_ACTIVATION.md` § 9 sexies n'est pas faite | relevé Vercel | Attendre le « prêt » de Maxime |
 | 4 | Les journaux d'exécution Vercel (plan Hobby) ne remontent qu'à **1 h** : une erreur de la veille n'est plus visible | doc Vercel + relevé | Surveiller pendant le lancement ; voir `docs/RUNBOOK.md` |
 | 5 | Le message du guide publié dans `#guide-de-la-tour` dit encore « Tes étages actuels restent en place » : à corriger à la main | décision du 18/11 | Voir `docs/MESSAGES_LANCEMENT.md` |
 | 6 | Le bot a le droit **Administrateur** via les rôles Workshop/AppBot : à retirer après correction du salon privé | `docs/PHASE_TEST.md` | Voir la section « Droits minimaux » |
