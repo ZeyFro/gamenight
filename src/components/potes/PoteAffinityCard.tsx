@@ -1,14 +1,16 @@
 import { plural } from "@/lib/plural";
 import type { PoteAffinity } from "@/lib/pote-affinity";
+import { formatAffinityPercent } from "@/lib/pote-affinity-format";
 
 /** Affichage simple de l'affinité entre potes (R09), rendu seulement si le flag est allumé. */
 export function PoteAffinityCard({ affinity }: { affinity: PoteAffinity }) {
-  const { percent, commonGames, commonCount, totalCount } = affinity;
+  const { commonGames, commonCount, totalCount } = affinity;
+  const percentLabel = formatAffinityPercent(commonCount, totalCount);
   return (
     <section aria-labelledby="pote-affinity-title" className="rounded-xl border border-border bg-surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="pote-affinity-title" className="font-semibold text-foreground">Affinité entre potes</h2>
-        <p className="text-lg font-semibold text-accent">{percent} % en commun</p>
+        <p className="text-lg font-semibold text-accent">{percentLabel} en commun</p>
       </div>
       <p className="mt-1 text-xs text-muted">
         Calculé à partir des jeux possédés dans vos deux bibliothèques : {commonCount}{" "}

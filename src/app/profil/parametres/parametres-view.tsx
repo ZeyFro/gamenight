@@ -323,17 +323,20 @@ export async function ParametresView({ params, group }: { params: ParametresPara
           )}
 
           <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <h3 className="text-sm font-semibold text-foreground">Gagner de l’XP en jouant sur Steam</h3>
+            <h3 className="text-sm font-semibold text-foreground">Partager mon activité Steam</h3>
             <p className="text-sm text-muted">
-              Gagner de l’XP en jouant sur Steam : le temps passé en jeu est compté (3 h par jour à 100 %, 3 h à 50 %), jamais le jeu laissé ouvert. Désactivé par défaut.
+              Ce réglage unique contrôle tout ce que GameNight lit sur ton activité Steam : « En jeu maintenant » et ta dernière activité sur la page des potes, l’XP de ton temps de jeu (tes 3 premières heures par jour comptent à 100 % et les 3 suivantes à 50 %, avec un bonus quand deux potes qui partagent aussi leur activité jouent au même jeu), la validation automatique des défis Tower mesurés par Steam, et la resynchronisation périodique de ta bibliothèque.
+            </p>
+            <p className="text-sm text-muted">
+              Désactivé par défaut : sans ce réglage, GameNight ne lit plus ton activité Steam en arrière-plan, ne l’affiche pas aux autres et ne s’en sert pas pour l’XP ; tes défis Tower passent alors par une preuve et un vote, et ta bibliothèque ne se met à jour que quand tu cliques sur « Réimporter ma bibliothèque Steam ». Tes détails de jeu Steam doivent être publics pour l’activer. Tu peux l’arrêter à tout moment ; l’XP déjà gagnée est conservée.
             </p>
             {!isSteamPlayXpEnabled() && (
-              <p className="text-xs text-faint">Bientôt disponible : ce réglage est enregistré mais n’a pas encore d’effet.</p>
+              <p className="text-xs text-faint">L’XP Steam n’est pas encore ouverte : le réglage s’applique déjà à tout le reste, mais ne rapporte pas d’XP pour l’instant.</p>
             )}
             {!user.steamId64 || !user.steamPublic ? (
               <>
                 <Button type="button" variant="secondary" disabled fullWidthOnMobile>
-                  Activer le gain d’XP Steam
+                  Partager mon activité Steam
                 </Button>
                 <p className="text-xs text-faint">
                   Indisponible : lie ton compte Steam et rends les détails de tes jeux publics (puis réimporte ta bibliothèque) pour l’activer.
@@ -342,12 +345,12 @@ export async function ParametresView({ params, group }: { params: ParametresPara
             ) : (
               <form action={toggleSteamPlayXp}>
                 <Button type="submit" variant="secondary" fullWidthOnMobile>
-                  {user.steamPlayXpEnabled ? "Désactiver le gain d'XP Steam" : "Activer le gain d'XP Steam"}
+                  {user.steamPlayXpEnabled ? "Ne plus partager mon activité Steam" : "Partager mon activité Steam"}
                 </Button>
               </form>
             )}
             {user.steamPlayXpEnabled && (
-              <p className="text-xs text-faint">Activé : l’XP est créditée sur la communauté par défaut.</p>
+              <p className="text-xs text-faint">Activé : ton activité Steam est partagée ; l’XP éventuelle est créditée sur la communauté par défaut.</p>
             )}
           </div>
         </Card>

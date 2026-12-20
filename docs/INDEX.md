@@ -29,7 +29,6 @@
 - [Défis Discord The Tower](tower-challenges.md) — lot préparé en brouillon, activation et enregistrement des commandes séparés.
 - [Audit final du 23/11/2026](AUDIT_FINAL.md) — constats, corrections, restants et ce qui n'a pas pu être vérifié ; détails dans [`audit/`](audit/01-securite-owasp.md).
 - [Décisions produit du 26/11/2026](DECISIONS_PRODUIT_20261126.md) — D1 à D11 (ouverture à 61 lignes vertes, /role, annonces, vocabulaire, équipes, tournois, soirées, projets, notifications, arrivée).
-- [Rapport de la nuit du 24/11/2026](RAPPORT_NUIT.md) — PR fusionnées, migrations, restes, tâches ChatGPT et Maxime, décisions à valider.
 - [Audit local du serveur Discord](AUDIT_DISCORD.md) — inventaire REST en lecture seule, sans membres ni messages.
 - [Checklist de préparation](L3-06-preparation-checklist.md) et [galerie vidéo](CLIPS_VIDEO.md).
 - [Architecture The Tower 2.0](TOWER_2_ARCHITECTURE.md) — état vérifié, cible prudente, migration et retour arrière; l’inventaire détaillé reste privé.
@@ -83,3 +82,9 @@ Les anciens journaux et états de reprise sont dans [l’archive documentaire](a
 - [Recette par parcours](RECETTE_PARCOURS.md) — les 61 lignes actives regroupées en 6 parcours de test réel (arrivée et /role, recherche, équipe, compétition, soirée, sans code), avec ce qui est testable maintenant ou après une PR.
 - [Recette des 61 lignes actives](RECETTE_61_LIGNES.md) — prérequis, scénarios et preuves attendues.
 - [Preuves automatisées multi-utilisateurs](PREUVES_AUTOMATISEES.md) — scénarios PostgreSQL multi-comptes acceptés par la décision du 27/11, avec les contrôles réels restants.
+
+## Repères du 20 décembre 2026
+
+- [Commandes Discord](MESSAGES_SALONS.md) — 14 commandes slash, dont `/notifs` et `/famille`, et « Signaler » sur un message, soit 15 entrées. Voir le [manifeste](../scripts/discord-commands.json).
+- [Sécurité](SECURITE.md) et [exception graphique des cartes gratuites](CAHIER_REATSU_TCG.md).
+- Historique à consulter pour le contexte uniquement — [rapport du 24 novembre](archive/RAPPORT_NUIT.md) et [ancienne procédure R2](archive/PROMPT_R2_CHATGPT.md). Pour le suivi courant, voir [ETAT](ETAT.md).

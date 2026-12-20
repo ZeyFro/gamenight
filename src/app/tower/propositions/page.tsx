@@ -13,7 +13,7 @@ export const metadata = pageMetadata("Proposer un défi · The Tower");
 
 const RESULTS: Record<string, string> = {
   SUBMITTED: "Proposition envoyée au staff. Elle n’entre au catalogue qu’après validation.", DUPLICATE: "Un défi ou une proposition en attente porte déjà ce titre.",
-  not_ranker: "Il faut être Ranker (30 étages gagnés) pour proposer un défi.", daily_limit: `Déjà ${TOWER_PROPOSALS_PER_DAY} propositions sur les dernières 24 h.`,
+  not_ranker: "Il faut être Ranker (15 étages gagnés) pour proposer un défi.", daily_limit: `Déjà ${TOWER_PROPOSALS_PER_DAY} propositions sur les dernières 24 h.`,
   pending_limit: `Déjà ${TOWER_PROPOSALS_MAX_PENDING} propositions en attente.`, INVALID: "Titre (1 à 120 caractères), consigne (1 à 1500) et 1 à 3 étages requis.",
   RATE: "Trop de demandes, réessaie dans une minute.", UNAVAILABLE: "Cette fonctionnalité n’est pas disponible dans ta communauté.",
   not_champion: "Le droit du champion est réservé au premier de la dernière saison terminée, pendant la saison suivante.",

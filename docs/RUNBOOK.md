@@ -18,7 +18,7 @@ Documents liés : [MIGRATIONS.md](MIGRATIONS.md) (migrations et restauration), [
 | **Journaux Vercel** | Projet → **Logs** | Plan Hobby : **1 h seulement**. Capture ce qui t'intéresse avant d'agir |
 | **Interrupteurs (drapeaux)** | Vercel → Settings → Environment Variables | Actif **seulement** si la valeur est exactement `true` (minuscules, sans guillemets) |
 | **Migrations** | GitHub → Actions → « Migrations Production » | Appliquées automatiquement après fusion dans `main`, jamais au build ; elles ne se défont pas ([MIGRATIONS.md](MIGRATIONS.md)) |
-| **Santé du site** | `GET /api/health` | Protégé par `Authorization: Bearer <CRON_SECRET>` : ne jamais le tester depuis un service qui affiche ou journalise l'en-tête |
+| **Santé du site** | `GET /api/health` | Protégé par `Authorization: Bearer <HEALTH_CHECK_SECRET>` (secret dédié, jamais `CRON_SECRET`) : ne jamais le tester depuis un service qui affiche ou journalise l'en-tête |
 
 ---
 
@@ -197,7 +197,8 @@ Le workflow **« Migrations Production »** (GitHub → **Actions**) se lance ap
 
 | Secret | Où le tourner | À mettre à jour ensuite |
 | --- | --- | --- |
-| `CRON_SECRET` | Génère une nouvelle valeur aléatoire (gestionnaire de mots de passe), remplace-la dans Vercel | Le **secret GitHub** `CRON_SECRET` (Settings → Secrets and variables → Actions), **chaque** service de cron externe, le moniteur de `/api/health`. **Redeploy** |
+| `CRON_SECRET` | Génère une nouvelle valeur aléatoire (gestionnaire de mots de passe), remplace-la dans Vercel | Le **secret GitHub** `CRON_SECRET` (Settings → Secrets and variables → Actions), **chaque** service de cron externe (jamais le moniteur de `/api/health`, qui a son propre secret). **Redeploy** |
+| `HEALTH_CHECK_SECRET` | Génère une nouvelle valeur aléatoire (gestionnaire de mots de passe), remplace-la dans Vercel | Le moniteur externe de `/api/health` (en-tête `Authorization: Bearer <HEALTH_CHECK_SECRET>`). **Redeploy** |
 | `DISCORD_CLIENT_SECRET` | Developer Portal → ton application → **OAuth2** → réinitialiser le secret | Vercel, puis **Redeploy**. Les connexions échouent entre les deux |
 | `AUTH_SECRET` | Nouvelle valeur aléatoire dans Vercel | **Redeploy**. Effet : **tous les membres sont déconnectés** |
 | Mot de passe de la base (`DATABASE_URL`) | Procédure dédiée : [NEON_OWNER_PASSWORD_ROTATION.md](NEON_OWNER_PASSWORD_ROTATION.md) (fenêtre approuvée, snapshot frais d'abord) | Vercel `DATABASE_URL` Production, **Redeploy** |
