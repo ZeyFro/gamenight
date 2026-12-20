@@ -210,17 +210,19 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : avatar et vitrine du profil (Postgres
       expect(await svc.getProfileCards(member.id, target.id, communityId)).toMatchObject({ state: "not_member", avatar: null });
     });
 
-    it("profil masqué (PROFILE_VISIBILITY_ENABLED) : rien pour un autre membre, visible pour son propriétaire", async () => {
+    it("profil masqué (PROFILE_VISIBILITY_ENABLED allumé) : avatar et vitrine restent visibles pour un autre membre ACTIF", async () => {
       const viewer = await makeUser();
       const target = await makeUser();
       const a = await makeCard("a");
       await give(target.id, a.id, 1);
       await svc.setAvatarCard(target.id, communityId, a.id);
+      await svc.setShowcase(target.id, communityId, [a.id]);
       await db.userProfileVisibility.create({ data: { userId: target.id, visibility: "HIDDEN" } });
-      // Sans PROFILE_VISIBILITY_ENABLED, la visibilité du profil n'est pas appliquée (comme partout ailleurs).
-      expect((await svc.getProfileCards(viewer.id, target.id, communityId)).avatar?.cardId).toBe(a.id);
       vi.stubEnv("PROFILE_VISIBILITY_ENABLED", "true");
-      expect(await svc.getProfileCards(viewer.id, target.id, communityId)).toEqual({ state: "hidden", avatar: null, showcase: [] });
+      const seen = await svc.getProfileCards(viewer.id, target.id, communityId);
+      expect(seen.state).toBe("ok");
+      expect(seen.avatar?.cardId).toBe(a.id);
+      expect(seen.showcase.map((x) => x.cardId)).toEqual([a.id]);
       expect((await svc.getProfileCards(target.id, target.id, communityId)).avatar?.cardId).toBe(a.id);
     });
 

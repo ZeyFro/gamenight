@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { canProgressInCommunity, lockCommunityProgress } from "@/lib/member-stats";
-import { isProfileVisibilityEnabled } from "@/lib/profile-visibility";
 import { isTcgUsagesActive } from "@/lib/tcg/config";
 import { SHOWCASE_CARDS_MAX, resolveAvatar, resolveShowcase, validateShowcaseCards } from "@/lib/tcg/profile-rules";
 
@@ -120,8 +119,6 @@ export type ProfileCardsState =
   | "disabled"
   /** Le lecteur ou le joueur observé n'est pas membre ACTIF de la communauté : rien n'est lu ni montré. */
   | "not_member"
-  /** Le joueur observé a masqué son profil (`PROFILE_VISIBILITY_ENABLED`) : rien n'est montré à un autre membre. */
-  | "hidden"
   | "ok";
 
 export interface ProfileCards {
@@ -138,17 +135,13 @@ function emptyCards(state: ProfileCardsState): ProfileCards {
 
 /**
  * Cartes à montrer sur le profil de `targetUserId`, vues par `viewerId`. Visibilité : membres ACTIFS de la communauté seulement
- * (lecteur ET joueur observé) ; un profil masqué (`PROFILE_VISIBILITY_ENABLED`) n'est montré qu'à son propriétaire. Aucune quantité,
+ * (lecteur ET joueur observé). Aucune quantité,
  * aucun inventaire : seulement les cartes choisies qui sont encore valides.
  */
 export async function getProfileCards(viewerId: string, targetUserId: string, communityId: string | null): Promise<ProfileCards> {
   if (!isTcgUsagesActive()) return emptyCards("disabled");
   const id = await statsCommunityIdForSession(communityId);
   if (!(await canProgressInCommunity(viewerId, id)) || !(await canProgressInCommunity(targetUserId, id))) return emptyCards("not_member");
-  if (viewerId !== targetUserId && isProfileVisibilityEnabled()) {
-    const row = await prisma.userProfileVisibility.findUnique({ where: { userId: targetUserId }, select: { visibility: true } });
-    if (row?.visibility === "HIDDEN") return emptyCards("hidden");
-  }
   return prisma.$transaction(async (tx) => {
     const scopedDb = scoped(tx, id);
     const row = await scopedDb.profileCustomization.findUnique({
