@@ -34,10 +34,14 @@ describe("cron C102", () => {
 
   it("importe seulement les comptes déjà déclarés quand l’interrupteur est actif", async () => {
     mocks.enabled.mockReturnValue(true);
-    mocks.findMany.mockResolvedValue([{ id: "u1", riotId: "Player#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null }]);
+    mocks.findMany.mockResolvedValue([{ id: "u1", riotId: "Player#EUW", faceitNickname: null, hypixelUsername: null, steamId64: null, steamPlayXpEnabled: false }]);
     const response = await GET(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ enabled: true, total: 1, processed: 1, imported: 2, failed: 0 });
+    expect(mocks.findMany.mock.calls[0][0]).toMatchObject({
+      where: { OR: [{ riotId: { not: null } }, { faceitNickname: { not: null } }, { hypixelUsername: { not: null } }, { steamId64: { not: null }, steamPlayXpEnabled: true }] },
+      select: { steamPlayXpEnabled: true },
+    });
     expect(mocks.importRanks.mock.calls[0][0]).toMatchObject({ id: "u1" });
   });
 });

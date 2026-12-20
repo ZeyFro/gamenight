@@ -1,4 +1,5 @@
 import "server-only";
+import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { Prisma, TowerChallengeMeasureKind } from "@prisma/client";
 import { z } from "zod";
@@ -207,10 +208,10 @@ export async function rewardedTowerCompletions(scopedDb: Prisma.TransactionClien
   return [...solo, ...team].flatMap(row => row.rewardedAt ? [row.rewardedAt] : []);
 }
 
-/** Appids Steam mesurables pour ce joueur : compte Steam lié et jeu possédé. */
+/** Appids Steam mesurables pour ce joueur : compte Steam lié, activité partagée (réglage de confidentialité Steam unique) et jeu possédé. */
 async function towerMeasurableAppIds(transaction: Prisma.TransactionClient, scopedDb: Prisma.TransactionClient, userId: string, appIds: number[]) {
-  const user = await transaction.user.findUnique({ where: { id: userId }, select: { steamId64: true } });
-  if (!user?.steamId64) return new Set<number>();
+  const user = await transaction.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } });
+  if (!user || !sharesSteamActivity(user)) return new Set<number>();
   const ownedGames = await scopedDb.userGame.findMany({
     where: { userId, owned: true, game: { steamAppId: { in: appIds } } }, select: { game: { select: { steamAppId: true } } },
   });
@@ -224,8 +225,8 @@ async function towerMeasurableAppIds(transaction: Prisma.TransactionClient, scop
  */
 async function ensureSteamAchievementChallenge(scopedDb: Prisma.TransactionClient, transaction: Prisma.TransactionClient, communityId: string, userId: string) {
   if (!isTowerSteamAutovalidateEnabled() || !process.env.STEAM_API_KEY) return;
-  const user = await transaction.user.findUnique({ where: { id: userId }, select: { steamId64: true } });
-  if (!user?.steamId64) return;
+  const user = await transaction.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } });
+  if (!user?.steamId64 || !user.steamPlayXpEnabled) return;
   const ownedSteamGames = await scopedDb.userGame.findMany({
     where: { userId, owned: true, game: { steamAppId: { not: null } } },
     select: { gameId: true, game: { select: { steamAppId: true } } },

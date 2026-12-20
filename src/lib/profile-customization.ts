@@ -266,7 +266,7 @@ export async function loadEarnProgress(userId: string, communityId: string, now:
   const progress = tower.status === "PROGRESS" ? tower : null;
   return {
     floors: progress ? BigInt(progress.floorsClimbed) : BigInt(0),
-    grade: progress?.rank ?? "Régulars",
+    grade: progress?.rank ?? "Régulier",
     seasonsCompleted: progress?.completedSeasons ?? 0,
     tournamentWins,
     challengesValidated: progress?.seasonChallenges ?? 0,

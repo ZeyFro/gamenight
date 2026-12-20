@@ -71,6 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)("GET /api/cron/steam-library-sync (Postgres 
           discordId: spec.discordId,
           discordName: spec.discordId,
           steamId64: `7656119800000000${i}`,
+          steamPlayXpEnabled: true,
           steamActivityCheckedAt: spec.checked,
         },
       });
@@ -91,5 +92,19 @@ describe.skipIf(!TEST_DATABASE_URL)("GET /api/cron/steam-library-sync (Postgres 
 
     const processed = refreshMock.mock.calls.map(([userId]) => ids.get(userId as string));
     expect(processed.sort()).toEqual(["never", "old", "older"].sort());
+  });
+
+  it("réglage de confidentialité Steam unique : un compte qui ne partage pas son activité n'est jamais traité", async () => {
+    const sharing = await db.user.create({ data: { discordId: "partage", discordName: "partage", steamId64: "76561198000000101", steamPlayXpEnabled: true } });
+    await db.user.create({ data: { discordId: "discret", discordName: "discret", steamId64: "76561198000000102", steamPlayXpEnabled: false } });
+
+    const response = await route.GET(
+      new Request("https://example.test/api/cron/steam-library-sync", { headers: { authorization: "Bearer s3cret" } })
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ total: 1, processed: 1 });
+    expect(refreshMock.mock.calls.map(([userId]) => userId)).toEqual([sharing.id]);
   });
 });

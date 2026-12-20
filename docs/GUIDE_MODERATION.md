@@ -64,7 +64,7 @@ Triche aux défis Tower : une preuve rejetée par le vote n'est pas une sanction
 
 Qui est de service à quel moment : **À COMPLÉTER par Maxime** (noms, créneaux ; aucun nom n'est inventé ici).
 
-## 4. Commandes du bot utiles (manifeste `scripts/discord-commands.json`, 13 commandes)
+## 4. Commandes du bot utiles (manifeste `scripts/discord-commands.json`, 15 commandes)
 
 Une commande enregistrée dont l'interrupteur est éteint répond « désactivé » ; `/aide` donne l'état réel. Les commandes sans restriction de permission vérifient côté serveur que la personne est membre actif.
 

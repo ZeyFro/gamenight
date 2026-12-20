@@ -15,7 +15,7 @@ const mutations = [
   { name: "picker-fallback", file: "src/lib/community-isolation.ts", from: 'if (state.kind === "needs-choice") return null;', to: '', test: "src/lib/community-oauth.integration.test.ts", filter: "foreign saved preference" },
   { name: "home-selection", file: "src/lib/home.ts", from: 'return scopedDb.session.findFirst({', to: 'return prisma.session.findFirst({', test: "src/lib/community-oauth.integration.test.ts", filter: "shared user A then B" },
   { name: "gate-open", file: "src/auth.ts", from: 'if (isAdmin || activeIds.length > 0) return true;', to: 'return true;', test: "src/auth.signin.fail-closed.test.ts", filter: "variable absente" },
-  { name: "admin-lockout", file: "src/auth.ts", from: 'const isAdmin = parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS).has(profile.id as string);', to: 'const isAdmin = false;', test: "src/auth.signin.fail-closed.test.ts", filter: "admin" },
+  { name: "admin-lockout", file: "src/auth.ts", from: 'isAdmin = (await getEffectiveAdminDiscordIds()).has(profile.id as string);', to: 'isAdmin = false;', test: "src/auth.signin.fail-closed.test.ts", filter: "admin" },
   { name: "scope", file: "src/auth.ts", from: '.includes("guilds")', to: '.includes("identify")', test: "src/auth.signin.fail-closed.test.ts", filter: "portée Discord" },
   { name: "rollback", file: "src/auth.ts", from: 'if (!existed) throw new NotAdmitted();', to: '', test: "src/lib/community-oauth.integration.test.ts", filter: "inconnu : serveur absent" },
 ];

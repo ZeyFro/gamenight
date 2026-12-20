@@ -1,3 +1,4 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import type { User } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { checkTemporalBadges } from "@/lib/badges";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { getMemberStats, projectUserProgress, ZERO_MEMBER_STATS, type CommunityProgress } from "@/lib/member-stats";
 import { shouldForceRelogin } from "@/lib/force-relogin";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 import { getActiveCommunityState } from "@/lib/community-picker";
 
 export async function getCurrentUser(
@@ -41,7 +42,7 @@ export async function getCurrentUser(
     }
     // Platform administration has its own explicit gate. Do not let its
     // bootstrap identity inherit default-community data or create stats.
-    if (!options.allowPlatformAdminWithoutMembership || !isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS))) {
+    if (!options.allowPlatformAdminWithoutMembership || !isAdminUser(user, await getEffectiveAdminDiscordIds())) {
       return null;
     }
     return projectUserProgress(user, ZERO_MEMBER_STATS);

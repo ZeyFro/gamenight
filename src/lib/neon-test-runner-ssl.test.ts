@@ -11,12 +11,12 @@ import { PATCHED_RUNNER_LIB_SHA256, PINNED_RUNNER_LIB_SHA256, patchRunnerLib } f
 
 /**
  * Contre-test de l'ASSEMBLAGE réel du workflow Neon Test : l'étape « Assemble » est extraite du YAML et exécutée telle quelle dans un
- * espace de travail temporaire (runner épinglé #370 @4a18b74 vendu en fixture, empreintes vérifiées), puis le garde d'URL du
+ * espace de travail temporaire (runner #370 @4a18b74, empreintes vérifiées sur les sources locales), puis le garde d'URL du
  * `db-migrate-lib.mjs` assemblé est exercé avec l'URL réellement produite par strictNativeConnection. Aucune connexion, aucune base.
  */
 const require = createRequire(import.meta.url);
 const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
-const fixtures = resolve("scripts/neon-test/fixtures/runner-4a18b74");
+const runnerSources = resolve("scripts");
 const workflow = require("js-yaml").load(readFileSync(".github/workflows/neon-test-apply.yml", "utf8"));
 const assemble: string = workflow.jobs["migration-test"].steps.find((s: { name?: string }) => s.name?.includes("Assemble")).run;
 const FIRST = "20261104140000_tower_team_membership_policy";
@@ -32,7 +32,7 @@ function workspace() {
   mkdirSync(join(root, `migration-370/prisma/migrations/${FIRST}`), { recursive: true });
   mkdirSync(join(root, "operator/scripts"), { recursive: true });
   mkdirSync(join(root, "operator/prisma/migrations"), { recursive: true });
-  for (const file of ["db-migrate.mjs", "db-migrate-lib.mjs"]) cpSync(join(fixtures, file), join(root, "migration-370/scripts", file));
+  for (const file of ["db-migrate.mjs", "db-migrate-lib.mjs"]) cpSync(join(runnerSources, file), join(root, "migration-370/scripts", file));
   writeFileSync(join(root, `migration-370/prisma/migrations/${FIRST}/migration.sql`), "SELECT 1;\n");
   cpSync(resolve("scripts/neon-test"), join(root, "scripts/neon-test"), { recursive: true });
   const run = spawnSync("bash", ["-c", assemble], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" } });
@@ -46,15 +46,15 @@ const target = fixture.href;
 const strictUrl = strictNativeConnection(`${target}?sslmode=require&channel_binding=require&connect_timeout=15`);
 
 describe("empreintes du runner épinglé et du correctif", () => {
-  it("les fixtures sont exactement les fichiers épinglés #370 @4a18b74", () => {
-    expect(sha(readFileSync(join(fixtures, "db-migrate-lib.mjs")))).toBe(PINNED_RUNNER_LIB_SHA256);
-    expect(sha(readFileSync(join(fixtures, "db-migrate.mjs")))).toBe("0386242c7da8553f0e85aad419db26d0a8a1aab32ee24dac0f7ada2d80927e0e");
+  it("les sources locales sont exactement les fichiers épinglés #370 @4a18b74", () => {
+    expect(sha(readFileSync(join(runnerSources, "db-migrate-lib.mjs")))).toBe(PINNED_RUNNER_LIB_SHA256);
+    expect(sha(readFileSync(join(runnerSources, "db-migrate.mjs")))).toBe("0386242c7da8553f0e85aad419db26d0a8a1aab32ee24dac0f7ada2d80927e0e");
   });
   it("le correctif ne s'applique qu'à la source épinglée et produit l'empreinte attendue", () => {
-    const patched = patchRunnerLib(readFileSync(join(fixtures, "db-migrate-lib.mjs"), "utf8"));
+    const patched = patchRunnerLib(readFileSync(join(runnerSources, "db-migrate-lib.mjs"), "utf8"));
     expect(sha(patched)).toBe(PATCHED_RUNNER_LIB_SHA256);
     expect(() => patchRunnerLib(patched)).toThrow("NEON_TEST_RUNNER_LIB_NOT_PINNED");
-    expect(() => patchRunnerLib(readFileSync(join(fixtures, "db-migrate-lib.mjs"), "utf8") + "\n")).toThrow("NEON_TEST_RUNNER_LIB_NOT_PINNED");
+    expect(() => patchRunnerLib(readFileSync(join(runnerSources, "db-migrate-lib.mjs"), "utf8") + "\n")).toThrow("NEON_TEST_RUNNER_LIB_NOT_PINNED");
   });
 });
 
@@ -74,11 +74,11 @@ describe("assemblage réel du workflow", () => {
   it("l'assemblage produit le db-migrate-lib corrigé (empreinte exacte) et laisse db-migrate.mjs intact", () => {
     const { root } = workspace();
     expect(sha(readFileSync(join(root, "operator/scripts/db-migrate-lib.mjs")))).toBe(PATCHED_RUNNER_LIB_SHA256);
-    expect(readFileSync(join(root, "operator/scripts/db-migrate.mjs"), "utf8")).toBe(readFileSync(join(fixtures, "db-migrate.mjs"), "utf8"));
+    expect(readFileSync(join(root, "operator/scripts/db-migrate.mjs"), "utf8")).toBe(readFileSync(join(runnerSources, "db-migrate.mjs"), "utf8"));
   });
 
   it("contre-test : le runner épinglé NON corrigé refuse l'URL du workflow (le blocage est bien reproduit)", async () => {
-    const { parseTarget } = await import(pathToFileURL(join(fixtures, "db-migrate-lib.mjs")).href);
+    const { parseTarget } = await import(pathToFileURL(join(runnerSources, "db-migrate-lib.mjs")).href);
     expect(() => parseTarget(strictUrl)).toThrow(/Paramètre d'URL non autorisé : sslaccept/);
   });
 

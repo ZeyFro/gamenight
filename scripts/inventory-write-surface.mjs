@@ -93,6 +93,7 @@ export const LEVERS = {
 // par expression régulière verrait ce commentaire et écrirait le contraire de la vérité dans un document d'incident.
 // Une ligne fausse est pire que pas de ligne : on la remplace par la garde effective.
 export const GUARD_OVERRIDES = {
+  "/api/health": ["HEALTH_CHECK_SECRET (Bearer, dédié, jamais CRON_SECRET)"],
   "/api/admin/force-relogin": ["FORCE_RELOGIN_SECRET (Bearer, dédié, jamais CRON_SECRET)"],
 };
 

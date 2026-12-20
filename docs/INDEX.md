@@ -29,7 +29,6 @@
 - [Défis Discord The Tower](tower-challenges.md) — lot préparé en brouillon, activation et enregistrement des commandes séparés.
 - [Audit final du 23/11/2026](AUDIT_FINAL.md) — constats, corrections, restants et ce qui n'a pas pu être vérifié ; détails dans [`audit/`](audit/01-securite-owasp.md).
 - [Décisions produit du 26/11/2026](DECISIONS_PRODUIT_20261126.md) — D1 à D11 (ouverture à 61 lignes vertes, /role, annonces, vocabulaire, équipes, tournois, soirées, projets, notifications, arrivée).
-- [Rapport de la nuit du 24/11/2026](RAPPORT_NUIT.md) — PR fusionnées, migrations, restes, tâches ChatGPT et Maxime, décisions à valider.
 - [Audit local du serveur Discord](AUDIT_DISCORD.md) — inventaire REST en lecture seule, sans membres ni messages.
 - [Checklist de préparation](L3-06-preparation-checklist.md) et [galerie vidéo](CLIPS_VIDEO.md).
 - [Architecture The Tower 2.0](TOWER_2_ARCHITECTURE.md) — état vérifié, cible prudente, migration et retour arrière; l’inventaire détaillé reste privé.
@@ -46,11 +45,13 @@
 - [Plan d’allumage par lots](ALLUMAGES.md) — lots A à J pour ChatGPT : variables exactes, vérifications, retour arrière.
 - [Rétention : préparer la bascule vers l’effacement réel (Q5)](RETENTION_BASCULE.md) — périmètre exact, ce qui est conservé, sauvegarde Neon, retour arrière, checklist et critères d’arrêt ; constats à trancher avant `execute`.
 - [Hébergement : rester en gratuit, surveiller, savoir partir](HEBERGEMENT.md) — limites, alerte avant saturation, migration future vers un serveur local ou OVH.
+- [Audit serveur maison H01, H02, H04 (20/12/2026)](AUDIT_SERVEUR_MAISON_20261220.md) — constats Vercel/Neon, inventaire des 19 crons et recommandations de cadence pour un serveur 24/7.
 - [Notifications sur le téléphone : les 3 clés VAPID](WEB_PUSH_VAPID.md) — générer et poser les clés dans Vercel.
 - [Questions pour Maxime](QUESTIONS_MAXIME.md) — les choix à faire, en une seule liste, avec recommandation.
 - [Fiche de l'application](FICHE_APPLICATION.md) — pages, rôles, interrupteurs en Production, données, tâches automatiques, limites des offres gratuites, 10 risques d'ouverture.
 - [Plan de tests par rôle](PLAN_TESTS.md) — parcours, résultat et preuve attendus du visiteur à l'admin, et tests à faire par un humain.
 - [Contrôle de sécurité passif](CONTROLE_SECURITE.md) — en-têtes, cookies, pages refusées, routes sensibles, constats classés par gravité.
+- [Révocation d'un administrateur](REVOCATION_ADMIN.md) — retrait du rôle, sessions coupées, compte de secours neutralisé.
 - [Runbook : retour arrière et incidents](RUNBOOK.md) — couper un interrupteur, revenir au déploiement précédent, restauration Neon, migration en échec, incident Discord, fuite de secret, contacts à compléter.
 - [Checklist de lancement](CHECKLIST_LANCEMENT.md) — points à prouver avant l'annonce publique (pages légales, portail Discord, saison 1, catalogue, alertes, sauvegardes, tests de compte), avec la preuve attendue pour chacun.
 - [Routes cron et backfill](CRONS.md) — routes, méthodes et garde d’authentification ; les cadences sont hors dépôt.
@@ -82,3 +83,9 @@ Les anciens journaux et états de reprise sont dans [l’archive documentaire](a
 - [Recette par parcours](RECETTE_PARCOURS.md) — les 61 lignes actives regroupées en 6 parcours de test réel (arrivée et /role, recherche, équipe, compétition, soirée, sans code), avec ce qui est testable maintenant ou après une PR.
 - [Recette des 61 lignes actives](RECETTE_61_LIGNES.md) — prérequis, scénarios et preuves attendues.
 - [Preuves automatisées multi-utilisateurs](PREUVES_AUTOMATISEES.md) — scénarios PostgreSQL multi-comptes acceptés par la décision du 27/11, avec les contrôles réels restants.
+
+## Repères du 20 décembre 2026
+
+- [Commandes Discord](MESSAGES_SALONS.md) — 14 commandes slash, dont `/notifs` et `/famille`, et « Signaler » sur un message, soit 15 entrées. Voir le [manifeste](../scripts/discord-commands.json).
+- [Sécurité](SECURITE.md) et [exception graphique des cartes gratuites](CAHIER_REATSU_TCG.md).
+- Historique à consulter pour le contexte uniquement — [rapport du 24 novembre](archive/RAPPORT_NUIT.md) et [ancienne procédure R2](archive/PROMPT_R2_CHATGPT.md). Pour le suivi courant, voir [ETAT](ETAT.md).

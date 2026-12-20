@@ -32,7 +32,7 @@ function keyframeBodies(source: string): string[] {
   }
   return bodies;
 }
-const none: EarnProgress = { floors: 0, grade: "Régulars", seasonsCompleted: 0, tournamentWins: 0, challengesValidated: 0 };
+const none: EarnProgress = { floors: 0, grade: "Régulier", seasonsCompleted: 0, tournamentWins: 0, challengesValidated: 0 };
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -121,13 +121,13 @@ describe("règles gagnées", () => {
     expect(earnedKeysFor({ ...none, floors: 9 })).toEqual([]);
     expect(earnedKeysFor({ ...none, floors: BigInt(30) })).toContain("fx-flames-ranker");
   });
-  it("Ranker atteint aussi par High Ranker ; Irregular uniquement par attribution manuelle", () => {
+  it("Ranker atteint aussi par High Ranker ; Irrégulier à partir du centième étage", () => {
     expect(earnedKeysFor({ ...none, grade: "Ranker" })).toContain("name-gold");
     expect(earnedKeysFor({ ...none, grade: "Ranker" })).not.toContain("name-crimson");
     const high = earnedKeysFor({ ...none, grade: "High Ranker" });
     expect(high).toEqual(expect.arrayContaining(["name-gold", "name-crimson"]));
     expect(high).not.toContain("name-violet");
-    expect(earnedKeysFor({ ...none, grade: "Irregular" })).toContain("name-violet");
+    expect(earnedKeysFor({ ...none, grade: "Irrégulier" })).toContain("name-violet");
   });
   it("attribue par saisons, tournois et défis", () => {
     expect(earnedKeysFor({ ...none, seasonsCompleted: 1 })).toContain("banner-season");

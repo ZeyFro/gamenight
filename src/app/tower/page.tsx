@@ -1,3 +1,4 @@
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
@@ -9,7 +10,7 @@ import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { levelProgress, rankForLevel } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { prisma } from "@/lib/prisma";
-import { isAdminUser, parseAdminDiscordIds } from "@/lib/admin-rules";
+import { isAdminUser } from "@/lib/admin-rules";
 import { pageMetadata } from "@/lib/page-title";
 import { getTowerReplacementOffer } from "@/lib/tower-challenge-replacement";
 import { replaceTowerChallengeAction } from "./actions";
@@ -117,7 +118,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       </div>
       {process.env.TOWER_CHALLENGE_PROPOSALS_ENABLED === "true" && <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/propositions" className="font-medium text-accent underline-offset-4 hover:underline">Proposer un défi (Ranker et plus)</Link>
-        {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER" || isAdminUser(user, parseAdminDiscordIds(process.env.ADMIN_DISCORD_IDS)))
+        {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER" || isAdminUser(user, await getEffectiveAdminDiscordIds()))
           && <Link href="/admin/tower-propositions" className="font-medium text-accent underline-offset-4 hover:underline">Valider les propositions</Link>}
       </div>}
     </header>
