@@ -94,15 +94,15 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
     return result.rank;
   };
 
-  it("rôle Irregular présent dans Discord → Rang Irregular ; rôle retiré → retour au rang gagné ; grant manuel conservé", async () => {
+  it("le rôle Discord et le grant manuel restent distincts du rang E02", async () => {
     expect(await irregular.grantTowerIrregular(ids.owner, communityId, { userId: ids.manual })).toBe("granted");
-    expect(await rankOf("melah")).toBe("Régulars");
+    expect(await rankOf("melah")).toBe("Régulier");
 
     const first = await support.runBoosterSync();
     expect(first).toMatchObject({ checked: 3, irregularGranted: 1, irregularRevoked: 0 });
-    expect(await rankOf("melah")).toBe("Irregular");
-    expect(await rankOf("manual")).toBe("Irregular");
-    expect(await rankOf("owner")).toBe("Régulars");
+    expect(await rankOf("melah")).toBe("Régulier");
+    expect(await rankOf("manual")).toBe("Régulier");
+    expect(await rankOf("owner")).toBe("Régulier");
     expect(await db.towerIrregularGrant.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId: ids.melah } } }))
       .toMatchObject({ grantedById: null, revokedAt: null });
 
@@ -113,8 +113,8 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
     // Rôle retiré dans Discord : le grade Discord tombe, le grant manuel (sans rôle Discord) reste.
     discordRoles[DISCORD.melah] = [OTHER_ROLE];
     expect(await support.runBoosterSync()).toMatchObject({ irregularGranted: 0, irregularRevoked: 1 });
-    expect(await rankOf("melah")).toBe("Régulars");
-    expect(await rankOf("manual")).toBe("Irregular");
+    expect(await rankOf("melah")).toBe("Régulier");
+    expect(await rankOf("manual")).toBe("Régulier");
     expect(await db.towerIrregularGrant.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId: ids.manual } } }))
       .toMatchObject({ grantedById: ids.owner, revokedAt: null });
 
@@ -125,17 +125,17 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
     let t = new Date("2026-11-30T12:00:00Z").getTime();
     const now = () => new Date(t);
     expect(await support.syncMemberIrregularNow({ userId: ids.melah }, { now })).toEqual(["granted"]);
-    expect(await rankOf("melah")).toBe("Irregular");
-    expect(await rankOf("manual")).toBe("Régulars");
+    expect(await rankOf("melah")).toBe("Régulier");
+    expect(await rankOf("manual")).toBe("Régulier");
 
     // Rôle retiré, mais dans la fenêtre de 5 min : rien n'est relu.
     discordRoles[DISCORD.melah] = [OTHER_ROLE];
     t += 60_000;
     expect(await support.syncMemberIrregularNow({ discordId: DISCORD.melah }, { now })).toEqual([]);
-    expect(await rankOf("melah")).toBe("Irregular");
+    expect(await rankOf("melah")).toBe("Régulier");
     t += 5 * 60_000;
     expect(await support.syncMemberIrregularNow({ discordId: DISCORD.melah }, { now })).toEqual(["revoked"]);
-    expect(await rankOf("melah")).toBe("Régulars");
+    expect(await rankOf("melah")).toBe("Régulier");
 
     // Interrupteur éteint ou erreur Discord : aucun effet, aucune exception.
     vi.stubEnv("DISCORD_BOOSTERS_ENABLED", "false");
@@ -147,7 +147,7 @@ describe.skipIf(!url)("C008 — grade Irregular synchronisé depuis Discord (Pos
   it("sans variable : repli sur le rôle nommé exactement « Irregular » ; membre parti du serveur = grade Discord retiré", async () => {
     vi.stubEnv("TOWER_IRREGULAR_DISCORD_ROLE_ID", "");
     await support.runBoosterSync();
-    expect(await rankOf("melah")).toBe("Irregular");
+    expect(await rankOf("melah")).toBe("Régulier");
 
     discordRoles[DISCORD.melah] = null;
     expect(await support.runBoosterSync()).toMatchObject({ irregularRevoked: 1 });

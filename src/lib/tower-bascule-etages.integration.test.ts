@@ -110,8 +110,8 @@ describe.skipIf(!url)("bascule vers les étages The Tower (Postgres)", () => {
     await db.community.update({ where: { id: communityId }, data: { towerChallengesEnabled: true } });
 
     expect(await read()).toEqual({
-      status: "PROGRESS", floorsClimbed: "0", completedSeasons: 0, seasonChallenges: 0, rank: "Régulars",
-      next: { rank: "Ranker", floorsMissing: "30", challengesMissing: 0 },
+      status: "PROGRESS", floorsClimbed: "0", completedSeasons: 0, seasonChallenges: 0, rank: "Régulier",
+      next: { rank: "Ranker", floorsMissing: "15", challengesMissing: 0 },
     });
     // La lecture n'écrit rien : aucune ligne d'étages créée pour le joueur historique.
     expect(await db.towerChallengeProgress.count({ where: { communityId, userId: veteran } })).toBe(0);

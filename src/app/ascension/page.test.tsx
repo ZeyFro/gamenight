@@ -69,21 +69,21 @@ describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
     expect(html).toContain("Niveau 60+");
   });
 
-  it("affiche les vrais seuils Tower (Ranker 30 étages, High Ranker 100 étages + 5 défis saison)", async () => {
+  it("affiche les vrais seuils Tower (Ranker 15 étages, High Ranker 50 étages + 5 défis saison)", async () => {
     baseMocks();
     mocks.getTowerPersonalProgress.mockResolvedValue({
       status: "PROGRESS",
       floorsClimbed: "5",
       completedSeasons: 0,
       seasonChallenges: 0,
-      rank: "Régulars",
-      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+      rank: "Régulier",
+      next: { rank: "Ranker", floorsMissing: "10", challengesMissing: 0 },
     });
 
     const html = renderToStaticMarkup(await AscensionPage());
 
-    expect(html).toContain("30 étages gagnés");
-    expect(html).toContain("100 étages gagnés + 5 défis validés sur la saison en cours");
+    expect(html).toContain("15 étages gagnés");
+    expect(html).toContain("50 étages gagnés + 5 défis validés sur la saison en cours");
   });
 
   it("joueur sous le premier seuil Tower : affiche ce qu'il manque pour Ranker", async () => {
@@ -93,23 +93,23 @@ describe("point 6 (16/12) : seuils XP et Tower sur /ascension", () => {
       floorsClimbed: "5",
       completedSeasons: 0,
       seasonChallenges: 0,
-      rank: "Régulars",
-      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+      rank: "Régulier",
+      next: { rank: "Ranker", floorsMissing: "10", challengesMissing: 0 },
     });
 
     const html = renderToStaticMarkup(await AscensionPage());
 
-    expect(html).toContain("Prochain rang, Ranker : il reste 25 étages.");
+    expect(html).toContain("Prochain rang, Ranker : il reste 10 étages.");
   });
 
-  it("joueur au-dessus de High Ranker : nextTowerRankStep renvoie null, le rang maximal est annoncé", async () => {
+  it("joueur au dernier palier Grande Famille : nextTowerRankStep renvoie null, le rang maximal est annoncé", async () => {
     baseMocks();
     mocks.getTowerPersonalProgress.mockResolvedValue({
       status: "PROGRESS",
       floorsClimbed: "150",
       completedSeasons: 1,
       seasonChallenges: 6,
-      rank: "High Ranker",
+      rank: "Grande Famille",
       next: null,
     });
 
@@ -157,8 +157,8 @@ describe("retour audit 18/12 : /ascension lisible", () => {
       floorsClimbed: "5",
       completedSeasons: 0,
       seasonChallenges: 0,
-      rank: "Régulars",
-      next: { rank: "Ranker", floorsMissing: "25", challengesMissing: 0 },
+      rank: "Régulier",
+      next: { rank: "Ranker", floorsMissing: "10", challengesMissing: 0 },
     });
     return renderToStaticMarkup(await AscensionPage());
   }
@@ -186,6 +186,6 @@ describe("retour audit 18/12 : /ascension lisible", () => {
     expect(html.indexOf("Grades XP")).toBeLessThan(html.indexOf("Rangs The Tower"));
     const xpSection = html.slice(html.indexOf('aria-labelledby="xp-grades-title"'), html.indexOf('aria-labelledby="tower-progress-title"'));
     expect(xpSection).not.toContain("Ranker");
-    expect(xpSection).not.toContain("Irregular");
+    expect(xpSection).not.toContain("Irrégulier");
   });
 });
