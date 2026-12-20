@@ -53,7 +53,7 @@ export const COMMUNITY_SCOPED_MODELS: ReadonlySet<string> = new Set([
   "GroupGameStat", "GroupActiveWeek", "SteamPlayDay",
   "CommunityMemberStats", "CommunityMemberCosmetic", "GameStyleProfile", "CommunityDate", "SessionRating", "XpEvent", "LevelUpEvent", "UserBadge", "SessionResult", "Notification", "NotificationEvent",
   "XpAdjustment", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "TournamentPrediction", "SessionAttendance",
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost",
 ]);
 
 /**
@@ -73,7 +73,7 @@ export const COMMUNITY_REQUIRED_MODELS: ReadonlySet<string> = new Set([
   "GameWishlist", "GroupAchievement", "GroupSessionStats", "GroupGameStat", "GroupActiveWeek", "SteamPlayDay",
   "WeeklyChallenge", "MonthlyRecap", "Season",
   "CommunityMemberStats", "CommunityMemberCosmetic", "GameStyleProfile", "CommunityDate", "XpEvent", "LevelUpEvent", "UserBadge", "XpAdjustment", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "TournamentPrediction", "SessionAttendance",
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost",
 ]);
 
 export class CommunityScopeError extends Error {
