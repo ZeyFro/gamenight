@@ -108,6 +108,8 @@ export interface XpWindowCap {
 export function xpWindowCap(reason: string): XpWindowCap | null {
   if (reason === "CREATE_SESSION") return { max: DAILY_XP_CAPS.CREATE_SESSION, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   if (reason === "PARTICIPATE") return { max: DAILY_XP_CAPS.PARTICIPATE, windowMs: CREATE_SESSION_XP_WINDOW_MS };
+  // R01 : filet de l'XP Steam (au plus 6 heures payées par jour, voir steam-play-xp-rules.ts). Jamais recréé par le backfill.
+  if (reason === "STEAM_PLAY") return { max: 6, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   if (reason === "TOURNAMENT_RESULT") return { max: TOURNAMENT_XP_WEEKLY_CAP, windowMs: TOURNAMENT_XP_WINDOW_MS };
   return null;
 }
