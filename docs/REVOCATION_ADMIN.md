@@ -31,7 +31,7 @@ Remettre explicitement `User.role = ADMIN` en base (la révocation ne s'applique
 
 ## Ce qui reste manuel
 
-- Retirer l'identifiant de `ADMIN_DISCORD_IDS` chez l'hébergeur (la variable d'environnement n'est pas modifiable par l'application).
+- Retirer l'identifiant de `ADMIN_DISCORD_IDS` chez l'hébergeur (la variable d'environnement n'est pas modifiable par l'application). Le retrait dans ADMIN_DISCORD_IDS reste la vraie fin de la révocation.
 - Rôles de communauté (`Membership.role`) et arbitres Tower du compte, si l'on veut aussi les retirer.
 - Les autres secrets (`CRON_SECRET`, `FORCE_RELOGIN_SECRET`…) ne dépendent pas du compte ; les renouveler seulement si l'administrateur en avait connaissance.
 
