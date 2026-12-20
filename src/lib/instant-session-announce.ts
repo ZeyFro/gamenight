@@ -221,7 +221,7 @@ interface InstantSessionForMessage {
 
 async function buildInviteMessage(session: InstantSessionForMessage) {
   const url = resolveAbsoluteUrl(`/jouer-maintenant/${session.id}`, {
-    VERCEL_ENV: process.env.VERCEL_ENV,
+    GAMENIGHT_PUBLIC_ORIGIN: process.env.GAMENIGHT_PUBLIC_ORIGIN, VERCEL_ENV: process.env.VERCEL_ENV,
     VERCEL_URL: process.env.VERCEL_URL,
     VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
   });
@@ -339,7 +339,7 @@ async function resolveAnnouncement({ event, delivery }: Pick<ResolveInput, "even
   if (delivery.operation === "SEND" && !active) return { eligible: false, reason: "expired" };
   const config = await resolveSessionAnnounceConfig(session.communityId);
   const link = resolveAbsoluteUrl(`/jouer-maintenant/${session.id}`, {
-    VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    GAMENIGHT_PUBLIC_ORIGIN: process.env.GAMENIGHT_PUBLIC_ORIGIN, VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
   });
   if (!config || !link) return { eligible: false, reason: "configuration_unavailable" };
   const message = { allowedMentions: NO_MENTIONS_PARSE, components: active ? instantSessionRsvpComponents(session.id) : [], embeds: [{

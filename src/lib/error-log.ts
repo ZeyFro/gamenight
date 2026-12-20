@@ -1,3 +1,4 @@
+import { isVercelPreview } from "@/lib/preview-safety";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 
@@ -104,7 +105,7 @@ export async function writeServerError(entry: ServerErrorEntry, now = new Date()
  */
 export function persistServerError(context: string, error: unknown, meta?: { code?: string; route?: string }): void {
   try {
-    if (process.env.NODE_ENV === "test" || process.env.VERCEL_ENV === "preview") return;
+    if (process.env.NODE_ENV === "test" || isVercelPreview()) return;
     const entry = buildServerErrorEntry(context, error, meta);
     if (!allowErrorWrite()) return;
     const task = () =>

@@ -81,7 +81,7 @@ export const teamApplicationNoticeResolver: DeliveryResolver = {
     });
     if (!user?.memberships.length) return { eligible: false, reason: "expired" };
     const origin = resolveAbsoluteUrl("/equipes/candidatures", {
-      VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      GAMENIGHT_PUBLIC_ORIGIN: process.env.GAMENIGHT_PUBLIC_ORIGIN, VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
     });
     if (!origin || !process.env.DISCORD_BOT_TOKEN?.trim()) return { eligible: false, reason: "configuration_unavailable" };
     const reminder = payload.data.kind === "reminder";

@@ -11,7 +11,7 @@ import { resolveAbsoluteUrl } from "@/lib/app-url";
 export function gameNightUrl(path: string, env: NodeJS.ProcessEnv = process.env): string | null {
   if (!path.startsWith("/")) return null;
   return resolveAbsoluteUrl(path, {
-    VERCEL_ENV: env.VERCEL_ENV,
+    GAMENIGHT_PUBLIC_ORIGIN: env.GAMENIGHT_PUBLIC_ORIGIN, VERCEL_ENV: env.VERCEL_ENV,
     VERCEL_URL: env.VERCEL_URL,
     VERCEL_PROJECT_PRODUCTION_URL: env.VERCEL_PROJECT_PRODUCTION_URL,
   });

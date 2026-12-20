@@ -51,7 +51,7 @@ const geistMono = Geist_Mono({
 // que Vercel injecte (aucune valeur codée en dur) ; absente (dev local), Next retombe sur son comportement par défaut.
 export const metadata: Metadata = {
   ...siteMetadata(resolveAppOrigin({
-    VERCEL_ENV: process.env.VERCEL_ENV,
+    GAMENIGHT_PUBLIC_ORIGIN: process.env.GAMENIGHT_PUBLIC_ORIGIN, VERCEL_ENV: process.env.VERCEL_ENV,
     VERCEL_URL: process.env.VERCEL_URL,
     VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
   })),
