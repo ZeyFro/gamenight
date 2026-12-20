@@ -1,6 +1,6 @@
-# Moteur des missions (R08, PR 1 et 2)
+# Moteur des missions (R08, PR 1 à 4)
 
-Backend seul : rien n'est branché, aucune page, route ni cron. L'interrupteur `MISSIONS_ENABLED` et la progression arrivent en PR4, le coffre de complétion en PR3.
+Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éteint par défaut, helper unique `src/lib/missions/config.ts`) : éteint, la progression ne fait rien.
 
 ## Périodes
 - Jour : jour civil Europe/Paris (`AAAA-MM-JJ`), jours de 23 h et 25 h inclus.
@@ -22,5 +22,14 @@ Backend seul : rien n'est branché, aucune page, route ni cron. L'interrupteur `
 ## Aucune punition
 Une mission non terminée à la fin de sa période reste telle quelle : pas de statut d'échec, pas de série qui casse, rien de supprimé, aucun solde touché. La période suivante génère simplement de nouvelles missions.
 
-## À venir
-PR3 : coffre de complétion. PR4 : interrupteur et branchement de la progression sur les signaux existants (temps Steam, partie détectée, soirée validée, booster ouvert, recyclage, fabrication, échange).
+## Progression (PR 4)
+- `recordMissionProgress(userId, communityId, type, quantité, now)` (`progress-service.ts`) incrémente les missions ACTIVES du type, de la période courante, dans la portée jour ET semaine (séparées), bornées à la cible ; ACTIVE → COMPLETED idempotent, une mission terminée ne bouge plus, une période passée n'est jamais modifiée.
+- Génération à la volée : si le joueur n'a pas encore ses missions de la période, elles sont tirées puis incrémentées (la première action du jour compte). Membre sans Membership ACTIVE : rien n'est écrit. Types Steam : seulement si Steam est lié et `steamPlayXpEnabled` allumé, sinon aucune écriture ni génération.
+- Les services hôtes appellent `trackMissionProgress` (`hooks.ts`, enveloppe `runMissionsHook`) APRÈS l'évènement, jamais sur un rejeu : une panne est journalisée et ne fait jamais échouer l'évènement. L'import du service est dynamique (évite un cycle avec le service de boosters).
+- Branchements (aucun nouveau tracking) :
+  - minutes Steam : minutes créditées par l'échantillon (`processUser`, `steam-play-xp.ts`) ;
+  - partie détectée : gain `party:` NOUVEAU du ledger (`awardParties`) ; un rejeu du cron ne recompte pas ;
+  - soirée validée : gain `SESSION_VALIDATED_BONUS` NOUVEAU de chaque joueur (`awardSessionValidatedBonus`) ;
+  - booster ouvert : `openBooster` réussi ; cartes recyclées : `recycleDuplicates` réussi (nombre d'exemplaires) ; fabrication : `craftCard` réussi ; échange : `executeCardTrade` réussi, les deux participants.
+- Cas limites : un gain d'XP refusé par un plafond (glissant, quotidien) ne fait pas avancer la mission (soirée validée, partie) ; les minutes Steam sont celles créditées par le plafond de l'échantillon, pas le temps brut ; aucun rattrapage d'un évènement antérieur à l'allumage.
+- Coffre (PR 3) : `claimDailyChest(userId, communityId, now, { tcgUsable })`, +1 booster T04 une fois par jour, exige `TCG_ENABLED`.
