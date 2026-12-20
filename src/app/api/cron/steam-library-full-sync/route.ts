@@ -5,6 +5,7 @@ import { importSteamLibrary } from "@/lib/steam";
 import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
+import { STEAM_ACTIVITY_SHARED_WHERE } from "@/lib/steam-privacy";
 import { wallClockNow } from "@/lib/wallclock";
 
 /**
@@ -62,7 +63,8 @@ async function handle(request: Request) {
   }
 
   const nextUser = await prisma.user.findFirst({
-    where: { steamId64: { not: null } },
+    // Réglage de confidentialité Steam unique : la rotation ne relit que les joueurs qui partagent leur activité.
+    where: STEAM_ACTIVITY_SHARED_WHERE,
     orderBy: [{ steamFullSyncAttemptedAt: { sort: "asc", nulls: "first" } }],
     select: { id: true, steamId64: true },
   });

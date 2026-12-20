@@ -10,7 +10,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 
 | Route | Méthodes | Rôle |
 | --- | --- | --- |
-| `/api/cron/tower-steam-autovalidate` | GET, POST | Validation automatique des défis Tower mesurables Steam (temps de jeu, succès) ; 202 + `after()` ; OFF si `TOWER_STEAM_AUTOVALIDATE_ENABLED` absent ; aucun déclencheur créé, cadence externe (10 min conseillées) |
+| `/api/cron/tower-steam-autovalidate` | GET, POST | Validation automatique des défis Tower mesurables Steam (temps de jeu, succès) ; aucune lecture pour un joueur qui ne partage pas son activité (repli preuve + vote) ; 202 + `after()` ; OFF si `TOWER_STEAM_AUTOVALIDATE_ENABLED` absent ; aucun déclencheur créé, cadence externe (10 min conseillées) |
 | `/api/cron/tower-team-daily` | GET | Défi d'équipe quotidien ; workflow GitHub Actions #396, slots UTC 16:00/17:00 avec garde « heure de Paris ≥ 18 »; OFF si interrupteur absent; Preview bloquée |
 | `/api/cron/close-sessions` | GET | Clôture des sessions échues |
 | `/api/cron/community-guild-sync` | GET | Synchronisation de l’état des communautés Discord |
@@ -21,8 +21,8 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/cron/refresh-discord-profiles` | GET | Rafraîchissement des profils Discord |
 | `/api/cron/reminders` | GET | Rappels de sessions ; balayages des espaces d'équipe (suppression des salons d'équipes dissoutes, reprise des équipes sans espace : 3 au plus par passage) |
 | `/api/cron/retention-cleanup` | GET | Nettoyage de rétention |
-| `/api/cron/steam-library-full-sync` | GET, POST | Synchronisation Steam complète |
-| `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale ; réutilise aussi son passage pour l'XP gagnée en jouant (`STEAM_PLAY_XP_ENABLED`, éteint par défaut, aucun nouveau cron, aucun appel Steam de plus pour « En jeu maintenant »). Cadence déclarée par Maxime : environ 15 min avec pause nocturne (2 h-8 h), à confirmer par ChatGPT |
+| `/api/cron/steam-library-full-sync` | GET, POST | Synchronisation Steam complète ; ne parcourt que les joueurs qui partagent leur activité (réglage de confidentialité Steam unique `User.steamPlayXpEnabled`) |
+| `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale (activité, « En jeu maintenant ») ; ne lit QUE les joueurs qui ont activé le réglage de confidentialité Steam unique (`User.steamPlayXpEnabled`, éteint par défaut) ; réutilise aussi son passage pour l'XP gagnée en jouant (`STEAM_PLAY_XP_ENABLED`, éteint par défaut, aucun nouveau cron, aucun appel Steam de plus pour « En jeu maintenant »). Cadence déclarée par Maxime : environ 15 min avec pause nocturne (2 h-8 h), à confirmer par ChatGPT |
 | `/api/cron/game-rank-import` | GET | Import borné des rangs déclarés via Riot LoL/TFT, FACEIT et Hypixel, plus niveau Steam ; OFF si `GAME_RANK_IMPORT_ENABLED` absent ; aucun cron créé |
 | `/api/cron/booster-sync` | GET | Lecture REST de `premium_since` (soutiens Nitro) et des `roles` du membre (grade Irregular synchronisé depuis Discord, C008, `TOWER_IRREGULAR_DISCORD_ROLE_ID`) ; OFF si `DISCORD_BOOSTERS_ENABLED` absent ; aucun cron créé |
 | `/api/cron/hosting-usage` | GET | Alerte avant saturation de l'hébergement gratuit (taille de la base ; 200 sous 70 %, 503 au-delà, le moniteur externe prévient par e-mail) ; OFF si `HOSTING_ALERT_ENABLED` absent ; lecture seule ; aucun cron créé |
