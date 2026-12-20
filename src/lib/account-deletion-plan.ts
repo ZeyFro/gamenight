@@ -86,6 +86,11 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   // XP, progression, saisons, badges
   "SteamPlayDay.userId": del("compteurs de temps de jeu Steam de la personne"),
   "XpEvent.userId": del("historique d'XP de la personne"),
+  "CardInventory.userId": del("cartes possédées par la personne (TCG)"),
+  "BoosterBalance.userId": del("boosters en stock de la personne (TCG)"),
+  "BoosterLedger.userId": del("registre des boosters obtenus par la personne (TCG)"),
+  "BoosterOpening.userId": del("journal des ouvertures de boosters de la personne (TCG)"),
+  "FragmentBalance.userId": del("fragments de la personne (TCG)"),
   "LevelUpEvent.userId": del("historique de niveaux de la personne"),
   "UserLifetimeStats.userId": del("statistiques à vie de la personne"),
   "CommunityMemberStats.userId": del("progression de la personne (elle quitte les classements en cours)"),

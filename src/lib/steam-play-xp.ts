@@ -5,6 +5,7 @@ import { persistServerError } from "@/lib/error-log";
 import { scopedPrismaForCommunity, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { awardXp } from "@/lib/xp-actions";
+import { grantDailyPlayBooster, runTcgHook } from "@/lib/tcg/booster-service";
 import { getGamePlaytimeMinutes, STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
 import { getPlayersGames, type PlayerGame } from "@/lib/steam-now-playing";
 import {
@@ -205,6 +206,8 @@ export async function recordSteamPlayAndAward(
       try {
         result.hoursPaid += await processUser(user, games.get(user.steamId64) ?? null, now, communityId);
         result.sampled += 1;
+        // T04 : du temps Steam compté aujourd'hui = « jour joué » du TCG (sans effet si TCG_ENABLED est éteint ; jamais bloquant).
+        await runTcgHook("daily-play-steam", false, () => grantDailyPlayBooster(user.id, communityId, "STEAM", now));
         partySamples.push({ userId: user.id, appid: games.get(user.steamId64)?.appid ?? null, observedAt: now });
       } catch (error) {
         result.errors += 1;

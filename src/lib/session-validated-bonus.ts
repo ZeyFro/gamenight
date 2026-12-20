@@ -1,12 +1,14 @@
 import { awardXp } from "@/lib/xp-actions";
-import { sessionValidatedBonusAmount } from "@/lib/xp";
+import { SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS, sessionValidatedBonusAmount } from "@/lib/xp";
+import { grantSessionValidatedBoosters, runTcgHook } from "@/lib/tcg/booster-service";
 
 /**
  * R04 : bonus « soirée validée », versé à la transition VOTING vers SCHEDULED (clôture, tirage, choix de l'organisateur) aux
  * joueurs confirmés = les votants du jeu retenu (même définition que PARTICIPATE). Une soirée à moins de 2 joueurs confirmés ne
  * rapporte rien ; l'organisateur n'a son supplément que s'il est lui-même confirmé. Idempotent : clé unique du ledger
  * `(communauté, joueur, SESSION_VALIDATED_BONUS, id de la soirée)` + plafond glissant de `xpWindowCap`. Aucune notification propre ;
- * l'annonce de niveau normale s'applique via `awardXp`. L'annulation ultérieure ne retire rien (le ledger est append-only, comme
+ * l'annonce de niveau normale s'applique via `awardXp`. T04 : +1 booster TCG par joueur confirmé, mêmes règles de seuil et d'idempotence
+ * (sans effet tant que TCG_ENABLED est éteint ; une panne du TCG ne fait jamais échouer la validation). L'annulation ultérieure ne retire rien (le ledger est append-only, comme
  * PARTICIPATE, qui n'est pas retiré non plus).
  */
 export async function awardSessionValidatedBonus(
@@ -14,6 +16,7 @@ export async function awardSessionValidatedBonus(
   participantIds: readonly string[],
 ): Promise<number> {
   const unique = [...new Set(participantIds)];
+  await runTcgHook("session-validated", 0, () => grantSessionValidatedBoosters(session, unique, SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS));
   let awarded = 0;
   for (const userId of unique) {
     const amount = sessionValidatedBonusAmount(userId === session.createdById, unique.length);

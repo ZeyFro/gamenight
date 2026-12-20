@@ -244,6 +244,11 @@ model User {
   createdSessions       Session[]
   xpEvents              XpEvent[]
   steamPlayDays         SteamPlayDay[]
+  cardInventories       CardInventory[]
+  boosterBalances       BoosterBalance[]
+  boosterLedger         BoosterLedger[]
+  boosterOpenings       BoosterOpening[]
+  fragmentBalances      FragmentBalance[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -4683,4 +4688,114 @@ model PoteFavorite {
 
   @@unique([ownerId, targetId])
   @@index([targetId])
+}
+
+// ─── TCG GameNight (T04/T05) : moteur économique générique, sans dépendre du contenu final des cartes ───
+// Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) s'ajouteront à l'enum
+// quand leurs règles seront décidées (ALTER TYPE ... ADD VALUE, additif).
+enum CardRarity {
+  COMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+enum BoosterSource {
+  DAILY_PLAY
+  SESSION_VALIDATED
+  XP_PURCHASE
+  ADMIN
+}
+
+// Catalogue global (pas de communityId : une carte est la même partout). `code` est la clé stable que Maxime fournira avec ses cartes ;
+// `metadata` reste libre (jeu, illustration, citation…), le moteur ne la lit jamais.
+model Card {
+  id        String     @id @default(cuid())
+  code      String     @unique @db.VarChar(80)
+  name      String     @db.VarChar(120)
+  rarity    CardRarity
+  setCode   String     @default("") @db.VarChar(80)
+  active    Boolean    @default(true)
+  metadata  Json       @default("{}")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  inventories CardInventory[]
+
+  @@index([active, rarity])
+}
+
+model CardInventory {
+  communityId String
+  userId      String
+  cardId      String
+  quantity    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Restrict)
+
+  @@id([communityId, userId, cardId])
+  @@index([userId])
+  @@index([cardId])
+}
+
+model BoosterBalance {
+  communityId String
+  userId      String
+  count       Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+  @@index([userId])
+}
+
+// Registre des boosters obtenus : la clé unique (membre, source, sourceId) rend chaque octroi idempotent.
+// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE).
+// dayKey : jour civil Europe/Paris de l'octroi, sert au plafond d'achats par jour.
+model BoosterLedger {
+  id          String        @id @default(cuid())
+  communityId String
+  userId      String
+  source      BoosterSource
+  sourceId    String        @db.VarChar(120)
+  dayKey      String        @db.VarChar(10)
+  createdAt   DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, source, sourceId])
+  @@index([communityId, userId, source, dayKey])
+  @@index([userId])
+}
+
+// Journal des ouvertures : cartes tirées, [{ cardId, code, rarity }].
+model BoosterOpening {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  cards       Json
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, userId, createdAt])
+  @@index([userId])
+}
+
+// Fragments par rareté (T05 : la logique de recyclage et de fabrication vient dans la PR suivante).
+model FragmentBalance {
+  communityId String
+  userId      String
+  rarity      CardRarity
+  amount      Int        @default(0)
+  updatedAt   DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId, rarity])
+  @@index([userId])
 }

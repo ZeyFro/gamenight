@@ -99,6 +99,27 @@ export function getPurchasableItem(itemId: string): { id: string; price: number 
   return price === null ? null : { id: itemId, price };
 }
 
+/**
+ * Débit du SOLDE dépensable (`xpBalance`, jamais `xpTotal` ni `xpLifetime`), pour une dépense hors boutique de cosmétiques (boosters TCG).
+ * À appeler DANS une transaction qui a déjà verrouillé la ligne de stats du membre (`lockCommunityProgress` puis `FOR UPDATE`).
+ * `null` si le solde ne couvre pas `amount` (rien n'est écrit) ; sinon le nouveau solde, avec la ligne de ledger `SHOP_BALANCE_PURCHASE`
+ * (`sourceId` unique par dépense).
+ */
+export async function spendXpBalance(tx: Prisma.TransactionClient, communityId: string, userId: string, amount: number, sourceId: string): Promise<number | null> {
+  const stats = await tx.communityMemberStats.findUniqueOrThrow({
+    where: { communityId_userId: { communityId, userId } },
+    select: { xpBalance: true },
+  });
+  if (amount <= 0 || stats.xpBalance < amount) return null;
+  const updated = await tx.communityMemberStats.update({
+    where: { communityId_userId: { communityId, userId } },
+    data: { xpBalance: { decrement: amount } },
+    select: { xpBalance: true },
+  });
+  await tx.xpEvent.create({ data: { communityId, userId, reason: "SHOP_BALANCE_PURCHASE", sourceId, amount: -amount } });
+  return updated.xpBalance;
+}
+
 export async function buyShopItem(userId: string, communityId: string, itemId: string) {
   const item = getPurchasableItem(itemId);
   if (!item) return "invalid" as const;
