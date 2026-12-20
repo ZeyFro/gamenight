@@ -1,5 +1,6 @@
 import { awardXp } from "@/lib/xp-actions";
 import { SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS, sessionValidatedBonusAmount } from "@/lib/xp";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 import { grantSessionValidatedBoosters, runTcgHook } from "@/lib/tcg/booster-service";
 
 /**
@@ -22,7 +23,11 @@ export async function awardSessionValidatedBonus(
     const amount = sessionValidatedBonusAmount(userId === session.createdById, unique.length);
     if (amount === null) return 0;
     const result = await awardXp(userId, session.communityId, "SESSION_VALIDATED_BONUS", session.id, amount, { applyStreak: false });
-    if (result.awarded) awarded += 1;
+    if (result.awarded) {
+      awarded += 1;
+      // R08 : seulement le gain NEUF du ledger (un rejeu de la validation n'est pas « awarded » : pas de double comptage).
+      await trackMissionProgress("session-validated", userId, session.communityId, "SESSION_VALIDATED", 1);
+    }
   }
   return awarded;
 }
