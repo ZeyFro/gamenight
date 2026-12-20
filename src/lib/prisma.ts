@@ -1,6 +1,8 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 
+import { postgresOptions } from "./postgres-options";
+
 // `next start` impose NODE_ENV=production : la recette navigatrice a donc
 // besoin d'une dérogation explicite pour viser son PostgreSQL jetable. Elle
 // exige RECETTE_E2E=true (posé uniquement par le harnais Playwright, jamais
@@ -22,7 +24,8 @@ const globalForPrisma = globalThis as unknown as {
 
 const options: Prisma.PrismaClientOptions = testDatabaseUrl
   ? { datasourceUrl: testDatabaseUrl }
-  : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
+  : postgresOptions(process.env.GAMENIGHT_DB_DRIVER, process.env.DATABASE_URL)
+    ?? { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
 export const prisma = globalForPrisma.prisma ?? new PrismaClient(options);
 
 if (process.env.NODE_ENV !== "production") {
