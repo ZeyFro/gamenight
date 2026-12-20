@@ -76,6 +76,40 @@ describe("refreshAllDiscordProfiles", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+it("compte anonymisé (discordId « deleted:… ») : exclu des deux requêtes et aucun appel Discord, le compte normal reste traité", async () => {
+    const tombstoneOauth = oauthUser("deleted:u1");
+    prismaMock.user.findMany.mockImplementation(async (args: { where: { discordRefreshToken: unknown; discordId?: unknown } }) => {
+      // Le filtre doit exclure les identifiants « deleted: » dans les DEUX requêtes (OAuth et repli bot).
+      expect(args.where.discordId).toEqual({ not: { startsWith: "deleted:" } });
+      return args.where.discordRefreshToken === null
+        ? [
+            { discordId: "deleted:u2", discordName: "Ancien membre", discordAvatar: null },
+            { discordId: "7", discordName: "x", discordAvatar: null },
+          ]
+        : [tombstoneOauth, oauthUser("1")];
+    });
+    fetchMock.mockImplementation(async (url: string) => profileOk(String(url).includes("users/7") ? "7" : "1"));
+
+    const result = await refreshAllDiscordProfiles();
+
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes("deleted"))).toBe(false);
+    expect(urls).toHaveLength(2); // 1 appel OAuth (/users/@me) + 1 appel bot (/users/7)
+    expect(result.oauth.checked).toBe(1);
+    expect(result.bot.checked).toBe(1);
+    expect(prismaMock.user.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { discordId: "deleted:u1" } }));
+  });
+
+  it("compte anonymisé seul : aucun fetch du tout", async () => {
+    stubUsers([oauthUser("deleted:u1")], [{ discordId: "deleted:u2" }]);
+
+    const result = await refreshAllDiscordProfiles();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.oauth.checked).toBe(0);
+    expect(result.bot.checked).toBe(0);
+  });
+
   it("429 sur /users/@me : le lot OAuth s'arrête (aucun appel pour les users suivants) et le repli bot n'est PAS lancé", async () => {
     stubUsers([oauthUser("1"), oauthUser("2"), oauthUser("3")], [{ discordId: "9" }]);
     fetchMock.mockResolvedValue(rateLimited());

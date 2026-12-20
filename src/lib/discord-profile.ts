@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { TOMBSTONE_DISCORD_ID_PREFIX, isTombstoneDiscordId } from "@/lib/account-deletion-plan";
 import {
   DiscordTokenEncryptionKeyError,
   encryptToken,
@@ -37,6 +38,14 @@ function discordAvatarUrl(id: string, avatar: string | null, discriminator: stri
  * (try/catch par utilisateur), et le lot continue.
  */
 const DISCORD_HTTP_TIMEOUT_MS = 10_000;
+
+/**
+ * Compte anonymisé = `discordId` remplacé par `deleted:<id>` (`tombstoneUserData`,
+ * `account-deletion-plan.ts`, écrit par `account-deletion.ts`). Un tel compte n'a plus de jeton ni
+ * d'identité Discord : le cron ne doit lui faire AUCUN appel (ni OAuth, ni `GET /users/{id}` du bot).
+ * Filtre Prisma, doublé d'une garde en mémoire dans chaque boucle.
+ */
+const NOT_ANONYMIZED = { discordId: { not: { startsWith: TOMBSTONE_DISCORD_ID_PREFIX } } } as const;
 
 interface DiscordSelfResponse {
   id: string;
@@ -153,8 +162,8 @@ export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
   /** Discord a répondu 429 : le lot s'est arrêté, le reste est repris au passage horaire suivant. */
   rateLimited: boolean;
 }> {
-  const users = await prisma.user.findMany({
-    where: { discordRefreshToken: { not: null } },
+  const users = (await prisma.user.findMany({
+    where: { discordRefreshToken: { not: null }, ...NOT_ANONYMIZED },
     select: {
       discordId: true,
       discordName: true,
@@ -163,7 +172,7 @@ export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
       discordRefreshToken: true,
       discordTokenExpiresAt: true,
     },
-  });
+  })).filter((u) => !isTombstoneDiscordId(u.discordId));
   logger.info("discord-profile", `Cron OAuth : ${users.length} utilisateur(s) avec jeton stocké.`);
 
   let encryptionKey;
@@ -408,10 +417,10 @@ export async function refreshAllDiscordProfiles(): Promise<{
     return { oauth, bot: { checked: 0, updated: 0, failed: 0, botTokenConfigured: true, rateLimited: false } };
   }
 
-  const usersWithoutTokenInDb = await prisma.user.findMany({
-    where: { discordRefreshToken: null },
+  const usersWithoutTokenInDb = (await prisma.user.findMany({
+    where: { discordRefreshToken: null, ...NOT_ANONYMIZED },
     select: { discordId: true, discordName: true, discordAvatar: true },
-  });
+  })).filter((u) => !isTombstoneDiscordId(u.discordId));
 
   // Dédoublonne par discordId — un user ne peut apparaître dans les deux
   // listes (`unreadableUsers` exige un `discordRefreshToken` non nul par
@@ -419,7 +428,7 @@ export async function refreshAllDiscordProfiles(): Promise<{
   // mais on fusionne proprement plutôt que de supposer l'exclusivité.
   const botCandidates = new Map<string, OAuthProfileUser>();
   for (const user of usersWithoutTokenInDb) botCandidates.set(user.discordId, user);
-  for (const user of oauth.unreadableUsers) botCandidates.set(user.discordId, user);
+  for (const user of oauth.unreadableUsers) if (!isTombstoneDiscordId(user.discordId)) botCandidates.set(user.discordId, user);
   const usersToCheckViaBot = [...botCandidates.values()];
 
   if (usersToCheckViaBot.length === 0) {
