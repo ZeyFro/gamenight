@@ -93,3 +93,7 @@
 - **Constat** : toutes les routes `/api/cron/*`, `/api/backfill/*` et `/api/health` appellent `verifyCronRequest` avant tout traitement : 503 sans secret, 401 si faux, comparaison à temps constant, toujours refusé sur Preview (`src/lib/cron-auth.ts:21-35`) ; garde automatique `src/lib/cron-routes-auth.test.ts` (appel présent, avant tout `await`, secret jamais lu à la main).
 - **Correctif** : aucun.
 - **Preuve réelle à consigner** : `GET /api/cron/notification-executor` sans en-tête : 401.
+
+## Images générées et cartes TCG
+
+Les images générées sont exclues sauf pour les cartes TCG gratuites. Selon le [cahier TCG, T03](CAHIER_REATSU_TCG.md), les illustrations générées par ChatGPT peuvent évoquer des éléments reconnaissables des jeux. Les personnages restent originaux. Aucun visuel officiel ni personnage protégé. Les noms de jeux servent uniquement de références factuelles.
