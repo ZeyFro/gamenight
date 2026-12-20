@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { finalizeSeasonIfDue } from "@/lib/seasons";
 import { generateMonthlyRecapIfDue } from "@/lib/monthly-recap";
 import { logger } from "@/lib/logger";
+import { purgeSteamPlayDays } from "@/lib/steam-play-xp";
 import { persistServerError, purgeServerErrors } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 
@@ -42,6 +43,14 @@ export async function GET(request: Request) {
     await purgeServerErrors();
   } catch (error) {
     logger.error("cron:monthly-tasks", error, { task: "purgeServerErrors" });
+  }
+
+  // Compteurs journaliers de l'XP Steam : purge à 30 jours (table vide tant que STEAM_PLAY_XP_ENABLED est éteint).
+  try {
+    await purgeSteamPlayDays();
+  } catch (error) {
+    persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
+    logger.error("cron:monthly-tasks", error, { task: "purgeSteamPlayDays" });
   }
 
   return NextResponse.json({ ok: true });
