@@ -1,0 +1,222 @@
+import type { CardRarity, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { statsCommunityIdForSession } from "@/lib/community-stats";
+import { lockCommunityProgress } from "@/lib/member-stats";
+import { friendPairKey } from "@/lib/friends-rules";
+import { plural } from "@/lib/plural";
+import { isTcgEnabled } from "@/lib/tcg/config";
+import {
+  CRAFT_FRAGMENT_COST,
+  KEPT_COPIES,
+  TRADE_DAILY_CAP,
+  isExclusiveCard,
+  recycleGain,
+  spareCopies,
+  tradeWindowStart,
+} from "@/lib/tcg/duplicate-rules";
+
+/**
+ * T05 : doublons (recyclage, fabrication) et validation d'un échange de cartes. Tout est SANS EFFET tant que `TCG_ENABLED` est éteint.
+ * Fonctions de service seulement : aucune interface de proposition / acceptation d'échange (pas de page, pas de route).
+ *
+ * Concurrence : chaque opération verrouille (`FOR UPDATE`) la ligne de stats du membre, comme l'ouverture d'un booster, donc les
+ * opérations d'un même membre sont sérialisées ; un échange verrouille les DEUX membres dans l'ordre des identifiants (pas d'interblocage).
+ * Idempotence : l'état (quantités, fragments) fait foi, rien n'est rejoué : un double clic ne recycle jamais la dernière copie,
+ * ne débite jamais sous zéro et un échange déjà exécuté échoue au second passage (le doublon cédé n'existe plus).
+ */
+
+const TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
+
+const NOT_OPEN = "Le jeu de cartes n'est pas encore ouvert.";
+const NOT_MEMBER = "Tu dois être membre actif de la communauté pour utiliser le jeu de cartes.";
+
+export type DuplicateResult<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+type Tx = Prisma.TransactionClient;
+
+function scoped(tx: Tx, communityId: string) {
+  return scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+}
+
+/** Refus métier levé DANS une transaction pour l'annuler en entier (jamais avalé : converti en `{ ok: false }` par `refusable`). */
+class Refusal extends Error {}
+
+async function refusable<T>(work: () => Promise<DuplicateResult<T>>): Promise<DuplicateResult<T>> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof Refusal) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+async function lockMember(tx: Tx, communityId: string, userId: string): Promise<boolean> {
+  if (!(await lockCommunityProgress(tx, communityId, userId))) return false;
+  const scopedDb = scoped(tx, communityId);
+  await scopedDb.communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
+  await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${communityId} AND "userId" = ${userId} FOR UPDATE`;
+  return true;
+}
+
+async function addCopies(tx: Tx, communityId: string, userId: string, cardId: string, quantity: number): Promise<void> {
+  const scopedDb = scoped(tx, communityId);
+  await scopedDb.cardInventory.upsert({
+    where: { communityId_userId_cardId: { communityId, userId, cardId } },
+    create: { communityId, userId, cardId, quantity },
+    update: { quantity: { increment: quantity } },
+  });
+}
+
+/** Retire `quantity` exemplaires en gardant toujours `KEPT_COPIES` : `false` si le stock a changé entre-temps. */
+async function removeSpareCopies(tx: Tx, communityId: string, userId: string, cardId: string, quantity: number): Promise<boolean> {
+  const scopedDb = scoped(tx, communityId);
+  const result = await scopedDb.cardInventory.updateMany({
+    where: { communityId, userId, cardId, quantity: { gte: quantity + KEPT_COPIES } },
+    data: { quantity: { decrement: quantity } },
+  });
+  return result.count === 1;
+}
+
+async function ownedQuantity(tx: Tx, communityId: string, userId: string, cardId: string): Promise<number> {
+  const scopedDb = scoped(tx, communityId);
+  const row = await scopedDb.cardInventory.findUnique({ where: { communityId_userId_cardId: { communityId, userId, cardId } }, select: { quantity: true } });
+  return row?.quantity ?? 0;
+}
+
+async function addFragments(tx: Tx, communityId: string, userId: string, rarity: CardRarity, amount: number): Promise<number> {
+  const scopedDb = scoped(tx, communityId);
+  await scopedDb.fragmentBalance.createMany({ data: [{ communityId, userId, rarity }], skipDuplicates: true });
+  await scopedDb.fragmentBalance.updateMany({ where: { communityId, userId, rarity }, data: { amount: { increment: amount } } });
+  return (await scopedDb.fragmentBalance.findUniqueOrThrow({ where: { communityId_userId_rarity: { communityId, userId, rarity } } })).amount;
+}
+
+export type FragmentTotals = Record<CardRarity, number>;
+
+export async function getFragmentBalances(userId: string, communityId: string | null): Promise<FragmentTotals> {
+  const totals: FragmentTotals = { COMMON: 0, RARE: 0, EPIC: 0, LEGENDARY: 0 };
+  if (!isTcgEnabled()) return totals;
+  const id = await statsCommunityIdForSession(communityId);
+  const rows = await prisma.$transaction(async (tx) => {
+    const scopedDb = scoped(tx, id);
+    return scopedDb.fragmentBalance.findMany({ where: { communityId: id, userId } });
+  });
+  for (const row of rows) totals[row.rarity] = row.amount;
+  return totals;
+}
+
+/**
+ * Recycle `count` doublons d'une carte en fragments de sa rareté. On garde toujours 1 exemplaire : refus s'il n'y a pas assez de
+ * doublons. Atomique (cartes retirées et fragments crédités, ou rien).
+ */
+export async function recycleDuplicates(
+  userId: string, communityId: string | null, cardId: string, count: number = 1,
+): Promise<DuplicateResult<{ recycled: number; fragmentsGained: number; rarity: CardRarity; fragments: number; copiesLeft: number }>> {
+  if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
+  if (!Number.isSafeInteger(count) || count < 1) return { ok: false, error: "Indique un nombre de doublons à recycler d'au moins 1." };
+  const id = await statsCommunityIdForSession(communityId);
+  return refusable<{ recycled: number; fragmentsGained: number; rarity: CardRarity; fragments: number; copiesLeft: number }>(() => prisma.$transaction(async (tx) => {
+    if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
+    const card = await tx.card.findUnique({ where: { id: cardId }, select: { rarity: true } });
+    if (!card) return { ok: false as const, error: "Cette carte n'existe pas." };
+    const quantity = await ownedQuantity(tx, id, userId, cardId);
+    const spare = spareCopies(quantity);
+    if (spare < 1) return { ok: false as const, error: "Tu n'as aucun doublon de cette carte : le dernier exemplaire est toujours conservé." };
+    if (count > spare) return { ok: false as const, error: `Tu n'as que ${spare} ${plural(spare, "doublon")} de cette carte (le dernier exemplaire est conservé).` };
+    if (!(await removeSpareCopies(tx, id, userId, cardId, count))) throw new Refusal("Tes cartes ont changé entre-temps : réessaie.");
+    const gained = recycleGain(card.rarity, count);
+    const fragments = await addFragments(tx, id, userId, card.rarity, gained);
+    return { ok: true as const, recycled: count, fragmentsGained: gained, rarity: card.rarity, fragments, copiesLeft: quantity - count };
+  }, TX_OPTIONS));
+}
+
+/**
+ * Fabrique UNE carte précise contre des fragments de sa rareté (10 × le gain de recyclage). Refus : carte inexistante, inactive ou
+ * exclusive (non fabricable), fragments insuffisants. Atomique : débit conditionnel (jamais sous zéro) et carte créditée, ou rien.
+ */
+export async function craftCard(
+  userId: string, communityId: string | null, cardId: string,
+): Promise<DuplicateResult<{ rarity: CardRarity; cost: number; fragments: number; quantity: number }>> {
+  if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
+  const id = await statsCommunityIdForSession(communityId);
+  return refusable<{ rarity: CardRarity; cost: number; fragments: number; quantity: number }>(() => prisma.$transaction(async (tx) => {
+    if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
+    const card = await tx.card.findUnique({ where: { id: cardId }, select: { rarity: true, active: true, metadata: true } });
+    if (!card || !card.active) return { ok: false as const, error: "Cette carte n'est pas disponible à la fabrication." };
+    if (isExclusiveCard(card.metadata)) return { ok: false as const, error: "Cette carte exclusive ne peut pas être fabriquée : elle s'obtient en jeu." };
+    const cost = CRAFT_FRAGMENT_COST[card.rarity];
+    const scopedDb = scoped(tx, id);
+    const debited = await scopedDb.fragmentBalance.updateMany({ where: { communityId: id, userId, rarity: card.rarity, amount: { gte: cost } }, data: { amount: { decrement: cost } } });
+    if (debited.count === 0) {
+      const have = (await scopedDb.fragmentBalance.findUnique({ where: { communityId_userId_rarity: { communityId: id, userId, rarity: card.rarity } }, select: { amount: true } }))?.amount ?? 0;
+      return { ok: false as const, error: `Fragments insuffisants : cette carte coûte ${cost} ${plural(cost, "fragment")}, tu en as ${have}.` };
+    }
+    await addCopies(tx, id, userId, cardId, 1);
+    const fragments = (await scopedDb.fragmentBalance.findUniqueOrThrow({ where: { communityId_userId_rarity: { communityId: id, userId, rarity: card.rarity } } })).amount;
+    return { ok: true as const, rarity: card.rarity, cost, fragments, quantity: await ownedQuantity(tx, id, userId, cardId) };
+  }, TX_OPTIONS));
+}
+
+/** Compte un échange pour `userId` dans la fenêtre de 24 h ; `false` au-delà du plafond. Même table que les autres plafonds partagés, dans la transaction. */
+async function consumeTradeSlot(tx: Tx, userId: string, nowMs: number): Promise<boolean> {
+  const key = `tcg-trade:${userId}`;
+  const windowStart = tradeWindowStart(nowMs);
+  const rows = await tx.$queryRaw<{ count: number }[]>`
+    INSERT INTO "RateLimitWindow" ("key", "windowStart", "count") VALUES (${key}, ${windowStart}, 1)
+    ON CONFLICT ("key", "windowStart") DO UPDATE SET "count" = "RateLimitWindow"."count" + 1
+    RETURNING "count"
+  `;
+  await tx.$executeRaw`DELETE FROM "RateLimitWindow" WHERE "key" = ${key} AND "windowStart" < ${windowStart}`;
+  return (rows[0]?.count ?? Number.POSITIVE_INFINITY) <= TRADE_DAILY_CAP;
+}
+
+export interface CardTradeInput {
+  initiatorId: string;
+  partnerId: string;
+  communityId: string | null;
+  /** Carte cédée par l'initiateur. */
+  offeredCardId: string;
+  /** Carte cédée par le partenaire. */
+  requestedCardId: string;
+  now?: number;
+}
+
+/**
+ * Exécute un échange DÉJÀ consenti par les deux membres (le consentement et la proposition relèvent d'une future interface).
+ * Règles du cahier T05 : entre amis (amitié ACCEPTED) membres actifs de la même communauté, carte contre carte de même rareté,
+ * 3 échanges par jour au plus et par joueur. Règles de moteur : on ne cède que des doublons (jamais la dernière copie), deux cartes
+ * différentes, aucune carte exclusive. Atomique : les deux inventaires et les deux compteurs changent ensemble, ou rien.
+ * NON couvert (rien dans le schéma) : blocage d'un joueur, signalement d'un échange, annulation d'offres en attente.
+ */
+export async function executeCardTrade(input: CardTradeInput): Promise<DuplicateResult<{ offeredCardId: string; requestedCardId: string; rarity: CardRarity }>> {
+  if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
+  const { initiatorId, partnerId, offeredCardId, requestedCardId } = input;
+  if (initiatorId === partnerId) return { ok: false, error: "Tu ne peux pas échanger avec toi-même." };
+  if (offeredCardId === requestedCardId) return { ok: false, error: "Un échange porte sur deux cartes différentes." };
+  const id = await statsCommunityIdForSession(input.communityId);
+  const nowMs = input.now ?? Date.now();
+  return refusable<{ offeredCardId: string; requestedCardId: string; rarity: CardRarity }>(() => prisma.$transaction(async (tx) => {
+    for (const userId of [initiatorId, partnerId].sort()) {
+      if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
+    }
+    const friendship = await tx.friendship.findUnique({ where: { pairKey: friendPairKey(initiatorId, partnerId) }, select: { status: true } });
+    if (friendship?.status !== "ACCEPTED") return { ok: false as const, error: "Les échanges se font entre amis seulement." };
+    const cards = await tx.card.findMany({ where: { id: { in: [offeredCardId, requestedCardId] } }, select: { id: true, rarity: true, metadata: true } });
+    const offered = cards.find((card) => card.id === offeredCardId);
+    const requested = cards.find((card) => card.id === requestedCardId);
+    if (!offered || !requested) return { ok: false as const, error: "Une des cartes n'existe pas." };
+    if (isExclusiveCard(offered.metadata) || isExclusiveCard(requested.metadata)) return { ok: false as const, error: "Les cartes exclusives ne s'échangent pas." };
+    if (offered.rarity !== requested.rarity) return { ok: false as const, error: "Un échange se fait carte contre carte de même rareté." };
+    if (spareCopies(await ownedQuantity(tx, id, initiatorId, offeredCardId)) < 1) return { ok: false as const, error: "Tu ne peux céder qu'un doublon : le dernier exemplaire d'une carte est conservé." };
+    if (spareCopies(await ownedQuantity(tx, id, partnerId, requestedCardId)) < 1) return { ok: false as const, error: "Ton ami n'a pas de doublon de cette carte à céder." };
+    // Plafond compté en dernier : seul un échange valide consomme un créneau ; un refus annule la transaction (compteurs compris).
+    if (!(await consumeTradeSlot(tx, initiatorId, nowMs))) throw new Refusal(`Limite atteinte : ${TRADE_DAILY_CAP} échanges par jour. Reviens demain.`);
+    if (!(await consumeTradeSlot(tx, partnerId, nowMs))) throw new Refusal(`Ton ami a atteint sa limite de ${TRADE_DAILY_CAP} échanges par jour.`);
+    if (!(await removeSpareCopies(tx, id, initiatorId, offeredCardId, 1)) || !(await removeSpareCopies(tx, id, partnerId, requestedCardId, 1))) {
+      throw new Refusal("Les cartes ont changé entre-temps : réessaie.");
+    }
+    await addCopies(tx, id, partnerId, offeredCardId, 1);
+    await addCopies(tx, id, initiatorId, requestedCardId, 1);
+    return { ok: true as const, offeredCardId, requestedCardId, rarity: offered.rarity };
+  }, TX_OPTIONS));
+}
