@@ -22,6 +22,7 @@ import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityId } from "@/li
 import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { inviteToSession } from "@/lib/session-access";
 import { awardXp } from "@/lib/xp-actions";
+import { awardSessionValidatedBonus } from "@/lib/session-validated-bonus";
 import { XP_AMOUNTS } from "@/lib/xp";
 import { openSuperlativeVotingWindow, getWinningProposalParticipants } from "@/lib/superlative-voting";
 import { checkSessionsParticipatedBadges } from "@/lib/badges";
@@ -401,6 +402,7 @@ export async function closeSession(
     await awardXp(vote.userId, session.communityId, "PARTICIPATE", sessionId, XP_AMOUNTS.PARTICIPATE);
     await checkSessionsParticipatedBadges(vote.userId, session.communityId);
   }
+  await awardSessionValidatedBonus(session, winner.votes.map((vote) => vote.userId));
 
   const discord = announceViaBot
     ? { ok: true as const }
@@ -561,6 +563,7 @@ export async function drawSessionGame(
     await awardXp(vote.userId, session.communityId, "PARTICIPATE", sessionId, XP_AMOUNTS.PARTICIPATE);
     await checkSessionsParticipatedBadges(vote.userId, session.communityId);
   }
+  await awardSessionValidatedBonus(session, winner.votes.map((vote) => vote.userId));
 
   return { kind: "drawn", winnerGameId: winner.gameId, candidateGameIds };
 }
@@ -629,6 +632,7 @@ export async function chooseSessionGame(
     await awardXp(userId, session.communityId, "PARTICIPATE", sessionId, XP_AMOUNTS.PARTICIPATE);
     await checkSessionsParticipatedBadges(userId, session.communityId);
   }
+  await awardSessionValidatedBonus(session, committed.voterIds);
   return { kind: "chosen", gameId };
 }
 

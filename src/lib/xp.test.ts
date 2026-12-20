@@ -185,3 +185,18 @@ describe("vocabulaire unique de la progression XP (audit du 23/11/2026)", () => 
     expect(r.remaining).toBeNull();
   });
 });
+
+describe("bonus « soirée validée » (R04)", () => {
+  it("60 XP par joueur confirmé, +30 pour l'organisateur, rien sous 2 joueurs", async () => {
+    const { sessionValidatedBonusAmount, XP_SESSION_VALIDATED_BONUS, XP_AMOUNTS } = await import("./xp");
+    expect(sessionValidatedBonusAmount(false, 2)).toBe(60);
+    expect(sessionValidatedBonusAmount(true, 2)).toBe(90);
+    expect(sessionValidatedBonusAmount(true, 1)).toBeNull();
+    expect(sessionValidatedBonusAmount(false, 0)).toBeNull();
+    expect(XP_SESSION_VALIDATED_BONUS).toBeGreaterThanOrEqual(2 * XP_AMOUNTS.PARTICIPATE);
+  });
+  it("plafond glissant de 3 sur 24 h pour ce motif", async () => {
+    const { xpWindowCap, CREATE_SESSION_XP_WINDOW_MS } = await import("./xp");
+    expect(xpWindowCap("SESSION_VALIDATED_BONUS")).toEqual({ max: 3, windowMs: CREATE_SESSION_XP_WINDOW_MS });
+  });
+});
