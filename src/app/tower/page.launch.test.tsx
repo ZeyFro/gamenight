@@ -27,10 +27,10 @@ vi.mock("@/lib/tower-challenges", () => ({
   getTowerTeamDailyStates: vi.fn().mockResolvedValue({ status: "DISABLED" }),
 }));
 vi.mock("@/lib/tower-challenge-replacement", () => ({ getTowerReplacementOffer: vi.fn().mockResolvedValue({ status: "NONE" }) }));
-// C008 : le grade Tower (ici Irregular, prestige) est affiché sur /tower.
+// C008 : le grade Tower (ici Irrégulier, prestige) est affiché sur /tower.
 vi.mock("@/lib/tower-personal-progress", () => ({
   getTowerPersonalProgress: vi.fn().mockResolvedValue({
-    status: "PROGRESS", rank: "Irregular", floorsClimbed: 3, seasonChallenges: 0, next: null,
+    status: "PROGRESS", rank: "Irrégulier", floorsClimbed: 100, seasonChallenges: 0, next: null,
   }),
 }));
 vi.mock("./actions", () => ({ replaceTowerChallengeAction: vi.fn() }));
@@ -51,8 +51,8 @@ async function render() {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("/tower : grade Tower (C008)", () => {
-  it("affiche le grade Irregular attribué par le staff", async () => {
-    expect(await render()).toContain("Irregular");
+  it("affiche le grade Irrégulier gagné à 100 étages", async () => {
+    expect(await render()).toContain("Irrégulier");
   });
 });
 

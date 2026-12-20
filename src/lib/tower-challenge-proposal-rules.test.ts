@@ -12,7 +12,7 @@ describe("propositions de défis : règles pures", () => {
     expect(isTowerChallengeProposalsEnabled({ TOWER_CHALLENGE_PROPOSALS_ENABLED: "true" })).toBe(true);
   });
 
-  it.each([[0, false], [29, false], [30, true], [99, true], [100, true], [500, true]])("%i étages : proposer = %s", (floors, expected) => {
+  it.each([[0, false], [14, false], [15, true], [99, true], [100, true], [500, true]])("%i étages : proposer = %s", (floors, expected) => {
     expect(canProposeTowerChallenge(floors)).toBe(expected);
     expect(canProposeTowerChallenge(BigInt(floors))).toBe(expected);
   });

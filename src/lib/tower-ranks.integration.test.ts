@@ -81,25 +81,25 @@ describe.skipIf(!url)("C008 — grades emblématiques (PostgreSQL)", () => {
       { communityId, userId: id("regular"), floorsClimbed: BigInt(5) },
       { communityId, userId: id("irregular"), floorsClimbed: BigInt(0) },
       { communityId, userId: id("ranker"), floorsClimbed: BigInt(30) },
-      { communityId, userId: id("high"), floorsClimbed: BigInt(100) },
+      { communityId, userId: id("high"), floorsClimbed: BigInt(50) },
     ] });
-    // High Ranker : 100 étages ET 5 défis validés pendant la saison en cours.
+    // High Ranker : 50 étages ET 5 défis validés pendant la saison en cours.
     for (let index = 0; index < 5; index++) await credit("high");
     expect(await irregular.grantTowerIrregular(id("reader"), communityId, { userId: id("irregular") })).toBe("granted");
   });
 
-  it("C008 — quatre membres distincts obtiennent Régulars, Irregular, Ranker et High Ranker depuis leur progression réelle", async () => {
+  it("C008 — le prestige manuel reste distinct du rang par étages", async () => {
     const regular = await rankOf("regular");
-    expect(regular).toMatchObject({ rank: "Régulars", floorsClimbed: "5", seasonChallenges: 0 });
+    expect(regular).toMatchObject({ rank: "Régulier", floorsClimbed: "5", seasonChallenges: 0 });
     const irregularRank = await rankOf("irregular");
-    expect(irregularRank).toMatchObject({ rank: "Irregular", floorsClimbed: "0" });
+    expect(irregularRank).toMatchObject({ rank: "Régulier", floorsClimbed: "0" });
     const ranker = await rankOf("ranker");
     expect(ranker).toMatchObject({ rank: "Ranker", floorsClimbed: "30", seasonChallenges: 0 });
     const high = await rankOf("high");
-    expect(high).toMatchObject({ rank: "High Ranker", floorsClimbed: "100", seasonChallenges: 5 });
-    expect(high.next).toBeNull();
+    expect(high).toMatchObject({ rank: "High Ranker", floorsClimbed: "50", seasonChallenges: 5 });
+    expect(high.next).toMatchObject({ rank: "Irrégulier", floorsMissing: "50" });
     // Le lecteur lui-même (Régulars, 0 étage) ne prend pas le grade d'un autre membre.
-    expect(await rankOf("reader")).toMatchObject({ rank: "Régulars", floorsClimbed: "0" });
+    expect(await rankOf("reader")).toMatchObject({ rank: "Régulier", floorsClimbed: "0" });
   });
 
   it("C008 — un grade gagné prime sur l'Irregular, et la révocation rend le grade calculé", async () => {
@@ -108,6 +108,6 @@ describe.skipIf(!url)("C008 — grades emblématiques (PostgreSQL)", () => {
     expect(await irregular.revokeTowerIrregular(id("reader"), communityId, { userId: id("irregular") })).toBe("revoked");
     expect(await rankOf("irregular")).toMatchObject({ rank: "Ranker" });
     await db.towerChallengeProgress.update({ where: { communityId_userId: { communityId, userId: id("irregular") } }, data: { floorsClimbed: BigInt(5) } });
-    expect(await rankOf("irregular")).toMatchObject({ rank: "Régulars" });
+    expect(await rankOf("irregular")).toMatchObject({ rank: "Régulier" });
   });
 });

@@ -34,7 +34,7 @@ export default async function TowerIrregularAdminPage({ searchParams }: { search
     <Link href="/tower" className="text-sm text-accent underline-offset-4 hover:underline">← The Tower</Link>
     <header>
       <h1 className="text-2xl font-semibold text-foreground">Irregular · attribution manuelle</h1>
-      <p className="mt-2 text-sm text-muted">Irregular est un grade de prestige décidé par le staff. Il ne donne aucun droit de modération et ne change aucun rôle Discord. Un grade gagné (Ranker, High Ranker) l’emporte toujours.</p>
+      <p className="mt-2 text-sm text-muted">Cette attribution historique ne modifie ni les droits ni les rôles Discord. Le rang Irrégulier du profil se gagne à 100 étages, indépendamment de cette attribution.</p>
     </header>
     {result && RESULTS[result] ? <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p> : null}
     <Card>

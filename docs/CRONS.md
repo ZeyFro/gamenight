@@ -2,7 +2,7 @@
 
 Toutes les routes de cette liste sont présentes dans le code. Les méthodes sont maintenues comme contrat par les tests de cohérence associés à ce document.
 
-La route manuelle `/api/admin/force-relogin` n'est PAS une tâche planifiée : elle exige un secret dédié, `FORCE_RELOGIN_SECRET` (jamais `CRON_SECRET`, 503 sans lui). Les routes `/api/cron/*` et `/api/backfill/*` exigent `CRON_SECRET` et répondent 503 lorsque ce secret n’est pas configuré. Envoyer l’en-tête `Authorization: Bearer <CRON_SECRET>`. Les interrupteurs fonctionnels des jobs restent indépendants de cette authentification.
+La route manuelle `/api/admin/force-relogin` n'est PAS une tâche planifiée : elle exige un secret dédié, `FORCE_RELOGIN_SECRET` (jamais `CRON_SECRET`, 503 sans lui). Les routes `/api/cron/*` et `/api/backfill/*` exigent `CRON_SECRET` et répondent 503 lorsque ce secret n’est pas configuré. Envoyer l’en-tête `Authorization: Bearer <CRON_SECRET>`. Les interrupteurs fonctionnels des jobs restent indépendants de cette authentification. La sonde de santé `GET /api/health` n'est pas une tâche métier : elle exige un secret dédié, `HEALTH_CHECK_SECRET` (jamais `CRON_SECRET`, 503 sans lui, 401 si faux), en-tête `Authorization: Bearer <HEALTH_CHECK_SECRET>` ; un outil de supervision ne peut donc pas déclencher les routes cron.
 
 Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’équipe Tower est préparé dans le workflow GitHub Actions `.github/workflows/tower-team-daily.yml` de #396; le schedule n’est pris en compte qu’après fusion dans la branche par défaut. Les autres tâches sont configurées par l’opérateur selon leur procédure propre; leur état réel n’est pas vérifiable depuis le code seul. Ne déduire aucun horaire des anciens comptes rendus.
 

@@ -19,11 +19,11 @@ Le compte de test doit être **membre du serveur Discord** : la connexion est fe
 ### 0.2 Prérequis communs (à cocher une fois)
 
 - [ ] **Vérifier** : le dernier run « Migrations Production » est vert et la dernière migration appliquée est `20261121100000_account_deletion_log` (voir [MIGRATIONS.md](MIGRATIONS.md)). Un interrupteur dont la migration manque répond `migration_required` et n'écrit rien.
-- [ ] **Vérifier** (présence seulement, sans lire de valeur) dans Vercel → Settings → Environment Variables → Production : `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_APP_PUBLIC_KEY`, `CRON_SECRET`, `TOWER_DISCORD_GUILD_ID`, `DISCORD_BOT_GUILD_ID`.
+- [ ] **Vérifier** (présence seulement, sans lire de valeur) dans Vercel → Settings → Environment Variables → Production : `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_APP_PUBLIC_KEY`, `CRON_SECRET`, `HEALTH_CHECK_SECRET` (sonde `/api/health`, distinct de `CRON_SECRET`), `TOWER_DISCORD_GUILD_ID`, `DISCORD_BOT_GUILD_ID`.
 - [ ] `NOTIFICATION_EXECUTOR_ENABLED=true` : sans lui, **aucune** écriture Discord (MP, messages, fils, salons, rôles) ne part ; la file s'accumule sans rien envoyer.
 - [ ] Le bot a les droits nécessaires (Gérer les rôles, Gérer les salons, Gérer les fils, Créer des fils privés, Voir les salons, Envoyer des messages) et son rôle est **au-dessus** des rôles à attribuer et des rôles d'équipe dans la hiérarchie (sinon Discord refuse).
 - [ ] Les **appels externes** (cron-job.org ou équivalent) existent pour ce que tu testes : voir [CRONS.md](CRONS.md). **Aucun cron n'est créé par le dépôt.** Sans cron `notification-executor` régulier, les annonces et MP restent en file ; sans cron `reminders`, aucun espace de soirée n'est créé.
-- [ ] **Enregistrer les commandes du bot une seule fois** depuis ton PC, avec [SOIREE_ACTIVATION.md § 8](SOIREE_ACTIVATION.md) (étapes 8.1 à 8.4, jeton saisi sans l'afficher, jamais dans un fichier ni dans le chat). Le manifeste `scripts/discord-commands.json` contient 13 commandes. Une commande enregistrée mais dont l'interrupteur est éteint répond « désactivé » : **enregistrer les 13 d'un coup ne les active pas**.
+- [ ] **Enregistrer les commandes du bot une seule fois** depuis ton PC, avec [SOIREE_ACTIVATION.md § 8](SOIREE_ACTIVATION.md) (étapes 8.1 à 8.4, jeton saisi sans l'afficher, jamais dans un fichier ni dans le chat). Le manifeste `scripts/discord-commands.json` contient 15 commandes. Une commande enregistrée mais dont l'interrupteur est éteint répond « désactivé » : **enregistrer les 15 d'un coup ne les active pas**.
 - [ ] `/aide` (tapé par ChatGPT) liste les commandes et leur état : à utiliser **avant et après** chaque groupe pour contrôler l'état.
 
 ### 0.3 Quelle commande dépend de quel interrupteur

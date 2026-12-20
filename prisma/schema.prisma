@@ -1201,6 +1201,8 @@ enum XpReason {
   ADMIN_ADJUSTMENT
   // R01 : XP gagnée en jouant sur Steam, une ligne par heure complète (sourceId `<jour Paris>:h<k>`), voir `steam-play-xp.ts`.
   STEAM_PLAY
+  // R04 : bonus unique par (soirée, joueur) quand une soirée est validée (VOTING vers SCHEDULED), sourceId = id de la soirée, voir `session-validated-bonus.ts`.
+  SESSION_VALIDATED_BONUS
 }
 
 // Résultat "générique" d'une soirée (Axe 2) : podium 1er/2e/3e facultatif
