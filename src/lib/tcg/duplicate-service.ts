@@ -6,6 +6,7 @@ import { lockCommunityProgress } from "@/lib/member-stats";
 import { friendPairKey } from "@/lib/friends-rules";
 import { plural } from "@/lib/plural";
 import { isTcgEnabled } from "@/lib/tcg/config";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
   CRAFT_FRAGMENT_COST,
   KEPT_COPIES,
@@ -115,7 +116,7 @@ export async function recycleDuplicates(
   if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
   if (!Number.isSafeInteger(count) || count < 1) return { ok: false, error: "Indique un nombre de doublons à recycler d'au moins 1." };
   const id = await statsCommunityIdForSession(communityId);
-  return refusable<{ recycled: number; fragmentsGained: number; rarity: CardRarity; fragments: number; copiesLeft: number }>(() => prisma.$transaction(async (tx) => {
+  const result = await refusable<{ recycled: number; fragmentsGained: number; rarity: CardRarity; fragments: number; copiesLeft: number }>(() => prisma.$transaction(async (tx) => {
     if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
     const card = await tx.card.findUnique({ where: { id: cardId }, select: { rarity: true } });
     if (!card) return { ok: false as const, error: "Cette carte n'existe pas." };
@@ -128,6 +129,9 @@ export async function recycleDuplicates(
     const fragments = await addFragments(tx, id, userId, card.rarity, gained);
     return { ok: true as const, recycled: count, fragmentsGained: gained, rarity: card.rarity, fragments, copiesLeft: quantity - count };
   }, TX_OPTIONS));
+  // R08 : recyclage réussi (un refus ne compte pas) ; compte les exemplaires recyclés.
+  if (result.ok) await trackMissionProgress("card-recycled", userId, id, "CARD_RECYCLED", result.recycled);
+  return result;
 }
 
 /**
@@ -139,7 +143,7 @@ export async function craftCard(
 ): Promise<DuplicateResult<{ rarity: CardRarity; cost: number; fragments: number; quantity: number }>> {
   if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
   const id = await statsCommunityIdForSession(communityId);
-  return refusable<{ rarity: CardRarity; cost: number; fragments: number; quantity: number }>(() => prisma.$transaction(async (tx) => {
+  const result = await refusable<{ rarity: CardRarity; cost: number; fragments: number; quantity: number }>(() => prisma.$transaction(async (tx) => {
     if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
     const card = await tx.card.findUnique({ where: { id: cardId }, select: { rarity: true, active: true, metadata: true } });
     if (!card || !card.active) return { ok: false as const, error: "Cette carte n'est pas disponible à la fabrication." };
@@ -155,6 +159,9 @@ export async function craftCard(
     const fragments = (await scopedDb.fragmentBalance.findUniqueOrThrow({ where: { communityId_userId_rarity: { communityId: id, userId, rarity: card.rarity } } })).amount;
     return { ok: true as const, rarity: card.rarity, cost, fragments, quantity: await ownedQuantity(tx, id, userId, cardId) };
   }, TX_OPTIONS));
+  // R08 : fabrication réussie.
+  if (result.ok) await trackMissionProgress("card-crafted", userId, id, "CARD_CRAFTED", 1);
+  return result;
 }
 
 /** Compte un échange pour `userId` dans la fenêtre de 24 h ; `false` au-delà du plafond. Même table que les autres plafonds partagés, dans la transaction. */
@@ -195,7 +202,7 @@ export async function executeCardTrade(input: CardTradeInput): Promise<Duplicate
   if (offeredCardId === requestedCardId) return { ok: false, error: "Un échange porte sur deux cartes différentes." };
   const id = await statsCommunityIdForSession(input.communityId);
   const nowMs = input.now ?? Date.now();
-  return refusable<{ offeredCardId: string; requestedCardId: string; rarity: CardRarity }>(() => prisma.$transaction(async (tx) => {
+  const result = await refusable<{ offeredCardId: string; requestedCardId: string; rarity: CardRarity }>(() => prisma.$transaction(async (tx) => {
     for (const userId of [initiatorId, partnerId].sort()) {
       if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
     }
@@ -219,4 +226,11 @@ export async function executeCardTrade(input: CardTradeInput): Promise<Duplicate
     await addCopies(tx, id, initiatorId, requestedCardId, 1);
     return { ok: true as const, offeredCardId, requestedCardId, rarity: offered.rarity };
   }, TX_OPTIONS));
+  // R08 : échange réussi, compté pour les DEUX participants (un refus n'écrit rien, donc ne compte pas).
+  if (result.ok) {
+    const when = new Date(nowMs);
+    await trackMissionProgress("card-traded", initiatorId, id, "CARD_TRADED", 1, when);
+    await trackMissionProgress("card-traded", partnerId, id, "CARD_TRADED", 1, when);
+  }
+  return result;
 }

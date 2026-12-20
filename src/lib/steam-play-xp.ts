@@ -6,6 +6,7 @@ import { scopedPrismaForCommunity, scopedTransactionPrisma } from "@/lib/communi
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { awardXp } from "@/lib/xp-actions";
 import { grantDailyPlayBooster, runTcgHook } from "@/lib/tcg/booster-service";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 import { getGamePlaytimeMinutes, STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
 import { getPlayersGames, type PlayerGame } from "@/lib/steam-now-playing";
 import {
@@ -101,6 +102,7 @@ async function processUser(
     delta = { value: known ? total : null, checkedAt: now };
   }
 
+  let creditedMinutes = 0;
   const paidUpTo = await prisma.$transaction(async (tx) => {
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
     await scopedDb.steamPlayDay.createMany({ data: [{ communityId, userId: user.id, dayKey }], skipDuplicates: true });
@@ -114,6 +116,7 @@ async function processUser(
       Object.assign(data, { lastGame: null, lastAppId: null, streakStartedAt: null, lastSampleAt: now });
     } else {
       const sample = computeSampleCredit({ now, lastSampleAt: previous?.lastSampleAt ?? null, sameGame, streakStartedAt: previous?.streakStartedAt ?? null });
+      creditedMinutes = sample.creditMinutes;
       Object.assign(data, {
         minutes: row.minutes + sample.creditMinutes, lastGame: game.name.slice(0, 200), lastAppId: game.appid,
         streakStartedAt: sample.streakStartedAt, lastSampleAt: now,
@@ -127,6 +130,9 @@ async function processUser(
     const deltaMinutes = delta ? delta.value : row.playtimeDeltaMinutes;
     return { hours: payableHours(payableMinutes(minutes, deltaMinutes)), paidHours: row.paidHours };
   });
+
+  // R08 : les minutes créditées par CET échantillon (déjà écrites) alimentent la mission « jouer N minutes sur Steam ». Jamais bloquant.
+  if (creditedMinutes > 0) await trackMissionProgress("steam-minutes", user.id, communityId, "STEAM_PLAY_MINUTES", creditedMinutes, now);
 
   let paid = 0;
   for (let k = paidUpTo.paidHours + 1; k <= paidUpTo.hours; k += 1) {
@@ -166,7 +172,11 @@ async function awardParties(samples: PartySample[], now: Date, communityId: stri
       const today = await scopedDb.xpEvent.count({ where: { communityId, userId, reason: STEAM_PLAY_REASON, sourceId: { startsWith: partySourcePrefix(dayKey) } } });
       if (today >= STEAM_PARTY_MAX_PER_DAY) continue;
       const result = await awardXp(userId, communityId, STEAM_PLAY_REASON, sourceId, XP_STEAM_PARTY_BONUS, { applyStreak: false });
-      if (result.awarded) paid += 1;
+      if (result.awarded) {
+        paid += 1;
+        // R08 : une partie NOUVELLEMENT créditée (jamais sur un rejeu : le ledger l'a déjà) compte pour la mission « partie détectée ».
+        await trackMissionProgress("steam-party", userId, communityId, "STEAM_PARTY", 1, now);
+      }
     }
   }
   return { parties: detected, paid };

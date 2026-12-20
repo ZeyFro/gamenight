@@ -1,0 +1,175 @@
+/**
+ * Catalogue FERMÉ des types de missions (R08) : du code, pas de table de définitions. Pures : aucune I/O, aucune lecture
+ * d'environnement. Chaque type s'appuie sur un signal que GameNight suit DÉJÀ (aucun nouveau tracking). T05 ne journalise ni
+ * recyclage ni échange : la progression est donc un compteur de la mission elle-même, alimenté par évènement (PR4), jamais une
+ * relecture de ledger.
+ *
+ * Constantes PROPOSÉES (nombre de missions, cibles, poids), à valider par Maxime.
+ */
+import { plural } from "@/lib/plural";
+
+export type MissionScopeName = "DAILY" | "WEEKLY";
+export const MISSION_SCOPES: readonly MissionScopeName[] = ["DAILY", "WEEKLY"];
+
+/** Nombre de missions tirées par période (le coffre du jour, PR3, exige les 3 du jour). */
+export const DAILY_MISSION_COUNT = 3;
+export const WEEKLY_MISSION_COUNT = 3;
+
+/** Contexte passé en paramètre aux prédicats (jamais lu depuis l'environnement ni la base ici). */
+export interface MissionContext {
+  /** Le joueur a lié Steam ET activé le partage (`sharesSteamActivity`, src/lib/steam-privacy.ts). */
+  steamShared: boolean;
+  /** Le TCG est utilisable (`isTcgEnabled()`, src/lib/tcg/config.ts, évalué par l'appelant). */
+  tcgUsable: boolean;
+}
+
+export interface MissionTargetRange {
+  min: number;
+  max: number;
+  /** Pas des cibles tirables (min, min+pas, … ≤ max). */
+  step: number;
+}
+
+export interface MissionTypeDef {
+  id: string;
+  /** Unité accordée selon la cible par `missionLabel` (plural). */
+  unitSingular: string;
+  unitPlural: string;
+  /** Verbe/forme de la mission, `{n}` = cible + unité (ex. « Jouer {n} »). */
+  template: string;
+  /** Portées possibles, avec la plage de cibles de chacune. */
+  targets: Partial<Record<MissionScopeName, MissionTargetRange>>;
+  /** Poids de tirage par portée (entier > 0), absent = type non proposé pour cette portée. */
+  weights: Partial<Record<MissionScopeName, number>>;
+  /** Signal existant dont PR4 branchera `recordMissionProgress` (documentation). */
+  signal: string;
+  /** Prédicat pur : la mission est proposable à ce joueur. */
+  eligible: (ctx: MissionContext) => boolean;
+}
+
+const always = (): boolean => true;
+const needsSteam = (ctx: MissionContext): boolean => ctx.steamShared;
+const needsTcg = (ctx: MissionContext): boolean => ctx.tcgUsable;
+
+export const MISSION_TYPES: readonly MissionTypeDef[] = [
+  {
+    id: "STEAM_PLAY_MINUTES",
+    unitSingular: "minute", unitPlural: "minutes", template: "Jouer {n} sur Steam",
+    targets: { DAILY: { min: 30, max: 120, step: 30 }, WEEKLY: { min: 180, max: 600, step: 60 } },
+    weights: { DAILY: 4, WEEKLY: 4 },
+    // R01 : minutes comptées par `computeSampleCredit` (src/lib/steam-play-xp-rules.ts), appliquées à `SteamPlayDay.minutes`
+    // dans src/lib/steam-play-xp.ts → PR4 y ajoute le delta de minutes créditées.
+    signal: "R01 minutes Steam comptées (steam-play-xp)",
+    eligible: needsSteam,
+  },
+  {
+    id: "STEAM_PARTY",
+    unitSingular: "partie détectée", unitPlural: "parties détectées", template: "Lancer {n} avec des potes",
+    targets: { DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 2, max: 4, step: 1 } },
+    weights: { DAILY: 2, WEEKLY: 3 },
+    // R02 : `detectParties` (steam-play-xp-rules.ts) → crédit de partie dans steam-play-xp.ts ; PR4 incrémente à chaque partie créditée.
+    signal: "R02 partie détectée (detectParties)",
+    eligible: needsSteam,
+  },
+  {
+    id: "SESSION_VALIDATED",
+    unitSingular: "soirée validée", unitPlural: "soirées validées", template: "Faire {n}",
+    targets: { DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 1, max: 2, step: 1 } },
+    weights: { DAILY: 1, WEEKLY: 3 },
+    // R04 : `awardSessionValidatedBonus` (src/lib/session-validated-bonus.ts), appelé à la validation des résultats ; PR4 y incrémente
+    // chaque participant crédité.
+    signal: "R04 soirée validée (awardSessionValidatedBonus)",
+    eligible: always,
+  },
+  {
+    id: "BOOSTER_OPENED",
+    unitSingular: "booster", unitPlural: "boosters", template: "Ouvrir {n}",
+    targets: { DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 2, max: 5, step: 1 } },
+    weights: { DAILY: 4, WEEKLY: 4 },
+    // T04 : `openBooster` (src/lib/tcg/booster-service.ts) ; PR4 incrémente après une ouverture réussie.
+    signal: "T04 booster ouvert (openBooster)",
+    eligible: needsTcg,
+  },
+  {
+    id: "CARD_RECYCLED",
+    unitSingular: "carte", unitPlural: "cartes", template: "Recycler {n} en fragments",
+    targets: { DAILY: { min: 2, max: 6, step: 2 }, WEEKLY: { min: 6, max: 20, step: 2 } },
+    weights: { DAILY: 2, WEEKLY: 3 },
+    // T05 : `recycleDuplicates` (src/lib/tcg/duplicate-service.ts) ; PR4 incrémente du nombre d'exemplaires recyclés.
+    signal: "T05 recyclage (recycleDuplicates)",
+    eligible: needsTcg,
+  },
+  {
+    id: "CARD_CRAFTED",
+    unitSingular: "carte", unitPlural: "cartes", template: "Fabriquer {n}",
+    targets: { WEEKLY: { min: 1, max: 1, step: 1 } },
+    weights: { WEEKLY: 2 },
+    // T05 : `craftCard` (duplicate-service.ts) ; PR4 incrémente après une fabrication réussie.
+    signal: "T05 fabrication (craftCard)",
+    eligible: needsTcg,
+  },
+  {
+    id: "CARD_TRADED",
+    unitSingular: "échange de cartes", unitPlural: "échanges de cartes", template: "Réaliser {n}",
+    targets: { WEEKLY: { min: 1, max: 1, step: 1 } },
+    weights: { WEEKLY: 2 },
+    // T05 : `executeCardTrade` (duplicate-service.ts) ; PR4 incrémente les DEUX participants après un échange réussi.
+    signal: "T05 échange (executeCardTrade)",
+    eligible: needsTcg,
+  },
+];
+
+const BY_ID: ReadonlyMap<string, MissionTypeDef> = new Map(MISSION_TYPES.map(def => [def.id, def]));
+
+export function getMissionType(id: string): MissionTypeDef | null {
+  return BY_ID.get(id) ?? null;
+}
+
+/** Cibles tirables d'un type pour une portée (min, min+pas, … ≤ max) ; vide si le type n'existe pas pour cette portée. */
+export function targetChoices(def: MissionTypeDef, scope: MissionScopeName): number[] {
+  const range = def.targets[scope];
+  if (!range) return [];
+  const out: number[] = [];
+  for (let n = range.min; n <= range.max; n += range.step) out.push(n);
+  return out;
+}
+
+/** Types proposables à ce joueur pour une portée : portée définie, poids > 0 et prédicat vrai. */
+export function eligibleMissionTypes(scope: MissionScopeName, ctx: MissionContext): MissionTypeDef[] {
+  return MISSION_TYPES.filter(def => (def.weights[scope] ?? 0) > 0 && def.targets[scope] !== undefined && def.eligible(ctx));
+}
+
+/** Erreurs de cohérence du catalogue (liste vide = valide). Gardé par un test. */
+export function validateCatalog(types: readonly MissionTypeDef[] = MISSION_TYPES): string[] {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  for (const def of types) {
+    if (!/^[A-Z][A-Z0-9_]{1,39}$/.test(def.id)) errors.push(`${def.id} : identifiant invalide (MAJUSCULES_ET_TIRETS_BAS, 40 caractères au plus)`);
+    if (seen.has(def.id)) errors.push(`${def.id} : identifiant en double`);
+    seen.add(def.id);
+    if (!def.template.includes("{n}")) errors.push(`${def.id} : le gabarit doit contenir {n}`);
+    if (!def.unitSingular || !def.unitPlural) errors.push(`${def.id} : unité manquante`);
+    if (!def.signal) errors.push(`${def.id} : signal existant non documenté`);
+    let scopes = 0;
+    for (const scope of MISSION_SCOPES) {
+      const range = def.targets[scope];
+      const weight = def.weights[scope];
+      if ((range === undefined) !== (weight === undefined)) errors.push(`${def.id} ${scope} : cibles et poids doivent aller ensemble`);
+      if (!range || weight === undefined) continue;
+      scopes += 1;
+      if (!Number.isInteger(range.min) || !Number.isInteger(range.max) || !Number.isInteger(range.step)) errors.push(`${def.id} ${scope} : cibles non entières`);
+      if (range.min < 1) errors.push(`${def.id} ${scope} : cible minimale < 1`);
+      if (range.max < range.min) errors.push(`${def.id} ${scope} : max < min`);
+      if (range.step < 1) errors.push(`${def.id} ${scope} : pas < 1`);
+      if (!Number.isInteger(weight) || weight < 1) errors.push(`${def.id} ${scope} : poids invalide`);
+    }
+    if (scopes === 0) errors.push(`${def.id} : aucune portée`);
+  }
+  return errors;
+}
+
+/** Libellé français d'une mission, ex. « Ouvrir 2 boosters », « Jouer 60 minutes sur Steam ». */
+export function missionLabel(def: MissionTypeDef, target: number): string {
+  const unit = plural(target, def.unitSingular, def.unitPlural);
+  return def.template.replace("{n}", `${target} ${unit}`);
+}
