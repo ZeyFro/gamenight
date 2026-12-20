@@ -139,6 +139,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
       lastPlayedAt: true,
       steamNowPlaying: true,
       steamNowPlayingSeenAt: true,
+      steamPlayXpEnabled: true,
       // Sprint 3 (FEATURE 6) — chips de tags sur la carte pote.
       userTags: { select: { tag: { select: { id: true, name: true } } } },
       importedGameRanks: { orderBy: [{ gameCode: "asc" }, { provider: "asc" }] },
@@ -267,12 +268,12 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
             const rank = rankForLevel(level);
             const sessionsPlayed = sessionsPlayedByUser.get(pote.id) ?? 0;
             const gamesOwned = gamesOwnedByUser.get(pote.id) ?? 0;
-            const steamActivityLabel = formatSteamActivityLabel(
-              pote.lastPlayedGame,
-              pote.lastPlayedAt,
-              now
-            );
-            const nowPlaying = nowPlayingEnabled
+            // Réglage de confidentialité Steam unique : sans partage, ni « en jeu » ni dernière activité ne sont montrés aux autres.
+            const sharesSteam = pote.steamPlayXpEnabled;
+            const steamActivityLabel = sharesSteam
+              ? formatSteamActivityLabel(pote.lastPlayedGame, pote.lastPlayedAt, now)
+              : null;
+            const nowPlaying = nowPlayingEnabled && sharesSteam
               ? activeNowPlaying(pote.steamNowPlaying, pote.steamNowPlayingSeenAt, now)
               : null;
             return (
