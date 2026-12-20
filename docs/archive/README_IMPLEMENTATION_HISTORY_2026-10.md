@@ -6,7 +6,7 @@ Application web privée pour organiser les soirées jeux d'un groupe de potes
 Discord : dispos, vote de jeu, résultat poussé dans Discord, rappels, et
 présence Steam en direct.
 
-Voir [`SPEC-gamenight.md`](../../SPEC-gamenight.md) pour le cahier des charges
+Voir [`SPEC-gamenight.md`](SPEC-gamenight.md) pour le cahier des charges
 complet.
 
 **État actuel : F1 (Auth Discord) + F2/F3 (lien Steam, biblio, ajout manuel,
