@@ -88,3 +88,9 @@ describe("panneau accueil Tower", () => {
     expect(JSON.stringify(towerWelcomePanel())).not.toContain("@everyone");
   });
 });
+
+it("oriente le bouton joueurs vers le serveur maison sans dépendance Vercel", () => {
+  vi.stubEnv("VERCEL_ENV", undefined);
+  vi.stubEnv("GAMENIGHT_PUBLIC_ORIGIN", "https://tour.example.org");
+  expect(welcomeActionUrl("players")).toBe("https://tour.example.org/joueurs");
+});

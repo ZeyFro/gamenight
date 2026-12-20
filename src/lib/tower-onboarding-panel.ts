@@ -9,7 +9,12 @@ export type OnboardingAction = (typeof TOWER_ONBOARDING_ACTIONS)[number]["id"];
 export function welcomeActionUrl(action: string): string | null {
   const destination = TOWER_ONBOARDING_ACTIONS.find(({ id }) => id === action);
   if (!destination) return null;
-  const origin = resolveAppOrigin(process.env);
+  const origin = resolveAppOrigin({
+    GAMENIGHT_PUBLIC_ORIGIN: process.env.GAMENIGHT_PUBLIC_ORIGIN,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_URL: process.env.VERCEL_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  });
   if (origin) return new URL(destination.path, origin).href;
   if (process.env.GAMENIGHT_PUBLIC_ORIGIN !== undefined || isVercelPreview()) return null;
   // Compatibilité des installations historiques sans origine configurée.

@@ -5,7 +5,7 @@ import { resolveAbsoluteUrl } from "@/lib/app-url";
  *
  * `resolveAbsoluteUrl` dérive l'origine des variables Vercel
  * (`VERCEL_PROJECT_PRODUCTION_URL` en Production, `VERCEL_URL` en Preview).
- * En local ou hors Vercel, la fonction renvoie `null` : les messages restent
+ * Hors Vercel, sans GAMENIGHT_PUBLIC_ORIGIN valide, la fonction renvoie `null` : les messages restent
  * alors lisibles sans lien plutôt que d'afficher une URL inventée.
  */
 export function gameNightUrl(path: string, env: NodeJS.ProcessEnv = process.env): string | null {
