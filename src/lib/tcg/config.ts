@@ -21,3 +21,21 @@ export function isTcgUsagesEnabled(): boolean {
 export function isTcgUsagesActive(): boolean {
   return isTcgEnabled() && isTcgUsagesEnabled();
 }
+
+/**
+ * T06 PR 3 — BOOST D'XP TEMPORAIRE par consommation d'un doublon. PARAMÈTRES PROPOSÉS, À VALIDER PAR MAXIME (le cahier ne les fixe pas).
+ * Pourcentage (pas de valeur fixe) : suit le point d'attribution de C089 (+10 % Nitro) et pèse autant sur un vote de 2 XP que sur un gros gain.
+ * Raretés absentes de l'enum (Mythique, Sommet) : non consommables par construction.
+ */
+export const XP_BOOST_BY_RARITY = {
+  COMMON: { percent: 5, durationMs: 1 * 3600 * 1000 },
+  RARE: { percent: 10, durationMs: 3 * 3600 * 1000 },
+  EPIC: { percent: 15, durationMs: 12 * 3600 * 1000 },
+  LEGENDARY: { percent: 25, durationMs: 24 * 3600 * 1000 },
+} as const;
+
+/** Plafond ABSOLU du bonus d'XP (carte et C089 confondus : on prend le plus grand, jamais la somme ni le produit). */
+export const XP_BOOST_MAX_PERCENT = 25;
+
+/** Consommations par membre, par communauté et par jour civil Europe/Paris. */
+export const XP_BOOST_DAILY_CAP = 2;

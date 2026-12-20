@@ -248,6 +248,7 @@ model User {
   boosterBalances       BoosterBalance[]
   boosterLedger         BoosterLedger[]
   boosterOpenings       BoosterOpening[]
+  cardXpBoosts          CardXpBoost[]
   fragmentBalances      FragmentBalance[]
   missionAssignments    MissionAssignment[]
   sessionResults        SessionResult[]
@@ -4788,6 +4789,29 @@ model BoosterOpening {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([communityId, userId, createdAt])
+  @@index([userId])
+}
+
+// T06 : boost d'XP temporaire obtenu en consommant un doublon. UNE ligne par consommation (historique conservé) ; le boost ACTIF est la ligne
+// dont `expiresAt` est dans le futur (au plus une, imposé par le service sous verrou). `cardId` sans clé étrangère et `rarity` en texte (pas de dépendance au type `CardRarity`, dont le retour arrière de T04 doit rester possible) : une carte retirée du
+// catalogue ne doit jamais bloquer ni effacer l'historique. `consumptionKey` = `communityId:userId:jour Paris:rang` (filet d'unicité).
+model CardXpBoost {
+  id             String     @id @default(cuid())
+  communityId    String
+  userId         String
+  cardId         String
+  rarity         String     @db.VarChar(16)
+  percent        Int
+  startsAt       DateTime
+  expiresAt      DateTime
+  dayKey         String     @db.VarChar(10)
+  consumptionKey String     @unique @db.VarChar(160)
+  createdAt      DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, userId, expiresAt])
+  @@index([communityId, userId, dayKey])
   @@index([userId])
 }
 

@@ -91,6 +91,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "BoosterLedger.userId": del("registre des boosters obtenus par la personne (TCG)"),
   "BoosterOpening.userId": del("journal des ouvertures de boosters de la personne (TCG)"),
   "FragmentBalance.userId": del("fragments de la personne (TCG)"),
+  "CardXpBoost.userId": del("boosts d'XP temporaires de la personne (TCG)"),
   "MissionAssignment.userId": del("missions du jour et de la semaine de la personne"),
   "LevelUpEvent.userId": del("historique de niveaux de la personne"),
   "UserLifetimeStats.userId": del("statistiques à vie de la personne"),
