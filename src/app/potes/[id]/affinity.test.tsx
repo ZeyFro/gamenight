@@ -83,6 +83,19 @@ describe("R09 — affinité entre potes sur le profil", () => {
     expect(mocks.loadAffinity).not.toHaveBeenCalled();
   });
 
+  it("moins de 1 % mais au moins un jeu en commun : « < 1 % en commun » (HTML échappé)", async () => {
+    mocks.affinityEnabled.mockReturnValue(true);
+    mocks.loadAffinity.mockResolvedValue({
+      percent: 0,
+      commonGames: [{ id: "g2", name: "Valheim" }],
+      commonCount: 1,
+      totalCount: 251,
+    });
+    const html = renderToStaticMarkup(await PoteLayout(props));
+    expect(html).toContain("&lt; 1 % en commun");
+    expect(html).not.toContain(">0 % en commun");
+  });
+
   it("aucun jeu en commun : 0 % et message clair", async () => {
     mocks.affinityEnabled.mockReturnValue(true);
     mocks.loadAffinity.mockResolvedValue({ percent: 0, commonGames: [], commonCount: 0, totalCount: 4 });
