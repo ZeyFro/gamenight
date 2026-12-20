@@ -27,7 +27,8 @@ function scoped(tx: Tx, communityId: string) {
 
 async function lockMember(tx: Tx, communityId: string, userId: string): Promise<boolean> {
   if (!(await lockCommunityProgress(tx, communityId, userId))) return false;
-  await scoped(tx, communityId).communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
+  const scopedDb = scoped(tx, communityId);
+  await scopedDb.communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
   await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${communityId} AND "userId" = ${userId} FOR UPDATE`;
   return true;
 }
@@ -40,7 +41,8 @@ export interface FragmentState {
 export async function getFragmentState(userId: string, communityId: string | null): Promise<FragmentState> {
   if (!isTcgEnabled()) return { enabled: false, fragments: {} };
   const id = await statsCommunityIdForSession(communityId);
-  const rows = await scopedTransactionPrisma(prisma, { communityIds: [id], includesDefault: false }).fragmentBalance.findMany({ where: { communityId: id, userId } });
+  const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [id], includesDefault: false });
+  const rows = await scopedDb.fragmentBalance.findMany({ where: { communityId: id, userId } });
   const fragments: Partial<Record<CardRarity, number>> = {};
   for (const row of rows) fragments[row.rarity] = row.amount;
   return { enabled: true, fragments };
