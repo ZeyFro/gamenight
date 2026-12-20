@@ -1,3 +1,4 @@
+import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { prisma } from "@/lib/prisma";
 
 export const GAME_RANK_IMPORT_FLAG = "GAME_RANK_IMPORT_ENABLED";
@@ -102,13 +103,13 @@ async function steamRank(steamId64: string): Promise<RankResult[]> {
   return level === undefined ? [] : [{ game: "steam", provider: "STEAM", rank: `Niveau Steam ${level}`, points: level, profileUrl: `https://steamcommunity.com/profiles/${encodeURIComponent(steamId64)}` }];
 }
 
-export async function importRanksForUser(user: { id: string; riotId: string | null; faceitNickname: string | null; hypixelUsername: string | null; steamId64: string | null }) {
+export async function importRanksForUser(user: { id: string; riotId: string | null; faceitNickname: string | null; hypixelUsername: string | null; steamId64: string | null; steamPlayXpEnabled: boolean }) {
   if (!isGameRankImportEnabled()) return { imported: 0, skipped: "disabled" as const };
   const jobs = await Promise.allSettled([
     user.riotId ? riotRanks(user.riotId) : Promise.resolve([]),
     user.faceitNickname ? faceitRank(user.faceitNickname) : Promise.resolve([]),
     user.hypixelUsername ? hypixelRank(user.hypixelUsername) : Promise.resolve([]),
-    user.steamId64 ? steamRank(user.steamId64) : Promise.resolve([]),
+    user.steamId64 && sharesSteamActivity(user) ? steamRank(user.steamId64) : Promise.resolve([]),
   ]);
   const results = jobs.flatMap(job => job.status === "fulfilled" ? job.value : []);
   let imported = 0;
