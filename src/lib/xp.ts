@@ -38,6 +38,25 @@ export const XP_AMOUNTS = {
 } as const;
 
 /**
+ * R04 — bonus « soirée validée » (VALEURS PROPOSÉES, À VALIDER PAR MAXIME). Versé une seule fois par (soirée, joueur) à la
+ * transition VOTING vers SCHEDULED, en plus de PARTICIPATE (20) et séparément de l'XP de jeu Steam (R01). 60 XP = 3 fois la
+ * participation, plus que « soirée créée » (30) ou un podium de 2e place (25), moins qu'un défi hebdo (100) ou un tournoi (200).
+ * L'organisateur reçoit en plus `SESSION_VALIDATED_BONUS_ORGANIZER_EXTRA` dans le MÊME gain (une seule ligne de ledger).
+ */
+export const XP_SESSION_VALIDATED_BONUS = 60;
+export const SESSION_VALIDATED_BONUS_ORGANIZER_EXTRA = 30;
+/** Pas de bonus pour une soirée à un seul joueur confirmé (anti-farm solitaire). */
+export const SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS = 2;
+/** Défense en profondeur : au plus 3 bonus par joueur et par communauté sur 24 h glissantes (comme PARTICIPATE, sous le plafond de 10 créations/jour). */
+export const SESSION_VALIDATED_BONUS_DAILY_CAP = 3;
+
+/** Montant du bonus pour un joueur, `null` si la soirée n'a pas assez de joueurs confirmés. */
+export function sessionValidatedBonusAmount(isOrganizer: boolean, participantCount: number): number | null {
+  if (participantCount < SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS) return null;
+  return XP_SESSION_VALIDATED_BONUS + (isOrganizer ? SESSION_VALIDATED_BONUS_ORGANIZER_EXTRA : 0);
+}
+
+/**
  * Plafond anti-farm des gains « soirée créée » : au plus
  * `CREATE_SESSION_DAILY_XP_CAP` gains `CREATE_SESSION` par membre, par
  * communauté, sur une fenêtre glissante de 24 h (pas un jour calendaire, qui
@@ -107,6 +126,7 @@ export interface XpWindowCap {
 /** Plafonds glissants du ledger, par motif ; `null` = motif non plafonné. */
 export function xpWindowCap(reason: string): XpWindowCap | null {
   if (reason === "CREATE_SESSION") return { max: DAILY_XP_CAPS.CREATE_SESSION, windowMs: CREATE_SESSION_XP_WINDOW_MS };
+  if (reason === "SESSION_VALIDATED_BONUS") return { max: SESSION_VALIDATED_BONUS_DAILY_CAP, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   if (reason === "PARTICIPATE") return { max: DAILY_XP_CAPS.PARTICIPATE, windowMs: CREATE_SESSION_XP_WINDOW_MS };
   // R01 : filet de l'XP Steam (au plus 6 heures payées par jour, voir steam-play-xp-rules.ts). Jamais recréé par le backfill.
   if (reason === "STEAM_PLAY") return { max: 6, windowMs: CREATE_SESSION_XP_WINDOW_MS };
