@@ -1,0 +1,171 @@
+import { randomInt } from "node:crypto";
+import type { MissionScope, MissionStatus, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { lockCommunityProgress } from "@/lib/member-stats";
+import { sharesSteamActivity } from "@/lib/steam-privacy";
+import type { Rng } from "@/lib/tcg/booster-rules";
+import { getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
+import { drawMissions } from "./generation-rules";
+import { creditBoosterInTx } from "@/lib/tcg/booster-service";
+import { dailyChestSourceId, dailyChestView, type ChestView } from "./chest-rules";
+import { allMissionsCompleted, missionPercent, missionPeriodKey } from "./rules";
+
+/**
+ * Génération PARESSEUSE des missions (R08, PR 2/4) : appelée à la lecture, jamais par un cron. Sans variable d'environnement :
+ * `tcgUsable` est fourni par l'appelant (PR4 le branchera sur le flag).
+ *
+ * - Idempotente : tout est tiré sous verrou consultatif (communauté, membre) ; si la période a déjà des missions pour une portée,
+ *   on n'y touche plus (pas de reroll, pas de régénération d'une mission terminée, résultat stable même si le contexte change
+ *   dans la journée). La clé unique + `skipDuplicates` est la seconde ceinture.
+ * - AUCUNE punition : à la fin d'une période, les missions non terminées restent telles quelles (ni statut d'échec, ni série) ;
+ *   la nouvelle période en génère simplement de nouvelles. Rien n'est supprimé, aucun solde n'est touché.
+ * - Peu de types éligibles : on accepte MOINS de 3 missions (voir `generation-rules.ts`), aucun nouveau signal n'est inventé.
+ * - Membre sans Membership ACTIVE (communauté ACTIVE) : refus `{ ok: false }` sans écriture.
+ */
+
+const TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
+const NOT_MEMBER = "Tu dois être membre actif de la communauté pour avoir des missions.";
+const CHEST_NOT_OPEN = "Le jeu de cartes n'est pas encore ouvert : le coffre ne peut pas être ouvert pour l'instant.";
+const CHEST_LOCKED = "Termine toutes tes missions du jour pour ouvrir le coffre.";
+const CHEST_ALREADY = "Le coffre du jour est déjà ouvert. Reviens demain !";
+const SCOPES: readonly MissionScopeName[] = ["DAILY", "WEEKLY"];
+
+/** Générateur par défaut : source cryptographique (jamais `Math.random`). Les tests injectent le leur. */
+export const secureMissionRng: Rng = () => randomInt(0, 2 ** 32) / 2 ** 32;
+
+export interface EnsureMissionsOptions {
+  /** Le TCG est utilisable (évalué par l'appelant ; ce module ne lit aucune variable d'environnement). */
+  tcgUsable: boolean;
+  rng?: Rng;
+}
+
+export type MissionResult<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+export interface MissionView {
+  id: string;
+  slot: number;
+  missionType: string;
+  label: string;
+  target: number;
+  progress: number;
+  percent: number;
+  status: MissionStatus;
+  completedAt: Date | null;
+}
+
+export interface CurrentMissions {
+  daily: MissionView[];
+  weekly: MissionView[];
+  dailyPeriodKey: string;
+  weeklyPeriodKey: string;
+  /** État du coffre du jour (lecture seule, aucun effet de bord). Pas de coffre hebdomadaire. */
+  dailyChest: ChestView;
+}
+
+function scoped(tx: Prisma.TransactionClient, communityId: string) {
+  return scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+}
+
+async function missionContext(userId: string, tcgUsable: boolean): Promise<MissionContext | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } });
+  if (!user) return null;
+  return { steamShared: sharesSteamActivity(user), tcgUsable };
+}
+
+/** Crée, si elles n'existent pas encore, les missions du jour et de la semaine courants. `created` = lignes insérées par CET appel. */
+export async function ensureMissionsForUser(
+  userId: string, communityId: string, now: Date, options: EnsureMissionsOptions,
+): Promise<MissionResult<{ created: number }>> {
+  const ctx = await missionContext(userId, options.tcgUsable);
+  if (!ctx) return { ok: false, error: NOT_MEMBER };
+  const rng = options.rng ?? secureMissionRng;
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };
+    // Sérialise les appels concurrents du même membre : le tirage et l'insertion forment un tout (pas de doublon de type).
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`missions:${communityId}:${userId}`}, 0))`;
+    const scopedDb = scoped(tx, communityId);
+    let created = 0;
+    for (const scope of SCOPES) {
+      const periodKey = missionPeriodKey(scope, now);
+      const existing = await scopedDb.missionAssignment.count({ where: { communityId, userId, scope, periodKey } });
+      if (existing > 0) continue;
+      const drawn = drawMissions(scope, ctx, rng);
+      if (drawn.length === 0) continue;
+      const res = await scopedDb.missionAssignment.createMany({
+        data: drawn.map(d => ({ communityId, userId, scope: scope as MissionScope, periodKey, slot: d.slot, missionType: d.missionType, target: d.target })),
+        skipDuplicates: true,
+      });
+      created += res.count;
+    }
+    return { ok: true as const, created };
+  }, TX_OPTIONS);
+}
+
+function toView(row: {
+  id: string; slot: number; missionType: string; target: number; progress: number; status: MissionStatus; completedAt: Date | null;
+}): MissionView {
+  const def = getMissionType(row.missionType);
+  return {
+    id: row.id,
+    slot: row.slot,
+    missionType: row.missionType,
+    label: def ? missionLabel(def, row.target) : row.missionType,
+    target: row.target,
+    progress: row.progress,
+    percent: missionPercent(row.progress, row.target),
+    status: row.status,
+    completedAt: row.completedAt,
+  };
+}
+
+/** Missions de la période COURANTE (après `ensureMissionsForUser`), séparées par portée. Les périodes passées ne sont pas renvoyées. */
+export async function getCurrentMissions(
+  userId: string, communityId: string, now: Date, options: EnsureMissionsOptions,
+): Promise<MissionResult<CurrentMissions>> {
+  const ensured = await ensureMissionsForUser(userId, communityId, now, options);
+  if (!ensured.ok) return ensured;
+  const dailyPeriodKey = missionPeriodKey("DAILY", now);
+  const weeklyPeriodKey = missionPeriodKey("WEEKLY", now);
+  const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
+  const rows = await scopedDb.missionAssignment.findMany({
+    where: { communityId, userId, OR: [{ scope: "DAILY", periodKey: dailyPeriodKey }, { scope: "WEEKLY", periodKey: weeklyPeriodKey }] },
+    orderBy: [{ scope: "asc" }, { slot: "asc" }],
+  });
+  const daily = rows.filter(r => r.scope === "DAILY");
+  const claimed = (await scopedDb.boosterLedger.count({
+    where: { communityId, userId, source: "MISSION_CHEST", sourceId: dailyChestSourceId(dailyPeriodKey) },
+  })) > 0;
+  return {
+    ok: true,
+    daily: daily.map(toView),
+    weekly: rows.filter(r => r.scope === "WEEKLY").map(toView),
+    dailyPeriodKey,
+    weeklyPeriodKey,
+    dailyChest: dailyChestView({ missions: daily, claimed, tcgUsable: options.tcgUsable }),
+  };
+}
+
+/**
+ * Ouvre le coffre du JOUR PARIS de `now` : +1 booster (T04), une seule fois. Refus en français, sans rien écrire, si le membre
+ * n'est pas actif, si le TCG n'est pas utilisable (la mission reste terminée, PR4 branchera le flag), s'il n'y a aucune mission du
+ * jour ou si l'une n'est pas terminée. Ne génère aucune mission. Un coffre d'un jour passé n'est plus ouvrable (perdu sans
+ * conséquence). Idempotent et sûr en concurrence : verrous (membre, puis missions) + clé unique du registre.
+ */
+export async function claimDailyChest(
+  userId: string, communityId: string, now: Date, options: { tcgUsable: boolean },
+): Promise<MissionResult<{ boosters: number }>> {
+  if (!options.tcgUsable) return { ok: false, error: CHEST_NOT_OPEN };
+  const dayKey = missionPeriodKey("DAILY", now);
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`missions:${communityId}:${userId}`}, 0))`;
+    const scopedDb = scoped(tx, communityId);
+    const missions = await scopedDb.missionAssignment.findMany({ where: { communityId, userId, scope: "DAILY", periodKey: dayKey } });
+    if (!allMissionsCompleted(missions)) return { ok: false as const, error: CHEST_LOCKED };
+    const credited = await creditBoosterInTx(tx, communityId, userId, "MISSION_CHEST", dailyChestSourceId(dayKey), now);
+    if (!credited) return { ok: false as const, error: CHEST_ALREADY };
+    const balance = await scopedDb.boosterBalance.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } });
+    return { ok: true as const, boosters: balance.count };
+  }, TX_OPTIONS);
+}

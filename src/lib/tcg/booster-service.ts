@@ -59,16 +59,26 @@ async function grantBooster(
   return prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, id, userId))) return false;
     if (precondition && !(await precondition(tx, id))) return false;
-    const scopedDb = scoped(tx, id);
-    const created = await scopedDb.boosterLedger.createMany({
-      data: [{ communityId: id, userId, source, sourceId, dayKey: boosterDayKey(now) }],
-      skipDuplicates: true,
-    });
-    if (created.count === 0) return false;
-    await scopedDb.boosterBalance.createMany({ data: [{ communityId: id, userId }], skipDuplicates: true });
-    await scopedDb.boosterBalance.updateMany({ where: { communityId: id, userId }, data: { count: { increment: 1 } } });
-    return true;
+    return creditBoosterInTx(tx, id, userId, source, sourceId, now);
   }, TX_OPTIONS);
+}
+
+/**
+ * Crédite 1 booster DANS la transaction de l'appelant (registre + stock), idempotent par la clé unique du registre. Ne vérifie ni
+ * l'interrupteur ni l'appartenance : l'appelant les a déjà contrôlés (verrou `lockCommunityProgress`). `false` si déjà crédité.
+ */
+export async function creditBoosterInTx(
+  tx: Tx, communityId: string, userId: string, source: BoosterSource, sourceId: string, now: Date,
+): Promise<boolean> {
+  const scopedDb = scoped(tx, communityId);
+  const created = await scopedDb.boosterLedger.createMany({
+    data: [{ communityId, userId, source, sourceId, dayKey: boosterDayKey(now) }],
+    skipDuplicates: true,
+  });
+  if (created.count === 0) return false;
+  await scopedDb.boosterBalance.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
+  await scopedDb.boosterBalance.updateMany({ where: { communityId, userId }, data: { count: { increment: 1 } } });
+  return true;
 }
 
 export type DailyPlaySignal = "SESSION_PLAYED" | "STEAM";
