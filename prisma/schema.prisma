@@ -4533,6 +4533,9 @@ model ProfileCustomization {
   titleId          String?  @db.VarChar(64)
   entranceId       String?  @db.VarChar(64)
   showcaseBadgeIds String[]
+  // T06 PR 2 : carte d'avatar et cartes de vitrine (identifiants de `Card`, SANS clé étrangère : une carte désactivée ne bloque rien).
+  avatarCardId     String?
+  showcaseCardIds  String[]
   updatedAt        DateTime @updatedAt
 
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
@@ -4707,6 +4710,7 @@ enum BoosterSource {
   SESSION_VALIDATED
   XP_PURCHASE
   ADMIN
+  MISSION_CHEST
 }
 
 // Catalogue global (pas de communityId : une carte est la même partout). `code` est la clé stable que Maxime fournira avec ses cartes ;
@@ -4756,7 +4760,7 @@ model BoosterBalance {
 }
 
 // Registre des boosters obtenus : la clé unique (membre, source, sourceId) rend chaque octroi idempotent.
-// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE).
+// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE), « daily:<jour Paris> » (MISSION_CHEST).
 // dayKey : jour civil Europe/Paris de l'octroi, sert au plafond d'achats par jour.
 model BoosterLedger {
   id          String        @id @default(cuid())

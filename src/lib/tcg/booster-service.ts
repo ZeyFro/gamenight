@@ -8,6 +8,7 @@ import { lockCommunityProgress } from "@/lib/member-stats";
 import { spendXpBalance } from "@/lib/xp-shop";
 import { plural } from "@/lib/plural";
 import { isTcgEnabled } from "@/lib/tcg/config";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
   BOOSTER_DAILY_PURCHASE_CAP,
   BOOSTER_XP_PRICE,
@@ -59,16 +60,26 @@ async function grantBooster(
   return prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, id, userId))) return false;
     if (precondition && !(await precondition(tx, id))) return false;
-    const scopedDb = scoped(tx, id);
-    const created = await scopedDb.boosterLedger.createMany({
-      data: [{ communityId: id, userId, source, sourceId, dayKey: boosterDayKey(now) }],
-      skipDuplicates: true,
-    });
-    if (created.count === 0) return false;
-    await scopedDb.boosterBalance.createMany({ data: [{ communityId: id, userId }], skipDuplicates: true });
-    await scopedDb.boosterBalance.updateMany({ where: { communityId: id, userId }, data: { count: { increment: 1 } } });
-    return true;
+    return creditBoosterInTx(tx, id, userId, source, sourceId, now);
   }, TX_OPTIONS);
+}
+
+/**
+ * Crédite 1 booster DANS la transaction de l'appelant (registre + stock), idempotent par la clé unique du registre. Ne vérifie ni
+ * l'interrupteur ni l'appartenance : l'appelant les a déjà contrôlés (verrou `lockCommunityProgress`). `false` si déjà crédité.
+ */
+export async function creditBoosterInTx(
+  tx: Tx, communityId: string, userId: string, source: BoosterSource, sourceId: string, now: Date,
+): Promise<boolean> {
+  const scopedDb = scoped(tx, communityId);
+  const created = await scopedDb.boosterLedger.createMany({
+    data: [{ communityId, userId, source, sourceId, dayKey: boosterDayKey(now) }],
+    skipDuplicates: true,
+  });
+  if (created.count === 0) return false;
+  await scopedDb.boosterBalance.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
+  await scopedDb.boosterBalance.updateMany({ where: { communityId, userId }, data: { count: { increment: 1 } } });
+  return true;
 }
 
 export type DailyPlaySignal = "SESSION_PLAYED" | "STEAM";
@@ -194,7 +205,7 @@ export async function openBooster(
 ): Promise<BoosterResult<{ cards: OpenedCard[]; boostersLeft: number }>> {
   if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
   const id = await statsCommunityIdForSession(communityId);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
     const scopedDb = scoped(tx, id);
     // Même verrou que l'achat : les opérations d'un membre sont sérialisées, deux ouvertures simultanées ne lisent pas le même stock.
@@ -226,4 +237,7 @@ export async function openBooster(
     const left = await scopedDb.boosterBalance.findUniqueOrThrow({ where: { communityId_userId: { communityId: id, userId } } });
     return { ok: true as const, cards, boostersLeft: left.count };
   }, TX_OPTIONS);
+  // R08 : ouverture réussie et validée (un refus ne compte pas) ; une ouverture = un booster, jamais rejouée.
+  if (result.ok) await trackMissionProgress("booster-opened", userId, id, "BOOSTER_OPENED", 1);
+  return result;
 }
