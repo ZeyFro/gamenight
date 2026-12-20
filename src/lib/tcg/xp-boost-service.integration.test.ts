@@ -163,6 +163,55 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boost d'XP par doublon (Postgres loca
     expect(await gain(plain.id, 100)).toMatchObject({ delta: 110 });
   });
 
+  it("décision Maxime : le bonus de carte entre dans xpLifetime exactement comme Nitro (montant boosté, pas le montant de base)", async () => {
+    vi.stubEnv("DISCORD_BOOSTERS_ENABLED", "true");
+    // Membre Nitro seul : +10 % sur 100 de base.
+    const nitro = await makeUser();
+    await db.boosterSupport.create({ data: { communityId, userId: nitro.id, discordId: `lt-nitro-${++serial}`, boosting: true, checkedAt: new Date() } });
+    const nitroGain = await gain(nitro.id, 100);
+    expect(nitroGain).toEqual({ delta: 110, lifetimeDelta: 110, balanceDelta: 110 });
+    // Membre carte seule, +10 % (Rare) : même assertion, même montant que Nitro.
+    const rare = await makeUser(); const rcard = await makeCard("RARE"); await give(rare.id, rcard.id, 2);
+    await svc.consumeCardForXpBoost(rare.id, communityId, rcard.id);
+    expect(await gain(rare.id, 100)).toEqual(nitroGain);
+    // Légendaire +25 % : xpLifetime monte de 125, pas de 100 ; le ledger porte le montant boosté.
+    const legend = await makeUser(); const lcard = await makeCard("LEGENDARY"); await give(legend.id, lcard.id, 2);
+    await svc.consumeCardForXpBoost(legend.id, communityId, lcard.id);
+    expect(await gain(legend.id, 100)).toEqual({ delta: 125, lifetimeDelta: 125, balanceDelta: 125 });
+    expect((await stats(legend.id)).xpLifetime).toBe(125);
+    expect((await db.xpEvent.findFirstOrThrow({ where: { userId: legend.id } })).amount).toBe(125);
+    // max(Nitro, carte) plafonné à 25 % : Nitro + Légendaire = 125 dans xpLifetime (ni 135, ni 110).
+    const both = await makeUser(); const bcard = await makeCard("LEGENDARY"); await give(both.id, bcard.id, 2);
+    await db.boosterSupport.create({ data: { communityId, userId: both.id, discordId: `lt-both-${++serial}`, boosting: true, checkedAt: new Date() } });
+    await svc.consumeCardForXpBoost(both.id, communityId, bcard.id);
+    expect(await gain(both.id, 100)).toEqual({ delta: 125, lifetimeDelta: 125, balanceDelta: 125 });
+    expect((await stats(both.id)).xpLifetime).toBe(125);
+  });
+
+  it("le niveau et le grade franchis grâce au bonus de carte sont calculés sur xpLifetime (didLevelUp, LevelUpEvent, annonce)", async () => {
+    const { announceLevelUp } = await import("@/lib/discord-level-up");
+    const { levelForXp, rankForLevel } = await import("@/lib/xp");
+    // Niveau 4 (Argent) à 450 XP à vie. Base 8 sur 440 : sans bonus 448 (niveau 3), avec Légendaire +25 % 450 (niveau 4).
+    const plain = await makeUser();
+    await db.communityMemberStats.create({ data: { communityId, userId: plain.id, xpTotal: 440, xpBalance: 440, xpLifetime: 440 } });
+    expect(await xp.awardXp(plain.id, communityId, "VOTE", `lv-${++serial}`, 8, { applyStreak: false })).toMatchObject({ awarded: true, leveledUp: false });
+    expect((await stats(plain.id)).xpLifetime).toBe(448);
+    expect(levelForXp(448)).toBe(3);
+
+    vi.mocked(announceLevelUp).mockClear();
+    const u = await makeUser(); const card = await makeCard("LEGENDARY"); await give(u.id, card.id, 2);
+    await db.communityMemberStats.create({ data: { communityId, userId: u.id, xpTotal: 440, xpBalance: 440, xpLifetime: 440 } });
+    await svc.consumeCardForXpBoost(u.id, communityId, card.id);
+    expect(await xp.awardXp(u.id, communityId, "VOTE", `lv-${++serial}`, 8, { applyStreak: false })).toMatchObject({ awarded: true, leveledUp: true });
+    const s = await stats(u.id);
+    expect(s.xpLifetime).toBe(450);
+    expect(levelForXp(s.xpLifetime)).toBe(4);
+    expect(rankForLevel(levelForXp(s.xpLifetime)).minLevel).toBe(4);
+    expect(await db.levelUpEvent.count({ where: { userId: u.id, level: 4 } })).toBe(1);
+    expect(announceLevelUp).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(announceLevelUp).mock.calls[0].slice(1)).toEqual([3, 4, communityId]);
+  });
+
   it("XP_BET_WON exclu du boost de carte ; les pénalités et montants nuls ne sont pas touchés", async () => {
     const u = await makeUser(); const card = await makeCard("LEGENDARY"); await give(u.id, card.id, 2);
     await svc.consumeCardForXpBoost(u.id, communityId, card.id);
