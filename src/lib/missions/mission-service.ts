@@ -7,7 +7,9 @@ import { sharesSteamActivity } from "@/lib/steam-privacy";
 import type { Rng } from "@/lib/tcg/booster-rules";
 import { getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
 import { drawMissions } from "./generation-rules";
-import { missionPercent, missionPeriodKey } from "./rules";
+import { creditBoosterInTx } from "@/lib/tcg/booster-service";
+import { dailyChestSourceId, dailyChestView, type ChestView } from "./chest-rules";
+import { allMissionsCompleted, missionPercent, missionPeriodKey } from "./rules";
 
 /**
  * Génération PARESSEUSE des missions (R08, PR 2/4) : appelée à la lecture, jamais par un cron. Sans variable d'environnement :
@@ -24,6 +26,9 @@ import { missionPercent, missionPeriodKey } from "./rules";
 
 const TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
 const NOT_MEMBER = "Tu dois être membre actif de la communauté pour avoir des missions.";
+const CHEST_NOT_OPEN = "Le jeu de cartes n'est pas encore ouvert : le coffre ne peut pas être ouvert pour l'instant.";
+const CHEST_LOCKED = "Termine toutes tes missions du jour pour ouvrir le coffre.";
+const CHEST_ALREADY = "Le coffre du jour est déjà ouvert. Reviens demain !";
 const SCOPES: readonly MissionScopeName[] = ["DAILY", "WEEKLY"];
 
 /** Générateur par défaut : source cryptographique (jamais `Math.random`). Les tests injectent le leur. */
@@ -54,6 +59,8 @@ export interface CurrentMissions {
   weekly: MissionView[];
   dailyPeriodKey: string;
   weeklyPeriodKey: string;
+  /** État du coffre du jour (lecture seule, aucun effet de bord). Pas de coffre hebdomadaire. */
+  dailyChest: ChestView;
 }
 
 function scoped(tx: Prisma.TransactionClient, communityId: string) {
@@ -125,11 +132,40 @@ export async function getCurrentMissions(
     where: { communityId, userId, OR: [{ scope: "DAILY", periodKey: dailyPeriodKey }, { scope: "WEEKLY", periodKey: weeklyPeriodKey }] },
     orderBy: [{ scope: "asc" }, { slot: "asc" }],
   });
+  const daily = rows.filter(r => r.scope === "DAILY");
+  const claimed = (await scopedDb.boosterLedger.count({
+    where: { communityId, userId, source: "MISSION_CHEST", sourceId: dailyChestSourceId(dailyPeriodKey) },
+  })) > 0;
   return {
     ok: true,
-    daily: rows.filter(r => r.scope === "DAILY").map(toView),
+    daily: daily.map(toView),
     weekly: rows.filter(r => r.scope === "WEEKLY").map(toView),
     dailyPeriodKey,
     weeklyPeriodKey,
+    dailyChest: dailyChestView({ missions: daily, claimed, tcgUsable: options.tcgUsable }),
   };
+}
+
+/**
+ * Ouvre le coffre du JOUR PARIS de `now` : +1 booster (T04), une seule fois. Refus en français, sans rien écrire, si le membre
+ * n'est pas actif, si le TCG n'est pas utilisable (la mission reste terminée, PR4 branchera le flag), s'il n'y a aucune mission du
+ * jour ou si l'une n'est pas terminée. Ne génère aucune mission. Un coffre d'un jour passé n'est plus ouvrable (perdu sans
+ * conséquence). Idempotent et sûr en concurrence : verrous (membre, puis missions) + clé unique du registre.
+ */
+export async function claimDailyChest(
+  userId: string, communityId: string, now: Date, options: { tcgUsable: boolean },
+): Promise<MissionResult<{ boosters: number }>> {
+  if (!options.tcgUsable) return { ok: false, error: CHEST_NOT_OPEN };
+  const dayKey = missionPeriodKey("DAILY", now);
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`missions:${communityId}:${userId}`}, 0))`;
+    const scopedDb = scoped(tx, communityId);
+    const missions = await scopedDb.missionAssignment.findMany({ where: { communityId, userId, scope: "DAILY", periodKey: dayKey } });
+    if (!allMissionsCompleted(missions)) return { ok: false as const, error: CHEST_LOCKED };
+    const credited = await creditBoosterInTx(tx, communityId, userId, "MISSION_CHEST", dailyChestSourceId(dayKey), now);
+    if (!credited) return { ok: false as const, error: CHEST_ALREADY };
+    const balance = await scopedDb.boosterBalance.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } });
+    return { ok: true as const, boosters: balance.count };
+  }, TX_OPTIONS);
 }
