@@ -55,6 +55,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "BoosterLedger.userId",
   "BoosterOpening.userId",
   "FragmentBalance.userId",
+  "MissionAssignment.userId",
   "LevelUpEvent.userId",
   "UserBadge.userId",
   "SeasonSnapshot.userId",
