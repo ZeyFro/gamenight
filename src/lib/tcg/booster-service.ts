@@ -8,6 +8,7 @@ import { lockCommunityProgress } from "@/lib/member-stats";
 import { spendXpBalance } from "@/lib/xp-shop";
 import { plural } from "@/lib/plural";
 import { isTcgEnabled } from "@/lib/tcg/config";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
   BOOSTER_DAILY_PURCHASE_CAP,
   BOOSTER_XP_PRICE,
@@ -204,7 +205,7 @@ export async function openBooster(
 ): Promise<BoosterResult<{ cards: OpenedCard[]; boostersLeft: number }>> {
   if (!isTcgEnabled()) return { ok: false, error: NOT_OPEN };
   const id = await statsCommunityIdForSession(communityId);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
     const scopedDb = scoped(tx, id);
     // Même verrou que l'achat : les opérations d'un membre sont sérialisées, deux ouvertures simultanées ne lisent pas le même stock.
@@ -236,4 +237,7 @@ export async function openBooster(
     const left = await scopedDb.boosterBalance.findUniqueOrThrow({ where: { communityId_userId: { communityId: id, userId } } });
     return { ok: true as const, cards, boostersLeft: left.count };
   }, TX_OPTIONS);
+  // R08 : ouverture réussie et validée (un refus ne compte pas) ; une ouverture = un booster, jamais rejouée.
+  if (result.ok) await trackMissionProgress("booster-opened", userId, id, "BOOSTER_OPENED", 1);
+  return result;
 }
