@@ -1,0 +1,5 @@
+# H04.2 — Migrations sur PostgreSQL classique
+
+Le déclenchement vient de GitHub Actions. Le workflow migrate-production.yml réagit aux changements de prisma/migrations ou prisma/schema.prisma sur main et au lancement manuel sur main. Il utilise l’environnement production-migrations, le secret PRODUCTION_MIGRATION_DATABASE_URL et un groupe de concurrence unique. Le hook VERCEL_DEPLOY_HOOK_URL est facultatif. Le contrôle dans scripts/assert-migrations-applied.mjs est en revanche limité à VERCEL_ENV=production. Prévoir un déclenchement explicite sur le serveur maison pour éviter un démarrage sur un schéma en retard.
+
+Ne pas changer le workflow actif pendant la coexistence. Un runner GitHub hébergé ne voit pas spontanément le LAN. À la bascule, neutraliser le déclencheur distant avant de confier le déploiement à un service local de confiance. Ne jamais ouvrir PostgreSQL au public. Conserver un seul migrateur et une approbation après sauvegarde. Tester sur base temporaire, jamais sur Production. Le secours ne doit pas migrer indépendamment à chaque push. Vérifier la propagation du DDL selon la réplication retenue.
