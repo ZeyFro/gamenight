@@ -4,6 +4,8 @@ Relevé fait **dans le code et les documents de `main`** (commit `62fc4612`). Ri
 
 ## 1. Endpoint de santé
 
+> **Mise à jour du 19/12/2026 (PR « secret dédié à la sonde »)** : ce relevé daté du 21/11/2026 est conservé tel quel. Depuis, `GET /api/health` n'utilise plus `CRON_SECRET` : il exige un secret dédié, `HEALTH_CHECK_SECRET` (`Authorization: Bearer <HEALTH_CHECK_SECRET>`, jamais `CRON_SECRET`) ; `CRON_SECRET` n'ouvre plus la sonde. Voir `docs/CRONS.md`, `docs/ALLUMAGES.md` « (a bis) » et `docs/RUNBOOK.md`.
+
 | Question | Réponse | Preuve |
 | --- | --- | --- |
 | Existe-t-il ? | **Oui** : `GET /api/health` | `src/app/api/health/route.ts` |
