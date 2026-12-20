@@ -325,7 +325,10 @@ export async function ParametresView({ params, group }: { params: ParametresPara
           <div className="flex flex-col gap-2 border-t border-border pt-4">
             <h3 className="text-sm font-semibold text-foreground">Gagner de l’XP en jouant sur Steam</h3>
             <p className="text-sm text-muted">
-              Gagner de l’XP en jouant sur Steam : le temps passé en jeu est compté (3 h par jour à 100 %, 3 h à 50 %), jamais le jeu laissé ouvert. Désactivé par défaut.
+              Si tu actives ce réglage, ton temps de jeu Steam rapporte de l’XP : chaque jour, tes 3 premières heures comptent à 100 % et les 3 suivantes à 50 %, puis plus rien. Un jeu laissé ouvert sans jouer ne rapporte rien. Un bonus s’ajoute quand au moins deux potes qui ont aussi activé ce réglage jouent au même jeu en même temps.
+            </p>
+            <p className="text-sm text-muted">
+              Seuls les joueurs qui l’activent sont comptés : sans ce réglage, ton activité n’est jamais lue pour l’XP, jamais comptée ni utilisée pour former une partie avec d’autres. Tes détails de jeu Steam doivent être publics. Désactivé par défaut, tu peux l’arrêter à tout moment : tu ne gagnes plus rien et ton activité n’est plus lue pour l’XP ; l’XP déjà gagnée est conservée.
             </p>
             {!isSteamPlayXpEnabled() && (
               <p className="text-xs text-faint">Bientôt disponible : ce réglage est enregistré mais n’a pas encore d’effet.</p>
