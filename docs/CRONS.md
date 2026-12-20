@@ -16,13 +16,13 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/cron/community-guild-sync` | GET | Synchronisation de l’état des communautés Discord |
 | `/api/cron/discord-thread-cleanup` | GET | Nettoyage des fils Discord |
 | `/api/cron/free-game-discord` | GET | Préparation des annonces de jeux gratuits |
-| `/api/cron/monthly-tasks` | GET | Tâches mensuelles ; **purge à 30 jours du journal d'erreurs serveur** (`ServerErrorLog`, lu sur `/admin/erreurs`) : ce cron quotidien tourne même interrupteurs éteints, il doit donc rester planifié 1 fois par jour |
+| `/api/cron/monthly-tasks` | GET | Tâches mensuelles ; **purge à 30 jours du journal d'erreurs serveur** (`ServerErrorLog`, lu sur `/admin/erreurs`) : ce cron quotidien tourne même interrupteurs éteints, il doit donc rester planifié 1 fois par jour ; purge à 30 jours des compteurs `SteamPlayDay` (XP Steam) |
 | `/api/cron/notification-executor` | GET | Livraison de la file de notifications |
 | `/api/cron/refresh-discord-profiles` | GET | Rafraîchissement des profils Discord |
 | `/api/cron/reminders` | GET | Rappels de sessions ; balayages des espaces d'équipe (suppression des salons d'équipes dissoutes, reprise des équipes sans espace : 3 au plus par passage) |
 | `/api/cron/retention-cleanup` | GET | Nettoyage de rétention |
 | `/api/cron/steam-library-full-sync` | GET, POST | Synchronisation Steam complète |
-| `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale |
+| `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale ; réutilise aussi son passage pour l'XP gagnée en jouant (`STEAM_PLAY_XP_ENABLED`, éteint par défaut, aucun nouveau cron, aucun appel Steam de plus pour « En jeu maintenant »). Cadence déclarée par Maxime : environ 15 min avec pause nocturne (2 h-8 h), à confirmer par ChatGPT |
 | `/api/cron/game-rank-import` | GET | Import borné des rangs déclarés via Riot LoL/TFT, FACEIT et Hypixel, plus niveau Steam ; OFF si `GAME_RANK_IMPORT_ENABLED` absent ; aucun cron créé |
 | `/api/cron/booster-sync` | GET | Lecture REST de `premium_since` (soutiens Nitro) et des `roles` du membre (grade Irregular synchronisé depuis Discord, C008, `TOWER_IRREGULAR_DISCORD_ROLE_ID`) ; OFF si `DISCORD_BOOSTERS_ENABLED` absent ; aucun cron créé |
 | `/api/cron/hosting-usage` | GET | Alerte avant saturation de l'hébergement gratuit (taille de la base ; 200 sous 70 %, 503 au-delà, le moniteur externe prévient par e-mail) ; OFF si `HOSTING_ALERT_ENABLED` absent ; lecture seule ; aucun cron créé |

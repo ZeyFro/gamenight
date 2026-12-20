@@ -148,6 +148,8 @@ model User {
   gameRankImportCheckedAt  DateTime?
   platformSuggestions      PlatformConnectionSuggestion[]
   steamPublic              Boolean   @default(false)
+  // R01/E05 : XP gagnée en jouant sur Steam, choisie uniquement dans /profil/parametres (réglage de compte global, éteint par défaut).
+  steamPlayXpEnabled       Boolean   @default(false)
   preferredGameCategories  String[]  @default([])
   refusedGameCategories    String[]  @default([])
   gameRefusals             UserGameRefusal[]
@@ -241,6 +243,7 @@ model User {
   rouletteVetoes        RouletteVeto[]
   createdSessions       Session[]
   xpEvents              XpEvent[]
+  steamPlayDays         SteamPlayDay[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -1196,6 +1199,8 @@ enum XpReason {
   // l'ancien et le nouveau solde, `sourceId` = identifiant du `XpAdjustment`.
   // Garde les classements par période cohérents avec le solde corrigé.
   ADMIN_ADJUSTMENT
+  // R01 : XP gagnée en jouant sur Steam, une ligne par heure complète (sourceId `<jour Paris>:h<k>`), voir `steam-play-xp.ts`.
+  STEAM_PLAY
 }
 
 // Résultat "générique" d'une soirée (Axe 2) : podium 1er/2e/3e facultatif
@@ -1370,6 +1375,31 @@ model SessionRating {
 // Proposal pour VOTE — pas l'id du Vote lui-même, pour ne pas re-créditer
 // un aller-retour vote/dévote/revote sur la même proposition ; l'id du
 // user lui-même pour les XP "une seule fois dans la vie").
+// R01/E05 : compteur journalier du temps de jeu Steam compté pour l'XP (jour civil Europe/Paris). Collectif (communauté par défaut),
+// accès via le client scopé. Purgé à 30 jours par `monthly-tasks`. Voir `src/lib/steam-play-xp.ts`.
+model SteamPlayDay {
+  communityId       String
+  userId            String
+  dayKey            String    @db.VarChar(10)
+  minutes           Int       @default(0)
+  lastSampleAt      DateTime?
+  lastGame          String?   @db.VarChar(200)
+  lastAppId         Int?
+  streakStartedAt   DateTime?
+  paidHours         Int       @default(0)
+  // { "<appid>": playtime_forever (minutes) au premier échantillon du jour } : base du recoupement.
+  playtimeBaselines Json      @default("{}")
+  // Dernier écart cumulé playtime_forever - base (minutes) ; null = jamais recoupé = rien n'est payé.
+  playtimeDeltaMinutes Int?
+  playtimeCheckedAt DateTime?
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId, dayKey])
+  @@index([dayKey])
+}
+
 model XpEvent {
   communityId String
   id        String   @id @default(cuid())
