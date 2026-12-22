@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
 
   const CALLS = {
     getWeeklyShopScreen: () => reads.getWeeklyShopScreen(),
-    buyShopOfferAction: () => actions.buyShopOfferAction({ offerId: "offre" }),
+    buyShopOfferAction: () => actions.buyShopOfferAction({ offerId: "offre", alreadyPurchased: 0 }),
     equipShopCosmeticAction: () => actions.equipShopCosmeticAction({ itemId: "name-aurora" }),
     unequipShopCosmeticAction: () => actions.unequipShopCosmeticAction({ itemId: "name-aurora" }),
   };
@@ -114,7 +114,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
     });
 
     it.each([
-      ["buyShopOfferAction", { offerId: "" }], ["buyShopOfferAction", { offerId: { not: "x" } }], ["buyShopOfferAction", { offerId: "a b" }], ["buyShopOfferAction", null],
+      ["buyShopOfferAction", { offerId: "", alreadyPurchased: 0 }], ["buyShopOfferAction", { offerId: "offre" }], ["buyShopOfferAction", { offerId: "offre", alreadyPurchased: -1 }], ["buyShopOfferAction", { offerId: "offre", alreadyPurchased: "1" }], ["buyShopOfferAction", { offerId: { not: "x" } }], ["buyShopOfferAction", { offerId: "a b" }], ["buyShopOfferAction", null],
       ["equipShopCosmeticAction", {}], ["equipShopCosmeticAction", { itemId: 1 }], ["unequipShopCosmeticAction", { itemId: "x".repeat(65) }], ["unequipShopCosmeticAction", undefined],
     ] as const)("%s refuse %j", async (name, input) => {
       expect(await (actions[name] as (value: unknown) => Promise<unknown>)(input)).toMatchObject({ ok: false, reason: "invalid" });
@@ -123,8 +123,8 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
     it("limite de débit : 10 achats par minute, puis refus sans débit", async () => {
       await giveXp(1_000);
       const offer = await publish("name-aurora", 450);
-      for (let i = 0; i < 10; i += 1) expect(await actions.buyShopOfferAction({ offerId: "inconnue" })).toMatchObject({ reason: "refused" });
-      expect(await actions.buyShopOfferAction({ offerId: offer.id })).toMatchObject({ ok: false, reason: "rate_limited" });
+      for (let i = 0; i < 10; i += 1) expect(await actions.buyShopOfferAction({ offerId: "inconnue", alreadyPurchased: 0 })).toMatchObject({ reason: "refused" });
+      expect(await actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })).toMatchObject({ ok: false, reason: "rate_limited" });
       expect(await balance()).toBe(1_000);
     }, 30_000);
   });
@@ -150,7 +150,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
         expect(cards.map(({ id }) => id)).toContain(card.itemId);
       }
       expect(shop.next.offers.some((offer) => "id" in offer)).toBe(false);
-      expect(shop.current.offers[0]).toMatchObject({ id: expect.any(String), rarity: null, owned: false, purchasedThisWeek: false, affordable: false, buyBlocker: { code: "insufficient_xp" } });
+      expect(shop.current.offers[0]).toMatchObject({ id: expect.any(String), rarity: null, owned: false, purchased: 0, limit: 1, affordable: false, buyBlocker: { code: "insufficient_xp" } });
       expect(JSON.parse(JSON.stringify(shop))).toEqual(shop);
       expect(JSON.stringify(shop)).not.toContain("jamais-publique");
     });
@@ -202,13 +202,13 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
       const offer = await publish("name-aurora", 450);
       await giveXp(1_000, other);
       signIn(other);
-      expect(await actions.buyShopOfferAction({ offerId: offer.id })).toEqual({ ok: true });
+      expect(await actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })).toEqual({ ok: true });
       expect(await actions.equipShopCosmeticAction({ itemId: "name-aurora" })).toEqual({ ok: true });
       await giveCosmetic("color-mint", userId, otherCommunityId);
       signIn(userId);
       const shop = await screen();
       expect(shop).toMatchObject({ xpBalance: 0, inventory: [], equipped: [] });
-      expect(shop.current.offers[0]).toMatchObject({ owned: false, purchasedThisWeek: false });
+      expect(shop.current.offers[0]).toMatchObject({ owned: false, purchased: 0 });
     });
   });
 
@@ -218,20 +218,20 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
       await giveXp(1_000);
       await giveXp(1_000, victim);
       const offer = await publish("name-aurora", 450);
-      const forged = { offerId: offer.id, userId: victim, communityId: otherCommunityId, priceXp: 1 };
+      const forged = { offerId: offer.id, alreadyPurchased: 0, userId: victim, communityId: otherCommunityId, priceXp: 1 };
       expect(await actions.buyShopOfferAction(forged)).toEqual({ ok: true });
       expect([await balance(), await balance(victim)]).toEqual([550, 1_000]);
       expect(await db.shopPurchase.findMany()).toMatchObject([{ communityId, userId, itemId: "name-aurora", priceXp: 450 }]);
       expect(mocks.revalidate.mock.calls).toEqual([["/"], ["/profil"], ["/profil/boutique"], ["/profil/personnalisation"]]);
       const shop = await screen();
-      expect(shop.current.offers[0]).toMatchObject({ owned: true, purchasedThisWeek: true, buyBlocker: { code: "purchased_this_week" } });
+      expect(shop.current.offers[0]).toMatchObject({ owned: true, purchased: 1, buyBlocker: { code: "purchased_this_week" } });
       expect(shop.inventory).toMatchObject([{ itemId: "name-aurora", source: "ROTATION_PURCHASE", equipped: false, canEquip: true, acquiredAt: expect.any(String) }]);
     });
 
     it("double clic simultané : un seul débit, un seul achat", async () => {
       await giveXp(1_000);
       const offer = await publish("tcg-booster", 150, { kind: "BOOSTER" });
-      const results = await Promise.all([1, 2, 3].map(() => actions.buyShopOfferAction({ offerId: offer.id })));
+      const results = await Promise.all([1, 2, 3].map(() => actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })));
       expect(results.filter((result) => result.ok)).toHaveLength(1);
       for (const result of results) if (!result.ok) expect(result).toMatchObject({ reason: "refused", error: expect.stringContaining("aucun XP n'a été débité") });
       expect(await balance()).toBe(850);
@@ -239,11 +239,25 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
       expect((await db.boosterBalance.findFirstOrThrow()).count).toBe(1);
     });
 
+    it("booster : 3 par semaine, un par nombre affiché, puis limite sans débit", async () => {
+      await giveXp(1_000);
+      const offer = await publish("tcg-booster", 150, { kind: "BOOSTER" });
+      for (const bought of [0, 1, 2]) {
+        expect((await screen()).current.offers[0]).toMatchObject({ purchased: bought, limit: 3, buyBlocker: null });
+        const calls = [1, 2].map(() => actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: bought }));
+        expect((await Promise.all(calls)).filter((result) => result.ok)).toHaveLength(1);
+      }
+      expect((await screen()).current.offers[0]).toMatchObject({ purchased: 3, buyBlocker: { code: "purchased_this_week", message: "Limite atteinte : 3 par semaine." } });
+      expect(await actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 3 })).toMatchObject({ ok: false, error: expect.stringContaining("limite de la semaine") });
+      expect(await balance()).toBe(550);
+      expect((await db.boosterBalance.findFirstOrThrow()).count).toBe(3);
+    });
+
     it("offre inconnue, d'une autre semaine, au-dessus du solde ou masquée : refus en français, rien d'écrit", async () => {
       await giveXp(100);
       const now = new Date();
       const buy = async (offerId: string) => {
-        const result = await actions.buyShopOfferAction({ offerId });
+        const result = await actions.buyShopOfferAction({ offerId, alreadyPurchased: 0 });
         return result.ok ? "ok" : `${result.reason} ${result.error}`;
       };
       const past = await publish("name-aurora", 50, { weekKey: getPreviousShopWeek(now).weekKey });

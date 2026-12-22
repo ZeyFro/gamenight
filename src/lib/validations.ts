@@ -342,6 +342,6 @@ export const albumGameKeySchema = z.string().regex(/^[^\u0000-\u001f\u007f]{1,80
 /** Toute rareté connue : le service refuse Mythique et Sommet par une phrase précise. */
 export const craftInputSchema = z.object({ gameKey: albumGameKeySchema, rarity: z.enum(ALBUM_RARITY_ORDER) });
 
-/** Boutique de la semaine (docs/BOUTIQUE_ROTATION.md) : un identifiant seulement. Prix, membre et communauté ne viennent jamais du client. */
-export const shopOfferInputSchema = z.object({ offerId: databaseIdSchema });
+/** Boutique de la semaine (docs/BOUTIQUE_ROTATION.md) : un identifiant, et pour l'achat le nombre déjà acheté AFFICHÉ (garde contre le double clic). Prix, membre et communauté ne viennent jamais du client. */
+export const shopOfferInputSchema = z.object({ offerId: databaseIdSchema, alreadyPurchased: z.number().int().min(0).max(100) });
 export const shopCosmeticInputSchema = z.object({ itemId: databaseIdSchema });

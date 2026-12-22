@@ -171,7 +171,7 @@ Mêmes conventions que les cartes ([CARTES_MISSIONS_ECRANS.md](CARTES_MISSIONS_E
 | Champ | Contenu |
 | --- | --- |
 | `xpBalance` | solde dépensable |
-| `current` | `weekKey`, `endsAt` et `msRemaining` (compte à rebours), `offers` avec `id`, `owned`, `purchasedThisWeek`, `affordable`, `buyBlocker` (`null` = achetable, sinon `code` et `message`) |
+| `current` | `weekKey`, `endsAt` et `msRemaining` (compte à rebours), `offers` avec `id`, `owned`, `purchased` et `limit` (exemplaires de la semaine), `affordable`, `buyBlocker` (`null` = achetable, sinon `code` et `message`) |
 | `next` | `weekKey`, `startsAt`, `notice`, `offers` sans `id` (non achetables) |
 | `inventory` | cosmétiques possédés : `source`, `acquiredAt`, `equipped`, `canEquip` |
 | `equipped` | choix enregistrés, un par type au plus |
@@ -184,12 +184,12 @@ Mêmes conventions que les cartes ([CARTES_MISSIONS_ECRANS.md](CARTES_MISSIONS_E
 
 | Action | Effet | Limite |
 | --- | --- | --- |
-| `buyShopOfferAction({ offerId })` | achète une offre de la semaine courante | 10 par minute |
+| `buyShopOfferAction({ offerId, alreadyPurchased })` | achète un exemplaire d'une offre de la semaine courante | 10 par minute |
 | `equipShopCosmeticAction({ itemId })` | équipe, remplace celui du même type | 20 par minute (commune avec retirer) |
 | `unequipShopCosmeticAction({ itemId })` | retire CET article ; s'il n'est pas équipé, rien ne change et la réponse est `ok` | idem |
 
 - Succès : `{ ok: true }` ; les pages concernées sont revalidées, le nouveau solde vient de la lecture. Refus : `error` est une phrase affichable.
-- Double clic : un seul débit, le second appel est refusé (`aucun XP n'a été débité`). Désactiver le bouton pendant l'attente.
+- `alreadyPurchased` : la valeur `purchased` AFFICHÉE. Double clic : un seul débit, le second appel envoie le même nombre et est refusé. Désactiver le bouton pendant l'attente.
 - Le prix ne s'envoie jamais : une offre publiée est figée, donc le prix affiché est le prix débité. Page restée ouverte après le lundi 00:00 : refus « La boutique a changé de semaine ».
 
 Test : `src/app/profil/boutique/rotation.integration.test.ts`.

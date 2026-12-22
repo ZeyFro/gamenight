@@ -7,6 +7,7 @@ import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view
 import { getShopItem, type CosmeticKind } from "@/lib/xp-shop";
 import { getEquippedCosmetics, type EquipKind } from "./equip-service";
 import { getShopInventory, type ShopInventorySource } from "./inventory-service";
+import { weeklyPurchaseLimit } from "./config";
 import type { ShopOfferKind } from "./rotation-rules";
 import { getShopRotation, type ShopOfferPreview } from "./rotation-service";
 
@@ -53,7 +54,10 @@ export interface ShopPreviewOffer {
 export interface ShopCurrentOffer extends ShopPreviewOffer {
   /** À passer à `buyShopOfferAction`. */
   id: string;
-  purchasedThisWeek: boolean;
+  /** Exemplaires achetés cette semaine, à passer tel quel à `buyShopOfferAction` (`alreadyPurchased`). */
+  purchased: number;
+  /** Exemplaires permis par semaine : 3 boosters, sinon 1. */
+  limit: number;
   /** Le solde couvre le prix (indépendant de la possession). */
   affordable: boolean;
   /** `null` = achetable maintenant ; sinon la raison, affichable telle quelle. */
@@ -100,8 +104,8 @@ function describeOffer(offer: ShopOfferPreview, cards: ReadonlyMap<string, CardV
   return cosmetic && { ...base, typeLabel: cosmetic.typeLabel, name: cosmetic.name, description: cosmetic.description, cosmetic, owned: ownedIds.has(itemId) };
 }
 
-function buyBlocker(offer: ShopPreviewOffer, purchasedThisWeek: boolean, xpBalance: number): ShopCurrentOffer["buyBlocker"] {
-  if (purchasedThisWeek) return { code: "purchased_this_week", message: "Déjà acheté cette semaine." };
+function buyBlocker(offer: ShopPreviewOffer, purchased: number, limit: number, xpBalance: number): ShopCurrentOffer["buyBlocker"] {
+  if (purchased >= limit) return { code: "purchased_this_week", message: limit > 1 ? `Limite atteinte : ${limit} par semaine.` : "Déjà acheté cette semaine." };
   if (offer.owned) return { code: "already_owned", message: "Tu possèdes déjà cet article." };
   if (xpBalance < offer.priceXp) return { code: "insufficient_xp", message: `Il te manque ${offer.priceXp - xpBalance} XP.` };
   return null;
@@ -117,14 +121,14 @@ export async function readWeeklyShop({ userId, communityId }: SessionMember, now
   const cardIds = [...current.offers, ...next.offers].filter((offer) => offer.kind === "WEEKLY_CARD").map((offer) => offer.itemId);
   const [stats, purchases, inventory, equipment, cardRows] = await Promise.all([
     scopedDb.communityMemberStats.findUnique({ where: { communityId_userId: { communityId, userId } }, select: { xpBalance: true } }),
-    scopedDb.shopPurchase.findMany({ where: { communityId, userId, weekKey: current.weekKey }, select: { itemId: true } }),
+    scopedDb.shopPurchase.findMany({ where: { communityId, userId, weekKey: current.weekKey }, select: { itemId: true, quantity: true } }),
     getShopInventory(userId, communityId, now),
     getEquippedCosmetics(userId, communityId),
     cardIds.length > 0 ? prisma.card.findMany({ where: { id: { in: cardIds } }, select: CARD_VIEW_SELECT }) : [],
   ]);
 
   const xpBalance = stats?.xpBalance ?? 0;
-  const purchased = new Set(purchases.map((row) => row.itemId));
+  const quantities = new Map(purchases.map((row) => [row.itemId, row.quantity]));
   const ownedIds = new Set<string>(inventory.items.map((item) => item.itemId));
   const equippedIds = new Set<string>(equipment.equipped.map((item) => item.itemId));
   const cards = new Map(cardRows.map((row) => [row.id, toCardView(row)]));
@@ -139,8 +143,9 @@ export async function readWeeklyShop({ userId, communityId }: SessionMember, now
       offers: current.offers.flatMap((row) => {
         const offer = describeOffer(row, cards, ownedIds);
         if (!offer) return [];
-        const purchasedThisWeek = purchased.has(row.itemId);
-        return [{ ...offer, id: row.id, purchasedThisWeek, affordable: xpBalance >= row.priceXp, buyBlocker: buyBlocker(offer, purchasedThisWeek, xpBalance) }];
+        const purchased = quantities.get(row.itemId) ?? 0;
+        const limit = weeklyPurchaseLimit(row.kind);
+        return [{ ...offer, id: row.id, purchased, limit, affordable: xpBalance >= row.priceXp, buyBlocker: buyBlocker(offer, purchased, limit, xpBalance) }];
       }),
     },
     next: {
