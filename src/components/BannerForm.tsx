@@ -93,9 +93,13 @@ function BannerPreview({ url }: { url: string | null }) {
  */
 export function BannerForm({
   initialUrl,
+  initialPreviewUrl,
   uploadEnabled,
 }: {
+  /** Adresse enregistrée : le champ doit la garder, le vider effacerait la bannière à l'enregistrement. */
   initialUrl: string | null;
+  /** Aperçu de cette même bannière : l'image fixe sous le niveau requis (`bannerUrlForDisplay`). */
+  initialPreviewUrl: string | null;
   uploadEnabled: boolean;
 }) {
   const [mode, setMode] = useState<"url" | "upload">("url");
@@ -154,7 +158,7 @@ export function BannerForm({
 
       {mode === "url" ? (
         <form action={setBannerUrlAction} className="flex flex-col gap-3">
-          <BannerPreview url={url} />
+          <BannerPreview url={url === (initialUrl ?? "") ? initialPreviewUrl : url} />
           <input
             type="url"
             name="bannerUrl"
