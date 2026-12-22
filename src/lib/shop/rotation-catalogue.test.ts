@@ -5,7 +5,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import { PROFILE_COSMETICS } from "@/lib/profile-cosmetics";
 import { XP_SHOP_ITEMS } from "@/lib/xp-shop";
-import { isShopCosmeticId, SHOP_ROTATION_CATALOGUE } from "./rotation-catalogue";
+import { isShopCosmeticId, SHOP_COSMETIC_POOL, SHOP_ROTATION_CATALOGUE, shopOfferPrice, toShopCosmeticPool } from "./rotation-catalogue";
 import { validateShopCatalogue, type ShopOfferInput } from "./rotation-rules";
 
 const ctx = { isShopCosmetic: isShopCosmeticId };
@@ -26,6 +26,20 @@ describe("isShopCosmeticId", () => {
     expect(isShopCosmeticId(XP_SHOP_ITEMS[0].id)).toBe(true);
     expect(isShopCosmeticId(earnedCosmeticId)).toBe(false);
     expect(isShopCosmeticId("inconnu")).toBe(false);
+  });
+});
+
+describe("aucune bannière (décision de Maxime)", () => {
+  it("la réserve n'en contient pas, même si une bannière en vente est ajoutée au catalogue plus tard", () => {
+    expect(SHOP_COSMETIC_POOL.filter((item) => item.kind === "BANNER_FX")).toEqual([]);
+    const later = toShopCosmeticPool([{ id: "banner-future", kind: "BANNER_FX", price: 500 }, { id: "fx-future", kind: "EFFECT", price: 500 }]);
+    expect(later).toEqual([{ id: "fx-future", kind: "EFFECT", price: 500 }]);
+  });
+
+  it.each(["banner-aurora", "banner-nebula", "banner-season"])("%s : saisie manuelle refusée, sans prix", (itemId) => {
+    expect(isShopCosmeticId(itemId)).toBe(false);
+    expect(shopOfferPrice("COSMETIC", itemId)).toBeNull();
+    expect(validateShopCatalogue([offer({ kind: "COSMETIC", itemId })], ctx).join()).toMatch(/non vendable en boutique/);
   });
 });
 

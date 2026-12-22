@@ -74,6 +74,31 @@ describe.skipIf(!TEST_DATABASE_URL)("personnalisation du profil : PostgreSQL", (
     expect(view?.showcase.map((badge) => badge.id).sort()).toEqual([ids.b1, ids.b2, ids.b3].sort());
   });
 
+  it("bannières retirées de la vente : achat refusé sans débit ; un acheteur garde, équipe, affiche et déséquipe la sienne", async () => {
+    for (const id of ["banner-aurora", "banner-nebula", "banner-season"]) expect(await shop.buyShopItem(ids.owner, ids.community, id), id).toBe("invalid");
+    expect(await lib.saveCustomization(ids.owner, ids.community, { bannerFxId: "banner-aurora" })).toBe("not_owned");
+    const stats = () => db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId: ids.community, userId: ids.owner } } });
+    expect(await stats()).toMatchObject({ xpTotal: 2_000, xpBalance: 2_000 });
+    expect(await db.xpEvent.count()).toBe(0);
+    expect(await db.communityMemberCosmetic.count()).toBe(0);
+
+    // Acheté avant le retrait de la vente.
+    await db.communityMemberCosmetic.create({ data: { communityId: ids.community, userId: ids.owner, itemId: "banner-aurora" } });
+    expect((await lib.getCustomizationState(ids.owner, ids.community)).owned.has("banner-aurora")).toBe(true);
+    expect(await lib.saveCustomization(ids.owner, ids.community, { bannerFxId: "banner-nebula" })).toBe("not_owned");
+    expect(await lib.saveCustomization(ids.owner, ids.community, { bannerFxId: "banner-aurora" })).toBe("saved");
+    expect((await present())?.bannerFx?.id).toBe("banner-aurora");
+    expect(await shop.buyShopItem(ids.owner, ids.community, "banner-aurora")).toBe("invalid");
+    expect(await lib.saveCustomization(ids.owner, ids.community, { bannerFxId: null })).toBe("saved");
+    expect((await present())?.bannerFx).toBeNull();
+    expect((await stats()).xpBalance).toBe(2_000);
+
+    // La bannière de saison reste une récompense : équipable dès que le droit gagné existe.
+    await db.profileEntitlement.create({ data: { communityId: ids.community, userId: ids.owner, key: "banner-season", source: "EARNED", startsAt: new Date("2026-01-01T00:00:00Z") } });
+    expect(await lib.saveCustomization(ids.owner, ids.community, { bannerFxId: "banner-season" })).toBe("saved");
+    expect((await present())?.bannerFx?.id).toBe("banner-season");
+  });
+
   it("stocke les badges de la vitrine par identifiant et refuse un badge non débloqué", async () => {
     expect(await lib.saveCustomization(ids.owner, ids.community, { showcaseBadgeIds: [ids.b1, ids.b2, ids.b4] })).toBe("showcase_locked");
     expect(await lib.saveCustomization(ids.owner, ids.community, { showcaseBadgeIds: [ids.b1, ids.b2, ids.b3] })).toBe("saved");

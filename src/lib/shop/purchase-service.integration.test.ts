@@ -146,6 +146,17 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat (Postgres local)
     expect(await db.shopPurchase.count()).toBe(0);
   });
 
+  it("bannière : refusée même avec une offre en base, sans débit, possédée ou non", async () => {
+    const banner = await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "COSMETIC", itemId: "banner-aurora", priceXp: PRICE, position: 1 } });
+    expect(await svc.purchaseShopOffer(userId, communityId, banner.id, NOW)).toBe("invalid");
+    await db.communityMemberCosmetic.create({ data: { communityId, userId, itemId: "banner-aurora" } });
+    expect(await svc.purchaseShopOffer(userId, communityId, banner.id, NOW)).toBe("invalid");
+    expect(await db.communityMemberStats.findUniqueOrThrow({ where: key() })).toMatchObject({ xpTotal: 900, xpLifetime: 1_200, xpBalance: 500 });
+    expect(await db.xpEvent.count({ where: { userId } })).toBe(0);
+    expect(await db.shopPurchase.count()).toBe(0);
+    expect((await inv.getShopInventory(userId, communityId, NOW)).items).toMatchObject([{ itemId: "banner-aurora", source: "SHOP_PURCHASE" }]);
+  });
+
   it("booster et carte de la semaine : « unsupported », aucune écriture", async () => {
     const booster = await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "BOOSTER", itemId: "tcg-booster", priceXp: PRICE, position: 1 } });
     const card = await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "WEEKLY_CARD", itemId: "carte-x", priceXp: PRICE, position: 2 } });

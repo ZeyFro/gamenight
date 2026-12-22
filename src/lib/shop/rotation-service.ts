@@ -5,7 +5,7 @@ import { getProfileCosmetic, isProfileCustomizationEnabled } from "@/lib/profile
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
 import { isShopRotationEnabled, WEEKLY_CARD_RARITY } from "./config";
-import { SHOP_ROTATION_CATALOGUE } from "./rotation-catalogue";
+import { isShopCosmeticId, SHOP_ROTATION_CATALOGUE } from "./rotation-catalogue";
 import { planShopWeek, type PlannedOffer } from "./rotation-plan";
 import type { ShopOfferInput, ShopOfferKind } from "./rotation-rules";
 import { getNextShopWeek, getPreviousShopWeek, getShopWeek } from "./rotation-week";
@@ -73,7 +73,7 @@ async function ensureCurrentWeek(now: Date, catalogue: readonly ShopOfferInput[]
   }, PUBLISH_TX_OPTIONS);
 }
 
-/** Masque, sans toucher aux lignes figées, ce qui n'est pas vendable à cet instant (interrupteurs éteints, carte retirée ou devenue exclusive). */
+/** Masque, sans toucher aux lignes figées, ce qui n'est pas vendable à cet instant (interrupteurs éteints, cosmétique retiré de la vente, carte retirée ou devenue exclusive). */
 async function sellableNow(cardIds: string[]): Promise<(offer: ShopOfferPreview) => boolean> {
   const tcg = isTcgEnabled();
   const profile = isProfileCustomizationEnabled();
@@ -82,7 +82,7 @@ async function sellableNow(cardIds: string[]): Promise<(offer: ShopOfferPreview)
   return (offer) => {
     if (offer.kind === "BOOSTER") return tcg;
     if (offer.kind === "WEEKLY_CARD") return sellableCards.has(offer.itemId);
-    return profile || !getProfileCosmetic(offer.itemId);
+    return isShopCosmeticId(offer.itemId) && (profile || !getProfileCosmetic(offer.itemId));
   };
 }
 
