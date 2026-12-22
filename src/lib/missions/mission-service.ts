@@ -90,13 +90,13 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
   if (!tcgUsable) return ctx;
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
   const [inventory, balances, activeCards] = await Promise.all([
-    scopedDb.cardInventory.findMany({ where: { communityId, userId, quantity: { gt: 1 } }, select: { quantity: true, card: { select: { metadata: true } } } }),
+    scopedDb.cardInventory.findMany({ where: { communityId, userId, quantity: { gt: 1 } }, select: { quantity: true, card: { select: { rarity: true, metadata: true } } } }),
     scopedDb.fragmentBalance.findMany({ where: { communityId, userId, amount: { gt: 0 } }, select: { rarity: true, amount: true } }),
     prisma.card.findMany({ where: { active: true }, select: { rarity: true, metadata: true } }),
   ]);
   const fragments: Partial<Record<(typeof balances)[number]["rarity"], number>> = {};
   for (const row of balances) fragments[row.rarity] = row.amount;
-  const facts = deriveTcgFacts(inventory.map(r => ({ quantity: r.quantity, metadata: r.card.metadata })), fragments, activeCards);
+  const facts = deriveTcgFacts(inventory.map(r => ({ rarity: r.card.rarity, quantity: r.quantity, metadata: r.card.metadata })), fragments, activeCards);
   let hasFriend = false;
   if (facts.hasTradableSpare) {
     const friendships = await prisma.friendship.findMany({

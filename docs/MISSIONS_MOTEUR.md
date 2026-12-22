@@ -31,6 +31,7 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 | `CARD_TRADED` Réaliser N échange | — | 2 · 1 | TCG utilisable ET au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif) |
 
 - **Jour ≠ semaine** : « soirée validée » et « partie avec des potes » ne sont plus tirées au jour (décision du propriétaire) ; elles restent hebdomadaires avec leurs poids. Les missions du jour déjà tirées avant ce changement ne sont pas modifiées (aucun rattrapage) et continuent de progresser.
+- Une rareté sans barème (Mythique, Sommet) n'est ni recyclable ni fabricable : ses doublons ne comptent pas pour le recyclage et ses cartes ne comptent pas pour la fabrication ; elles restent échangeables.
 - `steamShared` (`MissionContext`) = `isSteamPlayXpEnabled()` ET `sharesSteamActivity(user)`.
 
 ### Faisabilité des missions du jour (solo)
