@@ -251,6 +251,7 @@ model User {
   cardXpBoosts          CardXpBoost[]
   fragmentBalances      FragmentBalance[]
   missionAssignments    MissionAssignment[]
+  shopPurchases         ShopPurchase[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -4867,4 +4868,46 @@ model MissionAssignment {
 
   @@unique([communityId, userId, scope, periodKey, slot])
   @@index([userId])
+}
+
+// V03 : offres de la boutique tournante. Catalogue COMMUN à l'application (aucun communityId, aucune colonne userId : rien à scoper, à exporter ni à supprimer
+// avec un compte). Écrite seulement par la première lecture de la semaine (`src/lib/shop/rotation-service.ts`) : une semaine qui a au moins une ligne est publiée et
+// figée (jamais modifiée ni supprimée). `itemId` d'une WEEKLY_CARD = `Card.id`. `weekKey` = semaine ISO Europe/Paris « AAAA-Www » ; `kind` en texte (COSMETIC, BOOSTER, WEEKLY_CARD),
+// validé par le code, sans enum SQL (retour arrière et ajout de types sans migration). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
+model ShopOffer {
+  id        String   @id @default(cuid())
+  weekKey   String   @db.VarChar(8)
+  kind      String   @db.VarChar(16)
+  itemId    String   @db.VarChar(64)
+  priceXp   Int
+  position  Int
+  createdAt DateTime @default(now())
+
+  purchases ShopPurchase[]
+
+  @@unique([weekKey, itemId])
+  @@index([weekKey, position])
+}
+
+// V03 (PR B) : achats de la boutique tournante, un par (communauté, membre, semaine, article). Collectif (communityId obligatoire, FK vers User comme les autres
+// tables de progression). L'UNIQUE (communityId, userId, weekKey, itemId) est la protection DE DERNIER RECOURS contre le double achat (le contrôle sous verrou de la
+// ligne de stats passe d'abord). `priceXp` copie le prix PAYÉ (celui de ShopOffer au moment de l'achat) ; `kind` et `itemId` copient l'offre. Écrit seulement par
+// `purchaseShopOffer` (src/lib/shop/purchase-service.ts). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
+model ShopPurchase {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  weekKey     String   @db.VarChar(8)
+  offerId     String
+  kind        String   @db.VarChar(16)
+  itemId      String   @db.VarChar(64)
+  priceXp     Int
+  createdAt   DateTime @default(now())
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offer ShopOffer @relation(fields: [offerId], references: [id])
+
+  @@unique([communityId, userId, weekKey, itemId])
+  @@index([userId])
+  @@index([offerId])
 }
