@@ -1,0 +1,18 @@
+-- Retour arrière MANUEL de 20261222120000_card_rarity_mythic_summit (jamais exécuté automatiquement).
+-- Rien à défaire par défaut : PostgreSQL ne retire pas proprement une valeur d'enum. Les valeurs 'MYTHIC' et 'SUMMIT' sont inoffensives
+-- pour l'ancien code tant qu'aucune carte ne les utilise ; la migration utilise ADD VALUE IF NOT EXISTS, donc elle se rejoue sans erreur.
+-- Préférer revenir au code précédent (Instant Rollback Vercel) et laisser les valeurs en place.
+--
+-- Procédure SÛRE pour retirer vraiment les valeurs (décision du propriétaire, après sauvegarde Neon, code antérieur déjà déployé) :
+--   1. Vérifier qu'aucune ligne n'utilise ces raretés (tout doit renvoyer 0) :
+--        SELECT COUNT(*) FROM "Card" WHERE "rarity" IN ('MYTHIC', 'SUMMIT');
+--        SELECT COUNT(*) FROM "FragmentBalance" WHERE "rarity" IN ('MYTHIC', 'SUMMIT');
+--      Sinon : désactiver ou supprimer ces cartes à la main d'abord (les inventaires pointent dessus), ne rien forcer.
+--   2. Dans UNE transaction, recréer le type sans les deux valeurs :
+--        ALTER TYPE "CardRarity" RENAME TO "CardRarity_old";
+--        CREATE TYPE "CardRarity" AS ENUM ('COMMON', 'RARE', 'EPIC', 'LEGENDARY');
+--        ALTER TABLE "Card" ALTER COLUMN "rarity" TYPE "CardRarity" USING "rarity"::text::"CardRarity";
+--        ALTER TABLE "FragmentBalance" ALTER COLUMN "rarity" TYPE "CardRarity" USING "rarity"::text::"CardRarity";
+--        DROP TYPE "CardRarity_old";
+--      (les index "Card_active_rarity_idx" et la clé de FragmentBalance sont reconstruits par ALTER COLUMN TYPE).
+SELECT 1;

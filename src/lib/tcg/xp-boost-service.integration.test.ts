@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boost d'XP par doublon (Postgres loca
     if (cId) await db.membership.create({ data: { communityId: cId, userId: u.id, status: "ACTIVE" } });
     return u;
   };
-  const makeCard = (rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY", metadata: object = {}) =>
+  const makeCard = (rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" | "SUMMIT", metadata: object = {}) =>
     db.card.create({ data: { code: `card-${++serial}`, name: `Carte ${serial}`, rarity, metadata } });
   const give = (userId: string, cardId: string, quantity: number) =>
     db.cardInventory.upsert({
@@ -99,6 +99,13 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boost d'XP par doublon (Postgres loca
     expect(await qty(u.id, single.id)).toBe(1);
     expect(await qty(u.id, excl.id)).toBe(4);
     expect(await qty(outsider.id, other.id)).toBe(5);
+    expect(await db.cardXpBoost.count()).toBe(0);
+  });
+
+  it.each(["MYTHIC", "SUMMIT"] as const)("une carte %s ne donne aucun boost d'XP tant que son barème n'est pas fixé : refus sans écriture", async (rarity) => {
+    const u = await makeUser(); const card = await makeCard(rarity); await give(u.id, card.id, 3);
+    expect(await svc.consumeCardForXpBoost(u.id, communityId, card.id)).toEqual({ ok: false, error: "Cette rareté ne peut pas encore être utilisée pour un boost d'XP." });
+    expect(await qty(u.id, card.id)).toBe(3);
     expect(await db.cardXpBoost.count()).toBe(0);
   });
 

@@ -11,8 +11,8 @@ import type { CardRarity } from "@prisma/client";
  *  - Le pourcentage est arrondi à l'entier INFÉRIEUR : « 100 % » signifie vraiment complet.
  */
 
-/** Ordre croissant des raretés (même ordre que l'enum Prisma `CardRarity`). Mythique et Sommet (T02) s'ajouteront à la fin. */
-export const ALBUM_RARITY_ORDER: readonly CardRarity[] = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
+/** Ordre croissant des raretés (même ordre que l'enum Prisma `CardRarity`). Mythique et Sommet (T02) en dernier. */
+export const ALBUM_RARITY_ORDER: readonly CardRarity[] = ["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "SUMMIT"];
 
 export function rarityRank(rarity: CardRarity): number {
   return ALBUM_RARITY_ORDER.indexOf(rarity);

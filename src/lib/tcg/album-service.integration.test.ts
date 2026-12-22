@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", async () => {
 
 if (!TEST_DATABASE_URL) console.warn("[tcg-album] Postgres local absent : intégrations SKIPPÉES.");
 
-type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
+type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" | "SUMMIT";
 
 describe.skipIf(!TEST_DATABASE_URL)("TCG : album (Postgres local)", () => {
   let db: import("@prisma/client").PrismaClient;
@@ -84,6 +84,26 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : album (Postgres local)", () => {
       expect(album.totals.overall.owned).toBe(0);
     });
 
+    it("Mythique et Sommet : cartes créables et possédées, renvoyées en dernier dans l'ordre croissant, avec leurs totaux", async () => {
+      const u = await makeUser();
+      const summit = await makeCard("SUMMIT", "s-01");
+      const mythic = await makeCard("MYTHIC", "m-01");
+      await makeCard("MYTHIC", "m-02");
+      const legendary = await makeCard("LEGENDARY", "l-01");
+      await makeCard("COMMON", "c-01");
+      await give(u.id, summit.id, 1);
+      await give(u.id, mythic.id, 2);
+      await give(u.id, legendary.id, 1);
+      const album = await svc.getAlbum(u.id, communityId);
+      expect(album.entries.map((e) => [e.code, e.rarity, e.owned])).toEqual([
+        ["c-01", "COMMON", false], ["l-01", "LEGENDARY", true], ["m-01", "MYTHIC", true], ["m-02", "MYTHIC", false], ["s-01", "SUMMIT", true],
+      ]);
+      expect(album.totals.byRarity.MYTHIC).toEqual({ owned: 1, total: 2, percent: 50 });
+      expect(album.totals.byRarity.SUMMIT).toEqual({ owned: 1, total: 1, percent: 100 });
+      expect(album.totals.overall).toEqual({ owned: 3, total: 5, percent: 60 });
+      expect((await svc.getAlbum(u.id, communityId, { rarity: "SUMMIT" })).entries.map((e) => e.code)).toEqual(["s-01"]);
+    });
+
     it("totaux par rareté et global, complétion arrondie vers le bas", async () => {
       const u = await makeUser();
       const cards = [
@@ -147,7 +167,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : album (Postgres local)", () => {
     it("une rareté inconnue donne une liste vide, pas tout le catalogue", async () => {
       const u = await makeUser();
       await makeCard("COMMON", "a");
-      const album = await svc.getAlbum(u.id, communityId, { rarity: "MYTHIC" as never });
+      const album = await svc.getAlbum(u.id, communityId, { rarity: "LEGENDAIRE" as never });
       expect(album.entries).toEqual([]);
       expect(album.totals.overall.total).toBe(1);
     });

@@ -41,7 +41,7 @@ const COLLECTIVE_MODELS = [
   // les badges gagnés deviennent collectifs.
   "Badge", "UserBadge",
   // TCG (T04/T05) : inventaire, boosters, journal et fragments sont collectifs (communityId obligatoire). `Card` est un catalogue global.
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger",
   // Missions (R08) : attributions par membre et par période, collectives (communityId obligatoire).
   "MissionAssignment",
   // Boutique tournante (V03, PR B) : achats par membre et par semaine, collectifs (communityId obligatoire).
