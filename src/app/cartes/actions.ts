@@ -16,11 +16,16 @@ import { cardInputSchema, craftInputSchema, noInputSchema, recycleInputSchema, s
 /**
  * Actions des cartes (contrat : docs/CARTES_MISSIONS_ECRANS.md). Une server action ne répond qu'à un POST : ne JAMAIS en appeler une
  * pendant un rendu, sinon une simple visite agirait (garde : `src/app/cartes/booster-opening-guard.test.ts`).
- * L'écran qui affiche ces données ajoute son propre chemin à revalider.
+ * Chaque écran qui affiche ces données ajoute son propre chemin à revalider.
  */
 
 /** Plusieurs boosters ou doublons traités à la suite : un peu plus que les 10 actions par minute habituelles. */
 const BURST_LIMIT = { limit: 20 };
+
+/** Ouvrir, recycler et fabriquer font avancer des missions. */
+function refreshMissions(result: { ok: boolean }) {
+  if (result.ok) revalidatePath("/missions");
+}
 
 /** Achète UN booster avec le solde d'XP. Chaque appel réussi est un achat : désactiver le bouton pendant l'attente. */
 export async function buyBoosterAction(): Promise<ActionResult<{ boosters: number; xpBalance: number }>> {
@@ -40,29 +45,34 @@ export async function openBoosterAction(): Promise<ActionResult<{ cards: OpenedC
     ({ userId, communityId }) => openBooster(userId, communityId),
   );
   if (result.ok) revalidatePath("/cartes");
+  refreshMissions(result);
   return result;
 }
 
 export async function recycleCardAction(
   input: { cardId: string; count?: number },
 ): Promise<ActionResult<{ recycled: number; fragmentsGained: number; rarity: RecyclableRarity; fragments: number; copiesLeft: number }>> {
-  return runMemberAction(
+  const result = await runMemberAction(
     { name: "tcgRecycle", enabled: isTcgEnabled(), schema: recycleInputSchema, input, rateLimit: BURST_LIMIT },
     async (member, { cardId, count }) => {
       if (!(await ownsCard(member, cardId))) return { ok: false, error: NOT_OWNED_CARD };
       return recycleDuplicates(member.userId, member.communityId, cardId, count);
     },
   );
+  refreshMissions(result);
+  return result;
 }
 
 /** Fabrique une carte au hasard parmi celles qui manquent dans un jeu et une rareté. `gameKey` : `AlbumGame.key`. */
 export async function craftCardAction(
   input: { gameKey: string; rarity: CardRarity },
 ): Promise<ActionResult<{ card: CardView; cost: number; fragments: number }>> {
-  return runMemberAction(
+  const result = await runMemberAction(
     { name: "tcgCraft", enabled: isTcgEnabled(), schema: craftInputSchema, input },
     ({ userId, communityId }, request) => craftMissingCard(userId, communityId, request),
   );
+  refreshMissions(result);
+  return result;
 }
 
 export async function setAvatarCardAction(input: { cardId: string }): Promise<ActionResult<{ avatarCardId: string }>> {
