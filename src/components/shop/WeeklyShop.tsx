@@ -49,7 +49,7 @@ export function WeeklyShop({ screen, identity }: { screen: WeeklyShopScreen; ide
   const entries: Record<Tab, Entry[]> = {
     week: screen.current.offers.map((offer) => ({
       key: offer.id, name: offer.name, typeLabel: offer.typeLabel, description: offer.description, cosmetic: offer.cosmetic, offer, current: offer, owned: inventory.get(offer.itemId),
-      note: offer.purchasedThisWeek ? "Acheté" : offer.owned ? "Possédé" : xp(offer.priceXp),
+      note: offer.purchased >= offer.limit ? "Acheté" : offer.owned ? "Possédé" : offer.limit > 1 ? `${xp(offer.priceXp)} · ${offer.purchased}/${offer.limit}` : xp(offer.priceXp),
     })),
     mine: screen.inventory.map((item) => ({ key: item.itemId, name: item.name, typeLabel: item.typeLabel, description: item.description, cosmetic: item, owned: item, note: item.equipped ? "Équipé" : SOURCE_LABELS[item.source] })),
     next: screen.next.offers.map((offer) => ({ key: `${offer.kind}:${offer.itemId}`, name: offer.name, typeLabel: offer.typeLabel, description: offer.description, cosmetic: offer.cosmetic, offer, note: xp(offer.priceXp) })),
@@ -122,6 +122,7 @@ export function WeeklyShop({ screen, identity }: { screen: WeeklyShopScreen; ide
             {offer && !offer.owned && (
               <>
                 <Button type="button" variant="primary" disabled={pending || offer.buyBlocker !== null} onClick={() => setConfirming(true)}>Acheter · {xp(offer.priceXp)}</Button>
+                {offer.limit > 1 && <p className="text-sm text-muted">{offer.purchased} sur {offer.limit} achetés cette semaine.</p>}
                 {offer.buyBlocker && <p className="text-sm text-muted">{offer.buyBlocker.message}</p>}
               </>
             )}
@@ -161,7 +162,7 @@ export function WeeklyShop({ screen, identity }: { screen: WeeklyShopScreen; ide
                 <Dialog.Description className="mt-2 text-sm text-muted">{xp(offer.priceXp)} seront débités. Il te restera {xp(Math.max(0, screen.xpBalance - offer.priceXp))}. Ton niveau ne change pas.</Dialog.Description>
                 <div className="mt-4 flex gap-3">
                   <Dialog.Close asChild><Button type="button" className="flex-1" disabled={pending}>Annuler</Button></Dialog.Close>
-                  <Button type="button" variant="primary" className="flex-1" disabled={pending} onClick={() => run(() => buyShopOfferAction({ offerId: offer.id }), `${offer.name} est à toi.`)}>{pending ? "Achat…" : "Confirmer"}</Button>
+                  <Button type="button" variant="primary" className="flex-1" disabled={pending} onClick={() => run(() => buyShopOfferAction({ offerId: offer.id, alreadyPurchased: offer.purchased }), `${offer.name} est à toi.`)}>{pending ? "Achat…" : "Confirmer"}</Button>
                 </div>
               </>
             )}
