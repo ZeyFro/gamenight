@@ -96,7 +96,7 @@ try {
     const page = await a.open();
     await page.getByText(balanceText(1_000), { exact: true }).waitFor();
     const rank = await page.locator(".rank-badge-shimmer").innerText();
-    for (const [item, cost, balance] of [["Stratège", 250, 750], ["Nébuleuse", 300, 450]]) {
+    for (const [item, cost, balance] of [["Stratège", 250, 750], ["Menthe", 200, 550]]) {
       await buy(page, item, cost).click();
       await page.getByText(balanceText(balance), { exact: true }).waitFor();
       assert.equal((await a.stats()).xpTotal, 2_000);
@@ -106,39 +106,39 @@ try {
       await page.getByRole("button", { name: `Équiper ${item}`, exact: true, disabled: true }).waitFor();
     }
     let stats = await a.stats();
-    assert.equal(stats.xpBalance, 450); assert.equal(stats.equippedTitleId, "title-strategist"); assert.equal(stats.equippedFrameId, "frame-nebula");
+    assert.equal(stats.xpBalance, 550); assert.equal(stats.equippedTitleId, "title-strategist"); assert.equal(stats.equippedColorId, "color-mint");
     assert.equal((await a.events("SHOP_BALANCE_PURCHASE")).length, 2);
     await page.getByRole("button", { name: "Retirer l’équipement", exact: true }).first().click();
     await page.getByRole("button", { name: "Équiper Stratège", exact: true, disabled: false }).waitFor();
     stats = await a.stats();
-    assert.equal(stats.xpTotal, 2_000); assert.equal(stats.xpBalance, 450); assert.equal(stats.equippedTitleId, null);
+    assert.equal(stats.xpTotal, 2_000); assert.equal(stats.xpBalance, 550); assert.equal(stats.equippedTitleId, null);
     await db.communityMemberStats.update({ where: a.where, data: { xpBalance: 100 } });
     await page.reload();
     await buy(page, "Noctambule", 350).click();
     await page.getByText("Ton solde XP est insuffisant.", { exact: true }).waitFor();
     stats = await a.stats();
     assert.equal(stats.xpTotal, 2_000); assert.equal(stats.xpBalance, 100);
-    assert.deepEqual(await a.owned(), ["frame-nebula", "title-strategist"]);
+    assert.deepEqual(await a.owned(), ["color-mint", "title-strategist"]);
     assert.equal((await a.events("SHOP_BALANCE_PURCHASE")).length, 2, "refus insuffisant : aucun événement");
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Débordement mobile boutique");
-    return "xpTotal 2000 et grade conservés, solde 1000->450, équipement/retrait sans débit, insuffisance refusée sans événement, aucun bouton Acheter sur objet possédé, mobile 390x844 sans débordement";
+    return "xpTotal 2000 et grade conservés, solde 1000->550, équipement/retrait sans débit, insuffisance refusée sans événement, aucun bouton Acheter sur objet possédé, mobile 390x844 sans débordement";
   });
 
   await scenario("double clic et 3 onglets concurrents sur le même article", async () => {
     const a = await actor("concurrent-meme");
     const pages = await Promise.all([a.open(), a.open(), a.open()]);
-    await Promise.all(pages.map(page => buy(page, "Solaire", 300).waitFor()));
-    await Promise.all([buy(pages[0], "Solaire", 300).dblclick(), buy(pages[1], "Solaire", 300).click(), buy(pages[2], "Solaire", 300).click()]);
-    await pages[0].getByText(balanceText(700), { exact: true }).waitFor();
+    await Promise.all(pages.map(page => buy(page, "Corail", 200).waitFor()));
+    await Promise.all([buy(pages[0], "Corail", 200).dblclick(), buy(pages[1], "Corail", 200).click(), buy(pages[2], "Corail", 200).click()]);
+    await pages[0].getByText(balanceText(800), { exact: true }).waitFor();
     await new Promise(resolve => setTimeout(resolve, 3_000));
     const stats = await a.stats();
-    assert.equal(stats.xpBalance, 700, "débit unique attendu");
+    assert.equal(stats.xpBalance, 800, "débit unique attendu");
     assert.equal(stats.xpTotal, 2_000);
-    assert.deepEqual(await a.owned(), ["frame-solar"]);
-    assert.deepEqual(await a.events("SHOP_BALANCE_PURCHASE"), [{ amount: -300, sourceId: "frame-solar" }]);
+    assert.deepEqual(await a.owned(), ["color-coral"]);
+    assert.deepEqual(await a.events("SHOP_BALANCE_PURCHASE"), [{ amount: -200, sourceId: "color-coral" }]);
     const messages = await Promise.all(pages.map(page => page.getByRole("status").innerText()));
-    return `1 achat, solde 700, 1 événement -300; messages par onglet : ${messages.join(" / ")}`;
+    return `1 achat, solde 800, 1 événement -200; messages par onglet : ${messages.join(" / ")}`;
   });
 
   await scenario("achats concurrents d'articles différents, solde pour un seul", async () => {

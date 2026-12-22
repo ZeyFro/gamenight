@@ -1,3 +1,4 @@
+import { AURA_SHOP_PRICES, AURAS } from "./auras";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
@@ -17,7 +18,7 @@ import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-
 export const PROFILE_COSMETIC_KINDS = [
   "NAME_STYLE", // couleurs / dégradés du pseudo
   "CARD_THEME", // thème de la carte de profil
-  "FRAME_FX", // cadre animé autour de l'avatar
+  "FRAME_FX", // aura derrière la photo (`aura-*`) ou ancien cadre animé (`frame-*`)
   "BANNER_FX", // bannière animée (dégradé CSS, jamais une URL)
   "EFFECT", // brillance, flammes, particules
   "PROFILE_TITLE", // titre sous le pseudo
@@ -28,7 +29,7 @@ export type ProfileCosmeticKind = (typeof PROFILE_COSMETIC_KINDS)[number];
 export const PROFILE_KIND_LABELS: Record<ProfileCosmeticKind, string> = {
   NAME_STYLE: "Couleur du pseudo",
   CARD_THEME: "Thème de carte",
-  FRAME_FX: "Cadre animé",
+  FRAME_FX: "Aura",
   BANNER_FX: "Bannière animée",
   EFFECT: "Effet",
   PROFILE_TITLE: "Titre sous le pseudo",
@@ -58,11 +59,15 @@ export type EarnRule =
   | { type: "grade"; grade: Exclude<EarnGrade, "Régulier"> } // Ranker : atteint aussi par High Ranker
   | { type: "seasons"; min: number } // saisons Tower terminées
   | { type: "tournamentWins"; min: number } // tournois remportés
-  | { type: "challenges"; min: number }; // défis validés
+  | { type: "challenges"; min: number } // défis validés
+  | { type: "manual" }; // jamais automatique : seule une attribution explicite (`grantProfileEntitlement`) la donne
 
 export type Acquisition =
-  /** `retired` : retiré de la vente. Reste en mode SHOP pour que `resolveOwnedIds` garde la possession des acheteurs. */
-  | { mode: "SHOP"; price: number; retired?: true }
+  /**
+   * `retired` : retiré de la vente. Reste en mode SHOP pour que `resolveOwnedIds` garde la possession des acheteurs.
+   * `rotationOnly` : vendu par la boutique de la semaine seulement, jamais par la boutique permanente.
+   */
+  | { mode: "SHOP"; price: number; retired?: true; rotationOnly?: true }
   | { mode: "EARNED"; rule: EarnRule; hint: string }
   | { mode: "BOOSTER"; hint: string };
 
@@ -83,6 +88,17 @@ export type ProfileCosmetic = {
 const shop = (price: number): Acquisition => ({ mode: "SHOP", price });
 const retiredShop = (price: number): Acquisition => ({ mode: "SHOP", price, retired: true });
 const earned = (rule: EarnRule, hint: string): Acquisition => ({ mode: "EARNED", rule, hint });
+
+/**
+ * Les 24 auras (`src/lib/auras.ts`). Boutique de la semaine : prix de la rareté. Toutes les autres, Sommet compris : règle
+ * `manual`, donc ni vendues ni gagnées automatiquement tant que leur condition n'est pas décidée.
+ */
+const AURA_COSMETICS: readonly ProfileCosmetic[] = AURAS.map((aura) => ({
+  id: aura.id, kind: "FRAME_FX", name: aura.name, description: aura.description,
+  acquisition: aura.source === "SHOP"
+    ? { mode: "SHOP", price: AURA_SHOP_PRICES[aura.rarity], rotationOnly: true }
+    : earned({ type: "manual" }, aura.source === "SUMMIT" ? "Aura du Sommet : elle se gagne, elle ne s'achète jamais." : "Récompense à venir, jamais en vente."),
+}));
 
 export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   // Couleurs et dégradés du pseudo (toutes les couleurs restent lisibles sur #101014 et #1a1a20).
@@ -117,11 +133,13 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "card-ember", kind: "CARD_THEME", name: "Braise", description: "Brun rouge sombre.", acquisition: shop(400), preview: ["#25140f", "#f4f2f8"] },
   { id: "card-tower", kind: "CARD_THEME", name: "Étages de la Tour", description: "Pierre violette, gagnée avec 10 étages.", acquisition: earned({ type: "floors", min: 10 }, "Gagner 10 étages."), preview: ["#1d1a2b", "#f4f2f8"] },
 
-  // Cadres animés.
-  { id: "frame-pulse", kind: "FRAME_FX", name: "Pulsation", description: "Anneau lumineux qui pulse doucement.", acquisition: shop(600) },
-  { id: "frame-orbit", kind: "FRAME_FX", name: "Orbite", description: "Anneau dégradé en rotation lente.", acquisition: shop(700) },
+  // Anciens cadres animés. Plus aucun en vente (décision de Maxime, décembre 2026) : les acheteurs gardent les leurs, les cadres
+  // gagnés ou de soutien restent acquis. Les auras les remplacent.
+  { id: "frame-pulse", kind: "FRAME_FX", name: "Pulsation", description: "Anneau lumineux qui pulse doucement.", acquisition: retiredShop(600) },
+  { id: "frame-orbit", kind: "FRAME_FX", name: "Orbite", description: "Anneau dégradé en rotation lente.", acquisition: retiredShop(700) },
   { id: "frame-champion", kind: "FRAME_FX", name: "Champion", description: "Anneau doré, gagné en remportant un tournoi.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."), },
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
+  ...AURA_COSMETICS,
 
   // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
   // les joueurs importent la leur ; les acheteurs gardent celles-ci.
@@ -178,17 +196,34 @@ export function isRetiredFromShop(item: Pick<ProfileCosmetic, "acquisition">): b
   return item.acquisition.mode === "SHOP" && item.acquisition.retired === true;
 }
 
-/** Éléments EN VENTE dans la boutique XP, issus de la personnalisation (la boutique historique garde ses 7 éléments). */
-export function profileShopItems(): { id: string; kind: ProfileCosmeticKind; name: string; price: number }[] {
+/** Vendu par la boutique de la semaine seulement (les auras). */
+export function isRotationOnly(item: Pick<ProfileCosmetic, "acquisition">): boolean {
+  return item.acquisition.mode === "SHOP" && item.acquisition.rotationOnly === true;
+}
+
+/** Gagné, mais aucun mécanisme ne l'attribue encore : à ne pas promettre à qui ne l'a pas. */
+export function isAwaitingRule(item: Pick<ProfileCosmetic, "acquisition">): boolean {
+  return item.acquisition.mode === "EARNED" && item.acquisition.rule.type === "manual";
+}
+
+type ProfileShopItem = { id: string; kind: ProfileCosmeticKind; name: string; price: number };
+
+/** Éléments en vente dans la boutique de la SEMAINE : ceux de la boutique permanente, plus les auras. */
+export function profileRotationItems(): ProfileShopItem[] {
   return PROFILE_COSMETICS.flatMap((item) =>
     item.acquisition.mode === "SHOP" && !isRetiredFromShop(item) ? [{ id: item.id, kind: item.kind, name: item.name, price: item.acquisition.price }] : [],
   );
 }
 
-/** Prix en XP d'un élément de la boutique, `null` si l'élément n'est pas achetable (gagné, booster, retiré de la vente ou inconnu). */
+/** Éléments EN VENTE dans la boutique XP permanente, issus de la personnalisation : sans les auras. */
+export function profileShopItems(): ProfileShopItem[] {
+  return profileRotationItems().filter((item) => !isRotationOnly(BY_ID.get(item.id)!));
+}
+
+/** Prix en XP dans la boutique permanente, `null` si l'élément n'y est pas achetable (gagné, booster, retiré, boutique de la semaine ou inconnu). */
 export function profileShopPrice(id: string): number | null {
   const item = getProfileCosmetic(id);
-  return item?.acquisition.mode === "SHOP" && !isRetiredFromShop(item) ? item.acquisition.price : null;
+  return item?.acquisition.mode === "SHOP" && !isRetiredFromShop(item) && !isRotationOnly(item) ? item.acquisition.price : null;
 }
 
 // ─── Obtention par événement ────────────────────────────────────────────────
@@ -214,6 +249,8 @@ export function ruleSatisfied(rule: EarnRule, progress: EarnProgress): boolean {
       return progress.tournamentWins >= rule.min;
     case "challenges":
       return progress.challengesValidated >= rule.min;
+    case "manual":
+      return false;
   }
 }
 

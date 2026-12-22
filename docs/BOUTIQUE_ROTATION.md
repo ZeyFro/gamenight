@@ -5,12 +5,13 @@ Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pou
 ## Décisions de Maxime (décembre 2026)
 
 1. **Semaine automatique** : 5 cosmétiques de types différents + 1 booster + 1 carte de la semaine, sans reprendre les articles de la semaine précédente quand c'est possible (le booster, produit unique, revient chaque semaine). Une semaine saisie à la main est prioritaire.
-2. **Un seul prix par article**, identique dans la rotation et la boutique permanente : cosmétique au prix du code, booster à 150 XP (`BOOSTER_XP_PRICE`).
+2. **Un seul prix par article**, identique dans la rotation et la boutique permanente : cosmétique au prix du code (aura : `AURA_SHOP_PRICES`, selon la rareté ; absente de la boutique permanente), booster à 150 XP (`BOOSTER_XP_PRICE`).
 3. **Carte de la semaine** : Légendaire, 1 500 XP, 1 exemplaire par joueur et par semaine. Jamais de Mythique, Sommet, exclusive ou inactive. Aucune Légendaire disponible = pas de carte cette semaine-là.
 4. **Changement** : lundi 00:00, Europe/Paris. Les articles passés peuvent revenir. La boutique permanente reste en place, inchangée.
 5. **Une offre publiée ne change plus en cours de semaine.** Aucun cron.
 6. **Aucune bannière dans la boutique** (ni tournante, ni permanente) : les joueurs importent la leur. `banner-season` reste une récompense gagnée.
-7. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
+7. **Aucun cadre en vente** : `frame-pulse`, `frame-orbit`, `frame-nebula` et `frame-solar` sont retirés (les acheteurs les gardent). **24 auras** les remplacent (`src/lib/auras.ts`, type `FRAME_FX`) : 18 vendues par la rotation SEULEMENT, 6 à gagner, dont le Sommet, jamais en vente.
+8. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
 
 ## Conventions
 
@@ -22,7 +23,7 @@ Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pou
 
 Chaque article reçoit une empreinte SHA-256 de `semaine:identifiant` ; l'ordre des empreintes fait le tirage. Aucun hasard : même semaine, même réserve et même semaine précédente = même résultat, quel que soit l'ordre des tableaux.
 
-- Réserve : les 7 articles historiques (`XP_SHOP_ITEMS`) et les cosmétiques de profil en vente, soit 9 types. Le type `BANNER_FX` est exclu (`EXCLUDED_KINDS`, `rotation-catalogue.ts`), même si une bannière est ajoutée un jour au catalogue.
+- Réserve : les articles historiques encore en vente (`xpShopItemsForSale`), les cosmétiques de profil en vente et les 18 auras de boutique (`profileRotationItems`), soit 8 types. Le type `BANNER_FX` est exclu (`EXCLUDED_KINDS`, `rotation-catalogue.ts`), même si une bannière est ajoutée un jour au catalogue.
 - Si la réserve ne suffit pas : on accepte d'abord une reprise de la semaine précédente, puis deux articles du même type, puis moins de 5 articles.
 - Semaine précédente : ses lignes publiées ; à défaut sa saisie manuelle ; à défaut son tirage sans exclusion.
 - La carte suit le même principe : jamais deux semaines de suite s'il existe une autre Légendaire éligible.
@@ -49,7 +50,7 @@ Le changement s'applique à la prochaine semaine publiée.
 
 ## Retirer un cosmétique de la vente
 
-Dans `src/lib/profile-cosmetics.ts`, remplacer `shop(prix)` par `retiredShop(prix)` : l'article n'est plus affiché ni achetable (boutique permanente et rotation), et la page de personnalisation ne le propose plus à qui ne l'a pas. **Ne jamais supprimer l'entrée** : la possession de ceux qui l'ont acheté en dépend (`resolveOwnedIds`). C'est le cas de `banner-aurora` et `banner-nebula`. La boutique permanente n'a pas d'interrupteur : le retrait prend effet au déploiement.
+Dans `src/lib/profile-cosmetics.ts`, remplacer `shop(prix)` par `retiredShop(prix)` : l'article n'est plus affiché ni achetable (boutique permanente et rotation), et la page de personnalisation ne le propose plus à qui ne l'a pas. **Ne jamais supprimer l'entrée** : la possession de ceux qui l'ont acheté en dépend (`resolveOwnedIds`). C'est le cas de `banner-aurora`, `banner-nebula`, `frame-pulse` et `frame-orbit`. Pour un article historique (`XP_SHOP_ITEMS`), ajouter `retired: true` : c'est le cas de `frame-nebula` et `frame-solar`, qui restent visibles et équipables dans la boutique permanente chez leurs acheteurs. La boutique permanente n'a pas d'interrupteur : le retrait prend effet au déploiement.
 
 ## Saisir une semaine à la main
 

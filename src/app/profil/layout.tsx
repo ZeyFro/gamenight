@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { levelForXp, rankForLevel, titleForLevel } from "@/lib/xp";
+import { levelForXp, levelProgress, rankForLevel, titleForLevel } from "@/lib/xp";
 import { getEquippedShopItems } from "@/lib/xp-shop";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { getGlobalRank, getProfileStats } from "@/lib/profile-stats";
 import { nowMs } from "@/lib/wallclock";
 import { formatSteamActivityLabel } from "@/lib/steam";
 import { RankAvatar } from "@/components/RankAvatar";
+import { isAuraId } from "@/lib/auras";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadViewerBoosterState } from "@/lib/booster-profile";
 import { BannerImage } from "@/components/BannerImage";
@@ -137,8 +138,8 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
       <div className="flex flex-col gap-4 px-4 sm:px-6">
         <ProfileCosmeticsRoot view={presentation} className={presentation?.cardTheme ? "-mt-6" : "-mt-16 sm:-mt-20"}>
         <ParallaxHeader className="flex items-end gap-4">
-          <div className={boosterRingClass(booster)}>
-            <RankAvatar src={user.discordAvatar} alt={user.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} size={96} />
+          <div className={`${boosterRingClass(booster)}${isAuraId(presentation?.frameFx?.id) ? " m-6" : ""}`}>
+            <RankAvatar src={user.discordAvatar} alt={user.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} xpProgress={levelProgress(user.xpLifetime).fraction} size={96} />
           </div>
           <div className="name-halo relative flex flex-1 flex-col gap-1 pb-1">
             <h1 className="flex items-center gap-2 text-xl font-semibold text-foreground drop-shadow sm:text-2xl">

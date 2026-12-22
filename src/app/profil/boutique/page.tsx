@@ -53,11 +53,12 @@ export default async function XpShopPage({
           {STATUS_MESSAGES[query.status]}
         </p>
       )}
-      {(["TITLE", "FRAME", "COLOR"] as const).map((kind) => (
+      {/* Un article retiré de la vente reste visible, donc équipable, chez ses acheteurs seulement. */}
+      {(["TITLE", "FRAME", "COLOR"] as const).map((kind) => ({ kind, items: XP_SHOP_ITEMS.filter((item) => item.kind === kind && (!item.retired || ownedIds.has(item.id))) })).filter(({ items }) => items.length > 0).map(({ kind, items }) => (
         <section key={kind} className="flex flex-col gap-3" aria-labelledby={`shop-${kind}`}>
           <h3 id={`shop-${kind}`} className="text-lg font-semibold text-foreground">{KIND_LABELS[kind]}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            {XP_SHOP_ITEMS.filter((item) => item.kind === kind).map((item) => {
+            {items.map((item) => {
               const owned = ownedIds.has(item.id);
               const isEquipped = equipped[kind] === item.id;
               return (
