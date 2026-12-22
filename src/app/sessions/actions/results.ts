@@ -12,7 +12,7 @@ import { checkRevancheAfterSessionResults } from "@/lib/revanche";
 import { detectDebts } from "@/lib/debts";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getWinningProposalParticipants } from "@/lib/superlative-voting";
-import { grantDailyPlayBooster, runTcgHook } from "@/lib/tcg/booster-service";
+import { grantSessionPlayedBooster, runTcgHook } from "@/lib/tcg/booster-service";
 
 /**
  * Saisie des résultats d'une soirée (Axe 2) — réservée au créateur, une
@@ -70,6 +70,7 @@ export async function submitSessionResultsAction(formData: FormData) {
     present: formData.get(`present-${userId}`) === "1",
   }));
 
+  const heldAt = session.decidedTime ?? session.date;
   const isCoop = session.decidedGame?.isCoop ?? false;
   const placementAmounts: Record<number, number> = {
     1: XP_AMOUNTS.PODIUM_1ST,
@@ -103,7 +104,8 @@ export async function submitSessionResultsAction(formData: FormData) {
     }
 
     // T04 : présence confirmée = « jour joué » du TCG (1 booster gratuit par jour, sans effet si TCG_ENABLED est éteint).
-    await runTcgHook("daily-play-session", false, () => grantDailyPlayBooster(participantId, attendanceCommunityId, "SESSION_PLAYED"));
+    // Le jour compté est celui de la soirée (date de tenue), pas celui de la saisie ; au plus un booster par jour joué (clé = jour).
+    await runTcgHook("daily-play-session", false, () => grantSessionPlayedBooster(participantId, attendanceCommunityId, heldAt));
 
     let placement: number | null = null;
 

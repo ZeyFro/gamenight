@@ -4697,13 +4697,16 @@ model PoteFavorite {
 }
 
 // ─── TCG GameNight (T04/T05) : moteur économique générique, sans dépendre du contenu final des cartes ───
-// Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) s'ajouteront à l'enum
-// quand leurs règles seront décidées (ALTER TYPE ... ADD VALUE, additif).
+// Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) : migration
+// 20261222120000_card_rarity_mythic_summit (ADD VALUE, additive).
+// Ordre = ordre de tri de l'album (l'enum Postgres suit l'ordre de déclaration). SUMMIT = cartes holographiques perso de la team The Tower.
 enum CardRarity {
   COMMON
   RARE
   EPIC
   LEGENDARY
+  MYTHIC
+  SUMMIT
 }
 
 enum BoosterSource {

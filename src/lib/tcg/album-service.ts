@@ -115,7 +115,7 @@ export async function getAlbum(userId: string, communityId: string | null, filte
     if (filters.setCode !== undefined) and.push({ setCode: filters.setCode });
     const where: Prisma.CardWhereInput = { AND: and };
     const [cards, total] = await Promise.all([
-      // L'enum Postgres suit l'ordre de déclaration (COMMON < RARE < EPIC < LEGENDARY) : même ordre que ALBUM_RARITY_ORDER.
+      // L'enum Postgres suit l'ordre de déclaration (COMMON < RARE < EPIC < LEGENDARY < MYTHIC < SUMMIT) : même ordre que ALBUM_RARITY_ORDER.
       tx.card.findMany({ where, orderBy: [{ rarity: "asc" }, { code: "asc" }], skip: offset, take: limit }),
       tx.card.count({ where }),
     ]);
