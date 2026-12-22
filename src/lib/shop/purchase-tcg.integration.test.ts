@@ -66,7 +66,8 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat du booster et de
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  const buy = (offerId: string, now = NOW, c = communityId) => svc.purchaseShopOffer(userId, c, offerId, now);
+  const buy = (offerId: string, now = NOW, c = communityId, already = 0) => svc.purchaseShopOffer(userId, c, offerId, now, already);
+  const BOOSTER_SOURCE = "shop-offer:2026-W52:tcg-booster";
   const stats = (c = communityId) => db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId: c, userId } }, select: { xpTotal: true, xpLifetime: true, xpBalance: true } });
   const boosters = async (c = communityId) => (await db.boosterBalance.findUnique({ where: { communityId_userId: { communityId: c, userId } } }))?.count ?? 0;
   const copies = async (c = communityId) => (await db.cardInventory.findUnique({ where: { communityId_userId_cardId: { communityId: c, userId, cardId } } }))?.quantity ?? 0;
@@ -122,6 +123,92 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat du booster et de
     expect(kind === "BOOSTER" ? await boosters() : await copies()).toBe(1);
     expect(await db.xpEvent.count()).toBe(1);
     expect(await db.shopPurchase.count()).toBe(1);
+  });
+
+  it("booster : trois achats successifs, chacun à son identifiant ; le quatrième est « limit_reached » sans débit", async () => {
+    for (const already of [0, 1, 2]) expect(await buy(boosterOffer, NOW, communityId, already), String(already)).toBe("purchased");
+    const before = await snapshot();
+    expect(await buy(boosterOffer, NOW, communityId, 3)).toBe("limit_reached");
+    for (const stale of [0, 1, 2, 4, -1, Number.NaN]) expect(await buy(boosterOffer, NOW, communityId, stale), String(stale)).toBe("already_owned");
+    expect(await snapshot()).toEqual(before);
+
+    expect(await stats()).toEqual({ xpTotal: 900, xpLifetime: 1_200, xpBalance: BALANCE - 450 });
+    expect(await boosters()).toBe(3);
+    const sourceIds = [BOOSTER_SOURCE, `${BOOSTER_SOURCE}:2`, `${BOOSTER_SOURCE}:3`];
+    expect(before.events.map((row) => row.sourceId).sort()).toEqual(sourceIds);
+    expect(before.events.map((row) => row.amount)).toEqual([-150, -150, -150]);
+    expect(before.boosterLedger.map((row) => row.sourceId).sort()).toEqual(sourceIds);
+    expect(before.purchases).toMatchObject([{ kind: "BOOSTER", itemId: "tcg-booster", priceXp: 150, quantity: 3 }]);
+  });
+
+  it.each([0, 1, 2])("cinq requêtes identiques simultanées avec %i déjà acheté : un seul achat", async (already) => {
+    for (let i = 0; i < already; i += 1) expect(await buy(boosterOffer, NOW, communityId, i)).toBe("purchased");
+    const results = await Promise.all(Array.from({ length: 5 }, () => buy(boosterOffer, NOW, communityId, already)));
+    expect(results.sort()).toEqual(["already_owned", "already_owned", "already_owned", "already_owned", "purchased"]);
+    expect((await stats()).xpBalance).toBe(BALANCE - 150 * (already + 1));
+    expect(await boosters()).toBe(already + 1);
+    expect(await db.xpEvent.count()).toBe(already + 1);
+    expect(await db.shopPurchase.findMany()).toMatchObject([{ quantity: already + 1 }]);
+  });
+
+  it("booster : octroi refusé au deuxième achat, tout est annulé, quantité comprise ; l'achat reste possible ensuite", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/tcg/shop-grant-service")>("@/lib/tcg/shop-grant-service");
+    expect(await buy(boosterOffer)).toBe("purchased");
+    const before = await snapshot();
+    vi.mocked(grants.grantBoosterInTx).mockImplementationOnce(async (tx, input) => {
+      expect(input.sourceId).toBe(`${BOOSTER_SOURCE}:2`);
+      expect(await actual.grantBoosterInTx(tx, input)).toMatchObject({ status: "granted" });
+      return { status: "not_active_member" };
+    });
+    expect(await buy(boosterOffer, NOW, communityId, 1)).toBe("invalid");
+    expect(await snapshot()).toEqual(before);
+    expect(before.purchases).toMatchObject([{ quantity: 1 }]);
+    expect(await buy(boosterOffer, NOW, communityId, 1)).toBe("purchased");
+    expect(await db.shopPurchase.findMany()).toMatchObject([{ quantity: 2 }]);
+  });
+
+  it("solde épuisé au deuxième booster : « insufficient », quantité inchangée", async () => {
+    await db.communityMemberStats.updateMany({ data: { xpBalance: 299 } });
+    expect(await buy(boosterOffer)).toBe("purchased");
+    const before = await snapshot();
+    expect(await buy(boosterOffer, NOW, communityId, 1)).toBe("insufficient");
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("carte et cosmétique : 1 par semaine, même en annonçant le bon nombre", async () => {
+    const cosmeticOffer = (await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "COSMETIC", itemId: "color-mint", priceXp: 200, position: 0 } })).id;
+    for (const id of [cardOffer, cosmeticOffer]) expect(await buy(id)).toBe("purchased");
+    const before = await snapshot();
+    for (const id of [cardOffer, cosmeticOffer]) {
+      expect(await buy(id, NOW, communityId, 1)).toBe("limit_reached");
+      expect(await buy(id)).toBe("already_owned");
+    }
+    expect(await snapshot()).toEqual(before);
+    expect(before.purchases.map((row) => row.quantity)).toEqual([1, 1]);
+  });
+
+  it("lecture de la semaine : quantité et limite par article, par membre et par communauté ; remise à zéro le lundi ; éteint = vide", async () => {
+    const { getWeeklyPurchases } = await import("./weekly-purchases-service");
+    const nextBooster = await offer("BOOSTER", "2026-W53");
+    const read = async (now = NOW, c = communityId) => (await getWeeklyPurchases(userId, c, now)).items.map((item) => [item.offerId, item.kind, item.purchased, item.limit]);
+    expect(await read()).toEqual([[boosterOffer, "BOOSTER", 0, 3], [cardOffer, "WEEKLY_CARD", 0, 1]]);
+    for (const already of [0, 1]) await buy(boosterOffer, NOW, communityId, already);
+    await buy(cardOffer);
+    expect(await read()).toEqual([[boosterOffer, "BOOSTER", 2, 3], [cardOffer, "WEEKLY_CARD", 1, 1]]);
+    expect(await read(NOW, otherCommunityId)).toEqual([[boosterOffer, "BOOSTER", 0, 3], [cardOffer, "WEEKLY_CARD", 0, 1]]);
+    expect(await read(NEXT_WEEK)).toEqual([[nextBooster, "BOOSTER", 0, 3]]);
+    vi.stubEnv("SHOP_ROTATION_ENABLED", "");
+    expect(await getWeeklyPurchases(userId, communityId, NOW)).toEqual({ enabled: false, items: [] });
+  });
+
+  it("compte : l'export contient la quantité achetée, la suppression efface la ligne", async () => {
+    for (const already of [0, 1, 2]) await buy(boosterOffer, NOW, communityId, already);
+    const { buildAccountExport } = await import("@/lib/account-export");
+    expect((await buildAccountExport(userId))!.donnees.ShopPurchase).toEqual([expect.objectContaining({ itemId: "tcg-booster", priceXp: 150, quantity: 3 })]);
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    const blobOps = { listPublicUrls: vi.fn(async () => []), deletePublic: vi.fn(async () => {}), deletePrivate: vi.fn(async () => {}) };
+    expect((await deleteAccount(userId, { blobOps })).status).toBe("deleted");
+    expect(await db.shopPurchase.count({ where: { userId } })).toBe(0);
   });
 
   it("octroi refusé après le débit et ses propres écritures : tout est annulé", async () => {
@@ -213,15 +300,15 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat du booster et de
     expect(await snapshot()).toEqual(before);
   });
 
-  it("le booster de la rotation et les 3 achats quotidiens du booster permanent sont indépendants, dans les deux sens", async () => {
-    expect(await buy(boosterOffer)).toBe("purchased");
+  it("les 3 boosters de la rotation et les 3 achats quotidiens du booster permanent sont indépendants, dans les deux sens", async () => {
+    for (const already of [0, 1, 2]) expect(await buy(boosterOffer, NOW, communityId, already)).toBe("purchased");
     for (let i = 0; i < 3; i += 1) expect(await boosterSvc.purchaseBooster(userId, communityId, NOW)).toMatchObject({ ok: true });
     expect(await boosterSvc.purchaseBooster(userId, communityId, NOW)).toMatchObject({ ok: false });
-    expect(await boosters()).toBe(4);
+    expect(await boosters()).toBe(6);
 
     for (let i = 0; i < 3; i += 1) expect(await boosterSvc.purchaseBooster(userId, otherCommunityId, NOW)).toMatchObject({ ok: true });
-    expect(await buy(boosterOffer, NOW, otherCommunityId)).toBe("purchased");
-    expect(await boosters(otherCommunityId)).toBe(4);
+    for (const already of [0, 1, 2]) expect(await buy(boosterOffer, NOW, otherCommunityId, already)).toBe("purchased");
+    expect(await boosters(otherCommunityId)).toBe(6);
   });
 
   it("rachat possible la semaine suivante, pour le booster et la même carte", async () => {
@@ -233,6 +320,16 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat du booster et de
     expect(await buy(cardOffer, NEXT_WEEK)).toBe("not_current");
     expect([await boosters(), await copies()]).toEqual([2, 2]);
     expect((await stats()).xpBalance).toBe(BALANCE - 2 * 1_650);
+  });
+
+  it("limite atteinte : 3 nouveaux boosters la semaine suivante", async () => {
+    const nextBooster = await offer("BOOSTER", "2026-W53");
+    for (const already of [0, 1, 2]) expect(await buy(boosterOffer, NOW, communityId, already)).toBe("purchased");
+    expect(await buy(boosterOffer, NOW, communityId, 3)).toBe("limit_reached");
+    for (const already of [0, 1, 2]) expect(await buy(nextBooster, NEXT_WEEK, communityId, already)).toBe("purchased");
+    expect(await buy(nextBooster, NEXT_WEEK, communityId, 3)).toBe("limit_reached");
+    expect(await boosters()).toBe(6);
+    expect((await db.shopPurchase.findMany({ orderBy: { weekKey: "asc" } })).map((row) => [row.weekKey, row.quantity])).toEqual([["2026-W52", 3], ["2026-W53", 3]]);
   });
 
   it("communautés isolées : l'achat de l'une ne touche pas l'autre, qui peut acheter à son tour", async () => {
