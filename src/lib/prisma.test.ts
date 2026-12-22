@@ -56,6 +56,20 @@ describe("destination Prisma de recette locale", () => {
     await expect(import("./prisma")).rejects.toThrow();
   });
 
+  it("DATABASE_DRIVER=native : PostgreSQL ordinaire, sans adaptateur Neon", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_DRIVER", "native");
+    await import("./prisma");
+    expect(mocks.client).toHaveBeenCalledWith({});
+    expect(mocks.neon).not.toHaveBeenCalled();
+  });
+
+  it("garde Neon pour toute autre valeur de DATABASE_DRIVER", async () => {
+    vi.stubEnv("DATABASE_DRIVER", "Native ");
+    await import("./prisma");
+    expect(mocks.neon).toHaveBeenCalled();
+  });
+
   it("conserve Neon sans base de recette explicite", async () => {
     await import("./prisma");
     expect(mocks.neon).toHaveBeenCalledWith({ connectionString: "postgresql://unused.invalid/app" });

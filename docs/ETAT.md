@@ -24,6 +24,11 @@
 - La colonne Source indique « RECETTE_61 » quand l'ID est cité dans les groupes A, B ou C de [RECETTE_61_LIGNES.md](RECETTE_61_LIGNES.md) (63 identifiants cités pour 61 lignes annoncées : deux sont des renvois, à corriger).
 - Date, agent et compte sont « — » tant que la source ne les donne pas : ne jamais les inventer.
 
+## Note de session 23/12/2026
+
+- Serveur maison préparé (machine virtuelle, Docker, sauvegardes, alertes) : détail dans [HEBERGEMENT_SERVEUR_MAISON.md](HEBERGEMENT_SERVEUR_MAISON.md). Hors cahier, aucune ligne ni compteur modifiés.
+- Code : `DATABASE_DRIVER=native` et repli sur `AUTH_URL` hors Vercel. Aucun changement sur Vercel. Pas encore essayé contre le PostgreSQL du serveur.
+
 ## Note de session 18/12/2026
 
 - Source : relevé du principal du 18/12 (test D09, constat C083). L’issue #679 ne contient pas de « BLOC ETAT » postérieur au 30/11/2026 (67 commentaires, dernier consulté le 30/11 22:07 UTC).

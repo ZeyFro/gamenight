@@ -5,8 +5,8 @@ import { resolveAbsoluteUrl } from "@/lib/app-url";
  *
  * `resolveAbsoluteUrl` dérive l'origine des variables Vercel
  * (`VERCEL_PROJECT_PRODUCTION_URL` en Production, `VERCEL_URL` en Preview).
- * En local ou hors Vercel, la fonction renvoie `null` : les messages restent
- * alors lisibles sans lien plutôt que d'afficher une URL inventée.
+ * Hors Vercel, elle reprend `AUTH_URL` si elle est en HTTPS. Sinon (dev local),
+ * elle renvoie `null` : les messages restent alors lisibles sans lien plutôt que d'afficher une URL inventée.
  */
 export function gameNightUrl(path: string, env: NodeJS.ProcessEnv = process.env): string | null {
   if (!path.startsWith("/")) return null;
@@ -14,6 +14,7 @@ export function gameNightUrl(path: string, env: NodeJS.ProcessEnv = process.env)
     VERCEL_ENV: env.VERCEL_ENV,
     VERCEL_URL: env.VERCEL_URL,
     VERCEL_PROJECT_PRODUCTION_URL: env.VERCEL_PROJECT_PRODUCTION_URL,
+    AUTH_URL: env.AUTH_URL,
   });
 }
 

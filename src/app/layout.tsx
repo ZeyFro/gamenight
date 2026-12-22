@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   ...siteMetadata(resolveAppOrigin({
     VERCEL_ENV: process.env.VERCEL_ENV,
     VERCEL_URL: process.env.VERCEL_URL,
-    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL, AUTH_URL: process.env.AUTH_URL,
   })),
   manifest: "/manifest.json",
   appleWebApp: {
