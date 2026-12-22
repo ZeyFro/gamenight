@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
     if (cId) await db.membership.create({ data: { communityId: cId, userId: u.id, status: "ACTIVE" } });
     return u;
   };
-  const makeCard = (rarity: Rarity, extra: { active?: boolean; metadata?: object } = {}) =>
+  const makeCard = (rarity: Rarity, extra: { active?: boolean; metadata?: object; setCode?: string } = {}) =>
     db.card.create({ data: { code: `card-${++serial}`, name: `Carte ${serial}`, rarity, ...extra } });
   const give = (userId: string, cardId: string, quantity: number, cId = communityId) =>
     db.cardInventory.create({ data: { communityId: cId, userId, cardId, quantity } });
@@ -60,6 +60,10 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
     db.fragmentBalance.create({ data: { communityId, userId, rarity, amount } });
   const befriend = (a: string, b: string, status: "ACCEPTED" | "PENDING" | "DECLINED" = "ACCEPTED") =>
     db.friendship.create({ data: { requesterId: a, addresseeId: b, pairKey: friendPairKey(a, b), status } });
+
+  /** Fabrique dans le jeu des cartes sans `setCode`, celui de `makeCard` par défaut. */
+  const craft = (userId: string, rarity: Rarity, gameKey = "autres", cId = communityId, rng?: () => number) =>
+    svc.craftMissingCard(userId, cId, { gameKey, rarity }, rng);
 
   describe("interrupteur éteint", () => {
     it("rien n'est recyclé, fabriqué ni échangé", async () => {
@@ -73,7 +77,10 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
       await giveFrags(a.id, "COMMON", 50);
       vi.stubEnv("TCG_ENABLED", "");
       expect(await svc.recycleDuplicates(a.id, communityId, c1.id)).toMatchObject({ ok: false });
-      expect(await svc.craftCard(a.id, communityId, c1.id)).toMatchObject({ ok: false });
+      // c2 manque et les fragments suffisent : seul l'interrupteur bloque.
+      expect(await craft(a.id, "COMMON")).toMatchObject({ ok: false });
+      expect(await qty(a.id, c2.id)).toBe(0);
+      expect(await db.communityMemberStats.count()).toBe(0);
       expect(await svc.executeCardTrade({ initiatorId: a.id, partnerId: b.id, communityId, offeredCardId: c1.id, requestedCardId: c2.id })).toMatchObject({ ok: false });
       expect(await qty(a.id, c1.id)).toBe(3);
       expect(await frags(a.id, "COMMON")).toBe(50);
@@ -157,7 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
       const u = await makeUser();
       const card = await makeCard(rarity);
       await giveFrags(u.id, "LEGENDARY", 100_000);
-      expect(await svc.craftCard(u.id, communityId, card.id)).toEqual({ ok: false, error: "Cette rareté ne peut pas être fabriquée." });
+      expect(await craft(u.id, rarity)).toEqual({ ok: false, error: "Cette rareté ne peut pas être fabriquée." });
       expect(await qty(u.id, card.id)).toBe(0);
       expect(await frags(u.id, "LEGENDARY")).toBe(100_000);
     });
@@ -185,47 +192,161 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
     });
   });
 
-  describe("fabrication", () => {
-    it.each(["COMMON", "RARE", "EPIC", "LEGENDARY"] as const)("une carte %s coûte 10 fois le recyclage", async (rarity) => {
+  describe("fabrication au hasard d'une carte manquante", () => {
+    /** Attend un refus et vérifie que ni les fragments ni l'inventaire n'ont bougé. */
+    const expectRefused = async (attempt: () => ReturnType<typeof craft>): Promise<string> => {
+      const snapshot = async () => JSON.stringify([
+        await db.fragmentBalance.findMany({ orderBy: [{ communityId: "asc" }, { userId: "asc" }, { rarity: "asc" }] }),
+        await db.cardInventory.findMany({ orderBy: [{ communityId: "asc" }, { userId: "asc" }, { cardId: "asc" }] }),
+      ]);
+      const before = await snapshot();
+      const result = await attempt();
+      if (result.ok) throw new Error("refus attendu");
+      expect(await snapshot()).toBe(before);
+      return result.error;
+    };
+
+    it.each(["COMMON", "RARE", "EPIC", "LEGENDARY"] as const)("rareté %s : la carte manquante arrive en un exemplaire, au coût de 10 fois le recyclage", async (rarity) => {
       const u = await makeUser();
       const card = await makeCard(rarity);
       const cost = CRAFT_FRAGMENT_COST[rarity] as number;
       await giveFrags(u.id, rarity, cost + 3);
-      expect(await svc.craftCard(u.id, communityId, card.id)).toMatchObject({ ok: true, cost, fragments: 3, quantity: 1 });
+      expect(await craft(u.id, rarity)).toMatchObject({ ok: true, card: { cardId: card.id, code: card.code, name: card.name, rarity }, cost, fragments: 3 });
       expect(await qty(u.id, card.id)).toBe(1);
       expect(await frags(u.id, rarity)).toBe(3);
     });
 
-    it("fragments insuffisants, carte inactive, inexistante ou exclusive : refus sans écriture", async () => {
+    it("tire toutes les manquantes, et rien d'autre : ni possédée, exclusive, inactive, autre rareté, ni autre jeu", async () => {
       const u = await makeUser();
-      const cheap = await makeCard("COMMON");
-      const inactive = await makeCard("COMMON", { active: false });
-      const exclusive = await makeCard("COMMON", { metadata: { exclusive: true } });
-      await giveFrags(u.id, "COMMON", 9);
-      expect(await svc.craftCard(u.id, communityId, cheap.id)).toMatchObject({ ok: false });
-      await db.fragmentBalance.updateMany({ data: { amount: 500 } });
-      expect(await svc.craftCard(u.id, communityId, inactive.id)).toMatchObject({ ok: false });
-      expect(await svc.craftCard(u.id, communityId, exclusive.id)).toMatchObject({ ok: false });
-      expect(await svc.craftCard(u.id, communityId, "inconnue")).toMatchObject({ ok: false });
-      expect(await frags(u.id, "COMMON")).toBe(500);
-      expect(await db.cardInventory.count()).toBe(0);
+      const wanted = [];
+      for (let i = 0; i < 6; i += 1) wanted.push(await makeCard("RARE", { setCode: "jeu-a" }));
+      const owned = await makeCard("RARE", { setCode: "jeu-a" });
+      await give(u.id, owned.id, 1);
+      const zero = await makeCard("RARE", { setCode: "jeu-a" }); // ligne d'inventaire à 0 : manquante
+      await give(u.id, zero.id, 0);
+      await makeCard("RARE", { setCode: "jeu-a", metadata: { exclusive: true } });
+      await makeCard("RARE", { setCode: "jeu-a", active: false });
+      await makeCard("RARE", { setCode: "jeu-b" });
+      await makeCard("RARE");
+      for (const rarity of ["COMMON", "EPIC", "LEGENDARY", "MYTHIC", "SUMMIT"] as const) await makeCard(rarity, { setCode: "jeu-a" });
+      await giveFrags(u.id, "RARE", 50 * 20);
+      const drawn: string[] = [];
+      for (let i = 0; i < 7; i += 1) {
+        const result = await craft(u.id, "RARE", "jeu-a");
+        if (!result.ok) throw new Error(result.error);
+        drawn.push(result.card.cardId);
+      }
+      expect([...drawn].sort()).toEqual([...wanted, zero].map((card) => card.id).sort());
+      expect(await expectRefused(() => craft(u.id, "RARE", "jeu-a"))).toContain("Il ne te manque aucune carte à fabriquer");
+      expect(await frags(u.id, "RARE")).toBe(50 * 13);
+      for (const id of [...drawn, owned.id]) expect(await qty(u.id, id)).toBe(1);
     });
 
-    it("les fragments d'une autre rareté ne paient pas", async () => {
+    it("le générateur choisit la carte, à parts égales : chaque tranche désigne une manquante différente", async () => {
+      const cards = [];
+      for (let i = 0; i < 4; i += 1) cards.push(await makeCard("COMMON"));
+      const picked = new Set<string>();
+      for (const value of [0, 0.25, 0.5, 0.999]) {
+        const u = await makeUser();
+        await giveFrags(u.id, "COMMON", 10);
+        const result = await craft(u.id, "COMMON", "autres", communityId, () => value);
+        if (result.ok) picked.add(result.card.cardId);
+      }
+      expect([...picked].sort()).toEqual(cards.map((card) => card.id).sort());
+    });
+
+    it("seulement des exclusives manquantes : refus sans débit, avec leur nombre pour le jeu", async () => {
       const u = await makeUser();
-      const card = await makeCard("RARE");
+      const owned = await makeCard("COMMON");
+      await give(u.id, owned.id, 1);
+      const secrets = [await makeCard("COMMON", { metadata: { exclusive: true } }), await makeCard("EPIC", { metadata: { exclusive: true } })];
+      await giveFrags(u.id, "COMMON", 500);
+      const error = await expectRefused(() => craft(u.id, "COMMON"));
+      expect(error).toContain("Il te manque encore 2 cartes exclusives de ce jeu");
+      for (const secret of secrets) for (const value of [secret.id, secret.code, secret.name]) expect(error).not.toContain(value);
+      await give(u.id, secrets[1].id, 1);
+      expect(await expectRefused(() => craft(u.id, "COMMON"))).toContain("1 carte exclusive de ce jeu");
+    });
+
+    it("« exclusive » a le même sens en SQL que `isExclusiveCard` : le booléen true, rien d'autre", async () => {
+      const { countCatalogue, listCraftableMissingIds } = await import("./catalogue-counts");
+      const { isExclusiveCard } = await import("./duplicate-rules");
+      const u = await makeUser();
+      const cards = [];
+      for (const metadata of [{ exclusive: true }, { exclusive: "true" }, { exclusive: 1 }, { exclusive: false }, { exclusive: null }, { exclusive: [true] }, {}, ["exclusive"], [{ exclusive: true }]]) {
+        cards.push(await makeCard("COMMON", { metadata }));
+      }
+      const member = { userId: u.id, communityId };
+      const regular = cards.filter((card) => !isExclusiveCard(card.metadata)).map((card) => card.id).sort();
+      expect(regular).toHaveLength(cards.length - 1);
+      expect((await listCraftableMissingIds(db, member, [""], "COMMON")).sort()).toEqual(regular);
+      expect(await countCatalogue(db, member)).toEqual([{ setCode: "", rarity: "COMMON", game: null, count: cards.length, missingExclusive: 1, missingRegular: regular.length }]);
+    });
+
+    it("fragments insuffisants, ou d'une autre rareté : refus sans débit", async () => {
+      const u = await makeUser();
+      await makeCard("RARE");
       await giveFrags(u.id, "COMMON", 1000);
-      expect(await svc.craftCard(u.id, communityId, card.id)).toMatchObject({ ok: false });
+      expect(await expectRefused(() => craft(u.id, "RARE"))).toBe("Fragments insuffisants : cette fabrication coûte 50 fragments, tu en as 0.");
+      await giveFrags(u.id, "RARE", 49);
+      expect(await expectRefused(() => craft(u.id, "RARE"))).toContain("tu en as 49");
     });
 
-    it("double clic simultané : un seul débit, jamais sous zéro", async () => {
+    it("jeu inconnu et jeu importé mais pas activé : exactement la même réponse", async () => {
+      const u = await makeUser();
+      await makeCard("COMMON");
+      await makeCard("COMMON", { setCode: "futur", active: false });
+      await giveFrags(u.id, "COMMON", 500);
+      const unknown = await expectRefused(() => craft(u.id, "COMMON", "inconnu"));
+      expect(unknown).toBe("Ce jeu n'existe pas dans l'album.");
+      for (const rarity of ["COMMON", "RARE"] as const) expect(await expectRefused(() => craft(u.id, rarity, "futur"))).toBe(unknown);
+      expect(await expectRefused(() => craft(u.id, "MYTHIC", "futur"))).toBe(await expectRefused(() => craft(u.id, "MYTHIC", "inconnu")));
+    });
+
+    it("non-membre : refus sans écriture", async () => {
+      const outsider = await makeUser(null);
+      await makeCard("COMMON");
+      await giveFrags(outsider.id, "COMMON", 500);
+      expect(await expectRefused(() => craft(outsider.id, "COMMON"))).toContain("membre actif");
+    });
+
+    it("dernière carte manquante, fragments pour deux, appels simultanés : une fabrication, un débit", async () => {
       const u = await makeUser();
       const card = await makeCard("COMMON");
-      await giveFrags(u.id, "COMMON", 10);
-      const results = await Promise.all([1, 2, 3].map(() => svc.craftCard(u.id, communityId, card.id)));
+      await giveFrags(u.id, "COMMON", 20);
+      const results = await Promise.all([1, 2, 3].map(() => craft(u.id, "COMMON")));
       expect(results.filter((r) => r.ok)).toHaveLength(1);
-      expect(await frags(u.id, "COMMON")).toBe(0);
+      expect(await frags(u.id, "COMMON")).toBe(10);
       expect(await qty(u.id, card.id)).toBe(1);
+    });
+
+    it("appels simultanés avec plusieurs manquantes : jamais deux fois la même carte, jamais sous zéro", async () => {
+      const u = await makeUser();
+      for (let i = 0; i < 5; i += 1) await makeCard("COMMON");
+      await giveFrags(u.id, "COMMON", 35);
+      const results = await Promise.all([1, 2, 3, 4].map(() => craft(u.id, "COMMON", "autres", communityId, () => 0)));
+      const ids = results.flatMap((r) => (r.ok ? [r.card.cardId] : []));
+      expect(ids).toHaveLength(3);
+      expect(new Set(ids).size).toBe(3);
+      expect(await frags(u.id, "COMMON")).toBe(5);
+      expect(await db.cardInventory.findMany({ select: { quantity: true } })).toEqual([{ quantity: 1 }, { quantity: 1 }, { quantity: 1 }]);
+    });
+
+    it("isolé par communauté et par joueur : posséder la carte ailleurs, ou un autre joueur, ne change rien ici", async () => {
+      const other = await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } });
+      const u = await makeUser();
+      const neighbour = await makeUser();
+      await db.membership.create({ data: { communityId: other.id, userId: u.id, status: "ACTIVE" } });
+      const card = await makeCard("COMMON");
+      await give(u.id, card.id, 4, other.id);
+      await give(neighbour.id, card.id, 2);
+      await giveFrags(u.id, "COMMON", 10);
+      await db.fragmentBalance.create({ data: { communityId: other.id, userId: u.id, rarity: "COMMON", amount: 300 } });
+      expect(await expectRefused(() => craft(u.id, "COMMON", "autres", other.id))).toContain("Il ne te manque aucune carte");
+      expect(await craft(u.id, "COMMON")).toMatchObject({ ok: true, fragments: 0 });
+      expect(await qty(u.id, card.id)).toBe(1);
+      expect(await qty(u.id, card.id, other.id)).toBe(4);
+      expect(await frags(u.id, "COMMON", other.id)).toBe(300);
     });
 
     it("recycler puis fabriquer : le cycle ne crée pas de fragments", async () => {
@@ -234,7 +355,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
       const wanted = await makeCard("COMMON");
       await give(u.id, spent.id, 11);
       expect(await svc.recycleDuplicates(u.id, communityId, spent.id, 10)).toMatchObject({ ok: true, fragments: 10 });
-      expect(await svc.craftCard(u.id, communityId, wanted.id)).toMatchObject({ ok: true, fragments: 0 });
+      expect(await craft(u.id, "COMMON")).toMatchObject({ ok: true, card: { cardId: wanted.id }, fragments: 0 });
     });
   });
 

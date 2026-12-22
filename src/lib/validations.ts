@@ -1,4 +1,5 @@
 import { findBannerUrlProblem } from "@/lib/banner-url";
+import { ALBUM_RARITY_ORDER } from "@/lib/tcg/album-rules";
 import { z } from "zod";
 
 /**
@@ -327,3 +328,16 @@ export const changeInstantSessionGameSchema = z.object({
   instantSessionId: idSchema,
   gameId: idSchema,
 });
+
+/** Cartes et missions (docs/CARTES_MISSIONS_ECRANS.md) : identifiants de la base seulement, le reste est refusé avant toute requête. */
+const databaseIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Identifiant invalide.");
+export const noInputSchema = z.undefined();
+export const cardInputSchema = z.object({ cardId: databaseIdSchema });
+export const recycleInputSchema = z.object({ cardId: databaseIdSchema, count: z.number().int().min(1).max(10_000).default(1) });
+/** Plafond large : au-delà de 3 cartes, le service répond par une phrase précise. */
+export const showcaseInputSchema = z.object({ cardIds: z.array(databaseIdSchema).max(20) });
+export const memberIdSchema = databaseIdSchema;
+/** Clé de jeu de l'album (`Card.setCode`, 80 caractères au plus), sans caractère de contrôle. */
+export const albumGameKeySchema = z.string().regex(/^[^\u0000-\u001f\u007f]{1,80}$/, "Jeu invalide.");
+/** Toute rareté connue : le service refuse Mythique et Sommet par une phrase précise. */
+export const craftInputSchema = z.object({ gameKey: albumGameKeySchema, rarity: z.enum(ALBUM_RARITY_ORDER) });

@@ -61,7 +61,8 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : une panne n'empêche jamais l'é
     await db.cardInventory.updateMany({ where: { userId: a.id, cardId: card.id }, data: { quantity: 5 } });
     expect((await dup.recycleDuplicates(a.id, communityId, card.id, 2)).ok).toBe(true);
     await db.fragmentBalance.updateMany({ where: { communityId, userId: a.id, rarity: "COMMON" }, data: { amount: 100 } });
-    expect((await dup.craftCard(a.id, communityId, card.id)).ok).toBe(true);
+    await db.card.create({ data: { code: "mf-2", name: "Manquante", rarity: "COMMON" } });
+    expect((await dup.craftMissingCard(a.id, communityId, { gameKey: "autres", rarity: "COMMON" })).ok).toBe(true);
     expect(await bonus.awardSessionValidatedBonus({ id: "s-panne", communityId, createdById: a.id }, [a.id, b.id])).toBe(2);
     expect(broken.calls).toBeGreaterThanOrEqual(5);
     expect(logged.error).toHaveBeenCalledWith("missions-progress", expect.any(Error), expect.objectContaining({ hook: expect.any(String) }));

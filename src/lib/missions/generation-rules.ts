@@ -13,7 +13,7 @@ import {
  * Tirage PUR des missions d'une période (R08, PR 2/4) : aucune I/O, aucune lecture d'environnement, générateur injecté.
  *
  * Un type n'apparaît qu'UNE fois par période et par portée. Si moins de types sont éligibles que le nombre visé (ex. joueur sans
- * Steam partagé ni TCG : seule « soirée validée » est quotidienne), on accepte MOINS de missions : décision produit, aucun
+ * Steam partagé ni TCG, wishlist déjà toute votée : aucun type du jour), on accepte MOINS de missions : décision produit, aucun
  * nouveau signal de tracking n'est inventé pour combler.
  */
 

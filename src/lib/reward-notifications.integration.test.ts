@@ -244,7 +244,12 @@ describe.skipIf(!url)("outbox des gains : commit, interruptions et reprises conc
     expect((await db.notificationDelivery.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("FAILED");
     const otherCommunity = await db.community.create({ data: { slug: "a", name: "A", status: "ACTIVE" } });
     const admin = await db.user.create({ data: { discordId: "202", discordName: "Admin", role: "ADMIN", activeCommunityId: otherCommunity.id } });
-    await db.membership.createMany({ data: [{ userId: admin.id, communityId: otherCommunity.id }, { userId: admin.id, communityId }] });
+    // Sélecteur éteint : la plus ancienne appartenance est la communauté active. Dates distinctes, sinon l'ordre Postgres est indéterminé.
+    const now = Date.now();
+    await db.membership.createMany({ data: [
+      { userId: admin.id, communityId: otherCommunity.id, joinedAt: new Date(now - 2 * 86_400_000) },
+      { userId: admin.id, communityId, joinedAt: new Date(now - 86_400_000) },
+    ] });
     mocks.requireAdmin.mockResolvedValue(admin); await action(form);
     const retry = await import("./reward-delivery-retry");
     expect(await retry.listFailedRewardDeliveries(admin.id)).toEqual([]);

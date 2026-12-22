@@ -29,3 +29,17 @@ export async function trackMissionProgress(
     await recordMissionProgress(userId, communityId, missionType, amount, now);
   });
 }
+
+/**
+ * Garantit le tirage des missions de la période AVANT un évènement hôte qui réduit sa propre éligibilité : un vote wishlist
+ * retire un jeu « sans vote », donc un tirage fait après lui (`recordMissionProgress`) refuserait la mission au joueur à qui il
+ * restait exactement assez de jeux. Mêmes garanties que `trackMissionProgress` : sans effet si l'interrupteur est éteint, une
+ * panne est journalisée et ne bloque pas l'évènement (le tirage se fait alors après lui). Passer le même `now` aux deux appels.
+ */
+export async function ensureMissionsDrawn(label: string, userId: string, communityId: string, now: Date): Promise<void> {
+  if (!isMissionsEnabled()) return;
+  await runMissionsHook(label, undefined, async () => {
+    const [{ ensureMissionsForUser }, { isTcgEnabled }] = await Promise.all([import("@/lib/missions/mission-service"), import("@/lib/tcg/config")]);
+    await ensureMissionsForUser(userId, communityId, now, { tcgUsable: isTcgEnabled() });
+  });
+}
