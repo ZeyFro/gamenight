@@ -331,9 +331,11 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(exhausted).toMatchObject({ ok: false, reason: "refused", error: expect.stringContaining("6 cartes exclusives") });
       responses.push(crafted, exhausted);
 
+      // Avant le booster : son tirage peut donner la seule LEGENDARY ordinaire manquante de « jeu-b », et la fabrication serait refusée.
+      responses.push(await actions.craftCardAction({ gameKey: "jeu-b", rarity: "LEGENDARY" }));
       responses.push(await actions.openBoosterAction(), await actions.buyBoosterAction());
       responses.push(await actions.setAvatarCardAction({ cardId: mine[0].id }), await actions.setShowcaseAction({ cardIds: [mine[1].id] }));
-      responses.push(await actions.recycleCardAction({ cardId: mine[0].id }), await actions.craftCardAction({ gameKey: "jeu-b", rarity: "LEGENDARY" }));
+      responses.push(await actions.recycleCardAction({ cardId: mine[0].id }));
       responses.push(await actions.activateXpBoostAction({ cardId: mine[2].id }));
       for (const response of responses.slice(-7)) expect(response).toMatchObject({ ok: true });
       responses.push(await reads.getBoosterScreen(), await reads.getWorkshopScreen(), await reads.getAlbumGamesScreen(), await reads.getXpBoostScreen());
