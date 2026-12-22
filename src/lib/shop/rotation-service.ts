@@ -10,6 +10,8 @@ import { getNextShopWeek, getShopWeek } from "./rotation-week";
  */
 
 export interface ShopOfferView {
+  /** Identifiant de la ligne `ShopOffer` : c'est lui que `purchaseShopOffer` attend. */
+  id: string;
   weekKey: string;
   kind: ShopOfferKind;
   itemId: string;
@@ -45,7 +47,7 @@ export async function syncRotationCatalogue(
 
 async function offersOf(weekKey: string): Promise<ShopOfferView[]> {
   const rows = await prisma.shopOffer.findMany({ where: { weekKey }, orderBy: [{ position: "asc" }, { itemId: "asc" }] });
-  return rows.map((row) => ({ weekKey: row.weekKey, kind: row.kind as ShopOfferKind, itemId: row.itemId, priceXp: row.priceXp, position: row.position }));
+  return rows.map((row) => ({ id: row.id, weekKey: row.weekKey, kind: row.kind as ShopOfferKind, itemId: row.itemId, priceXp: row.priceXp, position: row.position }));
 }
 
 /** Boutique de la semaine courante et aperçu de la suivante. Éteint : `{ enabled: false }` sans aucune lecture. */

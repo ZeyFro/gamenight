@@ -97,3 +97,7 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 ### Tests
 
 `equip-service.test.ts` (base simulée : délégation, statuts, interrupteur) ; `equip-service.integration.test.ts` (Postgres local : possédé, non possédé sans écriture, remplacement, déséquiper, article d'une semaine passée, gagné/booster, isolation par communauté, interrupteurs éteints, vitrine et autres types inchangés, aucune écriture d'XP).
+
+### Correctif : `id` dans `getShopRotation`
+
+`ShopOfferView` (offres de `current` et de `next`) porte désormais `id` (la ligne `ShopOffer`) : c'est cet `id` que `purchaseShopOffer` attend, ce qui permet d'enchaîner lecture, achat puis équipement. L'`id` d'une offre de `next` donne `not_current` à l'achat. Test : `shop-journey.integration.test.ts`.
