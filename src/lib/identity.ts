@@ -37,11 +37,11 @@ export function buildIdentity(input: {
 }
 
 const SLOTS: Record<ProfileCosmeticKind, keyof Omit<ProfilePresentation, "effectsEnabled" | "showcase">> = {
-  NAME_STYLE: "nameStyle", CARD_THEME: "cardTheme", FRAME_FX: "frameFx", BANNER_FX: "bannerFx", EFFECT: "effect", PROFILE_TITLE: "title", ENTRANCE: "entrance",
+  NAME_FONT: "nameFont", NAME_STYLE: "nameStyle", CARD_THEME: "cardTheme", FRAME_FX: "frameFx", BANNER_FX: "bannerFx", EFFECT: "effect", PROFILE_TITLE: "title", ENTRANCE: "entrance",
 };
 
 const BARE: ProfilePresentation = {
-  effectsEnabled: true, nameStyle: null, cardTheme: null, frameFx: null, bannerFx: null, effect: null, title: null, entrance: null, showcase: [],
+  effectsEnabled: true, nameFont: null, nameStyle: null, cardTheme: null, frameFx: null, bannerFx: null, effect: null, title: null, entrance: null, showcase: [],
 };
 
 /** La même identité avec un article essayé : rien n'est équipé ni enregistré. Un article inconnu ne change rien. */

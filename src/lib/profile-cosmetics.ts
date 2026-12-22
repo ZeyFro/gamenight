@@ -16,6 +16,7 @@ import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-
  */
 
 export const PROFILE_COSMETIC_KINDS = [
+  "NAME_FONT", // police du pseudo
   "NAME_STYLE", // couleurs / dégradés du pseudo
   "CARD_THEME", // thème de la carte de profil
   "FRAME_FX", // aura derrière la photo (`aura-*`) ou ancien cadre animé (`frame-*`)
@@ -27,6 +28,7 @@ export const PROFILE_COSMETIC_KINDS = [
 export type ProfileCosmeticKind = (typeof PROFILE_COSMETIC_KINDS)[number];
 
 export const PROFILE_KIND_LABELS: Record<ProfileCosmeticKind, string> = {
+  NAME_FONT: "Police du pseudo",
   NAME_STYLE: "Couleur du pseudo",
   CARD_THEME: "Thème de carte",
   FRAME_FX: "Aura",
@@ -38,6 +40,7 @@ export const PROFILE_KIND_LABELS: Record<ProfileCosmeticKind, string> = {
 
 /** Champ de `ProfileCustomization` porté par chaque type. */
 export const PROFILE_KIND_FIELD = {
+  NAME_FONT: "nameFontId",
   NAME_STYLE: "nameStyleId",
   CARD_THEME: "cardThemeId",
   FRAME_FX: "frameFxId",
@@ -126,6 +129,20 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "name-fire", kind: "NAME_STYLE", name: "Feu", description: "Lettres incandescentes surmontées de flammes.", acquisition: earned({ type: "tournamentWins", min: 2 }, "Remporter 2 tournois."), preview: ["#ffe3a2", "#ff8a28"] },
   { id: "name-sparks", kind: "NAME_STYLE", name: "Étincelles", description: "Or encadré de deux étoiles qui scintillent.", acquisition: earned({ type: "floors", min: 50 }, "Gagner 50 étages."), preview: ["#fff3c4", "#ffe27c"] },
   { id: "name-summit", kind: "NAME_STYLE", name: "Lueur du Sommet", description: "Blanc nacré et rose, pour ceux qui ont fini 5 saisons.", acquisition: earned({ type: "seasons", min: 5 }, "Terminer 5 saisons Tower."), preview: ["#ffffff", "#ffb6ff"] },
+
+  // Polices du pseudo (src/app/pseudo-fonts.ts) : cumulables avec une couleur.
+  { id: "font-comic", kind: "NAME_FONT", name: "Bande dessinée", description: "Lettres de couverture de comics.", acquisition: shop(400) },
+  { id: "font-arcade", kind: "NAME_FONT", name: "Arcade", description: "Pixels de borne d'arcade.", acquisition: shop(550) },
+  { id: "font-starship", kind: "NAME_FONT", name: "Vaisseau", description: "Lettres de tableau de bord spatial.", acquisition: shop(450) },
+  { id: "font-horror", kind: "NAME_FONT", name: "Série B", description: "Lettres dégoulinantes de film d'horreur.", acquisition: shop(500) },
+  { id: "font-surf", kind: "NAME_FONT", name: "Bord de mer", description: "Écriture ronde au pinceau.", acquisition: shop(400) },
+  { id: "font-empire", kind: "NAME_FONT", name: "Impériale", description: "Capitales gravées dans la pierre.", acquisition: earned({ type: "seasons", min: 2 }, "Terminer 2 saisons Tower.") },
+  { id: "font-marker", kind: "NAME_FONT", name: "Marqueur", description: "Écrit au feutre, à la main.", acquisition: shop(350) },
+  { id: "font-retro", kind: "NAME_FONT", name: "Rétro", description: "Courbes d'enseigne des années 70.", acquisition: shop(400) },
+  { id: "font-racing", kind: "NAME_FONT", name: "Circuit", description: "Lettres larges de course automobile.", acquisition: shop(450) },
+  { id: "font-typewriter", kind: "NAME_FONT", name: "Machine à écrire", description: "Encre irrégulière de vieux dossier.", acquisition: shop(350) },
+  { id: "font-gothic", kind: "NAME_FONT", name: "Gothique", description: "Lettres de grimoire.", acquisition: earned({ type: "challenges", min: 15 }, "Faire valider 15 défis.") },
+  { id: "font-poster", kind: "NAME_FONT", name: "Affiche", description: "Capitales épaisses de grande affiche.", acquisition: shop(500) },
 
   // Thèmes de carte (fond sombre + texte clair, contraste ≥ 4,5:1 vérifié par test).
   { id: "card-midnight", kind: "CARD_THEME", name: "Minuit", description: "Bleu nuit profond.", acquisition: shop(400), preview: ["#12172b", "#f4f2f8"] },

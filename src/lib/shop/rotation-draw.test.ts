@@ -46,7 +46,7 @@ describe("drawWeeklyCosmetics", () => {
         "fx-shine",
         "name-frost",
         "aura-pixels",
-        "color-ice",
+        "font-racing",
       ]
     `);
   });

@@ -11,7 +11,7 @@ import type { ProfilePresentation } from "@/lib/profile-customization";
 const item = (id: string) => getProfileCosmetic(id);
 const view = (over: Partial<ProfilePresentation> = {}): ProfilePresentation => ({
   effectsEnabled: true,
-  nameStyle: item("name-aurora"), cardTheme: item("card-midnight"), frameFx: item("frame-orbit"), bannerFx: item("banner-nebula"),
+  nameFont: null, nameStyle: item("name-aurora"), cardTheme: item("card-midnight"), frameFx: item("frame-orbit"), bannerFx: item("banner-nebula"),
   effect: item("fx-sparkles"), title: item("ptitle-climber"), entrance: item("entrance-rise"),
   showcase: [{ id: "a", name: "Premier sang", icon: "🩸" }, { id: "b", name: "Noctambule", icon: "🌙" }, { id: "c", name: "Stratège", icon: "♟" }],
   ...over,

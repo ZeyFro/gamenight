@@ -108,6 +108,22 @@
   60%, 100% { background-position: -50% 0, 0 0; }
 }
 
+/* ── Police du pseudo (variables de src/app/pseudo-fonts.ts, téléchargées seulement si elles servent) ── */
+.pc-name.pc-font-comic { font-family: var(--pf-comic), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 1.1em; }
+.pc-name.pc-font-arcade { font-family: var(--pf-arcade), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 0.68em; }
+.pc-name.pc-font-starship { font-family: var(--pf-starship), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 700; font-size: 0.88em; }
+.pc-name.pc-font-horror { font-family: var(--pf-horror), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 1.1em; }
+.pc-name.pc-font-surf { font-family: var(--pf-surf), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-empire { font-family: var(--pf-empire), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 700; }
+.pc-name.pc-font-marker { font-family: var(--pf-marker), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-retro { font-family: var(--pf-retro), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-racing { font-family: var(--pf-racing), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 0.86em; }
+.pc-name.pc-font-typewriter { font-family: var(--pf-typewriter), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-gothic { font-family: var(--pf-gothic), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-poster { font-family: var(--pf-poster), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 0.84em; }
+/* Lettres penchées : la couleur découpée par le texte couvre aussi le débord de la dernière lettre. */
+:is(.pc-font-comic, .pc-font-surf, .pc-font-marker) { padding-inline: 0.12em; }
+
 /* ── Titre sous le pseudo ─────────────────────────────────────────────────── */
 .pc-title { font-size: 0.75rem; color: var(--muted); }
 

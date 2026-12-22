@@ -8,6 +8,8 @@ import { enqueueOnboardingReminder } from "@/lib/onboarding-reminder";
 import { OnboardingPrompt } from "@/components/onboarding/OnboardingPrompt";
 import { logger } from "@/lib/logger";
 import { Toaster } from "sonner";
+import { pseudoFontVariables } from "@/app/pseudo-fonts";
+import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { getCurrentUser } from "@/lib/current-user";
 import { Header } from "@/components/Header";
 import { LegalFooter } from "@/components/legal/LegalFooter";
@@ -41,6 +43,8 @@ const geistSans = DM_Sans({
   subsets: ["latin"],
 });
 
+// Polices de pseudo : seulement quand la personnalisation est ouverte.
+const pseudoFonts = () => (isProfileCustomizationEnabled() ? ` ${pseudoFontVariables}` : "");
 const display = Space_Grotesk({ variable: "--font-display", subsets: ["latin"] });
 
 const geistMono = Geist_Mono({
@@ -97,7 +101,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html
       lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased${appearance ? " gn-v5" : ""}`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased${pseudoFonts()}${appearance ? " gn-v5" : ""}`}
       data-gn-mode={appearance?.mode}
       data-gn-appearance={appearance ? serializeAppearance(appearance) : undefined}
       style={appearance ? appearanceVariables(appearance) : undefined}
