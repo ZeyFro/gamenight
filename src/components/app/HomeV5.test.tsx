@@ -1,9 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { describe, expect, it } from "vitest";
 import { HomeV5, type HomeV5Props } from "./HomeV5";
 
-const identity: HomeV5Props["identity"] = { name: "ZeyFro", avatar: null, bannerUrl: null, presentation: null, title: "Recrue", level: 3, xp: { earned: 25, needed: 100, fraction: 0.25 } };
+const identity: HomeV5Props["identity"] = { name: "ZeyFro", avatar: null, bannerUrl: null, presentation: null, title: "Recrue", color: null, level: 3, xp: { earned: 25, needed: 100, fraction: 0.25 } };
 const base: HomeV5Props = {
   viewerId: "me", tonight: null, upcoming: null, details: null, people: [], identity, boosters: null,
   availability: { mode: "tonight", players: [], iAmAvailable: false },

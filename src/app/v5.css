@@ -158,13 +158,32 @@ html.gn-v5 .gn-people span { max-width: 100%; overflow: hidden; text-overflow: e
 }
 
 /* Carte d'identité : toujours sombre, comme une illustration */
-html.gn-v5 .gn-identity { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 44px 10px 20px; border-radius: 16px; text-align: center; color: #e5eafa; background: linear-gradient(#05051926, #090a1999 48%, #090a19f5 76%), linear-gradient(color-mix(in srgb, var(--gn-brand) 14%, transparent), transparent 90%), url("/design/tour-profil.webp") center 36% / cover #0d0e18; }
+html.gn-v5 .gn-identity { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px 20px; border-radius: 16px; text-align: center; color: #e5eafa; background: linear-gradient(#05051926, #090a1999 48%, #090a19f5 76%), linear-gradient(color-mix(in srgb, var(--gn-brand) 14%, transparent), transparent 90%), url("/design/tour-profil.webp") center 36% / cover #0d0e18; }
 html.gn-v5 .gn-identity-banner { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
 html.gn-v5 .gn-identity:has(.gn-identity-banner) { background: #0d0e18; }
 html.gn-v5 .gn-identity:has(.gn-identity-banner)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#05051926, #090a19a6 48%, #090a19f5 76%); }
 html.gn-v5 .gn-identity-name { font-size: 23px; font-weight: 800; letter-spacing: -.04em; line-height: 1.4; color: #fbfbff; overflow-wrap: anywhere; }
-html.gn-v5 .gn-portrait { position: relative; display: grid; place-items: center; width: 132px; height: 132px; margin-bottom: 8px; border-radius: 50%; background: #0c0b1acc; }
-html.gn-v5 .gn-portrait svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-html.gn-v5 .gn-portrait circle { fill: none; stroke: #474865; stroke-width: 4; }
-html.gn-v5 .gn-portrait .gn-portrait-xp { stroke: var(--gn-ring, color-mix(in srgb, var(--gn-brand), #fff 35%)); stroke-linecap: round; }
-html.gn-v5 .gn-portrait > div { background: #1b1a2e; color: #e5eafa; }
+html.gn-v5 .gn-portrait { position: relative; display: grid; place-items: center; margin-bottom: -12px; }
+html.gn-v5 .gn-portrait > .pc-frame { inset: calc(25% - 14px); }
+html.gn-v5 .gn-identity { --accent: color-mix(in srgb, var(--gn-brand), #fff 35%); }
+
+/* Boutique de la semaine */
+html.gn-v5 .gn-identity-mini { padding: 0 8px 12px; border-radius: 12px; gap: 2px; pointer-events: none; }
+html.gn-v5 .gn-identity-mini .gn-identity-name { font-size: 16px; }
+html.gn-v5 .gn-shop-art { min-height: 178px; justify-content: center; }
+html.gn-v5 .gn-shop-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+html.gn-v5 .gn-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+html.gn-v5 .gn-shop-grid > li { display: grid; }
+html.gn-v5 .gn-product { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border: 1px solid var(--gn-edge); border-radius: 16px; background: var(--gn-fill); text-align: left; }
+html.gn-v5 .gn-product:hover { border-color: var(--accent); }
+html.gn-v5 .gn-product[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 4px 22px var(--gn-soft); }
+html.gn-v5 .gn-product:not(:hover, :focus-visible, [aria-pressed="true"]) :is(*, *::before, *::after) { animation-play-state: paused !important; }
+@media (min-width: 900px) {
+  html.gn-v5 .gn-shop-cols { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); }
+  html.gn-v5 .gn-shop-preview { order: 2; position: sticky; top: 90px; }
+}
+/* Carte d'identité : thème de carte à la place de la Tour quand le joueur n'a pas de bannière */
+html.gn-v5 .gn-identity.pc-card:not(.gn-identity-own) { background: var(--pc-card-bg); border-color: var(--pc-card-border); }
+/* Les pseudos colorés sont pensés pour un fond sombre : assombris sur fond clair, sauf dans une carte sombre. */
+html.gn-v5[data-gn-mode="light"] .pc-name { filter: brightness(.52) saturate(1.5); }
+html.gn-v5[data-gn-mode="light"] :is(.gn-identity, .pc-card) .pc-name { filter: none; }

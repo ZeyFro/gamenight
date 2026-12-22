@@ -3,9 +3,9 @@ import type { User } from "@prisma/client";
 import type { HomeAvailability } from "@/components/app/HomeBlocks";
 import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
+import { buildIdentity, type Identity } from "@/lib/identity";
 import { loadProfilePresentation } from "@/lib/profile-customization";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
-import { levelForXp, levelProgress, titleForLevel } from "@/lib/xp";
 import { getEquippedShopItems } from "@/lib/xp-shop";
 
 /** Données propres à l'accueil V5.2 (`NEW_DESIGN_ENABLED`), en plus de celles déjà lues par la page. Lecture seule. */
@@ -49,22 +49,11 @@ export async function loadHomeSessionDetails(userId: string, sessionId: string |
 }
 
 /** Carte d'identité du membre connecté : pseudo, photo, bannière importée, titre, niveau et XP réels. */
-export async function loadOwnIdentity(user: Pick<User, "id" | "discordName" | "discordAvatar" | "bannerUrl"> & { xpLifetime: number }) {
+export async function loadOwnIdentity(user: Pick<User, "id" | "discordName" | "discordAvatar" | "bannerUrl"> & { xpLifetime: number }): Promise<Identity> {
   const communityId = await writeCommunityIdForUser(user.id);
   const [presentation, equipped] = await Promise.all([
     loadProfilePresentation(user.id, user.id),
     communityId ? getEquippedShopItems(user.id, communityId) : null,
   ]);
-  const level = levelForXp(user.xpLifetime);
-  const { earned, needed, fraction } = levelProgress(user.xpLifetime);
-  return {
-    name: user.discordName,
-    avatar: user.discordAvatar,
-    bannerUrl: user.bannerUrl,
-    presentation,
-    title: presentation?.title?.name ?? equipped?.TITLE?.value ?? titleForLevel(level),
-    level,
-    xp: { earned, needed, fraction },
-  };
+  return buildIdentity({ user, presentation, equipped });
 }
-export type OwnIdentity = Awaited<ReturnType<typeof loadOwnIdentity>>;

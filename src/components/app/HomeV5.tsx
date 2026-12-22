@@ -6,7 +6,8 @@ import { TowerHero } from "@/components/app/TowerHero";
 import { Avatar } from "@/components/ui/Avatar";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import type { HomePerson, HomeSessionDetails, OwnIdentity } from "@/lib/home-v5";
+import type { HomePerson, HomeSessionDetails } from "@/lib/home-v5";
+import type { Identity } from "@/lib/identity";
 import { plural } from "@/lib/plural";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
@@ -104,7 +105,7 @@ export interface HomeV5Props {
   details: HomeSessionDetails | null;
   availability: HomeAvailability;
   people: HomePerson[];
-  identity: OwnIdentity;
+  identity: Identity;
   /** Boosters possédés ; `null` quand les cartes sont éteintes. */
   boosters: number | null;
   /** Blocs existants gardés sous les panneaux de la V5.2 : défi, votes, nouveautés. */
