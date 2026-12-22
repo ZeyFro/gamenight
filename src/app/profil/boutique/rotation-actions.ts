@@ -11,11 +11,12 @@ import { getShopItem } from "@/lib/xp-shop";
 
 /**
  * Actions de la boutique de la semaine (contrat : docs/BOUTIQUE_ROTATION.md). Membre et communauté viennent de la session ; le client
- * n'envoie qu'un identifiant. Le prix est relu en base par le moteur, dans la transaction d'achat. Ne jamais les appeler pendant un rendu.
+ * n'envoie qu'un identifiant et, pour un achat, le nombre affiché. Le prix est relu en base par le moteur, dans la transaction d'achat. Ne jamais les appeler pendant un rendu.
  */
 
 const PURCHASE_REFUSALS: Record<Exclude<PurchaseShopOfferStatus, "purchased">, string> = {
-  already_owned: "Tu as déjà obtenu cet article : aucun XP n'a été débité.",
+  already_owned: "Cet achat est déjà enregistré : aucun XP n'a été débité en plus.",
+  limit_reached: "Tu as atteint la limite de la semaine pour cet article : aucun XP n'a été débité.",
   insufficient: "Tu n'as pas assez d'XP pour cet article.",
   not_current: "La boutique a changé de semaine : cette offre n'est plus en vente. Recharge la page.",
   disabled: "Cet article n'est pas disponible pour le moment.",
@@ -44,12 +45,15 @@ function refreshEquipment(result: ActionResult<object>) {
   refreshAfter(result, ["/", "/profil", "/profil/boutique", "/profil/personnalisation"], ["/potes"]);
 }
 
-/** Achète une offre de la semaine courante. Rejouée ou doublée, elle ne débite qu'une fois : le second appel est refusé sans débit. */
-export async function buyShopOfferAction(input: { offerId: string }): Promise<ActionResult<object>> {
-  const result = await runMemberAction<{ offerId: string }, object>(
+/**
+ * Achète un exemplaire d'une offre de la semaine courante. `alreadyPurchased` est le nombre AFFICHÉ (`offer.purchased`) : un appel rejoué ou
+ * doublé envoie le même nombre et est refusé sans débit, même quand la limite permet plusieurs exemplaires.
+ */
+export async function buyShopOfferAction(input: { offerId: string; alreadyPurchased: number }): Promise<ActionResult<object>> {
+  const result = await runMemberAction<{ offerId: string; alreadyPurchased: number }, object>(
     { name: "shopBuyOffer", enabled: isShopRotationEnabled(), schema: shopOfferInputSchema, input },
-    async ({ userId, communityId }, { offerId }) => {
-      const status = await purchaseShopOffer(userId, communityId, offerId);
+    async ({ userId, communityId }, { offerId, alreadyPurchased }) => {
+      const status = await purchaseShopOffer(userId, communityId, offerId, new Date(), alreadyPurchased);
       return status === "purchased" ? { ok: true } : { ok: false, error: PURCHASE_REFUSALS[status] };
     },
   );
