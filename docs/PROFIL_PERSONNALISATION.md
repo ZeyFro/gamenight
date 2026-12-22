@@ -20,6 +20,7 @@ Couleurs et dégradés du pseudo, thèmes de carte, cadres animés, bannières a
 | Mode | Source | Achetable |
 |---|---|---|
 | SHOP | boutique XP existante (`buyShopItem` débite `xpBalance`, jamais `xpTotal`) ; ligne `CommunityMemberCosmetic` | oui |
+| SHOP, `retired: true` | plus en vente (`banner-aurora`, `banner-nebula`, décembre 2026) ; les acheteurs la gardent, l'équipent et l'affichent : ne jamais supprimer l'entrée du catalogue | non |
 | EARNED | règle sur étages, grade, saisons terminées, tournois remportés, défis validés ; ligne `ProfileEntitlement` (source EARNED), jamais retirée | non |
 | BOOSTER | drapeau d'éligibilité `booster-support` (`ProfileEntitlement`, source BOOSTER) ; exclusifs affichés tant que le drapeau est actif | non |
 

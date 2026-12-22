@@ -1,0 +1,149 @@
+import { Prisma } from "@prisma/client";
+import { logger } from "@/lib/logger";
+import { prisma } from "@/lib/prisma";
+import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { lockCommunityProgress } from "@/lib/member-stats";
+import { getProfileCosmetic, isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
+import { resolveOwnedIds } from "@/lib/profile-customization";
+import { isTcgEnabled } from "@/lib/tcg/config";
+import { grantBoosterInTx, grantCardInTx, type GrantBoosterResult, type GrantCardResult } from "@/lib/tcg/shop-grant-service";
+import { isShopLockTimeout, spendXpBalance } from "@/lib/xp-shop";
+import { isShopRotationEnabled } from "./config";
+import { isShopCosmeticId } from "./rotation-catalogue";
+import { isEligibleWeeklyCard } from "./rotation-draw";
+import { SHOP_BOOSTER_ITEM_ID } from "./rotation-rules";
+import { getShopWeek } from "./rotation-week";
+
+/**
+ * Achat dans la boutique tournante (V03, PR B). BACKEND SEUL : aucune route, aucune action serveur, aucune UI.
+ *
+ * Le prix est TOUJOURS lu dans `ShopOffer.priceXp` (jamais fourni par l'appelant), et seule une offre de la semaine COURANTE
+ * (Europe/Paris, `getShopWeek`) est achetable : l'aperçu de la semaine suivante ne l'est pas. Éteint (`SHOP_ROTATION_ENABLED`),
+ * rien n'est lu ni écrit.
+ *
+ * Transaction calquée sur `buyShopItem` (`src/lib/xp-shop.ts`) : délai 15 s, `lock_timeout` 8 s (statut « busy », rien d'écrit),
+ * `lockCommunityProgress` (communauté ACTIVE + membre ACTIF), puis `SELECT … FOR UPDATE` sur la ligne `CommunityMemberStats`.
+ * Le débit passe par `spendXpBalance` : `xpBalance` SEUL (xpTotal et xpLifetime ne baissent jamais), ledger `SHOP_BALANCE_PURCHASE`
+ * de `sourceId` unique `shop-offer:<weekKey>:<itemId>`. Double achat impossible : contrôle sous verrou, puis UNIQUE
+ * (communityId, userId, weekKey, itemId) en dernier recours (un rejeu ou un appel concurrent ne débite jamais deux fois).
+ *
+ * BOOSTER et WEEKLY_CARD sont donnés par le TCG (`src/lib/tcg/shop-grant-service.ts`, contrat : docs/CARTES_OCTROI_BOUTIQUE.md) dans
+ * cette même transaction, après le débit. Un octroi refusé LÈVE `ShopGrantRefused` : un simple `return` validerait le débit.
+ */
+
+export type PurchaseShopOfferStatus =
+  | "purchased"
+  | "already_owned"
+  | "insufficient"
+  | "not_current"
+  | "disabled"
+  | "invalid"
+  | "busy";
+
+type ShopGrantRefusal = Exclude<GrantBoosterResult | GrantCardResult, { status: "granted" }>;
+
+/** Traduction exhaustive des refus du TCG : un statut ajouté là-bas doit être traduit ici (vérifié par tsc). */
+const GRANT_REFUSAL_STATUS: Record<ShopGrantRefusal["status"], PurchaseShopOfferStatus> = {
+  tcg_disabled: "disabled",
+  already_granted: "already_owned",
+  not_active_member: "invalid",
+  card_unknown: "invalid",
+  card_inactive: "invalid",
+  card_exclusive: "invalid",
+  source_conflict: "invalid",
+};
+
+/** Octroi refusé après le débit : levée pour annuler toute la transaction, traduite hors d'elle. */
+class ShopGrantRefused extends Error {
+  constructor(readonly refusal: ShopGrantRefusal) {
+    super(`Octroi refusé : ${refusal.status}`);
+  }
+}
+
+const SHOP_TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
+const SHOP_LOCK_TIMEOUT_MS = 8_000;
+
+/** Identifiant stable de la ligne de ledger : un seul débit possible par (semaine, article), même rejoué. */
+export function shopOfferSourceId(weekKey: string, itemId: string): string {
+  return `shop-offer:${weekKey}:${itemId}`;
+}
+
+export async function purchaseShopOffer(userId: string, communityId: string, offerId: string, now: Date = new Date()): Promise<PurchaseShopOfferStatus> {
+  if (!isShopRotationEnabled()) return "disabled";
+  if (typeof offerId !== "string" || offerId.length === 0) return "invalid";
+
+  const currentWeekKey = getShopWeek(now).weekKey;
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // Même délai de verrou que la boutique XP : PostgreSQL annule l'attente (55P03) avant les 15 s de la transaction.
+      await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(SHOP_LOCK_TIMEOUT_MS)}, true)`;
+
+      const offer = await tx.shopOffer.findUnique({ where: { id: offerId } });
+      if (!offer) return "invalid" as const;
+      if (offer.weekKey !== currentWeekKey) return "not_current" as const;
+      const { kind, weekKey, itemId, priceXp } = offer;
+      if (!Number.isInteger(priceXp) || priceXp <= 0) return "invalid" as const;
+      // Mêmes interrupteurs que la lecture (`getShopRotation`) : ce qui y est masqué ne se vend pas.
+      if (kind === "COSMETIC") {
+        if (!isShopCosmeticId(itemId)) return "invalid" as const;
+        if (getProfileCosmetic(itemId) && !isProfileCustomizationEnabled()) return "disabled" as const;
+      } else if (kind === "WEEKLY_CARD" || (kind === "BOOSTER" && itemId === SHOP_BOOSTER_ITEM_ID)) {
+        if (!isTcgEnabled()) return "disabled" as const;
+      } else return "invalid" as const;
+
+      if (!(await lockCommunityProgress(tx, communityId, userId))) return "invalid" as const;
+      const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+      await scopedDb.communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
+      await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${communityId} AND "userId" = ${userId} FOR UPDATE`;
+
+      if (await scopedDb.shopPurchase.findFirst({ where: { communityId, userId, weekKey, itemId }, select: { id: true } })) return "already_owned" as const;
+
+      if (kind === "COSMETIC") {
+        const [cosmetics, entitlements] = await Promise.all([
+          scopedDb.communityMemberCosmetic.findMany({ where: { communityId, userId }, select: { itemId: true } }),
+          scopedDb.profileEntitlement.findMany({ where: { communityId, userId }, select: { key: true, source: true, startsAt: true, expiresAt: true, revokedAt: true } }),
+        ]);
+        // Possédé = acheté (boutique permanente ou rotation), gagné ou attribué : jamais de second paiement.
+        const owned = resolveOwnedIds({ purchasedIds: cosmetics.map((row) => row.itemId), entitlements, now });
+        if (owned.has(itemId) || cosmetics.some((row) => row.itemId === itemId)) return "already_owned" as const;
+      }
+
+      // Carte déjà possédée : l'achat reste possible, c'est un exemplaire de plus. `itemId` est `Card.id`, l'octroi attend `Card.code`.
+      let cardCode: string | null = null;
+      if (kind === "WEEKLY_CARD") {
+        // FOR SHARE : la carte ne peut plus changer de rareté ni être retirée avant la fin de l'achat.
+        await tx.$queryRaw`SELECT "id" FROM "Card" WHERE "id" = ${itemId} FOR SHARE`;
+        const card = await tx.card.findUnique({ where: { id: itemId }, select: { code: true, rarity: true, active: true, metadata: true } });
+        if (!card || !isEligibleWeeklyCard(card)) return "invalid" as const;
+        cardCode = card.code;
+      }
+
+      const sourceId = shopOfferSourceId(weekKey, itemId);
+      const balance = await spendXpBalance(tx, communityId, userId, priceXp, sourceId);
+      if (balance === null) return "insufficient" as const;
+
+      // Débit fait : à partir d'ici, tout refus doit LEVER une erreur, jamais `return`.
+      if (kind === "COSMETIC") {
+        await scopedDb.communityMemberCosmetic.createMany({ data: [{ communityId, userId, itemId }], skipDuplicates: true });
+      } else {
+        const grant = cardCode === null
+          ? await grantBoosterInTx(tx, { communityId, userId, sourceId, now })
+          : await grantCardInTx(tx, { communityId, userId, sourceId, cardCode });
+        if (grant.status !== "granted") throw new ShopGrantRefused(grant);
+      }
+      await scopedDb.shopPurchase.create({ data: { communityId, userId, weekKey, offerId: offer.id, kind, itemId, priceXp } });
+      return "purchased" as const;
+    }, SHOP_TX_OPTIONS);
+  } catch (error) {
+    if (error instanceof ShopGrantRefused) {
+      const { refusal } = error;
+      // Anomalie : cet achat a déjà donné une AUTRE carte. Rien n'est débité.
+      if (refusal.status === "source_conflict") logger.error("shop-purchase", error, { userId, communityId, offerId, grantedCode: refusal.grantedCode });
+      return GRANT_REFUSAL_STATUS[refusal.status];
+    }
+    if (isShopLockTimeout(error)) return "busy";
+    // Filet : l'UNIQUE a refusé un second achat (la transaction est annulée en entier, rien n'est débité).
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "already_owned";
+    throw error;
+  }
+}
