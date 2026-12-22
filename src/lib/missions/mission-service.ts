@@ -7,6 +7,7 @@ import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
+import { countCatalogue } from "@/lib/tcg/catalogue-counts";
 import { EMPTY_MISSION_CONTEXT, getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
 import { isMissionsEnabled } from "./config";
 import { deriveTcgFacts } from "./context-rules";
@@ -80,8 +81,8 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
 
 /**
  * Faits d'éligibilité du joueur AU MOMENT du tirage (jamais relus ensuite : les missions déjà tirées ne bougent plus).
- * Requêtes groupées, sans N+1 : stocks de cartes, fragments, catalogue actif (seulement si un fragment suffit peut-être),
- * amitiés (seulement s'il y a un doublon échangeable). Hors TCG utilisable, aucune requête TCG.
+ * Requêtes groupées, sans N+1 : doublons, fragments, cartes manquantes comptées par Postgres (un seul exemplaire suffit
+ * à ne plus manquer), amitiés (seulement s'il y a un doublon échangeable). Hors TCG utilisable, aucune requête TCG.
  * Wishlist (avec ou sans TCG) : mêmes critères que les boutons de vote de la page `/wishlist` (jeu de la communauté, pas encore
  * acheté), moins les jeux où le joueur a déjà voté.
  */
@@ -96,14 +97,14 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
     ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames,
   };
   if (!tcgUsable) return ctx;
-  const [inventory, balances, activeCards] = await Promise.all([
+  const [inventory, balances, catalogue] = await Promise.all([
     scopedDb.cardInventory.findMany({ where: { communityId, userId, quantity: { gt: 1 } }, select: { quantity: true, card: { select: { rarity: true, metadata: true } } } }),
     scopedDb.fragmentBalance.findMany({ where: { communityId, userId, amount: { gt: 0 } }, select: { rarity: true, amount: true } }),
-    prisma.card.findMany({ where: { active: true }, select: { rarity: true, metadata: true } }),
+    countCatalogue(prisma, { userId, communityId }),
   ]);
   const fragments: Partial<Record<(typeof balances)[number]["rarity"], number>> = {};
   for (const row of balances) fragments[row.rarity] = row.amount;
-  const facts = deriveTcgFacts(inventory.map(r => ({ rarity: r.card.rarity, quantity: r.quantity, metadata: r.card.metadata })), fragments, activeCards);
+  const facts = deriveTcgFacts(inventory.map(r => ({ rarity: r.card.rarity, quantity: r.quantity, metadata: r.card.metadata })), fragments, catalogue);
   let hasFriend = false;
   if (facts.hasTradableSpare) {
     const friendships = await prisma.friendship.findMany({

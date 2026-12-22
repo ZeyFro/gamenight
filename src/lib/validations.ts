@@ -1,4 +1,5 @@
 import { findBannerUrlProblem } from "@/lib/banner-url";
+import { ALBUM_RARITY_ORDER } from "@/lib/tcg/album-rules";
 import { z } from "zod";
 
 /**
@@ -338,3 +339,5 @@ export const showcaseInputSchema = z.object({ cardIds: z.array(databaseIdSchema)
 export const memberIdSchema = databaseIdSchema;
 /** Clé de jeu de l'album (`Card.setCode`, 80 caractères au plus), sans caractère de contrôle. */
 export const albumGameKeySchema = z.string().regex(/^[^\u0000-\u001f\u007f]{1,80}$/, "Jeu invalide.");
+/** Toute rareté connue : le service refuse Mythique et Sommet par une phrase précise. */
+export const craftInputSchema = z.object({ gameKey: albumGameKeySchema, rarity: z.enum(ALBUM_RARITY_ORDER) });

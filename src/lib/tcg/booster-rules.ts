@@ -111,7 +111,8 @@ export function resolveRarity(drawn: CardRarity, available: readonly CardRarity[
   return null;
 }
 
-function pickIndex(length: number, rng: Rng): number {
+/** Indice uniforme dans [0, length). */
+export function pickIndex(length: number, rng: Rng): number {
   return Math.min(length - 1, Math.floor(rng() * length));
 }
 

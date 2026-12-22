@@ -27,13 +27,14 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 | `SESSION_VALIDATED` Faire N soirées validées | — | 3 · 1 à 2 | toujours |
 | `BOOSTER_OPENED` Ouvrir N boosters | 4 · 1 | 4 · 2 à 5 | TCG utilisable |
 | `CARD_RECYCLED` Recycler N cartes | 2 · 2 à 6 (pas 2) | 3 · 6 à 20 (pas 2) | TCG utilisable ET au moins autant de doublons recyclables que la cible MINIMALE de la portée (2 / 6) ; compte les exemplaires en trop, la dernière copie est gardée |
-| `CARD_CRAFTED` Fabriquer N carte | — | 2 · 1 | TCG utilisable ET fragments suffisants pour au moins une carte active non exclusive (10 / 50 / 200 / 1 000 selon la rareté) |
+| `CARD_CRAFTED` Fabriquer N carte | — | 2 · 1 | TCG utilisable ET, dans au moins un jeu, une carte fabricable MANQUE (active, non exclusive) dans une rareté dont le joueur a le coût (10 / 50 / 200 / 1 000) |
 | `CARD_TRADED` Réaliser N échange | — | 2 · 1 | TCG utilisable ET au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif) |
 | `WISHLIST_VOTED` Voter pour N jeux de la wishlist | 3 · 2 | — | au moins 2 jeux de la wishlist votables sans vote du joueur (ni Steam ni TCG requis) |
 | `WISHLIST_PROPOSED` Proposer N jeu à la wishlist | — | 3 · 1 | toujours |
 
 - **Jour ≠ semaine** : « soirée validée » et « partie avec des potes » ne sont plus tirées au jour (décision du propriétaire) ; elles restent hebdomadaires avec leurs poids. Les missions du jour déjà tirées avant ce changement ne sont pas modifiées (aucun rattrapage) et continuent de progresser.
 - Une rareté sans barème (Mythique, Sommet) n'est ni recyclable ni fabricable : ses doublons ne comptent pas pour le recyclage et ses cartes ne comptent pas pour la fabrication ; elles restent échangeables.
+- Fabrication : même règle que la fabrication elle-même ([écrans](CARTES_MISSIONS_ECRANS.md#fabrication)), lue dans la même requête (`countCatalogue`, `src/lib/tcg/catalogue-counts.ts`). Cible fixe de 1 : l'éligibilité garantit une fabrication possible, pas deux. Limite : si le joueur dépense ses fragments ou obtient autrement ses dernières cartes manquantes APRÈS le tirage, la mission peut devenir impossible cette semaine-là (un tirage n'est jamais recalculé ; aucune punition).
 - `steamShared` (`MissionContext`) = `isSteamPlayXpEnabled()` ET `sharesSteamActivity(user)`.
 
 ### Nombre de missions du jour par profil
@@ -71,7 +72,7 @@ Une mission non terminée à la fin de sa période reste telle quelle : pas de s
   - minutes Steam : minutes créditées par l'échantillon (`processUser`, `steam-play-xp.ts`) ;
   - partie détectée : gain `party:` NOUVEAU du ledger (`awardParties`) ; un rejeu du cron ne recompte pas ;
   - soirée validée : gain `SESSION_VALIDATED_BONUS` NOUVEAU de chaque joueur (`awardSessionValidatedBonus`) ;
-  - booster ouvert : `openBooster` réussi ; cartes recyclées : `recycleDuplicates` réussi (nombre d'exemplaires) ; fabrication : `craftCard` réussi ; échange : `executeCardTrade` réussi, les deux participants ;
+  - booster ouvert : `openBooster` réussi ; cartes recyclées : `recycleDuplicates` réussi (nombre d'exemplaires) ; fabrication : `craftMissingCard` réussi (+1 ; un refus ne compte pas) ; échange : `executeCardTrade` réussi, les deux participants ;
   - wishlist : vote créé (`voteWishlistAction`), jeu proposé créé (`proposeWishlistGameAction`).
 - Cas limites : un gain d'XP refusé par un plafond (glissant, quotidien) ne fait pas avancer la mission (soirée validée, partie) ; les minutes Steam sont celles créditées par le plafond de l'échantillon, pas le temps brut ; aucun rattrapage d'un évènement antérieur à l'allumage.
 - Coffre (PR 3) : `claimDailyChest(userId, communityId, now, { tcgUsable })`, +1 booster T04 une fois par jour, exige `MISSIONS_ENABLED` ET `TCG_ENABLED` (en plus de `tcgUsable` fourni par l'appelant) ; refus en français sans aucune écriture sinon.

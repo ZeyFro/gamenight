@@ -99,7 +99,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     buyBoosterAction: () => actions.buyBoosterAction(),
     openBoosterAction: () => actions.openBoosterAction(),
     recycleCardAction: () => actions.recycleCardAction({ cardId: "carte", count: 1 }),
-    craftCardAction: () => actions.craftCardAction({ cardId: "carte" }),
+    craftCardAction: () => actions.craftCardAction({ gameKey: "jeu-a", rarity: "COMMON" }),
   };
   const USAGE_CALLS = {
     getAlbumGamesScreen: () => reads.getAlbumGamesScreen(),
@@ -168,7 +168,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
   describe("entrées et débit", () => {
     it.each([
       ["recycleCardAction", { cardId: "" }], ["recycleCardAction", { cardId: "ok", count: 0 }], ["recycleCardAction", { cardId: "ok", count: 1.5 }],
-      ["recycleCardAction", null], ["craftCardAction", { cardId: "a\u0000b" }], ["craftCardAction", { cardId: { not: "x" } }],
+      ["recycleCardAction", null], ["craftCardAction", { gameKey: "a\u0000b", rarity: "COMMON" }], ["craftCardAction", { gameKey: { not: "x" }, rarity: "COMMON" }],
+      ["craftCardAction", { gameKey: "jeu-a", rarity: "INCONNUE" }], ["craftCardAction", { gameKey: "jeu-a" }], ["craftCardAction", { cardId: "carte" }],
       ["setAvatarCardAction", {}], ["setShowcaseAction", { cardIds: "abc" }], ["setShowcaseAction", { cardIds: [1] }], ["activateXpBoostAction", undefined],
     ] as const)("%s refuse %j", async (name, input) => {
       const action = actions[name] as (value: unknown) => Promise<unknown>;
@@ -264,11 +265,12 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       await give(a.id, 3); await give(retired.id, 2);
       const screen = ok(await reads.getAlbumGamesScreen());
       expect(screen.overall).toEqual({ owned: 1, total: 4, missing: 3, percent: 25 });
+      expect(screen.missingExclusive).toBe(1);
       expect(screen.games).toEqual([
-        { key: "jeu-a", name: "Jeu jeu-a", retiredOwned: 1, completion: { owned: 1, total: 3, missing: 2, percent: 33 }, byRarity: [
+        { key: "jeu-a", name: "Jeu jeu-a", retiredOwned: 1, missingExclusive: 1, completion: { owned: 1, total: 3, missing: 2, percent: 33 }, byRarity: [
           { rarity: "COMMON", owned: 1, total: 2, missing: 1, percent: 50 }, { rarity: "EPIC", owned: 0, total: 1, missing: 1, percent: 0 },
         ] },
-        { key: "jeu-b", name: "Jeu jeu-b", retiredOwned: 0, completion: { owned: 0, total: 1, missing: 1, percent: 0 }, byRarity: [{ rarity: "RARE", owned: 0, total: 1, missing: 1, percent: 0 }] },
+        { key: "jeu-b", name: "Jeu jeu-b", retiredOwned: 0, missingExclusive: 0, completion: { owned: 0, total: 1, missing: 1, percent: 0 }, byRarity: [{ rarity: "RARE", owned: 0, total: 1, missing: 1, percent: 0 }] },
       ]);
 
       const game = ok(await reads.getAlbumGameScreen("jeu-a"));
@@ -278,11 +280,11 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       ]);
       expect(await reads.getAlbumGameScreen("futur")).toEqual(await reads.getAlbumGameScreen("inconnu"));
       await give(exclusive.id, 1);
-      expect(ok(await reads.getAlbumGameScreen("jeu-a")).game?.completion).toMatchObject({ owned: 2, missing: 1 });
+      expect(ok(await reads.getAlbumGameScreen("jeu-a")).game).toMatchObject({ completion: { owned: 2, missing: 1 }, missingExclusive: 0 });
     });
 
     it("rien au catalogue, ou rien de possédé : « ok » et vide, distinct des refus", async () => {
-      expect(await reads.getAlbumGamesScreen()).toEqual({ state: "ok", overall: { owned: 0, total: 0, missing: 0, percent: 0 }, games: [] });
+      expect(await reads.getAlbumGamesScreen()).toEqual({ state: "ok", overall: { owned: 0, total: 0, missing: 0, percent: 0 }, missingExclusive: 0, games: [] });
       await makeCard("COMMON");
       expect(ok(await reads.getAlbumGameScreen("jeu-a"))).toMatchObject({ game: { completion: { owned: 0, missing: 1 } }, cards: [] });
     });
@@ -301,7 +303,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       const responses: unknown[] = [];
       const missingBefore = [...cards.filter((card) => !mine.includes(card)), hidden];
       // Actions visant chaque carte manquante : même réponse que pour un identifiant inconnu.
-      for (const name of ["recycleCardAction", "craftCardAction", "setAvatarCardAction", "activateXpBoostAction"] as const) {
+      for (const name of ["recycleCardAction", "setAvatarCardAction", "activateXpBoostAction"] as const) {
         const unknown = await actions[name]({ cardId: "inconnue" });
         expect(unknown).toMatchObject({ ok: false, reason: "refused" });
         responses.push(unknown);
@@ -315,9 +317,21 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(await actions.setShowcaseAction({ cardIds: [missingBefore[0].id] })).toEqual(unknownShowcase);
       expect(await db.cardInventory.count()).toBe(mine.length);
 
+      // Fabrication : refus d'un jeu pas encore activé = refus d'un jeu inconnu ; rareté sans barème ; plus rien à fabriquer.
+      const unknownGame = await actions.craftCardAction({ gameKey: "inconnu", rarity: "RARE" });
+      expect(unknownGame).toMatchObject({ ok: false, reason: "refused" });
+      expect(await actions.craftCardAction({ gameKey: "futur", rarity: "RARE" })).toEqual(unknownGame);
+      responses.push(unknownGame, await actions.craftCardAction({ gameKey: "jeu-a", rarity: "SUMMIT" }));
+      // « jeu-a » a, par rareté, une carte ordinaire et une exclusive manquantes : la seconde fabrication est refusée.
+      const crafted = await actions.craftCardAction({ gameKey: "jeu-a", rarity: "EPIC" });
+      expect(crafted).toMatchObject({ ok: true, card: { rarity: "EPIC", setCode: "jeu-a", exclusive: false } });
+      const exhausted = await actions.craftCardAction({ gameKey: "jeu-a", rarity: "EPIC" });
+      expect(exhausted).toMatchObject({ ok: false, reason: "refused", error: expect.stringContaining("6 cartes exclusives") });
+      responses.push(crafted, exhausted);
+
       responses.push(await actions.openBoosterAction(), await actions.buyBoosterAction());
       responses.push(await actions.setAvatarCardAction({ cardId: mine[0].id }), await actions.setShowcaseAction({ cardIds: [mine[1].id] }));
-      responses.push(await actions.recycleCardAction({ cardId: mine[0].id }), await actions.craftCardAction({ cardId: mine[1].id }));
+      responses.push(await actions.recycleCardAction({ cardId: mine[0].id }), await actions.craftCardAction({ gameKey: "jeu-b", rarity: "LEGENDARY" }));
       responses.push(await actions.activateXpBoostAction({ cardId: mine[2].id }));
       for (const response of responses.slice(-7)) expect(response).toMatchObject({ ok: true });
       responses.push(await reads.getBoosterScreen(), await reads.getWorkshopScreen(), await reads.getAlbumGamesScreen(), await reads.getXpBoostScreen());
@@ -339,7 +353,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
   });
 
   describe("recyclage et fabrication", () => {
-    it("soldes, barèmes, doublons, cartes refabricables et nombre de manquantes", async () => {
+    it("soldes, barèmes, doublons, fabrications possibles et nombre de manquantes", async () => {
       const [common, single, mythic, exclusive, retired] = [
         await makeCard("COMMON"), await makeCard("RARE"), await makeCard("MYTHIC"), await makeCard("RARE", { exclusive: true }), await makeCard("COMMON", { active: false }),
       ];
@@ -353,17 +367,48 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       ]);
       expect(screen.raritiesWithoutScale).toEqual(["MYTHIC", "SUMMIT"]);
       expect(screen.recyclable.map((card) => [card.cardId, card.spare, card.fragmentsPerCopy]).sort()).toEqual([[common.id, 3, 1], [retired.id, 1, 1], [exclusive.id, 1, 5]].sort());
-      expect(screen.craftable.map((card) => [card.cardId, card.cost, card.affordable])).toEqual([[common.id, 10, true], [single.id, 50, false]]);
-      expect(screen.missing).toEqual({ total: 1, byRarity: [{ rarity: "COMMON", missing: 0 }, { rarity: "RARE", missing: 0 }, { rarity: "LEGENDARY", missing: 1 }, { rarity: "MYTHIC", missing: 0 }] });
+      expect(screen.craft).toEqual([{ key: "jeu-a", name: "Jeu jeu-a", missingExclusive: 0, rarities: [
+        { rarity: "COMMON", missing: 0, cost: 10, fragments: 10, blocker: { code: "nothing_missing", message: expect.any(String) } },
+        { rarity: "RARE", missing: 0, cost: 50, fragments: 0, blocker: { code: "nothing_missing", message: expect.any(String) } },
+        { rarity: "LEGENDARY", missing: 1, cost: 1000, fragments: 0, blocker: { code: "insufficient_fragments", message: expect.stringContaining("1000 fragments") } },
+      ] }]);
+      expect(screen.missing).toEqual({ total: 1, exclusive: 0, byRarity: [{ rarity: "COMMON", missing: 0 }, { rarity: "RARE", missing: 0 }, { rarity: "LEGENDARY", missing: 1 }, { rarity: "MYTHIC", missing: 0 }] });
     });
 
-    it("recycle, garde la dernière copie, puis refabrique", async () => {
+    it("atelier : l'annonce par jeu et par rareté dit exactement ce que l'action fera", async () => {
+      const [owned, zero] = [await makeCard("COMMON"), await makeCard("COMMON", { setCode: "jeu-b" })];
+      await makeCard("COMMON"); await makeCard("RARE", { exclusive: true }); await makeCard("SUMMIT", { exclusive: true });
+      await makeCard("MYTHIC", { setCode: "jeu-c" }); await makeCard("COMMON", { setCode: "futur", active: false });
+      await give(owned.id, 1); await give(zero.id, 0);
+      await giveFragments("COMMON", 20); await giveFragments("RARE", 500);
+      const screen = ok(await reads.getWorkshopScreen());
+      // « jeu-c » n'a aucune rareté fabricable, « futur » n'est pas activé : absents.
+      expect(screen.craft.map(({ key, missingExclusive, rarities }) => [key, missingExclusive, rarities.map((row) => [row.rarity, row.missing, row.blocker?.code ?? null])])).toEqual([
+        ["jeu-a", 2, [["COMMON", 1, null], ["RARE", 0, "nothing_missing"]]], ["jeu-b", 0, [["COMMON", 1, null]]],
+      ]);
+      expect(screen.missing).toMatchObject({ total: 5, exclusive: 2 });
+      for (const { key, rarities } of screen.craft) for (const { rarity, blocker } of rarities) {
+        const result = await actions.craftCardAction({ gameKey: key, rarity });
+        if (blocker) expect(result).toEqual({ ok: false, reason: "refused", error: blocker.message });
+        else expect(result).toMatchObject({ ok: true, card: { rarity, setCode: key } });
+      }
+      expect(await quantityOf(zero.id)).toBe(1);
+    });
+
+    it("recycle, garde la dernière copie, puis fabrique la carte manquante", async () => {
       const card = await makeCard("RARE");
+      const wanted = await makeCard("RARE");
       await give(card.id, 11);
       expect(await actions.recycleCardAction({ cardId: card.id, count: 10 })).toEqual({ ok: true, recycled: 10, fragmentsGained: 50, rarity: "RARE", fragments: 50, copiesLeft: 1 });
       expect(await actions.recycleCardAction({ cardId: card.id })).toMatchObject({ ok: false, reason: "refused" });
-      expect(await actions.craftCardAction({ cardId: card.id })).toEqual({ ok: true, rarity: "RARE", cost: 50, fragments: 0, quantity: 2 });
-      expect(await actions.craftCardAction({ cardId: card.id })).toMatchObject({ ok: false, error: expect.stringContaining("Fragments insuffisants") });
+      const face = wanted.metadata as Record<string, unknown>;
+      expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "RARE" })).toEqual({ ok: true, cost: 50, fragments: 0, card: {
+        cardId: wanted.id, code: wanted.code, name: wanted.name, rarity: "RARE", setCode: "jeu-a", image: face.image, imageAlt: face.imageAlt,
+        quote: face.quote, number: face.number, game: "Jeu jeu-a", exclusive: false,
+      } });
+      expect([await quantityOf(card.id), await quantityOf(wanted.id)]).toEqual([1, 1]);
+      await makeCard("RARE");
+      expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "RARE" })).toMatchObject({ ok: false, error: expect.stringContaining("Fragments insuffisants") });
     });
   });
 
@@ -436,11 +481,12 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     await db.boosterLedger.create({ data: { communityId: otherCommunityId, userId, source: "DAILY_PLAY", sourceId: boosterDayKey(new Date()), dayKey: boosterDayKey(new Date()) } });
     expect(ok(await reads.getBoosterScreen())).toMatchObject({ boosters: 0, freeBoosterToday: "not_yet" });
     expect(ok(await reads.getAlbumGamesScreen()).overall).toMatchObject({ owned: 0, total: 1 });
-    expect(ok(await reads.getWorkshopScreen())).toMatchObject({ recyclable: [], craftable: [], missing: { total: 1 } });
+    expect(ok(await reads.getWorkshopScreen())).toMatchObject({ recyclable: [], craft: [{ rarities: [{ missing: 1, fragments: 0, blocker: { code: "insufficient_fragments" } }] }], missing: { total: 1 } });
     expect(ok(await reads.getXpBoostScreen()).usable).toEqual([]);
     expect(ok(await reads.getMyProfileCardsScreen()).eligible).toEqual([]);
     expect(await actions.openBoosterAction()).toMatchObject({ ok: false });
-    for (const name of ["recycleCardAction", "craftCardAction", "setAvatarCardAction", "activateXpBoostAction"] as const) {
+    expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "COMMON" })).toMatchObject({ ok: false, reason: "refused" });
+    for (const name of ["recycleCardAction", "setAvatarCardAction", "activateXpBoostAction"] as const) {
       expect(await actions[name]({ cardId: card.id })).toMatchObject({ ok: false, reason: "refused" });
     }
     expect(await db.cardInventory.findMany({ select: { communityId: true, quantity: true } })).toEqual([{ communityId: otherCommunityId, quantity: 9 }]);

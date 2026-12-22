@@ -1,5 +1,6 @@
 import type { CardRarity } from "@prisma/client";
 import { boosterDayKey } from "@/lib/tcg/booster-rules";
+import { plural } from "@/lib/plural";
 
 /**
  * Règles pures des doublons du TCG (T05). Barèmes du cahier (T05) ; le reste est PROPOSÉ, À VALIDER PAR MAXIME.
@@ -40,7 +41,7 @@ const RECYCLE_TABLE: Readonly<Record<RecyclableRarity, number>> = {
  */
 export const RECYCLE_FRAGMENTS: Readonly<Partial<Record<CardRarity, number>>> = RECYCLE_TABLE;
 
-/** Fabriquer une carte précise coûte 10 fois le gain de recyclage (cahier T05 : 10 / 50 / 200 / 1 000). */
+/** Fabriquer une carte coûte 10 fois le gain de recyclage (cahier T05 : 10 / 50 / 200 / 1 000). */
 export const CRAFT_COST_MULTIPLIER = 10;
 
 const CRAFT_TABLE: Readonly<Record<CraftableRarity, number>> = {
@@ -55,6 +56,28 @@ export const CRAFT_FRAGMENT_COST: Readonly<Partial<Record<CardRarity, number>>> 
 
 export function craftCost(rarity: CraftableRarity): number {
   return CRAFT_TABLE[rarity];
+}
+
+export type CraftBlockerCode = "nothing_missing" | "insufficient_fragments";
+
+/**
+ * Empêchement d'une fabrication dans une rareté d'un jeu, `null` si elle est possible. Partagé par le service (refus) et l'atelier
+ * (affichage). `missing` = cartes FABRICABLES manquantes ; `missingExclusive` = exclusives manquantes du JEU entier : la phrase ne dit
+ * pas dans quelle rareté elles sont.
+ */
+export function craftBlocker(
+  { rarity, missing, missingExclusive, fragments }: { rarity: CraftableRarity; missing: number; missingExclusive: number; fragments: number },
+): { code: CraftBlockerCode; message: string } | null {
+  if (missing < 1) {
+    const exclusives = missingExclusive < 1 ? "" :
+      ` Il te manque encore ${missingExclusive} ${plural(missingExclusive, "carte exclusive", "cartes exclusives")} de ce jeu, ${plural(missingExclusive, "impossible", "impossibles")} à fabriquer.`;
+    return { code: "nothing_missing", message: `Il ne te manque aucune carte à fabriquer dans cette rareté de ce jeu.${exclusives}` };
+  }
+  const cost = craftCost(rarity);
+  if (fragments < cost) {
+    return { code: "insufficient_fragments", message: `Fragments insuffisants : cette fabrication coûte ${cost} ${plural(cost, "fragment")}, tu en as ${fragments}.` };
+  }
+  return null;
 }
 
 /** Échanges par joueur et par jour civil Europe/Paris (cahier T05 : 3), comme le booster quotidien. Les deux parties sont comptées. */

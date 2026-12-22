@@ -96,9 +96,11 @@ describe("catalogue des missions", () => {
     expect(ids(eligibleMissionTypes("DAILY", { ...withCopies(50), tcgUsable: false }))).not.toContain("CARD_RECYCLED");
   });
 
-  it("fabrication : seulement si les fragments permettent une carte ; échange : seulement avec un ami et un doublon échangeable", () => {
+  it("fabrication : seulement si une carte manquante est à la portée du joueur, une seule à fabriquer ; échange : seulement avec un ami et un doublon échangeable", () => {
     expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, canCraft: false }))).not.toContain("CARD_CRAFTED");
     expect(ids(eligibleMissionTypes("WEEKLY", ALL))).toContain("CARD_CRAFTED");
+    // `canCraft` ne garantit qu'UNE fabrication : la cible ne doit pas dépasser 1.
+    expect(getMissionType("CARD_CRAFTED")!.targets).toEqual({ WEEKLY: { min: 1, max: 1, step: 1 } });
     expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, canTrade: false }))).not.toContain("CARD_TRADED");
     expect(ids(eligibleMissionTypes("WEEKLY", ALL))).toContain("CARD_TRADED");
     expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, tcgUsable: false }))).not.toContain("CARD_TRADED");

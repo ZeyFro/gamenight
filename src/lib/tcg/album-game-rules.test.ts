@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildAlbumGames, setCodesOfGame, sumAlbumGames, type CatalogueCount, type OwnedCount } from "./album-game-rules";
+import { buildAlbumGames, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type CatalogueCount, type OwnedCount } from "./album-game-rules";
 
-const row = (setCode: string, rarity: CatalogueCount["rarity"], count: number, game: string | null = null): CatalogueCount => ({ setCode, rarity, count, game });
+const row = (setCode: string, rarity: CatalogueCount["rarity"], count: number, game: string | null = null, missingExclusive = 0): CatalogueCount =>
+  ({ setCode, rarity, count, game, missingExclusive, missingRegular: 0 });
 const own = (setCode: string, rarity: OwnedCount["rarity"], active = true, game: string | null = null): OwnedCount => ({ setCode, rarity, active, game });
 
 describe("album par jeu", () => {
@@ -19,6 +20,15 @@ describe("album par jeu", () => {
     expect(game).toMatchObject({ completion: { owned: 1, total: 1, missing: 0, percent: 100 }, retiredOwned: 2 });
     const [gone] = buildAlbumGames([], [own("vieux", "RARE", false, "Vieux jeu")]);
     expect(gone).toMatchObject({ key: "vieux", name: "Vieux jeu", completion: { owned: 0, total: 0, missing: 0, percent: 0 }, byRarity: [], retiredOwned: 1 });
+  });
+
+  it("exclusives manquantes : comptées dans le total, additionnées par jeu et au total, jamais par rareté", () => {
+    const games = buildAlbumGames([row("a", "COMMON", 2, "Alpha"), row("a", "EPIC", 3, "Alpha", 2), row("a", "RARE", 1, "Alpha", 1), row("b", "RARE", 1, "Beta", 1)], [own("a", "COMMON"), own("a", "COMMON"), own("a", "EPIC")]);
+    expect(games.map(({ key, completion, missingExclusive }) => [key, completion, missingExclusive])).toEqual([
+      ["a", { owned: 3, total: 6, missing: 3, percent: 50 }, 3], ["b", { owned: 0, total: 1, missing: 1, percent: 0 }, 1],
+    ]);
+    expect(sumMissingExclusive(games)).toBe(4);
+    for (const rarity of games.flatMap((game) => game.byRarity)) expect(Object.keys(rarity).sort()).toEqual(["missing", "owned", "percent", "rarity", "total"]);
   });
 
   it("nom : le plus fréquent, sinon la clé ; cartes sans jeu regroupées", () => {

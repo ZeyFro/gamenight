@@ -39,8 +39,8 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 | Fonction | Interrupteurs | Contenu si `ok` |
 |---|---|---|
 | `getBoosterScreen()` | `TCG_ENABLED` | Stock, solde d'XP, prix, achats restants, booster gratuit du jour (`obtained` / `not_yet`), prochaine remise à zéro, `buyBlocker` et `openBlocker` (`null` = possible, sinon `code` et `message`), chances par rareté |
-| `getWorkshopScreen()` | `TCG_ENABLED` | Fragments, gain et coût par rareté, doublons recyclables, cartes refabricables, nombre de manquantes |
-| `getAlbumGamesScreen()` | + `TCG_USAGES_ENABLED` | Total et liste des jeux : `key`, `name`, possédées / total / manquantes / %, aussi par rareté |
+| `getWorkshopScreen()` | `TCG_ENABLED` | Fragments, gain et coût par rareté, doublons recyclables, `craft` (fabrications possibles par jeu et par rareté), nombre de manquantes dont exclusives |
+| `getAlbumGamesScreen()` | + `TCG_USAGES_ENABLED` | Total et liste des jeux : `key`, `name`, possédées / total / manquantes / %, aussi par rareté ; `missingExclusive` par jeu et au total |
 | `getAlbumGameScreen(key)` | + `TCG_USAGES_ENABLED` | Un jeu et ses cartes **possédées** (quantité, doublons, recyclable, retirée). `game: null` = jeu inconnu |
 | `getMyProfileCardsScreen()` | + `TCG_USAGES_ENABLED` | Avatar, vitrine, cartes choisissables, maximum de la vitrine |
 | `getMemberProfileCards(userId)` | + `TCG_USAGES_ENABLED` | `profile` : avatar et vitrine d'un autre membre, sans quantité ; `null` si inconnu ou hors communauté |
@@ -62,7 +62,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 | `buyBoosterAction()` | aucune | `TCG_ENABLED` | `boosters`, `xpBalance` | boosters |
 | `openBoosterAction()` | aucune | `TCG_ENABLED` | `cards` (avec `isNew`), `boostersLeft` | boosters, album, atelier, boost, missions |
 | `recycleCardAction({ cardId, count? })` | `count` : 1 par défaut | `TCG_ENABLED` | `recycled`, `fragmentsGained`, `fragments`, `copiesLeft`, `rarity` | atelier, album, boost, missions |
-| `craftCardAction({ cardId })` | carte déjà possédée | `TCG_ENABLED` | `cost`, `fragments`, `quantity`, `rarity` | atelier, album, boost, missions |
+| `craftCardAction({ gameKey, rarity })` | `key` d'un jeu, rareté | `TCG_ENABLED` | `card` (la carte obtenue), `cost`, `fragments` (restants) | atelier, album, boost, missions |
 | `setAvatarCardAction({ cardId })` | carte possédée | + `TCG_USAGES_ENABLED` | `avatarCardId` | profil |
 | `clearAvatarCardAction()` | aucune | + `TCG_USAGES_ENABLED` | rien de plus | profil |
 | `setShowcaseAction({ cardIds })` | 0 à 3 cartes, dans l'ordre | + `TCG_USAGES_ENABLED` | `showcaseCardIds` | profil |
@@ -73,6 +73,18 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 - **Rafraîchir** : seul l'achat revalide aujourd'hui des pages (`/`, `/profil`, `/profil/boutique`, où le solde est affiché). Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
 - **Double clic** : désactiver le bouton pendant l'attente. Deux achats réussis sont deux achats ; un booster, un doublon ou un coffre n'est jamais compté deux fois.
 - **Ouverture** : les cartes sont acquises dès la réponse. L'animation ne fait que les montrer, et l'interrompre ne perd rien.
+
+## Fabrication
+
+Décision du propriétaire (22/12/2026) : le joueur choisit **un jeu et une rareté**, et reçoit **une carte au hasard parmi celles qui lui manquent**. Il n'existe plus de fabrication d'une carte précise.
+
+- Coût inchangé, en fragments de la rareté : 10 / 50 / 200 / 1 000.
+- Jamais de carte exclusive, retirée, Mythique ou Sommet. Tirage uniforme côté serveur, dans la transaction.
+- La carte obtenue est toujours nouvelle (1 exemplaire). L'écran la découvre dans la réponse, comme à l'ouverture d'un booster.
+- Un refus ne débite rien. Ordre des refus : rareté non fabricable, jeu inconnu, rien ne manque, fragments insuffisants.
+- Un jeu importé mais pas activé répond exactement comme un jeu inconnu.
+
+`getWorkshopScreen().craft` liste les jeux : `key`, `name`, `missingExclusive` et, par rareté fabricable, `missing` (cartes que la fabrication peut donner), `cost`, `fragments`, `blocker` (`null` = possible, sinon `nothing_missing` ou `insufficient_fragments`, avec la phrase que l'action renverrait).
 
 ## Une carte
 
@@ -87,6 +99,7 @@ L'album ne dit que **combien** il en manque, par jeu et par rareté. Aucun nom, 
 - Les actions sur une carte répondent la même chose pour une carte manquante et pour un identifiant inexistant.
 - Un jeu importé mais pas encore activé n'apparaît nulle part.
 - `getAlbum` (`album-service.ts`) renvoie aussi les cartes non possédées : ne pas le brancher à un écran.
+- Exclusives manquantes : leur nombre est donné par jeu et au total, jamais par rareté. Limite : `craft[].rarities[].missing` ne les compte pas, alors que l'album par rareté les compte ; la différence donne donc leur nombre par rareté. Aucune identité n'en sort.
 - Limite : les numéros des cartes possédées laissent deviner les numéros absents, pas leur contenu. Ne pas afficher d'emplacement vide numéroté.
 
 ### Décompte
@@ -94,10 +107,7 @@ L'album ne dit que **combien** il en manque, par jeu et par rareté. Aucun nom, 
 | Carte | Compte dans le total ? |
 |---|---|
 | Active | Oui |
-| Active et exclusive | Oui (règle existante de `album-rules.ts`) |
+| Active et exclusive | Oui (décision du propriétaire, 22/12/2026) |
 | Retirée du catalogue mais possédée | Non. Elle reste affichée (`retired: true`) et comptée à part dans `retiredOwned` |
 
-## À confirmer par Maxime
-
-1. **Fabrication.** Le cahier (T05) prévoit de « fabriquer une carte précise », mais l'album ne montre pas les cartes manquantes : le joueur ne peut donc pas choisir celle qui lui manque. En attendant, seules les cartes **déjà possédées** sont refabricables, ce qui sert peu. Recommandation : fabriquer **une carte manquante au hasard**, d'un jeu et d'une rareté choisis, au même coût. Rien ne serait révélé avant la fabrication. C'est une nouvelle règle, donc une autre PR.
-2. **Cartes exclusives dans le total.** Elles comptent aujourd'hui : un album ne peut pas atteindre 100 % avec les seuls boosters.
+Un album ne peut donc pas atteindre 100 % avec les boosters et la fabrication seuls. `missingExclusive` sert à l'expliquer, par exemple « dont 2 exclusives, à gagner par des exploits ou dans la Tour ».

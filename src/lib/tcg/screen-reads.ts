@@ -4,18 +4,23 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { nextParisMidnight } from "@/lib/paris-reset";
 import type { SessionMember } from "@/lib/session-member";
 import { XP_BOOST_BY_RARITY, XP_BOOST_DAILY_CAP } from "@/lib/tcg/config";
-import { ALBUM_RARITY_ORDER, buildAlbumTotals, compareAlbumEntries } from "@/lib/tcg/album-rules";
-import { buildAlbumGames, setCodesOfGame, sumAlbumGames, withMissing, type AlbumCount, type AlbumGame, type AlbumRarityCount, type CatalogueCount } from "@/lib/tcg/album-game-rules";
+import { ALBUM_RARITY_ORDER, compareAlbumEntries } from "@/lib/tcg/album-rules";
+import { albumGameKey, buildAlbumGames, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type AlbumCount, type AlbumGame, type AlbumRarityCount, type OwnedCount } from "@/lib/tcg/album-game-rules";
 import { BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_WEIGHT_TOTAL, RARITIES, boosterDayKey } from "@/lib/tcg/booster-rules";
 import { getBoosterState } from "@/lib/tcg/booster-service";
 import { CARD_VIEW_SELECT, readCardFace, toCardView, type CardView } from "@/lib/tcg/card-view";
+import { countCatalogue } from "@/lib/tcg/catalogue-counts";
 import {
   CRAFT_FRAGMENT_COST,
   RARITIES_WITHOUT_RECYCLING,
   RECYCLE_FRAGMENTS,
+  craftBlocker,
+  craftCost,
   isCraftableRarity,
   isRecyclableRarity,
   spareCopies,
+  type CraftBlockerCode,
+  type CraftableRarity,
   type RecyclableRarity,
 } from "@/lib/tcg/duplicate-rules";
 import { getFragmentBalances } from "@/lib/tcg/duplicate-service";
@@ -40,7 +45,7 @@ export interface OwnedCard extends CardView {
   spare: number;
   /** Au moins un doublon, dans une rareté qui a un barème de recyclage. */
   recyclable: boolean;
-  /** N'est plus au catalogue : gardée et affichée, mais hors décompte, non choisissable pour le profil et non fabricable. */
+  /** N'est plus au catalogue : gardée et affichée, mais hors décompte, non choisissable pour le profil et jamais fabriquée. */
   retired: boolean;
 }
 
@@ -55,6 +60,10 @@ async function listOwnedCards({ userId, communityId }: SessionMember, setCodes?:
     const spare = spareCopies(quantity);
     return { ...toCardView(card), quantity, spare, recyclable: spare > 0 && isRecyclableRarity(card.rarity), retired: !card.active };
   }).sort(compareAlbumEntries);
+}
+
+function toOwnedCount(card: OwnedCard): OwnedCount {
+  return { setCode: card.setCode, rarity: card.rarity, active: !card.retired, game: card.game };
 }
 
 // ─── Boosters ───
@@ -116,31 +125,25 @@ export async function readBoosterScreen({ userId, communityId }: SessionMember, 
 
 // ─── Album ───
 
-/** Décompte du catalogue actif, agrégé par Postgres : aucune carte non possédée n'est chargée. */
-async function countCatalogue(setCodes: string[] | null): Promise<CatalogueCount[]> {
-  return prisma.$queryRaw<CatalogueCount[]>`
-    SELECT "setCode", "rarity"::text AS "rarity", "metadata"->>'game' AS "game", COUNT(*)::int AS "count"
-    FROM "Card" WHERE "active" AND (${setCodes}::text[] IS NULL OR "setCode" = ANY(${setCodes}::text[]))
-    GROUP BY 1, 2, 3
-  `;
-}
-
 export interface AlbumGamesScreen {
   overall: AlbumCount;
+  /** Exclusives manquantes, tous jeux confondus (déjà comprises dans `overall.missing`). */
+  missingExclusive: number;
   games: AlbumGame[];
 }
 
-export async function readAlbumGames({ userId, communityId }: SessionMember): Promise<AlbumGamesScreen> {
+export async function readAlbumGames(member: SessionMember): Promise<AlbumGamesScreen> {
+  const { userId, communityId } = member;
   const scopedDb = scoped(communityId);
   const [catalogue, owned] = await Promise.all([
-    countCatalogue(null),
+    countCatalogue(prisma, member),
     scopedDb.cardInventory.findMany({
       where: { communityId, userId, quantity: { gt: 0 } },
       select: { card: { select: { setCode: true, rarity: true, active: true, metadata: true } } },
     }),
   ]);
   const games = buildAlbumGames(catalogue, owned.map(({ card }) => ({ setCode: card.setCode, rarity: card.rarity, active: card.active, game: readCardFace(card.metadata).game })));
-  return { overall: sumAlbumGames(games), games };
+  return { overall: sumAlbumGames(games), missingExclusive: sumMissingExclusive(games), games };
 }
 
 export interface AlbumGameScreen {
@@ -152,8 +155,8 @@ export interface AlbumGameScreen {
 
 export async function readAlbumGame(member: SessionMember, key: string): Promise<AlbumGameScreen> {
   const setCodes = setCodesOfGame(key);
-  const [catalogue, cards] = await Promise.all([countCatalogue(setCodes), listOwnedCards(member, setCodes)]);
-  const [game] = buildAlbumGames(catalogue, cards.map((card) => ({ setCode: card.setCode, rarity: card.rarity, active: !card.retired, game: card.game })));
+  const [catalogue, cards] = await Promise.all([countCatalogue(prisma, member, setCodes), listOwnedCards(member, setCodes)]);
+  const [game] = buildAlbumGames(catalogue, cards.map(toOwnedCount));
   return { game: game ?? null, cards };
 }
 
@@ -168,10 +171,24 @@ export interface FragmentScale {
   craftCost: number | null;
 }
 
-export interface CraftableCard extends OwnedCard {
+export interface CraftOption {
+  rarity: CraftableRarity;
+  /** Cartes manquantes qu'une fabrication peut donner (jamais une exclusive). */
+  missing: number;
   cost: number;
-  /** Assez de fragments maintenant. */
-  affordable: boolean;
+  /** Fragments possédés dans cette rareté. */
+  fragments: number;
+  /** `null` = fabrication possible maintenant. */
+  blocker: Blocker<CraftBlockerCode> | null;
+}
+
+export interface CraftGame {
+  /** À passer à `craftCardAction`. */
+  key: string;
+  name: string;
+  missingExclusive: number;
+  /** Raretés fabricables présentes au catalogue du jeu. */
+  rarities: CraftOption[];
 }
 
 export interface WorkshopScreen {
@@ -179,40 +196,52 @@ export interface WorkshopScreen {
   /** Raretés sans barème : ni recyclables, ni fabricables. */
   raritiesWithoutScale: readonly CardRarity[];
   recyclable: (OwnedCard & { fragmentsPerCopy: number })[];
-  /** Cartes DÉJÀ possédées que le membre peut refabriquer. */
-  craftable: CraftableCard[];
-  /** Cartes du catalogue non possédées : des nombres seulement. */
-  missing: { total: number; byRarity: Pick<AlbumRarityCount, "rarity" | "missing">[] };
+  /** Fabrication au hasard, par jeu puis par rareté : des nombres seulement. */
+  craft: CraftGame[];
+  /** Cartes du catalogue non possédées, exclusives comprises (`exclusive` = combien le sont) : des nombres seulement. */
+  missing: { total: number; exclusive: number; byRarity: Pick<AlbumRarityCount, "rarity" | "missing">[] };
 }
 
 export async function readWorkshop(member: SessionMember): Promise<WorkshopScreen> {
-  const [owned, fragments, active] = await Promise.all([
+  const [owned, fragments, catalogue] = await Promise.all([
     listOwnedCards(member),
     getFragmentBalances(member.userId, member.communityId),
-    prisma.card.groupBy({ by: ["rarity"], where: { active: true }, _count: { _all: true } }),
+    countCatalogue(prisma, member),
   ]);
-  const activeByRarity: Partial<Record<CardRarity, number>> = {};
-  for (const row of active) activeByRarity[row.rarity] = row._count._all;
-  const ownedByRarity: Partial<Record<CardRarity, number>> = {};
-  for (const card of owned) if (!card.retired) ownedByRarity[card.rarity] = (ownedByRarity[card.rarity] ?? 0) + 1;
-  const totals = buildAlbumTotals(activeByRarity, ownedByRarity);
+  const games = buildAlbumGames(catalogue, owned.map(toOwnedCount));
+  const missingByRarity = new Map<CardRarity, number>();
+  for (const game of games) for (const row of game.byRarity) missingByRarity.set(row.rarity, (missingByRarity.get(row.rarity) ?? 0) + row.missing);
+  const craftable = new Map<string, number>();
+  for (const row of catalogue) {
+    const key = craftKey(albumGameKey(row.setCode), row.rarity);
+    craftable.set(key, (craftable.get(key) ?? 0) + row.missingRegular);
+  }
   return {
     scales: ALBUM_RARITY_ORDER.filter(isRecyclableRarity).map((rarity) => ({
       rarity, fragments: fragments[rarity], recycleGain: RECYCLE_FRAGMENTS[rarity] ?? 0, craftCost: CRAFT_FRAGMENT_COST[rarity] ?? null,
     })),
     raritiesWithoutScale: RARITIES_WITHOUT_RECYCLING,
     recyclable: owned.filter((card) => card.recyclable).map((card) => ({ ...card, fragmentsPerCopy: RECYCLE_FRAGMENTS[card.rarity] ?? 0 })),
-    craftable: owned.flatMap((card) => {
-      const { rarity } = card;
-      if (card.retired || card.exclusive || !isCraftableRarity(rarity)) return [];
-      const cost = CRAFT_FRAGMENT_COST[rarity] ?? 0;
-      return [{ ...card, cost, affordable: fragments[rarity] >= cost }];
-    }),
+    craft: games.map(({ key, name, missingExclusive, byRarity }) => ({
+      key, name, missingExclusive,
+      rarities: byRarity.map((row) => row.rarity).filter(isCraftableRarity).map((rarity) => {
+        const missing = craftable.get(craftKey(key, rarity)) ?? 0;
+        return { rarity, missing, cost: craftCost(rarity), fragments: fragments[rarity], blocker: craftBlocker({ rarity, missing, missingExclusive, fragments: fragments[rarity] }) };
+      }),
+    })).filter((game) => game.rarities.length > 0),
     missing: {
-      total: withMissing(totals.overall).missing,
-      byRarity: ALBUM_RARITY_ORDER.filter((rarity) => totals.byRarity[rarity].total > 0).map((rarity) => ({ rarity, missing: withMissing(totals.byRarity[rarity]).missing })),
+      total: sumAlbumGames(games).missing,
+      exclusive: sumMissingExclusive(games),
+      byRarity: ALBUM_RARITY_ORDER.flatMap((rarity) => {
+        const missing = missingByRarity.get(rarity);
+        return missing === undefined ? [] : [{ rarity, missing }];
+      }),
     },
   };
+}
+
+function craftKey(gameKey: string, rarity: CardRarity): string {
+  return `${rarity}:${gameKey}`;
 }
 
 // ─── Avatar et vitrine ───

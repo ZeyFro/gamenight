@@ -177,15 +177,29 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : génération paresseuse (Postgre
     return seen;
   }
 
-  it("contexte : fabrication seulement si les fragments permettent une carte active non exclusive", async () => {
+  it("contexte : fabrication seulement avec le coût dans une rareté où une carte active non exclusive MANQUE (possédée en un exemplaire = pas manquante)", async () => {
     expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(false); // aucun fragment
     await db.fragmentBalance.create({ data: { communityId, userId, rarity: "COMMON", amount: 10 } });
+    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(false); // seule carte du catalogue déjà possédée
+    const missing = await db.card.create({ data: { code: "test-manquante", name: "Manquante", rarity: "COMMON", setCode: "jeu-b" } });
     expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(true);
-    await db.card.updateMany({ data: { active: false } });
-    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(false);
-    await db.card.updateMany({ data: { active: true, metadata: { exclusive: true } } });
-    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(false);
-  });
+    await db.fragmentBalance.updateMany({ data: { amount: 9 } });
+    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(false); // coût non atteint
+    await db.fragmentBalance.updateMany({ data: { amount: 10 } });
+    for (const data of [{ active: false }, { metadata: { exclusive: true } }, { rarity: "RARE" as const }, { rarity: "MYTHIC" as const }]) {
+      await db.card.update({ where: { id: missing.id }, data });
+      expect((await weeklyTypes()).has("CARD_CRAFTED"), JSON.stringify(data)).toBe(false);
+      await db.card.update({ where: { id: missing.id }, data: { active: true, metadata: {}, rarity: "COMMON" } });
+    }
+    const inventory = { communityId, userId, cardId: missing.id };
+    await db.cardInventory.create({ data: { ...inventory, quantity: 1 } });
+    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(false); // possédée en un seul exemplaire
+    await db.cardInventory.update({ where: { communityId_userId_cardId: inventory }, data: { quantity: 0 } });
+    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(true); // une ligne à 0 est manquante
+    await db.cardInventory.delete({ where: { communityId_userId_cardId: inventory } });
+    await db.cardInventory.create({ data: { ...inventory, communityId: otherCommunityId, quantity: 1 } });
+    expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(true); // possédée ailleurs ne compte pas ici
+  }, 60_000);
 
   it("contexte : échange seulement avec un ami ACCEPTED membre actif de la communauté ET un doublon échangeable", async () => {
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // doublons mais aucun ami

@@ -1,15 +1,17 @@
 "use server";
 
+import type { CardRarity } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { runMemberAction, type ActionResult } from "@/lib/session-member";
 import { openBooster, purchaseBooster, type OpenedCard } from "@/lib/tcg/booster-service";
+import type { CardView } from "@/lib/tcg/card-view";
 import { isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
-import type { CraftableRarity, RecyclableRarity } from "@/lib/tcg/duplicate-rules";
-import { recycleDuplicates } from "@/lib/tcg/duplicate-service";
-import { NOT_OWNED_CARD, craftOwnedCard, ownsCard } from "@/lib/tcg/owned-card";
+import type { RecyclableRarity } from "@/lib/tcg/duplicate-rules";
+import { craftMissingCard, recycleDuplicates } from "@/lib/tcg/duplicate-service";
+import { NOT_OWNED_CARD, ownsCard } from "@/lib/tcg/owned-card";
 import { clearAvatarCard, setAvatarCard, setShowcase } from "@/lib/tcg/profile-service";
 import { consumeCardForXpBoost } from "@/lib/tcg/xp-boost-service";
-import { cardInputSchema, noInputSchema, recycleInputSchema, showcaseInputSchema } from "@/lib/validations";
+import { cardInputSchema, craftInputSchema, noInputSchema, recycleInputSchema, showcaseInputSchema } from "@/lib/validations";
 
 /**
  * Actions des cartes (contrat : docs/CARTES_MISSIONS_ECRANS.md). Une server action ne répond qu'à un POST : ne JAMAIS en appeler une
@@ -51,13 +53,13 @@ export async function recycleCardAction(
   );
 }
 
-/** Fabrique un exemplaire de plus d'une carte DÉJÀ possédée. */
+/** Fabrique une carte au hasard parmi celles qui manquent dans un jeu et une rareté. `gameKey` : `AlbumGame.key`. */
 export async function craftCardAction(
-  input: { cardId: string },
-): Promise<ActionResult<{ rarity: CraftableRarity; cost: number; fragments: number; quantity: number }>> {
+  input: { gameKey: string; rarity: CardRarity },
+): Promise<ActionResult<{ card: CardView; cost: number; fragments: number }>> {
   return runMemberAction(
-    { name: "tcgCraft", enabled: isTcgEnabled(), schema: cardInputSchema, input },
-    (member, { cardId }) => craftOwnedCard(member, cardId),
+    { name: "tcgCraft", enabled: isTcgEnabled(), schema: craftInputSchema, input },
+    ({ userId, communityId }, request) => craftMissingCard(userId, communityId, request),
   );
 }
 

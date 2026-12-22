@@ -4,13 +4,15 @@ import { describe, expect, it } from "vitest";
 /**
  * Gardes statiques des cartes (docs/CARTES_MISSIONS_ECRANS.md) :
  *  - un booster ne s'ouvre QUE par `openBoosterAction` (POST) : jamais par une page, une route, un cron ou un autre service ;
- *  - `getAlbum` (qui renvoie aussi les cartes non possédées) et `craftCard` (qui accepte une carte non possédée) ne sont pas
- *    branchés à un écran : passer par `screen-reads.ts` et `owned-card.ts`.
+ *  - une carte ne se fabrique QUE par `craftCardAction` : un seul chemin, le tirage au hasard de `craftMissingCard` ;
+ *  - `listCraftableMissingIds` (identifiants de cartes manquantes) ne sert qu'à ce tirage ;
+ *  - `getAlbum` (qui renvoie aussi les cartes non possédées) n'est branché à aucun écran : passer par `screen-reads.ts`.
  */
 
 const ALLOWED: Record<string, string[]> = {
   openBooster: ["src/app/cartes/actions.ts", "src/lib/tcg/booster-service.ts"],
-  craftCard: ["src/lib/tcg/duplicate-service.ts", "src/lib/tcg/owned-card.ts"],
+  craftMissingCard: ["src/app/cartes/actions.ts", "src/lib/tcg/duplicate-service.ts"],
+  listCraftableMissingIds: ["src/lib/tcg/catalogue-counts.ts", "src/lib/tcg/duplicate-service.ts"],
   getAlbum: ["src/lib/tcg/album-service.ts"],
 };
 
@@ -39,8 +41,8 @@ describe("garde : ouverture des boosters et cartes manquantes", () => {
     expect(files.filter(({ source }) => uses(source, name)).map(({ path }) => path).sort()).toEqual(allowed);
   });
 
-  it("openBoosterAction n'est jamais appelée pendant un rendu serveur", () => {
-    const offenders = files.filter(({ path, source }) => path !== "src/app/cartes/actions.ts" && callsActionOnServer(source, "openBoosterAction"));
+  it.each(["openBoosterAction", "craftCardAction"])("%s n'est jamais appelée pendant un rendu serveur", (action) => {
+    const offenders = files.filter(({ path, source }) => path !== "src/app/cartes/actions.ts" && callsActionOnServer(source, action));
     expect(offenders.map(({ path }) => path)).toEqual([]);
   });
 

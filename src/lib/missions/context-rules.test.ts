@@ -23,15 +23,17 @@ describe("missions : faits TCG pour l'éligibilité", () => {
     expect(deriveTcgFacts([{ rarity: "COMMON", quantity: 1, metadata: {} }], {}, [])).toEqual({ recyclableCopies: 0, canCraft: false, hasTradableSpare: false });
   });
 
-  it("fabrication : coût 10/50/200/1000 selon la rareté, carte active non exclusive seulement", () => {
-    const catalog = [{ rarity: "COMMON" as const, metadata: {} }, { rarity: "RARE" as const, metadata: {} }];
-    expect(deriveTcgFacts([], { COMMON: 9 }, catalog).canCraft).toBe(false);
-    expect(deriveTcgFacts([], { COMMON: 10 }, catalog).canCraft).toBe(true);
-    expect(deriveTcgFacts([], { RARE: 49 }, catalog).canCraft).toBe(false);
-    expect(deriveTcgFacts([], { RARE: 50 }, catalog).canCraft).toBe(true);
-    // Fragments d'une rareté sans carte fabricable : rien à fabriquer.
-    expect(deriveTcgFacts([], { LEGENDARY: 5000 }, catalog).canCraft).toBe(false);
-    expect(deriveTcgFacts([], { COMMON: 500 }, [{ rarity: "COMMON", metadata: EXCLUSIVE }]).canCraft).toBe(false);
+  it("fabrication : il faut le coût (10/50/200/1000) dans une rareté où une carte non exclusive manque", () => {
+    const missing = [{ rarity: "COMMON" as const, missingRegular: 1 }, { rarity: "RARE" as const, missingRegular: 4 }];
+    expect(deriveTcgFacts([], { COMMON: 9 }, missing).canCraft).toBe(false);
+    expect(deriveTcgFacts([], { COMMON: 10 }, missing).canCraft).toBe(true);
+    expect(deriveTcgFacts([], { RARE: 49 }, missing).canCraft).toBe(false);
+    expect(deriveTcgFacts([], { RARE: 50 }, missing).canCraft).toBe(true);
+    // Les fragments sont dans une rareté où rien ne manque : rien à fabriquer.
+    expect(deriveTcgFacts([], { LEGENDARY: 5000 }, missing).canCraft).toBe(false);
+    expect(deriveTcgFacts([], { COMMON: 500 }, [{ rarity: "COMMON", missingRegular: 0 }]).canCraft).toBe(false);
+    // Un seul jeu suffit.
+    expect(deriveTcgFacts([], { COMMON: 10 }, [{ rarity: "COMMON", missingRegular: 0 }, { rarity: "COMMON", missingRegular: 1 }]).canCraft).toBe(true);
   });
 
   it("une rareté sans barème (Mythique, Sommet) n'est pas recyclable : pas de mission de recyclage impossible", () => {
@@ -44,6 +46,6 @@ describe("missions : faits TCG pour l'éligibilité", () => {
   });
 
   it("une rareté sans coût de fabrication n'est jamais fabricable, même avec beaucoup de fragments", () => {
-    expect(deriveTcgFacts([], { [NO_SCALE]: 999_999 }, [{ rarity: NO_SCALE, metadata: {} }]).canCraft).toBe(false);
+    expect(deriveTcgFacts([], { [NO_SCALE]: 999_999 }, [{ rarity: NO_SCALE, missingRegular: 5 }]).canCraft).toBe(false);
   });
 });

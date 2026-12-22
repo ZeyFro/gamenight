@@ -23,7 +23,7 @@ export interface MissionContext {
   tcgUsable: boolean;
   /** Exemplaires en trop recyclables (la dernière copie de chaque carte est gardée), toutes cartes confondues. */
   recyclableCopies: number;
-  /** Les fragments du joueur permettent de fabriquer au moins UNE carte active et non exclusive. */
+  /** Il manque au joueur au moins UNE carte fabricable (jeu et rareté) dont il a le coût en fragments. */
   canCraft: boolean;
   /** Au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif). */
   canTrade: boolean;
@@ -130,10 +130,11 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
   {
     id: "CARD_CRAFTED",
     unitSingular: "carte", unitPlural: "cartes", template: "Fabriquer {n}",
+    // Cible fixe de 1 : `canCraft` garantit UNE fabrication. L'augmenter exigerait de compter les fabrications possibles.
     targets: { WEEKLY: { min: 1, max: 1, step: 1 } },
     weights: { WEEKLY: 2 },
-    // T05 : `craftCard` (duplicate-service.ts) ; PR4 incrémente après une fabrication réussie.
-    signal: "T05 fabrication (craftCard)",
+    // T05 : `craftMissingCard` (duplicate-service.ts) ; PR4 incrémente après une fabrication réussie.
+    signal: "T05 fabrication (craftMissingCard)",
     eligible: canCraftAny,
   },
   {

@@ -7,6 +7,8 @@ import { ALBUM_RARITY_ORDER, buildAlbumTotals, type CompletionCount } from "@/li
  *
  * Règle de décompte inchangée (`album-rules.ts`) : total = cartes ACTIVES, exclusives comprises ; une carte retirée du catalogue mais
  * possédée reste affichée et ne compte ni dans `owned` ni dans `total` (jamais plus de 100 %).
+ * Les exclusives comptent dans le 100 % (décision du propriétaire, 22/12/2026) : `missingExclusive` dit combien il en manque, par jeu et
+ * au total seulement (jamais par rareté), pour expliquer pourquoi les boosters ne suffisent pas.
  */
 
 /** Cartes sans `setCode` : regroupées sous cette clé. */
@@ -34,18 +36,24 @@ export interface AlbumGame {
   key: string;
   name: string;
   completion: AlbumCount;
+  /** Cartes exclusives manquantes, déjà comprises dans `completion.missing` : ni boosters ni fabrication ne les donnent. */
+  missingExclusive: number;
   /** Raretés présentes au catalogue du jeu, de la plus commune à la plus rare. */
   byRarity: AlbumRarityCount[];
   /** Cartes possédées qui ne sont plus au catalogue, hors décompte. */
   retiredOwned: number;
 }
 
-/** Décompte du catalogue actif, une ligne par (setCode, rareté, nom de jeu). */
+/** Décompte du catalogue actif vu par un membre, une ligne par (setCode, rareté, nom de jeu). Lu par `catalogue-counts.ts`. */
 export interface CatalogueCount {
   setCode: string;
   rarity: CardRarity;
   game: string | null;
   count: number;
+  /** Manquantes exclusives. */
+  missingExclusive: number;
+  /** Manquantes non exclusives : obtenues en booster et, si la rareté a un barème, fabricables. */
+  missingRegular: number;
 }
 
 export interface OwnedCount {
@@ -73,16 +81,17 @@ function gameName(key: string, names: ReadonlyMap<string, number>): string {
 
 /** Jeux avec au moins une carte au catalogue ou une carte possédée, triés par nom. Un jeu importé mais pas encore activé n'apparaît pas. */
 export function buildAlbumGames(catalogue: readonly CatalogueCount[], owned: readonly OwnedCount[]): AlbumGame[] {
-  const games = new Map<string, { active: RarityCounts; owned: RarityCounts; retired: number; names: Map<string, number> }>();
+  const games = new Map<string, { active: RarityCounts; owned: RarityCounts; retired: number; missingExclusive: number; names: Map<string, number> }>();
   const gameOf = (setCode: string) => {
     const key = albumGameKey(setCode);
     let game = games.get(key);
-    if (!game) games.set(key, (game = { active: {}, owned: {}, retired: 0, names: new Map() }));
+    if (!game) games.set(key, (game = { active: {}, owned: {}, retired: 0, missingExclusive: 0, names: new Map() }));
     return game;
   };
   for (const row of catalogue) {
     const game = gameOf(row.setCode);
     add(game.active, row.rarity, row.count);
+    game.missingExclusive += row.missingExclusive;
     const name = row.game?.trim();
     if (name) game.names.set(name, (game.names.get(name) ?? 0) + row.count);
   }
@@ -101,6 +110,7 @@ export function buildAlbumGames(catalogue: readonly CatalogueCount[], owned: rea
       key,
       name: gameName(key, game.names),
       completion: withMissing(totals.overall),
+      missingExclusive: game.missingExclusive,
       byRarity: ALBUM_RARITY_ORDER.filter((rarity) => totals.byRarity[rarity].total > 0).map((rarity) => ({ rarity, ...withMissing(totals.byRarity[rarity]) })),
       retiredOwned: game.retired,
     };
@@ -116,4 +126,8 @@ export function sumAlbumGames(games: readonly AlbumGame[]): AlbumCount {
     add(owned, row.rarity, row.owned);
   }
   return withMissing(buildAlbumTotals(active, owned).overall);
+}
+
+export function sumMissingExclusive(games: readonly Pick<AlbumGame, "missingExclusive">[]): number {
+  return games.reduce((sum, game) => sum + game.missingExclusive, 0);
 }
