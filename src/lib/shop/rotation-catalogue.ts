@@ -19,12 +19,20 @@ export interface ShopCosmetic {
   price: number;
 }
 
-/** Réserve du tirage : tous les cosmétiques vendus par la boutique permanente, au prix du code. */
-export const SHOP_COSMETIC_POOL: readonly ShopCosmetic[] = [...XP_SHOP_ITEMS, ...profileShopItems()].map(({ id, kind, price }) => ({ id, kind, price }));
+/** Types jamais proposés par la boutique tournante, même si un article de ce type est ajouté un jour au catalogue : les joueurs importent leur bannière (décision de Maxime). */
+const EXCLUDED_KINDS: ReadonlySet<ShopCosmetic["kind"]> = new Set(["BANNER_FX"]);
+
+/** Réserve tirée d'une liste d'articles en vente : écarte les types exclus. */
+export function toShopCosmeticPool(items: readonly ShopCosmetic[]): ShopCosmetic[] {
+  return items.filter((item) => !EXCLUDED_KINDS.has(item.kind)).map(({ id, kind, price }) => ({ id, kind, price }));
+}
+
+/** Réserve du tirage : les cosmétiques vendus par la boutique permanente, au prix du code, sauf les types exclus. */
+export const SHOP_COSMETIC_POOL: readonly ShopCosmetic[] = toShopCosmeticPool([...XP_SHOP_ITEMS, ...profileShopItems()]);
 
 const COSMETIC_PRICES = new Map(SHOP_COSMETIC_POOL.map((item) => [item.id, item.price]));
 
-/** Vrai si `itemId` est un cosmétique vendable en boutique : mode SHOP du catalogue de profil, ou article de la boutique XP historique. */
+/** Vrai si `itemId` est un cosmétique vendable en boutique tournante : en vente dans la boutique permanente (profil ou historique) et d'un type non exclu (jamais une bannière). */
 export function isShopCosmeticId(itemId: string): boolean {
   return COSMETIC_PRICES.has(itemId);
 }
