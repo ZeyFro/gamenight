@@ -34,3 +34,39 @@ Aucun prix n'est fixé par le code ; le catalogue est vide.
 7. **Exclusivité vs catalogue permanent** : un cosmétique de la rotation sort-il du catalogue permanent, ou y reste-t-il en parallèle ?
 8. **Lien V08** (grades XP qui ouvrent des rayons) : un rayon par grade, quels articles dans quel rayon ?
 9. **Plafond hebdomadaire de la carte de la semaine** : combien d'exemplaires par membre et par semaine ?
+
+## Achat et inventaire (PR B)
+
+Backend seul : aucune route, aucune action serveur, aucune UI. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled` / inventaire vide, aucune lecture ni écriture).
+
+### Table `ShopPurchase` (migration `20261222110000_shop_purchase`, retour arrière dans `prisma/rollbacks/`)
+
+`id`, `communityId`, `userId` (FK `User`, cascade), `weekKey`, `offerId` (FK `ShopOffer`, restrict), `kind`, `itemId`, `priceXp` (copie du prix PAYÉ). **UNIQUE (`communityId`, `userId`, `weekKey`, `itemId`)** : protection de dernier recours contre le double achat. Collectif (`communityId` obligatoire, client scopé), exportée et supprimée avec le compte.
+
+### `purchaseShopOffer(userId, communityId, offerId, now?)` (`src/lib/shop/purchase-service.ts`)
+
+Statuts : `purchased`, `already_owned`, `insufficient`, `not_current`, `disabled`, `invalid`, `busy`, `unsupported`.
+
+- Le prix est lu dans `ShopOffer.priceXp` DANS la transaction, jamais fourni par l'appelant. Seule une offre de la semaine COURANTE (`getShopWeek(now)`, Europe/Paris) s'achète ; l'aperçu et les semaines passées donnent `not_current`.
+- Transaction calquée sur `buyShopItem` : délai 15 s, `lock_timeout` 8 s (`busy` sur 55P03, rien d'écrit), `lockCommunityProgress` (communauté ACTIVE et membre ACTIF, sinon `invalid`), `SELECT … FOR UPDATE` sur `CommunityMemberStats`.
+- Débit par `spendXpBalance` : `xpBalance` SEUL (`xpTotal` et `xpLifetime` ne baissent jamais), ledger `SHOP_BALANCE_PURCHASE`, `sourceId` = `shop-offer:<weekKey>:<itemId>`. Jamais de solde négatif.
+- Double achat : contrôle sous verrou (achat de la semaine, cosmétique déjà acheté, droit actif via `resolveOwnedIds`) puis UNIQUE ; un appel rejoué ou concurrent donne `already_owned` sans second débit. Un cosmétique déjà possédé (acheté en boutique permanente, gagné ou attribué) donne `already_owned` sans débit.
+- `COSMETIC` : crée la ligne `CommunityMemberCosmetic` (si absente) et la ligne `ShopPurchase`.
+- **`BOOSTER` et `WEEKLY_CARD` : `unsupported`** (aucune écriture). Frontière : écrire un booster ou une carte passe par `src/lib/tcg/*`, propriété du chantier cartes. `creditBoosterInTx` existe et s'utilise dans une transaction, mais le registre de boosters n'a pas de source dédiée (`BoosterSource` : DAILY_PLAY, SESSION_VALIDATED, XP_PURCHASE, ADMIN, MISSION_CHEST) ; réutiliser `XP_PURCHASE` consommerait le plafond d'achats quotidien du booster permanent (`BOOSTER_DAILY_PURCHASE_CAP`). **À faire côté Claude Code B (cartes)** : une petite PR qui expose `grantBoosterInTx(tx, communityId, userId, sourceId, now)` avec sa propre source (nouvelle valeur d'enum, migration additive), puis un `case "BOOSTER"` ici ; la carte de la semaine demande en plus ses règles (quantité, rareté, plafond, question 3 et 9 ci-dessus).
+
+### `getShopInventory(userId, communityId, now?)` (`src/lib/shop/inventory-service.ts`)
+
+Lecture seule, aucun nouveau drapeau : `{ enabled: false, items: [] }` si éteint, sinon `{ enabled: true, items }` de `{ itemId, source, kind, acquiredAt }`, une seule source par article (la plus précise) :
+
+| source | origine |
+| --- | --- |
+| `ROTATION_PURCHASE` | ligne `ShopPurchase` |
+| `SHOP_PURCHASE` | ligne `CommunityMemberCosmetic` sans achat de rotation (boutique XP permanente) |
+| `EARNED` | droit `ProfileEntitlement` actif (gagné ou attribué) |
+| `BOOSTER` | exclusif boosters, tant que le soutien est actif (`acquiredAt: null`) |
+
+Règle de possession unique : `resolveOwnedIds`. Tri : plus récent d'abord.
+
+### Tests
+
+`purchase-service.test.ts` (base simulée : statuts, prix lu en base, semaine à l'heure de Paris, verrou) ; `purchase-service.integration.test.ts` (Postgres local : achats concurrents = un seul débit, insuffisant sans écriture, `xpTotal` / `xpLifetime` inchangés, solde = somme du ledger, semaine suivante refusée, communauté isolée, déjà possédé, interrupteur éteint, verrou externe = `busy`). Les prix des tests sont fictifs.

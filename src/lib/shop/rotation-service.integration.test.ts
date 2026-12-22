@@ -21,7 +21,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : rotation (Postgres loc
     svc = await import("./rotation-service");
   });
   afterAll(async () => { await db?.$disconnect(); });
-  beforeEach(async () => { await db.$executeRawUnsafe('TRUNCATE "ShopOffer"'); });
+  beforeEach(async () => { await db.$executeRawUnsafe('TRUNCATE "ShopOffer" CASCADE'); });
   afterEach(() => { vi.unstubAllEnvs(); });
 
   const week52 = new Date("2026-12-22T10:00:00Z"); // 2026-W52, aperçu 2026-W53

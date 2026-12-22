@@ -44,6 +44,8 @@ const COLLECTIVE_MODELS = [
   "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost",
   // Missions (R08) : attributions par membre et par période, collectives (communityId obligatoire).
   "MissionAssignment",
+  // Boutique tournante (V03, PR B) : achats par membre et par semaine, collectifs (communityId obligatoire).
+  "ShopPurchase",
 ] as const;
 
 /** Modules autorisés à accéder directement aux modèles collectifs (point de contrôle). */
