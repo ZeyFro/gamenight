@@ -28,6 +28,8 @@
 
 - Serveur maison préparé (machine virtuelle, Docker, sauvegardes, alertes) : détail dans [HEBERGEMENT_SERVEUR_MAISON.md](HEBERGEMENT_SERVEUR_MAISON.md). Hors cahier, aucune ligne ni compteur modifiés.
 - Code : `DATABASE_DRIVER=native` et repli sur `AUTH_URL` hors Vercel. Aucun changement sur Vercel. Pas encore essayé contre le PostgreSQL du serveur.
+- Constat : la tâche `lint` de la CI échoue sur `npm audit` (avis élevé `es-toolkit` < 1.53.1, dépendance indirecte), donc `verify` aussi. Non corrigé ici.
+- Constat : sur `main`, le run `assign-daily-challenges` du 22/12 à 21 h 17 UTC est en échec. Cause non examinée.
 
 ## Note de session 18/12/2026
 
