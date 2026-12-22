@@ -9,7 +9,8 @@ Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Cin
 3. **Carte de la semaine** : Légendaire, 1 500 XP, 1 exemplaire par joueur et par semaine. Jamais de Mythique, Sommet, exclusive ou inactive. Aucune Légendaire disponible = pas de carte cette semaine-là.
 4. **Changement** : lundi 00:00, Europe/Paris. Les articles passés peuvent revenir. La boutique permanente reste en place, inchangée.
 5. **Une offre publiée ne change plus en cours de semaine.** Aucun cron.
-6. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
+6. **Aucune bannière dans la boutique** (ni tournante, ni permanente) : les joueurs importent la leur. `banner-season` reste une récompense gagnée.
+7. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
 
 ## Conventions
 
@@ -21,7 +22,7 @@ Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Cin
 
 Chaque article reçoit une empreinte SHA-256 de `semaine:identifiant` ; l'ordre des empreintes fait le tirage. Aucun hasard : même semaine, même réserve et même semaine précédente = même résultat, quel que soit l'ordre des tableaux.
 
-- Réserve : les 7 articles historiques (`XP_SHOP_ITEMS`) et les cosmétiques de profil en mode `SHOP`, soit 10 types.
+- Réserve : les 7 articles historiques (`XP_SHOP_ITEMS`) et les cosmétiques de profil en vente, soit 9 types. Le type `BANNER_FX` est exclu (`EXCLUDED_KINDS`, `rotation-catalogue.ts`), même si une bannière est ajoutée un jour au catalogue.
 - Si la réserve ne suffit pas : on accepte d'abord une reprise de la semaine précédente, puis deux articles du même type, puis moins de 5 articles.
 - Semaine précédente : ses lignes publiées ; à défaut sa saisie manuelle ; à défaut son tirage sans exclusion.
 - La carte suit le même principe : jamais deux semaines de suite s'il existe une autre Légendaire éligible.
@@ -32,7 +33,7 @@ Chaque article reçoit une empreinte SHA-256 de `semaine:identifiant` ; l'ordre 
 
 - **Semaine courante** : si elle n'a aucune ligne, la première lecture publie toutes ses offres en une transaction, sous un verrou PostgreSQL propre à la semaine (lectures simultanées = une seule publication). **Une semaine qui a au moins une ligne est figée** : jamais d'ajout, de modification ni de suppression, même si le code, un prix, le catalogue ou les cartes changent.
 - **Semaine suivante** : calculée, jamais écrite. Elle est identique à ce qui sera publié le lundi si rien n'a changé entre-temps. Ses offres n'ont pas d'`id` : elles ne s'achètent pas.
-- **Masquage à la lecture**, sans toucher aux lignes : booster et carte si `TCG_ENABLED` est éteint, cosmétique de profil si `PROFILE_CUSTOMIZATION_ENABLED` est éteint, carte qui n'est plus éligible (inactive, exclusive ou d'une autre rareté). Un article masqué n'est pas remplacé : pour voir 5 cosmétiques, allumer `PROFILE_CUSTOMIZATION_ENABLED`.
+- **Masquage à la lecture**, sans toucher aux lignes : booster et carte si `TCG_ENABLED` est éteint, cosmétique de profil si `PROFILE_CUSTOMIZATION_ENABLED` est éteint, carte qui n'est plus éligible (inactive, exclusive ou d'une autre rareté), cosmétique retiré de la vente (ou bannière). Un article masqué n'est pas remplacé : pour voir 5 cosmétiques, allumer `PROFILE_CUSTOMIZATION_ENABLED`.
 
 Si le prix d'un cosmétique change dans le code en cours de semaine, la boutique permanente suit tout de suite et la rotation le lundi suivant : faire ces changements juste avant un lundi.
 
@@ -46,13 +47,17 @@ Si le prix d'un cosmétique change dans le code en cours de semaine, la boutique
 
 Le changement s'applique à la prochaine semaine publiée.
 
+## Retirer un cosmétique de la vente
+
+Dans `src/lib/profile-cosmetics.ts`, remplacer `shop(prix)` par `retiredShop(prix)` : l'article n'est plus affiché ni achetable (boutique permanente et rotation), et la page de personnalisation ne le propose plus à qui ne l'a pas. **Ne jamais supprimer l'entrée** : la possession de ceux qui l'ont acheté en dépend (`resolveOwnedIds`). C'est le cas de `banner-aurora` et `banner-nebula`. La boutique permanente n'a pas d'interrupteur : le retrait prend effet au déploiement.
+
 ## Saisir une semaine à la main
 
 La saisie remplace TOUTE la semaine : rien n'est complété (ni booster ni carte). Elle doit être en production **avant le lundi 00:00** ; ensuite la semaine est figée.
 
 1. Prendre la clé de la semaine : `getShopWeek(new Date("2027-01-04T12:00:00Z")).weekKey` (un lundi → « 2027-W01 »).
 2. Dans `src/lib/shop/rotation-catalogue.ts`, ajouter à `SHOP_ROTATION_CATALOGUE` des lignes `{ weekKey, kind, itemId, position }`, **sans prix** (il vient du code) :
-   - `COSMETIC` : `itemId` d'un cosmétique de `PROFILE_COSMETICS` en mode `SHOP`, ou de `XP_SHOP_ITEMS` ;
+   - `COSMETIC` : `itemId` d'un cosmétique en vente de `PROFILE_COSMETICS`, sauf une bannière, ou de `XP_SHOP_ITEMS` ;
    - `BOOSTER` : `itemId` fixe `tcg-booster` ;
    - `WEEKLY_CARD` : `itemId` = le `code` de la carte, au plus UNE par semaine. Si elle n'est pas éligible à la publication, elle n'est pas publiée (journal `shop-rotation`) et n'est pas remplacée.
 3. Pas de doublon d'`itemId` ni de `position` dans une semaine.

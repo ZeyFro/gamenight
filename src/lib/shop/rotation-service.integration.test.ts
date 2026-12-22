@@ -192,6 +192,12 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : publication et aperçu
     expect((await read(WEEK52)).current.offers).toEqual(full);
   });
 
+  it("bannière d'une semaine déjà publiée : masquée à la lecture, ligne conservée", async () => {
+    await db.shopOffer.createMany({ data: ["banner-aurora", "color-mint"].map((itemId, position) => ({ weekKey: "2026-W52", kind: "COSMETIC", itemId, priceXp: 600, position })) });
+    expect((await read(WEEK52)).current.offers.map((offer) => offer.itemId)).toEqual(["color-mint"]);
+    expect(await rows("2026-W52")).toHaveLength(2);
+  });
+
   it("l'unicité (semaine, article) est imposée par la base", async () => {
     const data = { weekKey: "2026-W52", kind: "COSMETIC", itemId: "a", priceXp: 1, position: 0 };
     await db.shopOffer.create({ data });

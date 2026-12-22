@@ -53,6 +53,15 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : équipement (Postgres 
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
+  it("bannière retirée de la vente : son acheteur l'équipe et la retire ; qui ne la possède pas est refusé", async () => {
+    expect(await svc.equipRotationCosmetic(userId, communityId, "banner-nebula", NOW)).toBe("not_owned");
+    await db.communityMemberCosmetic.create({ data: { communityId, userId, itemId: "banner-nebula" } });
+    expect(await svc.equipRotationCosmetic(userId, communityId, "banner-nebula", NOW)).toBe("equipped");
+    expect((await db.profileCustomization.findUniqueOrThrow({ where: key() })).bannerFxId).toBe("banner-nebula");
+    expect(await svc.unequipRotationCosmetic(userId, communityId, "BANNER_FX", NOW)).toBe("unequipped");
+    expect((await db.profileCustomization.findUniqueOrThrow({ where: key() })).bannerFxId).toBeNull();
+  });
+
   it("équipe un type de profil possédé : colonne du type écrite, vitrine et autres types inchangés, aucune écriture d'XP", async () => {
     await ownByRotation("name-aurora", "2026-W52");
     await db.profileCustomization.create({ data: { communityId, userId, cardThemeId: null, showcaseBadgeIds: SHOWCASE } });
