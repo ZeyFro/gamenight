@@ -134,7 +134,8 @@ export async function grantSessionValidatedBoosters(
     // Au-delà du plafond : pas de booster, sans erreur (la soirée, elle, est validée normalement). Un rejeu de la même soirée
     // reste idempotent (clé unique du registre), il n'est donc jamais compté deux fois.
     const underCap = async (tx: Tx, id: string) => {
-      const recent = await scoped(tx, id).boosterLedger.count({
+      const scopedDb = scoped(tx, id);
+      const recent = await scopedDb.boosterLedger.count({
         where: { communityId: id, userId, source: "SESSION_VALIDATED", createdAt: { gte: new Date(Date.now() - CREATE_SESSION_XP_WINDOW_MS) } },
       });
       return recent < SESSION_VALIDATED_BONUS_DAILY_CAP;
