@@ -26,7 +26,7 @@ const opened = { ok: true, boostersLeft: 2, cards: [{ cardId: "c1", rarity: "COM
 let onAudio: (() => void) | null = null;
 const audioContexts: { close: ReturnType<typeof vi.fn>; state: string }[] = [];
 
-const room = (data: Partial<BoosterScreen> = {}) => render(<BoosterRoom screen={{ ...screenData, ...data } as BoosterScreen} soundEnabled />);
+const room = (data: Partial<BoosterScreen> = {}) => render(<BoosterRoom screen={{ ...screenData, ...data } as BoosterScreen} renderedAt={new Date("2026-12-22T16:00:00Z")} soundEnabled />);
 const openButton = () => screen.getByRole<HTMLButtonElement>("button", { name: /Ouvrir un booster|Ouverture…/ });
 const pack = () => screen.getByRole<HTMLButtonElement>("button", { name: "Déchirer le sachet" });
 function tear(node = pack()) {
@@ -157,7 +157,7 @@ describe("ouverture : un seul booster par geste", () => {
     const { rerender, unmount } = room();
     fireEvent.click(openButton());
     const dialog = await screen.findByRole("dialog");
-    rerender(<BoosterRoom screen={{ ...screenData, boosters: 0, openBlocker: { code: "no_booster", message: "Tu n'as aucun booster à ouvrir." } }} soundEnabled />);
+    rerender(<BoosterRoom screen={{ ...screenData, boosters: 0, openBlocker: { code: "no_booster", message: "Tu n'as aucun booster à ouvrir." } }} renderedAt={new Date("2026-12-22T16:00:00Z")} soundEnabled />);
     expect(screen.getByRole("dialog")).toBe(dialog);
     unmount();
     expect(audioContexts[0].close).toHaveBeenCalled();

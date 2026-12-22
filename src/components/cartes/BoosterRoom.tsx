@@ -11,7 +11,7 @@ import type { OpenedCard } from "@/lib/tcg/booster-service";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
 import type { BoosterScreen } from "@/lib/tcg/screen-reads";
 import { BoosterPack } from "./BoosterPack";
-import { ResetCountdown } from "./ResetCountdown";
+import { RefreshAtReset, ResetCountdown } from "@/components/missions/ResetCountdown";
 import styles from "./BoosterRoom.module.css";
 
 /** Tout le code de l'animation est dans ce morceau : téléchargé à la première ouverture, jamais avec la page. */
@@ -38,7 +38,7 @@ const percent = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const number = new Intl.NumberFormat("fr-FR");
 const plural = (count: number, word: string) => `${number.format(count)} ${word}${count > 1 ? "s" : ""}`;
 
-export function BoosterRoom({ screen, soundEnabled }: { screen: BoosterScreen; soundEnabled: boolean }) {
+export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: BoosterScreen; renderedAt: Date; soundEnabled: boolean }) {
   const router = useRouter();
   const sound = useBoosterPreference("sound", soundEnabled);
   const shake = useBoosterPreference("shake", true);
@@ -194,7 +194,7 @@ export function BoosterRoom({ screen, soundEnabled }: { screen: BoosterScreen; s
             <strong className="block text-foreground">Booster gratuit du jour : {screen.freeBoosterToday === "obtained" ? "reçu" : "pas encore"}</strong>
             {screen.freeBoosterToday === "obtained" ? "Il est dans tes boosters. Le prochain se gagne en jouant demain." : "Joue une soirée ou une partie Steam aujourd'hui : il arrive tout seul."}
           </p>
-          <p className="text-sm text-muted">Remise à zéro à minuit, heure de Paris<ResetCountdown resetsAt={screen.resetsAt} />.</p>
+          <p className="text-sm text-muted">Remise à zéro à minuit, heure de Paris <span className="whitespace-nowrap">(dans <ResetCountdown resetsAt={screen.resetsAt.getTime()} renderedAt={renderedAt.getTime()} />)</span>.<RefreshAtReset resetsAt={screen.resetsAt.getTime()} /></p>
         </Card>
 
         <Card className="flex flex-col gap-4 p-5 sm:p-6">
