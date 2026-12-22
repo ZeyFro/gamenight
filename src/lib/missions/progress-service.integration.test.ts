@@ -95,11 +95,10 @@ const rows = (scope?: Scope) => db.missionAssignment.findMany({ where: scope ? {
   });
 
   it("première action du jour : les missions sont générées à la volée puis comptées", async () => {
-    // Ni Steam ni TCG : aucune mission du jour, seule « soirée validée » est proposable en semaine.
+    // Ni Steam ni TCG ni jeu à voter : aucune mission du jour ; « soirée validée » et « proposer un jeu » en semaine.
     const out = await record("SESSION_VALIDATED", 1);
     const all = await rows();
-    expect(all.map(r => [r.scope, r.missionType])).toEqual([["WEEKLY", "SESSION_VALIDATED"]]);
-    expect(all[0]).toMatchObject({ progress: 1 });
+    expect(all.map(r => [r.scope, r.missionType, r.progress]).sort()).toEqual([["WEEKLY", "SESSION_VALIDATED", 1], ["WEEKLY", "WISHLIST_PROPOSED", 0]]);
     expect(out.updated).toBe(1);
   });
 

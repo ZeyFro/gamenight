@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -7,7 +8,10 @@ const m = vi.hoisted(() => ({
   memberWhere: vi.fn(),
   upsertGame: vi.fn(),
   findOwner: vi.fn(),
-  voteUpsert: vi.fn(),
+  voteCreate: vi.fn(),
+  voteUpdate: vi.fn(),
+  draw: vi.fn(),
+  track: vi.fn(),
   wlCreate: vi.fn(),
   wlFind: vi.fn(),
   wlUpdateMany: vi.fn(),
@@ -22,7 +26,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     game: { upsert: m.upsertGame },
     userGame: { findFirst: m.findOwner },
-    gameWishlistVote: { upsert: m.voteUpsert },
+    gameWishlistVote: { createMany: m.voteCreate, update: m.voteUpdate },
   },
 }));
 vi.mock("@/lib/community-scoped-client", () => ({
@@ -30,6 +34,7 @@ vi.mock("@/lib/community-scoped-client", () => ({
     gameWishlist: { create: m.wlCreate, findUnique: m.wlFind, updateMany: m.wlUpdateMany },
   }),
 }));
+vi.mock("@/lib/missions/hooks", () => ({ ensureMissionsDrawn: m.draw, trackMissionProgress: m.track }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidate }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -60,12 +65,14 @@ beforeEach(() => {
   m.wlCreate.mockResolvedValue({});
   m.wlFind.mockResolvedValue({
     id: "w1",
+    communityId: "c1",
     proposedById: "me",
     purchasedById: null,
     community: { groupPurchasePlansEnabled: true },
   });
   m.wlUpdateMany.mockResolvedValue({ count: 1 });
-  m.voteUpsert.mockResolvedValue({});
+  m.voteCreate.mockResolvedValue({ count: 1 });
+  m.voteUpdate.mockResolvedValue({});
 });
 
 describe("proposeWishlistGameAction", () => {
@@ -104,6 +111,7 @@ describe("proposeWishlistGameAction", () => {
       data: { communityId: "c1", gameId: "g1", proposedById: "me", reason: "à tester", purchasedById: null, purchasedAt: null },
     });
     expect(m.revalidate).toHaveBeenCalledWith("/wishlist");
+    expect(m.track).toHaveBeenCalledExactlyOnceWith("wishlist-proposed", "me", "c1", "WISHLIST_PROPOSED", 1);
   });
 
   it("marque d'emblée acheté si un membre de la communauté possède déjà le jeu", async () => {
@@ -119,9 +127,18 @@ describe("proposeWishlistGameAction", () => {
   });
 
   it("ignore un doublon (contrainte unique) et redirige vers la liste", async () => {
-    m.wlCreate.mockRejectedValue(Error("P2002"));
+    m.wlCreate.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("doublon", { code: "P2002", clientVersion: "test" }));
     await expect(proposeWishlistGameAction(propose())).rejects.toThrow("REDIRECT:/wishlist");
     expect(m.revalidate).toHaveBeenCalledWith("/wishlist");
+    expect(m.track).not.toHaveBeenCalled(); // jeu déjà présent : ne compte pas
+  });
+
+  it("ne masque plus les autres erreurs : elles remontent et rien n'est compté", async () => {
+    for (const error of [new Error("base indisponible"), new Prisma.PrismaClientKnownRequestError("clé étrangère", { code: "P2003", clientVersion: "test" })]) {
+      m.wlCreate.mockRejectedValue(error);
+      await expect(proposeWishlistGameAction(propose())).rejects.toBe(error);
+    }
+    expect(m.track).not.toHaveBeenCalled();
   });
 });
 
@@ -134,7 +151,10 @@ describe("voteWishlistAction", () => {
     m.user.mockResolvedValue({ id: "me" });
     m.rate.mockReturnValue(false);
     expect(await voteWishlistAction(vote())).toEqual({ ok: false, error: "rate_limited" });
-    expect(m.voteUpsert).not.toHaveBeenCalled();
+    expect(m.voteCreate).not.toHaveBeenCalled();
+    expect(m.voteUpdate).not.toHaveBeenCalled();
+    expect(m.draw).not.toHaveBeenCalled();
+    expect(m.track).not.toHaveBeenCalled();
   });
 
   it("n'écrit rien pour une entrée invalide ou hors communauté (find scopé vide)", async () => {
@@ -142,19 +162,36 @@ describe("voteWishlistAction", () => {
     expect(await voteWishlistAction(vote({ wishlistId: "" }))).toEqual({ ok: true });
     m.wlFind.mockResolvedValue(null);
     expect(await voteWishlistAction(vote())).toEqual({ ok: true });
-    expect(m.voteUpsert).not.toHaveBeenCalled();
+    expect(m.voteCreate).not.toHaveBeenCalled();
+    expect(m.voteUpdate).not.toHaveBeenCalled();
+    expect(m.draw).not.toHaveBeenCalled();
+    expect(m.track).not.toHaveBeenCalled();
     expect(m.revalidate).not.toHaveBeenCalled();
   });
 
-  it("enregistre intéressé / pas pour moi par upsert sur (entrée, utilisateur)", async () => {
-    expect(await voteWishlistAction(vote())).toEqual({ ok: true });
-    expect(m.voteUpsert).toHaveBeenLastCalledWith({
+  it("premier vote, 👍 ou 👎 : créé, compté une fois, missions tirées AVANT l'écriture au même instant", async () => {
+    for (const interested of [true, false]) {
+      vi.clearAllMocks();
+      expect(await voteWishlistAction(vote({ interested: String(interested) }))).toEqual({ ok: true });
+      expect(m.voteCreate).toHaveBeenCalledWith({ data: [{ wishlistId: "w1", userId: "me", interested }], skipDuplicates: true });
+      expect(m.voteUpdate).not.toHaveBeenCalled();
+      expect(m.draw).toHaveBeenCalledExactlyOnceWith("wishlist-vote-draw", "me", "c1", expect.any(Date));
+      expect(m.track).toHaveBeenCalledExactlyOnceWith("wishlist-voted", "me", "c1", "WISHLIST_VOTED", 1, m.draw.mock.calls[0][3]);
+      const [draw, create, track] = [m.draw, m.voteCreate, m.track].map((f) => f.mock.invocationCallOrder[0]);
+      expect(draw).toBeLessThan(create);
+      expect(create).toBeLessThan(track);
+      expect(m.revalidate).toHaveBeenCalledWith("/wishlist");
+    }
+  });
+
+  it("vote changé : mis à jour, jamais compté", async () => {
+    m.voteCreate.mockResolvedValue({ count: 0 });
+    expect(await voteWishlistAction(vote({ interested: "false" }))).toEqual({ ok: true });
+    expect(m.voteUpdate).toHaveBeenCalledExactlyOnceWith({
       where: { wishlistId_userId: { wishlistId: "w1", userId: "me" } },
-      create: { wishlistId: "w1", userId: "me", interested: true },
-      update: { interested: true },
+      data: { interested: false },
     });
-    await voteWishlistAction(vote({ interested: "false" }));
-    expect(m.voteUpsert.mock.calls[1][0]).toMatchObject({ create: { interested: false }, update: { interested: false } });
+    expect(m.track).not.toHaveBeenCalled();
     expect(m.revalidate).toHaveBeenCalledWith("/wishlist");
   });
 });

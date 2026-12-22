@@ -5,8 +5,11 @@ vi.mock("@/lib/logger", () => ({ logger: { error: logged.error, warn: vi.fn(), i
 const progress = vi.hoisted(() => ({ record: vi.fn(async () => ({ updated: 0, completed: 0 })) }));
 vi.mock("@/lib/missions/progress-service", () => ({ recordMissionProgress: progress.record }));
 
+const service = vi.hoisted(() => ({ ensure: vi.fn() }));
+vi.mock("@/lib/missions/mission-service", () => ({ ensureMissionsForUser: service.ensure }));
+
 import { isMissionsEnabled } from "./config";
-import { runMissionsHook, trackMissionProgress } from "./hooks";
+import { ensureMissionsDrawn, runMissionsHook, trackMissionProgress } from "./hooks";
 
 describe("interrupteur MISSIONS_ENABLED", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -50,5 +53,31 @@ describe("runMissionsHook / trackMissionProgress", () => {
     progress.record.mockRejectedValueOnce(new Error("db"));
     await expect(trackMissionProgress("x", "u", "c", "BOOSTER_OPENED", 1)).resolves.toBeUndefined();
     expect(logged.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ensureMissionsDrawn", () => {
+  beforeEach(() => { logged.error.mockClear(); service.ensure.mockReset().mockResolvedValue({ ok: true, created: 0 }); });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("éteint : aucun tirage", async () => {
+    vi.stubEnv("MISSIONS_ENABLED", "");
+    await ensureMissionsDrawn("x", "u", "c", new Date());
+    expect(service.ensure).not.toHaveBeenCalled();
+  });
+
+  it("allumé : tire à l'instant fourni, avec l'état du TCG", async () => {
+    vi.stubEnv("MISSIONS_ENABLED", "true");
+    vi.stubEnv("TCG_ENABLED", "true");
+    const now = new Date();
+    await ensureMissionsDrawn("x", "u", "c", now);
+    expect(service.ensure).toHaveBeenCalledWith("u", "c", now, { tcgUsable: true });
+  });
+
+  it("panne du tirage : journalisée, ne lève jamais", async () => {
+    vi.stubEnv("MISSIONS_ENABLED", "true");
+    service.ensure.mockRejectedValueOnce(new Error("db"));
+    await expect(ensureMissionsDrawn("x", "u", "c", new Date())).resolves.toBeUndefined();
+    expect(logged.error).toHaveBeenCalledWith("missions-progress", expect.any(Error), { hook: "x" });
   });
 });

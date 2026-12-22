@@ -123,11 +123,11 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : génération paresseuse (Postgre
     expect(await db.missionAssignment.count({ where: { scope: "DAILY", status: "COMPLETED" } })).toBe(3);
   });
 
-  it("peu de types éligibles : sans Steam partagé ni TCG, aucune mission du jour et « soirée validée » en semaine, pas de remplissage", async () => {
+  it("peu de types éligibles : sans Steam partagé ni TCG ni jeu à voter, aucune mission du jour ; « soirée validée » et « proposer un jeu » en semaine, pas de remplissage", async () => {
     await db.user.update({ where: { id: userId }, data: { steamPlayXpEnabled: false } });
-    expect(await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, false))).toEqual({ ok: true, created: 1 });
+    expect(await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, false))).toEqual({ ok: true, created: 2 });
     const rows = await db.missionAssignment.findMany();
-    expect(rows.map(r => `${r.scope}:${r.missionType}`)).toEqual(["WEEKLY:SESSION_VALIDATED"]);
+    expect(rows.map(r => `${r.scope}:${r.missionType}`).sort()).toEqual(["WEEKLY:SESSION_VALIDATED", "WEEKLY:WISHLIST_PROPOSED"]);
   });
 
   it("missions du jour : jamais « soirée validée » ni « partie avec des potes » (30 joueurs-jours, Steam + TCG)", async () => {

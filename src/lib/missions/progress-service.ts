@@ -41,7 +41,7 @@ function requiresSteamSharing(missionType: string): boolean {
   if (!def) return false;
   const scope = MISSION_SCOPES.find(sc => def.weights[sc] !== undefined);
   if (!scope) return false;
-  return !def.eligible({ ...EMPTY_MISSION_CONTEXT, tcgUsable: true, recyclableCopies: 99, canCraft: true, canTrade: true }, scope)
+  return !def.eligible({ ...EMPTY_MISSION_CONTEXT, tcgUsable: true, recyclableCopies: 99, canCraft: true, canTrade: true, unvotedWishlistGames: 99 }, scope)
     && def.eligible({ ...EMPTY_MISSION_CONTEXT, steamShared: true }, scope);
 }
 

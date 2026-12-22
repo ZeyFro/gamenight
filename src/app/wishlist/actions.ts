@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { GameSource } from "@prisma/client";
+import { GameSource, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { communityMemberUserWhere } from "@/lib/community-isolation";
@@ -10,6 +10,7 @@ import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { wallClockNow } from "@/lib/wallclock";
+import { ensureMissionsDrawn, trackMissionProgress } from "@/lib/missions/hooks";
 import {
   proposeWishlistGameSchema,
   voteWishlistSchema,
@@ -35,7 +36,9 @@ export interface VoteWishlistResult {
  *
  * `@@unique([gameId])` sur `GameWishlist` empêche les doublons de
  * proposition (un jeu déjà présent redirige simplement vers sa carte
- * existante plutôt que d'échouer, cf. `catch` ci-dessous). Si un membre
+ * existante plutôt que d'échouer, cf. `catch` ci-dessous ; toute autre
+ * erreur remonte). Seule une entrée réellement créée compte pour la mission
+ * « proposer un jeu ». Si un membre
  * du groupe possède déjà ce jeu, l'entrée est immédiatement marquée
  * achetée (le check normal, `checkWishlistPurchases`, ne tourne qu'aux
  * imports Steam SUIVANTS).
@@ -80,8 +83,9 @@ export async function proposeWishlistGameAction(formData: FormData) {
     select: { userId: true },
   });
 
+  const scopedDb = await getActiveScopedPrisma(user.id);
+  let created = true;
   try {
-    const scopedDb = await getActiveScopedPrisma(user.id);
     await scopedDb.gameWishlist.create({
       data: {
         communityId,
@@ -92,9 +96,12 @@ export async function proposeWishlistGameAction(formData: FormData) {
         purchasedAt: existingOwner ? wallClockNow() : null,
       },
     });
-  } catch {
-    // Contrainte unique (déjà proposé) : on ignore, la carte existe déjà.
+  } catch (error) {
+    // Contrainte unique (déjà proposé) : la carte existe déjà, rien à faire. Toute autre erreur remonte.
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    created = false;
   }
+  if (created) await trackMissionProgress("wishlist-proposed", user.id, communityId, "WISHLIST_PROPOSED", 1);
 
   revalidatePath("/wishlist");
   redirect("/wishlist");
@@ -102,7 +109,9 @@ export async function proposeWishlistGameAction(formData: FormData) {
 
 /**
  * Vote "Intéressé 👍" / "Pas pour moi 👎" — revote = remplace le vote
- * existant (upsert). Renvoie un résultat (Sprint 5 suite, I2) : le bouton
+ * existant. Création et modification sont distinguées de façon atomique
+ * (`createMany` + `skipDuplicates` sur la clé unique) : seul un vote CRÉÉ, 👍 ou
+ * 👎, compte pour la mission « voter pour des jeux de la wishlist ». Renvoie un résultat (Sprint 5 suite, I2) : le bouton
  * fait une mise à jour optimiste avant d'appeler cette action, elle doit
  * pouvoir la défaire si la requête est refusée (même pattern que
  * `toggleVote`/`VoteButton`).
@@ -124,15 +133,24 @@ export async function voteWishlistAction(formData: FormData): Promise<VoteWishli
   const scopedDb = await getActiveScopedPrisma(user.id);
   const wishlist = await scopedDb.gameWishlist.findUnique({
     where: { id: wishlistId },
-    select: { id: true },
+    select: { id: true, communityId: true },
   });
   if (!wishlist) return { ok: true };
 
-  await prisma.gameWishlistVote.upsert({
-    where: { wishlistId_userId: { wishlistId, userId: user.id } },
-    create: { wishlistId, userId: user.id, interested: interested === "true" },
-    update: { interested: interested === "true" },
+  // Tirage AVANT le vote : il retire un jeu « sans vote », la mission ne serait plus proposée à qui il n'en restait que deux.
+  const now = new Date();
+  await ensureMissionsDrawn("wishlist-vote-draw", user.id, wishlist.communityId, now);
+
+  const vote = { interested: interested === "true" };
+  const { count } = await prisma.gameWishlistVote.createMany({
+    data: [{ wishlistId, userId: user.id, ...vote }],
+    skipDuplicates: true,
   });
+  if (count === 1) {
+    await trackMissionProgress("wishlist-voted", user.id, wishlist.communityId, "WISHLIST_VOTED", 1, now);
+  } else {
+    await prisma.gameWishlistVote.update({ where: { wishlistId_userId: { wishlistId, userId: user.id } }, data: vote });
+  }
 
   revalidatePath("/wishlist");
   return { ok: true };

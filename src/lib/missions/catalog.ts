@@ -27,11 +27,14 @@ export interface MissionContext {
   canCraft: boolean;
   /** Au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif). */
   canTrade: boolean;
+  /** Jeux de la wishlist de la communauté encore votables (pas achetés) et SANS vote du joueur. Indépendant de Steam et du TCG. */
+  unvotedWishlistGames: number;
 }
 
 /** Contexte « joueur sans rien » (Steam non partagé, TCG inutilisable) : base des tests et des profils. */
 export const EMPTY_MISSION_CONTEXT: MissionContext = {
   steamShared: false, tcgUsable: false, recyclableCopies: 0, canCraft: false, canTrade: false,
+  unvotedWishlistGames: 0,
 };
 
 export interface MissionTargetRange {
@@ -63,12 +66,15 @@ const needsSteam = (ctx: MissionContext): boolean => ctx.steamShared;
 const needsTcg = (ctx: MissionContext): boolean => ctx.tcgUsable;
 /** Recyclage : le joueur a au moins autant de doublons que la cible MINIMALE du type pour cette portée. */
 const canRecycle = (ctx: MissionContext, scope: MissionScopeName): boolean =>
-  ctx.tcgUsable && ctx.recyclableCopies >= (recycleMinTarget(scope));
+  ctx.tcgUsable && ctx.recyclableCopies >= minTarget("CARD_RECYCLED", scope);
 const canCraftAny = (ctx: MissionContext): boolean => ctx.tcgUsable && ctx.canCraft;
 const canTradeAny = (ctx: MissionContext): boolean => ctx.tcgUsable && ctx.canTrade;
-/** Cible minimale du recyclage pour la portée (lue à l'appel : `MISSION_TYPES` est défini plus bas). */
-function recycleMinTarget(scope: MissionScopeName): number {
-  return MISSION_TYPES.find(def => def.id === "CARD_RECYCLED")?.targets[scope]?.min ?? 1;
+/** Vote wishlist : il reste au moins autant de jeux sans vote du joueur que la cible minimale (sinon la mission serait impossible). */
+const canVoteWishlist = (ctx: MissionContext, scope: MissionScopeName): boolean =>
+  ctx.unvotedWishlistGames >= minTarget("WISHLIST_VOTED", scope);
+/** Cible minimale d'un type pour la portée (lue à l'appel : `MISSION_TYPES` est défini plus bas). */
+function minTarget(id: string, scope: MissionScopeName): number {
+  return MISSION_TYPES.find(def => def.id === id)?.targets[scope]?.min ?? 1;
 }
 
 export const MISSION_TYPES: readonly MissionTypeDef[] = [
@@ -138,6 +144,24 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     // T05 : `executeCardTrade` (duplicate-service.ts) ; PR4 incrémente les DEUX participants après un échange réussi.
     signal: "T05 échange (executeCardTrade)",
     eligible: canTradeAny,
+  },
+  {
+    id: "WISHLIST_VOTED",
+    unitSingular: "jeu", unitPlural: "jeux", template: "Voter pour {n} de la wishlist",
+    // Mission DU JOUR seulement (décision du propriétaire). Un PREMIER vote compte, 👍 comme 👎 ; changer d'avis ne compte pas.
+    targets: { DAILY: { min: 2, max: 2, step: 1 } },
+    weights: { DAILY: 3 },
+    signal: "Wishlist vote créé (voteWishlistAction)",
+    eligible: canVoteWishlist,
+  },
+  {
+    id: "WISHLIST_PROPOSED",
+    unitSingular: "jeu", unitPlural: "jeux", template: "Proposer {n} à la wishlist",
+    // HEBDOMADAIRE seulement (décision du propriétaire). Un jeu déjà présent dans la wishlist ne compte pas.
+    targets: { WEEKLY: { min: 1, max: 1, step: 1 } },
+    weights: { WEEKLY: 3 },
+    signal: "Wishlist jeu proposé (proposeWishlistGameAction)",
+    eligible: always,
   },
 ];
 

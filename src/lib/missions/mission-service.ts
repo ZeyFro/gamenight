@@ -82,13 +82,20 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
  * Faits d'éligibilité du joueur AU MOMENT du tirage (jamais relus ensuite : les missions déjà tirées ne bougent plus).
  * Requêtes groupées, sans N+1 : stocks de cartes, fragments, catalogue actif (seulement si un fragment suffit peut-être),
  * amitiés (seulement s'il y a un doublon échangeable). Hors TCG utilisable, aucune requête TCG.
+ * Wishlist (avec ou sans TCG) : mêmes critères que les boutons de vote de la page `/wishlist` (jeu de la communauté, pas encore
+ * acheté), moins les jeux où le joueur a déjà voté.
  */
 async function missionContext(userId: string, communityId: string, tcgUsable: boolean): Promise<MissionContext | null> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } });
-  if (!user) return null;
-  const ctx: MissionContext = { ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable };
-  if (!tcgUsable) return ctx;
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
+  const [user, unvotedWishlistGames] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } }),
+    scopedDb.gameWishlist.count({ where: { communityId, purchasedById: null, votes: { none: { userId } } } }),
+  ]);
+  if (!user) return null;
+  const ctx: MissionContext = {
+    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames,
+  };
+  if (!tcgUsable) return ctx;
   const [inventory, balances, activeCards] = await Promise.all([
     scopedDb.cardInventory.findMany({ where: { communityId, userId, quantity: { gt: 1 } }, select: { quantity: true, card: { select: { rarity: true, metadata: true } } } }),
     scopedDb.fragmentBalance.findMany({ where: { communityId, userId, amount: { gt: 0 } }, select: { rarity: true, amount: true } }),
