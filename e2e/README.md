@@ -48,6 +48,17 @@ Auth.js, illisible en Production (secret différent, jamais dans le dépôt).
 | `e2e-pote` | MEMBER | Serveur Recette |
 | `e2e-outsider` | MEMBER | Serveur Voisin (isolation) |
 
+## Cartes et missions
+
+`TCG_ENABLED`, `TCG_USAGES_ENABLED` et `MISSIONS_ENABLED` sont allumés par `playwright.config.ts`, seulement pour l'application
+qu'il lance. Avec `RECETTE_BASE_URL`, les allumer soi-même.
+
+- Le catalogue (`support/cartes-catalogue.mjs`) rend le tirage sans effet : une seule carte peut sortir d'un booster.
+- La fixture `cardsMember` (`support/cartes.ts`) crée un membre neuf par test et le supprime : relances et répétitions
+  (`--repeat-each`) repartent du même point, sans refaire le seed.
+- La carte à fabriquer est activée en base après l'ouverture : active plus tôt, elle pourrait sortir du booster.
+- Limite : un test qui chevauche minuit (Paris) échoue, la mission du jour et son coffre changent à cette heure.
+
 ## Couverture et limites
 
 | Scénario demandé | Test | Nature |
@@ -61,6 +72,8 @@ Auth.js, illisible en Production (secret différent, jamais dans le dépôt).
 | The Tower, classement, notifications, projets, tournois | `04-pages.spec.ts` | réel navigateur (rendu, pas d'écriture) |
 | 404 et erreurs serveur | `02-soirees.spec.ts`, `04-pages.spec.ts` | réel navigateur |
 | Interface mobile (débordement, pages) | `05-mobile.spec.ts` (projet `mobile`, Chromium) | réel navigateur |
+| Cartes et missions : gagner (achat avec l'XP), ouvrir, album, recycler, fabriquer, mission, coffre du jour | `07-cartes-missions.spec.ts` | réel navigateur, vraies actions, état relu en base |
+| Cartes et missions à 390 px | `08-cartes-mobile.spec.ts` (projet `mobile`) | réel navigateur |
 | Commandes Discord `/aide` … `/role` | Vitest (`discord-*.test.ts`, manifest) | simulation, aucun réseau |
 | `/projet liste` → « Équipes qui recrutent » | Vitest `discord-project-command.test.ts` | simulation |
 
