@@ -6,7 +6,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 import { getProfileCosmetic, profileShopPrice } from "@/lib/profile-cosmetics";
 import { BOOSTER_XP_PRICE } from "@/lib/tcg/booster-rules";
 import { getShopItem } from "@/lib/xp-shop";
-import { WEEKLY_CARD_PRICE_XP, WEEKLY_CARD_RARITY, WEEKLY_COSMETIC_COUNT } from "./config";
+import { WEEKLY_BOOSTER_LIMIT, WEEKLY_CARD_PRICE_XP, WEEKLY_CARD_RARITY, WEEKLY_COSMETIC_COUNT, weeklyPurchaseLimit } from "./config";
 import { SHOP_COSMETIC_POOL } from "./rotation-catalogue";
 import { drawWeeklyCard, drawWeeklyCosmetics, isEligibleWeeklyCard, type WeeklyCardCandidate } from "./rotation-draw";
 import { planShopWeek } from "./rotation-plan";
@@ -31,6 +31,11 @@ function weekKeys(from: string, count: number): string[] {
 describe("réglages (décisions de Maxime)", () => {
   it("5 cosmétiques, carte Légendaire à 1 500 XP, booster à 150 XP", () => {
     expect([WEEKLY_COSMETIC_COUNT, WEEKLY_CARD_RARITY, WEEKLY_CARD_PRICE_XP, BOOSTER_XP_PRICE]).toEqual([5, "LEGENDARY", 1_500, 150]);
+  });
+
+  it("par joueur et par semaine : 3 boosters, 1 carte, 1 de chaque cosmétique", () => {
+    expect(WEEKLY_BOOSTER_LIMIT).toBe(3);
+    expect((["BOOSTER", "WEEKLY_CARD", "COSMETIC"] as const).map(weeklyPurchaseLimit)).toEqual([3, 1, 1]);
   });
 });
 

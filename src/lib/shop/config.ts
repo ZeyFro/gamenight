@@ -1,4 +1,5 @@
 import type { CardRarity } from "@prisma/client";
+import type { ShopOfferKind } from "./rotation-rules";
 
 /**
  * Interrupteur de la boutique tournante (V03), ÉTEINT par défaut : `SHOP_ROTATION_ENABLED=true` (exactement) l'allume ;
@@ -23,3 +24,11 @@ export const WEEKLY_CARD_RARITY = "LEGENDARY" satisfies CardRarity;
 
 /** Prix de la carte de la semaine, en XP. */
 export const WEEKLY_CARD_PRICE_XP = 1_500;
+
+/** Boosters de la rotation par joueur et par semaine, en plus des achats quotidiens du booster permanent. Seul réglage appliqué TOUT DE SUITE, semaine en cours comprise. */
+export const WEEKLY_BOOSTER_LIMIT = 3;
+
+/** Exemplaires d'un même article par joueur et par semaine : la carte de la semaine et chaque cosmétique restent à 1. */
+export function weeklyPurchaseLimit(kind: ShopOfferKind): number {
+  return kind === "BOOSTER" ? WEEKLY_BOOSTER_LIMIT : 1;
+}

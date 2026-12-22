@@ -9,7 +9,7 @@ import { isTcgEnabled } from "@/lib/tcg/config";
 import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { grantBoosterInTx, grantCardInTx, type GrantBoosterResult, type GrantCardResult } from "@/lib/tcg/shop-grant-service";
 import { isShopLockTimeout, spendXpBalance } from "@/lib/xp-shop";
-import { isShopRotationEnabled } from "./config";
+import { isShopRotationEnabled, weeklyPurchaseLimit } from "./config";
 import { isShopCosmeticId } from "./rotation-catalogue";
 import { isEligibleWeeklyCard } from "./rotation-draw";
 import { SHOP_BOOSTER_ITEM_ID } from "./rotation-rules";
@@ -25,8 +25,11 @@ import { getShopWeek } from "./rotation-week";
  * Transaction calquée sur `buyShopItem` (`src/lib/xp-shop.ts`) : délai 15 s, `lock_timeout` 8 s (statut « busy », rien d'écrit),
  * `lockCommunityProgress` (communauté ACTIVE + membre ACTIF), puis `SELECT … FOR UPDATE` sur la ligne `CommunityMemberStats`.
  * Le débit passe par `spendXpBalance` : `xpBalance` SEUL (xpTotal et xpLifetime ne baissent jamais), ledger `SHOP_BALANCE_PURCHASE`
- * de `sourceId` unique `shop-offer:<weekKey>:<itemId>`. Double achat impossible : contrôle sous verrou, puis UNIQUE
- * (communityId, userId, weekKey, itemId) en dernier recours (un rejeu ou un appel concurrent ne débite jamais deux fois).
+ * de `sourceId` unique par exemplaire (`shopOfferSourceId`).
+ *
+ * Limite par semaine : `weeklyPurchaseLimit` (3 boosters, 1 carte, 1 de chaque cosmétique). L'appelant transmet le nombre d'exemplaires
+ * qu'il a AFFICHÉ (`alreadyPurchased`) : sous verrou, un autre nombre réel = double clic, rejeu ou page périmée, donc aucun achat. En
+ * dernier recours, l'UNIQUE de `ShopPurchase` (premier exemplaire) et celui du `sourceId` au ledger (les suivants) refusent un doublon.
  *
  * BOOSTER et WEEKLY_CARD sont donnés par le TCG (`src/lib/tcg/shop-grant-service.ts`, contrat : docs/CARTES_OCTROI_BOUTIQUE.md) dans
  * cette même transaction, après le débit. Un octroi refusé LÈVE `ShopGrantRefused` : un simple `return` validerait le débit.
@@ -35,6 +38,7 @@ import { getShopWeek } from "./rotation-week";
 export type PurchaseShopOfferStatus =
   | "purchased"
   | "already_owned"
+  | "limit_reached"
   | "insufficient"
   | "not_current"
   | "disabled"
@@ -64,12 +68,14 @@ class ShopGrantRefused extends Error {
 const SHOP_TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
 const SHOP_LOCK_TIMEOUT_MS = 8_000;
 
-/** Identifiant stable de la ligne de ledger : un seul débit possible par (semaine, article), même rejoué. */
-export function shopOfferSourceId(weekKey: string, itemId: string): string {
-  return `shop-offer:${weekKey}:${itemId}`;
+/** Identifiant stable d'un exemplaire acheté, pour le débit comme pour l'octroi : `shop-offer:<semaine>:<article>`, puis `:2`, `:3` pour les suivants. */
+export function shopOfferSourceId(weekKey: string, itemId: string, unit = 1): string {
+  const base = `shop-offer:${weekKey}:${itemId}`;
+  return unit === 1 ? base : `${base}:${unit}`;
 }
 
-export async function purchaseShopOffer(userId: string, communityId: string, offerId: string, now: Date = new Date()): Promise<PurchaseShopOfferStatus> {
+/** `alreadyPurchased` : exemplaires de cet article déjà achetés cette semaine, tels que l'appelant les a affichés (`getWeeklyPurchases`). */
+export async function purchaseShopOffer(userId: string, communityId: string, offerId: string, now: Date = new Date(), alreadyPurchased = 0): Promise<PurchaseShopOfferStatus> {
   if (!isShopRotationEnabled()) return "disabled";
   if (typeof offerId !== "string" || offerId.length === 0) return "invalid";
 
@@ -98,7 +104,10 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
       await scopedDb.communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
       await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${communityId} AND "userId" = ${userId} FOR UPDATE`;
 
-      if (await scopedDb.shopPurchase.findFirst({ where: { communityId, userId, weekKey, itemId }, select: { id: true } })) return "already_owned" as const;
+      const previous = await scopedDb.shopPurchase.findFirst({ where: { communityId, userId, weekKey, itemId }, select: { quantity: true } });
+      const purchased = previous?.quantity ?? 0;
+      if (purchased !== alreadyPurchased) return "already_owned" as const;
+      if (purchased >= weeklyPurchaseLimit(kind)) return "limit_reached" as const;
 
       if (kind === "COSMETIC") {
         const [cosmetics, entitlements] = await Promise.all([
@@ -120,7 +129,7 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
         cardCode = card.code;
       }
 
-      const sourceId = shopOfferSourceId(weekKey, itemId);
+      const sourceId = shopOfferSourceId(weekKey, itemId, purchased + 1);
       const balance = await spendXpBalance(tx, communityId, userId, priceXp, sourceId);
       if (balance === null) return "insufficient" as const;
 
@@ -134,7 +143,11 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
         if (grant.status !== "granted") throw new ShopGrantRefused(grant);
         cardGranted = cardCode !== null;
       }
-      await scopedDb.shopPurchase.create({ data: { communityId, userId, weekKey, offerId: offer.id, kind, itemId, priceXp } });
+      if (previous) {
+        await scopedDb.shopPurchase.update({ where: { communityId_userId_weekKey_itemId: { communityId, userId, weekKey, itemId } }, data: { quantity: { increment: 1 } } });
+      } else {
+        await scopedDb.shopPurchase.create({ data: { communityId, userId, weekKey, offerId: offer.id, kind, itemId, priceXp } });
+      }
       return "purchased" as const;
     }, SHOP_TX_OPTIONS);
     if (cardGranted) await trySyncAlbumRewards("shop-card", userId, communityId);

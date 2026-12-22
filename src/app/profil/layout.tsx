@@ -12,6 +12,7 @@ import { RankAvatar } from "@/components/RankAvatar";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadViewerBoosterState } from "@/lib/booster-profile";
 import { BannerImage } from "@/components/BannerImage";
+import { bannerUrlForDisplay } from "@/lib/banner-animation";
 import { ColorDot } from "@/components/ColorDot";
 import { ProfilTabs } from "@/components/ProfilTabs";
 import { ProfilHero } from "@/components/ProfilHero";
@@ -123,7 +124,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
           </ProfileCosmeticsRoot>
         ) : (
           <BannerImage
-            url={user.bannerUrl}
+            url={bannerUrlForDisplay({ userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime })}
             color={color}
             className="banner-ken-burns h-40 w-full sm:h-56 md:h-64"
           />

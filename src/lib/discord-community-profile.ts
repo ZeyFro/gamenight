@@ -6,6 +6,8 @@ import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { rankForLevel, titleForLevel } from "@/lib/xp";
 import { loadProfilePresentation, type ProfilePresentation } from "@/lib/profile-customization";
 import { findBannerUrlProblem } from "@/lib/banner-url";
+import { bannerUrlForDiscord, isBannerAnimationLevelEnabled } from "@/lib/banner-animation";
+import { getProfileVisibility, isProfileVisibilityEnabled } from "@/lib/profile-visibility";
 
 /**
  * Vue « profil communautaire » réutilisable par Discord (`/profil`) — même
@@ -118,6 +120,11 @@ export async function loadCommunityProfile(input: {
       }
     } catch {
       // Une ancienne valeur invalide reste masquée dans Discord.
+    }
+    // Même règle que le site : image fixe sous le niveau requis, et aucune bannière si le profil est masqué.
+    if (safeBannerUrl && isBannerAnimationLevelEnabled()) {
+      const hidden = isProfileVisibilityEnabled() && (await getProfileVisibility(user.id)) === "HIDDEN";
+      safeBannerUrl = hidden ? null : bannerUrlForDiscord({ userId: user.id, communityId: community.id, bannerUrl: safeBannerUrl, xpLifetime: stats.xpLifetime });
     }
     const presentation = await loadProfilePresentation(user.id, user.id);
     visuals = {
