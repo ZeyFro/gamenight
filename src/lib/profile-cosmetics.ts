@@ -7,7 +7,8 @@ import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-
  * catalogue (`pc-<id>`, définies dans globals.css), jamais par une valeur libre saisie par un membre.
  *
  * Trois modes d'obtention, sans paiement :
- * - SHOP : boutique XP existante (le solde dépensable `xpBalance` est débité, le niveau reste) ;
+ * - SHOP : boutique XP existante (le solde dépensable `xpBalance` est débité, le niveau reste) ; `retired` = plus en vente,
+ *   mais toujours possédé, équipable et affiché chez ceux qui l'ont acheté : ne jamais supprimer une telle entrée ;
  * - EARNED : gagné par un événement (étages, grade, saisons, tournois, défis), jamais achetable ;
  * - BOOSTER : exclusif réservé aux membres portant le drapeau d'éligibilité « booster-support »
  *   (simple drapeau lisible, l'attribution viendra d'une autre PR).
@@ -60,7 +61,8 @@ export type EarnRule =
   | { type: "challenges"; min: number }; // défis validés
 
 export type Acquisition =
-  | { mode: "SHOP"; price: number }
+  /** `retired` : retiré de la vente. Reste en mode SHOP pour que `resolveOwnedIds` garde la possession des acheteurs. */
+  | { mode: "SHOP"; price: number; retired?: true }
   | { mode: "EARNED"; rule: EarnRule; hint: string }
   | { mode: "BOOSTER"; hint: string };
 
@@ -79,6 +81,7 @@ export type ProfileCosmetic = {
 };
 
 const shop = (price: number): Acquisition => ({ mode: "SHOP", price });
+const retiredShop = (price: number): Acquisition => ({ mode: "SHOP", price, retired: true });
 const earned = (rule: EarnRule, hint: string): Acquisition => ({ mode: "EARNED", rule, hint });
 
 export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
@@ -103,9 +106,10 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "frame-champion", kind: "FRAME_FX", name: "Champion", description: "Anneau doré, gagné en remportant un tournoi.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."), },
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
 
-  // Bannières animées (dégradés CSS : aucune URL, aucun média).
-  { id: "banner-aurora", kind: "BANNER_FX", name: "Aurore boréale", description: "Dégradé vert et bleu qui ondule.", acquisition: shop(600) },
-  { id: "banner-nebula", kind: "BANNER_FX", name: "Nébuleuse", description: "Dégradé violet et rose qui dérive.", acquisition: shop(600) },
+  // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
+  // les joueurs importent la leur ; les acheteurs gardent celles-ci.
+  { id: "banner-aurora", kind: "BANNER_FX", name: "Aurore boréale", description: "Dégradé vert et bleu qui ondule.", acquisition: retiredShop(600) },
+  { id: "banner-nebula", kind: "BANNER_FX", name: "Nébuleuse", description: "Dégradé violet et rose qui dérive.", acquisition: retiredShop(600) },
   { id: "banner-season", kind: "BANNER_FX", name: "Saison accomplie", description: "Dégradé or, gagné en terminant une saison Tower.", acquisition: earned({ type: "seasons", min: 1 }, "Terminer une saison Tower.") },
 
   // Effets.
@@ -134,17 +138,22 @@ export function getProfileCosmetic(id: string | null | undefined): ProfileCosmet
   return id ? BY_ID.get(id) ?? null : null;
 }
 
-/** Éléments de la boutique XP issus de la personnalisation (la boutique historique garde ses 7 éléments). */
+/** Retiré de la vente : ni affiché à l'achat, ni achetable ; la possession existante ne change pas. */
+export function isRetiredFromShop(item: Pick<ProfileCosmetic, "acquisition">): boolean {
+  return item.acquisition.mode === "SHOP" && item.acquisition.retired === true;
+}
+
+/** Éléments EN VENTE dans la boutique XP, issus de la personnalisation (la boutique historique garde ses 7 éléments). */
 export function profileShopItems(): { id: string; kind: ProfileCosmeticKind; name: string; price: number }[] {
   return PROFILE_COSMETICS.flatMap((item) =>
-    item.acquisition.mode === "SHOP" ? [{ id: item.id, kind: item.kind, name: item.name, price: item.acquisition.price }] : [],
+    item.acquisition.mode === "SHOP" && !isRetiredFromShop(item) ? [{ id: item.id, kind: item.kind, name: item.name, price: item.acquisition.price }] : [],
   );
 }
 
-/** Prix en XP d'un élément de la boutique, `null` si l'élément n'est pas achetable (gagné, booster ou inconnu). */
+/** Prix en XP d'un élément de la boutique, `null` si l'élément n'est pas achetable (gagné, booster, retiré de la vente ou inconnu). */
 export function profileShopPrice(id: string): number | null {
   const item = getProfileCosmetic(id);
-  return item?.acquisition.mode === "SHOP" ? item.acquisition.price : null;
+  return item?.acquisition.mode === "SHOP" && !isRetiredFromShop(item) ? item.acquisition.price : null;
 }
 
 // ─── Obtention par événement ────────────────────────────────────────────────

@@ -61,6 +61,7 @@ describe("drawWeeklyCosmetics", () => {
       const drawn = drawWeeklyCosmetics(weekKey, SHOP_COSMETIC_POOL, previous);
       expect(drawn, weekKey).toHaveLength(5);
       expect(new Set(drawn.map((item) => item.kind)).size, weekKey).toBe(5);
+      expect(drawn.map((item) => item.kind), weekKey).not.toContain("BANNER_FX");
       expect(drawn.filter((item) => previous.has(item.id)), weekKey).toEqual([]);
       previous = new Set(ids(drawn));
       previous.forEach((id) => seen.add(id));
@@ -140,6 +141,13 @@ describe("planShopWeek", () => {
       { weekKey: "2027-W01", kind: "WEEKLY_CARD", itemId: "id-leg-b", priceXp: 1_500, position: 1 },
     ]);
     expect(plan({ weekKey: "2027-W02", catalogue }).offers).toHaveLength(7);
+  });
+
+  it("bannière saisie à la main : rejetée, le reste de la semaine est gardé", () => {
+    const catalogue: ShopOfferInput[] = [{ weekKey: "2027-W01", kind: "COSMETIC", itemId: "color-mint", position: 0 }, { weekKey: "2027-W01", kind: "COSMETIC", itemId: "banner-aurora", position: 1 }];
+    const { offers, rejected } = plan({ catalogue });
+    expect(offers.map((offer) => offer.itemId)).toEqual(["color-mint"]);
+    expect(rejected).toEqual(["banner-aurora"]);
   });
 
   it("carte manuelle non éligible : rejetée, sans carte de remplacement", () => {

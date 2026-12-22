@@ -8,6 +8,7 @@ import {
   earnedKeysFor,
   getProfileCosmetic,
   isProfileCustomizationEnabled,
+  isRetiredFromShop,
   profileShopItems,
   profileShopPrice,
   validateShowcaseSize,
@@ -60,7 +61,7 @@ describe("catalogue", () => {
   it("garde l'obtention gagnée et boosters hors de la boutique (jamais achetable)", () => {
     const shopIds = new Set(profileShopItems().map((item) => item.id));
     for (const item of PROFILE_COSMETICS) {
-      if (item.acquisition.mode === "SHOP") expect(shopIds.has(item.id)).toBe(true);
+      if (item.acquisition.mode === "SHOP" && !isRetiredFromShop(item)) expect(shopIds.has(item.id)).toBe(true);
       else {
         expect(shopIds.has(item.id), item.id).toBe(false);
         expect(profileShopPrice(item.id), item.id).toBeNull();
@@ -68,6 +69,16 @@ describe("catalogue", () => {
     }
     expect(profileShopPrice("inconnu")).toBeNull();
     expect(profileShopPrice("fx-flames")).toBe(800);
+  });
+
+  it("ne vend plus aucune bannière, garde les deux retirées au catalogue et la bannière de saison gagnée", () => {
+    expect(profileShopItems().filter((item) => item.kind === "BANNER_FX")).toEqual([]);
+    expect(PROFILE_COSMETICS.filter(isRetiredFromShop).map((item) => item.id)).toEqual(["banner-aurora", "banner-nebula"]);
+    for (const id of ["banner-aurora", "banner-nebula"]) {
+      expect(getProfileCosmetic(id)?.acquisition.mode, id).toBe("SHOP"); // la possession (`resolveOwnedIds`) en dépend
+      expect(profileShopPrice(id), id).toBeNull();
+    }
+    expect(getProfileCosmetic("banner-season")?.acquisition).toEqual({ mode: "EARNED", rule: { type: "seasons", min: 1 }, hint: "Terminer une saison Tower." });
   });
 
   it("couvre les types demandés, avec des éléments gagnés, achetables et exclusifs boosters", () => {
