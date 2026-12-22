@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : une seule connexion, verrou e
     let connections = -1;
     const started = Date.now();
     try {
-      const purchase = shop.buyShopItem(userId, communityId, "frame-nebula").then((value: unknown) => { outcome = value; }, (error: unknown) => { failure = error; });
+      const purchase = shop.buyShopItem(userId, communityId, "color-ice").then((value: unknown) => { outcome = value; }, (error: unknown) => { failure = error; });
       await new Promise((resolve) => setTimeout(resolve, 3_000)); // l'achat attend désormais le verrou
       const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = ${APP_NAME}`;
       connections = row.n;
@@ -87,6 +87,6 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : une seule connexion, verrou e
     expect(await db.communityMemberStats.findUniqueOrThrow({ where: statsKey() })).toMatchObject({ xpTotal: 1_000, xpBalance: 1_000 });
     expect(await db.communityMemberCosmetic.count({ where: { communityId, userId } })).toBe(0);
     expect(await db.xpEvent.count({ where: { communityId, userId } })).toBe(0);
-    expect(await shop.buyShopItem(userId, communityId, "frame-nebula")).toBe("purchased"); // le verrou levé, rien n'est resté bloqué
+    expect(await shop.buyShopItem(userId, communityId, "color-ice")).toBe("purchased"); // le verrou levé, rien n'est resté bloqué
   }, 60_000);
 });

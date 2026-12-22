@@ -21,7 +21,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
   let purchase: typeof import("./purchase-service");
   let equip: typeof import("./equip-service");
   let inventory: typeof import("./inventory-service");
-  let getPurchasableItem: (typeof import("@/lib/xp-shop"))["getPurchasableItem"];
+  let shopOfferPrice: (typeof import("./rotation-catalogue"))["shopOfferPrice"];
   let communityId: string;
   let userId: string;
   const key = () => ({ communityId_userId: { communityId, userId } });
@@ -33,7 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
     purchase = await import("./purchase-service");
     equip = await import("./equip-service");
     inventory = await import("./inventory-service");
-    ({ getPurchasableItem } = await import("@/lib/xp-shop"));
+    ({ shopOfferPrice } = await import("./rotation-catalogue"));
   });
   afterAll(async () => { await db?.$disconnect(); });
 
@@ -79,12 +79,12 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
     expect(await db.communityMemberStats.findUniqueOrThrow({ where: key() })).toMatchObject({ xpTotal: 900, xpLifetime: 1_200, xpBalance: BALANCE - 700 });
   });
 
-  it("achat d'un cosmétique publié automatiquement, au prix de la boutique permanente", async () => {
+  it("achat d'un cosmétique publié automatiquement, au prix du code", async () => {
     const shop = await rotation.getShopRotation(NOW);
     if (!shop.enabled) throw new Error("boutique éteinte");
     const [offer] = shop.current.offers;
     expect(offer.kind).toBe("COSMETIC");
-    expect(offer.priceXp).toBe(getPurchasableItem(offer.itemId)?.price);
+    expect(offer.priceXp).toBe(shopOfferPrice("COSMETIC", offer.itemId));
     expect(await purchase.purchaseShopOffer(userId, communityId, offer.id, NOW)).toBe("purchased");
     expect(await db.shopPurchase.findMany()).toMatchObject([{ weekKey: "2026-W52", itemId: offer.itemId, priceXp: offer.priceXp }]);
     expect((await db.communityMemberStats.findUniqueOrThrow({ where: key() })).xpBalance).toBe(BALANCE - offer.priceXp);

@@ -100,6 +100,19 @@ describe("cadre animé sur l'avatar", () => {
     expect(screen.getByRole("button").getAttribute("aria-label")).toContain("Rang");
   });
 
+  it("aura : dessinée avant la photo, sans classe de cadre ; un cercle de sa couleur remplace l'anneau de grade", () => {
+    const { container } = render(<RankAvatar src={null} alt="Player" level={4} rank={rankForLevel(4)} frameFxId="aura-maree" xpProgress={0.25} />);
+    const layer = container.querySelector('[data-aura="aura-maree"]')!;
+    const button = screen.getByRole("button");
+    expect(layer.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.className).toContain("relative"); // positionné, donc peint par-dessus l'aura
+    expect(container.querySelector(".pc-frame")).toBeNull();
+    expect(container.innerHTML).not.toContain("ring-offset-background ring-");
+    const ring = container.querySelector(".aura-xp-ring")!;
+    expect(ring.getAttribute("data-xp-percent")).toBe("25");
+    expect((ring.lastElementChild as SVGElement).style.stroke).toMatch(/#63cde5|rgb\(99, 205, 229\)/);
+  });
+
   it("n'ajoute rien sans cadre animé", () => {
     const { container } = render(<RankAvatar src={null} alt="Player" level={4} rank={rankForLevel(4)} />);
     expect(container.querySelector(".pc-frame")).toBeNull();

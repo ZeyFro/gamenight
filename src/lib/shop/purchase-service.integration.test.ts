@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat (Postgres local)
       await db.communityMemberStats.create({ data: { communityId: c, userId, xpTotal: 900, xpLifetime: 1_200, xpBalance: 500 } });
     }
     offerId = (await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "COSMETIC", itemId: "title-strategist", priceXp: PRICE, position: 0 } })).id;
-    nextOfferId = (await db.shopOffer.create({ data: { weekKey: "2026-W53", kind: "COSMETIC", itemId: "frame-nebula", priceXp: PRICE, position: 0 } })).id;
+    nextOfferId = (await db.shopOffer.create({ data: { weekKey: "2026-W53", kind: "COSMETIC", itemId: "color-ice", priceXp: PRICE, position: 0 } })).id;
     (await import("../default-community")).resetDefaultCommunityIdCache();
   });
   afterEach(() => { vi.unstubAllEnvs(); });
