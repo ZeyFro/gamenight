@@ -5,7 +5,8 @@ const BASS = [146.83, 164.81, 196, 220, 246.94, 293.66];
 
 /**
  * Bande sonore synthétisée (maquette V5.2) : froissement filtré, impact grave, accord de révélation. Tout est programmé d'avance sur
- * l'horloge audio ; avant la fin du suspense, seuls des sons communs à toutes les raretés sont joués.
+ * l'horloge audio ; avant la fin du suspense, les sons sont les mêmes pour toutes les raretés, mais
+ * certains sont placés selon la durée du suspense (chorégraphie de la maquette V5.2), donc pas au même instant.
  * Renvoie de quoi la couper net.
  */
 export function playOpeningSound(a: AudioContext, rank: number, route: OpeningRoute): () => void {

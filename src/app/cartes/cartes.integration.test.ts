@@ -229,6 +229,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       await giveBoosters(1);
       expect(ok(await reads.getBoosterScreen()).openBlocker).toMatchObject({ code: "no_cards" });
       expect(await actions.openBoosterAction()).toMatchObject({ ok: false, reason: "refused" });
+      expect(mocks.revalidate).not.toHaveBeenCalled();
       await makeCard("COMMON");
       expect(ok(await reads.getBoosterScreen())).toMatchObject({ boosters: 1, openBlocker: null });
     });
@@ -239,6 +240,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       const result = await actions.openBoosterAction();
       if (!result.ok) throw new Error(result.error);
       expect(result.boostersLeft).toBe(0);
+      expect(mocks.revalidate).toHaveBeenCalledWith("/missions");
       expect(result.cards).toHaveLength(BOOSTER_SIZE);
       const face = card.metadata as Record<string, unknown>;
       expect(result.cards[0]).toEqual({
@@ -342,9 +344,11 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(exhausted).toMatchObject({ ok: false, reason: "refused", error: expect.stringContaining("6 cartes exclusives") });
       responses.push(crafted, exhausted);
 
+      // Avant le booster : son tirage peut donner la seule LEGENDARY ordinaire manquante de « jeu-b », et la fabrication serait refusée.
+      responses.push(await actions.craftCardAction({ gameKey: "jeu-b", rarity: "LEGENDARY" }));
       responses.push(await actions.openBoosterAction(), await actions.buyBoosterAction());
       responses.push(await actions.setAvatarCardAction({ cardId: mine[0].id }), await actions.setShowcaseAction({ cardIds: [mine[1].id] }));
-      responses.push(await actions.recycleCardAction({ cardId: mine[0].id }), await actions.craftCardAction({ gameKey: "jeu-b", rarity: "LEGENDARY" }));
+      responses.push(await actions.recycleCardAction({ cardId: mine[0].id }));
       responses.push(await actions.activateXpBoostAction({ cardId: mine[2].id }));
       for (const response of responses.slice(-7)) expect(response).toMatchObject({ ok: true });
       responses.push(await reads.getBoosterScreen(), await reads.getWorkshopScreen(), await reads.getAlbumGamesScreen(), await reads.getXpBoostScreen());
@@ -422,6 +426,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect([await quantityOf(card.id), await quantityOf(wanted.id)]).toEqual([1, 1]);
       await makeCard("RARE");
       expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "RARE" })).toMatchObject({ ok: false, error: expect.stringContaining("Fragments insuffisants") });
+      expect(mocks.revalidate.mock.calls.filter(([path]) => path === "/missions")).toHaveLength(2); // un recyclage et une fabrication réussis, pas les refus
     });
   });
 
@@ -482,6 +487,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(ok(await reads.getXpBoostScreen())).toMatchObject({ active: null, usedToday: 2, remainingToday: 0, blocker: { code: "daily_cap" } });
       expect(await actions.activateXpBoostAction({ cardId: card.id })).toMatchObject({ ok: false, reason: "refused" });
       expect(await quantityOf(card.id)).toBe(2);
+      expect(mocks.revalidate).not.toHaveBeenCalledWith("/missions"); // aucune mission ne dépend d'un boost
     });
   });
 

@@ -16,7 +16,7 @@ import { cardInputSchema, craftInputSchema, noInputSchema, recycleInputSchema, s
 /**
  * Actions des cartes (contrat : docs/CARTES_MISSIONS_ECRANS.md). Une server action ne répond qu'à un POST : ne JAMAIS en appeler une
  * pendant un rendu, sinon une simple visite agirait (garde : `src/app/cartes/booster-opening-guard.test.ts`).
- * L'écran qui affiche ces données ajoute son propre chemin à revalider.
+ * Chaque écran qui affiche ces données ajoute son propre chemin à revalider.
  */
 
 /** Plusieurs boosters ou doublons traités à la suite : un peu plus que les 10 actions par minute habituelles. */
@@ -26,6 +26,11 @@ const BURST_LIMIT = { limit: 20 };
 function refreshCardPages(): void {
   for (const path of ["/cartes", "/cartes/album"]) revalidatePath(path);
   revalidatePath("/cartes/album/[jeu]", "page");
+}
+
+/** Ouvrir, recycler et fabriquer font avancer des missions. */
+function refreshMissions(result: { ok: boolean }) {
+  if (result.ok) revalidatePath("/missions");
 }
 
 /** Achète UN booster avec le solde d'XP. Chaque appel réussi est un achat : désactiver le bouton pendant l'attente. */
@@ -46,6 +51,7 @@ export async function openBoosterAction(): Promise<ActionResult<{ cards: OpenedC
     ({ userId, communityId }) => openBooster(userId, communityId),
   );
   if (result.ok) refreshCardPages();
+  refreshMissions(result);
   return result;
 }
 
@@ -60,6 +66,7 @@ export async function recycleCardAction(
     },
   );
   if (result.ok) refreshCardPages();
+  refreshMissions(result);
   return result;
 }
 
@@ -72,6 +79,7 @@ export async function craftCardAction(
     ({ userId, communityId }, request) => craftMissingCard(userId, communityId, request),
   );
   if (result.ok) refreshCardPages();
+  refreshMissions(result);
   return result;
 }
 

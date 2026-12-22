@@ -71,7 +71,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. Les règles du jeu r
 | `openDailyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters` | missions, boosters |
 | `openWeeklyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters`, `credited` (paliers ouverts d'un coup) | missions, boosters |
 
-- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; ouverture, recyclage, fabrication et boost toutes les pages `/cartes…` ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
+- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; ouverture, recyclage, fabrication et boost toutes les pages `/cartes…`, et `/missions` sauf pour le boost ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
 - **Double clic** : désactiver le bouton pendant l'attente. Deux achats réussis sont deux achats ; un booster, un doublon ou un coffre n'est jamais compté deux fois.
 - **Ouverture** : les cartes sont acquises dès la réponse. L'animation ne fait que les montrer, et l'interrompre ne perd rien.
 

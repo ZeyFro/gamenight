@@ -74,12 +74,13 @@ describe("suspense", () => {
     expect(phase()).toBe("ready");
   });
 
-  it("la page est identique pour les six raretés, image par image, à parcours égal", () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
+  // Au-delà de 1,9 s, le rythme des étapes suit la durée totale, comme dans la maquette V5.2.
+  it.each([["normal", 0], ["stairs", 0.4], ["mirror", 0.8]])("parcours %s : page identique pour les six raretés jusqu'à 1,9 s", (_, random) => {
+    vi.spyOn(Math, "random").mockReturnValue(random);
     const pages = RARITY_ORDER.map((rarity) => {
       clock = 0;
       const { unmount } = show(booster(rarity));
-      play(1800);
+      play(1900);
       const html = dialog().outerHTML.replace(/tour[\w-]*?r_[\w]+?_/g, "ID");
       unmount();
       return html;
