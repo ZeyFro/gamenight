@@ -4,7 +4,7 @@ import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { isTcgEnabled } from "@/lib/tcg/config";
-import { getMissionType, MISSION_SCOPES } from "./catalog";
+import { EMPTY_MISSION_CONTEXT, getMissionType, MISSION_SCOPES } from "./catalog";
 import { isMissionsEnabled } from "./config";
 import { ensureMissionsForUser } from "./mission-service";
 import { applyMissionProgress, missionPeriodKey } from "./rules";
@@ -39,7 +39,10 @@ const NOTHING: MissionProgressOutcome = { updated: 0, completed: 0 };
 function requiresSteamSharing(missionType: string): boolean {
   const def = getMissionType(missionType);
   if (!def) return false;
-  return !def.eligible({ steamShared: false, tcgUsable: true }) && def.eligible({ steamShared: true, tcgUsable: true });
+  const scope = MISSION_SCOPES.find(sc => def.weights[sc] !== undefined);
+  if (!scope) return false;
+  return !def.eligible({ ...EMPTY_MISSION_CONTEXT, tcgUsable: true, recyclableCopies: 99, canCraft: true, canTrade: true }, scope)
+    && def.eligible({ ...EMPTY_MISSION_CONTEXT, steamShared: true }, scope);
 }
 
 export async function recordMissionProgress(

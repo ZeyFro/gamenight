@@ -21,7 +21,18 @@ export interface MissionContext {
   steamShared: boolean;
   /** Le TCG est utilisable (`isTcgEnabled()`, src/lib/tcg/config.ts, évalué par l'appelant). */
   tcgUsable: boolean;
+  /** Exemplaires en trop recyclables (la dernière copie de chaque carte est gardée), toutes cartes confondues. */
+  recyclableCopies: number;
+  /** Les fragments du joueur permettent de fabriquer au moins UNE carte active et non exclusive. */
+  canCraft: boolean;
+  /** Au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif). */
+  canTrade: boolean;
 }
+
+/** Contexte « joueur sans rien » (Steam non partagé, TCG inutilisable) : base des tests et des profils. */
+export const EMPTY_MISSION_CONTEXT: MissionContext = {
+  steamShared: false, tcgUsable: false, recyclableCopies: 0, canCraft: false, canTrade: false,
+};
 
 export interface MissionTargetRange {
   min: number;
@@ -43,13 +54,22 @@ export interface MissionTypeDef {
   weights: Partial<Record<MissionScopeName, number>>;
   /** Signal existant dont PR4 branchera `recordMissionProgress` (documentation). */
   signal: string;
-  /** Prédicat pur : la mission est proposable à ce joueur. */
-  eligible: (ctx: MissionContext) => boolean;
+  /** Prédicat pur : la mission est proposable à ce joueur pour cette portée (la cible minimale peut dépendre de la portée). */
+  eligible: (ctx: MissionContext, scope: MissionScopeName) => boolean;
 }
 
 const always = (): boolean => true;
 const needsSteam = (ctx: MissionContext): boolean => ctx.steamShared;
 const needsTcg = (ctx: MissionContext): boolean => ctx.tcgUsable;
+/** Recyclage : le joueur a au moins autant de doublons que la cible MINIMALE du type pour cette portée. */
+const canRecycle = (ctx: MissionContext, scope: MissionScopeName): boolean =>
+  ctx.tcgUsable && ctx.recyclableCopies >= (recycleMinTarget(scope));
+const canCraftAny = (ctx: MissionContext): boolean => ctx.tcgUsable && ctx.canCraft;
+const canTradeAny = (ctx: MissionContext): boolean => ctx.tcgUsable && ctx.canTrade;
+/** Cible minimale du recyclage pour la portée (lue à l'appel : `MISSION_TYPES` est défini plus bas). */
+function recycleMinTarget(scope: MissionScopeName): number {
+  return MISSION_TYPES.find(def => def.id === "CARD_RECYCLED")?.targets[scope]?.min ?? 1;
+}
 
 export const MISSION_TYPES: readonly MissionTypeDef[] = [
   {
@@ -65,8 +85,9 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
   {
     id: "STEAM_PARTY",
     unitSingular: "partie détectée", unitPlural: "parties détectées", template: "Lancer {n} avec des potes",
-    targets: { DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 2, max: 4, step: 1 } },
-    weights: { DAILY: 2, WEEKLY: 3 },
+    // Pas de mission DU JOUR (décision du propriétaire) : hebdomadaire seulement.
+    targets: { WEEKLY: { min: 2, max: 4, step: 1 } },
+    weights: { WEEKLY: 3 },
     // R02 : `detectParties` (steam-play-xp-rules.ts) → crédit de partie dans steam-play-xp.ts ; PR4 incrémente à chaque partie créditée.
     signal: "R02 partie détectée (detectParties)",
     eligible: needsSteam,
@@ -74,8 +95,9 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
   {
     id: "SESSION_VALIDATED",
     unitSingular: "soirée validée", unitPlural: "soirées validées", template: "Faire {n}",
-    targets: { DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 1, max: 2, step: 1 } },
-    weights: { DAILY: 1, WEEKLY: 3 },
+    // Pas de mission DU JOUR (décision du propriétaire) : hebdomadaire seulement.
+    targets: { WEEKLY: { min: 1, max: 2, step: 1 } },
+    weights: { WEEKLY: 3 },
     // R04 : `awardSessionValidatedBonus` (src/lib/session-validated-bonus.ts), appelé à la validation des résultats ; PR4 y incrémente
     // chaque participant crédité.
     signal: "R04 soirée validée (awardSessionValidatedBonus)",
@@ -97,7 +119,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { DAILY: 2, WEEKLY: 3 },
     // T05 : `recycleDuplicates` (src/lib/tcg/duplicate-service.ts) ; PR4 incrémente du nombre d'exemplaires recyclés.
     signal: "T05 recyclage (recycleDuplicates)",
-    eligible: needsTcg,
+    eligible: canRecycle,
   },
   {
     id: "CARD_CRAFTED",
@@ -106,7 +128,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { WEEKLY: 2 },
     // T05 : `craftCard` (duplicate-service.ts) ; PR4 incrémente après une fabrication réussie.
     signal: "T05 fabrication (craftCard)",
-    eligible: needsTcg,
+    eligible: canCraftAny,
   },
   {
     id: "CARD_TRADED",
@@ -115,7 +137,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { WEEKLY: 2 },
     // T05 : `executeCardTrade` (duplicate-service.ts) ; PR4 incrémente les DEUX participants après un échange réussi.
     signal: "T05 échange (executeCardTrade)",
-    eligible: needsTcg,
+    eligible: canTradeAny,
   },
 ];
 
@@ -136,7 +158,7 @@ export function targetChoices(def: MissionTypeDef, scope: MissionScopeName): num
 
 /** Types proposables à ce joueur pour une portée : portée définie, poids > 0 et prédicat vrai. */
 export function eligibleMissionTypes(scope: MissionScopeName, ctx: MissionContext): MissionTypeDef[] {
-  return MISSION_TYPES.filter(def => (def.weights[scope] ?? 0) > 0 && def.targets[scope] !== undefined && def.eligible(ctx));
+  return MISSION_TYPES.filter(def => (def.weights[scope] ?? 0) > 0 && def.targets[scope] !== undefined && def.eligible(ctx, scope));
 }
 
 /** Erreurs de cohérence du catalogue (liste vide = valide). Gardé par un test. */

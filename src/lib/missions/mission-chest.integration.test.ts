@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 vi.mock("@/lib/prisma", async () => {
@@ -32,13 +32,27 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
     svc = await import("./mission-service");
   });
   afterAll(async () => { await db?.$disconnect(); });
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(async () => {
-    await db.$executeRawUnsafe('TRUNCATE "MissionAssignment", "BoosterLedger", "BoosterBalance", "CommunityMemberStats", "XpEvent", "Membership", "Community", "User" CASCADE');
+    vi.stubEnv("MISSIONS_ENABLED", "true");
+    vi.stubEnv("TCG_ENABLED", "true");
+    vi.stubEnv("STEAM_PLAY_XP_ENABLED", "true");
+    await db.$executeRawUnsafe('TRUNCATE "CardInventory", "Card", "FragmentBalance", "Friendship", "MissionAssignment", "BoosterLedger", "BoosterBalance", "CommunityMemberStats", "XpEvent", "Membership", "Community", "User" CASCADE');
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
     userId = (await db.user.create({ data: { discordId: "mission-chest", discordName: "Joueur", steamId64: "76561198000000002", steamPlayXpEnabled: true } })).id;
     await db.membership.create({ data: { communityId, userId, status: "ACTIVE" } });
+    await giveDuplicates(communityId, userId);
   }, 30_000);
+
+  /** Donne des doublons (une carte en 5 exemplaires = 4 recyclables) : sans eux, un seul « TCG sans doublon » a moins de 3 missions du jour. */
+  async function giveDuplicates(cid = communityId, uid = userId, quantity = 5) {
+    const card = await db.card.upsert({ where: { code: "test-dup" }, update: {}, create: { code: "test-dup", name: "Carte test", rarity: "COMMON" } });
+    await db.cardInventory.upsert({
+      where: { communityId_userId_cardId: { communityId: cid, userId: uid, cardId: card.id } },
+      update: { quantity }, create: { communityId: cid, userId: uid, cardId: card.id, quantity },
+    });
+  }
 
   async function completeDaily(day = MONDAY, cid = communityId, only?: number) {
     await svc.ensureMissionsForUser(userId, cid, day, opts());
@@ -83,6 +97,23 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
     expect(cur.ok && cur.dailyChest).toEqual({ state: "LOCKED", missionsDone: false });
   });
 
+  it("MISSIONS_ENABLED éteint : refus en français, rien écrit (ni booster ni mission)", async () => {
+    await completeDaily();
+    vi.stubEnv("MISSIONS_ENABLED", "");
+    expect(await svc.claimDailyChest(userId, communityId, MONDAY, USABLE)).toEqual({ ok: false, error: "Les missions ne sont pas encore ouvertes." });
+    expect(await boosters()).toBe(0);
+    expect(await chestRows()).toBe(0);
+  });
+
+  it("TCG_ENABLED éteint : refus même si l'appelant affirme tcgUsable, rien écrit", async () => {
+    await completeDaily();
+    vi.stubEnv("TCG_ENABLED", "");
+    const res = await svc.claimDailyChest(userId, communityId, MONDAY, USABLE);
+    expect(res).toEqual({ ok: false, error: "Le jeu de cartes n'est pas encore ouvert : le coffre ne peut pas être ouvert pour l'instant." });
+    expect(await boosters()).toBe(0);
+    expect(await chestRows()).toBe(0);
+  });
+
   it("aucune mission du jour (rien généré) : refus, et l'ouverture ne génère rien", async () => {
     const res = await svc.claimDailyChest(userId, communityId, MONDAY, USABLE);
     expect(res.ok).toBe(false);
@@ -91,7 +122,8 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
 
   it("moins de 3 missions éligibles : le coffre s'ouvre quand toutes celles qui existent sont faites", async () => {
     await db.user.update({ where: { id: userId }, data: { steamPlayXpEnabled: false } });
-    await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, false));
+    await db.cardInventory.deleteMany(); // TCG sans doublon : seule « ouvrir un booster » reste
+    await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, true));
     expect(await db.missionAssignment.count({ where: { scope: "DAILY" } })).toBe(1);
     await db.missionAssignment.updateMany({ where: { scope: "DAILY" }, data: { progress: 1, status: "COMPLETED" } });
     expect(await svc.claimDailyChest(userId, communityId, MONDAY, USABLE)).toEqual({ ok: true, boosters: 1 });
@@ -163,6 +195,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
 
   it("isolation par communauté : le coffre d'une communauté ne crédite pas l'autre", async () => {
     await db.membership.create({ data: { communityId: otherCommunityId, userId, status: "ACTIVE" } });
+    await giveDuplicates(otherCommunityId);
     await completeDaily(MONDAY, communityId);
     await completeDaily(MONDAY, otherCommunityId);
     expect(await svc.claimDailyChest(userId, communityId, MONDAY, USABLE)).toEqual({ ok: true, boosters: 1 });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  DAILY_MISSION_COUNT, MISSION_TYPES, WEEKLY_MISSION_COUNT, eligibleMissionTypes, getMissionType, missionLabel, targetChoices,
+  DAILY_MISSION_COUNT, EMPTY_MISSION_CONTEXT, MISSION_TYPES, WEEKLY_MISSION_COUNT, eligibleMissionTypes, getMissionType, missionLabel, targetChoices,
   validateCatalog, type MissionContext, type MissionTypeDef,
 } from "./catalog";
 
-const NONE: MissionContext = { steamShared: false, tcgUsable: false };
-const ALL: MissionContext = { steamShared: true, tcgUsable: true };
+const NONE: MissionContext = EMPTY_MISSION_CONTEXT;
+const ALL: MissionContext = { steamShared: true, tcgUsable: true, recyclableCopies: 30, canCraft: true, canTrade: true };
 const ids = (defs: readonly MissionTypeDef[]) => defs.map(d => d.id);
 
 describe("catalogue des missions", () => {
@@ -46,13 +46,52 @@ describe("catalogue des missions", () => {
   });
 
   it("masque les missions Steam sans partage d'activité, et les missions TCG quand le TCG n'est pas utilisable", () => {
-    const noSteam = ids(eligibleMissionTypes("WEEKLY", { steamShared: false, tcgUsable: true }));
+    const noSteam = ids(eligibleMissionTypes("WEEKLY", { ...ALL, steamShared: false }));
     expect(noSteam.some(id => id.startsWith("STEAM_"))).toBe(false);
     expect(noSteam).toContain("BOOSTER_OPENED");
-    const noTcg = ids(eligibleMissionTypes("WEEKLY", { steamShared: true, tcgUsable: false }));
+    const noTcg = ids(eligibleMissionTypes("WEEKLY", { ...ALL, tcgUsable: false }));
     expect(noTcg.some(id => id.startsWith("CARD_") || id === "BOOSTER_OPENED")).toBe(false);
     expect(noTcg).toContain("STEAM_PLAY_MINUTES");
-    expect(ids(eligibleMissionTypes("DAILY", NONE))).toEqual(["SESSION_VALIDATED"]);
+    expect(ids(eligibleMissionTypes("DAILY", NONE))).toEqual([]);
+    expect(ids(eligibleMissionTypes("WEEKLY", NONE))).toEqual(["SESSION_VALIDATED"]);
+  });
+
+  it("DU JOUR : ni « soirée validée » ni « partie avec des potes » ; HEBDOMADAIRE : ils restent, poids inchangés", () => {
+    expect(ids(eligibleMissionTypes("DAILY", ALL))).not.toContain("SESSION_VALIDATED");
+    expect(ids(eligibleMissionTypes("DAILY", ALL))).not.toContain("STEAM_PARTY");
+    expect(getMissionType("SESSION_VALIDATED")!.weights).toEqual({ WEEKLY: 3 });
+    expect(getMissionType("STEAM_PARTY")!.weights).toEqual({ WEEKLY: 3 });
+    expect(getMissionType("SESSION_VALIDATED")!.targets).toEqual({ WEEKLY: { min: 1, max: 2, step: 1 } });
+    expect(getMissionType("STEAM_PARTY")!.targets).toEqual({ WEEKLY: { min: 2, max: 4, step: 1 } });
+    expect(ids(eligibleMissionTypes("WEEKLY", ALL))).toEqual(expect.arrayContaining(["SESSION_VALIDATED", "STEAM_PARTY"]));
+  });
+
+  it("recyclage : au moins autant de doublons que la cible minimale de la portée (2 du jour, 6 de la semaine)", () => {
+    const withCopies = (n: number) => ({ ...ALL, recyclableCopies: n });
+    expect(ids(eligibleMissionTypes("DAILY", withCopies(1)))).not.toContain("CARD_RECYCLED");
+    expect(ids(eligibleMissionTypes("DAILY", withCopies(2)))).toContain("CARD_RECYCLED");
+    expect(ids(eligibleMissionTypes("WEEKLY", withCopies(5)))).not.toContain("CARD_RECYCLED");
+    expect(ids(eligibleMissionTypes("WEEKLY", withCopies(6)))).toContain("CARD_RECYCLED");
+    expect(ids(eligibleMissionTypes("DAILY", { ...withCopies(50), tcgUsable: false }))).not.toContain("CARD_RECYCLED");
+  });
+
+  it("fabrication : seulement si les fragments permettent une carte ; échange : seulement avec un ami et un doublon échangeable", () => {
+    expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, canCraft: false }))).not.toContain("CARD_CRAFTED");
+    expect(ids(eligibleMissionTypes("WEEKLY", ALL))).toContain("CARD_CRAFTED");
+    expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, canTrade: false }))).not.toContain("CARD_TRADED");
+    expect(ids(eligibleMissionTypes("WEEKLY", ALL))).toContain("CARD_TRADED");
+    expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, tcgUsable: false }))).not.toContain("CARD_TRADED");
+  });
+
+  it("faisabilité : nombre de types DU JOUR éligibles par profil (tableau de la PR)", () => {
+    const dup = { recyclableCopies: 4 };
+    const count = (ctx: MissionContext) => eligibleMissionTypes("DAILY", ctx).length;
+    expect(count(NONE)).toBe(0); // sans Steam ni TCG
+    expect(count({ ...NONE, steamShared: true })).toBe(1); // Steam seul
+    expect(count({ ...NONE, tcgUsable: true })).toBe(1); // TCG seul, sans doublon
+    expect(count({ ...NONE, tcgUsable: true, ...dup })).toBe(2); // TCG avec doublons
+    expect(count({ ...NONE, steamShared: true, tcgUsable: true })).toBe(2); // Steam + TCG sans doublon
+    expect(count({ ...NONE, steamShared: true, tcgUsable: true, ...dup })).toBe(3); // Steam + TCG avec doublons
   });
 
   it("n'expose que les types définis pour la portée (fabrication et échange : semaine seulement)", () => {

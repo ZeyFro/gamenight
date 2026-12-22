@@ -4,8 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
+import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
-import { getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
+import { EMPTY_MISSION_CONTEXT, getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
+import { isMissionsEnabled } from "./config";
+import { deriveTcgFacts } from "./context-rules";
 import { drawMissions } from "./generation-rules";
 import { creditBoosterInTx } from "@/lib/tcg/booster-service";
 import { dailyChestSourceId, dailyChestView, type ChestView } from "./chest-rules";
@@ -26,6 +30,7 @@ import { allMissionsCompleted, missionPercent, missionPeriodKey } from "./rules"
 
 const TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
 const NOT_MEMBER = "Tu dois être membre actif de la communauté pour avoir des missions.";
+const MISSIONS_NOT_OPEN = "Les missions ne sont pas encore ouvertes.";
 const CHEST_NOT_OPEN = "Le jeu de cartes n'est pas encore ouvert : le coffre ne peut pas être ouvert pour l'instant.";
 const CHEST_LOCKED = "Termine toutes tes missions du jour pour ouvrir le coffre.";
 const CHEST_ALREADY = "Le coffre du jour est déjà ouvert. Reviens demain !";
@@ -67,17 +72,45 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
   return scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
 }
 
-async function missionContext(userId: string, tcgUsable: boolean): Promise<MissionContext | null> {
+/**
+ * Faits d'éligibilité du joueur AU MOMENT du tirage (jamais relus ensuite : les missions déjà tirées ne bougent plus).
+ * Requêtes groupées, sans N+1 : stocks de cartes, fragments, catalogue actif (seulement si un fragment suffit peut-être),
+ * amitiés (seulement s'il y a un doublon échangeable). Hors TCG utilisable, aucune requête TCG.
+ */
+async function missionContext(userId: string, communityId: string, tcgUsable: boolean): Promise<MissionContext | null> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } });
   if (!user) return null;
-  return { steamShared: sharesSteamActivity(user), tcgUsable };
+  const ctx: MissionContext = { ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable };
+  if (!tcgUsable) return ctx;
+  const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
+  const [inventory, balances, activeCards] = await Promise.all([
+    scopedDb.cardInventory.findMany({ where: { communityId, userId, quantity: { gt: 1 } }, select: { quantity: true, card: { select: { metadata: true } } } }),
+    scopedDb.fragmentBalance.findMany({ where: { communityId, userId, amount: { gt: 0 } }, select: { rarity: true, amount: true } }),
+    prisma.card.findMany({ where: { active: true }, select: { rarity: true, metadata: true } }),
+  ]);
+  const fragments: Partial<Record<(typeof balances)[number]["rarity"], number>> = {};
+  for (const row of balances) fragments[row.rarity] = row.amount;
+  const facts = deriveTcgFacts(inventory.map(r => ({ quantity: r.quantity, metadata: r.card.metadata })), fragments, activeCards);
+  let hasFriend = false;
+  if (facts.hasTradableSpare) {
+    const friendships = await prisma.friendship.findMany({
+      where: { status: "ACCEPTED", OR: [{ requesterId: userId }, { addresseeId: userId }] },
+      select: { requesterId: true, addresseeId: true },
+    });
+    const friendIds = friendships.map(f => (f.requesterId === userId ? f.addresseeId : f.requesterId));
+    if (friendIds.length > 0) {
+      hasFriend = (await prisma.membership.count({ where: { communityId, userId: { in: friendIds }, status: "ACTIVE" } })) > 0;
+    }
+  }
+  return { ...ctx, recyclableCopies: facts.recyclableCopies, canCraft: facts.canCraft, canTrade: hasFriend && facts.hasTradableSpare };
 }
 
 /** Crée, si elles n'existent pas encore, les missions du jour et de la semaine courants. `created` = lignes insérées par CET appel. */
 export async function ensureMissionsForUser(
   userId: string, communityId: string, now: Date, options: EnsureMissionsOptions,
 ): Promise<MissionResult<{ created: number }>> {
-  const ctx = await missionContext(userId, options.tcgUsable);
+  if (!isMissionsEnabled()) return { ok: false, error: MISSIONS_NOT_OPEN };
+  const ctx = await missionContext(userId, communityId, options.tcgUsable);
   if (!ctx) return { ok: false, error: NOT_MEMBER };
   const rng = options.rng ?? secureMissionRng;
   return prisma.$transaction(async (tx) => {
@@ -123,6 +156,7 @@ function toView(row: {
 export async function getCurrentMissions(
   userId: string, communityId: string, now: Date, options: EnsureMissionsOptions,
 ): Promise<MissionResult<CurrentMissions>> {
+  if (!isMissionsEnabled()) return { ok: false, error: MISSIONS_NOT_OPEN }; // éteint : « désactivé », rien n'est généré ni lu
   const ensured = await ensureMissionsForUser(userId, communityId, now, options);
   if (!ensured.ok) return ensured;
   const dailyPeriodKey = missionPeriodKey("DAILY", now);
@@ -155,7 +189,8 @@ export async function getCurrentMissions(
 export async function claimDailyChest(
   userId: string, communityId: string, now: Date, options: { tcgUsable: boolean },
 ): Promise<MissionResult<{ boosters: number }>> {
-  if (!options.tcgUsable) return { ok: false, error: CHEST_NOT_OPEN };
+  if (!isMissionsEnabled()) return { ok: false, error: MISSIONS_NOT_OPEN };
+  if (!options.tcgUsable || !isTcgEnabled()) return { ok: false, error: CHEST_NOT_OPEN };
   const dayKey = missionPeriodKey("DAILY", now);
   return prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };
