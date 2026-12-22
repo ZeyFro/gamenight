@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { XP_BOOST_BY_RARITY, XP_BOOST_DAILY_CAP, XP_BOOST_MAX_PERCENT } from "@/lib/tcg/config";
-import { applyXpPercent, cardBoostAppliesTo, effectiveXpPercent, xpBoostFor } from "@/lib/tcg/xp-boost-rules";
+import { RARITIES_WITHOUT_XP_BOOST, XP_BOOST_BY_RARITY, XP_BOOST_DAILY_CAP, XP_BOOST_MAX_PERCENT } from "@/lib/tcg/config";
+import { XP_BOOST_REFUSAL, applyXpPercent, cardBoostAppliesTo, effectiveXpPercent, hasXpBoost, xpBoostFor } from "@/lib/tcg/xp-boost-rules";
 import { applyBoosterXpBonus } from "@/lib/boost-perks";
 
 describe("boost d'XP par carte : règles pures", () => {
@@ -10,6 +10,16 @@ describe("boost d'XP par carte : règles pures", () => {
     expect(xpBoostFor("EPIC")).toEqual({ percent: 15, durationMs: 12 * 3_600_000 });
     expect(xpBoostFor("LEGENDARY")).toEqual({ percent: 25, durationMs: 24 * 3_600_000 });
     expect(XP_BOOST_DAILY_CAP).toBe(2);
+  });
+
+  it("Mythique et Sommet n'ont aucun barème de boost : refusés tant qu'il n'est pas fixé", () => {
+    expect(RARITIES_WITHOUT_XP_BOOST).toEqual(["MYTHIC", "SUMMIT"]);
+    for (const rarity of ["MYTHIC", "SUMMIT"] as const) {
+      expect(hasXpBoost(rarity)).toBe(false);
+      expect(Object.keys(XP_BOOST_BY_RARITY)).not.toContain(rarity);
+    }
+    for (const rarity of ["COMMON", "RARE", "EPIC", "LEGENDARY"] as const) expect(hasXpBoost(rarity)).toBe(true);
+    expect(XP_BOOST_REFUSAL).toBe("Cette rareté ne peut pas encore être utilisée pour un boost d'XP.");
   });
 
   it("aucun barème ne dépasse le plafond absolu", () => {
