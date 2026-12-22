@@ -247,6 +247,7 @@ model User {
   cardInventories       CardInventory[]
   boosterBalances       BoosterBalance[]
   boosterLedger         BoosterLedger[]
+  cardGrants            CardGrantLedger[]
   boosterOpenings       BoosterOpening[]
   cardXpBoosts          CardXpBoost[]
   fragmentBalances      FragmentBalance[]
@@ -4714,6 +4715,11 @@ enum BoosterSource {
   XP_PURCHASE
   ADMIN
   MISSION_CHEST
+  SHOP_ROTATION
+}
+
+enum CardGrantSource {
+  SHOP_ROTATION
 }
 
 // Catalogue global (pas de communityId : une carte est la même partout). `code` est la clé stable que Maxime fournira avec ses cartes ;
@@ -4730,6 +4736,7 @@ model Card {
   updatedAt DateTime   @updatedAt
 
   inventories CardInventory[]
+  grants      CardGrantLedger[]
 
   @@index([active, rarity])
 }
@@ -4763,7 +4770,8 @@ model BoosterBalance {
 }
 
 // Registre des boosters obtenus : la clé unique (membre, source, sourceId) rend chaque octroi idempotent.
-// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE), « daily:<jour Paris> » (MISSION_CHEST).
+// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE), « daily:<jour Paris> » (MISSION_CHEST),
+// identifiant de l'achat fourni par la boutique tournante (SHOP_ROTATION, hors plafond d'achats par jour).
 // dayKey : jour civil Europe/Paris de l'octroi, sert au plafond d'achats par jour.
 model BoosterLedger {
   id          String        @id @default(cuid())
@@ -4779,6 +4787,25 @@ model BoosterLedger {
   @@unique([communityId, userId, source, sourceId])
   @@index([communityId, userId, source, dayKey])
   @@index([userId])
+}
+
+// Registre des cartes DONNÉES une par une (hors booster, fabrication et échange) : équivalent de BoosterLedger pour `Card`. La clé unique
+// (membre, source, sourceId) rend chaque octroi idempotent. Écrit seulement par `grantCardInTx` (src/lib/tcg/shop-grant-service.ts).
+model CardGrantLedger {
+  id          String          @id @default(cuid())
+  communityId String
+  userId      String
+  cardId      String
+  source      CardGrantSource
+  sourceId    String          @db.VarChar(120)
+  createdAt   DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Restrict)
+
+  @@unique([communityId, userId, source, sourceId])
+  @@index([userId])
+  @@index([cardId])
 }
 
 // Journal des ouvertures : cartes tirées, [{ cardId, code, rarity }].

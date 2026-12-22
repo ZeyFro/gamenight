@@ -53,6 +53,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "CardInventory.userId",
   "BoosterBalance.userId",
   "BoosterLedger.userId",
+  "CardGrantLedger.userId",
   "BoosterOpening.userId",
   "FragmentBalance.userId",
   "CardXpBoost.userId",

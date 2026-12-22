@@ -8,6 +8,7 @@
 - [Développement local](DEVELOPPEMENT_LOCAL.md) — PostgreSQL local, migrations, OAuth et tests.
 - [Migrations Prisma](MIGRATIONS.md) — méthode standard : PR, CI, fusion, application automatique.
 - [Importer des cartes du TCG](IMPORT_CARTES.md) — remplir le modèle Minecraft, format des images, essai sans écriture, base locale uniquement.
+- [Octrois de la boutique tournante](CARTES_OCTROI_BOUTIQUE.md) — créditer un booster ou donner une carte dans la transaction d'achat : signatures, statuts, contrat de l'appelant.
 - [Activation de la Tour](ACTIVATION_TOUR.md) — les 4 interrupteurs en une soirée, plan de la soirée et retour arrière.
 - [Soirée d'activation, pas-à-pas](SOIREE_ACTIVATION.md) — ordre de la soirée (Atlas, variables Vercel, redéploiement, import du catalogue, commandes du bot, test), retours arrière en une minute.
 - [Phase de test avant l’annonce](PHASE_TEST.md) — six groupes d’activation du moins au plus risqué, tests Discord et application, vocal temporaire, droits minimaux du bot (retrait d’Administrateur) et valeurs à renseigner avant les pages légales.
