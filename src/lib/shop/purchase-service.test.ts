@@ -203,7 +203,7 @@ describe("boutique tournante : achat (service, base simulée)", () => {
 
   it("achat déjà enregistré pour cette semaine : « already_owned » sans débit", async () => {
     offer("o1");
-    db.shopPurchase.findFirst.mockResolvedValueOnce({ id: "p" } as never);
+    db.shopPurchase.findFirst.mockResolvedValueOnce({ quantity: 1 } as never);
     expect(await purchaseShopOffer("u", "c", "o1", WEEK_NOW)).toBe("already_owned");
     expect(db.xpEvent.create).not.toHaveBeenCalled();
   });
