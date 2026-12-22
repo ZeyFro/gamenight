@@ -71,7 +71,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. Les règles du jeu r
 | `openDailyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters` | missions, boosters |
 | `openWeeklyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters`, `credited` (paliers ouverts d'un coup) | missions, boosters |
 
-- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; l'ouverture `/cartes` ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
+- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; ouverture, recyclage, fabrication et boost toutes les pages `/cartes…` ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
 - **Double clic** : désactiver le bouton pendant l'attente. Deux achats réussis sont deux achats ; un booster, un doublon ou un coffre n'est jamais compté deux fois.
 - **Ouverture** : les cartes sont acquises dès la réponse. L'animation ne fait que les montrer, et l'interrompre ne perd rien.
 
@@ -100,6 +100,15 @@ Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album af
 - **Activer toutes les cartes d'un jeu d'un coup** : un jeu activé en partie pourrait être complété trop tôt, et la récompense resterait acquise.
 
 **Ajouter l'aura** : une entrée dans `PROFILE_COSMETICS` (`src/lib/profile-cosmetics.ts`) avec `acquisition: earned({ type: "completedAlbums", min: 1 }, "…")`. Rien d'autre à changer pour l'octroi : ceux qui ont déjà complété un jeu la reçoivent au passage suivant, et elle apparaît dans `cosmetics`.
+
+## Pages
+
+| Page | Interrupteurs | Contenu |
+|---|---|---|
+| `/cartes/album` | `TCG_ENABLED` + `TCG_USAGES_ENABLED` | Progression totale et par jeu, récompense d'un jeu complet (appelle `getAlbumRewardsScreen()`) |
+| `/cartes/album/[jeu]` | les deux | Progression par rareté, cartes possédées, carte en grand. `[jeu]` = `AlbumGame.key` encodée ; inconnue = page introuvable |
+
+Les onglets (`CartesTabs`) ne montrent que les pages ouvertes. Garde des cartes manquantes : `src/app/cartes/missing-cards.integration.test.ts`, à étendre à toute nouvelle page de cartes.
 
 ## Une carte
 

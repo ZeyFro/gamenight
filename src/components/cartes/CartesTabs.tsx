@@ -1,14 +1,19 @@
 import { TabLink } from "@/components/ui/TabLink";
+import { isTcgUsagesActive } from "@/lib/tcg/config";
 
-/** Pages « cartes » EXISTANTES seulement : chaque PR ajoute la sienne ici (album, atelier). */
-const TABS = [{ href: "/cartes", label: "Boosters" }];
+/** Pages « cartes » existantes. `usages` : ouverte seulement avec `TCG_USAGES_ENABLED`. */
+const TABS = [
+  { href: "/cartes", label: "Boosters" },
+  { href: "/cartes/album", label: "Album", usages: true },
+];
 
-/** Rien à afficher tant qu'il n'y a qu'une page. */
+/** Composant serveur : seules les pages ouvertes sont montrées, et rien s'il n'y en a qu'une. */
 export function CartesTabs({ active }: { active: string }) {
-  if (TABS.length < 2) return null;
+  const tabs = TABS.filter((tab) => !tab.usages || isTcgUsagesActive());
+  if (tabs.length < 2) return null;
   return (
     <nav aria-label="Pages des cartes" className="gn-scroll-x flex gap-3 border-b border-border">
-      {TABS.map(({ href, label }) => <TabLink key={href} href={href} active={active === href} layoutId="cartes-tabs">{label}</TabLink>)}
+      {tabs.map(({ href, label }) => <TabLink key={href} href={href} active={active === href} layoutId="cartes-tabs">{label}</TabLink>)}
     </nav>
   );
 }
