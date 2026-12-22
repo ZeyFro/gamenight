@@ -5,17 +5,16 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import { PROFILE_COSMETICS } from "@/lib/profile-cosmetics";
 import { XP_SHOP_ITEMS } from "@/lib/xp-shop";
-import { isShopCosmeticId, SHOP_ROTATION_CATALOGUE } from "./rotation-catalogue";
+import { isShopCosmeticId, SHOP_COSMETIC_POOL, SHOP_ROTATION_CATALOGUE, shopOfferPrice, toShopCosmeticPool } from "./rotation-catalogue";
 import { validateShopCatalogue, type ShopOfferInput } from "./rotation-rules";
 
 const ctx = { isShopCosmetic: isShopCosmeticId };
-// Prix FICTIFS : uniquement pour ces tests, le catalogue réel n'en fixe aucun.
-const offer = (o: Partial<ShopOfferInput> & Pick<ShopOfferInput, "itemId" | "kind">): ShopOfferInput => ({ weekKey: "2027-W01", priceXp: 123, position: 0, ...o });
+const offer = (o: Partial<ShopOfferInput> & Pick<ShopOfferInput, "itemId" | "kind">): ShopOfferInput => ({ weekKey: "2027-W01", position: 0, ...o });
 const shopCosmeticId = PROFILE_COSMETICS.find((c) => c.acquisition.mode === "SHOP")!.id;
 const earnedCosmeticId = PROFILE_COSMETICS.find((c) => c.acquisition.mode === "EARNED")!.id;
 
 describe("catalogue de rotation réel", () => {
-  it("est valide (vide pour l'instant : aucun article, aucun prix)", () => {
+  it("est valide (vide pour l'instant : toutes les semaines sont automatiques)", () => {
     expect(validateShopCatalogue(SHOP_ROTATION_CATALOGUE, ctx)).toEqual([]);
     expect(SHOP_ROTATION_CATALOGUE).toHaveLength(0);
   });
@@ -27,6 +26,20 @@ describe("isShopCosmeticId", () => {
     expect(isShopCosmeticId(XP_SHOP_ITEMS[0].id)).toBe(true);
     expect(isShopCosmeticId(earnedCosmeticId)).toBe(false);
     expect(isShopCosmeticId("inconnu")).toBe(false);
+  });
+});
+
+describe("aucune bannière (décision de Maxime)", () => {
+  it("la réserve n'en contient pas, même si une bannière en vente est ajoutée au catalogue plus tard", () => {
+    expect(SHOP_COSMETIC_POOL.filter((item) => item.kind === "BANNER_FX")).toEqual([]);
+    const later = toShopCosmeticPool([{ id: "banner-future", kind: "BANNER_FX", price: 500 }, { id: "fx-future", kind: "EFFECT", price: 500 }]);
+    expect(later).toEqual([{ id: "fx-future", kind: "EFFECT", price: 500 }]);
+  });
+
+  it.each(["banner-aurora", "banner-nebula", "banner-season"])("%s : saisie manuelle refusée, sans prix", (itemId) => {
+    expect(isShopCosmeticId(itemId)).toBe(false);
+    expect(shopOfferPrice("COSMETIC", itemId)).toBeNull();
+    expect(validateShopCatalogue([offer({ kind: "COSMETIC", itemId })], ctx).join()).toMatch(/non vendable en boutique/);
   });
 });
 
@@ -62,13 +75,6 @@ describe("validateShopCatalogue (jeux de données fictifs)", () => {
     expect(validateShopCatalogue(bad, ctx).join()).toMatch(/type d'offre inconnu/);
   });
 
-  it("prix : entier strictement positif", () => {
-    for (const priceXp of [0, -5, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(validateShopCatalogue([offer({ kind: "BOOSTER", itemId: "tcg-booster", priceXp })], ctx).length).toBeGreaterThan(0);
-    }
-    expect(validateShopCatalogue([offer({ kind: "BOOSTER", itemId: "tcg-booster", priceXp: 1 })], ctx)).toEqual([]);
-  });
-
   it("refuse un doublon d'itemId ou de position dans une semaine, accepte le même itemId une autre semaine", () => {
     const dupItem = [offer({ kind: "BOOSTER", itemId: "tcg-booster", position: 0 }), offer({ kind: "BOOSTER", itemId: "tcg-booster", position: 1 })];
     expect(validateShopCatalogue(dupItem, ctx).join()).toMatch(/itemId en double/);
@@ -83,6 +89,12 @@ describe("validateShopCatalogue (jeux de données fictifs)", () => {
       expect(validateShopCatalogue([offer({ kind: "BOOSTER", itemId: "tcg-booster", weekKey })], ctx).join(), weekKey).toMatch(/clé de semaine/);
     }
     expect(validateShopCatalogue([offer({ kind: "BOOSTER", itemId: "tcg-booster", weekKey: "2026-W53" })], ctx)).toEqual([]);
+  });
+
+  it("carte de la semaine : code jusqu'à 80 caractères ; les autres itemId jusqu'à 64", () => {
+    expect(validateShopCatalogue([offer({ kind: "WEEKLY_CARD", itemId: "c".repeat(80) })], ctx)).toEqual([]);
+    expect(validateShopCatalogue([offer({ kind: "WEEKLY_CARD", itemId: "c".repeat(81) })], ctx).join()).toMatch(/trop long/);
+    expect(validateShopCatalogue([offer({ kind: "COSMETIC", itemId: "c".repeat(65) })], ctx).join()).toMatch(/trop long/);
   });
 
   it("position entière ≥ 0 et itemId non vide", () => {

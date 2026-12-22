@@ -19,7 +19,7 @@
 - [Sondages de disponibilités](SONDAGES_DISPONIBILITES.md) — organisation par sondage.
 - [Jeux communs des participants](JEUX_COMMUNS_PARTICIPANTS.md) et [préférences de suggestions](PREFERENCES_SUGGESTIONS_JEUX.md).
 - [Annulation des séries](ANNULATION_SERIES.md) et [places de session](SESSION_PLACES.md).
-- [Boutique tournante (V03)](BOUTIQUE_ROTATION.md) — rotation hebdomadaire : ajouter une semaine d'offres, questions de prix ouvertes pour Maxime.
+- [Boutique tournante (V03)](BOUTIQUE_ROTATION.md) — rotation hebdomadaire : décisions, remplissage automatique, saisir une semaine à la main, changer un prix.
 - [Abonnements calendrier](ABONNEMENT_CALENDRIER.md) — flux iCal privé.
 - [Suppression et export de compte](SUPPRESSION_COMPTE.md) — anonymisation, classement des relations vers `User`, export JSON, activation et limites.
 - [Réponses Discord aux soirées](DISCORD_REPONSES_SOIREES.md).

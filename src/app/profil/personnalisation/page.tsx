@@ -11,6 +11,7 @@ import {
   SHOWCASE_MAX,
   SHOWCASE_MIN,
   isProfileCustomizationEnabled,
+  isRetiredFromShop,
 } from "@/lib/profile-cosmetics";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -112,6 +113,8 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           // instant (fin de boost, synchro en cours) — sinon le menu retombait sur « Aucun » à chaque rechargement
           // et le prochain enregistrement effaçait le choix.
           const paused = locked.find((item) => item.id === current) ?? null;
+          // Un article retiré de la vente n'est plus proposé à qui ne le possède pas.
+          const obtainable = locked.filter((item) => !isRetiredFromShop(item));
           const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (
             <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border border-border p-4">
@@ -122,9 +125,9 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
                 {owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 {paused && <option value={paused.id}>{paused.name} (en pause : droit non actif)</option>}
               </select>
-              {locked.length > 0 && (
+              {obtainable.length > 0 && (
                 <ul className="mt-1 flex flex-col gap-1 text-sm text-muted">
-                  {locked.map((item) => (
+                  {obtainable.map((item) => (
                     <li key={item.id}><span className="font-medium text-foreground">{item.name}</span> (verrouillé) · {acquisitionLabel(item)}</li>
                   ))}
                 </ul>
