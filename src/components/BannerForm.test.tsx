@@ -26,7 +26,7 @@ describe("BannerForm — anciennes bannières hors liste blanche", () => {
     ["autre hôte", "https://ancien-hebergeur.example/banniere.png"],
     ["http", "http://i.imgur.com/ancienne.png"],
   ])("valeur déjà en base (%s) : aucune erreur, bouton actif", (_label, legacy) => {
-    render(<BannerForm initialUrl={legacy} uploadEnabled={false} />);
+    render(<BannerForm initialUrl={legacy} initialPreviewUrl={legacy} uploadEnabled={false} />);
 
     expect(screen.queryByText(BANNER_HOST_MESSAGE)).toBeNull();
     expect(screen.queryByText(BANNER_HTTPS_MESSAGE)).toBeNull();
@@ -35,7 +35,7 @@ describe("BannerForm — anciennes bannières hors liste blanche", () => {
   });
 
   it("nouvelle saisie hors liste blanche : erreur affichée, enregistrement bloqué", async () => {
-    render(<BannerForm initialUrl="https://ancien-hebergeur.example/banniere.png" uploadEnabled={false} />);
+    render(<BannerForm initialUrl="https://ancien-hebergeur.example/banniere.png" initialPreviewUrl={null} uploadEnabled={false} />);
 
     const input = screen.getByRole("textbox");
     await userEvent.clear(input);
@@ -43,5 +43,20 @@ describe("BannerForm — anciennes bannières hors liste blanche", () => {
 
     expect(screen.getByText(BANNER_HOST_MESSAGE)).toBeTruthy();
     expect(saveButton()).toHaveProperty("disabled", true);
+  });
+});
+
+describe("BannerForm — aperçu sous le niveau requis (BANNER_ANIMATION_LEVEL_ENABLED)", () => {
+  it("montre l'image fixe, garde l'adresse dans le champ, puis suit une nouvelle saisie", async () => {
+    const saved = "https://static.klipy.com/anime.gif";
+    const { container } = render(<BannerForm initialUrl={saved} initialPreviewUrl="/api/profile-banner/moi?v=abc" uploadEnabled={false} />);
+    const background = () => container.querySelector<HTMLElement>("[style*=background-image]")?.style.backgroundImage ?? "";
+
+    expect(background()).toContain("/api/profile-banner/moi?v=abc");
+    expect(screen.getByRole("textbox")).toHaveProperty("value", saved);
+
+    await userEvent.clear(screen.getByRole("textbox"));
+    await userEvent.type(screen.getByRole("textbox"), "https://i.imgur.com/x.jpg");
+    expect(background()).toContain("https://i.imgur.com/x.jpg");
   });
 });

@@ -44,6 +44,34 @@ débloqués (contrôlé à l'écriture et à la lecture).
 - Le pseudo reste un texte réel ; cadres, bannières et couches sont `aria-hidden` ; titre et badges de la vitrine sont du texte.
 - CSS seul (`transform`, `opacity`, `background-position`), aucun JS ni dépendance. `forced-colors` revient aux couleurs système.
 
+## Bannière importée : animation à partir du niveau 5
+
+Interrupteur `BANNER_ANIMATION_LEVEL_ENABLED` (OFF par défaut), sans migration ni dépendance. Ne concerne pas les bannières
+décoratives ci-dessus (CSS). Sous le niveau 5, le site affiche la PREMIÈRE image de la bannière ; `User.bannerUrl` et le fichier ne
+sont jamais modifiés, l'animation revient donc d'elle-même au niveau 5.
+
+- **Une seule décision, côté serveur** : `bannerUrlForDisplay` (`src/lib/banner-animation.ts`) renvoie l'adresse à afficher. Toute
+  nouvelle page qui montre une bannière l'appelle dans un composant serveur ; ne jamais passer `User.bannerUrl` à un composant client.
+- **Route** `GET /api/profile-banner/[userId]?v=<version>` : reçoit un profil, jamais une adresse. Accès `canViewPote` relu à chaque
+  requête, avant le 304, le cache et l'hébergeur ; masqué, inconnu, autre serveur ou non-ami = même 404. `v` est un HMAC de la bannière.
+- **Lecture chez l'hébergeur** (`src/lib/banner-source.ts`) : HTTPS et `BANNER_ALLOWED_HOSTS` revérifiés à chaque redirection (3 au
+  plus), 5 s en tout, 5 Mo comptés pendant la lecture, type lu dans la signature. Aucun en-tête du visiteur n'est transmis.
+- **Cache** : images fixes en mémoire, par instance, 24 Mo au plus ; côté navigateur `private, no-cache` avec ETag.
+- **Discord** : même règle, par un lien signé de 10 minutes lié au profil, au serveur et à la version ; profil masqué = pas d'image.
+  Discord garde sa propre copie de ce qui a déjà été affiché : masquer son profil ensuite ne la retire pas.
+
+| Format (`src/lib/banner-still.ts`, sans réencodage) | Image fixe |
+|---|---|
+| GIF | en-tête, tables de couleurs, transparence et première image ; un GIF à une image est renvoyé tel quel |
+| WebP animé | première image, sans le bit d'animation ; plus petite que le canevas ou décalée : enveloppe animée à UNE image |
+| PNG animé | `acTL`, `fcTL` et `fdAT` retirés : il reste l'image par défaut choisie par l'auteur |
+| JPEG, WebP et PNG fixes | tels quels |
+
+Fichier tronqué ou illisible, hébergeur en panne : la route répond 502 et `BannerImage` montre son dégradé, jamais l'original.
+
+Limites : sous le niveau 5, une ancienne bannière sur un hôte non autorisé montre le dégradé ; dans ses réglages, le membre voit
+toujours l'adresse de sa bannière (la vider l'effacerait à l'enregistrement) et l'aperçu d'une image pas encore enregistrée peut bouger.
+
 ## Plus tard (non implémenté)
 
 VIP payant = cosmétique et confort uniquement, jamais étages, XP, priorité, vote renforcé ni badges gagnés. Prérequis : statut,
