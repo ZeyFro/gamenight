@@ -27,6 +27,12 @@ describe("/confidentialite : inventaire des cookies et du stockage local", () =>
     expect(page).toContain("3 jours");
   });
 
+  it("n'annonce le cookie d'apparence que si le nouveau design est allumé", () => {
+    expect(html()).not.toContain("gn_apparence");
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    expect(html()).toContain("gn_apparence");
+  });
+
   it("n'annonce ni publicité ni suivi", () => {
     expect(html()).toContain("Aucun ne sert à la publicité");
   });

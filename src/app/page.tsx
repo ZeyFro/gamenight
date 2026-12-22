@@ -32,6 +32,8 @@ import {
   type HomeAvailability,
   type HomeTower,
 } from "@/components/app/HomeBlocks";
+import { TowerHero } from "@/components/app/TowerHero";
+import { isNewDesignEnabled } from "@/lib/appearance";
 import { PullToRefresh } from "@/components/PullToRefresh";
 
 // Fix bug remonté (certains utilisateurs ne peuvent pas se connecter,
@@ -254,10 +256,14 @@ async function HomeContent({
   return (
     <PullToRefresh>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-10">
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="min-w-0 truncate text-xl font-semibold text-foreground sm:text-2xl">Salut, {user.discordName}</h1>
-          <HomeLevelBadge level={level} />
-        </header>
+        {isNewDesignEnabled() ? (
+          <TowerHero kicker="The Tower / Ce soir" title={`Salut, ${user.discordName}`}><HomeLevelBadge level={level} /></TowerHero>
+        ) : (
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="min-w-0 truncate text-xl font-semibold text-foreground sm:text-2xl">Salut, {user.discordName}</h1>
+            <HomeLevelBadge level={level} />
+          </header>
+        )}
         <HomeWhatsNewBlock
           items={whatsNew.map((item) => ({ ...item, date: item.date.toISOString() }))}
           now={new Date().toISOString()}

@@ -22,6 +22,10 @@ import { CelebrationConfetti } from "@/components/CelebrationConfetti";
 import { PageTransition } from "@/components/PageTransition";
 import { CursorTrail } from "@/components/CursorTrail";
 import { MotionBackground } from "@/components/app/MotionBackground";
+import { SkyBackground } from "@/components/app/SkyBackground";
+import { appearanceVariables, serializeAppearance } from "@/lib/appearance";
+import { readAppearance } from "@/lib/appearance-server";
+import { navFeatures } from "@/lib/nav-features";
 import "./globals.css";
 import { SkipLink } from "@/components/SkipLink";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
@@ -85,20 +89,25 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     });
   }
   const skipLink = isSkipLinkEnabled();
-  const seasonalTheme = getSeasonalTheme(new Date());
+  const appearance = await readAppearance();
+  // Nouveau design : la couleur du joueur prime, la couleur de saison est proposée dans Apparence.
+  const seasonalTheme = appearance ? null : getSeasonalTheme(new Date());
   const whatsNewLatestAt = user ? (await latestWhatsNewAt(user.id, wallClockNow()))?.toISOString() ?? null : null;
 
   return (
     <html
       lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased${appearance ? " gn-v5" : ""}`}
+      data-gn-mode={appearance?.mode}
+      data-gn-appearance={appearance ? serializeAppearance(appearance) : undefined}
+      style={appearance ? appearanceVariables(appearance) : undefined}
     >
       <body className={`flex min-h-full flex-col bg-background text-foreground ${user ? "gn-authenticated" : ""} ${seasonalTheme ? `gn-theme-${seasonalTheme}` : ""}`}>
         <MotionConfig reducedMotion="user">
           {/* C095 : la traduction passe par le bouton du navigateur ; ce garde évite le plantage React quand Google Traduction déplace les nœuds de texte. */}
           <TranslationGuard />
           <ServiceWorkerRegistration />
-          <MotionBackground />
+          {appearance ? <SkyBackground /> : <MotionBackground />}
           {skipLink && <SkipLink />}
           <Header />
           <main
@@ -110,12 +119,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <PageTransition>{children}</PageTransition>
           </main>
           <LegalFooter raised={Boolean(user)} />
-          {user && <BottomNav towerLink={isNavTowerEnabled()} whatsNewLatestAt={whatsNewLatestAt} />}
+          {user && <BottomNav towerLink={isNavTowerEnabled()} features={navFeatures()} whatsNewLatestAt={whatsNewLatestAt} />}
           <OfflineBanner raised={Boolean(user)} />
           {user && <GuideFab />}
           {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}
           {user && <CelebrationConfetti soundEnabled={user.soundEnabled} />}
-          <Toaster theme="dark" position="bottom-center" richColors />
+          <Toaster theme={appearance?.mode ?? "dark"} position="bottom-center" richColors />
           <CursorTrail />
         </MotionConfig>
       </body>
