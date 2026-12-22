@@ -119,12 +119,12 @@ function pickIndex(length: number, rng: Rng): number {
  * Tire `size` cartes (doublons possibles dans un booster) parmi `pool`. `[]` si le pool est vide : l'appelant refuse
  * alors l'ouverture AVANT de débiter. Déterministe pour un `rng` donné.
  */
-export function drawBooster(pool: readonly DrawableCard[], rng: Rng, size: number = BOOSTER_SIZE): DrawnCard[] {
+export function drawBooster<C extends DrawableCard>(pool: readonly C[], rng: Rng, size: number = BOOSTER_SIZE): C[] {
   const available = availableRarities(pool);
   if (available.length === 0) return [];
-  const byRarity = new Map<CardRarity, DrawableCard[]>();
+  const byRarity = new Map<CardRarity, C[]>();
   for (const card of pool) byRarity.set(card.rarity, [...(byRarity.get(card.rarity) ?? []), card]);
-  const drawn: DrawnCard[] = [];
+  const drawn: C[] = [];
   for (let slot = 0; slot < size; slot += 1) {
     const rarity = resolveRarity(drawRarity(rng), available);
     const cards = rarity ? byRarity.get(rarity) : undefined;
