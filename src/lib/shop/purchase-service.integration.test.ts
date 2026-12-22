@@ -146,15 +146,6 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat (Postgres local)
     expect(await db.shopPurchase.count()).toBe(0);
   });
 
-  it("booster et carte de la semaine : « unsupported », aucune écriture", async () => {
-    const booster = await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "BOOSTER", itemId: "tcg-booster", priceXp: PRICE, position: 1 } });
-    const card = await db.shopOffer.create({ data: { weekKey: "2026-W52", kind: "WEEKLY_CARD", itemId: "carte-x", priceXp: PRICE, position: 2 } });
-    expect(await svc.purchaseShopOffer(userId, communityId, booster.id, NOW)).toBe("unsupported");
-    expect(await svc.purchaseShopOffer(userId, communityId, card.id, NOW)).toBe("unsupported");
-    expect(await db.xpEvent.count()).toBe(0);
-    expect(await db.communityMemberStats.findUniqueOrThrow({ where: key() })).toMatchObject({ xpBalance: 500 });
-  });
-
   it("interrupteur éteint : « disabled », aucune écriture", async () => {
     vi.stubEnv("SHOP_ROTATION_ENABLED", "");
     expect(await svc.purchaseShopOffer(userId, communityId, offerId, NOW)).toBe("disabled");

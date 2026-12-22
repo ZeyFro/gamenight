@@ -3,9 +3,9 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { getProfileCosmetic, isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { isTcgEnabled } from "@/lib/tcg/config";
-import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
 import { isShopRotationEnabled, WEEKLY_CARD_RARITY } from "./config";
 import { SHOP_ROTATION_CATALOGUE } from "./rotation-catalogue";
+import { isEligibleWeeklyCard } from "./rotation-draw";
 import { planShopWeek, type PlannedOffer } from "./rotation-plan";
 import type { ShopOfferInput, ShopOfferKind } from "./rotation-rules";
 import { getNextShopWeek, getPreviousShopWeek, getShopWeek } from "./rotation-week";
@@ -73,12 +73,12 @@ async function ensureCurrentWeek(now: Date, catalogue: readonly ShopOfferInput[]
   }, PUBLISH_TX_OPTIONS);
 }
 
-/** Masque, sans toucher aux lignes figées, ce qui n'est pas vendable à cet instant (interrupteurs éteints, carte retirée ou devenue exclusive). */
+/** Masque, sans toucher aux lignes figées, ce qui n'est pas vendable à cet instant (interrupteurs éteints, carte qui n'est plus éligible). */
 async function sellableNow(cardIds: string[]): Promise<(offer: ShopOfferPreview) => boolean> {
   const tcg = isTcgEnabled();
   const profile = isProfileCustomizationEnabled();
-  const cards = tcg && cardIds.length > 0 ? await prisma.card.findMany({ where: { id: { in: cardIds }, active: true }, select: { id: true, metadata: true } }) : [];
-  const sellableCards = new Set(cards.filter((card) => !isExclusiveCard(card.metadata)).map((card) => card.id));
+  const cards = tcg && cardIds.length > 0 ? await prisma.card.findMany({ where: { id: { in: cardIds } }, select: { id: true, rarity: true, active: true, metadata: true } }) : [];
+  const sellableCards = new Set(cards.filter(isEligibleWeeklyCard).map((card) => card.id));
   return (offer) => {
     if (offer.kind === "BOOSTER") return tcg;
     if (offer.kind === "WEEKLY_CARD") return sellableCards.has(offer.itemId);

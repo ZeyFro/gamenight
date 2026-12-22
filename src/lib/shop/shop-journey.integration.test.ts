@@ -20,6 +20,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
   let rotation: typeof import("./rotation-service");
   let purchase: typeof import("./purchase-service");
   let equip: typeof import("./equip-service");
+  let inventory: typeof import("./inventory-service");
   let getPurchasableItem: (typeof import("@/lib/xp-shop"))["getPurchasableItem"];
   let communityId: string;
   let userId: string;
@@ -31,6 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
     rotation = await import("./rotation-service");
     purchase = await import("./purchase-service");
     equip = await import("./equip-service");
+    inventory = await import("./inventory-service");
     ({ getPurchasableItem } = await import("@/lib/xp-shop"));
   });
   afterAll(async () => { await db?.$disconnect(); });
@@ -38,8 +40,9 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
   beforeEach(async () => {
     vi.stubEnv("SHOP_ROTATION_ENABLED", "true");
     vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
+    vi.stubEnv("TCG_ENABLED", "true");
     process.env.COMMUNITY_ISOLATION_ENABLED = "true";
-    await db.$executeRawUnsafe(`TRUNCATE "ShopPurchase", "ShopOffer", "ProfileCustomization", "ProfileEntitlement", "CommunityMemberCosmetic", "XpEvent", "CommunityMemberStats", "Membership", "User", "Community" CASCADE`);
+    await db.$executeRawUnsafe(`TRUNCATE "Card", "ShopPurchase", "ShopOffer", "ProfileCustomization", "ProfileEntitlement", "CommunityMemberCosmetic", "XpEvent", "CommunityMemberStats", "Membership", "User", "Community" CASCADE`);
     communityId = (await db.community.create({ data: { slug: "jr-c", name: "Jr C", status: "ACTIVE" } })).id;
     userId = (await db.user.create({ data: { discordId: "jr-1", discordName: "Un" } })).id;
     await db.membership.create({ data: { communityId, userId, status: "ACTIVE" } });
@@ -85,5 +88,26 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : parcours lecture, acha
     expect(await purchase.purchaseShopOffer(userId, communityId, offer.id, NOW)).toBe("purchased");
     expect(await db.shopPurchase.findMany()).toMatchObject([{ weekKey: "2026-W52", itemId: offer.itemId, priceXp: offer.priceXp }]);
     expect((await db.communityMemberStats.findUniqueOrThrow({ where: key() })).xpBalance).toBe(BALANCE - offer.priceXp);
+  });
+
+  it("semaine automatique : achat des trois types ; seul le cosmétique est dans l'inventaire et s'équipe", async () => {
+    await db.card.create({ data: { code: "leg", name: "Leg", rarity: "LEGENDARY" } });
+    await db.communityMemberStats.update({ where: key(), data: { xpBalance: 5_000 } });
+    const shop = await rotation.getShopRotation(NOW);
+    if (!shop.enabled) throw new Error("boutique éteinte");
+    const [cosmetic, booster, card] = (["COSMETIC", "BOOSTER", "WEEKLY_CARD"] as const).map((kind) => shop.current.offers.find((offer) => offer.kind === kind)!);
+    expect([booster.priceXp, card.priceXp]).toEqual([150, 1_500]);
+    for (const offer of [cosmetic, booster, card]) expect(await purchase.purchaseShopOffer(userId, communityId, offer.id, NOW)).toBe("purchased");
+
+    expect(await db.communityMemberStats.findUniqueOrThrow({ where: key() })).toMatchObject({ xpTotal: 900, xpLifetime: 1_200, xpBalance: 5_000 - 1_650 - cosmetic.priceXp });
+    expect(await db.boosterBalance.findMany()).toMatchObject([{ communityId, userId, count: 1 }]);
+    expect(await db.cardInventory.findMany()).toMatchObject([{ communityId, userId, cardId: card.itemId, quantity: 1 }]);
+    expect(await db.shopPurchase.count()).toBe(3);
+    expect(await db.communityMemberCosmetic.findMany()).toMatchObject([{ itemId: cosmetic.itemId }]);
+
+    expect((await inventory.getShopInventory(userId, communityId, NOW)).items).toMatchObject([{ itemId: cosmetic.itemId, source: "ROTATION_PURCHASE", kind: "COSMETIC" }]);
+    expect(await equip.equipRotationCosmetic(userId, communityId, cosmetic.itemId, NOW)).toBe("equipped");
+    expect(await equip.equipRotationCosmetic(userId, communityId, booster.itemId, NOW)).toBe("invalid");
+    expect(await equip.equipRotationCosmetic(userId, communityId, card.itemId, NOW)).toBe("invalid");
   });
 });

@@ -19,14 +19,18 @@ const { db, stats, offers, lockState } = vi.hoisted(() => {
     },
     communityMemberCosmetic: { findMany: vi.fn(async () => [] as { itemId: string }[]), createMany: vi.fn() },
     profileEntitlement: { findMany: vi.fn(async () => []) },
+    card: { findUnique: vi.fn() },
     xpEvent: { create: vi.fn() },
   };
   return { db, stats, offers, lockState };
 });
+const grants = vi.hoisted(() => ({ grantBoosterInTx: vi.fn(), grantCardInTx: vi.fn() }));
+vi.mock("@/lib/tcg/shop-grant-service", () => grants);
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/member-stats", () => ({ lockCommunityProgress: vi.fn(async () => lockState.member) }));
 vi.mock("@/lib/community-scoped-client", () => ({ scopedTransactionPrisma: vi.fn(() => db) }));
 
+import { logger } from "@/lib/logger";
 import { purchaseShopOffer, shopOfferSourceId } from "./purchase-service";
 
 const offer = (id: string, over: Partial<(typeof offers extends Map<string, infer V> ? V : never)> = {}) => {
@@ -38,6 +42,10 @@ describe("boutique tournante : achat (service, base simulée)", () => {
     vi.clearAllMocks();
     vi.stubEnv("SHOP_ROTATION_ENABLED", "true");
     vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
+    vi.stubEnv("TCG_ENABLED", "true");
+    grants.grantBoosterInTx.mockResolvedValue({ status: "granted", boosters: 1 });
+    grants.grantCardInTx.mockResolvedValue({ status: "granted", card: {}, quantity: 1 });
+    db.card.findUnique.mockResolvedValue({ code: "carte-x", rarity: "LEGENDARY", active: true, metadata: {} });
     Object.assign(stats, { xpTotal: 2_000, xpLifetime: 2_000, xpBalance: 1_000 });
     Object.assign(lockState, { member: true, failWith: null });
     offers.clear();
@@ -46,7 +54,7 @@ describe("boutique tournante : achat (service, base simulée)", () => {
       return callback(db);
     });
   });
-  afterEach(() => { vi.unstubAllEnvs(); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
   it("interrupteur éteint : « disabled » sans aucune transaction ni écriture", async () => {
     vi.stubEnv("SHOP_ROTATION_ENABLED", "");
@@ -111,12 +119,66 @@ describe("boutique tournante : achat (service, base simulée)", () => {
     expect(await purchaseShopOffer("u", "c", "w52", new Date("2026-12-27T23:30:00Z"))).toBe("not_current");
   });
 
-  it("booster et carte de la semaine : « unsupported » (écriture TCG hors périmètre), aucune écriture", async () => {
+  const offerTcg = () => {
     offer("b", { kind: "BOOSTER", itemId: "tcg-booster" });
-    offer("c1", { kind: "WEEKLY_CARD", itemId: "card-x" });
-    expect(await purchaseShopOffer("u", "c", "b", WEEK_NOW)).toBe("unsupported");
-    expect(await purchaseShopOffer("u", "c", "c1", WEEK_NOW)).toBe("unsupported");
+    offer("c1", { kind: "WEEKLY_CARD", itemId: "id-carte-x" });
+  };
+
+  it("booster et carte : octroi par le client de la transaction, au sourceId du débit ; la carte est désignée par son code ; aucun cosmétique", async () => {
+    offerTcg();
+    expect(await purchaseShopOffer("u", "c", "b", WEEK_NOW)).toBe("purchased");
+    expect(grants.grantBoosterInTx).toHaveBeenCalledExactlyOnceWith(db, { communityId: "c", userId: "u", sourceId: "shop-offer:2026-W52:tcg-booster", now: WEEK_NOW });
+    expect(await purchaseShopOffer("u", "c", "c1", WEEK_NOW)).toBe("purchased");
+    expect(grants.grantCardInTx).toHaveBeenCalledExactlyOnceWith(db, { communityId: "c", userId: "u", sourceId: "shop-offer:2026-W52:id-carte-x", cardCode: "carte-x" });
+    expect(db.shopPurchase.create.mock.calls.map(([{ data }]) => [data.kind, data.itemId])).toEqual([["BOOSTER", "tcg-booster"], ["WEEKLY_CARD", "id-carte-x"]]);
+    expect(db.communityMemberCosmetic.createMany).not.toHaveBeenCalled();
+    expect(stats).toEqual({ xpTotal: 2_000, xpLifetime: 2_000, xpBalance: 1_000 - 246 });
+  });
+
+  it.each([
+    ["tcg_disabled", "disabled"],
+    ["already_granted", "already_owned"],
+    ["not_active_member", "invalid"],
+    ["card_unknown", "invalid"],
+    ["card_inactive", "invalid"],
+    ["card_exclusive", "invalid"],
+    ["source_conflict", "invalid"],
+  ])("octroi refusé « %s » : la transaction est rejetée (donc annulée) et le statut devient « %s »", async (status, expected) => {
+    const log = vi.spyOn(logger, "error").mockImplementation(() => {});
+    offerTcg();
+    grants.grantCardInTx.mockResolvedValue({ status, grantedCode: "autre" });
+    expect(await purchaseShopOffer("u", "c", "c1", WEEK_NOW)).toBe(expected);
+    await expect(db.$transaction.mock.results[0].value).rejects.toThrow(status);
+    expect(db.shopPurchase.create).not.toHaveBeenCalled();
+    if (status === "source_conflict") expect(log).toHaveBeenCalledExactlyOnceWith("shop-purchase", expect.any(Error), { userId: "u", communityId: "c", offerId: "c1", grantedCode: "autre" });
+    else expect(log).not.toHaveBeenCalled();
+  });
+
+  it("erreur inattendue pendant l'octroi : elle remonte", async () => {
+    offerTcg();
+    grants.grantBoosterInTx.mockRejectedValue(new Error("boum"));
+    await expect(purchaseShopOffer("u", "c", "b", WEEK_NOW)).rejects.toThrow("boum");
+  });
+
+  it("TCG éteint : « disabled » avant tout verrou, le cosmétique reste vendable", async () => {
+    vi.stubEnv("TCG_ENABLED", "");
+    offerTcg();
+    offer("cosmetique");
+    expect(await purchaseShopOffer("u", "c", "b", WEEK_NOW)).toBe("disabled");
+    expect(await purchaseShopOffer("u", "c", "c1", WEEK_NOW)).toBe("disabled");
+    expect(db.communityMemberStats.createMany).not.toHaveBeenCalled();
+    expect(await purchaseShopOffer("u", "c", "cosmetique", WEEK_NOW)).toBe("purchased");
+  });
+
+  it("type d'offre ou booster inconnu, carte absente : « invalid » sans débit ni octroi", async () => {
+    offer("type", { kind: "AUTRE" });
+    offer("booster", { kind: "BOOSTER", itemId: "autre-booster" });
+    offer("carte", { kind: "WEEKLY_CARD", itemId: "absente" });
+    db.card.findUnique.mockResolvedValue(null);
+    for (const id of ["type", "booster", "carte"]) expect(await purchaseShopOffer("u", "c", id, WEEK_NOW)).toBe("invalid");
     expect(db.xpEvent.create).not.toHaveBeenCalled();
+    expect(grants.grantBoosterInTx).not.toHaveBeenCalled();
+    expect(grants.grantCardInTx).not.toHaveBeenCalled();
   });
 
   it("cosmétique inconnu du catalogue : « invalid »", async () => {
