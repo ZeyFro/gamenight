@@ -70,3 +70,30 @@ Règle de possession unique : `resolveOwnedIds`. Tri : plus récent d'abord.
 ### Tests
 
 `purchase-service.test.ts` (base simulée : statuts, prix lu en base, semaine à l'heure de Paris, verrou) ; `purchase-service.integration.test.ts` (Postgres local : achats concurrents = un seul débit, insuffisant sans écriture, `xpTotal` / `xpLifetime` inchangés, solde = somme du ledger, semaine suivante refusée, communauté isolée, déjà possédé, interrupteur éteint, verrou externe = `busy`). Les prix des tests sont fictifs.
+
+## Équipement (PR C)
+
+Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serveur, aucune page, aucune migration, aucun prix, aucune écriture d'XP. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled`, aucune lecture ni écriture).
+
+**Aucun troisième mécanisme** : le service réutilise les deux existants.
+
+| Cosmétique | Délégation | Écrit |
+| --- | --- | --- |
+| 7 types de profil (`NAME_STYLE`, `CARD_THEME`, `FRAME_FX`, `BANNER_FX`, `EFFECT`, `PROFILE_TITLE`, `ENTRANCE`) | `saveCustomization` | colonne du type de `ProfileCustomization` (vitrine de badges non touchée) ; exige aussi `PROFILE_CUSTOMIZATION_ENABLED`, sinon `disabled` |
+| 7 articles historiques (`TITLE`, `FRAME`, `COLOR`) | `equipShopItem` | `equippedTitleId` / `equippedFrameId` / `equippedColorId` de `CommunityMemberStats` |
+
+- `equipRotationCosmetic(userId, communityId, itemId, now?)` → `equipped | not_owned | invalid | disabled | busy`. Un seul cosmétique équipé par type : équiper remplace. `invalid` : article hors catalogue (ou membre inactif). `busy` : verrou externe sur la ligne de stats (reprise possible, rien d'écrit), comme `purchaseShopOffer`.
+- `unequipRotationCosmetic(userId, communityId, kind, now?)` → `unequipped | invalid | disabled | busy`. Idempotent ; ne touche que le type demandé.
+- `getEquippedCosmetics(userId, communityId)` → `{ enabled, equipped: [{ kind, itemId }] }`, lecture seule, fusion de `ProfileCustomization` et des `equipped*Id`. Choix **bruts** : aucun filtre de possession (un exclusif booster dont le soutien s'est arrêté reste listé ; l'affichage reste filtré par `buildPresentation`).
+- **Possession** = `getShopInventory` (acheté en rotation ou en boutique permanente, gagné, attribué, booster actif), jamais la semaine courante : un article acheté reste équipable après la fin de sa semaine. Les mécanismes délégués revalident la possession et le type.
+
+### Hors périmètre (reste à faire)
+
+- Types V05 : polices, statut du moment, salle des trophées (aucun n'existe dans `PROFILE_COSMETICS`).
+- Essayage V04 : côté client, sans écriture.
+- `BOOSTER` et `WEEKLY_CARD` : toujours `unsupported` à l'achat, en attente de la PR côté cartes (`grantBoosterInTx`, source dédiée) ; rien à équiper.
+- Branchement de `syncRotationCatalogue()` (aucun appel automatique), actions serveur et pages.
+
+### Tests
+
+`equip-service.test.ts` (base simulée : délégation, statuts, interrupteur) ; `equip-service.integration.test.ts` (Postgres local : possédé, non possédé sans écriture, remplacement, déséquiper, article d'une semaine passée, gagné/booster, isolation par communauté, interrupteurs éteints, vitrine et autres types inchangés, aucune écriture d'XP).
