@@ -30,9 +30,12 @@ import {
   HomeTowerVotesBlock,
   HomeWhatsNewBlock,
   type HomeAvailability,
+  type HomeNextSession,
   type HomeTower,
 } from "@/components/app/HomeBlocks";
-import { TowerHero } from "@/components/app/TowerHero";
+import { getBoosterScreen } from "@/app/cartes/reads";
+import { HomeV5 } from "@/components/app/HomeV5";
+import { loadHomeSessionDetails, loadOwnIdentity, loadTonightPeople } from "@/lib/home-v5";
 import { isNewDesignEnabled } from "@/lib/appearance";
 import { PullToRefresh } from "@/components/PullToRefresh";
 
@@ -251,19 +254,49 @@ async function HomeContent({
   if (dueSession) await closeSessionIfDue(dueSession.id);
   const nextSession = dueSession ? await loadNextSession() : firstSession;
 
+  if (isNewDesignEnabled()) {
+    const toHomeSession = (session: typeof nextSession): HomeNextSession | null => session && {
+      id: session.id,
+      date: session.date,
+      status: session.status as "VOTING" | "SCHEDULED",
+      gameName: session.decidedGame?.name ?? null,
+      proposalCount: session._count.proposals,
+    };
+    const [details, people, identity, booster] = await Promise.all([
+      loadHomeSessionDetails(user.id, (nextSession ?? upcomingSession)?.id ?? null),
+      loadTonightPeople(user.id, availability),
+      loadOwnIdentity(user),
+      getBoosterScreen(),
+    ]);
+    return (
+      <PullToRefresh>
+        <HomeV5
+          viewerId={user.id}
+          tonight={toHomeSession(nextSession)}
+          upcoming={toHomeSession(upcomingSession)}
+          details={details}
+          availability={availability}
+          people={people}
+          identity={identity}
+          boosters={booster.state === "ok" ? booster.boosters : null}
+        >
+          <HomeTowerBlock tower={tower} />
+          <HomeTowerVotesBlock count={votesWaiting} />
+          <HomeWhatsNewBlock items={whatsNew.map((item) => ({ ...item, date: item.date.toISOString() }))} now={new Date().toISOString()} />
+        </HomeV5>
+      </PullToRefresh>
+    );
+  }
+
   const level = levelForXp(user.xpLifetime);
 
   return (
     <PullToRefresh>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-10">
-        {isNewDesignEnabled() ? (
-          <TowerHero kicker="The Tower / Ce soir" title={`Salut, ${user.discordName}`}><HomeLevelBadge level={level} /></TowerHero>
-        ) : (
-          <header className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="min-w-0 truncate text-xl font-semibold text-foreground sm:text-2xl">Salut, {user.discordName}</h1>
-            <HomeLevelBadge level={level} />
-          </header>
-        )}
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="min-w-0 truncate text-xl font-semibold text-foreground sm:text-2xl">Salut, {user.discordName}</h1>
+          <HomeLevelBadge level={level} />
+        </header>
         <HomeWhatsNewBlock
           items={whatsNew.map((item) => ({ ...item, date: item.date.toISOString() }))}
           now={new Date().toISOString()}

@@ -140,3 +140,31 @@ html.gn-v5 .gn-sidebar .gn-nav-link { gap: 9px; padding: 9px 11px; font-size: 13
 html.gn-v5 .gn-page-heading { align-items: flex-start; }
 html.gn-v5 .gn-page-heading .animate-aurora { background-image: none !important; color: var(--foreground); -webkit-text-fill-color: var(--foreground) !important; }
 html.gn-v5[data-gn-mode="light"] .gn-calendar-availability { color: #0f766e; }
+
+/* Accueil */
+html.gn-v5 .gn-pill { padding: 5px 10px; border-radius: 16px; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--gn-soft); }
+html.gn-v5 .gn-date { display: grid; place-items: center; flex: none; min-width: 68px; padding: 7px; border: 1px solid var(--gn-edge); border-radius: 15px; background: var(--gn-soft); color: var(--accent); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+html.gn-v5 .gn-date b { font-size: 26px; line-height: 1.2; }
+html.gn-v5 .gn-home-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+html.gn-v5 .gn-home-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+html.gn-v5 .gn-home-more { columns: 1; column-gap: 18px; }
+html.gn-v5 .gn-home-more > * { break-inside: avoid; margin-bottom: 18px; }
+html.gn-v5 .gn-people { display: flex; flex-wrap: wrap; gap: 14px 10px; }
+html.gn-v5 .gn-people a { display: flex; width: 72px; flex-direction: column; align-items: center; gap: 8px; border-radius: 12px; }
+html.gn-v5 .gn-people span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+@media (min-width: 900px) {
+  html.gn-v5 .gn-home-cols { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  html.gn-v5 .gn-home-more { columns: 2; }
+}
+
+/* Carte d'identité : toujours sombre, comme une illustration */
+html.gn-v5 .gn-identity { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 44px 10px 20px; border-radius: 16px; text-align: center; color: #e5eafa; background: linear-gradient(#05051926, #090a1999 48%, #090a19f5 76%), linear-gradient(color-mix(in srgb, var(--gn-brand) 14%, transparent), transparent 90%), url("/design/tour-profil.webp") center 36% / cover #0d0e18; }
+html.gn-v5 .gn-identity-banner { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+html.gn-v5 .gn-identity:has(.gn-identity-banner) { background: #0d0e18; }
+html.gn-v5 .gn-identity:has(.gn-identity-banner)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#05051926, #090a19a6 48%, #090a19f5 76%); }
+html.gn-v5 .gn-identity-name { font-size: 23px; font-weight: 800; letter-spacing: -.04em; line-height: 1.4; color: #fbfbff; overflow-wrap: anywhere; }
+html.gn-v5 .gn-portrait { position: relative; display: grid; place-items: center; width: 132px; height: 132px; margin-bottom: 8px; border-radius: 50%; background: #0c0b1acc; }
+html.gn-v5 .gn-portrait svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+html.gn-v5 .gn-portrait circle { fill: none; stroke: #474865; stroke-width: 4; }
+html.gn-v5 .gn-portrait .gn-portrait-xp { stroke: var(--gn-ring, color-mix(in srgb, var(--gn-brand), #fff 35%)); stroke-linecap: round; }
+html.gn-v5 .gn-portrait > div { background: #1b1a2e; color: #e5eafa; }
