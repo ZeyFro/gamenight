@@ -227,6 +227,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       await giveBoosters(1);
       expect(ok(await reads.getBoosterScreen()).openBlocker).toMatchObject({ code: "no_cards" });
       expect(await actions.openBoosterAction()).toMatchObject({ ok: false, reason: "refused" });
+      expect(mocks.revalidate).not.toHaveBeenCalled();
       await makeCard("COMMON");
       expect(ok(await reads.getBoosterScreen())).toMatchObject({ boosters: 1, openBlocker: null });
     });
@@ -237,6 +238,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       const result = await actions.openBoosterAction();
       if (!result.ok) throw new Error(result.error);
       expect(result.boostersLeft).toBe(0);
+      expect(mocks.revalidate.mock.calls).toEqual([["/missions"]]);
       expect(result.cards).toHaveLength(BOOSTER_SIZE);
       const face = card.metadata as Record<string, unknown>;
       expect(result.cards[0]).toEqual({
@@ -409,6 +411,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect([await quantityOf(card.id), await quantityOf(wanted.id)]).toEqual([1, 1]);
       await makeCard("RARE");
       expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "RARE" })).toMatchObject({ ok: false, error: expect.stringContaining("Fragments insuffisants") });
+      expect(mocks.revalidate.mock.calls).toEqual([["/missions"], ["/missions"]]); // un recyclage et une fabrication réussis, pas les refus
     });
   });
 
@@ -469,6 +472,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(ok(await reads.getXpBoostScreen())).toMatchObject({ active: null, usedToday: 2, remainingToday: 0, blocker: { code: "daily_cap" } });
       expect(await actions.activateXpBoostAction({ cardId: card.id })).toMatchObject({ ok: false, reason: "refused" });
       expect(await quantityOf(card.id)).toBe(2);
+      expect(mocks.revalidate).not.toHaveBeenCalled(); // aucune mission ne dépend d'un boost
     });
   });
 
