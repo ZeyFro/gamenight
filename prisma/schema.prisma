@@ -4865,3 +4865,20 @@ model MissionAssignment {
   @@unique([communityId, userId, scope, periodKey, slot])
   @@index([userId])
 }
+
+// V03 : offres de la boutique tournante. Catalogue COMMUN à l'application (aucun communityId, aucune colonne userId : rien à scoper, à exporter ni à supprimer
+// avec un compte). La source de vérité est le fichier `src/lib/shop/rotation-catalogue.ts` ; cette table en est la copie, écrite seulement par
+// `syncRotationCatalogue()` (upsert, jamais de suppression). `weekKey` = semaine ISO Europe/Paris « AAAA-Www » ; `kind` en texte (COSMETIC, BOOSTER, WEEKLY_CARD),
+// validé par le code, sans enum SQL (retour arrière et ajout de types sans migration). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
+model ShopOffer {
+  id        String   @id @default(cuid())
+  weekKey   String   @db.VarChar(8)
+  kind      String   @db.VarChar(16)
+  itemId    String   @db.VarChar(64)
+  priceXp   Int
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@unique([weekKey, itemId])
+  @@index([weekKey, position])
+}
