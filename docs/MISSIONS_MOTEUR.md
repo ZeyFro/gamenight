@@ -1,6 +1,6 @@
 # Moteur des missions (R08, PR 1 à 4)
 
-Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éteint par défaut, helper unique `src/lib/missions/config.ts`) : éteint, la progression ne fait rien, et `ensureMissionsForUser`, `getCurrentMissions` et `claimDailyChest` refusent (« Les missions ne sont pas encore ouvertes. », `{ ok: false }`) sans rien générer ni écrire.
+Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éteint par défaut, helper unique `src/lib/missions/config.ts`) : éteint, la progression ne fait rien, et `ensureMissionsForUser`, `getCurrentMissions`, `claimDailyChest` et `claimWeeklyChest` refusent (« Les missions ne sont pas encore ouvertes. », `{ ok: false }`) sans rien générer ni écrire.
 
 ## Périodes
 - Jour : jour civil Europe/Paris (`AAAA-MM-JJ`), jours de 23 h et 25 h inclus.
@@ -59,3 +59,19 @@ Une mission non terminée à la fin de sa période reste telle quelle : pas de s
   - booster ouvert : `openBooster` réussi ; cartes recyclées : `recycleDuplicates` réussi (nombre d'exemplaires) ; fabrication : `craftCard` réussi ; échange : `executeCardTrade` réussi, les deux participants.
 - Cas limites : un gain d'XP refusé par un plafond (glissant, quotidien) ne fait pas avancer la mission (soirée validée, partie) ; les minutes Steam sont celles créditées par le plafond de l'échantillon, pas le temps brut ; aucun rattrapage d'un évènement antérieur à l'allumage.
 - Coffre (PR 3) : `claimDailyChest(userId, communityId, now, { tcgUsable })`, +1 booster T04 une fois par jour, exige `MISSIONS_ENABLED` ET `TCG_ENABLED` (en plus de `tcgUsable` fourni par l'appelant) ; refus en français sans aucune écriture sinon.
+
+## Coffre hebdomadaire par paliers (PR D)
+`claimWeeklyChest(userId, communityId, now, { tcgUsable })` (`mission-service.ts`, règles pures dans `chest-rules.ts`). Aucune migration : source de registre `MISSION_CHEST` existante. Mêmes garde-fous que le coffre du jour (`MISSIONS_ENABLED`, `TCG_ENABLED`, `tcgUsable`, membre ACTIF, verrous, transaction) ; interrupteurs inchangés, tous éteints.
+
+| Missions de la semaine (n) | Palier 1 | Palier 2 |
+|---|---|---|
+| 0 | pas de coffre | — |
+| 1 | 1 sur 1 → 1 booster | (aucun : un seul booster) |
+| 2 | 1 sur 2 → 1 booster | 2 sur 2 → +1 booster |
+| 3 | 2 sur 3 → 1 booster | 3 sur 3 → +1 booster |
+
+- Règle générale : palier 1 = max(1, arrondi(2n/3)) ; palier 2 = n, seulement s'il exige plus que le palier 1.
+- Clés de registre : `weekly:AAAA-Www:p1` et `weekly:AAAA-Www:p2` (semaine ISO Paris ; 2026-W53 = 28/12/2026 → 03/01/2027, la période tient dans `VarChar(10)`).
+- Un appel crédite en UNE transaction tous les paliers atteints non encore ouverts. Rejeu = aucun double crédit ; appels concurrents = un seul crédit par palier (verrou membre, verrou missions, clé unique).
+- `getCurrentMissions` renvoie `weeklyChest` : `{ total, completed, tiers: [{ tier, required, progress, state }] }`, `state` = `LOCKED` / `CLAIMABLE` / `CLAIMED`. Lecture seule.
+- Un coffre d'une semaine passée n'est plus ouvrable (perdu au lundi 00:00 Paris, sans trace ni pénalité). Aucune punition : un palier non atteint ne retire rien.
