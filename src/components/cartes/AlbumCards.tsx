@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { AlbumRarityCount } from "@/lib/tcg/album-game-rules";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
@@ -74,6 +75,7 @@ function CardDetail({ card, fallback, onClose }: { card: OwnedCard; fallback: Re
           </dl>
           {card.exclusive && <p>Carte exclusive : elle se gagne par des exploits ou dans la Tour, jamais dans un booster.</p>}
           {card.retired && <p>Carte hors catalogue : tu la gardes, mais elle ne compte plus dans la progression.</p>}
+          {card.recyclable && <Link href="/cartes/atelier#recycler" className={styles.detailLink}>Recycler un doublon <span aria-hidden="true">→</span></Link>}
         </div>
       </div>
     </Modal>

@@ -120,6 +120,7 @@
 .detail dt { color: var(--muted); }
 .detail dd { font-weight: 650; text-align: right; }
 .detail p { margin-top: 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.detailLink { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; margin-top: 8px; color: var(--accent); font-size: 15px; font-weight: 650; }
 
 @media (max-width: 640px) {
   .hero { grid-template-columns: minmax(0, 1fr); }

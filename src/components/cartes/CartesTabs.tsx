@@ -5,6 +5,7 @@ import { isTcgUsagesActive } from "@/lib/tcg/config";
 const TABS = [
   { href: "/cartes", label: "Boosters" },
   { href: "/cartes/album", label: "Album", usages: true },
+  { href: "/cartes/atelier", label: "Atelier" },
 ];
 
 /** Composant serveur : seules les pages ouvertes sont montrées, et rien s'il n'y en a qu'une. */

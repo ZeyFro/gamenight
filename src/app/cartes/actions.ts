@@ -24,8 +24,14 @@ const BURST_LIMIT = { limit: 20 };
 
 /** Une carte gagnée, recyclée, fabriquée ou consommée change toutes ces pages. */
 function refreshCardPages(): void {
-  for (const path of ["/cartes", "/cartes/album"]) revalidatePath(path);
+  for (const path of ["/cartes", "/cartes/album", "/cartes/atelier"]) revalidatePath(path);
   revalidatePath("/cartes/album/[jeu]", "page");
+}
+
+/** Où l'avatar et la vitrine de cartes se choisissent et se voient. */
+function refreshProfilePages(): void {
+  for (const path of ["/cartes/atelier", "/profil"]) revalidatePath(path);
+  revalidatePath("/potes/[id]", "page");
 }
 
 /** Ouvrir, recycler et fabriquer font avancer des missions. */
@@ -88,6 +94,7 @@ export async function setAvatarCardAction(input: { cardId: string }): Promise<Ac
     { name: "tcgProfileCards", enabled: isTcgUsagesActive(), schema: cardInputSchema, input },
     ({ userId, communityId }, { cardId }) => setAvatarCard(userId, communityId, cardId),
   );
+  if (result.ok) refreshProfilePages();
   return result;
 }
 
@@ -97,6 +104,7 @@ export async function clearAvatarCardAction(): Promise<ActionResult<object>> {
     { name: "tcgProfileCards", enabled: isTcgUsagesActive(), schema: noInputSchema, input: undefined },
     ({ userId, communityId }) => clearAvatarCard(userId, communityId),
   );
+  if (result.ok) refreshProfilePages();
   return result;
 }
 
@@ -106,6 +114,7 @@ export async function setShowcaseAction(input: { cardIds: string[] }): Promise<A
     { name: "tcgProfileCards", enabled: isTcgUsagesActive(), schema: showcaseInputSchema, input },
     ({ userId, communityId }, { cardIds }) => setShowcase(userId, communityId, cardIds),
   );
+  if (result.ok) refreshProfilePages();
   return result;
 }
 

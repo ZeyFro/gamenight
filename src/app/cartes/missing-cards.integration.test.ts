@@ -59,9 +59,11 @@ describe.skipIf(!TEST_DATABASE_URL)("aucune identité de carte manquante dans le
 
     const { default: AlbumPage } = await import("./album/page");
     const { default: AlbumGamePage } = await import("./album/[jeu]/page");
+    const { default: WorkshopPage } = await import("./atelier/page");
     const pages: [string, ReactNode][] = [
       ["album", await AlbumPage()],
       ["jeu", await AlbumGamePage({ params: Promise.resolve({ jeu: "jeu-a" }) })],
+      ["atelier", await WorkshopPage()],
     ];
     for (const [name, page] of pages) {
       const sent = `${renderToString(page)}\n${propStrings(Children.toArray(page)).join("\n")}`;

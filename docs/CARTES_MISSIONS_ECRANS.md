@@ -71,7 +71,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. Les règles du jeu r
 | `openDailyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters` | missions, boosters |
 | `openWeeklyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters`, `credited` (paliers ouverts d'un coup) | missions, boosters |
 
-- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; ouverture, recyclage, fabrication et boost toutes les pages `/cartes…`, et `/missions` sauf pour le boost ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
+- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; ouverture, recyclage, fabrication et boost toutes les pages `/cartes…`, et `/missions` sauf pour le boost ; avatar et vitrine `/cartes/atelier`, `/profil` et `/potes/[id]` ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
 - **Double clic** : désactiver le bouton pendant l'attente. Deux achats réussis sont deux achats ; un booster, un doublon ou un coffre n'est jamais compté deux fois.
 - **Ouverture** : les cartes sont acquises dès la réponse. L'animation ne fait que les montrer, et l'interrompre ne perd rien.
 
@@ -107,8 +107,25 @@ Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album af
 |---|---|---|
 | `/cartes/album` | `TCG_ENABLED` + `TCG_USAGES_ENABLED` | Progression totale et par jeu, récompense d'un jeu complet (appelle `getAlbumRewardsScreen()`) |
 | `/cartes/album/[jeu]` | les deux | Progression par rareté, cartes possédées, carte en grand. `[jeu]` = `AlbumGame.key` encodée ; inconnue = page introuvable |
+| `/cartes/atelier` | `TCG_ENABLED` | Fragments, fabrication, recyclage. Avec `TCG_USAGES_ENABLED` : boost d'XP, avatar et vitrine |
 
 Les onglets (`CartesTabs`) ne montrent que les pages ouvertes. Garde des cartes manquantes : `src/app/cartes/missing-cards.integration.test.ts`, à étendre à toute nouvelle page de cartes.
+
+## Vitrine sur un profil
+
+`src/components/cartes/CardShowcase.tsx` : carte d'avatar et vitrine en lecture seule, sans état ni action, utilisable dans un composant serveur. Rend `null` si le membre n'a rien choisi, et s'adapte à la largeur de son conteneur. Il n'a pas de titre : la page met le sien, seulement s'il y a quelque chose à montrer.
+
+Fiche d'un autre membre : **`getPoteAccess` d'abord**, la lecture des cartes ensuite. `getMemberProfileCards` ne vérifie ni le profil masqué ni le réglage « amis seulement ».
+
+```tsx
+const access = await getPoteAccess(viewer.id, id); // le lecteur, puis le membre regardé
+if (access !== "self" && access !== "friend") … // fiche refusée ou réduite : ne pas lire les cartes
+const cards = await getMemberProfileCards(id);
+// …
+{cards.state === "ok" && cards.profile && <CardShowcase cards={cards.profile} />}
+```
+
+Son propre profil : `getMyProfileCardsScreen()`, dont la réponse `ok` se passe telle quelle à `cards`. Interrupteur éteint : `state: "disabled"`, donc rien.
 
 ## Une carte
 
