@@ -1,39 +1,62 @@
 # Boutique tournante (V03)
 
-Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Trois PR : **A** catalogue et rotation (cette PR), **B** achat et inventaire, **C** équipement. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
+Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Quatre PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
 
-## Conventions (pour les PR B et C)
+## Décisions de Maxime (décembre 2026)
 
-- Code dans `src/lib/shop/` : `config.ts` (interrupteur), `rotation-week.ts` (semaine, pure), `rotation-rules.ts` (type d'offre et validateur, pur), `rotation-catalogue.ts` (la donnée), `rotation-service.ts` (lecture et synchronisation).
-- **Semaine** : lundi 00:00 → dimanche 23:59:59 en Europe/Paris, jamais d'UTC naïf (semaines de changement d'heure de 167 h et 169 h gérées). Clé = semaine ISO « 2026-W52 », la même que les missions. `getShopWeek(now)` et `getNextShopWeek(now)` donnent `{ weekKey, startsAt, endsAt, msRemaining }`.
-- **Catalogue commun** : table `ShopOffer`, sans `communityId` ni `userId` (rien à scoper, exporter ou supprimer avec un compte). Unique (`weekKey`, `itemId`). Le fichier de données reste la source de vérité ; la table en est la copie.
-- `syncRotationCatalogue()` : upsert idempotent, ne supprime rien, aucun appel automatique pour l'instant (à brancher plus tard). `getShopRotation(now)` : `{ enabled: false }` si éteint, sinon semaine courante + aperçu de la suivante, offres triées par `position`.
-- Le prix d'achat devra toujours être lu depuis `ShopOffer.priceXp` de la semaine courante (jamais depuis le client). Les PR B et C ajoutent leurs propres tables et migrations.
+1. **Semaine automatique** : 5 cosmétiques de types différents + 1 booster + 1 carte de la semaine, sans reprendre les articles de la semaine précédente quand c'est possible (le booster, produit unique, revient chaque semaine). Une semaine saisie à la main est prioritaire.
+2. **Un seul prix par article**, identique dans la rotation et la boutique permanente : cosmétique au prix du code, booster à 150 XP (`BOOSTER_XP_PRICE`).
+3. **Carte de la semaine** : Légendaire, 1 500 XP, 1 exemplaire par joueur et par semaine. Jamais de Mythique, Sommet, exclusive ou inactive. Aucune Légendaire disponible = pas de carte cette semaine-là.
+4. **Changement** : lundi 00:00, Europe/Paris. Les articles passés peuvent revenir. La boutique permanente reste en place, inchangée.
+5. **Une offre publiée ne change plus en cours de semaine.** Aucun cron.
+6. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
 
-## Ajouter une semaine d'offres (quand les visuels sont validés)
+## Conventions
+
+- Code dans `src/lib/shop/` : `config.ts` (interrupteur et réglages), `rotation-week.ts` (semaine, pur), `rotation-rules.ts` (type d'offre et validateur, pur), `rotation-draw.ts` (tirage, pur), `rotation-catalogue.ts` (semaines saisies à la main, réserve et prix), `rotation-plan.ts` (contenu d'une semaine), `rotation-service.ts` (lecture et publication).
+- **Semaine** : lundi 00:00 → dimanche 23:59:59 en Europe/Paris, jamais d'UTC naïf (semaines de changement d'heure de 167 h et 169 h gérées). Clé = semaine ISO « 2026-W52 », la même que les missions.
+- **Table `ShopOffer`** : commune, sans `communityId` ni `userId` (rien à scoper, exporter ou supprimer avec un compte). Unique (`weekKey`, `itemId`). Pour une carte, `itemId` = `Card.id` (le `code`, jusqu'à 80 caractères, ne tient pas dans la colonne).
+
+## Tirage automatique
+
+Chaque article reçoit une empreinte SHA-256 de `semaine:identifiant` ; l'ordre des empreintes fait le tirage. Aucun hasard : même semaine, même réserve et même semaine précédente = même résultat, quel que soit l'ordre des tableaux.
+
+- Réserve : les 7 articles historiques (`XP_SHOP_ITEMS`) et les cosmétiques de profil en mode `SHOP`, soit 10 types.
+- Si la réserve ne suffit pas : on accepte d'abord une reprise de la semaine précédente, puis deux articles du même type, puis moins de 5 articles.
+- Semaine précédente : ses lignes publiées ; à défaut sa saisie manuelle ; à défaut son tirage sans exclusion.
+- La carte suit le même principe : jamais deux semaines de suite s'il existe une autre Légendaire éligible.
+
+## Publication et aperçu
+
+`getShopRotation(now)` : `{ enabled: false }` si éteint (aucune lecture ni écriture), sinon :
+
+- **Semaine courante** : si elle n'a aucune ligne, la première lecture publie toutes ses offres en une transaction, sous un verrou PostgreSQL propre à la semaine (lectures simultanées = une seule publication). **Une semaine qui a au moins une ligne est figée** : jamais d'ajout, de modification ni de suppression, même si le code, un prix, le catalogue ou les cartes changent.
+- **Semaine suivante** : calculée, jamais écrite. Elle est identique à ce qui sera publié le lundi si rien n'a changé entre-temps. Ses offres n'ont pas d'`id` : elles ne s'achètent pas.
+- **Masquage à la lecture**, sans toucher aux lignes : booster et carte si `TCG_ENABLED` est éteint, cosmétique de profil si `PROFILE_CUSTOMIZATION_ENABLED` est éteint, carte devenue inactive ou exclusive. Un article masqué n'est pas remplacé : pour voir 5 cosmétiques, allumer `PROFILE_CUSTOMIZATION_ENABLED`.
+
+Si le prix d'un cosmétique change dans le code en cours de semaine, la boutique permanente suit tout de suite et la rotation le lundi suivant : faire ces changements juste avant un lundi.
+
+## Changer un réglage
+
+| Réglage | Où |
+| --- | --- |
+| Prix de la carte (`WEEKLY_CARD_PRICE_XP`), rareté (`WEEKLY_CARD_RARITY`), nombre de cosmétiques (`WEEKLY_COSMETIC_COUNT`) | `src/lib/shop/config.ts` |
+| Prix d'un cosmétique | `src/lib/xp-shop.ts` ou `src/lib/profile-cosmetics.ts` (commun avec la boutique permanente) |
+| Prix du booster | `BOOSTER_XP_PRICE`, `src/lib/tcg/booster-rules.ts` (commun avec l'achat permanent) |
+
+Le changement s'applique à la prochaine semaine publiée.
+
+## Saisir une semaine à la main
+
+La saisie remplace TOUTE la semaine : rien n'est complété (ni booster ni carte). Elle doit être en production **avant le lundi 00:00** ; ensuite la semaine est figée.
 
 1. Prendre la clé de la semaine : `getShopWeek(new Date("2027-01-04T12:00:00Z")).weekKey` (un lundi → « 2027-W01 »).
-2. Dans `src/lib/shop/rotation-catalogue.ts`, ajouter à `SHOP_ROTATION_CATALOGUE` des lignes `{ weekKey, kind, itemId, priceXp, position }` :
+2. Dans `src/lib/shop/rotation-catalogue.ts`, ajouter à `SHOP_ROTATION_CATALOGUE` des lignes `{ weekKey, kind, itemId, position }`, **sans prix** (il vient du code) :
    - `COSMETIC` : `itemId` d'un cosmétique de `PROFILE_COSMETICS` en mode `SHOP`, ou de `XP_SHOP_ITEMS` ;
    - `BOOSTER` : `itemId` fixe `tcg-booster` ;
-   - `WEEKLY_CARD` : au plus UNE par semaine ; le cahier interdit toute autre vente de carte à l'unité.
-3. `priceXp` : entier strictement positif, décidé par Maxime (voir les questions ci-dessous). Pas de doublon d'`itemId` ni de `position` dans une semaine.
-4. `npx vitest run src/lib/shop/rotation-catalogue.test.ts` : le test valide le fichier (`validateShopCatalogue`).
-5. Après fusion et migration appliquée, `syncRotationCatalogue()` recopie le fichier en base (appel à brancher, PR suivante).
-
-## Questions de prix et de règles ouvertes (pour Maxime)
-
-Aucun prix n'est fixé par le code ; le catalogue est vide.
-
-1. **Cosmétiques de la rotation** : reprise des prix actuels (200 à 400 XP) ou nouveaux prix ?
-2. **Booster dans la rotation** : prix (150 XP aujourd'hui, `BOOSTER_XP_PRICE`) identique ou différent de l'achat permanent ?
-3. **Carte de la semaine** : prix, rareté et quantité (stock limité ou illimité sur la semaine).
-4. **Heure de changement** : lundi 00:00 Europe/Paris (proposé) ou autre heure ?
-5. **Articles non vendus** : reviennent-ils plus tard, restent-ils achetables, ou disparaissent-ils ?
-6. **Nombre d'articles par semaine**, par type.
-7. **Exclusivité vs catalogue permanent** : un cosmétique de la rotation sort-il du catalogue permanent, ou y reste-t-il en parallèle ?
-8. **Lien V08** (grades XP qui ouvrent des rayons) : un rayon par grade, quels articles dans quel rayon ?
-9. **Plafond hebdomadaire de la carte de la semaine** : combien d'exemplaires par membre et par semaine ?
+   - `WEEKLY_CARD` : `itemId` = le `code` de la carte, au plus UNE par semaine. Si elle n'est pas éligible à la publication, elle n'est pas publiée (journal `shop-rotation`) et n'est pas remplacée.
+3. Pas de doublon d'`itemId` ni de `position` dans une semaine.
+4. `npx vitest run src/lib/shop/rotation-catalogue.test.ts` valide le fichier (`validateShopCatalogue`) ; son test « vide pour l'instant » est à adapter à la première saisie.
 
 ## Achat et inventaire (PR B)
 
@@ -50,9 +73,10 @@ Statuts : `purchased`, `already_owned`, `insufficient`, `not_current`, `disabled
 - Le prix est lu dans `ShopOffer.priceXp` DANS la transaction, jamais fourni par l'appelant. Seule une offre de la semaine COURANTE (`getShopWeek(now)`, Europe/Paris) s'achète ; l'aperçu et les semaines passées donnent `not_current`.
 - Transaction calquée sur `buyShopItem` : délai 15 s, `lock_timeout` 8 s (`busy` sur 55P03, rien d'écrit), `lockCommunityProgress` (communauté ACTIVE et membre ACTIF, sinon `invalid`), `SELECT … FOR UPDATE` sur `CommunityMemberStats`.
 - Débit par `spendXpBalance` : `xpBalance` SEUL (`xpTotal` et `xpLifetime` ne baissent jamais), ledger `SHOP_BALANCE_PURCHASE`, `sourceId` = `shop-offer:<weekKey>:<itemId>`. Jamais de solde négatif.
+- Un cosmétique de profil est refusé (`disabled`) quand `PROFILE_CUSTOMIZATION_ENABLED` est éteint, comme à la lecture.
 - Double achat : contrôle sous verrou (achat de la semaine, cosmétique déjà acheté, droit actif via `resolveOwnedIds`) puis UNIQUE ; un appel rejoué ou concurrent donne `already_owned` sans second débit. Un cosmétique déjà possédé (acheté en boutique permanente, gagné ou attribué) donne `already_owned` sans débit.
 - `COSMETIC` : crée la ligne `CommunityMemberCosmetic` (si absente) et la ligne `ShopPurchase`.
-- **`BOOSTER` et `WEEKLY_CARD` : `unsupported`** (aucune écriture). Frontière : écrire un booster ou une carte passe par `src/lib/tcg/*`, propriété du chantier cartes. `creditBoosterInTx` existe et s'utilise dans une transaction, mais le registre de boosters n'a pas de source dédiée (`BoosterSource` : DAILY_PLAY, SESSION_VALIDATED, XP_PURCHASE, ADMIN, MISSION_CHEST) ; réutiliser `XP_PURCHASE` consommerait le plafond d'achats quotidien du booster permanent (`BOOSTER_DAILY_PURCHASE_CAP`). **À faire côté Claude Code B (cartes)** : une petite PR qui expose `grantBoosterInTx(tx, communityId, userId, sourceId, now)` avec sa propre source (nouvelle valeur d'enum, migration additive), puis un `case "BOOSTER"` ici ; la carte de la semaine demande en plus ses règles (quantité, rareté, plafond, question 3 et 9 ci-dessus).
+- **`BOOSTER` et `WEEKLY_CARD` : `unsupported`** (aucune écriture). Frontière : écrire un booster ou une carte passe par `src/lib/tcg/*`, propriété du chantier cartes. `creditBoosterInTx` existe et s'utilise dans une transaction, mais le registre de boosters n'a pas de source dédiée (`BoosterSource` : DAILY_PLAY, SESSION_VALIDATED, XP_PURCHASE, ADMIN, MISSION_CHEST) ; réutiliser `XP_PURCHASE` consommerait le plafond d'achats quotidien du booster permanent (`BOOSTER_DAILY_PURCHASE_CAP`). **À faire côté Claude Code B (cartes)** : une petite PR qui expose `grantBoosterInTx(tx, communityId, userId, sourceId, now)` avec sa propre source (nouvelle valeur d'enum, migration additive), puis un `case "BOOSTER"` ici ; la carte de la semaine suit les décisions ci-dessus.
 
 ### `getShopInventory(userId, communityId, now?)` (`src/lib/shop/inventory-service.ts`)
 
@@ -92,12 +116,12 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 - Types V05 : polices, statut du moment, salle des trophées (aucun n'existe dans `PROFILE_COSMETICS`).
 - Essayage V04 : côté client, sans écriture.
 - `BOOSTER` et `WEEKLY_CARD` : toujours `unsupported` à l'achat, en attente de la PR côté cartes (`grantBoosterInTx`, source dédiée) ; rien à équiper.
-- Branchement de `syncRotationCatalogue()` (aucun appel automatique), actions serveur et pages.
+- Actions serveur et pages.
 
 ### Tests
 
 `equip-service.test.ts` (base simulée : délégation, statuts, interrupteur) ; `equip-service.integration.test.ts` (Postgres local : possédé, non possédé sans écriture, remplacement, déséquiper, article d'une semaine passée, gagné/booster, isolation par communauté, interrupteurs éteints, vitrine et autres types inchangés, aucune écriture d'XP).
 
-### Correctif : `id` dans `getShopRotation`
+### `id` dans `getShopRotation`
 
-`ShopOfferView` (offres de `current` et de `next`) porte désormais `id` (la ligne `ShopOffer`) : c'est cet `id` que `purchaseShopOffer` attend, ce qui permet d'enchaîner lecture, achat puis équipement. L'`id` d'une offre de `next` donne `not_current` à l'achat. Test : `shop-journey.integration.test.ts`.
+Les offres de `current` portent l'`id` de leur ligne `ShopOffer`, celui que `purchaseShopOffer` attend ; celles de `next` n'en ont pas. L'`id` d'une offre d'une autre semaine donne `not_current` à l'achat. Test : `shop-journey.integration.test.ts`.

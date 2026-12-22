@@ -4868,8 +4868,8 @@ model MissionAssignment {
 }
 
 // V03 : offres de la boutique tournante. Catalogue COMMUN à l'application (aucun communityId, aucune colonne userId : rien à scoper, à exporter ni à supprimer
-// avec un compte). La source de vérité est le fichier `src/lib/shop/rotation-catalogue.ts` ; cette table en est la copie, écrite seulement par
-// `syncRotationCatalogue()` (upsert, jamais de suppression). `weekKey` = semaine ISO Europe/Paris « AAAA-Www » ; `kind` en texte (COSMETIC, BOOSTER, WEEKLY_CARD),
+// avec un compte). Écrite seulement par la première lecture de la semaine (`src/lib/shop/rotation-service.ts`) : une semaine qui a au moins une ligne est publiée et
+// figée (jamais modifiée ni supprimée). `itemId` d'une WEEKLY_CARD = `Card.id`. `weekKey` = semaine ISO Europe/Paris « AAAA-Www » ; `kind` en texte (COSMETIC, BOOSTER, WEEKLY_CARD),
 // validé par le code, sans enum SQL (retour arrière et ajout de types sans migration). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
 model ShopOffer {
   id        String   @id @default(cuid())

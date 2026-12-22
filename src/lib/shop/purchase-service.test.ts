@@ -37,6 +37,7 @@ describe("boutique tournante : achat (service, base simulée)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("SHOP_ROTATION_ENABLED", "true");
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
     Object.assign(stats, { xpTotal: 2_000, xpLifetime: 2_000, xpBalance: 1_000 });
     Object.assign(lockState, { member: true, failWith: null });
     offers.clear();
@@ -53,6 +54,16 @@ describe("boutique tournante : achat (service, base simulée)", () => {
     expect(await purchaseShopOffer("u", "c", "o1", WEEK_NOW)).toBe("disabled");
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(stats.xpBalance).toBe(1_000);
+  });
+
+  it("cosmétique de profil refusé quand la personnalisation est éteinte ; un article historique reste vendable", async () => {
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "");
+    offer("profil", { itemId: "name-aurora" });
+    offer("historique");
+    expect(await purchaseShopOffer("u", "c", "profil", WEEK_NOW)).toBe("disabled");
+    expect(db.communityMemberStats.createMany).not.toHaveBeenCalled();
+    expect(db.xpEvent.create).not.toHaveBeenCalled();
+    expect(await purchaseShopOffer("u", "c", "historique", WEEK_NOW)).toBe("purchased");
   });
 
   it("offre inconnue ou identifiant vide : « invalid »", async () => {

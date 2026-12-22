@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getNextShopWeek, getShopWeek, SHOP_WEEK_KEY_PATTERN } from "./rotation-week";
+import { getNextShopWeek, getPreviousShopWeek, getShopWeek, SHOP_WEEK_KEY_PATTERN } from "./rotation-week";
 
 const HOUR = 3_600_000;
 const iso = (d: Date) => d.toISOString();
@@ -74,6 +74,18 @@ describe("getShopWeek", () => {
   it("refuse une date invalide", () => {
     expect(() => getShopWeek(new Date("n'importe quoi"))).toThrow();
     expect(() => getNextShopWeek(new Date("n'importe quoi"))).toThrow();
+  });
+});
+
+describe("getPreviousShopWeek", () => {
+  it("se termine au début de la semaine courante, y compris au passage d'année et au changement d'heure", () => {
+    for (const [iso, expected] of [["2027-01-04T12:00:00Z", "2026-W53"], ["2026-12-28T12:00:00Z", "2026-W52"], ["2026-03-30T12:00:00Z", "2026-W13"]] as const) {
+      const now = new Date(iso);
+      const previous = getPreviousShopWeek(now);
+      expect(previous.weekKey).toBe(expected);
+      expect(previous.endsAt).toEqual(getShopWeek(now).startsAt);
+    }
+    expect(() => getPreviousShopWeek(new Date("n'importe quoi"))).toThrow();
   });
 });
 

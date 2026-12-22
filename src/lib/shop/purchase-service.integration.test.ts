@@ -38,6 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat (Postgres local)
 
   beforeEach(async () => {
     vi.stubEnv("SHOP_ROTATION_ENABLED", "true");
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
     process.env.COMMUNITY_ISOLATION_ENABLED = "true";
     await db.$executeRawUnsafe(`TRUNCATE "ShopPurchase", "ShopOffer", "ProfileEntitlement", "CommunityMemberCosmetic", "XpEvent", "CommunityMemberStats", "Membership", "User", "Community" CASCADE`);
     communityId = (await db.community.create({ data: { slug: "shop-b", name: "Shop B", status: "ACTIVE" } })).id;

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
+import { getProfileCosmetic, isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { resolveOwnedIds } from "@/lib/profile-customization";
 import { isShopLockTimeout, spendXpBalance } from "@/lib/xp-shop";
 import { isShopRotationEnabled } from "./config";
@@ -60,6 +61,8 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
       if (offer.weekKey !== currentWeekKey) return "not_current" as const;
       if (offer.kind === "BOOSTER" || offer.kind === "WEEKLY_CARD") return "unsupported" as const;
       if (offer.kind !== "COSMETIC" || !isShopCosmeticId(offer.itemId) || !Number.isInteger(offer.priceXp) || offer.priceXp <= 0) return "invalid" as const;
+      // Même règle que la lecture (`getShopRotation`) et que la boutique permanente : un cosmétique de profil ne se vend pas tant que la personnalisation est éteinte.
+      if (getProfileCosmetic(offer.itemId) && !isProfileCustomizationEnabled()) return "disabled" as const;
 
       if (!(await lockCommunityProgress(tx, communityId, userId))) return "invalid" as const;
       const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });

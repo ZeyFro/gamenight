@@ -5,7 +5,7 @@ import { weekKeyOfDayKey } from "@/lib/missions/rules";
  * Semaine de la boutique tournante (V03) : PURE, aucune I/O. Une semaine va du lundi 00:00 (Europe/Paris) au dimanche 23:59:59.999,
  * `endsAt` étant le lundi 00:00 suivant (exclusif). Jamais d'UTC naïf : les semaines du changement d'heure durent 167 h ou 169 h.
  * La clé est la semaine ISO « AAAA-Www » du jour civil Paris, la MÊME que celle des missions (`weekKeyOfDayKey`), ex. « 2026-W52 ».
- * Heure de changement = minuit du lundi (proposé ; question ouverte, docs/BOUTIQUE_ROTATION.md).
+ * Heure de changement = minuit du lundi (décision de Maxime, docs/BOUTIQUE_ROTATION.md).
  */
 
 export interface ShopWeek {
@@ -60,6 +60,12 @@ function weekFromMonday(monday: string, now: Date): ShopWeek {
 export function getShopWeek(now: Date): ShopWeek {
   if (!Number.isFinite(now.getTime())) throw new Error("Date invalide");
   return weekFromMonday(mondayOf(getTowerParisDayKey(now)), now);
+}
+
+/** Semaine PRÉCÉDENTE : se termine au `startsAt` de la semaine courante. */
+export function getPreviousShopWeek(now: Date): ShopWeek {
+  if (!Number.isFinite(now.getTime())) throw new Error("Date invalide");
+  return weekFromMonday(addDays(mondayOf(getTowerParisDayKey(now)), -7), now);
 }
 
 /** Semaine SUIVANTE (aperçu) : démarre à `endsAt` de la semaine courante ; `msRemaining` y est calculé jusqu'à SA fin. L'aperçu affiche `startsAt`. */
