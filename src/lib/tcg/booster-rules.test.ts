@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BOOSTER_DAILY_PURCHASE_CAP, BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_XP_PRICE, availableRarities, boosterDayKey,
-  drawBooster, drawRarity, tallyDraw, type DrawableCard, type Rng,
+  DAILY_PLAY_MAX_LATE_DAYS, drawBooster, drawRarity, sessionPlayedInstant, tallyDraw, type DrawableCard, type Rng,
 } from "@/lib/tcg/booster-rules";
 import { isTcgEnabled } from "@/lib/tcg/config";
 
@@ -105,5 +105,46 @@ describe("boosterDayKey", () => {
   it("deux instants à plus de 25 h d'écart ne partagent jamais le même jour", () => {
     const d = new Date();
     expect(boosterDayKey(d)).not.toBe(boosterDayKey(new Date(d.getTime() + 25 * 3600 * 1000)));
+  });
+});
+
+/** Dernier minuit Europe/Paris avant `nowMs` (instant du premier changement de jour Paris), trouvé à la minute près. */
+function lastParisMidnightMs(nowMs: number): number {
+  let ms = Math.floor(nowMs / 60_000) * 60_000;
+  const today = boosterDayKey(new Date(ms));
+  while (boosterDayKey(new Date(ms - 60_000)) === today) ms -= 60_000;
+  return ms;
+}
+
+describe("sessionPlayedInstant : jour joué d'une soirée", () => {
+  const DAY = 24 * 3600_000;
+  it("une soirée passée récente compte le jour de sa tenue, pas celui de la saisie", () => {
+    const now = new Date();
+    const held = new Date(now.getTime() - 3 * DAY);
+    expect(sessionPlayedInstant(held, now)).toBe(held);
+  });
+
+  it("une soirée dans le futur ne dépasse pas aujourd'hui", () => {
+    const now = new Date();
+    const result = sessionPlayedInstant(new Date(now.getTime() + 5 * DAY), now);
+    expect(result).toBe(now);
+    expect(boosterDayKey(result!)).toBe(boosterDayKey(now));
+  });
+
+  it("au-delà de DAILY_PLAY_MAX_LATE_DAYS jours civils Paris de retard : aucun jour joué", () => {
+    const now = new Date();
+    const edge = new Date(now.getTime() - DAILY_PLAY_MAX_LATE_DAYS * DAY);
+    expect(sessionPlayedInstant(edge, now)).toBe(edge);
+    const tooOld = new Date(now.getTime() - (DAILY_PLAY_MAX_LATE_DAYS + 1) * DAY);
+    expect(sessionPlayedInstant(tooOld, now)).toBeNull();
+  });
+
+  it("saisie à cheval sur minuit Paris : une soirée de 23 h 30 saisie à 0 h 10 reste du jour de la soirée", () => {
+    const midnight = lastParisMidnightMs(Date.now());
+    const held = new Date(midnight - 30 * 60_000);
+    const entered = new Date(midnight + 10 * 60_000);
+    const result = sessionPlayedInstant(held, entered);
+    expect(result).toBe(held);
+    expect(boosterDayKey(result!)).not.toBe(boosterDayKey(entered));
   });
 });

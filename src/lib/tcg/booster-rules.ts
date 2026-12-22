@@ -42,6 +42,33 @@ export function boosterDayKey(date: Date): string {
 }
 
 /**
+ * Retard maximal de saisie des résultats pour que la soirée compte comme « jour joué » (proposé : 7 jours). Au-delà, aucun
+ * booster : sans borne, l'organisateur d'une soirée DONE ancienne pourrait saisir les résultats longtemps après et faire créditer
+ * à chaque participant un jour joué que personne ne pouvait plus réclamer (pas de rattrapage, voir l'en-tête du service).
+ */
+export const DAILY_PLAY_MAX_LATE_DAYS = 7;
+
+/** Nombre de jours civils Paris entre deux jours (clés AAAA-MM-JJ), `later` - `earlier`. */
+function parisDaysBetween(earlier: Date, later: Date): number {
+  const toDay = (date: Date) => {
+    const [year, month, day] = boosterDayKey(date).split("-").map(Number);
+    return Date.UTC(year, month - 1, day) / 86_400_000;
+  };
+  return toDay(later) - toDay(earlier);
+}
+
+/**
+ * Instant qui désigne le « jour joué » d'une soirée : celui de sa DATE DE TENUE, pas celui de la saisie des résultats.
+ * - soirée dans le futur : on ne dépasse pas aujourd'hui (`now`) ;
+ * - soirée plus ancienne que `DAILY_PLAY_MAX_LATE_DAYS` jours civils Paris : `null`, pas de booster ;
+ * - sinon la date de la soirée (jour civil Paris, une soirée à 23 h 30 reste du jour de sa tenue même si la saisie suit minuit).
+ */
+export function sessionPlayedInstant(heldAt: Date, now: Date): Date | null {
+  if (heldAt.getTime() >= now.getTime()) return now;
+  return parisDaysBetween(heldAt, now) > DAILY_PLAY_MAX_LATE_DAYS ? null : heldAt;
+}
+
+/**
  * Raretés réellement tirables : celles qui ont au moins une carte active. Les poids des autres sont ignorés (renormalisés),
  * pour qu'un catalogue encore incomplet (pas de légendaire livrée) ne bloque jamais l'ouverture.
  */

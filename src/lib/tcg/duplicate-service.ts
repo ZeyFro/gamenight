@@ -31,6 +31,7 @@ const TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
 
 const NOT_OPEN = "Le jeu de cartes n'est pas encore ouvert.";
 const NOT_MEMBER = "Tu dois être membre actif de la communauté pour utiliser le jeu de cartes.";
+const PARTNER_NOT_MEMBER = "Ton ami n'est pas membre de cette communauté.";
 
 export type DuplicateResult<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -164,7 +165,7 @@ export async function craftCard(
   return result;
 }
 
-/** Compte un échange pour `userId` dans la fenêtre de 24 h ; `false` au-delà du plafond. Même table que les autres plafonds partagés, dans la transaction. */
+/** Compte un échange pour `userId` dans le jour civil Europe/Paris (même jour que le booster quotidien) ; `false` au-delà du plafond. Même table que les autres plafonds partagés, dans la transaction. */
 async function consumeTradeSlot(tx: Tx, userId: string, nowMs: number): Promise<boolean> {
   const key = `tcg-trade:${userId}`;
   const windowStart = tradeWindowStart(nowMs);
@@ -204,7 +205,7 @@ export async function executeCardTrade(input: CardTradeInput): Promise<Duplicate
   const nowMs = input.now ?? Date.now();
   const result = await refusable<{ offeredCardId: string; requestedCardId: string; rarity: CardRarity }>(() => prisma.$transaction(async (tx) => {
     for (const userId of [initiatorId, partnerId].sort()) {
-      if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
+      if (!(await lockMember(tx, id, userId))) return { ok: false as const, error: userId === partnerId ? PARTNER_NOT_MEMBER : NOT_MEMBER };
     }
     const friendship = await tx.friendship.findUnique({ where: { pairKey: friendPairKey(initiatorId, partnerId) }, select: { status: true } });
     if (friendship?.status !== "ACCEPTED") return { ok: false as const, error: "Les échanges se font entre amis seulement." };

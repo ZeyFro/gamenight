@@ -1,4 +1,5 @@
 import type { CardRarity } from "@prisma/client";
+import { boosterDayKey } from "@/lib/tcg/booster-rules";
 
 /**
  * Règles pures des doublons du TCG (T05). Barèmes du cahier (T05) ; le reste est PROPOSÉ, À VALIDER PAR MAXIME.
@@ -23,9 +24,8 @@ export const CRAFT_FRAGMENT_COST: Readonly<Record<CardRarity, number>> = {
   LEGENDARY: RECYCLE_FRAGMENTS.LEGENDARY * CRAFT_COST_MULTIPLIER,
 };
 
-/** Échanges par joueur et par fenêtre de 24 h (cahier T05 : 3). Les deux parties sont comptées. */
+/** Échanges par joueur et par jour civil Europe/Paris (cahier T05 : 3), comme le booster quotidien. Les deux parties sont comptées. */
 export const TRADE_DAILY_CAP = 3;
-export const TRADE_WINDOW_MS = 24 * 3600 * 1000;
 
 /** Exemplaires qu'on garde toujours : on ne recycle ni n'échange jamais la dernière copie. */
 export const KEPT_COPIES = 1;
@@ -48,7 +48,12 @@ export function recycleGain(rarity: CardRarity, count: number): number {
   return RECYCLE_FRAGMENTS[rarity] * count;
 }
 
-/** Début de la fenêtre fixe de 24 h (alignée sur le jour UTC, comme les autres plafonds partagés) contenant `nowMs`. */
+/**
+ * Identifiant de la fenêtre d'échanges contenant `nowMs` : le jour civil Europe/Paris (`boosterDayKey`, jours de 23 h et 25 h
+ * inclus), représenté par le minuit UTC de cette date calendaire. Ce n'est PAS l'instant du minuit parisien : seul compte que deux
+ * instants du même jour Paris donnent la même valeur, et que les jours se suivent dans l'ordre (purge des fenêtres anciennes).
+ */
 export function tradeWindowStart(nowMs: number): Date {
-  return new Date(Math.floor(nowMs / TRADE_WINDOW_MS) * TRADE_WINDOW_MS);
+  const [year, month, day] = boosterDayKey(new Date(nowMs)).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
 }

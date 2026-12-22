@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { friendPairKey } from "@/lib/friends-rules";
 import { CRAFT_FRAGMENT_COST, TRADE_DAILY_CAP } from "@/lib/tcg/duplicate-rules";
+import { boosterDayKey } from "@/lib/tcg/booster-rules";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 vi.mock("@/lib/prisma", async () => {
@@ -12,6 +13,14 @@ vi.mock("@/lib/discord-level-up", () => ({ announceLevelUp: vi.fn(async () => un
 if (!TEST_DATABASE_URL) console.warn("[tcg-duplicates] Postgres local absent : intégrations SKIPPÉES.");
 
 type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
+
+/** Dernier minuit Europe/Paris avant `nowMs` (instant du premier changement de jour Paris), trouvé à la minute près. */
+function lastParisMidnightMs(nowMs: number): number {
+  let ms = Math.floor(nowMs / 60_000) * 60_000;
+  const today = boosterDayKey(new Date(ms));
+  while (boosterDayKey(new Date(ms - 60_000)) === today) ms -= 60_000;
+  return ms;
+}
 
 describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
   let db: import("@prisma/client").PrismaClient;
@@ -250,7 +259,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
 
     it("3 échanges par jour et par joueur, le 4e est refusé sans rien changer ; le lendemain c'est possible", async () => {
       const { a, b, ca, cb, trade } = await setup();
-      const now = Date.UTC(2027, 0, 5, 10, 0, 0);
+      const now = lastParisMidnightMs(Date.now()) + 10 * 3600_000;
       await db.cardInventory.updateMany({ data: { quantity: 10 } });
       for (let i = 0; i < TRADE_DAILY_CAP; i += 1) expect(await trade({ now })).toMatchObject({ ok: true });
       expect(await trade({ now })).toMatchObject({ ok: false });
@@ -259,9 +268,24 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
       expect(await trade({ now: now + 24 * 3600 * 1000 })).toMatchObject({ ok: true });
     });
 
+    it("le plafond suit le jour civil Paris : 3 échanges juste avant minuit Paris, le 4e juste après passe, un 4e le même jour Paris est refusé", async () => {
+      const { a, b, ca, cb, trade } = await setup();
+      await db.cardInventory.updateMany({ data: { quantity: 10 } });
+      const midnight = lastParisMidnightMs(Date.now());
+      const before = midnight - 20 * 60_000;
+      const after = midnight + 20 * 60_000;
+      for (let i = 0; i < TRADE_DAILY_CAP; i += 1) expect(await trade({ now: before })).toMatchObject({ ok: true });
+      expect(await trade({ now: before + 60_000 })).toMatchObject({ ok: false });
+      // Minuit Paris est passé (le jour UTC, lui, n'a pas changé) : nouveau jour, nouveaux créneaux.
+      for (let i = 0; i < TRADE_DAILY_CAP; i += 1) expect(await trade({ now: after })).toMatchObject({ ok: true });
+      expect(await trade({ now: after + 60_000 })).toMatchObject({ ok: false });
+      expect(await qty(a.id, ca.id)).toBe(10 - 2 * TRADE_DAILY_CAP);
+      expect(await qty(b.id, cb.id)).toBe(10 - 2 * TRADE_DAILY_CAP);
+    });
+
     it("le plafond du partenaire compte aussi, et un refus ne consomme aucun créneau", async () => {
       const { a, b, ca, cb } = await setup();
-      const now = Date.UTC(2027, 0, 5, 10, 0, 0);
+      const now = lastParisMidnightMs(Date.now()) + 10 * 3600_000;
       await db.cardInventory.updateMany({ data: { quantity: 10 } });
       const others = [await makeUser(), await makeUser(), await makeUser()];
       for (const o of others) {
@@ -285,6 +309,16 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
       expect(await qty(b.id, cb.id)).toBe(1);
       expect(await qty(a.id, cb.id)).toBe(1);
       expect(await qty(b.id, ca.id)).toBe(1);
+    });
+
+    it("partenaire non membre : message dédié (pas celui de l'initiateur) ; initiateur non membre : message inchangé", async () => {
+      const { a, b, trade } = await setup();
+      await db.membership.update({ where: { communityId_userId: { communityId, userId: b.id } }, data: { status: "REMOVED" } });
+      const partner = await trade();
+      expect(partner).toEqual({ ok: false, error: "Ton ami n'est pas membre de cette communauté." });
+      await db.membership.update({ where: { communityId_userId: { communityId, userId: b.id } }, data: { status: "ACTIVE" } });
+      await db.membership.update({ where: { communityId_userId: { communityId, userId: a.id } }, data: { status: "REMOVED" } });
+      expect(await trade()).toEqual({ ok: false, error: "Tu dois être membre actif de la communauté pour utiliser le jeu de cartes." });
     });
 
     it("refuse si un des deux n'est pas membre actif de la communauté", async () => {

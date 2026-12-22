@@ -7,6 +7,8 @@ import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { spendXpBalance } from "@/lib/xp-shop";
 import { plural } from "@/lib/plural";
+import { CREATE_SESSION_XP_WINDOW_MS, SESSION_VALIDATED_BONUS_DAILY_CAP } from "@/lib/xp";
+import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
@@ -14,6 +16,7 @@ import {
   BOOSTER_XP_PRICE,
   boosterDayKey,
   drawBooster,
+  sessionPlayedInstant,
   tallyDraw,
   type Rng,
 } from "@/lib/tcg/booster-rules";
@@ -27,6 +30,7 @@ import {
  *    VALIDATION de la soirée (avant qu'on y ait joué) et récompense déjà le booster « soirée validée ».
  *  - STEAM : une ligne `SteamPlayDay` avec du temps compté ce jour-là ET le réglage `steamPlayXpEnabled` toujours allumé
  *    (même confidentialité que R06 : un membre qui coupe le réglage ne reçoit plus rien, jamais de lecture Steam en plus).
+ * Le « jour joué » d'une soirée est celui de sa date de tenue (`sessionPlayedInstant`), pas celui de la saisie des résultats.
  * Idempotence : clé unique du registre `(communauté, membre, source, sourceId)` avec sourceId = jour (DAILY_PLAY), id de la
  * soirée (SESSION_VALIDATED) ou identifiant d'achat (XP_PURCHASE). Pas de rattrapage : un jour sans signal n'est jamais payé après coup.
  */
@@ -84,7 +88,7 @@ export async function creditBoosterInTx(
 
 export type DailyPlaySignal = "SESSION_PLAYED" | "STEAM";
 
-/** 1 booster gratuit pour ce jour Paris (voir l'en-tête du module). `true` seulement si un nouveau booster a été octroyé. */
+/** 1 booster gratuit pour le jour Paris de `now` (pour SESSION_PLAYED : l'instant du jour joué de la soirée, voir `sessionPlayedInstant`). `true` seulement si un nouveau booster a été octroyé. */
 export async function grantDailyPlayBooster(
   userId: string, communityId: string | null, signal: DailyPlaySignal, now: Date = new Date(),
 ): Promise<boolean> {
@@ -101,6 +105,19 @@ export async function grantDailyPlayBooster(
 }
 
 /**
+ * « Jour joué » d'une soirée dont les résultats viennent d'être saisis : le jour compté est celui de la TENUE de la soirée
+ * (`sessionPlayedInstant` : jamais au-delà d'aujourd'hui, rien au-delà de `DAILY_PLAY_MAX_LATE_DAYS` jours de retard), pas celui
+ * de la saisie. Même clé de registre que Steam (le jour) : un seul booster par jour joué, quelle que soit l'origine ou le retard.
+ */
+export async function grantSessionPlayedBooster(
+  userId: string, communityId: string | null, heldAt: Date, now: Date = new Date(),
+): Promise<boolean> {
+  const playedAt = sessionPlayedInstant(heldAt, now);
+  if (!playedAt) return false;
+  return grantDailyPlayBooster(userId, communityId, "SESSION_PLAYED", playedAt);
+}
+
+/**
  * +1 booster par soirée validée pour chaque joueur confirmé, idempotent par (soirée, membre). Même seuil que le bonus d'XP : moins
  * de 2 joueurs confirmés, rien. Branchée à `awardSessionValidatedBonus` (passage VOTING vers SCHEDULED). Pas de rattrapage.
  */
@@ -112,7 +129,17 @@ export async function grantSessionValidatedBoosters(
   if (unique.length < minParticipants) return 0;
   let granted = 0;
   for (const userId of unique) {
-    if (await grantBooster(userId, session.communityId, "SESSION_VALIDATED", session.id, now)) granted += 1;
+    // Même règle que l'XP « soirée validée » (`xpWindowCap`) : au plus SESSION_VALIDATED_BONUS_DAILY_CAP par joueur sur 24 h
+    // glissantes, comptés dans le registre. Le verrou `lockCommunityProgress` de grantBooster sérialise les octrois du membre.
+    // Au-delà du plafond : pas de booster, sans erreur (la soirée, elle, est validée normalement). Un rejeu de la même soirée
+    // reste idempotent (clé unique du registre), il n'est donc jamais compté deux fois.
+    const underCap = async (tx: Tx, id: string) => {
+      const recent = await scoped(tx, id).boosterLedger.count({
+        where: { communityId: id, userId, source: "SESSION_VALIDATED", createdAt: { gte: new Date(Date.now() - CREATE_SESSION_XP_WINDOW_MS) } },
+      });
+      return recent < SESSION_VALIDATED_BONUS_DAILY_CAP;
+    };
+    if (await grantBooster(userId, session.communityId, "SESSION_VALIDATED", session.id, now, underCap)) granted += 1;
   }
   return granted;
 }
@@ -197,7 +224,7 @@ export interface OpenedCard {
 }
 
 /**
- * Ouvre un booster : tirage de `BOOSTER_SIZE` cartes parmi les cartes ACTIVES. Aucune carte active = refus avant tout débit.
+ * Ouvre un booster : tirage de `BOOSTER_SIZE` cartes parmi les cartes ACTIVES et NON exclusives. Aucune carte tirable = refus avant tout débit.
  * Atomique : booster débité (jamais sous zéro, même en cas de double clic), cartes créditées, journal écrit, ou rien.
  */
 export async function openBooster(
@@ -211,7 +238,11 @@ export async function openBooster(
     // Même verrou que l'achat : les opérations d'un membre sont sérialisées, deux ouvertures simultanées ne lisent pas le même stock.
     await scopedDb.communityMemberStats.createMany({ data: [{ communityId: id, userId }], skipDuplicates: true });
     await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${id} AND "userId" = ${userId} FOR UPDATE`;
-    const pool = await tx.card.findMany({ where: { active: true }, select: { id: true, code: true, name: true, rarity: true } });
+    // Les cartes exclusives (`metadata.exclusive === true`) ne sortent jamais d'un booster : filtre en mémoire, la convention
+    // JSON n'ayant pas de colonne dédiée (même lecture que `isExclusiveCard`).
+    const pool = (await tx.card.findMany({ where: { active: true }, select: { id: true, code: true, name: true, rarity: true, metadata: true } }))
+      .filter((card) => !isExclusiveCard(card.metadata))
+      .map(({ id: cardId, code, name, rarity }) => ({ id: cardId, code, name, rarity }));
     if (pool.length === 0) return { ok: false as const, error: "Aucune carte n'est disponible pour le moment : ton booster est conservé." };
     const debited = await scopedDb.boosterBalance.updateMany({ where: { communityId: id, userId, count: { gte: 1 } }, data: { count: { decrement: 1 } } });
     if (debited.count === 0) return { ok: false as const, error: "Tu n'as aucun booster à ouvrir." };
