@@ -1,6 +1,6 @@
 # Cartes et missions : contrat pour les écrans
 
-Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucune route, aucune migration ici.** Les règles du jeu restent dans les services (`src/lib/tcg/`, `src/lib/missions/`) ; ces fonctions ne font que les relier à la session.
+Tout ce dont les futurs écrans ont besoin, côté serveur. Les règles du jeu restent dans les services (`src/lib/tcg/`, `src/lib/missions/`) ; ces fonctions ne font que les relier à la session.
 
 | Fichier | Contenu | À appeler depuis |
 |---|---|---|
@@ -71,7 +71,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 | `openDailyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters` | missions, boosters |
 | `openWeeklyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters`, `credited` (paliers ouverts d'un coup) | missions, boosters |
 
-- **Rafraîchir** : seul l'achat revalide aujourd'hui des pages (`/`, `/profil`, `/profil/boutique`, où le solde est affiché). Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
+- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; l'ouverture `/cartes` ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
 - **Double clic** : désactiver le bouton pendant l'attente. Deux achats réussis sont deux achats ; un booster, un doublon ou un coffre n'est jamais compté deux fois.
 - **Ouverture** : les cartes sont acquises dès la réponse. L'animation ne fait que les montrer, et l'interrompre ne perd rien.
 

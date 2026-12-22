@@ -16,7 +16,7 @@ import { cardInputSchema, craftInputSchema, noInputSchema, recycleInputSchema, s
 /**
  * Actions des cartes (contrat : docs/CARTES_MISSIONS_ECRANS.md). Une server action ne répond qu'à un POST : ne JAMAIS en appeler une
  * pendant un rendu, sinon une simple visite agirait (garde : `src/app/cartes/booster-opening-guard.test.ts`).
- * L'écran qui affiche ces données ajoutera son propre chemin à revalider : aucun n'existe encore.
+ * L'écran qui affiche ces données ajoute son propre chemin à revalider.
  */
 
 /** Plusieurs boosters ou doublons traités à la suite : un peu plus que les 10 actions par minute habituelles. */
@@ -29,16 +29,18 @@ export async function buyBoosterAction(): Promise<ActionResult<{ boosters: numbe
     ({ userId, communityId }) => purchaseBooster(userId, communityId),
   );
   // Le solde d'XP est affiché sur ces pages (mêmes chemins qu'un achat en boutique).
-  if (result.ok) for (const path of ["/", "/profil", "/profil/boutique"]) revalidatePath(path);
+  if (result.ok) for (const path of ["/", "/profil", "/profil/boutique", "/cartes"]) revalidatePath(path);
   return result;
 }
 
 /** Ouvre UN booster. Seul point d'entrée de l'ouverture. Les cartes sont déjà acquises quand la réponse arrive. */
 export async function openBoosterAction(): Promise<ActionResult<{ cards: OpenedCard[]; boostersLeft: number }>> {
-  return runMemberAction(
+  const result = await runMemberAction(
     { name: "tcgOpenBooster", enabled: isTcgEnabled(), schema: noInputSchema, input: undefined, rateLimit: BURST_LIMIT },
     ({ userId, communityId }) => openBooster(userId, communityId),
   );
+  if (result.ok) revalidatePath("/cartes");
+  return result;
 }
 
 export async function recycleCardAction(

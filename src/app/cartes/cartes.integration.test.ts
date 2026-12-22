@@ -216,6 +216,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(before.buyBlocker).toBeNull();
       for (let i = 1; i <= BOOSTER_DAILY_PURCHASE_CAP; i += 1) expect(await actions.buyBoosterAction()).toMatchObject({ ok: true, boosters: i });
       expect(mocks.revalidate.mock.calls.slice(0, 3)).toEqual([["/"], ["/profil"], ["/profil/boutique"]]);
+      expect(mocks.revalidate).toHaveBeenCalledWith("/cartes");
       expect(await actions.buyBoosterAction()).toMatchObject({ ok: false, reason: "refused", error: expect.stringContaining("Limite atteinte") });
       const after = ok(await reads.getBoosterScreen());
       expect(after).toMatchObject({ boosters: BOOSTER_DAILY_PURCHASE_CAP, purchasesLeftToday: 0, buyBlocker: { code: "daily_cap" } });
@@ -246,6 +247,17 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       });
       expect(result.cards.slice(1).every((drawn) => !drawn.isNew)).toBe(true);
       expect(await quantityOf(card.id)).toBe(BOOSTER_SIZE);
+    });
+
+    it("page fermée pendant l'animation : dès la réponse, tout est déjà dans l'album et le booster est débité", async () => {
+      const card = await makeCard("SUMMIT");
+      await giveBoosters(2);
+      expect(await actions.openBoosterAction()).toMatchObject({ ok: true, boostersLeft: 1 });
+      // Plus aucun appel du navigateur : c'est ce que voit le joueur en revenant.
+      const album = ok(await reads.getAlbumGameScreen("jeu-a"));
+      expect(album.cards).toEqual([expect.objectContaining({ cardId: card.id, quantity: BOOSTER_SIZE })]);
+      expect(ok(await reads.getBoosterScreen()).boosters).toBe(1);
+      expect(mocks.revalidate).toHaveBeenCalledWith("/cartes");
     });
 
     it("deux ouvertures simultanées avec un seul booster : une seule réussit", async () => {
