@@ -3,26 +3,59 @@ import { boosterDayKey } from "@/lib/tcg/booster-rules";
 
 /**
  * Règles pures des doublons du TCG (T05). Barèmes du cahier (T05) ; le reste est PROPOSÉ, À VALIDER PAR MAXIME.
- * Mythique et Sommet n'existent pas dans `CardRarity` : ils ne sont donc ni recyclables ni fabricables par construction.
+ * Mythique et Sommet n'ont PAS de barème de fragments (décision du propriétaire) : ni recyclables, ni fabricables, aucun solde de
+ * fragments. Fixer leur barème plus tard = retirer la rareté de l'ensemble ci-dessous ET ajouter sa ligne aux tables : tsc oblige
+ * les deux (les tables sont typées par `Exclude<CardRarity, …>`).
  */
 
-/** Fragments gagnés en recyclant UN doublon, par rareté (cahier T05 : 1 / 5 / 20 / 100). */
-export const RECYCLE_FRAGMENTS: Readonly<Record<CardRarity, number>> = {
+/** Raretés SANS barème de recyclage : le recyclage est refusé tant qu'il n'est pas fixé. */
+export const RARITIES_WITHOUT_RECYCLING = ["MYTHIC", "SUMMIT"] as const satisfies readonly CardRarity[];
+/** Raretés JAMAIS fabricables (décision du propriétaire, définitif : se retirer de cette liste est une décision de produit, pas de barème). */
+export const RARITIES_NEVER_CRAFTABLE = ["MYTHIC", "SUMMIT"] as const satisfies readonly CardRarity[];
+
+export type RecyclableRarity = Exclude<CardRarity, (typeof RARITIES_WITHOUT_RECYCLING)[number]>;
+export type CraftableRarity = Exclude<RecyclableRarity, (typeof RARITIES_NEVER_CRAFTABLE)[number]>;
+
+export const RECYCLE_REFUSAL = "Cette rareté ne peut pas encore être recyclée.";
+export const CRAFT_REFUSAL = "Cette rareté ne peut pas être fabriquée.";
+
+export function isRecyclableRarity(rarity: CardRarity): rarity is RecyclableRarity {
+  return !(RARITIES_WITHOUT_RECYCLING as readonly CardRarity[]).includes(rarity);
+}
+
+export function isCraftableRarity(rarity: CardRarity): rarity is CraftableRarity {
+  return isRecyclableRarity(rarity) && !(RARITIES_NEVER_CRAFTABLE as readonly CardRarity[]).includes(rarity);
+}
+
+const RECYCLE_TABLE: Readonly<Record<RecyclableRarity, number>> = {
   COMMON: 1,
   RARE: 5,
   EPIC: 20,
   LEGENDARY: 100,
 };
 
+/**
+ * Fragments gagnés en recyclant UN doublon, par rareté (cahier T05 : 1 / 5 / 20 / 100). Indexable par toute `CardRarity` : pas
+ * d'entrée (`undefined`) = pas de barème = non recyclable (Mythique, Sommet). La table interne est, elle, exhaustive sur `RecyclableRarity`.
+ */
+export const RECYCLE_FRAGMENTS: Readonly<Partial<Record<CardRarity, number>>> = RECYCLE_TABLE;
+
 /** Fabriquer une carte précise coûte 10 fois le gain de recyclage (cahier T05 : 10 / 50 / 200 / 1 000). */
 export const CRAFT_COST_MULTIPLIER = 10;
 
-export const CRAFT_FRAGMENT_COST: Readonly<Record<CardRarity, number>> = {
-  COMMON: RECYCLE_FRAGMENTS.COMMON * CRAFT_COST_MULTIPLIER,
-  RARE: RECYCLE_FRAGMENTS.RARE * CRAFT_COST_MULTIPLIER,
-  EPIC: RECYCLE_FRAGMENTS.EPIC * CRAFT_COST_MULTIPLIER,
-  LEGENDARY: RECYCLE_FRAGMENTS.LEGENDARY * CRAFT_COST_MULTIPLIER,
+const CRAFT_TABLE: Readonly<Record<CraftableRarity, number>> = {
+  COMMON: RECYCLE_TABLE.COMMON * CRAFT_COST_MULTIPLIER,
+  RARE: RECYCLE_TABLE.RARE * CRAFT_COST_MULTIPLIER,
+  EPIC: RECYCLE_TABLE.EPIC * CRAFT_COST_MULTIPLIER,
+  LEGENDARY: RECYCLE_TABLE.LEGENDARY * CRAFT_COST_MULTIPLIER,
 };
+
+/** Coût de fabrication (cahier T05 : 10 / 50 / 200 / 1 000). Indexable par toute `CardRarity` ; `undefined` = non fabricable. */
+export const CRAFT_FRAGMENT_COST: Readonly<Partial<Record<CardRarity, number>>> = CRAFT_TABLE;
+
+export function craftCost(rarity: CraftableRarity): number {
+  return CRAFT_TABLE[rarity];
+}
 
 /** Échanges par joueur et par jour civil Europe/Paris (cahier T05 : 3), comme le booster quotidien. Les deux parties sont comptées. */
 export const TRADE_DAILY_CAP = 3;
@@ -44,8 +77,8 @@ export function isExclusiveCard(metadata: unknown): boolean {
   return typeof metadata === "object" && metadata !== null && !Array.isArray(metadata) && (metadata as Record<string, unknown>).exclusive === true;
 }
 
-export function recycleGain(rarity: CardRarity, count: number): number {
-  return RECYCLE_FRAGMENTS[rarity] * count;
+export function recycleGain(rarity: RecyclableRarity, count: number): number {
+  return RECYCLE_TABLE[rarity] * count;
 }
 
 /**

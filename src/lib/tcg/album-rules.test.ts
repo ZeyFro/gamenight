@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ALBUM_DEFAULT_LIMIT,
+  ALBUM_RARITY_ORDER,
   ALBUM_MAX_LIMIT,
   buildAlbumTotals,
   compareAlbumEntries,
@@ -8,6 +9,7 @@ import {
   groupAlbumByRarity,
   isAlbumRarity,
   normalizeAlbumPaging,
+  rarityRank,
   type AlbumEntry,
 } from "@/lib/tcg/album-rules";
 import { isTcgUsagesActive, isTcgUsagesEnabled } from "@/lib/tcg/config";
@@ -108,7 +110,25 @@ describe("pagination et raretés", () => {
 
   it("reconnaît les raretés du catalogue", () => {
     expect(isAlbumRarity("RARE")).toBe(true);
-    expect(isAlbumRarity("MYTHIC")).toBe(false);
+    expect(isAlbumRarity("MYTHIC")).toBe(true);
+    expect(isAlbumRarity("SUMMIT")).toBe(true);
+    expect(isAlbumRarity("LEGENDAIRE")).toBe(false);
     expect(isAlbumRarity(undefined)).toBe(false);
+  });
+
+  it("ordre croissant des raretés : Mythique et Sommet en dernier", () => {
+    expect(ALBUM_RARITY_ORDER).toEqual(["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "SUMMIT"]);
+    expect(rarityRank("SUMMIT")).toBeGreaterThan(rarityRank("MYTHIC"));
+    expect(rarityRank("MYTHIC")).toBeGreaterThan(rarityRank("LEGENDARY"));
+    expect(compareAlbumEntries({ rarity: "MYTHIC", code: "a" }, { rarity: "LEGENDARY", code: "z" })).toBeGreaterThan(0);
+    expect(compareAlbumEntries({ rarity: "SUMMIT", code: "a" }, { rarity: "MYTHIC", code: "z" })).toBeGreaterThan(0);
+  });
+
+  it("totaux par rareté : six raretés, Mythique et Sommet comprises", () => {
+    const totals = buildAlbumTotals({ MYTHIC: 2, SUMMIT: 1 }, { MYTHIC: 1 });
+    expect(Object.keys(totals.byRarity)).toEqual([...ALBUM_RARITY_ORDER]);
+    expect(totals.byRarity.MYTHIC).toEqual({ owned: 1, total: 2, percent: 50 });
+    expect(totals.byRarity.SUMMIT).toEqual({ owned: 0, total: 1, percent: 0 });
+    expect(totals.overall).toEqual({ owned: 1, total: 3, percent: 33 });
   });
 });

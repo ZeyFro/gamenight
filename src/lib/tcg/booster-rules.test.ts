@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  BOOSTER_DAILY_PURCHASE_CAP, BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_XP_PRICE, availableRarities, boosterDayKey,
-  DAILY_PLAY_MAX_LATE_DAYS, drawBooster, drawRarity, sessionPlayedInstant, tallyDraw, type DrawableCard, type Rng,
+  BOOSTER_DAILY_PURCHASE_CAP, BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_WEIGHT_TOTAL, BOOSTER_XP_PRICE, RARITIES, availableRarities,
+  boosterDayKey, DAILY_PLAY_MAX_LATE_DAYS, drawBooster, drawRarity, resolveRarity, sessionPlayedInstant, tallyDraw, type DrawableCard, type Rng,
 } from "@/lib/tcg/booster-rules";
 import { isTcgEnabled } from "@/lib/tcg/config";
 
@@ -18,11 +18,23 @@ function seeded(seed: number): Rng {
 }
 
 describe("constantes proposées", () => {
-  it("les poids font 100 et la taille, le prix et le plafond sont positifs", () => {
-    expect(Object.values(BOOSTER_RARITY_WEIGHTS).reduce((a, b) => a + b, 0)).toBe(100);
+  it("les poids (pour mille) font exactement 1 000 = 100 % et la taille, le prix et le plafond sont positifs", () => {
+    expect(Object.values(BOOSTER_RARITY_WEIGHTS).reduce((a, b) => a + b, 0)).toBe(BOOSTER_WEIGHT_TOTAL);
+    expect(BOOSTER_WEIGHT_TOTAL).toBe(1000);
     expect(BOOSTER_SIZE).toBeGreaterThan(0);
     expect(BOOSTER_XP_PRICE).toBeGreaterThan(0);
     expect(BOOSTER_DAILY_PURCHASE_CAP).toBeGreaterThan(0);
+  });
+});
+
+describe("barème de tirage par carte (décision du propriétaire)", () => {
+  it("Sommet 0,1 % · Mythique 0,2 % · Légendaire 2 % · Épique 6 % · Rare 22 % · Commune 69,7 %", () => {
+    const percent = Object.fromEntries(Object.entries(BOOSTER_RARITY_WEIGHTS).map(([rarity, weight]) => [rarity, weight / 10]));
+    expect(percent).toEqual({ COMMON: 69.7, RARE: 22, EPIC: 6, LEGENDARY: 2, MYTHIC: 0.2, SUMMIT: 0.1 });
+  });
+  it("une clé de poids par rareté, dans l'ordre croissant (celui de l'enum et de l'album)", () => {
+    expect(RARITIES).toEqual(["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "SUMMIT"]);
+    expect(Object.keys(BOOSTER_RARITY_WEIGHTS)).toEqual([...RARITIES]);
   });
 });
 
@@ -39,28 +51,51 @@ describe("isTcgEnabled", () => {
 });
 
 describe("drawRarity", () => {
-  const all = ["COMMON", "RARE", "EPIC", "LEGENDARY"] as const;
-  it("respecte les bornes cumulées des poids (70 / 22 / 6 / 2)", () => {
-    expect(drawRarity(all, () => 0)).toBe("COMMON");
-    expect(drawRarity(all, () => 0.699)).toBe("COMMON");
-    expect(drawRarity(all, () => 0.7)).toBe("RARE");
-    expect(drawRarity(all, () => 0.919)).toBe("RARE");
-    expect(drawRarity(all, () => 0.92)).toBe("EPIC");
-    expect(drawRarity(all, () => 0.979)).toBe("EPIC");
-    expect(drawRarity(all, () => 0.98)).toBe("LEGENDARY");
-    expect(drawRarity(all, () => 0.999999)).toBe("LEGENDARY");
+  it("respecte les bornes cumulées des poids (697 / 220 / 60 / 20 / 2 / 1 pour mille)", () => {
+    const at = (permille: number) => drawRarity(() => permille / 1000);
+    expect(at(0)).toBe("COMMON");
+    expect(at(696.9)).toBe("COMMON");
+    expect(at(697)).toBe("RARE");
+    expect(at(916.9)).toBe("RARE");
+    expect(at(917)).toBe("EPIC");
+    expect(at(976.9)).toBe("EPIC");
+    expect(at(977)).toBe("LEGENDARY");
+    expect(at(996.9)).toBe("LEGENDARY");
+    expect(at(997)).toBe("MYTHIC");
+    expect(at(998.9)).toBe("MYTHIC");
+    expect(at(999)).toBe("SUMMIT");
+    expect(drawRarity(() => 0.999999999)).toBe("SUMMIT");
   });
-  it("renormalise sur les raretés disponibles et renvoie null sans rareté", () => {
-    expect(drawRarity(["COMMON", "LEGENDARY"], () => 0.99)).toBe("LEGENDARY");
-    expect(drawRarity(["COMMON", "LEGENDARY"], () => 0.95)).toBe("COMMON");
-    expect(drawRarity([], () => 0.5)).toBeNull();
-  });
-  it("les fréquences observées sur 20 000 tirages restent proches des probabilités", () => {
+  it("les fréquences observées sur 100 000 tirages restent proches des probabilités", () => {
     const rng = seeded(42);
-    const counts: Record<string, number> = { COMMON: 0, RARE: 0, EPIC: 0, LEGENDARY: 0 };
-    const n = 20_000;
-    for (let i = 0; i < n; i += 1) counts[drawRarity(all, rng) as string] += 1;
-    for (const rarity of all) expect(Math.abs(counts[rarity] / n - BOOSTER_RARITY_WEIGHTS[rarity] / 100)).toBeLessThan(0.01);
+    const counts: Record<string, number> = Object.fromEntries(RARITIES.map((r) => [r, 0]));
+    const n = 100_000;
+    for (let i = 0; i < n; i += 1) counts[drawRarity(rng)] += 1;
+    for (const rarity of RARITIES) {
+      const p = BOOSTER_RARITY_WEIGHTS[rarity] / BOOSTER_WEIGHT_TOTAL;
+      // 5 écarts-types binomiaux : faux positif négligeable, mais détecte un poids décalé d'un cran.
+      expect(Math.abs(counts[rarity] / n - p)).toBeLessThan(5 * Math.sqrt((p * (1 - p)) / n));
+    }
+  });
+});
+
+describe("resolveRarity : repli de rareté", () => {
+  it("rareté disponible : inchangée", () => {
+    expect(resolveRarity("EPIC", ["COMMON", "RARE", "EPIC"])).toBe("EPIC");
+  });
+  it("rareté vide : la rareté juste en dessous, puis plus bas si elle est vide aussi", () => {
+    expect(resolveRarity("SUMMIT", ["COMMON", "RARE", "EPIC", "LEGENDARY"])).toBe("LEGENDARY");
+    expect(resolveRarity("MYTHIC", ["COMMON", "RARE", "EPIC", "LEGENDARY"])).toBe("LEGENDARY");
+    expect(resolveRarity("LEGENDARY", ["COMMON", "RARE"])).toBe("RARE");
+    expect(resolveRarity("SUMMIT", ["COMMON"])).toBe("COMMON");
+  });
+  it("plus rien en dessous : remonte à la plus proche rareté disponible", () => {
+    expect(resolveRarity("COMMON", ["EPIC", "SUMMIT"])).toBe("EPIC");
+    expect(resolveRarity("RARE", ["LEGENDARY"])).toBe("LEGENDARY");
+    expect(resolveRarity("COMMON", ["MYTHIC", "SUMMIT"])).toBe("MYTHIC");
+  });
+  it("aucune rareté disponible : null", () => {
+    expect(resolveRarity("COMMON", [])).toBeNull();
   });
 });
 
@@ -75,11 +110,23 @@ describe("drawBooster", () => {
   it("un pool vide ne tire rien", () => {
     expect(drawBooster([], seeded(1))).toEqual([]);
   });
-  it("ignore une rareté sans carte : un catalogue sans légendaire ne tire jamais de légendaire", () => {
+  it("catalogue partiel : une rareté sans carte ne sort jamais, son tirage replie sur la rareté du dessous", () => {
     const pool = [card("c1", "COMMON"), card("r1", "RARE")];
     expect(availableRarities(pool)).toEqual(["COMMON", "RARE"]);
     const rng = seeded(3);
-    for (let i = 0; i < 200; i += 1) for (const drawn of drawBooster(pool, rng)) expect(["COMMON", "RARE"]).toContain(drawn.rarity);
+    let rares = 0;
+    let total = 0;
+    for (let i = 0; i < 2000; i += 1) for (const drawn of drawBooster(pool, rng)) {
+      expect(["COMMON", "RARE"]).toContain(drawn.rarity);
+      total += 1;
+      if (drawn.rarity === "RARE") rares += 1;
+    }
+    // Rare reçoit les tirages Rare + Épique + Légendaire + Mythique + Sommet = 30,3 % (plus de renormalisation des poids).
+    expect(Math.abs(rares / total - 0.303)).toBeLessThan(0.02);
+  });
+  it("catalogue sans Commune : le tirage Commune remonte à la plus proche rareté disponible", () => {
+    const drawn = drawBooster([card("e1", "EPIC")], () => 0, 1);
+    expect(drawn.map((c) => c.id)).toEqual(["e1"]);
   });
   it("une seule carte au catalogue : tous les emplacements la reçoivent, la quantité s'agrège", () => {
     const drawn = drawBooster([card("solo", "EPIC")], seeded(9), 4);

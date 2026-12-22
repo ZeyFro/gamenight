@@ -6,7 +6,7 @@ import { lockCommunityProgress } from "@/lib/member-stats";
 import { isTcgUsagesActive, XP_BOOST_DAILY_CAP } from "@/lib/tcg/config";
 import { boosterDayKey } from "@/lib/tcg/booster-rules";
 import { KEPT_COPIES, isExclusiveCard, spareCopies } from "@/lib/tcg/duplicate-rules";
-import { xpBoostFor } from "@/lib/tcg/xp-boost-rules";
+import { XP_BOOST_REFUSAL, hasXpBoost, xpBoostFor } from "@/lib/tcg/xp-boost-rules";
 
 /**
  * T06 PR 3 : consommer UN doublon pour un boost d'XP temporaire. Tout est SANS EFFET tant que `TCG_USAGES_ENABLED` (ET `TCG_ENABLED`) est éteint.
@@ -85,6 +85,8 @@ export async function consumeCardForXpBoost(
       const card = await tx.card.findUnique({ where: { id: cardId }, select: { rarity: true, metadata: true } });
       if (!card) return { ok: false as const, error: "Cette carte n'existe pas." };
       if (isExclusiveCard(card.metadata)) return { ok: false as const, error: "Une carte exclusive ne peut pas être consommée." };
+
+      if (!hasXpBoost(card.rarity)) return { ok: false as const, error: XP_BOOST_REFUSAL };
 
       const active = await scopedDb.cardXpBoost.findFirst({ where: { communityId: id, userId, expiresAt: { gt: now } }, select: { id: true } });
       if (active) return { ok: false as const, error: "Un boost d'XP est déjà actif : attends sa fin pour en activer un autre (ni prolongation, ni cumul)." };

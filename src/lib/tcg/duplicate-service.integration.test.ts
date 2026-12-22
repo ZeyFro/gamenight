@@ -12,7 +12,7 @@ vi.mock("@/lib/discord-level-up", () => ({ announceLevelUp: vi.fn(async () => un
 
 if (!TEST_DATABASE_URL) console.warn("[tcg-duplicates] Postgres local absent : intégrations SKIPPÉES.");
 
-type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
+type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" | "SUMMIT";
 
 /** Dernier minuit Europe/Paris avant `nowMs` (instant du premier changement de jour Paris), trouvé à la minute près. */
 function lastParisMidnightMs(nowMs: number): number {
@@ -143,11 +143,53 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
     });
   });
 
+  describe("Mythique et Sommet : sans barème de fragments", () => {
+    it.each(["MYTHIC", "SUMMIT"] as const)("une carte %s se crée et se possède, mais son recyclage est refusé sans aucune écriture", async (rarity) => {
+      const u = await makeUser();
+      const card = await makeCard(rarity);
+      await give(u.id, card.id, 3);
+      expect(await svc.recycleDuplicates(u.id, communityId, card.id)).toEqual({ ok: false, error: "Cette rareté ne peut pas encore être recyclée." });
+      expect(await qty(u.id, card.id)).toBe(3);
+      expect(await db.fragmentBalance.count()).toBe(0);
+    });
+
+    it.each(["MYTHIC", "SUMMIT"] as const)("une carte %s n'est jamais fabricable, même avec des fragments", async (rarity) => {
+      const u = await makeUser();
+      const card = await makeCard(rarity);
+      await giveFrags(u.id, "LEGENDARY", 100_000);
+      expect(await svc.craftCard(u.id, communityId, card.id)).toEqual({ ok: false, error: "Cette rareté ne peut pas être fabriquée." });
+      expect(await qty(u.id, card.id)).toBe(0);
+      expect(await frags(u.id, "LEGENDARY")).toBe(100_000);
+    });
+
+    it("les soldes de fragments n'ont que les quatre raretés à barème", async () => {
+      const u = await makeUser();
+      await giveFrags(u.id, "EPIC", 7);
+      expect(await svc.getFragmentBalances(u.id, communityId)).toEqual({ COMMON: 0, RARE: 0, EPIC: 7, LEGENDARY: 0 });
+    });
+
+    it.each(["MYTHIC", "SUMMIT"] as const)("échange de cartes %s : règles inchangées (même rareté, doublons, amis)", async (rarity) => {
+      const a = await makeUser();
+      const b = await makeUser();
+      await befriend(a.id, b.id);
+      const ca = await makeCard(rarity);
+      const cb = await makeCard(rarity);
+      await give(a.id, ca.id, 2);
+      await give(b.id, cb.id, 2);
+      expect(await svc.executeCardTrade({ initiatorId: a.id, partnerId: b.id, communityId, offeredCardId: ca.id, requestedCardId: cb.id })).toMatchObject({ ok: true, rarity });
+      expect(await qty(a.id, cb.id)).toBe(1);
+      expect(await qty(b.id, ca.id)).toBe(1);
+      const other = await makeCard(rarity === "MYTHIC" ? "SUMMIT" : "MYTHIC");
+      await give(b.id, other.id, 2);
+      expect(await svc.executeCardTrade({ initiatorId: a.id, partnerId: b.id, communityId, offeredCardId: ca.id, requestedCardId: other.id })).toMatchObject({ ok: false });
+    });
+  });
+
   describe("fabrication", () => {
     it.each(["COMMON", "RARE", "EPIC", "LEGENDARY"] as const)("une carte %s coûte 10 fois le recyclage", async (rarity) => {
       const u = await makeUser();
       const card = await makeCard(rarity);
-      const cost = CRAFT_FRAGMENT_COST[rarity];
+      const cost = CRAFT_FRAGMENT_COST[rarity] as number;
       await giveFrags(u.id, rarity, cost + 3);
       expect(await svc.craftCard(u.id, communityId, card.id)).toMatchObject({ ok: true, cost, fragments: 3, quantity: 1 });
       expect(await qty(u.id, card.id)).toBe(1);

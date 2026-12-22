@@ -14,15 +14,28 @@ export const BOOSTER_XP_PRICE = 150;
 /** Achats de boosters par membre et par jour civil Europe/Paris (proposé : 3, soit 450 XP au plus par jour). */
 export const BOOSTER_DAILY_PURCHASE_CAP = 3;
 
-/** Probabilité de tirage par rareté, pour chaque carte d'un booster (proposé : 70 / 22 / 6 / 2). Mythique et Sommet n'y sont jamais. */
+/**
+ * Raretés par ordre CROISSANT (même ordre que l'enum Prisma `CardRarity`, qui sert au tri de l'album). Sommet = cartes
+ * holographiques perso de la team The Tower.
+ */
+export const RARITIES: readonly CardRarity[] = ["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "SUMMIT"];
+
+/**
+ * Poids de tirage PAR CARTE, en pour mille (décision du propriétaire) : Commune 69,7 % · Rare 22 % · Épique 6 % · Légendaire 2 % ·
+ * Mythique 0,2 % · Sommet 0,1 %. Entiers (somme exacte = `BOOSTER_WEIGHT_TOTAL`, vérifiée par test) pour éviter les écarts de
+ * virgule flottante. Chaque carte d'une même rareté reste équiprobable.
+ */
 export const BOOSTER_RARITY_WEIGHTS: Readonly<Record<CardRarity, number>> = {
-  COMMON: 70,
-  RARE: 22,
-  EPIC: 6,
-  LEGENDARY: 2,
+  COMMON: 697,
+  RARE: 220,
+  EPIC: 60,
+  LEGENDARY: 20,
+  MYTHIC: 2,
+  SUMMIT: 1,
 };
 
-export const RARITIES: readonly CardRarity[] = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
+/** Somme des poids : 1 000 pour mille = 100 %. */
+export const BOOSTER_WEIGHT_TOTAL = 1000;
 
 /** Générateur aléatoire injectable : renvoie un réel dans [0, 1). */
 export type Rng = () => number;
@@ -68,25 +81,34 @@ export function sessionPlayedInstant(heldAt: Date, now: Date): Date | null {
   return parisDaysBetween(heldAt, now) > DAILY_PLAY_MAX_LATE_DAYS ? null : heldAt;
 }
 
-/**
- * Raretés réellement tirables : celles qui ont au moins une carte active. Les poids des autres sont ignorés (renormalisés),
- * pour qu'un catalogue encore incomplet (pas de légendaire livrée) ne bloque jamais l'ouverture.
- */
+/** Raretés qui ont au moins une carte dans `pool`, par ordre croissant. */
 export function availableRarities(pool: readonly DrawableCard[]): CardRarity[] {
   const present = new Set(pool.map((card) => card.rarity));
-  return RARITIES.filter((rarity) => present.has(rarity) && BOOSTER_RARITY_WEIGHTS[rarity] > 0);
+  return RARITIES.filter((rarity) => present.has(rarity));
 }
 
-/** Tire une rareté selon les poids restreints aux raretés disponibles. `null` si aucune. */
-export function drawRarity(available: readonly CardRarity[], rng: Rng): CardRarity | null {
-  if (available.length === 0) return null;
-  const total = available.reduce((sum, rarity) => sum + BOOSTER_RARITY_WEIGHTS[rarity], 0);
-  let cursor = rng() * total;
-  for (const rarity of available) {
+/** Tire une rareté selon les poids du barème complet (`BOOSTER_RARITY_WEIGHTS`), SANS tenir compte du catalogue : le repli est `resolveRarity`. */
+export function drawRarity(rng: Rng): CardRarity {
+  let cursor = rng() * BOOSTER_WEIGHT_TOTAL;
+  for (const rarity of RARITIES) {
     cursor -= BOOSTER_RARITY_WEIGHTS[rarity];
     if (cursor < 0) return rarity;
   }
-  return available[available.length - 1];
+  return RARITIES[RARITIES.length - 1];
+}
+
+/**
+ * Repli quand la rareté tirée n'a aucune carte (active, non exclusive) : la rareté JUSTE EN DESSOUS, puis plus bas si elle est vide
+ * aussi ; s'il n'y a plus rien en dessous, la plus proche rareté disponible AU-DESSUS. `null` si aucune rareté n'est disponible.
+ * Remplace l'ancienne renormalisation des poids : le repli ne s'applique qu'une fois, après le tirage.
+ */
+export function resolveRarity(drawn: CardRarity, available: readonly CardRarity[]): CardRarity | null {
+  if (available.length === 0) return null;
+  const present = new Set(available);
+  const index = RARITIES.indexOf(drawn);
+  for (let i = index; i >= 0; i -= 1) if (present.has(RARITIES[i])) return RARITIES[i];
+  for (let i = index + 1; i < RARITIES.length; i += 1) if (present.has(RARITIES[i])) return RARITIES[i];
+  return null;
 }
 
 function pickIndex(length: number, rng: Rng): number {
@@ -101,13 +123,10 @@ export function drawBooster(pool: readonly DrawableCard[], rng: Rng, size: numbe
   const available = availableRarities(pool);
   if (available.length === 0) return [];
   const byRarity = new Map<CardRarity, DrawableCard[]>();
-  for (const card of pool) {
-    if (!available.includes(card.rarity)) continue;
-    byRarity.set(card.rarity, [...(byRarity.get(card.rarity) ?? []), card]);
-  }
+  for (const card of pool) byRarity.set(card.rarity, [...(byRarity.get(card.rarity) ?? []), card]);
   const drawn: DrawnCard[] = [];
   for (let slot = 0; slot < size; slot += 1) {
-    const rarity = drawRarity(available, rng);
+    const rarity = resolveRarity(drawRarity(rng), available);
     const cards = rarity ? byRarity.get(rarity) : undefined;
     if (!cards || cards.length === 0) continue;
     drawn.push(cards[pickIndex(cards.length, rng)]);

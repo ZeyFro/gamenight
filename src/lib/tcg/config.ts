@@ -1,3 +1,5 @@
+import type { CardRarity } from "@prisma/client";
+
 /**
  * Interrupteur d'environnement du TCG (T04/T05), ÉTEINT par défaut : `TCG_ENABLED=true` l'allume (allumage dans Vercel par
  * ChatGPT, jamais par un agent). Helper UNIQUE : tout le service `src/lib/tcg/` et ses branchements aux événements existants
@@ -25,14 +27,18 @@ export function isTcgUsagesActive(): boolean {
 /**
  * T06 PR 3 — BOOST D'XP TEMPORAIRE par consommation d'un doublon. PARAMÈTRES PROPOSÉS, À VALIDER PAR MAXIME (le cahier ne les fixe pas).
  * Pourcentage (pas de valeur fixe) : suit le point d'attribution de C089 (+10 % Nitro) et pèse autant sur un vote de 2 XP que sur un gros gain.
- * Raretés absentes de l'enum (Mythique, Sommet) : non consommables par construction.
+ * Mythique et Sommet n'ont pas de barème : consommation REFUSÉE tant qu'il n'est pas fixé. Le fixer = retirer la rareté de
+ * `RARITIES_WITHOUT_XP_BOOST` et ajouter sa ligne ci-dessous (tsc oblige les deux).
  */
-export const XP_BOOST_BY_RARITY = {
+export const RARITIES_WITHOUT_XP_BOOST = ["MYTHIC", "SUMMIT"] as const satisfies readonly CardRarity[];
+export type XpBoostRarity = Exclude<CardRarity, (typeof RARITIES_WITHOUT_XP_BOOST)[number]>;
+
+export const XP_BOOST_BY_RARITY: Readonly<Record<XpBoostRarity, { readonly percent: number; readonly durationMs: number }>> = {
   COMMON: { percent: 5, durationMs: 1 * 3600 * 1000 },
   RARE: { percent: 10, durationMs: 3 * 3600 * 1000 },
   EPIC: { percent: 15, durationMs: 12 * 3600 * 1000 },
   LEGENDARY: { percent: 25, durationMs: 24 * 3600 * 1000 },
-} as const;
+};
 
 /** Plafond ABSOLU du bonus d'XP (carte et C089 confondus : on prend le plus grand, jamais la somme ni le produit). */
 export const XP_BOOST_MAX_PERCENT = 25;

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { boosterDayKey } from "@/lib/tcg/booster-rules";
 import {
   CRAFT_FRAGMENT_COST,
+  RARITIES_NEVER_CRAFTABLE,
+  RARITIES_WITHOUT_RECYCLING,
+  RECYCLE_REFUSAL,
+  isCraftableRarity,
+  isRecyclableRarity,
   RECYCLE_FRAGMENTS,
   TRADE_DAILY_CAP,
   isExclusiveCard,
@@ -26,6 +31,22 @@ describe("TCG : règles des doublons", () => {
 
   it("fabrication à 10 fois le recyclage : 10 / 50 / 200 / 1 000", () => {
     expect(CRAFT_FRAGMENT_COST).toEqual({ COMMON: 10, RARE: 50, EPIC: 200, LEGENDARY: 1000 });
+  });
+
+  it("Mythique et Sommet : ni recyclables, ni fabricables, aucun barème", () => {
+    for (const rarity of ["MYTHIC", "SUMMIT"] as const) {
+      expect(isRecyclableRarity(rarity)).toBe(false);
+      expect(isCraftableRarity(rarity)).toBe(false);
+      expect(RECYCLE_FRAGMENTS[rarity]).toBeUndefined();
+      expect(CRAFT_FRAGMENT_COST[rarity]).toBeUndefined();
+    }
+    for (const rarity of ["COMMON", "RARE", "EPIC", "LEGENDARY"] as const) {
+      expect(isRecyclableRarity(rarity)).toBe(true);
+      expect(isCraftableRarity(rarity)).toBe(true);
+    }
+    expect(RARITIES_WITHOUT_RECYCLING).toEqual(["MYTHIC", "SUMMIT"]);
+    expect(RARITIES_NEVER_CRAFTABLE).toEqual(["MYTHIC", "SUMMIT"]);
+    expect(RECYCLE_REFUSAL).toBe("Cette rareté ne peut pas encore être recyclée.");
   });
 
   it("on garde toujours une copie", () => {
