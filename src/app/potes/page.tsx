@@ -29,6 +29,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { BannerImage } from "@/components/BannerImage";
+import { bannerUrlForDisplay } from "@/lib/banner-animation";
 import { ColorDot } from "@/components/ColorDot";
 import { StreakFlame } from "@/components/StreakFlame";
 import { PullToRefresh } from "@/components/PullToRefresh";
@@ -285,7 +286,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                   >
                     <div className="relative">
                       <BannerImage
-                        url={pote.bannerUrl}
+                        url={bannerUrlForDisplay({ userId: pote.id, bannerUrl: pote.bannerUrl, xpLifetime: pote.xpLifetime })}
                         color={pote.color}
                         className="h-24 w-full sm:h-28"
                       />
