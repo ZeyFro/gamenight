@@ -4917,9 +4917,9 @@ model ShopOffer {
   @@index([weekKey, position])
 }
 
-// V03 (PR B) : achats de la boutique tournante, un par (communauté, membre, semaine, article). Collectif (communityId obligatoire, FK vers User comme les autres
+// V03 (PR B) : achats de la boutique tournante, une ligne par (communauté, membre, semaine, article) ; `quantity` = exemplaires achetés (3 boosters au plus par semaine, 1 pour le reste : `weeklyPurchaseLimit`). Collectif (communityId obligatoire, FK vers User comme les autres
 // tables de progression). L'UNIQUE (communityId, userId, weekKey, itemId) est la protection DE DERNIER RECOURS contre le double achat (le contrôle sous verrou de la
-// ligne de stats passe d'abord). `priceXp` copie le prix PAYÉ (celui de ShopOffer au moment de l'achat) ; `kind` et `itemId` copient l'offre. Écrit seulement par
+// ligne de stats passe d'abord). `priceXp` copie le prix UNITAIRE payé (celui de ShopOffer au moment de l'achat) ; `kind` et `itemId` copient l'offre. Écrit seulement par
 // `purchaseShopOffer` (src/lib/shop/purchase-service.ts). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
 model ShopPurchase {
   id          String   @id @default(cuid())
@@ -4930,6 +4930,7 @@ model ShopPurchase {
   kind        String   @db.VarChar(16)
   itemId      String   @db.VarChar(64)
   priceXp     Int
+  quantity    Int      @default(1)
   createdAt   DateTime @default(now())
 
   user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)

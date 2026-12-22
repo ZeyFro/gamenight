@@ -1,6 +1,6 @@
 # Boutique tournante (V03)
 
-Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pour brancher un écran : [API pour l'écran](#api-pour-lécran). Cinq PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
+Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pour brancher un écran : [API pour l'écran](#api-pour-lécran). Six PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine, **F** 3 boosters de la rotation par semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
 
 ## Décisions de Maxime (décembre 2026)
 
@@ -11,7 +11,8 @@ Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pou
 5. **Une offre publiée ne change plus en cours de semaine.** Aucun cron.
 6. **Aucune bannière dans la boutique** (ni tournante, ni permanente) : les joueurs importent la leur. `banner-season` reste une récompense gagnée.
 7. **Aucun cadre en vente** : `frame-pulse`, `frame-orbit`, `frame-nebula` et `frame-solar` sont retirés (les acheteurs les gardent). **24 auras** les remplacent (`src/lib/auras.ts`, type `FRAME_FX`) : 18 vendues par la rotation SEULEMENT, 6 à gagner, dont le Sommet, jamais en vente.
-8. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
+8. **3 boosters de la rotation par joueur et par semaine**, à 150 XP l'unité, en plus des 3 par jour du booster permanent.
+9. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
 
 ## Conventions
 
@@ -45,8 +46,9 @@ Si le prix d'un cosmétique change dans le code en cours de semaine, la boutique
 | Prix de la carte (`WEEKLY_CARD_PRICE_XP`), rareté (`WEEKLY_CARD_RARITY`), nombre de cosmétiques (`WEEKLY_COSMETIC_COUNT`) | `src/lib/shop/config.ts` |
 | Prix d'un cosmétique | `src/lib/xp-shop.ts` ou `src/lib/profile-cosmetics.ts` (commun avec la boutique permanente) |
 | Prix du booster | `BOOSTER_XP_PRICE`, `src/lib/tcg/booster-rules.ts` (commun avec l'achat permanent) |
+| Boosters de la rotation par joueur et par semaine (`WEEKLY_BOOSTER_LIMIT`, 3) | `src/lib/shop/config.ts` |
 
-Le changement s'applique à la prochaine semaine publiée.
+Le changement s'applique à la prochaine semaine publiée, sauf `WEEKLY_BOOSTER_LIMIT` : dès le déploiement, semaine en cours comprise, sans migration.
 
 ## Retirer un cosmétique de la vente
 
@@ -70,19 +72,27 @@ Services seuls (actions : [API pour l'écran](#api-pour-lécran)). Interrupteur 
 
 ### Table `ShopPurchase` (migration `20261222110000_shop_purchase`, retour arrière dans `prisma/rollbacks/`)
 
-`id`, `communityId`, `userId` (FK `User`, cascade), `weekKey`, `offerId` (FK `ShopOffer`, restrict), `kind`, `itemId`, `priceXp` (copie du prix PAYÉ). **UNIQUE (`communityId`, `userId`, `weekKey`, `itemId`)** : protection de dernier recours contre le double achat. Collectif (`communityId` obligatoire, client scopé), exportée et supprimée avec le compte.
+`id`, `communityId`, `userId` (FK `User`, cascade), `weekKey`, `offerId` (FK `ShopOffer`, restrict), `kind`, `itemId`, `priceXp` (copie du prix UNITAIRE payé), `quantity` (exemplaires achetés, 1 par défaut ; migration `20261222140000_shop_purchase_quantity`). **UNIQUE (`communityId`, `userId`, `weekKey`, `itemId`)** : protection de dernier recours contre le double achat. Collectif (`communityId` obligatoire, client scopé), exportée et supprimée avec le compte.
 
-### `purchaseShopOffer(userId, communityId, offerId, now?)` (`src/lib/shop/purchase-service.ts`)
+Une ligne cumule les achats d'un article sur la semaine : `createdAt` est la date du premier, et le total payé vaut `priceXp × quantity` tant que le prix de l'offre n'est pas modifié à la main en base (une offre publiée est figée). Le détail par exemplaire (date, montant) est dans `XpEvent` et `BoosterLedger`.
 
-Statuts : `purchased`, `already_owned`, `insufficient`, `not_current`, `disabled`, `invalid`, `busy`.
+### `purchaseShopOffer(userId, communityId, offerId, now?, alreadyPurchased = 0)` (`src/lib/shop/purchase-service.ts`)
+
+Statuts : `purchased`, `already_owned`, `limit_reached`, `insufficient`, `not_current`, `disabled`, `invalid`, `busy`.
 
 - Le prix est lu dans `ShopOffer.priceXp` DANS la transaction, jamais fourni par l'appelant. Seule une offre de la semaine COURANTE (`getShopWeek(now)`, Europe/Paris) s'achète ; l'aperçu et les semaines passées donnent `not_current`.
 - Transaction calquée sur `buyShopItem` : délai 15 s, `lock_timeout` 8 s (`busy` sur 55P03, rien d'écrit), `lockCommunityProgress` (communauté ACTIVE et membre ACTIF, sinon `invalid`), `SELECT … FOR UPDATE` sur `CommunityMemberStats`.
-- Débit par `spendXpBalance` : `xpBalance` SEUL (`xpTotal` et `xpLifetime` ne baissent jamais), ledger `SHOP_BALANCE_PURCHASE`, `sourceId` = `shop-offer:<weekKey>:<itemId>`. Jamais de solde négatif.
+- Débit par `spendXpBalance` : `xpBalance` SEUL (`xpTotal` et `xpLifetime` ne baissent jamais), ledger `SHOP_BALANCE_PURCHASE`, `sourceId` = `shop-offer:<weekKey>:<itemId>`, puis `:2` et `:3` pour les exemplaires suivants (le même pour l'octroi). Jamais de solde négatif.
 - Un cosmétique de profil est refusé (`disabled`) quand `PROFILE_CUSTOMIZATION_ENABLED` est éteint, comme à la lecture.
-- Double achat : contrôle sous verrou (achat de la semaine, cosmétique déjà acheté, droit actif via `resolveOwnedIds`) puis UNIQUE ; un appel rejoué ou concurrent donne `already_owned` sans second débit. Un cosmétique déjà possédé (acheté en boutique permanente, gagné ou attribué) donne `already_owned` sans débit.
+- **Double clic** : l'appelant transmet `alreadyPurchased`, le nombre d'exemplaires déjà achetés cette semaine qu'il a **affiché** (`getWeeklyPurchases`). Sous verrou, s'il diffère du nombre réel, la réponse est `already_owned` sans débit : des requêtes identiques n'achètent qu'une fois. Une page doit donc envoyer la valeur affichée, jamais une valeur relue au moment du clic.
+- **Limite** (`weeklyPurchaseLimit`) : 3 boosters, 1 carte, 1 de chaque cosmétique. Nombre annoncé exact mais limite atteinte : `limit_reached`, sans débit.
+- Double achat : contrôle sous verrou (nombre acheté cette semaine, cosmétique déjà acheté, droit actif via `resolveOwnedIds`) puis UNIQUE ; un appel rejoué ou concurrent donne `already_owned` sans second débit. Un cosmétique déjà possédé (acheté en boutique permanente, gagné ou attribué) donne `already_owned` sans débit.
 - `COSMETIC` : crée la ligne `CommunityMemberCosmetic` (si absente) et la ligne `ShopPurchase`.
 - `BOOSTER` et `WEEKLY_CARD` : voir ci-dessous.
+
+### `getWeeklyPurchases(userId, communityId, now?)` (`src/lib/shop/weekly-purchases-service.ts`)
+
+Lecture seule : `{ enabled: false, items: [] }` si éteint, sinon `{ enabled: true, weekKey, items }` de `{ offerId, itemId, kind, purchased, limit }`, une entrée par offre publiée de la semaine courante, même jamais achetée. À appeler après `getShopRotation`, qui publie la semaine et masque ce qui n'est pas vendable. Un cosmétique acquis hors rotation compte 0 : sa possession se lit dans `getShopInventory`.
 
 ### Booster et carte de la semaine (PR E)
 
@@ -91,7 +101,8 @@ Le TCG donne l'article (`grantBoosterInTx`, `grantCardInTx` : [CARTES_OCTROI_BOU
 | Cas | Statut | Débit |
 | --- | --- | --- |
 | `TCG_ENABLED` éteint | `disabled` | non |
-| Déjà acheté cette semaine | `already_owned` | non |
+| Nombre déjà acheté différent de `alreadyPurchased` (double clic, page périmée) | `already_owned` | non |
+| 3 boosters ou 1 carte déjà achetés cette semaine | `limit_reached` | non |
 | Carte absente, inactive, exclusive ou qui n'est plus Légendaire (`isEligibleWeeklyCard`) | `invalid` | non |
 | Octroi refusé : `tcg_disabled` | `disabled` | annulé |
 | Octroi refusé : `already_granted` | `already_owned` | annulé |
@@ -102,7 +113,7 @@ Le TCG donne l'article (`grantBoosterInTx`, `grantCardInTx` : [CARTES_OCTROI_BOU
 - `ShopOffer.itemId` d'une carte est `Card.id` ; l'achat relit la carte et passe son `code` au TCG. La carte est verrouillée (`FOR SHARE`) pendant l'achat : une carte qui passe Mythique au même instant n'est pas vendue.
 - Une erreur inattendue remonte : rien n'est écrit.
 
-**Limite : 1 booster de la rotation par joueur et par semaine** (valeur par défaut, à confirmer par Maxime), en plus des 3 achats quotidiens du booster permanent, qu'elle ne consomme pas. Elle vient de l'UNIQUE de `ShopPurchase` (`communityId`, `userId`, `weekKey`, `itemId`), comme pour la carte. Pour en vendre plusieurs par semaine : une migration qui ajoute un numéro d'achat à cette clé, ce même numéro dans `shopOfferSourceId` (sinon le TCG répond `already_granted`), et un comptage à la place du contrôle « déjà acheté » dans `purchaseShopOffer`.
+**Limite : 3 boosters de la rotation par joueur et par semaine** (décision de Maxime), en plus des 3 achats quotidiens du booster permanent, qu'elle ne consomme pas ; 1 seule carte. Pour la changer : `WEEKLY_BOOSTER_LIMIT` dans `src/lib/shop/config.ts`, rien d'autre. Le premier achat crée la ligne `ShopPurchase`, les suivants augmentent `quantity`.
 
 ### `getShopInventory(userId, communityId, now?)` (`src/lib/shop/inventory-service.ts`)
 
@@ -119,7 +130,7 @@ Règle de possession unique : `resolveOwnedIds`. Tri : plus récent d'abord.
 
 ### Tests
 
-`purchase-service.test.ts` (base simulée : statuts, prix lu en base, semaine à l'heure de Paris, verrou) ; `purchase-service.integration.test.ts` (Postgres local : achats concurrents = un seul débit, insuffisant sans écriture, `xpTotal` / `xpLifetime` inchangés, solde = somme du ledger, semaine suivante refusée, communauté isolée, déjà possédé, interrupteur éteint, verrou externe = `busy`). Les prix des tests sont fictifs. `purchase-tcg.integration.test.ts` : booster et carte de la semaine (octroi, concurrence, refus après débit annulé, carte devenue non éligible, plafond quotidien intact, semaine suivante, isolation).
+`purchase-service.test.ts` (base simulée : statuts, prix lu en base, semaine à l'heure de Paris, verrou) ; `purchase-service.integration.test.ts` (Postgres local : achats concurrents = un seul débit, insuffisant sans écriture, `xpTotal` / `xpLifetime` inchangés, solde = somme du ledger, semaine suivante refusée, communauté isolée, déjà possédé, interrupteur éteint, verrou externe = `busy`). Les prix des tests sont fictifs. `purchase-tcg.integration.test.ts` : booster et carte de la semaine (octroi, concurrence, refus après débit annulé, carte devenue non éligible, plafond quotidien intact, 3 boosters puis `limit_reached`, requêtes identiques simultanées, semaine suivante, isolation, export et suppression du compte).
 
 ## Équipement (PR C)
 
@@ -160,7 +171,7 @@ Mêmes conventions que les cartes ([CARTES_MISSIONS_ECRANS.md](CARTES_MISSIONS_E
 | Champ | Contenu |
 | --- | --- |
 | `xpBalance` | solde dépensable |
-| `current` | `weekKey`, `endsAt` et `msRemaining` (compte à rebours), `offers` avec `id`, `owned`, `purchasedThisWeek`, `affordable`, `buyBlocker` (`null` = achetable, sinon `code` et `message`) |
+| `current` | `weekKey`, `endsAt` et `msRemaining` (compte à rebours), `offers` avec `id`, `owned`, `purchased` et `limit` (exemplaires de la semaine), `affordable`, `buyBlocker` (`null` = achetable, sinon `code` et `message`) |
 | `next` | `weekKey`, `startsAt`, `notice`, `offers` sans `id` (non achetables) |
 | `inventory` | cosmétiques possédés : `source`, `acquiredAt`, `equipped`, `canEquip` |
 | `equipped` | choix enregistrés, un par type au plus |
@@ -173,12 +184,12 @@ Mêmes conventions que les cartes ([CARTES_MISSIONS_ECRANS.md](CARTES_MISSIONS_E
 
 | Action | Effet | Limite |
 | --- | --- | --- |
-| `buyShopOfferAction({ offerId })` | achète une offre de la semaine courante | 10 par minute |
+| `buyShopOfferAction({ offerId, alreadyPurchased })` | achète un exemplaire d'une offre de la semaine courante | 10 par minute |
 | `equipShopCosmeticAction({ itemId })` | équipe, remplace celui du même type | 20 par minute (commune avec retirer) |
 | `unequipShopCosmeticAction({ itemId })` | retire CET article ; s'il n'est pas équipé, rien ne change et la réponse est `ok` | idem |
 
 - Succès : `{ ok: true }` ; les pages concernées sont revalidées, le nouveau solde vient de la lecture. Refus : `error` est une phrase affichable.
-- Double clic : un seul débit, le second appel est refusé (`aucun XP n'a été débité`). Désactiver le bouton pendant l'attente.
+- `alreadyPurchased` : la valeur `purchased` AFFICHÉE. Double clic : un seul débit, le second appel envoie le même nombre et est refusé. Désactiver le bouton pendant l'attente.
 - Le prix ne s'envoie jamais : une offre publiée est figée, donc le prix affiché est le prix débité. Page restée ouverte après le lundi 00:00 : refus « La boutique a changé de semaine ».
 
 Test : `src/app/profil/boutique/rotation.integration.test.ts`.

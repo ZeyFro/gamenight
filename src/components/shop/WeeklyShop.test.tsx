@@ -10,7 +10,7 @@ import { WeeklyShop } from "./WeeklyShop";
 const cosmetic = { itemId: "aura-aube", cosmeticKind: "FRAME_FX" as const, typeLabel: "Aura", name: "Aube", description: "Soleil.", value: null };
 const offer: ShopCurrentOffer = {
   id: "o1", kind: "COSMETIC", itemId: "aura-aube", typeLabel: "Aura", name: "Aube", description: "Soleil.", rarity: null, priceXp: 400, cosmetic, card: null,
-  owned: false, purchasedThisWeek: false, affordable: true, buyBlocker: null,
+  owned: false, purchased: 0, limit: 1, affordable: true, buyBlocker: null,
 };
 const identity = buildIdentity({ user: { discordName: "Moi", discordAvatar: null, bannerUrl: null, xpLifetime: 0 }, presentation: null, equipped: null });
 const render = (offers: ShopCurrentOffer[], inventory: ShopInventoryEntry[] = []) => {
@@ -36,6 +36,12 @@ describe("boutique de la semaine", () => {
     const owned = render([{ ...offer, owned: true, buyBlocker: { code: "already_owned", message: "Tu possèdes déjà cet article." } }], [{ ...cosmetic, source: "EARNED", acquiredAt: null, equipped: false, canEquip: true }]);
     expect(owned).toContain('aria-label="Aube, Aura, Possédé"');
     expect(owned).toContain("À moi · 1");
+  });
+
+  it("booster : compteur de la semaine tant que la limite n'est pas atteinte", () => {
+    const booster: ShopCurrentOffer = { ...offer, id: "o2", kind: "BOOSTER", itemId: "tcg-booster", typeLabel: "Booster", name: "Booster de cartes", priceXp: 150, cosmetic: null, purchased: 1, limit: 3 };
+    expect(render([booster])).toContain('aria-label="Booster de cartes, Booster, 150 XP · 1/3"');
+    expect(render([{ ...booster, purchased: 3 }])).toContain('aria-label="Booster de cartes, Booster, Acheté"');
   });
 
   it("semaine sans offre : message, pas de grille vide", () => {
