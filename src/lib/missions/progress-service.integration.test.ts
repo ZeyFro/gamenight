@@ -30,7 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : progression (Postgres local)", (
   beforeEach(async () => {
     vi.stubEnv("MISSIONS_ENABLED", "true");
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "false");
-    await db.$executeRawUnsafe('TRUNCATE "MissionAssignment", "BoosterLedger", "BoosterBalance", "CommunityMemberStats", "XpEvent", "Membership", "Community", "User" CASCADE');
+    await db.$executeRawUnsafe('TRUNCATE "CardInventory", "Card", "MissionAssignment", "BoosterLedger", "BoosterBalance", "CommunityMemberStats", "XpEvent", "Membership", "Community", "User" CASCADE');
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
@@ -95,13 +95,11 @@ const rows = (scope?: Scope) => db.missionAssignment.findMany({ where: scope ? {
   });
 
   it("première action du jour : les missions sont générées à la volée puis comptées", async () => {
-    // Ni Steam ni TCG : seule « soirée validée » est proposable (une mission du jour, une de la semaine).
+    // Ni Steam ni TCG ni jeu à voter : aucune mission du jour ; « soirée validée » et « proposer un jeu » en semaine.
     const out = await record("SESSION_VALIDATED", 1);
     const all = await rows();
-    expect(all.map(r => [r.scope, r.missionType])).toEqual([["DAILY", "SESSION_VALIDATED"], ["WEEKLY", "SESSION_VALIDATED"]]);
-    expect(all[0]).toMatchObject({ progress: 1, status: "COMPLETED" });
-    expect(all[1].progress).toBe(1);
-    expect(out.updated).toBe(2);
+    expect(all.map(r => [r.scope, r.missionType, r.progress]).sort()).toEqual([["WEEKLY", "SESSION_VALIDATED", 1], ["WEEKLY", "WISHLIST_PROPOSED", 0]]);
+    expect(out.updated).toBe(1);
   });
 
   it("type Steam : sans partage Steam, aucune progression et aucune génération", async () => {
@@ -145,11 +143,13 @@ const rows = (scope?: Scope) => db.missionAssignment.findMany({ where: scope ? {
 
   it("de bout en bout : missions du jour terminées par évènements, puis le coffre donne +1 booster (TCG et missions allumés)", async () => {
     vi.stubEnv("TCG_ENABLED", "true");
-    // Sans Steam, TCG allumé : exactement 3 types proposables au jour (soirée validée, booster ouvert, recyclage).
+    // Sans Steam, TCG allumé, avec des doublons : 2 types proposables au jour (booster ouvert, recyclage) ; « soirée validée » est hebdomadaire.
+    const card = await db.card.create({ data: { code: "e2e-dup", name: "Carte", rarity: "COMMON" } });
+    await db.cardInventory.create({ data: { communityId, userId, cardId: card.id, quantity: 6 } });
     const ensured = await svc.ensureMissionsForUser(userId, communityId, MONDAY, { tcgUsable: true });
     expect(ensured).toMatchObject({ ok: true });
     const daily = await db.missionAssignment.findMany({ where: { scope: "DAILY" }, orderBy: { slot: "asc" } });
-    expect(daily).toHaveLength(3);
+    expect(daily.map(d => d.missionType).sort()).toEqual(["BOOSTER_OPENED", "CARD_RECYCLED"]);
     expect((await svc.claimDailyChest(userId, communityId, MONDAY, { tcgUsable: true })).ok).toBe(false);
     for (const mission of daily) await record(mission.missionType, mission.target);
     expect((await db.missionAssignment.findMany({ where: { scope: "DAILY" } })).every(r => r.status === "COMPLETED")).toBe(true);

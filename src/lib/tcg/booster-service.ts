@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import type { BoosterSource, CardRarity, Prisma } from "@prisma/client";
+import type { BoosterSource, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
@@ -9,6 +9,7 @@ import { spendXpBalance } from "@/lib/xp-shop";
 import { plural } from "@/lib/plural";
 import { CREATE_SESSION_XP_WINDOW_MS, SESSION_VALIDATED_BONUS_DAILY_CAP } from "@/lib/xp";
 import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
+import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
@@ -215,11 +216,7 @@ export async function purchaseBooster(
   }, TX_OPTIONS);
 }
 
-export interface OpenedCard {
-  cardId: string;
-  code: string;
-  name: string;
-  rarity: CardRarity;
+export interface OpenedCard extends CardView {
   /** Première copie de cette carte pour le membre. */
   isNew: boolean;
 }
@@ -241,9 +238,7 @@ export async function openBooster(
     await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${id} AND "userId" = ${userId} FOR UPDATE`;
     // Les cartes exclusives (`metadata.exclusive === true`) ne sortent jamais d'un booster : filtre en mémoire, la convention
     // JSON n'ayant pas de colonne dédiée (même lecture que `isExclusiveCard`).
-    const pool = (await tx.card.findMany({ where: { active: true }, select: { id: true, code: true, name: true, rarity: true, metadata: true } }))
-      .filter((card) => !isExclusiveCard(card.metadata))
-      .map(({ id: cardId, code, name, rarity }) => ({ id: cardId, code, name, rarity }));
+    const pool = (await tx.card.findMany({ where: { active: true }, select: CARD_VIEW_SELECT })).filter((card) => !isExclusiveCard(card.metadata));
     if (pool.length === 0) return { ok: false as const, error: "Aucune carte n'est disponible pour le moment : ton booster est conservé." };
     const debited = await scopedDb.boosterBalance.updateMany({ where: { communityId: id, userId, count: { gte: 1 } }, data: { count: { decrement: 1 } } });
     if (debited.count === 0) return { ok: false as const, error: "Tu n'as aucun booster à ouvrir." };
@@ -263,7 +258,7 @@ export async function openBooster(
     const cards: OpenedCard[] = drawn.map((card) => {
       const isNew = !seen.has(card.id);
       seen.add(card.id);
-      return { cardId: card.id, code: card.code, name: card.name, rarity: card.rarity, isNew };
+      return { ...toCardView(card), isNew };
     });
     await scopedDb.boosterOpening.create({ data: { communityId: id, userId, cards: drawn.map((c) => ({ cardId: c.id, code: c.code, rarity: c.rarity })) } });
     const left = await scopedDb.boosterBalance.findUniqueOrThrow({ where: { communityId_userId: { communityId: id, userId } } });

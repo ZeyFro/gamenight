@@ -113,9 +113,12 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : branchements aux évènements h�
     expect(await progressOf(a.id, "CARD_RECYCLED", "WEEKLY")).toBe(2);
 
     await db.fragmentBalance.updateMany({ where: { communityId, userId: a.id, rarity: "COMMON" }, data: { amount: 100 } });
-    expect((await dup.craftCard(a.id, communityId, c2.id)).ok).toBe(true);
+    // c1 est possédée : la seule carte manquante de « a » est c2.
+    expect(await dup.craftMissingCard(a.id, communityId, { gameKey: "autres", rarity: "COMMON" })).toMatchObject({ ok: true, card: { cardId: c2.id } });
     expect(await progressOf(a.id, "CARD_CRAFTED", "WEEKLY")).toBe(1);
-    expect((await dup.craftCard(b.id, communityId, c2.id)).ok).toBe(false); // pas de fragments
+    expect((await dup.craftMissingCard(a.id, communityId, { gameKey: "autres", rarity: "COMMON" })).ok).toBe(false); // plus rien ne manque
+    expect(await progressOf(a.id, "CARD_CRAFTED", "WEEKLY")).toBe(1);
+    expect((await dup.craftMissingCard(b.id, communityId, { gameKey: "autres", rarity: "COMMON" })).ok).toBe(false); // pas de fragments
     expect(await progressOf(b.id, "CARD_CRAFTED", "WEEKLY")).toBe(0);
 
     const trade = { initiatorId: a.id, partnerId: b.id, communityId, offeredCardId: c1.id, requestedCardId: c2.id };

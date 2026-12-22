@@ -5,6 +5,7 @@ import {
   RARITIES_NEVER_CRAFTABLE,
   RARITIES_WITHOUT_RECYCLING,
   RECYCLE_REFUSAL,
+  craftBlocker,
   isCraftableRarity,
   isRecyclableRarity,
   RECYCLE_FRAGMENTS,
@@ -47,6 +48,17 @@ describe("TCG : règles des doublons", () => {
     expect(RARITIES_WITHOUT_RECYCLING).toEqual(["MYTHIC", "SUMMIT"]);
     expect(RARITIES_NEVER_CRAFTABLE).toEqual(["MYTHIC", "SUMMIT"]);
     expect(RECYCLE_REFUSAL).toBe("Cette rareté ne peut pas encore être recyclée.");
+  });
+
+  it("fabrication : possible, rien ne manque (avec ou sans exclusives), fragments insuffisants", () => {
+    const base = { rarity: "RARE" as const, missing: 3, missingExclusive: 2, fragments: 50 };
+    expect(craftBlocker(base)).toBeNull();
+    expect(craftBlocker({ ...base, fragments: 49 })).toEqual({ code: "insufficient_fragments", message: "Fragments insuffisants : cette fabrication coûte 50 fragments, tu en as 49." });
+    // Rien ne manque : cette raison passe avant les fragments.
+    const nothing = "Il ne te manque aucune carte à fabriquer dans cette rareté de ce jeu.";
+    expect(craftBlocker({ ...base, missing: 0, missingExclusive: 0, fragments: 0 })).toEqual({ code: "nothing_missing", message: nothing });
+    expect(craftBlocker({ ...base, missing: 0, missingExclusive: 1 })?.message).toBe(`${nothing} Il te manque encore 1 carte exclusive de ce jeu, impossible à fabriquer.`);
+    expect(craftBlocker({ ...base, missing: 0 })?.message).toBe(`${nothing} Il te manque encore 2 cartes exclusives de ce jeu, impossibles à fabriquer.`);
   });
 
   it("on garde toujours une copie", () => {
