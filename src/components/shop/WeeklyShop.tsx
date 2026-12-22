@@ -141,8 +141,9 @@ export function WeeklyShop({ screen, identity }: { screen: WeeklyShopScreen; ide
               <li key={entry.key}>
                 <button type="button" aria-pressed={entry.key === picked} onClick={() => pick(entry)} className="gn-product" aria-label={`${entry.name}, ${entry.typeLabel}, ${entry.note}`}>
                   <Picture entry={entry} identity={identity} />
-                  <span className="flex items-start justify-between gap-2"><b className="min-w-0 break-words">{entry.name}</b><span className="shrink-0 text-sm font-semibold text-accent">{entry.note}</span></span>
-                  <span className="text-xs text-muted">{[entry.typeLabel, rarityLabel(entry)].filter(Boolean).join(" · ")}</span>
+                  <b className="break-words px-1">{entry.name}</b>
+                  <span className="px-1 text-xs text-muted">{[entry.typeLabel, rarityLabel(entry)].filter(Boolean).join(" · ")}</span>
+                  <span className="mt-auto px-1 text-sm font-semibold text-accent">{entry.note}</span>
                 </button>
               </li>
             ))}

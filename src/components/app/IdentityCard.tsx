@@ -30,7 +30,7 @@ export function IdentityCard({ identity, mini = false, children }: { identity: I
       {!mini && (
         <>
           <p className="text-sm">{levelTierLabel(level)}</p>
-          <p className="text-xs">{xp.earned.toLocaleString("fr-FR")} / {xp.needed.toLocaleString("fr-FR")} XP · {Math.floor(xp.fraction * 100)} %</p>
+          <p className="text-xs">{xp.earned.toLocaleString("fr-FR")} / {xp.needed.toLocaleString("fr-FR")} XP · {Math.round(xp.fraction * 100)} %</p>
         </>
       )}
       {children}

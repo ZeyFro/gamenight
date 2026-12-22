@@ -42,10 +42,10 @@ describe("drawWeeklyCosmetics", () => {
     // Valeur figée : un changement d'algorithme changerait une semaine déjà montrée en aperçu.
     expect(first).toMatchInlineSnapshot(`
       [
+        "ptitle-explorer",
         "fx-shine",
+        "name-frost",
         "aura-pixels",
-        "name-aurora",
-        "ptitle-collector",
         "color-ice",
       ]
     `);

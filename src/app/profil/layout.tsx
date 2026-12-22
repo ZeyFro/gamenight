@@ -10,6 +10,9 @@ import { nowMs } from "@/lib/wallclock";
 import { formatSteamActivityLabel } from "@/lib/steam";
 import { RankAvatar } from "@/components/RankAvatar";
 import { isAuraId } from "@/lib/auras";
+import { IdentityCard } from "@/components/app/IdentityCard";
+import { isNewDesignEnabled } from "@/lib/appearance";
+import { buildIdentity } from "@/lib/identity";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadViewerBoosterState } from "@/lib/booster-profile";
 import { BannerImage } from "@/components/BannerImage";
@@ -116,6 +119,23 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
         <span className="text-sm font-semibold text-foreground">{user.discordName}</span>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${rank.colorClass}`}>{rank.name}</span>
       </div>}>
+      {isNewDesignEnabled() ? (
+        <div className="flex flex-col gap-3 px-4 sm:px-6">
+          <div className="flex flex-wrap justify-end gap-2">
+            <CopyProfileLinkButton userId={user.id} />
+            <ProfileEditLinks />
+          </div>
+          <IdentityCard identity={buildIdentity({ user, presentation, equipped: cosmetics })}>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <BoosterBadge state={booster} />
+              {towerProgress?.status === "PROGRESS" ? <TowerRankBadge rank={towerProgress.rank} /> : null}
+              <TowerSeasonTitles honours={towerHonours} />
+            </div>
+            <TowerSeasonBadges honours={towerHonours} />
+            <BadgeShowcase view={presentation} />
+          </IdentityCard>
+        </div>
+      ) : (
       <div className="gn-profile-cover relative overflow-hidden mx-4 sm:mx-6">
         <ShineBorder shineColor={["#b99aff", "#d4ef80"]} aria-hidden="true" />
         {presentation?.bannerFx ? (
@@ -134,8 +154,10 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
           <ProfileEditLinks />
         </div>
       </div>
+      )}
 
       <div className="flex flex-col gap-4 px-4 sm:px-6">
+        {!isNewDesignEnabled() && (
         <ProfileCosmeticsRoot view={presentation} className={presentation?.cardTheme ? "-mt-6" : "-mt-16 sm:-mt-20"}>
         <ParallaxHeader className="flex items-end gap-4">
           <div className={`${boosterRingClass(booster)}${isAuraId(presentation?.frameFx?.id) ? " m-6" : ""}`}>
@@ -162,6 +184,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
         </ParallaxHeader>
         <BadgeShowcase view={presentation} />
         </ProfileCosmeticsRoot>
+        )}
 
         <p className="text-xs text-muted">
           Membre depuis {formatMemberSince(user.createdAt)} ·{" "}

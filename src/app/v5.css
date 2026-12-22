@@ -187,3 +187,7 @@ html.gn-v5 .gn-identity.pc-card:not(.gn-identity-own) { background: var(--pc-car
 /* Les pseudos colorés sont pensés pour un fond sombre : assombris sur fond clair, sauf dans une carte sombre. */
 html.gn-v5[data-gn-mode="light"] .pc-name { filter: brightness(.52) saturate(1.5); }
 html.gn-v5[data-gn-mode="light"] :is(.gn-identity, .pc-card) .pc-name { filter: none; }
+/* Profil : jauge d'XP à la couleur du joueur ; grades pâles lisibles sur fond clair. */
+html.gn-v5 .gn-xp-panel { --gn-gauge: var(--accent); --gn-gauge-track: color-mix(in srgb, var(--accent) 18%, transparent); }
+html.gn-v5[data-gn-mode="light"] :is(.text-slate-300, .text-yellow-400, .text-cyan-300) { color: #4b5168; background-color: rgb(75 81 104 / 0.12); }
+html.gn-v5[data-gn-mode="light"] .gn-identity :is(.text-slate-300, .text-yellow-400, .text-cyan-300) { color: #e5eafa; background-color: rgb(255 255 255 / 0.14); }

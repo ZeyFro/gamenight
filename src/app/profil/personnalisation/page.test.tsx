@@ -12,6 +12,8 @@ vi.mock("@/lib/xp-shop", async (original) => ({ ...(await original<typeof import
 vi.mock("@/components/UnsavedChangesHint", () => ({ UnsavedChangesHint: () => null }));
 vi.mock("./actions", () => ({ saveCustomizationAction: "/x", setEffectsPreferenceAction: "/x" }));
 vi.mock("../boutique/actions", () => ({ buyShopItemAction: "/x", equipShopItemAction: "/x" }));
+vi.mock("../boutique/rotation-reads", () => ({ getWeeklyShopScreen: async () => ({ state: "disabled" }) }));
+vi.mock("../boutique/rotation-actions", () => ({ buyShopOfferAction: vi.fn(), equipShopCosmeticAction: vi.fn(), unequipShopCosmeticAction: vi.fn() }));
 
 import XpShopPage from "../boutique/page";
 import ProfileCustomizationPage from "./page";

@@ -177,7 +177,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "ptitle-clouds", kind: "PROFILE_TITLE", name: "Au-dessus des nuages", description: "Titre gagné avec 75 étages.", acquisition: earned({ type: "floors", min: 75 }, "Gagner 75 étages.") },
   { id: "ptitle-unstoppable", kind: "PROFILE_TITLE", name: "Inarrêtable", description: "Titre gagné avec 20 défis validés.", acquisition: earned({ type: "challenges", min: 20 }, "Faire valider 20 défis.") },
   { id: "ptitle-memory", kind: "PROFILE_TITLE", name: "Mémoire de la Tour", description: "Titre gagné avec 4 saisons terminées.", acquisition: earned({ type: "seasons", min: 4 }, "Terminer 4 saisons Tower.") },
-  { id: "ptitle-winner", kind: "PROFILE_TITLE", name: "Vainqueur", description: "Titre gagné avec un tournoi remporté.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi.") },
+  { id: "ptitle-unbeaten", kind: "PROFILE_TITLE", name: "Invaincu", description: "Titre gagné avec 5 tournois remportés.", acquisition: earned({ type: "tournamentWins", min: 5 }, "Remporter 5 tournois.") },
 
   // Effets d'entrée (une seule animation à l'ouverture de la carte).
   { id: "entrance-fade", kind: "ENTRANCE", name: "Fondu", description: "La carte apparaît en fondu.", acquisition: shop(300) },
