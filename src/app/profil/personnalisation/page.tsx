@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { badgeLabel } from "@/lib/visible-labels";
+import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
 import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
@@ -113,8 +114,8 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           // instant (fin de boost, synchro en cours) — sinon le menu retombait sur « Aucun » à chaque rechargement
           // et le prochain enregistrement effaçait le choix.
           const paused = locked.find((item) => item.id === current) ?? null;
-          // Un article retiré de la vente n'est plus proposé à qui ne le possède pas.
-          const obtainable = locked.filter((item) => !isRetiredFromShop(item));
+          // Un article retiré de la vente, ou gagné avec un album de cartes encore fermé, n'est pas proposé à qui ne le possède pas.
+          const obtainable = locked.filter((item) => !isRetiredFromShop(item) && !isClosedAlbumReward(item));
           const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (
             <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border border-border p-4">
