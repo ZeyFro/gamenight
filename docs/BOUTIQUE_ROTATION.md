@@ -1,6 +1,6 @@
 # Boutique tournante (V03)
 
-Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Cinq PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
+Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pour brancher un écran : [API pour l'écran](#api-pour-lécran). Cinq PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
 
 ## Décisions de Maxime (décembre 2026)
 
@@ -65,7 +65,7 @@ La saisie remplace TOUTE la semaine : rien n'est complété (ni booster ni carte
 
 ## Achat et inventaire (PR B)
 
-Backend seul : aucune route, aucune action serveur, aucune UI. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled` / inventaire vide, aucune lecture ni écriture).
+Services seuls (actions : [API pour l'écran](#api-pour-lécran)). Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled` / inventaire vide, aucune lecture ni écriture).
 
 ### Table `ShopPurchase` (migration `20261222110000_shop_purchase`, retour arrière dans `prisma/rollbacks/`)
 
@@ -122,7 +122,7 @@ Règle de possession unique : `resolveOwnedIds`. Tri : plus récent d'abord.
 
 ## Équipement (PR C)
 
-Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serveur, aucune page, aucune migration, aucun prix, aucune écriture d'XP. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled`, aucune lecture ni écriture).
+Services seuls dans `src/lib/shop/equip-service.ts` (actions : [API pour l'écran](#api-pour-lécran)), aucune page, aucune migration, aucun prix, aucune écriture d'XP. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled`, aucune lecture ni écriture).
 
 **Aucun troisième mécanisme** : le service réutilise les deux existants.
 
@@ -140,7 +140,7 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 
 - Types V05 : polices, statut du moment, salle des trophées (aucun n'existe dans `PROFILE_COSMETICS`).
 - Essayage V04 : côté client, sans écriture.
-- Actions serveur et pages.
+- Pages.
 
 ### Tests
 
@@ -149,3 +149,35 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 ### `id` dans `getShopRotation`
 
 Les offres de `current` portent l'`id` de leur ligne `ShopOffer`, celui que `purchaseShopOffer` attend ; celles de `next` n'en ont pas. L'`id` d'une offre d'une autre semaine donne `not_current` à l'achat. Test : `shop-journey.integration.test.ts`.
+
+## API pour l'écran
+
+Mêmes conventions que les cartes ([CARTES_MISSIONS_ECRANS.md](CARTES_MISSIONS_ECRANS.md)) : `ScreenState` et `ActionResult` de `src/lib/session-member.ts`, membre et communauté pris dans la session. `SHOP_ROTATION_ENABLED` éteint : `{ state: "disabled" }` ou refus `disabled`, sans toucher ni à la session ni à la base.
+
+**Lecture** (composant serveur) : `getWeeklyShopScreen()`, `src/app/profil/boutique/rotation-reads.ts`. Types dans `src/lib/shop/screen-reads.ts`, résultat sérialisable (dates ISO).
+
+| Champ | Contenu |
+| --- | --- |
+| `xpBalance` | solde dépensable |
+| `current` | `weekKey`, `endsAt` et `msRemaining` (compte à rebours), `offers` avec `id`, `owned`, `purchasedThisWeek`, `affordable`, `buyBlocker` (`null` = achetable, sinon `code` et `message`) |
+| `next` | `weekKey`, `startsAt`, `notice`, `offers` sans `id` (non achetables) |
+| `inventory` | cosmétiques possédés : `source`, `acquiredAt`, `equipped`, `canEquip` |
+| `equipped` | choix enregistrés, un par type au plus |
+
+- Chaque offre a `name`, `typeLabel`, `description`, `rarity` (carte seulement : un cosmétique n'a pas de rareté), et `cosmetic` ou `card` selon son type. Aperçu sur le profil : classe `pc-<itemId>`, ou `value` pour un article historique.
+- **Aperçu de la semaine suivante** : calculé, jamais écrit. Il change si, avant lundi, un prix, le catalogue, la saisie manuelle, les cartes Légendaires ou un interrupteur change.
+- La toute première lecture de la semaine publie la semaine COURANTE (règle du moteur) ; aucune autre écriture.
+
+**Actions** (`src/app/profil/boutique/rotation-actions.ts`), appelées depuis un composant client, jamais pendant un rendu :
+
+| Action | Effet | Limite |
+| --- | --- | --- |
+| `buyShopOfferAction({ offerId })` | achète une offre de la semaine courante | 10 par minute |
+| `equipShopCosmeticAction({ itemId })` | équipe, remplace celui du même type | 20 par minute (commune avec retirer) |
+| `unequipShopCosmeticAction({ itemId })` | retire CET article ; s'il n'est pas équipé, rien ne change et la réponse est `ok` | idem |
+
+- Succès : `{ ok: true }` ; les pages concernées sont revalidées, le nouveau solde vient de la lecture. Refus : `error` est une phrase affichable.
+- Double clic : un seul débit, le second appel est refusé (`aucun XP n'a été débité`). Désactiver le bouton pendant l'attente.
+- Le prix ne s'envoie jamais : une offre publiée est figée, donc le prix affiché est le prix débité. Page restée ouverte après le lundi 00:00 : refus « La boutique a changé de semaine ».
+
+Test : `src/app/profil/boutique/rotation.integration.test.ts`.
