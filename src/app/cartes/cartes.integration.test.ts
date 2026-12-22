@@ -239,7 +239,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       const result = await actions.openBoosterAction();
       if (!result.ok) throw new Error(result.error);
       expect(result.boostersLeft).toBe(0);
-      expect(mocks.revalidate.mock.calls).toEqual([["/missions"]]);
+      expect(mocks.revalidate.mock.calls).toEqual([["/cartes"], ["/missions"]]);
       expect(result.cards).toHaveLength(BOOSTER_SIZE);
       const face = card.metadata as Record<string, unknown>;
       expect(result.cards[0]).toEqual({
