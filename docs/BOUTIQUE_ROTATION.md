@@ -1,6 +1,6 @@
 # Boutique tournante (V03)
 
-Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Quatre PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
+Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Cinq PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
 
 ## Décisions de Maxime (décembre 2026)
 
@@ -33,7 +33,7 @@ Chaque article reçoit une empreinte SHA-256 de `semaine:identifiant` ; l'ordre 
 
 - **Semaine courante** : si elle n'a aucune ligne, la première lecture publie toutes ses offres en une transaction, sous un verrou PostgreSQL propre à la semaine (lectures simultanées = une seule publication). **Une semaine qui a au moins une ligne est figée** : jamais d'ajout, de modification ni de suppression, même si le code, un prix, le catalogue ou les cartes changent.
 - **Semaine suivante** : calculée, jamais écrite. Elle est identique à ce qui sera publié le lundi si rien n'a changé entre-temps. Ses offres n'ont pas d'`id` : elles ne s'achètent pas.
-- **Masquage à la lecture**, sans toucher aux lignes : booster et carte si `TCG_ENABLED` est éteint, cosmétique de profil si `PROFILE_CUSTOMIZATION_ENABLED` est éteint, carte devenue inactive ou exclusive, cosmétique retiré de la vente (ou bannière). Un article masqué n'est pas remplacé : pour voir 5 cosmétiques, allumer `PROFILE_CUSTOMIZATION_ENABLED`.
+- **Masquage à la lecture**, sans toucher aux lignes : booster et carte si `TCG_ENABLED` est éteint, cosmétique de profil si `PROFILE_CUSTOMIZATION_ENABLED` est éteint, carte qui n'est plus éligible (inactive, exclusive ou d'une autre rareté), cosmétique retiré de la vente (ou bannière). Un article masqué n'est pas remplacé : pour voir 5 cosmétiques, allumer `PROFILE_CUSTOMIZATION_ENABLED`.
 
 Si le prix d'un cosmétique change dans le code en cours de semaine, la boutique permanente suit tout de suite et la rotation le lundi suivant : faire ces changements juste avant un lundi.
 
@@ -73,7 +73,7 @@ Backend seul : aucune route, aucune action serveur, aucune UI. Interrupteur : `S
 
 ### `purchaseShopOffer(userId, communityId, offerId, now?)` (`src/lib/shop/purchase-service.ts`)
 
-Statuts : `purchased`, `already_owned`, `insufficient`, `not_current`, `disabled`, `invalid`, `busy`, `unsupported`.
+Statuts : `purchased`, `already_owned`, `insufficient`, `not_current`, `disabled`, `invalid`, `busy`.
 
 - Le prix est lu dans `ShopOffer.priceXp` DANS la transaction, jamais fourni par l'appelant. Seule une offre de la semaine COURANTE (`getShopWeek(now)`, Europe/Paris) s'achète ; l'aperçu et les semaines passées donnent `not_current`.
 - Transaction calquée sur `buyShopItem` : délai 15 s, `lock_timeout` 8 s (`busy` sur 55P03, rien d'écrit), `lockCommunityProgress` (communauté ACTIVE et membre ACTIF, sinon `invalid`), `SELECT … FOR UPDATE` sur `CommunityMemberStats`.
@@ -81,15 +81,35 @@ Statuts : `purchased`, `already_owned`, `insufficient`, `not_current`, `disabled
 - Un cosmétique de profil est refusé (`disabled`) quand `PROFILE_CUSTOMIZATION_ENABLED` est éteint, comme à la lecture.
 - Double achat : contrôle sous verrou (achat de la semaine, cosmétique déjà acheté, droit actif via `resolveOwnedIds`) puis UNIQUE ; un appel rejoué ou concurrent donne `already_owned` sans second débit. Un cosmétique déjà possédé (acheté en boutique permanente, gagné ou attribué) donne `already_owned` sans débit.
 - `COSMETIC` : crée la ligne `CommunityMemberCosmetic` (si absente) et la ligne `ShopPurchase`.
-- **`BOOSTER` et `WEEKLY_CARD` : `unsupported`** (aucune écriture). Frontière : écrire un booster ou une carte passe par `src/lib/tcg/*`, propriété du chantier cartes. `creditBoosterInTx` existe et s'utilise dans une transaction, mais le registre de boosters n'a pas de source dédiée (`BoosterSource` : DAILY_PLAY, SESSION_VALIDATED, XP_PURCHASE, ADMIN, MISSION_CHEST) ; réutiliser `XP_PURCHASE` consommerait le plafond d'achats quotidien du booster permanent (`BOOSTER_DAILY_PURCHASE_CAP`). **À faire côté Claude Code B (cartes)** : une petite PR qui expose `grantBoosterInTx(tx, communityId, userId, sourceId, now)` avec sa propre source (nouvelle valeur d'enum, migration additive), puis un `case "BOOSTER"` ici ; la carte de la semaine suit les décisions ci-dessus.
+- `BOOSTER` et `WEEKLY_CARD` : voir ci-dessous.
+
+### Booster et carte de la semaine (PR E)
+
+Le TCG donne l'article (`grantBoosterInTx`, `grantCardInTx` : [CARTES_OCTROI_BOUTIQUE.md](CARTES_OCTROI_BOUTIQUE.md)) dans la transaction d'achat, après le débit et avec le même `sourceId`, puis la ligne `ShopPurchase` est écrite. Débit, octroi et achat sont validés ensemble ou pas du tout. Exige `TCG_ENABLED` et la migration `20261222130000_card_grant_ledger`.
+
+| Cas | Statut | Débit |
+| --- | --- | --- |
+| `TCG_ENABLED` éteint | `disabled` | non |
+| Déjà acheté cette semaine | `already_owned` | non |
+| Carte absente, inactive, exclusive ou qui n'est plus Légendaire (`isEligibleWeeklyCard`) | `invalid` | non |
+| Octroi refusé : `tcg_disabled` | `disabled` | annulé |
+| Octroi refusé : `already_granted` | `already_owned` | annulé |
+| Octroi refusé : `not_active_member`, `card_unknown`, `card_inactive`, `card_exclusive` | `invalid` | annulé |
+| Octroi refusé : `source_conflict` (cet achat a déjà donné une autre carte) | `invalid`, journal `shop-purchase` | annulé |
+
+- **Carte déjà possédée** (booster, fabrication, semaine passée) : l'achat reste possible, c'est un exemplaire de plus.
+- `ShopOffer.itemId` d'une carte est `Card.id` ; l'achat relit la carte et passe son `code` au TCG. La carte est verrouillée (`FOR SHARE`) pendant l'achat : une carte qui passe Mythique au même instant n'est pas vendue.
+- Une erreur inattendue remonte : rien n'est écrit.
+
+**Limite : 1 booster de la rotation par joueur et par semaine** (valeur par défaut, à confirmer par Maxime), en plus des 3 achats quotidiens du booster permanent, qu'elle ne consomme pas. Elle vient de l'UNIQUE de `ShopPurchase` (`communityId`, `userId`, `weekKey`, `itemId`), comme pour la carte. Pour en vendre plusieurs par semaine : une migration qui ajoute un numéro d'achat à cette clé, ce même numéro dans `shopOfferSourceId` (sinon le TCG répond `already_granted`), et un comptage à la place du contrôle « déjà acheté » dans `purchaseShopOffer`.
 
 ### `getShopInventory(userId, communityId, now?)` (`src/lib/shop/inventory-service.ts`)
 
-Lecture seule, aucun nouveau drapeau : `{ enabled: false, items: [] }` si éteint, sinon `{ enabled: true, items }` de `{ itemId, source, kind, acquiredAt }`, une seule source par article (la plus précise) :
+Liste des **cosmétiques** : un booster ou une carte achetés n'y figurent pas (possession lue dans le TCG : `BoosterBalance`, `CardInventory`), et `equipRotationCosmetic` répond `invalid` pour eux. Lecture seule, aucun nouveau drapeau : `{ enabled: false, items: [] }` si éteint, sinon `{ enabled: true, items }` de `{ itemId, source, kind, acquiredAt }`, une seule source par article (la plus précise) :
 
 | source | origine |
 | --- | --- |
-| `ROTATION_PURCHASE` | ligne `ShopPurchase` |
+| `ROTATION_PURCHASE` | ligne `ShopPurchase` de type `COSMETIC` |
 | `SHOP_PURCHASE` | ligne `CommunityMemberCosmetic` sans achat de rotation (boutique XP permanente) |
 | `EARNED` | droit `ProfileEntitlement` actif (gagné ou attribué) |
 | `BOOSTER` | exclusif boosters, tant que le soutien est actif (`acquiredAt: null`) |
@@ -98,7 +118,7 @@ Règle de possession unique : `resolveOwnedIds`. Tri : plus récent d'abord.
 
 ### Tests
 
-`purchase-service.test.ts` (base simulée : statuts, prix lu en base, semaine à l'heure de Paris, verrou) ; `purchase-service.integration.test.ts` (Postgres local : achats concurrents = un seul débit, insuffisant sans écriture, `xpTotal` / `xpLifetime` inchangés, solde = somme du ledger, semaine suivante refusée, communauté isolée, déjà possédé, interrupteur éteint, verrou externe = `busy`). Les prix des tests sont fictifs.
+`purchase-service.test.ts` (base simulée : statuts, prix lu en base, semaine à l'heure de Paris, verrou) ; `purchase-service.integration.test.ts` (Postgres local : achats concurrents = un seul débit, insuffisant sans écriture, `xpTotal` / `xpLifetime` inchangés, solde = somme du ledger, semaine suivante refusée, communauté isolée, déjà possédé, interrupteur éteint, verrou externe = `busy`). Les prix des tests sont fictifs. `purchase-tcg.integration.test.ts` : booster et carte de la semaine (octroi, concurrence, refus après débit annulé, carte devenue non éligible, plafond quotidien intact, semaine suivante, isolation).
 
 ## Équipement (PR C)
 
@@ -120,7 +140,6 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 
 - Types V05 : polices, statut du moment, salle des trophées (aucun n'existe dans `PROFILE_COSMETICS`).
 - Essayage V04 : côté client, sans écriture.
-- `BOOSTER` et `WEEKLY_CARD` : toujours `unsupported` à l'achat, en attente de la PR côté cartes (`grantBoosterInTx`, source dédiée) ; rien à équiper.
 - Actions serveur et pages.
 
 ### Tests

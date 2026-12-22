@@ -181,13 +181,13 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : publication et aperçu
     expect(await rows()).toEqual(stored);
   });
 
-  it("carte devenue inactive ou exclusive : masquée, sans remplacement, et de retour si elle est rétablie", async () => {
+  it("carte devenue inactive, exclusive ou d'une autre rareté : masquée, sans remplacement, et de retour si elle est rétablie", async () => {
     const full = (await read(WEEK52)).current.offers;
     const cardId = full[6].itemId;
-    for (const data of [{ active: false }, { metadata: { exclusive: true } }]) {
+    for (const data of [{ active: false }, { metadata: { exclusive: true } }, { rarity: "MYTHIC" as const }, { rarity: "EPIC" as const }]) {
       await db.card.update({ where: { id: cardId }, data });
       expect((await read(WEEK52)).current.offers).toEqual(full.slice(0, 6));
-      await db.card.update({ where: { id: cardId }, data: { active: true, metadata: {} } });
+      await db.card.update({ where: { id: cardId }, data: { active: true, metadata: {}, rarity: "LEGENDARY" } });
     }
     expect((await read(WEEK52)).current.offers).toEqual(full);
   });
