@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { canViewPote } from "@/lib/community-isolation";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
+import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import {
   BOOSTER_ELIGIBILITY_KEY,
@@ -200,6 +201,7 @@ export type CustomizationState = {
 
 export async function getCustomizationState(userId: string, communityId: string, now: Date = new Date()): Promise<CustomizationState> {
   await syncEarnedEntitlements(userId, communityId, now);
+  await trySyncAlbumRewards("profile-customization", userId, communityId, now);
   const [owner, effectsEnabled] = await Promise.all([loadOwnerData(userId, communityId, now), getEffectsPreference(userId)]);
   return {
     customization: owner.customization,

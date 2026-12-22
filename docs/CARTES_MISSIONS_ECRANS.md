@@ -42,6 +42,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 | `getWorkshopScreen()` | `TCG_ENABLED` | Fragments, gain et coût par rareté, doublons recyclables, `craft` (fabrications possibles par jeu et par rareté), nombre de manquantes dont exclusives |
 | `getAlbumGamesScreen()` | + `TCG_USAGES_ENABLED` | Total et liste des jeux : `key`, `name`, possédées / total / manquantes / %, aussi par rareté ; `missingExclusive` par jeu et au total |
 | `getAlbumGameScreen(key)` | + `TCG_USAGES_ENABLED` | Un jeu et ses cartes **possédées** (quantité, doublons, recyclable, retirée). `game: null` = jeu inconnu |
+| `getAlbumRewardsScreen()` | + `TCG_USAGES_ENABLED` | Jeux complétés un jour (`completedGames` : `key`, `name`, `completedAt`, `missing`), badges et cosmétiques liés, avec `obtainedAt` (`null` = à gagner). Voir « Récompense d'un jeu complet » |
 | `getMyProfileCardsScreen()` | + `TCG_USAGES_ENABLED` | Avatar, vitrine, cartes choisissables, maximum de la vitrine |
 | `getMemberProfileCards(userId)` | + `TCG_USAGES_ENABLED` | `profile` : avatar et vitrine d'un autre membre, sans quantité ; `null` si inconnu ou hors communauté |
 | `getXpBoostScreen()` | + `TCG_USAGES_ENABLED` | Boost actif et sa fin, utilisés et **restants** aujourd'hui, barème, doublons utilisables, `blocker` |
@@ -51,7 +52,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 
 - **Booster gratuit** : il se gagne en jouant et arrive seul dans le stock. Il n'y a rien à réclamer.
 - **Chances** : ce sont les constantes du tirage. Si une rareté n'a aucune carte disponible, le tirage se replie sur la rareté en dessous ([cahier, T04](CAHIER_REATSU_TCG.md)) : la chance affichée n'est alors pas la chance réelle.
-- **Première lecture des missions** : elle tire les missions de la période, donc elle écrit. C'est voulu et sans risque : recharger ne change pas le tirage ([moteur](MISSIONS_MOTEUR.md)). Toutes les autres lectures n'écrivent rien.
+- **Première lecture des missions** : elle tire les missions de la période, donc elle écrit. C'est voulu et sans risque : recharger ne change pas le tirage ([moteur](MISSIONS_MOTEUR.md)). `getAlbumRewardsScreen` écrit aussi, seulement si une récompense est due et manque. Toutes les autres lectures n'écrivent rien.
 - **`getMemberProfileCards` ne remplace pas l'accès à la fiche** (profil masqué, amis seulement) : la page appelle d'abord `getPoteAccess`, comme `src/app/potes/[id]`.
 - **Remises à zéro** (`resetsAt`) : minuit ou lundi minuit à Paris, changements d'heure compris.
 
@@ -85,6 +86,20 @@ Décision du propriétaire (22/12/2026) : le joueur choisit **un jeu et une rare
 - Un jeu importé mais pas activé répond exactement comme un jeu inconnu.
 
 `getWorkshopScreen().craft` liste les jeux : `key`, `name`, `missingExclusive` et, par rareté fabricable, `missing` (cartes que la fabrication peut donner), `cost`, `fragments`, `blocker` (`null` = possible, sinon `nothing_missing` ou `insufficient_fragments`, avec la phrase que l'action renverrait).
+
+## Récompense d'un jeu complet
+
+Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album affiché : le badge « Album complet » et le titre « Maître de l'album », donnés **une seule fois** par membre et par communauté. Service : `src/lib/tcg/album-reward-service.ts`.
+
+- **Génériques**, pas un par jeu : les titres équipables sont un catalogue fixe dans le code, et un badge par jeu annoncerait les jeux dans la grille de badges. Un nouveau jeu compte donc sans rien ajouter. Chaque jeu complété reste noté avec sa date.
+- **Jamais retirée** : ni une carte ajoutée au jeu (`missing` repasse au-dessus de 0), ni un recyclage.
+- **Quand** : juste après une ouverture, une fabrication, un échange ou l'achat d'une carte, hors de leur transaction : une panne est journalisée et ne les fait pas échouer. Rattrapage à la prochaine carte, à `getAlbumRewardsScreen()` et à l'ouverture de la personnalisation du profil.
+- **Discret** : aucune XP, annonce Discord, MP ni notification. L'écran d'album est le seul à le montrer.
+- **« Autres cartes »** n'est pas un jeu et ne donne rien.
+- **Badge** : créé par la réconciliation quotidienne (`/api/backfill/seed-reconcile`), seulement une fois les deux interrupteurs allumés. Avant, `badges` est vide ; il est ensuite donné à ceux qui y ont droit.
+- **Activer toutes les cartes d'un jeu d'un coup** : un jeu activé en partie pourrait être complété trop tôt, et la récompense resterait acquise.
+
+**Ajouter l'aura** : une entrée dans `PROFILE_COSMETICS` (`src/lib/profile-cosmetics.ts`) avec `acquisition: earned({ type: "completedAlbums", min: 1 }, "…")`. Rien d'autre à changer pour l'octroi : ceux qui ont déjà complété un jeu la reçoivent au passage suivant, et elle apparaît dans `cosmetics`.
 
 ## Une carte
 

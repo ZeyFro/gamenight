@@ -104,6 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
   const USAGE_CALLS = {
     getAlbumGamesScreen: () => reads.getAlbumGamesScreen(),
     getAlbumGameScreen: () => reads.getAlbumGameScreen("jeu-a"),
+    getAlbumRewardsScreen: () => reads.getAlbumRewardsScreen(),
     getMyProfileCardsScreen: () => reads.getMyProfileCardsScreen(),
     getMemberProfileCards: () => reads.getMemberProfileCards("membre"),
     getXpBoostScreen: () => reads.getXpBoostScreen(),

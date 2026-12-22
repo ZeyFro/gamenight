@@ -58,7 +58,8 @@ export type EarnRule =
   | { type: "grade"; grade: Exclude<EarnGrade, "Régulier"> } // Ranker : atteint aussi par High Ranker
   | { type: "seasons"; min: number } // saisons Tower terminées
   | { type: "tournamentWins"; min: number } // tournois remportés
-  | { type: "challenges"; min: number }; // défis validés
+  | { type: "challenges"; min: number } // défis validés
+  | { type: "completedAlbums"; min: number }; // jeux dont l'album a été complété à 100 % (attribué par tcg/album-reward-service.ts)
 
 export type Acquisition =
   /** `retired` : retiré de la vente. Reste en mode SHOP pour que `resolveOwnedIds` garde la possession des acheteurs. */
@@ -123,6 +124,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "ptitle-challenger", kind: "PROFILE_TITLE", name: "Relève-défis", description: "Titre gagné avec 5 défis validés.", acquisition: earned({ type: "challenges", min: 5 }, "Faire valider 5 défis.") },
   { id: "ptitle-veteran", kind: "PROFILE_TITLE", name: "Vétéran de saison", description: "Titre gagné avec 2 saisons terminées.", acquisition: earned({ type: "seasons", min: 2 }, "Terminer 2 saisons Tower.") },
   { id: "ptitle-champion", kind: "PROFILE_TITLE", name: "Champion de tournoi", description: "Titre gagné avec 3 tournois remportés.", acquisition: earned({ type: "tournamentWins", min: 3 }, "Remporter 3 tournois.") },
+  { id: "ptitle-album", kind: "PROFILE_TITLE", name: "Maître de l'album", description: "Titre gagné en complétant l'album d'un jeu.", acquisition: earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.") },
   { id: "ptitle-supporter", kind: "PROFILE_TITLE", name: "Soutien de la Tour", description: "Titre exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   { id: "ptitle-collector", kind: "PROFILE_TITLE", name: "Collectionneur", description: "Titre de la boutique XP.", acquisition: shop(300) },
 
@@ -164,6 +166,8 @@ export type EarnProgress = {
   seasonsCompleted: number;
   tournamentWins: number;
   challengesValidated: number;
+  /** Absent hors de tcg/album-reward-service.ts : la synchronisation générale n'attribue jamais une récompense d'album. */
+  completedAlbums?: number;
 };
 
 
@@ -179,6 +183,8 @@ export function ruleSatisfied(rule: EarnRule, progress: EarnProgress): boolean {
       return progress.tournamentWins >= rule.min;
     case "challenges":
       return progress.challengesValidated >= rule.min;
+    case "completedAlbums":
+      return (progress.completedAlbums ?? 0) >= rule.min;
   }
 }
 

@@ -95,6 +95,17 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat du booster et de
     expect((await stats()).xpBalance).toBe(BALANCE - 150);
   });
 
+  it("carte : la dernière carte d'un jeu donne la récompense d'album ; le booster acheté, non", async () => {
+    vi.stubEnv("TCG_USAGES_ENABLED", "true");
+    await db.card.update({ where: { id: cardId }, data: { setCode: "jeu-a" } });
+    expect(await buy(boosterOffer)).toBe("purchased");
+    expect(await db.profileEntitlement.count()).toBe(0);
+    expect(await buy(cardOffer)).toBe("purchased");
+    expect((await db.profileEntitlement.findMany({ orderBy: { key: "asc" } })).map((row) => [row.communityId, row.key, row.source])).toEqual([
+      [communityId, "ptitle-album", "EARNED"], [communityId, "tcg-album:jeu-a", "EARNED"],
+    ]);
+  });
+
   it("carte : solde débité, exemplaire et registre écrits, achat enregistré, xpTotal et xpLifetime inchangés", async () => {
     expect(await buy(cardOffer)).toBe("purchased");
     expect(await stats()).toEqual({ xpTotal: 900, xpLifetime: 1_200, xpBalance: BALANCE - 1_500 });

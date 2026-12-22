@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { BADGE_XP_BY_RARITY } from "@/lib/badge-rarity";
 import type { BadgeCriteria } from "@/lib/badges";
+import { isTcgUsagesActive } from "@/lib/tcg/config";
 import type { BadgeCategory, BadgeRarity } from "@prisma/client";
 
 /**
@@ -23,6 +24,10 @@ interface BadgeSeed {
   category: BadgeCategory;
   rarity: BadgeRarity;
   criteria: BadgeCriteria;
+  /** Remplace l'XP dérivée de la rareté ; `null` = aucune XP. */
+  xpReward?: number | null;
+  /** Fonction encore fermée : le badge n'est pas créé, car la grille montre aussi les badges non débloqués. */
+  isOpen?: () => boolean;
 }
 
 const BADGES: BadgeSeed[] = [
@@ -195,17 +200,27 @@ const BADGES: BadgeSeed[] = [
     rarity: "RARE",
     criteria: { type: "TOURNAMENTS_PARTICIPATED", count: 5 },
   },
+  {
+    name: "Album complet",
+    icon: "📖",
+    description: "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.",
+    category: "ENGAGEMENT",
+    rarity: "LEGENDARY",
+    criteria: { type: "ALBUMS_COMPLETED", count: 1 },
+    xpReward: null,
+    isOpen: isTcgUsagesActive,
+  },
 ];
 
 export async function seedBadges(): Promise<void> {
   const author = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
   if (!author) return; // aucun user pour l'instant — reporté au prochain passage
 
-  for (const badge of BADGES) {
+  for (const { isOpen, xpReward, ...badge } of BADGES) {
+    if (isOpen && !isOpen()) continue;
     const existing = await prisma.badge.findUnique({ where: { name: badge.name } });
     if (existing) continue;
 
-    const xpReward = BADGE_XP_BY_RARITY[badge.rarity];
-    await prisma.badge.create({ data: { ...badge, xpReward, modifiedById: author.id } });
+    await prisma.badge.create({ data: { ...badge, xpReward: xpReward === undefined ? BADGE_XP_BY_RARITY[badge.rarity] : xpReward, modifiedById: author.id } });
   }
 }
