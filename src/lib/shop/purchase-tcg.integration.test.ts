@@ -103,7 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique tournante : achat du booster et de
     expect(await db.profileEntitlement.count()).toBe(0);
     expect(await buy(cardOffer)).toBe("purchased");
     expect((await db.profileEntitlement.findMany({ orderBy: { key: "asc" } })).map((row) => [row.communityId, row.key, row.source])).toEqual([
-      [communityId, "ptitle-album", "EARNED"], [communityId, "tcg-album:jeu-a", "EARNED"],
+      [communityId, "aura-poussiere-cosmique", "EARNED"], [communityId, "ptitle-album", "EARNED"], [communityId, "tcg-album:jeu-a", "EARNED"],
     ]);
   });
 

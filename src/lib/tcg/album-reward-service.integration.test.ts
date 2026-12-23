@@ -16,6 +16,7 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 if (!TEST_DATABASE_URL) console.warn("[tcg-album-reward] Postgres local absent : intégrations SKIPPÉES.");
 
 const TITLE = "ptitle-album";
+const AURA = "aura-poussiere-cosmique";
 
 describe.skipIf(!TEST_DATABASE_URL)("TCG : récompense d'un jeu complété (Postgres local)", () => {
   let db: PrismaClient;
@@ -75,7 +76,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : récompense d'un jeu complété (Post
   const badges = async (owner = userId, cid = communityId) =>
     (await db.userBadge.findMany({ where: { userId: owner, communityId: cid }, include: { badge: true } })).map((row) => row.badge.name);
   const expectReward = async (owner = userId, cid = communityId, games = ["jeu-a"]) => {
-    expect(await entitlements(owner, cid)).toEqual([TITLE, ...games.map((key) => `tcg-album:${key}`)]);
+    expect(await entitlements(owner, cid)).toEqual([AURA, TITLE, ...games.map((key) => `tcg-album:${key}`)]);
     expect(await badges(owner, cid)).toEqual(["Album complet"]);
   };
   const expectNothing = async (owner = userId, cid = communityId) => {
@@ -93,7 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : récompense d'un jeu complété (Post
       await expectNothing();
     });
 
-    it("100 %, exclusive comprise : badge et titre, sans XP, annonce ni notification", async () => {
+    it("100 %, exclusive comprise : badge, titre et aura, sans XP, annonce ni notification", async () => {
       await give(await makeCard());
       await give(await makeCard({ rarity: "SUMMIT", exclusive: true }));
       await sync();
@@ -205,7 +206,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : récompense d'un jeu complété (Post
       expect(await read()).toMatchObject({
         completedGames: [{ key: "jeu-a", name: "Jeu jeu-a", completedAt: expect.any(Date), missing: 1 }],
         badges: [{ name: "Album complet", obtainedAt: expect.any(Date) }],
-        cosmetics: [{ id: TITLE, kind: "PROFILE_TITLE", obtainedAt: expect.any(Date) }],
+        cosmetics: [{ id: AURA, kind: "FRAME_FX", obtainedAt: expect.any(Date) }, { id: TITLE, kind: "PROFILE_TITLE", obtainedAt: expect.any(Date) }],
       });
     });
 
@@ -227,7 +228,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : récompense d'un jeu complété (Post
       await db.profileEntitlement.updateMany({ where: { key: TITLE }, data: { revokedAt: new Date() } });
       await sync();
       expect((await db.profileEntitlement.findFirstOrThrow({ where: { key: TITLE } })).revokedAt).not.toBeNull();
-      expect((await read()).cosmetics).toMatchObject([{ id: TITLE, obtainedAt: null }]);
+      expect((await read()).cosmetics).toMatchObject([{ id: AURA, obtainedAt: expect.any(Date) }, { id: TITLE, obtainedAt: null }]);
     });
 
     it("un badge à plusieurs albums attend son seuil ; un badge désactivé n'est pas donné", async () => {
@@ -292,6 +293,31 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : récompense d'un jeu complété (Post
     expect([...state.owned].filter((id) => id.startsWith("tcg-album:"))).toEqual([]);
     expect(await profile.saveCustomization(userId, communityId, { titleId: TITLE })).toBe("saved");
     expect((await profile.loadProfilePresentation(userId, userId))?.title?.name).toBe("Maître de l'album");
+  });
+
+  it("jeu complété avant l’aura : donnée une seule fois au passage suivant, même si le jeu a grandi, puis équipable", async () => {
+    await give(await makeCard());
+    await sync();
+    // État d’avant l’aura : marqueur, titre et badge seulement.
+    await db.profileEntitlement.deleteMany({ where: { key: AURA } });
+    await makeCard();
+    await sync();
+    await expectReward();
+    const granted = await db.profileEntitlement.findMany({ where: { key: AURA } });
+    expect(granted).toHaveLength(1);
+    await sync();
+    expect(await db.profileEntitlement.findMany({ where: { key: AURA } })).toEqual(granted);
+    expect(await profile.saveCustomization(userId, communityId, { frameFxId: AURA })).toBe("saved");
+    expect((await profile.loadProfilePresentation(userId, userId))?.frameFx?.id).toBe(AURA);
+  });
+
+  it("aura : jamais gagnée sans album complet, ni par la synchronisation générale", async () => {
+    await give(await makeCard());
+    await makeCard();
+    await sync();
+    const state = await profile.getCustomizationState(userId, communityId);
+    expect(state.owned.has(AURA)).toBe(false);
+    expect(await profile.saveCustomization(userId, communityId, { frameFxId: AURA })).toBe("not_owned");
   });
 
   it.each(["TCG_ENABLED", "TCG_USAGES_ENABLED"])("%s éteint : rien n'est lu ni donné, et le badge n'est pas créé", async (name) => {
