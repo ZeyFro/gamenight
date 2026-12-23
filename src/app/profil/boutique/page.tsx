@@ -12,6 +12,8 @@ import { WeeklyShop } from "@/components/shop/WeeklyShop";
 import { isNewDesignEnabled } from "@/lib/appearance";
 import { loadOwnIdentity } from "@/lib/home-v5";
 import { getWeeklyShopScreen } from "./rotation-reads";
+import { V6Boutique } from "@/components/v6/V6Boutique";
+import { isV6Enabled } from "@/lib/v6";
 
 export const metadata = pageMetadata("Boutique XP");
 
@@ -31,12 +33,16 @@ const STATUS_MESSAGES: Record<string, string> = {
 export default async function XpShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; vue?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
   const communityId = await writeCommunityIdForUser(user.id);
   if (!communityId) redirect("/profil");
+  if (isV6Enabled()) {
+    const { status, vue } = await searchParams;
+    return <V6Boutique user={user} communityId={communityId} status={status} view={vue} />;
+  }
   const [{ balance, ownedIds, equipped }, query] = await Promise.all([
     getShopState(user.id, communityId),
     searchParams,
