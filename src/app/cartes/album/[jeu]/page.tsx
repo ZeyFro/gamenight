@@ -9,7 +9,9 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { pageMetadata } from "@/lib/page-title";
-import { getAlbumGameScreen, getAlbumRewardsScreen } from "../../reads";
+import { V6AlbumPage } from "@/components/v6/V6AlbumPage";
+import { isV6Enabled } from "@/lib/v6";
+import { getAlbumGameScreen, getAlbumGamesScreen, getAlbumRewardsScreen } from "../../reads";
 
 type Props = { params: Promise<{ jeu: string }> };
 
@@ -41,6 +43,10 @@ export default async function AlbumGamePage({ params }: Props) {
   const { game, cards } = album;
   if (!game) notFound();
   const rewards = await getAlbumRewardsScreen();
+  if (isV6Enabled()) {
+    const album = await getAlbumGamesScreen();
+    return <V6AlbumPage game={game} games={album.state === "ok" ? album.games : [game]} cards={cards} rewards={rewards.state === "ok" ? rewards : null} />;
+  }
   const completed = rewards.state === "ok" ? rewards.completedGames.find((row) => row.key === game.key) : undefined;
 
   return (
