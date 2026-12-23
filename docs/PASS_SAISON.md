@@ -24,9 +24,10 @@ Rien n'est stocké en double : les points se recalculent, donc ce qui a été en
 | Soirée validée | 40 | `XpEvent` `SESSION_VALIDATED_BONUS` (joueurs confirmés, 2 au moins, 3 par 24 h au plus) |
 | Étage gagné | 20 | `TowerChallengeAttempt` (solo) et `TowerChallengeAttemptParticipant` (équipe), `rewardedAt` |
 
-Deux limites :
+Trois limites :
 - **Missions** : aucune mission n'existe tant que `MISSIONS_ENABLED` est éteint. Les jours passés avec les missions éteintes ne donnent aucun point de mission.
 - **Soirées du 1er au 20 décembre 2026** : `SESSION_VALIDATED_BONUS` date du 20/12. Avant, la soirée est retrouvée par le gain `PARTICIPATE`, versé au même moment, avec la même règle de 2 joueurs. Une soirée supprimée depuis n'est pas retrouvée.
+- **Inscrits tardifs** : un joueur qui rejoint une soirée après sa validation n'a pas ce bonus, donc pas les 40 points.
 
 ## Récompenses
 
@@ -65,3 +66,12 @@ Avec les règles codées (60 points par palier, 1 800 points) :
 L'occasionnel finit alors aux deux tiers de chaque saison. En S1 avec les missions allumées le 4 janvier, il lui faut 71 des 87 jours restants.
 
 **En option** : 300 points comptés par semaine au plus. Le très actif passe à 28, 21 et 14 jours, l'occasionnel et le régulier ne changent pas. Ce plafond limite aussi les soirées validées en série : 3 par jour rapportent 120 points par jour, soit un pass complet en 15 jours.
+
+## Récupération et fin de saison
+
+- `readSeasonPass` et `claimSeasonPassTier` (`service.ts`) : aucun écran ni action serveur ne les appelle encore. On ne récupère que les paliers de la saison en cours.
+- Une seule fois : clé unique de `SeasonPassClaim` (serveur, membre, saison, palier), et une clé unique de plus pour l'XP.
+- L'XP n'a ni bonus de série ni boost de carte ; le bonus de booster Discord (+10 %) s'applique comme partout.
+- `settleSeasonPasses` (`settlement.ts`) tourne dans le cron `notification-executor`, une heure après la fin de la saison. Il donne les paliers atteints et non récupérés, sans message Discord, et reprend au passage suivant s'il manque de temps.
+- Un palier bloqué à la fin (cosmétique non validé, cartes fermées) sera donné plus tard, dès qu'il sera débloqué.
+- **Le pass doit avoir été allumé pendant la saison** : une saison finie avant l'allumage ne distribue rien. Un membre parti du serveur ne reçoit rien.

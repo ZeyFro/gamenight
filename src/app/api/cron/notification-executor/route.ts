@@ -5,6 +5,7 @@ import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { runExecutorBatch } from "@/lib/notification-executor";
 import { DISPATCH_RESOLVER } from "@/lib/notification-dispatch";
+import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 
 /**
  * `maxDuration` EXPLICITE de 60s, volontairement plus bas que le défaut
@@ -105,10 +106,21 @@ export async function GET(request: Request) {
           logger.error("cron:tower-awards", error, { owner });
         }
       }
-      // Le travail Tower et les livraisons partagent le budget existant de 50 s.
+      const seasonPassEnabled = isSeasonPassEnabled();
+      if (seasonPassEnabled) {
+        try {
+          const { settleSeasonPasses } = await import("@/lib/season-pass/settlement");
+          const seasonPass = await settleSeasonPasses(new Date(startedAt + 30000));
+          logger.info("cron:notification-executor", "Pass de saison.", { ...seasonPass });
+        } catch (error) {
+          persistServerError("cron:season-pass", error, { route: "cron/notification-executor" });
+          logger.error("cron:season-pass", error, { owner });
+        }
+      }
+      // Le travail Tower, le pass de saison et les livraisons partagent le budget existant de 50 s.
       const summary = await runExecutorBatch({
         resolver: DISPATCH_RESOLVER, owner,
-        ...(towerEnabled ? { batchBudgetMs: Math.max(0, 50000 - (Date.now() - startedAt)) } : {}),
+        ...(towerEnabled || seasonPassEnabled ? { batchBudgetMs: Math.max(0, 50000 - (Date.now() - startedAt)) } : {}),
       });
       logger.info("cron:notification-executor", "Batch fin.", {
         ...summary,

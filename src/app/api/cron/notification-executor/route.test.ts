@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const runExecutorBatch = vi.fn();
 const settleDueTowerChallenges = vi.fn();
 vi.mock("@/lib/tower-challenges", () => ({ settleDueTowerChallenges: (...a: unknown[]) => settleDueTowerChallenges(...a) }));
+const settleSeasonPasses = vi.fn();
+vi.mock("@/lib/season-pass/settlement", () => ({ settleSeasonPasses: (...a: unknown[]) => settleSeasonPasses(...a) }));
 vi.mock("@/lib/notification-executor", () => ({ runExecutorBatch: (...a: unknown[]) => runExecutorBatch(...a) }));
 vi.mock("@/lib/notification-dispatch", () => ({ DISPATCH_RESOLVER: {} }));
 const logger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
@@ -25,6 +27,8 @@ describe("/api/cron/notification-executor", () => {
     runExecutorBatch.mockResolvedValue({ processed: 2, sent: 2, failed: 0 });
     vi.stubEnv("CRON_SECRET", "s3cret");
     vi.stubEnv("TOWER_CHALLENGES_ENABLED", "false");
+    vi.stubEnv("SEASON_PASS_ENABLED", "");
+    settleSeasonPasses.mockResolvedValue({ granted: 0, failed: 0, complete: true });
     settleDueTowerChallenges.mockResolvedValue({ processed: 1, approved: 1, rejected: 0 });
     vi.stubEnv("NOTIFICATION_EXECUTOR_ENABLED", "true");
   });
@@ -44,6 +48,20 @@ describe("/api/cron/notification-executor", () => {
     await GET(req("Bearer s3cret"));
     await afterTasks[0]();
     expect(logger.error).toHaveBeenCalledWith("cron:notification-executor", expect.any(Error), expect.any(Object));
+  });
+
+  it("pass de saison : jamais appelé éteint ; allumé, son échec est journalisé et n'empêche pas les livraisons", async () => {
+    await GET(req("Bearer s3cret"));
+    await afterTasks[0]();
+    expect(settleSeasonPasses).not.toHaveBeenCalled();
+    vi.stubEnv("SEASON_PASS_ENABLED", "true");
+    settleSeasonPasses.mockRejectedValue(new Error("boom"));
+    await GET(req("Bearer s3cret"));
+    await afterTasks[1]();
+    expect(settleSeasonPasses).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith("cron:season-pass", expect.any(Error), expect.any(Object));
+    expect(runExecutorBatch).toHaveBeenCalledTimes(2);
+    expect(runExecutorBatch).toHaveBeenLastCalledWith(expect.objectContaining({ batchBudgetMs: expect.any(Number) }));
   });
 
   it("éteint : {enabled:false} synchrone, rien dans after()", async () => {
