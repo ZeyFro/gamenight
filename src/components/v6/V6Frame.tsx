@@ -3,6 +3,7 @@ import type { User } from "@prisma/client";
 import { CommunitySwitcher } from "@/components/CommunitySwitcher";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ChatPanel } from "@/components/chat/ChatPanel";
+import { getAppUpdates } from "@/lib/app-updates";
 import type { Appearance } from "@/lib/appearance";
 import { getChatMessages } from "@/lib/chat";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
@@ -18,6 +19,7 @@ import { SKIP_LINK_TARGET_ID, isSkipLinkEnabled } from "@/lib/skip-link";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { levelForXp } from "@/lib/xp";
 import { V6Shell } from "./V6Shell";
+import { V6Updates } from "./V6Updates";
 
 const Bell = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2.2 2.2 0 0 0 4 0" /></svg>;
 const Talk = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.6-4.4A7.5 7.5 0 1 1 20 11.5Z" /></svg>;
@@ -47,7 +49,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
     chestReady(user.id),
   ]);
   const communityId = state?.kind === "single" || state?.kind === "chosen" ? state.communityId : null;
-  return (
+  const shell = (
     <V6Shell
       identity={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime) }}
       balance={user.xpBalance}
@@ -67,6 +69,9 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       {children}
     </V6Shell>
   );
+  // Fenêtre « Les nouveautés » (V01) : éteinte, le cadre est rendu tel quel.
+  const updates = getAppUpdates(user.createdAt);
+  return updates ? <V6Updates {...updates}>{shell}</V6Updates> : shell;
 }
 
 async function chestReady(userId: string): Promise<boolean> {
