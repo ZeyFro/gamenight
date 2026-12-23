@@ -129,14 +129,23 @@ type EveningMember = {
 };
 
 /** Créneaux du jour recoupant le raccourci « Dispo en soirée » (20 h–minuit). */
+function eveningSlots({ weeklyAvailability, availabilityOverrides: [exception] }: EveningMember) {
+  if (exception && !exception.available) return [];
+  return (exception ? [exception] : weeklyAvailability).filter(({ startTime, endTime }) =>
+    !startTime || !endTime || endTime <= startTime || endTime > "20:00"
+  );
+}
+
 export function plannedTonight(members: EveningMember[], declared: Set<string>) {
-  return members.filter((member) => {
-    if (declared.has(member.id)) return false;
-    const exception = member.availabilityOverrides[0];
-    if (exception && !exception.available) return false;
-    const slots = exception ? [exception] : member.weeklyAvailability;
-    return slots.some(({ startTime, endTime }) =>
-      !startTime || !endTime || endTime <= startTime || endTime > "20:00"
-    );
-  }).map(({ id, discordName }) => ({ id, discordName }));
+  return members.filter((member) => !declared.has(member.id) && eveningSlots(member).length > 0)
+    .map(({ id, discordName }) => ({ id, discordName }));
+}
+
+/** Début ENREGISTRÉ du premier créneau de la soirée, par membre ; `null` quand le planning n'a pas d'heure (toute la journée). */
+export function plannedStarts(members: EveningMember[]): Map<string, string | null> {
+  return new Map(members.flatMap((member) => {
+    const slots = eveningSlots(member);
+    if (slots.length === 0) return [];
+    return [[member.id, slots.some((slot) => !slot.startTime) ? null : slots.map((slot) => slot.startTime!).sort()[0]] as const];
+  }));
 }
