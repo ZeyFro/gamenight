@@ -2,7 +2,15 @@
 /* Cibles tactiles et focus */
 html.gn-v5 .v6-try:focus { outline: none; }
 html.gn-v5 .v6-try:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-html.gn-v5 .v6-shop-item { position: relative; }
+/* content-visibility sur la case rognerait sa bordure, son halo et son focus : il porte sur l'image, déjà fermée par overflow et de hauteur fixe */
+html.gn-v5 .v6-shop-item { position: relative; content-visibility: visible; }
+html.gn-v5 .v6-shop-item .v6-object { content-visibility: auto; }
+/* Rayon trop étroit pour les six onglets sur une ligne : rangées de trois, sans défilement */
+html.gn-v5 .v6-shelf { container-type: inline-size; }
+@container (width < 524px) {
+  html.gn-v5 .v6-shelf .v6-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(30%, 1fr)); width: 100%; }
+  html.gn-v5 .v6-shelf .v6-tabs button { padding-inline: 4px; }
+}
 /* Au clavier, l'objet choisi est après l'essayage : ce lien y ramène. Invisible hors du focus. */
 html.gn-v5 .v6-shop-jump { position: absolute; z-index: 3; inset: auto 8px 8px; min-height: 44px; display: grid; place-items: center; border-radius: 11px; font-size: 13px; font-weight: 700; color: var(--gn-on-brand); background: var(--gn-brand); }
 html.gn-v5 .v6-shop-jump:not(:focus) { width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }

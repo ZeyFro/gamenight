@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -170,5 +171,16 @@ describe("boutique V6", () => {
     expect(document.querySelectorAll(".v6-tiles img.gn-identity-banner").length).toBeGreaterThan(0);
     await user.click(document.querySelector<HTMLElement>(".v6-tile")!);
     expect(screen.getByText(/Ta bannière importée passe devant/)).toBeTruthy();
+  });
+
+  // Le rendu réel (halo entier, six onglets visibles) se vérifie au navigateur ; ici, on garde les surcharges de v6.css.
+  it("la case ne confine pas sa peinture, l'image si ; onglets en rangées de trois quand le rayon est étroit", () => {
+    const css = readFileSync("src/components/v6/v6-boutique.css", "utf8");
+    expect(css).toMatch(/\.v6-shop-item \{[^}]*content-visibility: visible/);
+    expect(css).toMatch(/\.v6-shop-item \.v6-object \{[^}]*content-visibility: auto/);
+    expect(css).toMatch(/@container \(width < 524px\) \{\s*html\.gn-v5 \.v6-shelf \.v6-tabs \{ display: grid;[^}]*minmax\(30%, 1fr\)/);
+    show();
+    expect(document.querySelectorAll(".v6-tiles > li:not(.v6-shop-item)")).toHaveLength(0);
+    expect(document.querySelector(".v6-shelf .v6-tabs")).toBeTruthy();
   });
 });
