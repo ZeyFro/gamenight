@@ -18,6 +18,11 @@ import { pageMetadata } from "@/lib/page-title";
 import { attendanceRatePercent } from "@/lib/session-attendance";
 import { plural } from "@/lib/plural";
 import { profilHrefForOnglet } from "@/lib/profil-onglets";
+import { V6Profile } from "@/components/v6/V6Profile";
+import { V6ProfileAwards, V6ProfileOverview } from "@/components/v6/V6ProfileDetails";
+import { loadProfileV6 } from "@/lib/profile-v6";
+import { profileRewards, topGamesPlayed } from "@/lib/profile-v6-rules";
+import { isV6Enabled } from "@/lib/v6";
 
 export const metadata = pageMetadata("Mon profil");
 
@@ -47,6 +52,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
     xpBetsWon,
     recentXpEvents,
     attendanceGroups,
+    v6,
   ] = await Promise.all([
     prisma.session.findFirst({
       where: {
@@ -108,6 +114,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
       where: { userId: user.id },
       _count: { _all: true },
     }),
+    isV6Enabled() ? loadProfileV6(user, communityId) : null,
   ]);
 
   const pronosticCorrect =
@@ -151,7 +158,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
   // le plus joué, une lecture supplémentaire ciblée suffit — `Game`
   // lui-même n'est jamais purgé par ce chantier, sa couverture reste
   // toujours accessible).
-  const topGame = topGameEntry
+  const topGame = topGameEntry && !v6
     ? await prisma.game.findUnique({ where: { id: topGameEntry[0] }, select: { coverUrl: true } })
     : null;
   const mostPlayedGame = topGameEntry
@@ -186,6 +193,64 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
       label: `${String(day.getDate()).padStart(2, "0")}/${String(day.getMonth() + 1).padStart(2, "0")}`,
       xp: runningXp,
     });
+  }
+
+  const signOutForm = (
+    <form
+      action={async () => {
+        "use server";
+        await signOut();
+      }}
+    >
+      <Button type="submit" variant="ghost" size="sm">
+        Se déconnecter
+      </Button>
+    </form>
+  );
+
+  if (v6) {
+    const played = topGamesPlayed(sessionResults);
+    const covers = played.length > 0 ? await prisma.game.findMany({ where: { id: { in: played.map((game) => game.id) } }, select: { id: true, coverUrl: true } }) : [];
+    return (
+      <V6Profile
+        identity={v6.identity}
+        stillBannerUrl={v6.stillBannerUrl}
+        xpLifetime={user.xpLifetime}
+        showcase={v6.showcase}
+        stats={[
+          { label: "Soirées", value: String(v6.badgeStats.sessionsParticipated) },
+          { label: "Victoires", value: String(sessionResults.filter((result) => result.placement === 1).length) },
+          ...(v6.tower ? [{ label: "Étage Tour", value: v6.tower.floorsClimbed }] : []),
+        ]}
+        topGames={played.map((game) => ({ ...game, cover: covers.find((row) => row.id === game.id)?.coverUrl ?? null }))}
+        rewards={profileRewards(v6.badges, v6.unlockedBadgeIds, v6.badgeStats)}
+        history={v6.nights}
+        overview={
+          <V6ProfileOverview
+            user={user}
+            data={v6}
+            nextSession={nextSession}
+            lastActivity={lastActivity}
+            figures={[
+              { label: "Win rate", value: winRate === null ? "—" : `${winRate} %` },
+              { label: `Présence (${attendancePresent}/${attendanceTotal})`, value: attendanceRate === null ? "—" : `${attendanceRate} %` },
+              { label: pronosticRate === null ? "Pronos" : `Pronos (${pronosticRate} %)`, value: pronosticTotal === 0 ? "—" : `${pronosticCorrect}/${pronosticTotal}` },
+              { label: "Série en cours", value: String(user.streakCount) },
+              { label: "Meilleure série", value: String(user.bestStreakCount) },
+              { label: "XP gagné en paris", value: xpWonFromBets > 0 ? `+${xpWonFromBets}` : "0" },
+              { label: "Jeux en biblio", value: String(v6.badgeStats.libraryCount) },
+              { label: "Soirées créées", value: String(v6.badgeStats.sessionsCreated) },
+              { label: "Récompenses gagnées", value: String(v6.badgeStats.superlativesWon) },
+            ]}
+            xpEvolution={xpEvolution}
+            bets={recentBets}
+            memberSinceDays={memberSinceDays}
+            signOutForm={signOutForm}
+          />
+        }
+        awards={<V6ProfileAwards awards={recentAwards} />}
+      />
+    );
   }
 
   return (
@@ -368,16 +433,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
         </section>
       )}
 
-      <form
-        action={async () => {
-          "use server";
-          await signOut();
-        }}
-      >
-        <Button type="submit" variant="ghost" size="sm">
-          Se déconnecter
-        </Button>
-      </form>
+      {signOutForm}
     </FadeInView>
   );
 }
