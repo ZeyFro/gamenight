@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/Card";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { BannerForm } from "@/components/BannerForm";
+import { bannerUrlForDisplay } from "@/lib/banner-animation";
 import { ColorPickerField } from "@/components/ColorPickerField";
 import { FamilyImportForm } from "@/components/FamilyImportForm";
 import { ApiErrorBanner } from "@/components/ApiErrorBanner";
@@ -396,6 +397,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
           )}
           <BannerForm
             initialUrl={user.bannerUrl}
+            initialPreviewUrl={bannerUrlForDisplay({ userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime })}
             uploadEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
           />
         </Card>
