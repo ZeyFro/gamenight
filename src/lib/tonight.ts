@@ -3,7 +3,7 @@ import { listActiveInstantSessions } from "@/lib/instant-sessions";
 import { listPlayerClassifieds } from "@/lib/player-classifieds";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
-import { eveningDate, plannedTonight, groupTonightByGame, isTonightMessage, tonightSessionWindow } from "@/lib/tonight-rules";
+import { eveningDate, plannedStarts, plannedTonight, groupTonightByGame, isTonightMessage, tonightSessionWindow } from "@/lib/tonight-rules";
 
 /**
  * Tableau « Qui joue ce soir ? » pour `userId` dans `communityId` :
@@ -54,6 +54,7 @@ export async function getTonightBoard(userId: string, communityId: string, now: 
   return {
     players,
     planned: plannedTonight(members, declared),
+    plannedStarts: plannedStarts(members),
     myGames: mine.map((l) => l.game.name),
     sessions,
     instantSessions: instantSessions.map((s) => ({

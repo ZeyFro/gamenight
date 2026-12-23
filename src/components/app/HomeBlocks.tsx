@@ -79,7 +79,7 @@ export function HomeUpcomingSessionBlock({ next }: { next: HomeNextSession | nul
 }
 
 export type HomeAvailability =
-  | { mode: "tonight"; planned?: { id: string; discordName: string }[]; players: { game: string; gameId: string; players: { id: string; name: string }[] }[]; iAmAvailable: boolean }
+  | { mode: "tonight"; planned?: { id: string; discordName: string }[]; plannedStarts?: Map<string, string | null>; players: { game: string; gameId: string; players: { id: string; name: string }[] }[]; iAmAvailable: boolean }
   | { mode: "week"; availableCount: number; totalUsers: number };
 
 /**
@@ -201,7 +201,7 @@ export function HomeTowerVotesBlock({ count }: { count: number }) {
   );
 }
 
-const WHATS_NEW_TYPE_LABELS: Record<string, string> = {
+export const WHATS_NEW_TYPE_LABELS: Record<string, string> = {
   session: "Soirée",
   project: "Projet",
   classified: "Joueur",

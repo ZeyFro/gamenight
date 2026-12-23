@@ -45,11 +45,12 @@ async function sessionVoteCapReached(scopedDb: ScopedTx, communityId: string, us
  * `lifetimeDeduction` (motif `XP_BET_WON` seulement) : part du montant créditée qui REND une mise déjà débitée (la mise n'a
  * jamais été retirée de xpLifetime). xpTotal et xpBalance reçoivent le paiement complet ; xpLifetime seulement le gain net
  * (montant − déduction, jamais négatif), et le niveau se calcule sur ce xpLifetime effectivement crédité.
+ * `announceOnDiscord: false` : pas de message Discord de montée de niveau (attribution en masse) ; la notification de l'app reste.
  */
 export async function awardXp(
   userId: string, communityId: string | null, reason: XpReason,
   sourceId: string, baseAmount: number,
-  { applyStreak = true, rewardNotice, voteSession, lifetimeDeduction = 0 }: { applyStreak?: boolean; rewardNotice?: RewardNotice; voteSession?: { id: string; createdAt: Date }; lifetimeDeduction?: number } = {},
+  { applyStreak = true, rewardNotice, voteSession, lifetimeDeduction = 0, announceOnDiscord = true }: { applyStreak?: boolean; announceOnDiscord?: boolean; rewardNotice?: RewardNotice; voteSession?: { id: string; createdAt: Date }; lifetimeDeduction?: number } = {},
 ): Promise<{ leveledUp: boolean; awarded: boolean }> {
   const id = await statsCommunityIdForSession(communityId);
   const defaultId = await getDefaultCommunityId();
@@ -129,7 +130,7 @@ export async function awardXp(
     if (result.rewardCreditId) await attemptDefaultRewardDelivery(result.rewardCreditId);
     if (result.leveledUp) {
       try {
-        await announceLevelUp({ discordId: result.discordId }, result.beforeLevel, result.afterLevel, id);
+        if (announceOnDiscord) await announceLevelUp({ discordId: result.discordId }, result.beforeLevel, result.afterLevel, id);
       } catch (error) {
         logger.error("xp-actions", error, { userId, communityId: id, reason, sourceId, effect: "discord" });
       }
