@@ -25,6 +25,7 @@ import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { isV6Enabled } from "@/lib/v6";
 import { UnsavedChangesHint } from "@/components/UnsavedChangesHint";
 
 export const metadata = pageMetadata("Personnalisation du profil");
@@ -52,6 +53,8 @@ function acquisitionLabel(item: (typeof PROFILE_COSMETICS)[number]): string {
 
 export default async function ProfileCustomizationPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   if (!isProfileCustomizationEnabled()) notFound();
+  // V6 : tout ce que fait cette page est dans la boutique, ouverte sur « À moi ».
+  if (isV6Enabled()) redirect("/profil/boutique?vue=moi");
   const user = await getCurrentUser();
   if (!user) redirect("/");
   const communityId = await writeCommunityIdForUser(user.id);

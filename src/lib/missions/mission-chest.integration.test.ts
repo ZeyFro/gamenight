@@ -79,6 +79,19 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
     expect(await svc.hasMissionChestReady(userId, communityId, MONDAY)).toBe(false);
   });
 
+  it("résumé de l'accueil : ne tire rien, puis compte les missions réellement tirées", async () => {
+    const summary = () => svc.getMissionSummary(userId, communityId, MONDAY);
+    expect(await summary()).toEqual({ done: 0, total: 0, next: null, chestReady: false });
+    expect(await db.missionAssignment.count()).toBe(0);
+    await completeDaily();
+    const ready = await summary();
+    expect(ready).toMatchObject({ next: null, chestReady: true });
+    expect(ready!.total).toBeGreaterThan(0);
+    expect(ready!.done).toBe(ready!.total);
+    vi.stubEnv("MISSIONS_ENABLED", "");
+    expect(await summary()).toBeNull();
+  });
+
   it("missions du jour toutes terminées : coffre ouvrable puis ouvert, 1 booster crédité une seule fois", async () => {
     await completeDaily();
     const before = await svc.getCurrentMissions(userId, communityId, MONDAY, opts());

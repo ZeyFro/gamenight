@@ -1,6 +1,9 @@
 import { Skeleton } from "@/components/ui/Skeleton";
+import { V6ProfilLoading } from "@/components/v6/V6ProfilFrame";
+import { isV6Enabled } from "@/lib/v6";
 
 export default function Loading() {
+  if (isV6Enabled()) return <V6ProfilLoading />;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-8 sm:pb-12">
       <Skeleton className="h-40 w-full sm:h-56 md:h-64" />

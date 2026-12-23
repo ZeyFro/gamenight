@@ -8,9 +8,9 @@ import { levelTierLabel } from "@/lib/level-tier-label";
 
 /**
  * Carte d'identité de la V5.2 : bannière importée, aura derrière la photo, cercle d'XP, pseudo, titre et niveau.
- * Elle reste sombre dans les deux modes. `mini` : vignette de la boutique, sans niveau ni bannière.
+ * Elle reste sombre dans les deux modes. `mini` : vignette de la boutique, sans niveau ni bannière. `photo` : voir `AuraPortrait`.
  */
-export function IdentityCard({ identity, mini = false, children }: { identity: Identity; mini?: boolean; children?: ReactNode }) {
+export function IdentityCard({ identity, mini = false, photo, children }: { identity: Identity; mini?: boolean; photo?: ReactNode; children?: ReactNode }) {
   const { name, avatar, bannerUrl, presentation, title, color, level, xp } = identity;
   const frame = presentation?.frameFx?.id;
   const legacyFrame = frame && !auraColor(frame) ? frame : null;
@@ -23,7 +23,7 @@ export function IdentityCard({ identity, mini = false, children }: { identity: I
       {!mini && <IdentityBanner url={bannerUrl} />}
       <div className="gn-portrait" style={color && !auraColor(frame) ? { "--accent": color } as React.CSSProperties : undefined}>
         {legacyFrame && <span aria-hidden="true" className={`pc-frame pc-${legacyFrame}`} />}
-        <AuraPortrait src={avatar} name={name} size={mini ? 56 : 96} auraId={frame} xpProgress={xp.fraction} reserveAura decorative />
+        <AuraPortrait src={avatar} name={name} size={mini ? 56 : 96} auraId={frame} xpProgress={xp.fraction} photo={photo} reserveAura decorative />
       </div>
       <p className="gn-identity-name"><StyledName name={name} view={presentation} /></p>
       <p className={mini ? "text-xs" : "text-sm"}>{title}</p>

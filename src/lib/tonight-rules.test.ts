@@ -8,6 +8,7 @@ import {
   parseTonightForm,
   tonightExpiresAt,
   tonightNote,
+  plannedStarts,
   plannedTonight,
   eveningDate,
   tonightSessionWindow,
@@ -126,4 +127,17 @@ it("A31 : ajoute les créneaux du soir sans doublon ni indisponibilité ponctuel
     { ...member("absent"), availabilityOverrides: [{ available: false, startTime: null, endTime: null }] },
   ], new Set(["déclaré"]));
   expect(result).toEqual([{ id: "soir", discordName: "soir" }]);
+});
+
+it("heure de début : celle du planning, jamais inventée", () => {
+  const member = (id: string, slots: [string, string][], override?: { available: boolean; startTime: string | null; endTime: string | null }) => ({
+    id, discordName: id, weeklyAvailability: slots.map(([startTime, endTime]) => ({ startTime, endTime })), availabilityOverrides: override ? [override] : [],
+  });
+  expect([...plannedStarts([
+    member("deux créneaux", [["21:30", "01:00"], ["20:15", "21:00"], ["09:00", "11:00"]]),
+    member("journée", [["21:00", "23:00"]], { available: true, startTime: null, endTime: null }),
+    member("exception", [["21:00", "23:00"]], { available: true, startTime: "22:00", endTime: "23:30" }),
+    member("absent", [["21:00", "23:00"]], { available: false, startTime: null, endTime: null }),
+    member("midi", [["12:00", "20:00"]]),
+  ])]).toEqual([["deux créneaux", "20:15"], ["journée", null], ["exception", "22:00"]]);
 });
