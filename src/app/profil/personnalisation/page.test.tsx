@@ -45,6 +45,15 @@ describe("bannières retirées de la vente", () => {
     expect(html).toMatch(/<option value="banner-aurora" selected="">Aurore boréale<\/option>/);
   });
 
+  it("personnalisation : la récompense d'album n'est annoncée que si l'album est ouvert", async () => {
+    vi.stubEnv("TCG_ENABLED", "true");
+    vi.stubEnv("TCG_USAGES_ENABLED", "");
+    expect(await customize([])).not.toContain("Maître de l&#x27;album");
+    expect(await customize(["ptitle-album"])).toContain('<option value="ptitle-album">');
+    vi.stubEnv("TCG_USAGES_ENABLED", "true");
+    expect(await customize([])).toContain("Compléter à 100 %");
+  });
+
   it("boutique permanente : absentes de la page, les autres types restent en vente", async () => {
     const html = await shop([]);
     expect(html).not.toMatch(/banner-(aurora|nebula|season)/);

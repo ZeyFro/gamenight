@@ -1,6 +1,6 @@
 # Cartes et missions : contrat pour les écrans
 
-Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucune route, aucune migration ici.** Les règles du jeu restent dans les services (`src/lib/tcg/`, `src/lib/missions/`) ; ces fonctions ne font que les relier à la session.
+Tout ce dont les futurs écrans ont besoin, côté serveur. Les règles du jeu restent dans les services (`src/lib/tcg/`, `src/lib/missions/`) ; ces fonctions ne font que les relier à la session.
 
 | Fichier | Contenu | À appeler depuis |
 |---|---|---|
@@ -42,6 +42,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 | `getWorkshopScreen()` | `TCG_ENABLED` | Fragments, gain et coût par rareté, doublons recyclables, `craft` (fabrications possibles par jeu et par rareté), nombre de manquantes dont exclusives |
 | `getAlbumGamesScreen()` | + `TCG_USAGES_ENABLED` | Total et liste des jeux : `key`, `name`, possédées / total / manquantes / %, aussi par rareté ; `missingExclusive` par jeu et au total |
 | `getAlbumGameScreen(key)` | + `TCG_USAGES_ENABLED` | Un jeu et ses cartes **possédées** (quantité, doublons, recyclable, retirée). `game: null` = jeu inconnu |
+| `getAlbumRewardsScreen()` | + `TCG_USAGES_ENABLED` | Jeux complétés un jour (`completedGames` : `key`, `name`, `completedAt`, `missing`), badges et cosmétiques liés, avec `obtainedAt` (`null` = à gagner). Voir « Récompense d'un jeu complet » |
 | `getMyProfileCardsScreen()` | + `TCG_USAGES_ENABLED` | Avatar, vitrine, cartes choisissables, maximum de la vitrine |
 | `getMemberProfileCards(userId)` | + `TCG_USAGES_ENABLED` | `profile` : avatar et vitrine d'un autre membre, sans quantité ; `null` si inconnu ou hors communauté |
 | `getXpBoostScreen()` | + `TCG_USAGES_ENABLED` | Boost actif et sa fin, utilisés et **restants** aujourd'hui, barème, doublons utilisables, `blocker` |
@@ -51,7 +52,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 
 - **Booster gratuit** : il se gagne en jouant et arrive seul dans le stock. Il n'y a rien à réclamer.
 - **Chances** : ce sont les constantes du tirage. Si une rareté n'a aucune carte disponible, le tirage se replie sur la rareté en dessous ([cahier, T04](CAHIER_REATSU_TCG.md)) : la chance affichée n'est alors pas la chance réelle.
-- **Première lecture des missions** : elle tire les missions de la période, donc elle écrit. C'est voulu et sans risque : recharger ne change pas le tirage ([moteur](MISSIONS_MOTEUR.md)). Toutes les autres lectures n'écrivent rien.
+- **Première lecture des missions** : elle tire les missions de la période, donc elle écrit. C'est voulu et sans risque : recharger ne change pas le tirage ([moteur](MISSIONS_MOTEUR.md)). `getAlbumRewardsScreen` écrit aussi, seulement si une récompense est due et manque. Toutes les autres lectures n'écrivent rien.
 - **`getMemberProfileCards` ne remplace pas l'accès à la fiche** (profil masqué, amis seulement) : la page appelle d'abord `getPoteAccess`, comme `src/app/potes/[id]`.
 - **Remises à zéro** (`resetsAt`) : minuit ou lundi minuit à Paris, changements d'heure compris.
 
@@ -70,7 +71,7 @@ Tout ce dont les futurs écrans ont besoin, côté serveur. **Aucun écran, aucu
 | `openDailyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters` | missions, boosters |
 | `openWeeklyChestAction()` | aucune | `MISSIONS_ENABLED` + `TCG_ENABLED` | `boosters`, `credited` (paliers ouverts d'un coup) | missions, boosters |
 
-- **Rafraîchir** : seul l'achat revalide aujourd'hui des pages (`/`, `/profil`, `/profil/boutique`, où le solde est affiché). Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
+- **Rafraîchir** : l'achat revalide `/`, `/profil`, `/profil/boutique` (solde affiché) et `/cartes` ; ouverture, recyclage, fabrication et boost toutes les pages `/cartes…`, et `/missions` sauf pour le boost ; avatar et vitrine `/cartes/atelier`, `/profil` et `/potes/[id]` ; les coffres `/missions` et `/cartes`. Chaque nouvel écran ajoute son `revalidatePath` dans l'action concernée.
 - **Double clic** : désactiver le bouton pendant l'attente. Deux achats réussis sont deux achats ; un booster, un doublon ou un coffre n'est jamais compté deux fois.
 - **Ouverture** : les cartes sont acquises dès la réponse. L'animation ne fait que les montrer, et l'interrompre ne perd rien.
 
@@ -85,6 +86,46 @@ Décision du propriétaire (22/12/2026) : le joueur choisit **un jeu et une rare
 - Un jeu importé mais pas activé répond exactement comme un jeu inconnu.
 
 `getWorkshopScreen().craft` liste les jeux : `key`, `name`, `missingExclusive` et, par rareté fabricable, `missing` (cartes que la fabrication peut donner), `cost`, `fragments`, `blocker` (`null` = possible, sinon `nothing_missing` ou `insufficient_fragments`, avec la phrase que l'action renverrait).
+
+## Récompense d'un jeu complet
+
+Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album affiché : le badge « Album complet » et le titre « Maître de l'album », donnés **une seule fois** par membre et par communauté. Service : `src/lib/tcg/album-reward-service.ts`.
+
+- **Génériques**, pas un par jeu : les titres équipables sont un catalogue fixe dans le code, et un badge par jeu annoncerait les jeux dans la grille de badges. Un nouveau jeu compte donc sans rien ajouter. Chaque jeu complété reste noté avec sa date.
+- **Jamais retirée** : ni une carte ajoutée au jeu (`missing` repasse au-dessus de 0), ni un recyclage.
+- **Quand** : juste après une ouverture, une fabrication, un échange ou l'achat d'une carte, hors de leur transaction : une panne est journalisée et ne les fait pas échouer. Rattrapage à la prochaine carte, à `getAlbumRewardsScreen()` et à l'ouverture de la personnalisation du profil.
+- **Discret** : aucune XP, annonce Discord, MP ni notification. L'écran d'album est le seul à le montrer.
+- **« Autres cartes »** n'est pas un jeu et ne donne rien.
+- **Badge** : créé par la réconciliation quotidienne (`/api/backfill/seed-reconcile`), seulement une fois les deux interrupteurs allumés. Avant, `badges` est vide ; il est ensuite donné à ceux qui y ont droit.
+- **Activer toutes les cartes d'un jeu d'un coup** : un jeu activé en partie pourrait être complété trop tôt, et la récompense resterait acquise.
+
+**Ajouter l'aura** : une entrée dans `PROFILE_COSMETICS` (`src/lib/profile-cosmetics.ts`) avec `acquisition: earned({ type: "completedAlbums", min: 1 }, "…")`. Rien d'autre à changer pour l'octroi : ceux qui ont déjà complété un jeu la reçoivent au passage suivant, et elle apparaît dans `cosmetics`.
+
+## Pages
+
+| Page | Interrupteurs | Contenu |
+|---|---|---|
+| `/cartes/album` | `TCG_ENABLED` + `TCG_USAGES_ENABLED` | Progression totale et par jeu, récompense d'un jeu complet (appelle `getAlbumRewardsScreen()`) |
+| `/cartes/album/[jeu]` | les deux | Progression par rareté, cartes possédées, carte en grand. `[jeu]` = `AlbumGame.key` encodée ; inconnue = page introuvable |
+| `/cartes/atelier` | `TCG_ENABLED` | Fragments, fabrication, recyclage. Avec `TCG_USAGES_ENABLED` : boost d'XP, avatar et vitrine |
+
+Les onglets (`CartesTabs`) ne montrent que les pages ouvertes. Garde des cartes manquantes : `src/app/cartes/missing-cards.integration.test.ts`, à étendre à toute nouvelle page de cartes.
+
+## Vitrine sur un profil
+
+`src/components/cartes/CardShowcase.tsx` : carte d'avatar et vitrine en lecture seule, sans état ni action, utilisable dans un composant serveur. Rend `null` si le membre n'a rien choisi, et s'adapte à la largeur de son conteneur. Il n'a pas de titre : la page met le sien, seulement s'il y a quelque chose à montrer.
+
+Fiche d'un autre membre : **`getPoteAccess` d'abord**, la lecture des cartes ensuite. `getMemberProfileCards` ne vérifie ni le profil masqué ni le réglage « amis seulement ».
+
+```tsx
+const access = await getPoteAccess(viewer.id, id); // le lecteur, puis le membre regardé
+if (access !== "self" && access !== "friend") … // fiche refusée ou réduite : ne pas lire les cartes
+const cards = await getMemberProfileCards(id);
+// …
+{cards.state === "ok" && cards.profile && <CardShowcase cards={cards.profile} />}
+```
+
+Son propre profil : `getMyProfileCardsScreen()`, dont la réponse `ok` se passe telle quelle à `cards`. Interrupteur éteint : `state: "disabled"`, donc rien.
 
 ## Une carte
 

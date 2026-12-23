@@ -8,6 +8,7 @@ import { plural } from "@/lib/plural";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { trackMissionProgress } from "@/lib/missions/hooks";
 import { setCodesOfGame } from "@/lib/tcg/album-game-rules";
+import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { pickIndex, type Rng } from "@/lib/tcg/booster-rules";
 import { secureRng } from "@/lib/tcg/booster-service";
 import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view";
@@ -192,7 +193,10 @@ export async function craftMissingCard(
     return { ok: true as const, card: toCardView(card), cost, fragments };
   }, TX_OPTIONS));
   // R08 : fabrication réussie (un refus ne compte pas).
-  if (result.ok) await trackMissionProgress("card-crafted", userId, id, "CARD_CRAFTED", 1);
+  if (result.ok) {
+    await trackMissionProgress("card-crafted", userId, id, "CARD_CRAFTED", 1);
+    await trySyncAlbumRewards("card-crafted", userId, id);
+  }
   return result;
 }
 
@@ -263,6 +267,7 @@ export async function executeCardTrade(input: CardTradeInput): Promise<Duplicate
     const when = new Date(nowMs);
     await trackMissionProgress("card-traded", initiatorId, id, "CARD_TRADED", 1, when);
     await trackMissionProgress("card-traded", partnerId, id, "CARD_TRADED", 1, when);
+    for (const userId of [initiatorId, partnerId]) await trySyncAlbumRewards("card-traded", userId, id);
   }
   return result;
 }

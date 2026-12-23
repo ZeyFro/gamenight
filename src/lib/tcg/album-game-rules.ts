@@ -117,6 +117,19 @@ export function buildAlbumGames(catalogue: readonly CatalogueCount[], owned: rea
   }).sort((a, b) => a.name.localeCompare(b.name, "fr") || (a.key < b.key ? -1 : 1));
 }
 
+/**
+ * Jeux complets : aucune carte active manquante, exclusives comprises, soit `completion.missing === 0` pour l'album affiché. « Autres
+ * cartes » n'est pas un jeu : ce groupe ne se complète pas.
+ */
+export function completeGameKeys(catalogue: readonly CatalogueCount[]): string[] {
+  const missing = new Map<string, number>();
+  for (const row of catalogue) {
+    const key = albumGameKey(row.setCode);
+    missing.set(key, (missing.get(key) ?? 0) + row.missingExclusive + row.missingRegular);
+  }
+  return [...missing].filter(([key, count]) => key !== OTHER_GAME_KEY && count === 0).map(([key]) => key).sort();
+}
+
 /** Total de tous les jeux. */
 export function sumAlbumGames(games: readonly AlbumGame[]): AlbumCount {
   const active: RarityCounts = {};

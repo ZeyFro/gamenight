@@ -179,6 +179,10 @@ describe("règles gagnées", () => {
     expect(earnedKeysFor({ ...none, tournamentWins: 3 })).toContain("ptitle-champion");
     expect(earnedKeysFor({ ...none, challengesValidated: 5 })).toContain("ptitle-challenger");
   });
+  it("attribue par albums complétés, seulement quand ce nombre est fourni", () => {
+    expect(earnedKeysFor({ ...none, completedAlbums: 1 })).toEqual(["ptitle-album"]);
+    expect(earnedKeysFor({ ...none, completedAlbums: 0 })).toEqual([]);
+  });
   it("ne distribue jamais les exclusifs boosters ni les éléments de boutique", () => {
     const all = earnedKeysFor({ floors: BigInt(10_000), grade: "High Ranker", seasonsCompleted: 50, tournamentWins: 50, challengesValidated: 500 });
     for (const key of all) expect(getProfileCosmetic(key)?.acquisition.mode).toBe("EARNED");

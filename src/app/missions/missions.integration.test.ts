@@ -3,7 +3,8 @@ import type { MissionScope, MissionStatus, PrismaClient } from "@prisma/client";
 import { missionPeriodKey } from "@/lib/missions/rules";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), database: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), database: vi.fn(), revalidate: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/discord-level-up", () => ({ announceLevelUp: vi.fn(async () => undefined) }));
 // Tout accès à la base par le code testé passe par ce mandataire : un interrupteur éteint ne doit PAS y toucher.
@@ -118,10 +119,12 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : actions et lecture des écrans (
   it("coffre du jour : refusé, ouvert une seule fois malgré deux clics, puis déjà ouvert", async () => {
     await assign("DAILY", ["COMPLETED", "ACTIVE"]);
     expect(await actions.openDailyChestAction()).toMatchObject({ ok: false, reason: "refused" });
+    expect(mocks.revalidate).not.toHaveBeenCalled();
     await db.missionAssignment.updateMany({ data: { status: "COMPLETED" } });
     expect(await reads.getMissionsScreen()).toMatchObject({ chests: { daily: { state: "CLAIMABLE" } } });
     const results = await Promise.all([actions.openDailyChestAction(), actions.openDailyChestAction()]);
     expect(results.filter((result) => result.ok)).toEqual([{ ok: true, boosters: 1 }]);
+    expect(mocks.revalidate.mock.calls).toEqual([["/missions"], ["/cartes"]]);
     expect(await boosters()).toBe(1);
     expect(await reads.getMissionsScreen()).toMatchObject({ chests: { daily: { state: "CLAIMED" } } });
   });
