@@ -108,7 +108,7 @@ function siteProofEmbeds(communityId: string, attempt: { id: string; proofImages
   // Preuve du site = marqueur dans proofMessageId ; une fois les images purgées (rétention), plus aucun embed mais toujours « du site ».
   if (!isTowerSiteProof(attempt.proofMessageId)) return { embeds: [], siteProof: false, pageUrl: null };
   const images = parseTowerProofImages(attempt.proofImages);
-  const origin = resolveAppOrigin({ VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL });
+  const origin = resolveAppOrigin({ VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL, AUTH_URL: process.env.AUTH_URL });
   const pageUrl = origin ? origin + "/tower?onglet=a-valider" : null;
   const embeds: DiscordRestEmbed[] = [];
   images.forEach((_, index) => {
