@@ -5,6 +5,9 @@ html.gn-v5 .v6-idea-main:focus { outline: none; }
 html.gn-v5 .v6-idea-pitch { grid-area: 1 / 2; position: sticky; top: 86px; display: grid; gap: 12px; }
 html.gn-v5 .v6-idea-pitch h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
 html.gn-v5 .v6-idea-pitch small { text-align: center; font-size: 13px; color: var(--muted); }
+html.gn-v5 .v6-idea-focus { display: grid; gap: 10px; margin-bottom: var(--v6-gap); }
+html.gn-v5 .v6-idea-focus h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-idea-focus .v6-idea { border-color: var(--gn-brand); }
 html.gn-v5 .v6-idea-sort { align-self: flex-start; display: flex; gap: 4px; max-width: 100%; padding: 5px; border-radius: 15px; background: var(--gn-panel); border: 1px solid var(--gn-edge); }
 html.gn-v5 .v6-idea-sort a { min-height: 44px; display: grid; place-items: center; padding: 0 17px; border-radius: 11px; text-align: center; font-size: 14px; font-weight: 650; color: var(--muted); }
 html.gn-v5 .v6-idea-sort a:hover { color: var(--foreground); }
@@ -47,6 +50,9 @@ html.gn-v5 .v6-idea-form textarea { resize: vertical; }
 }
 @media (max-width: 560px) {
   html.gn-v5 .v6-idea { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; padding: 14px; }
-  html.gn-v5 .v6-idea-sort { align-self: stretch; }
+  html.gn-v5 .v6-idea-focus { display: grid; gap: 10px; margin-bottom: var(--v6-gap); }
+html.gn-v5 .v6-idea-focus h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-idea-focus .v6-idea { border-color: var(--gn-brand); }
+html.gn-v5 .v6-idea-sort { align-self: stretch; }
   html.gn-v5 .v6-idea-sort a { flex: 1; padding: 0 8px; }
 }

@@ -34,6 +34,8 @@ export function V6Ideas({ screen, sort, page }: { screen: IdeasScreen; sort: Ide
   const [notice, setNotice] = useState("");
   const list = useRef<HTMLElement>(null);
 
+  // L'idée ouverte est déjà affichée au-dessus : elle n'apparaît pas deux fois.
+  const ideas = screen.ideas.filter((idea) => idea.id !== screen.focus?.id);
   const open = (next: Opened | null) => { setError(null); setOpened(next); };
   const send: Send = async (action, done, then) => {
     if (busy) return;
@@ -57,6 +59,14 @@ export function V6Ideas({ screen, sort, page }: { screen: IdeasScreen; sort: Ide
   return (
     <div className="v6-page">
       <header className="v6-title"><div><h1>Boîte à idées</h1><p>Propose, soutiens : les idées les plus soutenues passent en tête.</p></div></header>
+      {screen.focus !== undefined && (
+        <section className="v6-idea-focus" aria-labelledby="idee-ouverte">
+          <h2 id="idee-ouverte">{screen.focus?.isMine ? "Ton idée" : "L’idée ouverte"}</h2>
+          {screen.focus
+            ? <ul><Idea key={screen.focus.id} idea={screen.focus} isAdmin={screen.isAdmin} onOpen={open} /></ul>
+            : <p className="gn-card v6-card v6-empty">Cette idée n’est plus visible.</p>}
+        </section>
+      )}
       <div className="v6-ideas">
         <aside className="gn-card v6-card v6-idea-pitch">
           <h2>Une idée pour GameNight ?</h2>
@@ -70,9 +80,9 @@ export function V6Ideas({ screen, sort, page }: { screen: IdeasScreen; sort: Ide
             <Link href={href("recent")} aria-current={sort === "recent" ? "page" : undefined}>Les plus récentes</Link>
           </nav>
           <p role="status" className="v6-idea-notice">{notice}</p>
-          {screen.ideas.length === 0
+          {ideas.length === 0 && !(screen.focus && page === 1 && !screen.hasMore)
             ? <p className="gn-card v6-card v6-empty">{page > 1 ? <>Il n’y a plus d’idée ici. <Link href={href(sort)}>Revenir au début</Link></> : "Aucune idée pour l’instant. Lance la première !"}</p>
-            : <ol className="v6-idea-list">{screen.ideas.map((idea) => <Idea key={idea.id} idea={idea} isAdmin={screen.isAdmin} onOpen={open} />)}</ol>}
+            : <ol className="v6-idea-list">{ideas.map((idea) => <Idea key={idea.id} idea={idea} isAdmin={screen.isAdmin} onOpen={open} />)}</ol>}
           {(page > 1 || screen.hasMore) && screen.ideas.length > 0 && (
             <nav className="v6-row" aria-label="Pages">
               {page > 1 && <ButtonLink href={href(sort, page - 1)}>← Page précédente</ButtonLink>}

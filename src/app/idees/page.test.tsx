@@ -56,15 +56,28 @@ describe("/idees", () => {
 
   it("les plus soutenues d'abord ; tri et page viennent de l'adresse, une page farfelue retombe sur la première", async () => {
     await show([]);
-    expect(mocks.read).toHaveBeenLastCalledWith("top", 1);
+    expect(mocks.read).toHaveBeenLastCalledWith("top", 1, undefined);
     expect(screen.getByText(/Aucune idée pour l’instant/)).toBeTruthy();
     cleanup();
     await show([idea()], { hasMore: true }, { tri: "recentes", page: "2" });
-    expect(mocks.read).toHaveBeenLastCalledWith("recent", 2);
+    expect(mocks.read).toHaveBeenLastCalledWith("recent", 2, undefined);
     expect(screen.getByRole("link", { name: "Les plus récentes" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: /Page précédente/ }).getAttribute("href")).toBe("/idees?tri=recentes");
     expect(screen.getByRole("link", { name: /Page suivante/ }).getAttribute("href")).toBe("/idees?tri=recentes&page=3");
-    for (const bad of ["-1", "1.5", "abc", "99999999"]) { cleanup(); await show([], {}, { page: bad }); expect(mocks.read).toHaveBeenLastCalledWith("top", 1); }
+    for (const bad of ["-1", "1.5", "abc", "99999999"]) { cleanup(); await show([], {}, { page: bad }); expect(mocks.read).toHaveBeenLastCalledWith("top", 1, undefined); }
+  });
+
+  it("depuis une notification : l'idée est en haut, une seule fois ; disparue, on le dit", async () => {
+    const mine = idea({ isMine: true });
+    mocks.read.mockResolvedValue({ state: "ok", ideas: [idea({ id: "i2", title: "Autre" }), mine], hasMore: false, isAdmin: false, focus: mine });
+    render(await page({ idee: "i1" }));
+    expect(mocks.read).toHaveBeenLastCalledWith("top", 1, "i1");
+    expect(within(screen.getByRole("region", { name: "Ton idée" })).getByText("Un tournoi")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((title) => title.textContent)).toEqual(["Un tournoi", "Autre"]);
+    cleanup();
+    mocks.read.mockResolvedValue({ state: "ok", ideas: [], hasMore: false, isAdmin: false, focus: null });
+    render(await page({ idee: "partie" }));
+    expect(screen.getByText("Cette idée n’est plus visible.")).toBeTruthy();
   });
 
   it("soutenir compte tout de suite, une seule fois malgré deux clics, et revient en arrière en cas de refus", async () => {
