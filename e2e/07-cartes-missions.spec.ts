@@ -85,7 +85,7 @@ test("du premier booster au coffre du jour", async ({ page, cardsMember }) => {
     await cardsMember.activateUpcomingCard();
     await page.goto("/cartes/atelier");
     await expect(craftButton).toBeDisabled();
-    await expect(page.getByText("cette fabrication coûte 10 fragments, tu en as 6.")).toBeVisible();
+    await expect(page.getByText("Il te manque 4 fragments.")).toBeVisible();
     const recycling = page.getByRole("region", { name: "Recycler tes doublons" });
     await (await whenInteractive(recycling.getByRole("button", { name: new RegExp(CARDS.drawn.name) }))).click();
     const dialog = page.getByRole("dialog");

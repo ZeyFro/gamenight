@@ -10,13 +10,14 @@
 //
 // Déploiement progressif :
 //   - VERCEL_ENV différent de "production" : la garde ne fait rien (Preview, local, CI).
+//   - Hors Vercel seulement, GAMENIGHT_MIGRATION_GATE=strict active la garde bloquante (serveur maison) ; toute autre valeur est refusée.
 //   - MIGRATION_GATE_ENFORCE absent ou différent de exactement "true" : MODE RAPPORT. Le résultat est
 //     journalisé mais ne fait jamais échouer le build (permet de valider la lecture sur un vrai build).
 //   - MIGRATION_GATE_ENFORCE=true : le build échoue si une migration manque, est inachevée, ou si la
 //     base est illisible (échec fermé).
 //
 // Connexion : MIGRATION_GATE_DATABASE_URL (rôle dédié en SELECT sur _prisma_migrations seulement,
-// recommandé) ; à défaut DATABASE_URL du build. Variables à définir dans Vercel Production seulement :
+// recommandé) ; à défaut DATABASE_URL du build. Variables à définir dans Vercel Production seulement (et sur le serveur maison) :
 // en Preview la garde sort avant de lire quoi que ce soit.
 //
 // MIGRATION_GATE_DIR n'existe que pour les tests (dossier de migrations à comparer).
@@ -82,11 +83,16 @@ async function readDatabaseState(url) {
  * @param {Record<string, string | undefined>} [env]
  */
 export async function run(env = process.env, { log = console.log, fail = console.error } = {}) {
-  if (env.VERCEL_ENV !== "production") {
+  const localGate = !env.VERCEL_ENV && !env.VERCEL && env.GAMENIGHT_MIGRATION_GATE !== undefined;
+  if (localGate && env.GAMENIGHT_MIGRATION_GATE !== "strict") {
+    fail("[migration-gate] GAMENIGHT_MIGRATION_GATE doit valoir strict ou être absent.");
+    return 1;
+  }
+  if (!localGate && env.VERCEL_ENV !== "production") {
     log("[migration-gate] ignorée : environnement différent de production.");
     return 0;
   }
-  const enforce = env.MIGRATION_GATE_ENFORCE === "true";
+  const enforce = localGate || env.MIGRATION_GATE_ENFORCE === "true";
   const mode = enforce ? "application stricte" : "mode rapport (jamais bloquant)";
   log(`[migration-gate] ${mode}.`);
   const refuse = (message) => {
@@ -116,7 +122,9 @@ export async function run(env = process.env, { log = console.log, fail = console
   if (result.ok) return 0;
   fail(
     enforce
-      ? "[migration-gate] Build refusé : le déploiement précédent reste servi. Appliquer la migration (workflow « Migrations Production »), puis relancer le déploiement."
+      ? localGate
+        ? "[migration-gate] Refusé : appliquer les migrations (npx prisma migrate deploy) avant de livrer cette version."
+        : "[migration-gate] Build refusé : le déploiement précédent reste servi. Appliquer la migration (workflow « Migrations Production »), puis relancer le déploiement."
       : "[migration-gate] Mode rapport : en application stricte, ce build aurait été refusé.",
   );
   return enforce ? 1 : 0;
