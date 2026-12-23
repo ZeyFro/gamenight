@@ -18,6 +18,7 @@ export const XP_REASON_LABELS: Record<XpReason, string> = {
   PRONOSTIC_CORRECT: "a fait un pronostic correct",
   XP_BET_WON: "a gagné un pari d'XP",
   TOURNAMENT_RESULT: "a marqué en tournoi",
+  SEASON_PASS: "a atteint un palier du pass de saison",
   SHOP_PURCHASE: "a acheté un cosmétique",
   SHOP_BALANCE_PURCHASE: "a acheté un cosmétique",
   ADMIN_ADJUSTMENT: "a reçu une correction d'un admin",

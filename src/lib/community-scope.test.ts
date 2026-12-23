@@ -24,6 +24,7 @@ const COLLECTIVE_MODELS = [
   "CommunityQuickPoll", "CommunityQuickPollVote",
   "CommunityGameEpitaph",
   "CommunityExpression",
+  "Idea", "IdeaSupport",
   "CommunityHighlight",
   "DiscordActivityGameVote",
   "FreeGameOffer",
@@ -46,6 +47,7 @@ const COLLECTIVE_MODELS = [
   "MissionAssignment",
   // Boutique tournante (V03, PR B) : achats par membre et par semaine, collectifs (communityId obligatoire).
   "ShopPurchase",
+  "SeasonPassClaim", "SeasonPassSeason",
 ] as const;
 
 /** Modules autorisés à accéder directement aux modèles collectifs (point de contrôle). */

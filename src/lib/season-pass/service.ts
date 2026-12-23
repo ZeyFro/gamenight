@@ -1,0 +1,116 @@
+import { prisma } from "@/lib/prisma";
+import { isMemberOfCommunity } from "@/lib/community-isolation";
+import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { lockCommunityProgress } from "@/lib/member-stats";
+import { creditBoosterInTx } from "@/lib/tcg/booster-service";
+import { isTcgEnabled } from "@/lib/tcg/config";
+import { addFragments } from "@/lib/tcg/duplicate-service";
+import { getTowerSchoolSeason, getTowerSeasonProgress, type TowerSchoolSeason } from "@/lib/tower-challenge-seasons";
+import { awardXp } from "@/lib/xp-actions";
+import { readSeasonPassActivity } from "./activity";
+import { isSeasonPassEnabled } from "./config";
+import {
+  isGrantable, NO_ACTIVITY, pointsPerTier, reachedTier, rewardOfTier, seasonPassPoints, seasonPassTiers,
+  type GrantableReward, type SeasonPassActivity, type SeasonPassTierView,
+} from "./rules";
+
+/**
+ * Pass de saison (S01) : lecture et récupération d'un palier. Aucune page ni action serveur : la maquette n'est pas arrivée.
+ * Éteint (`SEASON_PASS_ENABLED`), aucune lecture ni écriture en base.
+ */
+
+export interface SeasonPassMember {
+  userId: string;
+  communityId: string;
+}
+
+export type SeasonPassScreen =
+  | { state: "disabled" }
+  | { state: "not_member" }
+  | {
+      state: "ok";
+      season: { name: string; startAt: Date; endAt: Date; daysLeft: number };
+      points: number;
+      tier: number;
+      activity: SeasonPassActivity;
+      tiers: SeasonPassTierView[];
+    };
+
+async function memberActivity({ userId, communityId }: SeasonPassMember, season: TowerSchoolSeason): Promise<SeasonPassActivity> {
+  return (await readSeasonPassActivity(communityId, season, userId)).get(userId) ?? NO_ACTIVITY;
+}
+
+export async function readSeasonPass(member: SeasonPassMember, now: Date = new Date()): Promise<SeasonPassScreen> {
+  if (!isSeasonPassEnabled()) return { state: "disabled" };
+  const { userId, communityId } = member;
+  if (!(await isMemberOfCommunity(userId, communityId))) return { state: "not_member" };
+  const season = getTowerSchoolSeason(now);
+  const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
+  const [activity, claims] = await Promise.all([
+    memberActivity(member, season),
+    scopedDb.seasonPassClaim.findMany({ where: { communityId, userId, seasonStartAt: season.startAt }, select: { tier: true } }),
+  ]);
+  const points = seasonPassPoints(activity);
+  const perTier = pointsPerTier(season);
+  return {
+    state: "ok",
+    season: { name: season.name, startAt: season.startAt, endAt: season.endAt, daysLeft: getTowerSeasonProgress(now).daysLeft },
+    points,
+    tier: reachedTier(points, perTier),
+    activity,
+    tiers: seasonPassTiers(points, perTier, new Set(claims.map(({ tier }) => tier)), isTcgEnabled()),
+  };
+}
+
+export type GrantTierStatus = "claimed" | "already_claimed" | "not_member";
+
+/**
+ * Donne la récompense d'un palier, une seule fois (clé unique de `SeasonPassClaim`). L'appelant a vérifié les points.
+ *
+ * Boosters et fragments : dans la transaction du registre. XP : `awardXp` a sa propre transaction, elle passe donc AVANT, avec sa propre clé
+ * unique ; une coupure entre les deux se rattrape au passage suivant, sans double gain.
+ */
+export async function grantTier(
+  { userId, communityId }: SeasonPassMember, season: Pick<TowerSchoolSeason, "startAt">, tier: number, reward: GrantableReward,
+  { automatic, now }: { automatic: boolean; now: Date },
+): Promise<GrantTierStatus> {
+  // La communauté est dans la clé : `awardXp` refuse un gain déjà présent sous la même clé dans la communauté par défaut.
+  const sourceId = `season-pass:${communityId}:${season.startAt.toISOString()}:${tier}`;
+  if (reward.kind === "XP") {
+    await awardXp(userId, communityId, "SEASON_PASS", sourceId, reward.amount, { applyStreak: false, announceOnDiscord: !automatic });
+  }
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockCommunityProgress(tx, communityId, userId))) return "not_member";
+    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+    if (reward.kind === "XP" && (await scopedDb.xpEvent.count({ where: { communityId, userId, reason: "SEASON_PASS", sourceId } })) === 0) return "not_member";
+    const { count } = await scopedDb.seasonPassClaim.createMany({
+      data: [{
+        communityId, userId, seasonStartAt: season.startAt, tier, kind: reward.kind, amount: reward.amount,
+        rarity: reward.kind === "FRAGMENTS" ? reward.rarity : null, automatic,
+      }],
+      skipDuplicates: true,
+    });
+    if (count === 0) return "already_claimed";
+    if (reward.kind === "BOOSTER") await creditBoosterInTx(tx, communityId, userId, "SEASON_PASS", sourceId, now);
+    if (reward.kind === "FRAGMENTS") await addFragments(tx, communityId, userId, reward.rarity, reward.amount);
+    return "claimed";
+  }, { timeout: 15_000, maxWait: 10_000 });
+}
+
+export type ClaimTierResult =
+  | { status: "claimed"; reward: GrantableReward }
+  /** `locked` : pas assez de points. `blocked` : cosmétique pas encore validé, ou jeu de cartes fermé. */
+  | { status: "disabled" | "invalid" | "locked" | "blocked" | "already_claimed" | "not_member" };
+
+/** Récupère un palier de la saison EN COURS. Une saison finie est distribuée par `settleSeasonPasses`. */
+export async function claimSeasonPassTier(member: SeasonPassMember, tier: number, now: Date = new Date()): Promise<ClaimTierResult> {
+  if (!isSeasonPassEnabled()) return { status: "disabled" };
+  const reward = rewardOfTier(tier);
+  if (!reward) return { status: "invalid" };
+  if (!isGrantable(reward, isTcgEnabled())) return { status: "blocked" };
+  if (!(await isMemberOfCommunity(member.userId, member.communityId))) return { status: "not_member" };
+  const season = getTowerSchoolSeason(now);
+  if (tier > reachedTier(seasonPassPoints(await memberActivity(member, season)), pointsPerTier(season))) return { status: "locked" };
+  const status = await grantTier(member, season, tier, reward, { automatic: false, now });
+  return status === "claimed" ? { status, reward } : { status };
+}
