@@ -4,6 +4,7 @@ import { isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
 import {
   readAlbumGame,
   readAlbumGames,
+  readAlbumRewards,
   readBoosterScreen,
   readMyProfileCards,
   readProfileCards,
@@ -11,6 +12,7 @@ import {
   readXpBoostScreen,
   type AlbumGameScreen,
   type AlbumGamesScreen,
+  type AlbumRewardsScreen,
   type BoosterScreen,
   type ProfileCardsScreen,
   type ProfileCardsView,
@@ -20,8 +22,9 @@ import {
 import { albumGameKeySchema, memberIdSchema } from "@/lib/validations";
 
 /**
- * Lectures des cartes pour les composants serveur (contrat : docs/CARTES_MISSIONS_ECRANS.md). Aucune écriture, aucune ouverture de
- * booster. Interrupteur puis session vérifiés ici ; le membre est toujours celui de la session.
+ * Lectures des cartes pour les composants serveur (contrat : docs/CARTES_MISSIONS_ECRANS.md). Aucune ouverture de booster, et aucune
+ * écriture sauf `getAlbumRewardsScreen`, qui rattrape une récompense d'album due. Interrupteur puis session vérifiés ici ; le membre
+ * est toujours celui de la session.
  */
 
 export async function getBoosterScreen(): Promise<ScreenState<BoosterScreen>> {
@@ -42,6 +45,11 @@ export async function getAlbumGameScreen(gameKey: string): Promise<ScreenState<A
     const key = albumGameKeySchema.safeParse(gameKey);
     return key.success ? readAlbumGame(member, key.data) : { game: null, cards: [] };
   });
+}
+
+/** Jeux complétés et récompenses. Donne d'abord ce qui est dû et manque encore (idempotent, sans annonce). */
+export async function getAlbumRewardsScreen(): Promise<ScreenState<AlbumRewardsScreen>> {
+  return readAsMember(isTcgUsagesActive(), readAlbumRewards);
 }
 
 export async function getMyProfileCardsScreen(): Promise<ScreenState<ProfileCardsScreen>> {

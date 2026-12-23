@@ -1,3 +1,4 @@
+import { AURA_SHOP_PRICES, AURAS } from "./auras";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
@@ -15,9 +16,10 @@ import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-
  */
 
 export const PROFILE_COSMETIC_KINDS = [
+  "NAME_FONT", // police du pseudo
   "NAME_STYLE", // couleurs / dégradés du pseudo
   "CARD_THEME", // thème de la carte de profil
-  "FRAME_FX", // cadre animé autour de l'avatar
+  "FRAME_FX", // aura derrière la photo (`aura-*`) ou ancien cadre animé (`frame-*`)
   "BANNER_FX", // bannière animée (dégradé CSS, jamais une URL)
   "EFFECT", // brillance, flammes, particules
   "PROFILE_TITLE", // titre sous le pseudo
@@ -26,9 +28,10 @@ export const PROFILE_COSMETIC_KINDS = [
 export type ProfileCosmeticKind = (typeof PROFILE_COSMETIC_KINDS)[number];
 
 export const PROFILE_KIND_LABELS: Record<ProfileCosmeticKind, string> = {
+  NAME_FONT: "Police du pseudo",
   NAME_STYLE: "Couleur du pseudo",
   CARD_THEME: "Thème de carte",
-  FRAME_FX: "Cadre animé",
+  FRAME_FX: "Aura",
   BANNER_FX: "Bannière animée",
   EFFECT: "Effet",
   PROFILE_TITLE: "Titre sous le pseudo",
@@ -37,6 +40,7 @@ export const PROFILE_KIND_LABELS: Record<ProfileCosmeticKind, string> = {
 
 /** Champ de `ProfileCustomization` porté par chaque type. */
 export const PROFILE_KIND_FIELD = {
+  NAME_FONT: "nameFontId",
   NAME_STYLE: "nameStyleId",
   CARD_THEME: "cardThemeId",
   FRAME_FX: "frameFxId",
@@ -58,11 +62,16 @@ export type EarnRule =
   | { type: "grade"; grade: Exclude<EarnGrade, "Régulier"> } // Ranker : atteint aussi par High Ranker
   | { type: "seasons"; min: number } // saisons Tower terminées
   | { type: "tournamentWins"; min: number } // tournois remportés
-  | { type: "challenges"; min: number }; // défis validés
+  | { type: "challenges"; min: number } // défis validés
+  | { type: "completedAlbums"; min: number } // jeux dont l'album a été complété à 100 % (attribué par tcg/album-reward-service.ts)
+  | { type: "manual" }; // jamais automatique : seule une attribution explicite (`grantProfileEntitlement`) la donne
 
 export type Acquisition =
-  /** `retired` : retiré de la vente. Reste en mode SHOP pour que `resolveOwnedIds` garde la possession des acheteurs. */
-  | { mode: "SHOP"; price: number; retired?: true }
+  /**
+   * `retired` : retiré de la vente. Reste en mode SHOP pour que `resolveOwnedIds` garde la possession des acheteurs.
+   * `rotationOnly` : vendu par la boutique de la semaine seulement, jamais par la boutique permanente.
+   */
+  | { mode: "SHOP"; price: number; retired?: true; rotationOnly?: true }
   | { mode: "EARNED"; rule: EarnRule; hint: string }
   | { mode: "BOOSTER"; hint: string };
 
@@ -84,6 +93,22 @@ const shop = (price: number): Acquisition => ({ mode: "SHOP", price });
 const retiredShop = (price: number): Acquisition => ({ mode: "SHOP", price, retired: true });
 const earned = (rule: EarnRule, hint: string): Acquisition => ({ mode: "EARNED", rule, hint });
 
+/** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
+const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
+
+/**
+ * Les 24 auras (`src/lib/auras.ts`). Boutique de la semaine : prix de la rareté. Les autres ne sont jamais vendues : « Poussière
+ * cosmique » est une récompense d'album ; le reste, Sommet compris, garde la règle `manual` (condition pas encore décidée).
+ */
+const AURA_COSMETICS: readonly ProfileCosmetic[] = AURAS.map((aura) => ({
+  id: aura.id, kind: "FRAME_FX", name: aura.name, description: aura.description,
+  acquisition: aura.source === "SHOP"
+    ? { mode: "SHOP", price: AURA_SHOP_PRICES[aura.rarity], rotationOnly: true }
+    : aura.id === "aura-poussiere-cosmique"
+      ? albumReward
+      : earned({ type: "manual" }, aura.source === "SUMMIT" ? "Aura du Sommet : elle se gagne, elle ne s'achète jamais." : "Récompense à venir, jamais en vente."),
+}));
+
 export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   // Couleurs et dégradés du pseudo (toutes les couleurs restent lisibles sur #101014 et #1a1a20).
   { id: "name-aurora", kind: "NAME_STYLE", name: "Aurore", description: "Dégradé vert menthe vers bleu glace.", acquisition: shop(450), preview: ["#6ee7b7", "#7dd3fc"] },
@@ -93,6 +118,37 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "name-crimson", kind: "NAME_STYLE", name: "Rouge High Ranker", description: "Dégradé rouge clair, réservé aux High Rankers.", acquisition: earned({ type: "grade", grade: "High Ranker" }, "Atteindre le grade High Ranker."), preview: ["#fca5a5", "#f87171"] },
   { id: "name-violet", kind: "NAME_STYLE", name: "Violet Irrégulier", description: "Violet du centième étage.", acquisition: earned({ type: "grade", grade: "Irrégulier" }, "Atteindre le grade Irrégulier."), preview: ["#d8b4fe", "#c4b5fd"] },
   { id: "name-nitro", kind: "NAME_STYLE", name: "Soutien de la Tour", description: "Dégradé rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." }, preview: ["#f9a8d4", "#fcd34d"] },
+  { id: "name-dream", kind: "NAME_STYLE", name: "Dégradé animé", description: "Rose, bleu et turquoise qui défilent.", acquisition: shop(600), preview: ["#ff9ceb", "#65f9ff"] },
+  { id: "name-glitch", kind: "NAME_STYLE", name: "Glitch", description: "Décalage rose et cyan, comme un écran brouillé.", acquisition: shop(650), preview: ["#ffffff", "#a5f3fc"] },
+  { id: "name-hologram", kind: "NAME_STYLE", name: "Hologramme", description: "Reflets irisés qui glissent en biais.", acquisition: shop(900), preview: ["#ffcdfb", "#b8e4ff"] },
+  { id: "name-lagoon", kind: "NAME_STYLE", name: "Lagon", description: "Turquoise vers vert d'eau.", acquisition: shop(400), preview: ["#67e8f9", "#5eead4"] },
+  { id: "name-cherry", kind: "NAME_STYLE", name: "Cerisier", description: "Rose pâle vers rose vif.", acquisition: shop(400), preview: ["#fbcfe8", "#fb7185"] },
+  { id: "name-citrus", kind: "NAME_STYLE", name: "Citron vert", description: "Vert acide vers jaune.", acquisition: shop(400), preview: ["#bef264", "#fde047"] },
+  { id: "name-frost", kind: "NAME_STYLE", name: "Givre", description: "Blanc bleuté cerné de froid.", acquisition: shop(500), preview: ["#ffffff", "#bae6fd"] },
+  { id: "name-copper", kind: "NAME_STYLE", name: "Cuivre", description: "Métal chaud à reflet net.", acquisition: shop(550), preview: ["#fed7aa", "#e8935a"] },
+  { id: "name-candy", kind: "NAME_STYLE", name: "Berlingot", description: "Rayures roses et blanches.", acquisition: shop(600), preview: ["#ffffff", "#ff9ecb"] },
+  { id: "name-terminal", kind: "NAME_STYLE", name: "Terminal", description: "Vert d'écran ancien, à chasse fixe.", acquisition: shop(500), preview: ["#86efac", "#4ade80"] },
+  { id: "name-rainbow", kind: "NAME_STYLE", name: "Arc-en-ciel", description: "Toutes les couleurs, en défilement.", acquisition: shop(800), preview: ["#fca5a5", "#93c5fd"] },
+  { id: "name-galaxy", kind: "NAME_STYLE", name: "Galaxie", description: "Violet profond semé d'étoiles.", acquisition: shop(850), preview: ["#c4b5fd", "#f0abfc"] },
+  { id: "name-neon", kind: "NAME_STYLE", name: "Néon", description: "Tube lumineux bleu.", acquisition: earned({ type: "challenges", min: 10 }, "Faire valider 10 défis."), preview: ["#e6ffff", "#68efff"] },
+  { id: "name-steel", kind: "NAME_STYLE", name: "Métal poli", description: "Acier brossé à reflet net.", acquisition: earned({ type: "seasons", min: 3 }, "Terminer 3 saisons Tower."), preview: ["#f8feff", "#9fb5cf"] },
+  { id: "name-fire", kind: "NAME_STYLE", name: "Feu", description: "Lettres incandescentes surmontées de flammes.", acquisition: earned({ type: "tournamentWins", min: 2 }, "Remporter 2 tournois."), preview: ["#ffe3a2", "#ff8a28"] },
+  { id: "name-sparks", kind: "NAME_STYLE", name: "Étincelles", description: "Or encadré de deux étoiles qui scintillent.", acquisition: earned({ type: "floors", min: 50 }, "Gagner 50 étages."), preview: ["#fff3c4", "#ffe27c"] },
+  { id: "name-summit", kind: "NAME_STYLE", name: "Lueur du Sommet", description: "Blanc nacré et rose, pour ceux qui ont fini 5 saisons.", acquisition: earned({ type: "seasons", min: 5 }, "Terminer 5 saisons Tower."), preview: ["#ffffff", "#ffb6ff"] },
+
+  // Polices du pseudo (src/app/pseudo-fonts.ts) : cumulables avec une couleur.
+  { id: "font-comic", kind: "NAME_FONT", name: "Bande dessinée", description: "Lettres de couverture de comics.", acquisition: shop(400) },
+  { id: "font-arcade", kind: "NAME_FONT", name: "Arcade", description: "Pixels de borne d'arcade.", acquisition: shop(550) },
+  { id: "font-starship", kind: "NAME_FONT", name: "Vaisseau", description: "Lettres de tableau de bord spatial.", acquisition: shop(450) },
+  { id: "font-horror", kind: "NAME_FONT", name: "Série B", description: "Lettres dégoulinantes de film d'horreur.", acquisition: shop(500) },
+  { id: "font-surf", kind: "NAME_FONT", name: "Bord de mer", description: "Écriture ronde au pinceau.", acquisition: shop(400) },
+  { id: "font-empire", kind: "NAME_FONT", name: "Impériale", description: "Capitales gravées dans la pierre.", acquisition: earned({ type: "seasons", min: 2 }, "Terminer 2 saisons Tower.") },
+  { id: "font-marker", kind: "NAME_FONT", name: "Marqueur", description: "Écrit au feutre, à la main.", acquisition: shop(350) },
+  { id: "font-retro", kind: "NAME_FONT", name: "Rétro", description: "Courbes d'enseigne des années 70.", acquisition: shop(400) },
+  { id: "font-racing", kind: "NAME_FONT", name: "Circuit", description: "Lettres larges de course automobile.", acquisition: shop(450) },
+  { id: "font-typewriter", kind: "NAME_FONT", name: "Machine à écrire", description: "Encre irrégulière de vieux dossier.", acquisition: shop(350) },
+  { id: "font-gothic", kind: "NAME_FONT", name: "Gothique", description: "Lettres de grimoire.", acquisition: earned({ type: "challenges", min: 15 }, "Faire valider 15 défis.") },
+  { id: "font-poster", kind: "NAME_FONT", name: "Affiche", description: "Capitales épaisses de grande affiche.", acquisition: shop(500) },
 
   // Thèmes de carte (fond sombre + texte clair, contraste ≥ 4,5:1 vérifié par test).
   { id: "card-midnight", kind: "CARD_THEME", name: "Minuit", description: "Bleu nuit profond.", acquisition: shop(400), preview: ["#12172b", "#f4f2f8"] },
@@ -100,11 +156,13 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "card-ember", kind: "CARD_THEME", name: "Braise", description: "Brun rouge sombre.", acquisition: shop(400), preview: ["#25140f", "#f4f2f8"] },
   { id: "card-tower", kind: "CARD_THEME", name: "Étages de la Tour", description: "Pierre violette, gagnée avec 10 étages.", acquisition: earned({ type: "floors", min: 10 }, "Gagner 10 étages."), preview: ["#1d1a2b", "#f4f2f8"] },
 
-  // Cadres animés.
-  { id: "frame-pulse", kind: "FRAME_FX", name: "Pulsation", description: "Anneau lumineux qui pulse doucement.", acquisition: shop(600) },
-  { id: "frame-orbit", kind: "FRAME_FX", name: "Orbite", description: "Anneau dégradé en rotation lente.", acquisition: shop(700) },
+  // Anciens cadres animés. Plus aucun en vente (décision de Maxime, décembre 2026) : les acheteurs gardent les leurs, les cadres
+  // gagnés ou de soutien restent acquis. Les auras les remplacent.
+  { id: "frame-pulse", kind: "FRAME_FX", name: "Pulsation", description: "Anneau lumineux qui pulse doucement.", acquisition: retiredShop(600) },
+  { id: "frame-orbit", kind: "FRAME_FX", name: "Orbite", description: "Anneau dégradé en rotation lente.", acquisition: retiredShop(700) },
   { id: "frame-champion", kind: "FRAME_FX", name: "Champion", description: "Anneau doré, gagné en remportant un tournoi.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."), },
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
+  ...AURA_COSMETICS,
 
   // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
   // les joueurs importent la leur ; les acheteurs gardent celles-ci.
@@ -123,8 +181,27 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "ptitle-challenger", kind: "PROFILE_TITLE", name: "Relève-défis", description: "Titre gagné avec 5 défis validés.", acquisition: earned({ type: "challenges", min: 5 }, "Faire valider 5 défis.") },
   { id: "ptitle-veteran", kind: "PROFILE_TITLE", name: "Vétéran de saison", description: "Titre gagné avec 2 saisons terminées.", acquisition: earned({ type: "seasons", min: 2 }, "Terminer 2 saisons Tower.") },
   { id: "ptitle-champion", kind: "PROFILE_TITLE", name: "Champion de tournoi", description: "Titre gagné avec 3 tournois remportés.", acquisition: earned({ type: "tournamentWins", min: 3 }, "Remporter 3 tournois.") },
+  { id: "ptitle-album", kind: "PROFILE_TITLE", name: "Maître de l'album", description: "Titre gagné en complétant l'album d'un jeu.", acquisition: albumReward },
   { id: "ptitle-supporter", kind: "PROFILE_TITLE", name: "Soutien de la Tour", description: "Titre exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   { id: "ptitle-collector", kind: "PROFILE_TITLE", name: "Collectionneur", description: "Titre de la boutique XP.", acquisition: shop(300) },
+  { id: "ptitle-last-game", kind: "PROFILE_TITLE", name: "Dernière partie, promis", description: "Titre à acheter en boutique.", acquisition: shop(300) },
+  { id: "ptitle-popcorn", kind: "PROFILE_TITLE", name: "Roi du pop-corn", description: "Titre à acheter en boutique.", acquisition: shop(200) },
+  { id: "ptitle-couch-sniper", kind: "PROFILE_TITLE", name: "Sniper du canapé", description: "Titre à acheter en boutique.", acquisition: shop(300) },
+  { id: "ptitle-chaos", kind: "PROFILE_TITLE", name: "Maître du chaos", description: "Titre à acheter en boutique.", acquisition: shop(400) },
+  { id: "ptitle-voice", kind: "PROFILE_TITLE", name: "Pilier du vocal", description: "Titre à acheter en boutique.", acquisition: shop(250) },
+  { id: "ptitle-loot", kind: "PROFILE_TITLE", name: "Chasseur de butin", description: "Titre à acheter en boutique.", acquisition: shop(300) },
+  { id: "ptitle-lucky", kind: "PROFILE_TITLE", name: "Porte-bonheur", description: "Titre à acheter en boutique.", acquisition: shop(250) },
+  { id: "ptitle-healer", kind: "PROFILE_TITLE", name: "Soigneur attitré", description: "Titre à acheter en boutique.", acquisition: shop(300) },
+  { id: "ptitle-shield", kind: "PROFILE_TITLE", name: "Bouclier humain", description: "Titre à acheter en boutique.", acquisition: shop(300) },
+  { id: "ptitle-explorer", kind: "PROFILE_TITLE", name: "Explorateur", description: "Titre à acheter en boutique.", acquisition: shop(250) },
+  { id: "ptitle-pause", kind: "PROFILE_TITLE", name: "Pro de la pause", description: "Titre à acheter en boutique.", acquisition: shop(200) },
+  { id: "ptitle-legend", kind: "PROFILE_TITLE", name: "Légende locale", description: "Titre à acheter en boutique.", acquisition: shop(500) },
+  { id: "ptitle-regular", kind: "PROFILE_TITLE", name: "Habitué de la Tour", description: "Titre gagné avec 15 étages.", acquisition: earned({ type: "floors", min: 15 }, "Gagner 15 étages.") },
+  { id: "ptitle-wayfarer", kind: "PROFILE_TITLE", name: "Arpenteur des étages", description: "Titre gagné avec 25 étages.", acquisition: earned({ type: "floors", min: 25 }, "Gagner 25 étages.") },
+  { id: "ptitle-clouds", kind: "PROFILE_TITLE", name: "Au-dessus des nuages", description: "Titre gagné avec 75 étages.", acquisition: earned({ type: "floors", min: 75 }, "Gagner 75 étages.") },
+  { id: "ptitle-unstoppable", kind: "PROFILE_TITLE", name: "Inarrêtable", description: "Titre gagné avec 20 défis validés.", acquisition: earned({ type: "challenges", min: 20 }, "Faire valider 20 défis.") },
+  { id: "ptitle-memory", kind: "PROFILE_TITLE", name: "Mémoire de la Tour", description: "Titre gagné avec 4 saisons terminées.", acquisition: earned({ type: "seasons", min: 4 }, "Terminer 4 saisons Tower.") },
+  { id: "ptitle-unbeaten", kind: "PROFILE_TITLE", name: "Invaincu", description: "Titre gagné avec 5 tournois remportés.", acquisition: earned({ type: "tournamentWins", min: 5 }, "Remporter 5 tournois.") },
 
   // Effets d'entrée (une seule animation à l'ouverture de la carte).
   { id: "entrance-fade", kind: "ENTRANCE", name: "Fondu", description: "La carte apparaît en fondu.", acquisition: shop(300) },
@@ -143,17 +220,34 @@ export function isRetiredFromShop(item: Pick<ProfileCosmetic, "acquisition">): b
   return item.acquisition.mode === "SHOP" && item.acquisition.retired === true;
 }
 
-/** Éléments EN VENTE dans la boutique XP, issus de la personnalisation (la boutique historique garde ses 7 éléments). */
-export function profileShopItems(): { id: string; kind: ProfileCosmeticKind; name: string; price: number }[] {
+/** Vendu par la boutique de la semaine seulement (les auras). */
+export function isRotationOnly(item: Pick<ProfileCosmetic, "acquisition">): boolean {
+  return item.acquisition.mode === "SHOP" && item.acquisition.rotationOnly === true;
+}
+
+/** Gagné, mais aucun mécanisme ne l'attribue encore : à ne pas promettre à qui ne l'a pas. */
+export function isAwaitingRule(item: Pick<ProfileCosmetic, "acquisition">): boolean {
+  return item.acquisition.mode === "EARNED" && item.acquisition.rule.type === "manual";
+}
+
+type ProfileShopItem = { id: string; kind: ProfileCosmeticKind; name: string; price: number };
+
+/** Éléments en vente dans la boutique de la SEMAINE : ceux de la boutique permanente, plus les auras. */
+export function profileRotationItems(): ProfileShopItem[] {
   return PROFILE_COSMETICS.flatMap((item) =>
     item.acquisition.mode === "SHOP" && !isRetiredFromShop(item) ? [{ id: item.id, kind: item.kind, name: item.name, price: item.acquisition.price }] : [],
   );
 }
 
-/** Prix en XP d'un élément de la boutique, `null` si l'élément n'est pas achetable (gagné, booster, retiré de la vente ou inconnu). */
+/** Éléments EN VENTE dans la boutique XP permanente, issus de la personnalisation : sans les auras. */
+export function profileShopItems(): ProfileShopItem[] {
+  return profileRotationItems().filter((item) => !isRotationOnly(BY_ID.get(item.id)!));
+}
+
+/** Prix en XP dans la boutique permanente, `null` si l'élément n'y est pas achetable (gagné, booster, retiré, boutique de la semaine ou inconnu). */
 export function profileShopPrice(id: string): number | null {
   const item = getProfileCosmetic(id);
-  return item?.acquisition.mode === "SHOP" && !isRetiredFromShop(item) ? item.acquisition.price : null;
+  return item?.acquisition.mode === "SHOP" && !isRetiredFromShop(item) && !isRotationOnly(item) ? item.acquisition.price : null;
 }
 
 // ─── Obtention par événement ────────────────────────────────────────────────
@@ -164,6 +258,8 @@ export type EarnProgress = {
   seasonsCompleted: number;
   tournamentWins: number;
   challengesValidated: number;
+  /** Absent hors de tcg/album-reward-service.ts : la synchronisation générale n'attribue jamais une récompense d'album. */
+  completedAlbums?: number;
 };
 
 
@@ -179,6 +275,10 @@ export function ruleSatisfied(rule: EarnRule, progress: EarnProgress): boolean {
       return progress.tournamentWins >= rule.min;
     case "challenges":
       return progress.challengesValidated >= rule.min;
+    case "completedAlbums":
+      return (progress.completedAlbums ?? 0) >= rule.min;
+    case "manual":
+      return false;
   }
 }
 

@@ -117,7 +117,7 @@ export function renderProfile(profile: CommunityProfileView): string {
     if (profile.visuals.tags.length) lines.push(`Tags : ${profile.visuals.tags.map((tag) => `#${tag}`).join(" · ")}`);
     const presentation = profile.visuals.presentation;
     const styles = presentation
-      ? [presentation.title, presentation.nameStyle, presentation.cardTheme, presentation.frameFx, presentation.bannerFx, presentation.effect, presentation.entrance]
+      ? [presentation.title, presentation.nameFont, presentation.nameStyle, presentation.cardTheme, presentation.frameFx, presentation.bannerFx, presentation.effect, presentation.entrance]
           .filter((item) => item !== null)
           .map((item) => item.name)
       : [];
@@ -141,7 +141,7 @@ function buildProfileEmbeds(profile: CommunityProfileView): DiscordMessageEmbed[
   const visuals = profile.visuals;
   if (!visuals || (!visuals.bannerUrl && !visuals.color && !visuals.tags.length && !visuals.presentation)) return undefined;
   const styles = visuals.presentation
-    ? [visuals.presentation.title, visuals.presentation.nameStyle, visuals.presentation.cardTheme, visuals.presentation.frameFx, visuals.presentation.bannerFx, visuals.presentation.effect, visuals.presentation.entrance]
+    ? [visuals.presentation.title, visuals.presentation.nameFont, visuals.presentation.nameStyle, visuals.presentation.cardTheme, visuals.presentation.frameFx, visuals.presentation.bannerFx, visuals.presentation.effect, visuals.presentation.entrance]
         .filter((item) => item !== null)
         .map((item) => item.name)
     : [];

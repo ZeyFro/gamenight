@@ -11,7 +11,7 @@ import type { ProfilePresentation } from "@/lib/profile-customization";
 const item = (id: string) => getProfileCosmetic(id);
 const view = (over: Partial<ProfilePresentation> = {}): ProfilePresentation => ({
   effectsEnabled: true,
-  nameStyle: item("name-aurora"), cardTheme: item("card-midnight"), frameFx: item("frame-orbit"), bannerFx: item("banner-nebula"),
+  nameFont: null, nameStyle: item("name-aurora"), cardTheme: item("card-midnight"), frameFx: item("frame-orbit"), bannerFx: item("banner-nebula"),
   effect: item("fx-sparkles"), title: item("ptitle-climber"), entrance: item("entrance-rise"),
   showcase: [{ id: "a", name: "Premier sang", icon: "🩸" }, { id: "b", name: "Noctambule", icon: "🌙" }, { id: "c", name: "Stratège", icon: "♟" }],
   ...over,
@@ -98,6 +98,19 @@ describe("cadre animé sur l'avatar", () => {
     const ring = container.querySelector(".pc-frame-orbit");
     expect(ring?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByRole("button").getAttribute("aria-label")).toContain("Rang");
+  });
+
+  it("aura : dessinée avant la photo, sans classe de cadre ; un cercle de sa couleur remplace l'anneau de grade", () => {
+    const { container } = render(<RankAvatar src={null} alt="Player" level={4} rank={rankForLevel(4)} frameFxId="aura-maree" xpProgress={0.25} />);
+    const layer = container.querySelector('[data-aura="aura-maree"]')!;
+    const button = screen.getByRole("button");
+    expect(layer.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.className).toContain("relative"); // positionné, donc peint par-dessus l'aura
+    expect(container.querySelector(".pc-frame")).toBeNull();
+    expect(container.innerHTML).not.toContain("ring-offset-background ring-");
+    const ring = container.querySelector(".aura-xp-ring")!;
+    expect(ring.getAttribute("data-xp-percent")).toBe("25");
+    expect((ring.lastElementChild as SVGElement).style.stroke).toMatch(/#63cde5|rgb\(99, 205, 229\)/);
   });
 
   it("n'ajoute rien sans cadre animé", () => {

@@ -116,7 +116,7 @@ export const teamTournamentNoticeResolver: DeliveryResolver = {
       }
     }
     const origin = resolveAbsoluteUrl(`/tournois/equipes/${tournament.id}`, {
-      VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      VERCEL_ENV: process.env.VERCEL_ENV, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL, AUTH_URL: process.env.AUTH_URL,
     });
     if (!origin || !process.env.DISCORD_BOT_TOKEN?.trim()) return { eligible: false, reason: "configuration_unavailable" };
     const user = await prisma.user.findUnique({

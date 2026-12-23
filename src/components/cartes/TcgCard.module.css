@@ -1,0 +1,129 @@
+/* Une carte est un objet imprimé : ses couleurs ne changent pas avec le thème. */
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  container-type: inline-size;
+  color: #fff;
+  text-align: left;
+}
+.small { max-width: 132px; }
+.medium { max-width: 200px; }
+.large { max-width: 292px; }
+
+.card {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  border: 2px solid var(--rarity-light, #fff5da);
+  border-radius: 6.5% / 4.65%;
+  background: #0d0a20;
+  box-shadow: 0 6px 18px #03010e73, 0 0 12px color-mix(in srgb, var(--rarity-ink, #b3aeff) 55%, transparent);
+}
+.back {
+  background:
+    repeating-linear-gradient(45deg, #fff0 0 5px, #ffffff07 5px 6px),
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, #b3aeff 33%, #0d0a20), #09061a 72%);
+}
+.engraving { display: block; width: 100%; height: 100%; }
+
+.image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  padding-top: 21%;
+  background:
+    repeating-linear-gradient(45deg, #fff0 0 5px, #ffffff07 5px 6px),
+    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--rarity-ink) 38%, #0d0a20), #09061a 74%);
+  color: var(--rarity-light);
+}
+.placeholderSeal { width: 52%; height: auto; opacity: .62; }
+
+.top, .bottom { position: absolute; left: 0; right: 0; z-index: 1; padding: 6cqw 7cqw; text-shadow: 0 1px 3px #05030f; }
+.top {
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 4cqw;
+  padding-bottom: 12cqw;
+  background: linear-gradient(#08051ad9 25%, transparent);
+  font-size: max(10px, 4.6cqw);
+  font-weight: 700;
+  line-height: 1.3;
+}
+/* Laisse la place aux pastilles posées sur le bord haut. */
+.badged { padding-top: max(6cqw, 17px); }
+.game { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.number { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.bottom {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqw;
+  padding-top: 20cqw;
+  background: linear-gradient(transparent, #08051ae0 38%, #08051af5);
+}
+.rarity { color: var(--rarity-light); font-size: max(10px, 4.6cqw); font-weight: 800; line-height: 1.25; }
+.rarity::before {
+  content: "";
+  display: inline-block;
+  width: .58em;
+  height: .58em;
+  margin-right: .55em;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 0 8px var(--rarity-ink);
+  transform: rotate(45deg);
+}
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: max(12px, 7.6cqw);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  /* L'espace en haut évite de rogner les accents des capitales. */
+  padding-top: .1em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.quote { display: none; color: #ded9ee; font-size: max(11px, 4.6cqw); font-style: italic; line-height: 1.35; }
+@container (min-width: 165px) {
+  .quote { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+}
+
+.new, .quantity {
+  position: absolute;
+  z-index: 2;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: max(11px, 4.8cqw);
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px #05030f99;
+}
+.new { top: -9px; left: -5px; background: #ffe7a7; color: #2d1f1b; }
+.quantity { top: -9px; right: -5px; border: 1px solid #ffffff59; background: #1b1536; color: #fff; font-variant-numeric: tabular-nums; }
+
+/* Sommet : reflet irisé, seule rareté holographique. */
+.holo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(126deg, #57ffd1, #51aaff, #ad6cff, #ff73c0, #ffc56e, #deff71, #57ffd1);
+  background-size: 320% 100%;
+  mix-blend-mode: screen;
+  opacity: .24;
+  animation: iris 3.2s ease-in-out infinite alternate;
+}
+@keyframes iris { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .holo::before { animation: none; } }
+:global(html[data-ambient-motion="off"]) .holo::before { animation: none; }

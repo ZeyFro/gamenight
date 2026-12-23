@@ -37,11 +37,11 @@ export default defineConfig({
     timezoneId: "Europe/Paris",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /05-mobile\.spec\.ts/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec\.ts/ },
     {
       name: "mobile",
       use: { ...devices["iPhone 13"], browserName: "chromium" },
-      testMatch: /05-mobile\.spec\.ts/,
+      testMatch: /mobile\.spec\.ts/,
     },
   ],
   webServer: process.env.RECETTE_BASE_URL
@@ -53,6 +53,10 @@ export default defineConfig({
         timeout: 420_000,
         env: {
           RECETTE_E2E: "true",
+          // Cartes et missions : allumées seulement dans l'application lancée par la recette.
+          TCG_ENABLED: "true",
+          TCG_USAGES_ENABLED: "true",
+          MISSIONS_ENABLED: "true",
         },
       },
 });

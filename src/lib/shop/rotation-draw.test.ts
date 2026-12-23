@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // L'import du catalogue tire `xp-shop` (donc Prisma) : aucune base n'est utilisée ici.
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { getProfileCosmetic, profileShopPrice } from "@/lib/profile-cosmetics";
+import { getProfileCosmetic, isRotationOnly, profileShopPrice } from "@/lib/profile-cosmetics";
 import { BOOSTER_XP_PRICE } from "@/lib/tcg/booster-rules";
 import { getShopItem } from "@/lib/xp-shop";
 import { WEEKLY_BOOSTER_LIMIT, WEEKLY_CARD_PRICE_XP, WEEKLY_CARD_RARITY, WEEKLY_COSMETIC_COUNT, weeklyPurchaseLimit } from "./config";
@@ -47,19 +47,19 @@ describe("drawWeeklyCosmetics", () => {
     // Valeur figée : un changement d'algorithme changerait une semaine déjà montrée en aperçu.
     expect(first).toMatchInlineSnapshot(`
       [
+        "ptitle-explorer",
         "fx-shine",
-        "name-aurora",
-        "ptitle-collector",
-        "frame-orbit",
-        "frame-solar",
+        "name-frost",
+        "aura-pixels",
+        "font-racing",
       ]
     `);
   });
 
-  it("60 semaines : 5 articles, 5 types distincts, aucune reprise de la semaine précédente, y compris 2026-W53 vers 2027-W01", () => {
-    const keys = weekKeys("2026-12-22T10:00:00Z", 60);
+  it("104 semaines : 5 articles, 5 types distincts, aucune reprise de la semaine précédente, y compris 2026-W53 vers 2027-W01", () => {
+    const keys = weekKeys("2026-12-22T10:00:00Z", 104);
     expect(keys.slice(0, 3)).toEqual(["2026-W52", "2026-W53", "2027-W01"]);
-    expect(new Set(keys).size).toBe(60);
+    expect(new Set(keys).size).toBe(104);
     let previous: ReadonlySet<string> = NONE;
     const seen = new Set<string>();
     for (const weekKey of keys) {
@@ -126,11 +126,17 @@ describe("planShopWeek", () => {
     expect(plan({ cards: [] }).offers.map((offer) => offer.kind)).toEqual([...Array(5).fill("COSMETIC"), "BOOSTER"]);
   });
 
-  it("prix de rotation = prix permanent, pour CHAQUE article de la réserve", () => {
+  it("prix de rotation = prix permanent, pour CHAQUE article vendu dans les deux boutiques (les auras n'ont que la rotation)", () => {
     const catalogue: ShopOfferInput[] = SHOP_COSMETIC_POOL.map((item, position) => ({ weekKey: "2027-W01", kind: "COSMETIC", itemId: item.id, position }));
     const { offers } = plan({ catalogue });
     expect(offers).toHaveLength(SHOP_COSMETIC_POOL.length);
     for (const offer of offers) {
+      const cosmetic = getProfileCosmetic(offer.itemId);
+      if (cosmetic && isRotationOnly(cosmetic)) {
+        expect(profileShopPrice(offer.itemId), offer.itemId).toBeNull();
+        expect(offer.priceXp, offer.itemId).toBeGreaterThan(0);
+        continue;
+      }
       const permanent = getProfileCosmetic(offer.itemId) ? profileShopPrice(offer.itemId) : getShopItem(offer.itemId)!.price;
       expect(offer.priceXp, offer.itemId).toBe(permanent);
     }

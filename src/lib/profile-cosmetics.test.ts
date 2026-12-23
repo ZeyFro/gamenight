@@ -8,13 +8,17 @@ import {
   earnedKeysFor,
   getProfileCosmetic,
   isProfileCustomizationEnabled,
+  isAwaitingRule,
   isRetiredFromShop,
+  isRotationOnly,
+  profileRotationItems,
   profileShopItems,
   profileShopPrice,
   validateShowcaseSize,
   type EarnProgress,
 } from "./profile-cosmetics";
-import { XP_SHOP_ITEMS } from "./xp-shop";
+import { AURAS } from "./auras";
+import { getPurchasableItem, XP_SHOP_ITEMS, xpShopItemsForSale } from "./xp-shop";
 
 const css = readFileSync(new URL("../app/profile-cosmetics.css", import.meta.url), "utf8");
 /** Corps des `@keyframes pc-*` (accolades équilibrées). */
@@ -54,14 +58,14 @@ describe("catalogue", () => {
   });
 
   it("définit une classe CSS pour chaque identifiant (rendu par classe, jamais par valeur libre)", () => {
-    // Les titres sont du texte : aucun style.
-    for (const item of PROFILE_COSMETICS.filter((entry) => entry.kind !== "PROFILE_TITLE")) expect(css, item.id).toContain(`.pc-${item.id}`);
+    // Les titres sont du texte et les auras un dessin SVG (`AURA_ART`, un par identifiant imposé par le type) : aucune classe.
+    for (const item of PROFILE_COSMETICS.filter((entry) => entry.kind !== "PROFILE_TITLE" && !entry.id.startsWith("aura-"))) expect(css, item.id).toContain(`.pc-${item.id}`);
   });
 
   it("garde l'obtention gagnée et boosters hors de la boutique (jamais achetable)", () => {
     const shopIds = new Set(profileShopItems().map((item) => item.id));
     for (const item of PROFILE_COSMETICS) {
-      if (item.acquisition.mode === "SHOP" && !isRetiredFromShop(item)) expect(shopIds.has(item.id)).toBe(true);
+      if (item.acquisition.mode === "SHOP" && !isRetiredFromShop(item) && !isRotationOnly(item)) expect(shopIds.has(item.id)).toBe(true);
       else {
         expect(shopIds.has(item.id), item.id).toBe(false);
         expect(profileShopPrice(item.id), item.id).toBeNull();
@@ -73,12 +77,48 @@ describe("catalogue", () => {
 
   it("ne vend plus aucune bannière, garde les deux retirées au catalogue et la bannière de saison gagnée", () => {
     expect(profileShopItems().filter((item) => item.kind === "BANNER_FX")).toEqual([]);
-    expect(PROFILE_COSMETICS.filter(isRetiredFromShop).map((item) => item.id)).toEqual(["banner-aurora", "banner-nebula"]);
-    for (const id of ["banner-aurora", "banner-nebula"]) {
+    expect(PROFILE_COSMETICS.filter(isRetiredFromShop).map((item) => item.id)).toEqual(["frame-pulse", "frame-orbit", "banner-aurora", "banner-nebula"]);
+    for (const id of ["frame-pulse", "frame-orbit", "banner-aurora", "banner-nebula"]) {
       expect(getProfileCosmetic(id)?.acquisition.mode, id).toBe("SHOP"); // la possession (`resolveOwnedIds`) en dépend
       expect(profileShopPrice(id), id).toBeNull();
     }
     expect(getProfileCosmetic("banner-season")?.acquisition).toEqual({ mode: "EARNED", rule: { type: "seasons", min: 1 }, hint: "Terminer une saison Tower." });
+  });
+
+  it("ne vend plus aucun cadre, dans les deux boutiques ; les cadres gagnés et de soutien restent acquis", () => {
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
+    expect(profileRotationItems().filter((item) => item.id.startsWith("frame-"))).toEqual([]);
+    expect(xpShopItemsForSale().map((item) => item.kind)).not.toContain("FRAME");
+    for (const id of ["frame-pulse", "frame-orbit", "frame-nebula", "frame-solar"]) expect(getPurchasableItem(id), id).toBeNull();
+    expect(getPurchasableItem("title-strategist")).toEqual({ id: "title-strategist", price: 250 });
+    expect(getProfileCosmetic("frame-champion")?.acquisition.mode).toBe("EARNED");
+    expect(getProfileCosmetic("frame-nitro")?.acquisition.mode).toBe("BOOSTER");
+  });
+
+  it("24 auras de type FRAME_FX : jamais dans la boutique permanente, celles à gagner nulle part en vente ni gagnées d'office", () => {
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
+    expect(AURAS).toHaveLength(24);
+    const weekly = new Set(profileRotationItems().map((item) => item.id));
+    const everything = earnedKeysFor({ floors: BigInt(1_000_000), grade: "King of the Tower", seasonsCompleted: 99, tournamentWins: 99, challengesValidated: 999 });
+    for (const aura of AURAS) {
+      const item = getProfileCosmetic(aura.id)!;
+      expect(item.kind, aura.id).toBe("FRAME_FX");
+      expect(item.id.length).toBeLessThanOrEqual(64); // colonne `frameFxId`
+      expect(getPurchasableItem(aura.id), aura.id).toBeNull();
+      expect(profileShopItems().some((sold) => sold.id === aura.id), aura.id).toBe(false);
+      expect(weekly.has(aura.id), aura.id).toBe(aura.source === "SHOP");
+      expect(isAwaitingRule(item), aura.id).toBe(aura.source !== "SHOP" && aura.id !== "aura-poussiere-cosmique");
+      expect(everything, aura.id).not.toContain(aura.id);
+    }
+    expect(AURAS.filter((aura) => aura.rarity === "SUMMIT").map((aura) => [aura.id, weekly.has(aura.id)])).toEqual([["aura-singularite", false]]);
+  });
+
+  it("aura d’album : légendaire, gagnée avec un jeu complet, même texte que le titre, ni vendue ni en rotation", () => {
+    const aura = getProfileCosmetic("aura-poussiere-cosmique")!;
+    expect(aura.acquisition).toEqual({ mode: "EARNED", rule: { type: "completedAlbums", min: 1 }, hint: "Compléter à 100 % l’album d’un jeu, cartes exclusives comprises.".replaceAll("’", "'") });
+    expect(getProfileCosmetic("ptitle-album")!.acquisition).toEqual(aura.acquisition);
+    expect(AURAS.find((item) => item.id === aura.id)).toMatchObject({ rarity: "LEGENDARY", source: "COLLECTION" });
+    expect(profileRotationItems().map((item) => item.id)).not.toContain(aura.id);
   });
 
   it("couvre les types demandés, avec des éléments gagnés, achetables et exclusifs boosters", () => {
@@ -146,6 +186,10 @@ describe("règles gagnées", () => {
     expect(earnedKeysFor({ ...none, tournamentWins: 1 })).toContain("frame-champion");
     expect(earnedKeysFor({ ...none, tournamentWins: 3 })).toContain("ptitle-champion");
     expect(earnedKeysFor({ ...none, challengesValidated: 5 })).toContain("ptitle-challenger");
+  });
+  it("attribue par albums complétés, seulement quand ce nombre est fourni", () => {
+    expect(earnedKeysFor({ ...none, completedAlbums: 1 })).toEqual(["aura-poussiere-cosmique", "ptitle-album"]);
+    expect(earnedKeysFor({ ...none, completedAlbums: 0 })).toEqual([]);
   });
   it("ne distribue jamais les exclusifs boosters ni les éléments de boutique", () => {
     const all = earnedKeysFor({ floors: BigInt(10_000), grade: "High Ranker", seasonsCompleted: 50, tournamentWins: 50, challengesValidated: 500 });

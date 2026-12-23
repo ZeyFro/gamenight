@@ -41,6 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
   });
   afterAll(async () => { await db?.$disconnect(); });
   beforeEach(async () => {
+    vi.unstubAllEnvs();
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true");
     vi.stubEnv("COMMUNITY_PICKER_ENABLED", "true");
     await db.$executeRawUnsafe('TRUNCATE "User", "Community" CASCADE');
@@ -62,6 +63,29 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     for (const gone of ["Statistiques du groupe", "Classement rapide", "Activité récente", "Dettes"]) {
       expect(rendered).not.toContain(gone);
     }
+  });
+
+  it("nouveau design : soirée, dispos et profil viennent de la base ; la soirée privée d'un autre reste invisible", async () => {
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    const other = await db.user.create({ data: { discordId: "other", discordName: "Autre", activeCommunityId: communityId } });
+    await db.membership.create({ data: { userId: other.id, communityId, status: "ACTIVE" } });
+    const future = new Date(Date.now() + 3 * 24 * 3600_000);
+    await db.session.create({ data: { name: "Soirée secrète", date: future, votingDeadline: future, status: "SCHEDULED", createdById: other.id, communityId } });
+    const before = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
+    expect(before).toContain("On joue à quoi ?");
+    expect(before).toContain("Aucune soirée prévue");
+    expect(before).not.toContain("Soirée secrète");
+    expect(before).not.toContain("Booster de la Tour");
+    expect(before).toContain("Niveau 1 · Bronze");
+
+    const mine = await db.session.create({ data: { name: "Ma soirée", date: new Date(future.getTime() + 3600_000), votingDeadline: future, status: "SCHEDULED", createdById: userId, communityId } });
+    await db.sessionInvite.create({ data: { sessionId: mine.id, userId: other.id, invitedById: userId } });
+    vi.stubEnv("TCG_ENABLED", "true");
+    const after = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
+    expect(after).toContain("Ma soirée");
+    expect(after).toContain("Organisée par toi · 2 participants");
+    expect(after).toContain("Aucun booster en réserve");
+    expect(after).not.toContain("Soirée secrète");
   });
 
   it("soirée au vote échu : clôturée avant l'affichage, jamais « Vote en cours »", async () => {

@@ -10,6 +10,7 @@
  * sans doublon (relances CI, plusieurs tests).
  */
 import { PrismaClient } from "@prisma/client";
+import { seedRecetteCards } from "../e2e/support/cartes-catalogue.mjs";
 
 const url = process.env.DATABASE_URL ?? "";
 const host = (() => {
@@ -168,8 +169,10 @@ async function main() {
     update: {},
   });
 
+  await seedRecetteCards(db);
+
   console.log(
-    `[seed-recette] OK — communauté ${community.id}, ${Object.keys(users).length} utilisateurs de test, 3 jeux, 1 soirée en vote, 1 équipe qui recrute.`
+    `[seed-recette] OK — communauté ${community.id}, ${Object.keys(users).length} utilisateurs de test, 3 jeux, 1 soirée en vote, 1 équipe qui recrute, 3 cartes.`
   );
 }
 

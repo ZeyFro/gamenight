@@ -37,6 +37,22 @@ describe("resolveAppOrigin (PR lien Discord annonce tournoi)", () => {
   });
 });
 
+describe("resolveAppOrigin hors Vercel (serveur maison)", () => {
+  it("utilise AUTH_URL en HTTPS, sans barre finale", () => {
+    expect(resolveAppOrigin({ AUTH_URL: "https://jeux.example.org/" })).toBe("https://jeux.example.org");
+  });
+
+  it("ignore un AUTH_URL en http (développement)", () => {
+    expect(resolveAppOrigin({ AUTH_URL: "http://localhost:3000" })).toBeNull();
+  });
+
+  it("n'emploie jamais AUTH_URL sur Vercel : une Preview garde son propre lien", () => {
+    expect(
+      resolveAppOrigin({ VERCEL_ENV: "preview", VERCEL_URL: "p.vercel.app", AUTH_URL: "https://prod.example.org" })
+    ).toBe("https://p.vercel.app");
+  });
+});
+
 describe("resolveAbsoluteUrl (PR lien Discord annonce tournoi)", () => {
   it("combine l'origine résolue avec le chemin donné", () => {
     expect(

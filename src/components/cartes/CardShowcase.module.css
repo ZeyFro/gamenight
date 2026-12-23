@@ -1,0 +1,7 @@
+/* S'adapte à la largeur de son conteneur, pas à celle de l'écran : posable dans une colonne étroite du profil. */
+.showcase { display: flex; flex-wrap: wrap; gap: 20px 32px; width: 100%; }
+.showcase figure { margin: 0; }
+.showcase figcaption { margin-bottom: 10px; color: var(--muted); font-size: 14px; font-weight: 650; }
+.avatar { flex: 0 1 150px; }
+.cards { flex: 1 1 300px; max-width: 490px; }
+.cards ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }

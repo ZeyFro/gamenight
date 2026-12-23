@@ -20,9 +20,13 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+// Serveur maison : `DATABASE_DRIVER=native` parle à un PostgreSQL ordinaire avec le
+// moteur Prisma. Absent ou toute autre valeur : adaptateur Neon, comme sur Vercel.
 const options: Prisma.PrismaClientOptions = testDatabaseUrl
   ? { datasourceUrl: testDatabaseUrl }
-  : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
+  : process.env.DATABASE_DRIVER === "native"
+    ? {}
+    : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
 export const prisma = globalForPrisma.prisma ?? new PrismaClient(options);
 
 if (process.env.NODE_ENV !== "production") {

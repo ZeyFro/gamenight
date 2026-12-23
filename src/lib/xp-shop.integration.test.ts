@@ -44,9 +44,9 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
     ]);
     expect(results.sort()).toEqual(["owned", "purchased"]);
     expect(await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).toMatchObject({ xpTotal: 2_000, xpBalance: 1_750 });
-    await shop.buyShopItem(userId, communityId, "frame-nebula");
     await shop.buyShopItem(userId, communityId, "color-mint");
-    expect(await db.xpEvent.aggregate({ where: { userId, reason: "SHOP_BALANCE_PURCHASE" }, _sum: { amount: true } })).toMatchObject({ _sum: { amount: -750 } });
+    await db.communityMemberCosmetic.create({ data: { communityId, userId, itemId: "frame-nebula" } }); // achat d'avant le retrait des cadres
+    expect(await db.xpEvent.aggregate({ where: { userId, reason: "SHOP_BALANCE_PURCHASE" }, _sum: { amount: true } })).toMatchObject({ _sum: { amount: -450 } });
     expect(await shop.equipShopItem(userId, communityId, "TITLE", "title-strategist")).toBe("equipped");
     expect(await shop.equipShopItem(userId, communityId, "FRAME", "frame-nebula")).toBe("equipped");
     expect(await shop.equipShopItem(userId, communityId, "COLOR", "color-mint")).toBe("equipped");
@@ -57,7 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
       COLOR: "color-mint",
     });
     expect(await shop.equipShopItem(userId, communityId, "TITLE", null)).toBe("equipped");
-    expect(await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).toMatchObject({ xpTotal: 2_000, xpBalance: 1_250, equippedTitleId: null });
+    expect(await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).toMatchObject({ xpTotal: 2_000, xpBalance: 1_550, equippedTitleId: null });
   });
 
   it("refuse un achat trop cher sans changer le solde ni créer d'inventaire", async () => {
@@ -66,6 +66,19 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
     expect(await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).toMatchObject({ xpTotal: 2_000, xpBalance: 100 });
     expect(await db.communityMemberCosmetic.count({ where: { communityId, userId } })).toBe(0);
     expect(await db.xpEvent.count({ where: { communityId, userId, reason: "SHOP_BALANCE_PURCHASE" } })).toBe(0);
+  });
+
+  it("cadres retirés et auras : aucun achat en boutique permanente, rien n'est débité ; l'acheteur d'hier équipe toujours son cadre", async () => {
+    process.env.PROFILE_CUSTOMIZATION_ENABLED = "true";
+    try {
+      for (const id of ["frame-nebula", "frame-solar", "frame-pulse", "frame-orbit", "aura-aube", "aura-singularite"]) expect(await shop.buyShopItem(userId, communityId, id), id).toBe("invalid");
+    } finally {
+      delete process.env.PROFILE_CUSTOMIZATION_ENABLED;
+    }
+    expect(await db.xpEvent.count({ where: { userId } })).toBe(0);
+    await db.communityMemberCosmetic.create({ data: { communityId, userId, itemId: "frame-solar" } });
+    expect(await shop.equipShopItem(userId, communityId, "FRAME", "frame-solar")).toBe("equipped");
+    expect((await shop.getEquippedShopItems(userId, communityId)).FRAME).toMatchObject({ id: "frame-solar", value: "#d4ef80" });
   });
 
   it("refuse de dépenser le solde d'une autre communauté", async () => {
@@ -77,7 +90,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
   it("refuse achat et équipement quand la communauté est suspendue", async () => {
     await shop.buyShopItem(userId, communityId, "title-strategist");
     await db.community.update({ where: { id: communityId }, data: { status: "SUSPENDED" } });
-    expect(await shop.buyShopItem(userId, communityId, "frame-nebula")).toBe("unavailable");
+    expect(await shop.buyShopItem(userId, communityId, "color-ice")).toBe("unavailable");
     expect(await shop.equipShopItem(userId, communityId, "TITLE", "title-strategist")).toBe("unavailable");
     expect(await stats()).toMatchObject({ xpTotal: 2_000, xpBalance: 1_750, equippedTitleId: null });
   });
@@ -88,19 +101,19 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
     await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 400 } });
     const results = await Promise.all([
       shop.buyShopItem(userId, communityId, "title-strategist"),
-      shop.buyShopItem(userId, communityId, "frame-nebula"),
+      shop.buyShopItem(userId, communityId, "color-mint"),
     ]);
     expect(results.sort()).toEqual(["insufficient", "purchased"]);
-    expect([100, 150]).toContain((await stats()).xpBalance);
+    expect([200, 150]).toContain((await stats()).xpBalance);
     expect((await stats()).xpTotal).toBe(2_000);
     expect(await db.communityMemberCosmetic.count()).toBe(1);
   });
 
   it("deux achats parallèles pour un solde unique : exactement un débit, un refus propre, un événement, un objet", async () => {
-    await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 300 } });
+    await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 200 } });
     const results = await Promise.all([
-      shop.buyShopItem(userId, communityId, "frame-nebula"),
-      shop.buyShopItem(userId, communityId, "frame-solar"),
+      shop.buyShopItem(userId, communityId, "color-mint"),
+      shop.buyShopItem(userId, communityId, "color-coral"),
     ]);
     expect(results.sort()).toEqual(["insufficient", "purchased"]);
     expect(await stats()).toMatchObject({ xpTotal: 2_000, xpBalance: 0 });
@@ -110,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
 
   it("rafale d'achats : le solde ne devient jamais négatif et reste égal à la somme du ledger", async () => {
     await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 700 } });
-    const ids = ["title-strategist", "title-night-owl", "frame-nebula", "frame-solar", "color-mint", "color-coral", "color-ice"];
+    const ids = ["title-strategist", "title-night-owl", "color-mint", "color-coral", "color-ice"];
     const results = await Promise.all(ids.map((id) => shop.buyShopItem(userId, communityId, id)));
     const bought = results.filter((r) => r === "purchased").length;
     const spent = (await db.xpEvent.aggregate({ where: { userId, reason: "SHOP_BALANCE_PURCHASE" }, _sum: { amount: true } }))._sum.amount ?? 0;
@@ -201,7 +214,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
     const { awardXp } = await import("./xp-actions");
     expect((await awardXp(userId, communityId, "VOTE", "post-reset-gain", 30, { applyStreak: false })).awarded).toBe(true);
     expect(await stats()).toMatchObject({ xpTotal: 30, xpBalance: 1_780 });
-    expect(await shop.buyShopItem(userId, communityId, "frame-nebula")).toBe("purchased");
+    expect(await shop.buyShopItem(userId, communityId, "color-ice")).toBe("purchased");
     expect(await stats()).toMatchObject({ xpTotal: 30 });
   });
 });

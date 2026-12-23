@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./refonte.css";
 @import "./profile-cosmetics.css";
+@import "./v5.css";
 
 /*
  * Identité visuelle GameNight — toujours sombre (pas de bascule clair/sombre,
