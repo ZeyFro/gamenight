@@ -6,7 +6,7 @@ import { isTcgEnabled } from "@/lib/tcg/config";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { readSeasonPassActivity } from "./activity";
 import { isSeasonPassEnabled } from "./config";
-import { isGrantable, reachedTier, SEASON_PASS_REWARDS, seasonPassPoints } from "./rules";
+import { isGrantable, pointsPerTier, reachedTier, SEASON_PASS_REWARDS, seasonPassPoints } from "./rules";
 import { grantTier } from "./service";
 
 /** Marge après la fin : une mission ou un étage gagné à 23 h 59 a le temps d'être enregistré. */
@@ -53,7 +53,7 @@ export async function settleSeasonPasses(deadline: Date, now: Date = new Date())
       const claimed = new Set(claims.map(({ userId, tier }) => `${userId}:${tier}`));
       let done = true;
       for (const [userId, member] of activity) {
-        const reached = reachedTier(seasonPassPoints(member));
+        const reached = reachedTier(seasonPassPoints(member), pointsPerTier(season));
         try {
           for (const { tier, reward } of due) {
             if (tier > reached || claimed.has(`${userId}:${tier}`)) continue;

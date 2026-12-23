@@ -59,9 +59,9 @@ describe.skipIf(!TEST_DATABASE_URL)("pass de saison (Postgres local)", () => {
   });
   const bonus = (createdAt: Date, uid = userId, sourceId = "s" + sequence++, cid = communityId) =>
     db.xpEvent.create({ data: { communityId: cid, userId: uid, reason: "SESSION_VALIDATED_BONUS", sourceId, amount: 1, createdAt } });
-  /** 60 points par palier : une mission de la semaine en vaut 30. */
+  /** 30 points par palier au printemps : une mission de la semaine en vaut un. */
   const reach = (tier: number, uid = userId, cid = communityId) => db.missionAssignment.createMany({
-    data: Array.from({ length: tier * 2 }, () => ({
+    data: Array.from({ length: tier }, () => ({
       communityId: cid, userId: uid, scope: "WEEKLY" as const, periodKey: "p" + sequence++, slot: 0, missionType: "TEST", target: 1, status: "COMPLETED" as const, completedAt: DURING,
     })),
   });
@@ -113,7 +113,12 @@ describe.skipIf(!TEST_DATABASE_URL)("pass de saison (Postgres local)", () => {
     const screen = await read();
     expect(screen.season).toMatchObject({ startAt: START, endAt: END });
     expect(screen.activity).toEqual({ dailyMissions: 2, weeklyMissions: 2, validatedSessions: 2, floors: 5 });
-    expect([screen.points, screen.tier]).toEqual([260, 4]);
+    expect([screen.points, screen.tier]).toEqual([260, 8]);
+    expect(screen.tiers[29].pointsRequired).toBe(900);
+    // Ce qui est daté de la fin du printemps (100 points) compte pour l'été, à 20 points par palier.
+    await mission("WEEKLY", AFTER);
+    const summer = await read(userId, AFTER);
+    expect([summer.points, summer.tier, summer.tiers[29].pointsRequired]).toEqual([130, 6, 600]);
     expect((await read(mateId)).points).toBe(0);
   });
 

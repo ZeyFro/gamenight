@@ -10,7 +10,7 @@ import { awardXp } from "@/lib/xp-actions";
 import { readSeasonPassActivity } from "./activity";
 import { isSeasonPassEnabled } from "./config";
 import {
-  isGrantable, NO_ACTIVITY, reachedTier, rewardOfTier, seasonPassPoints, seasonPassTiers,
+  isGrantable, NO_ACTIVITY, pointsPerTier, reachedTier, rewardOfTier, seasonPassPoints, seasonPassTiers,
   type GrantableReward, type SeasonPassActivity, type SeasonPassTierView,
 } from "./rules";
 
@@ -51,13 +51,14 @@ export async function readSeasonPass(member: SeasonPassMember, now: Date = new D
     scopedDb.seasonPassClaim.findMany({ where: { communityId, userId, seasonStartAt: season.startAt }, select: { tier: true } }),
   ]);
   const points = seasonPassPoints(activity);
+  const perTier = pointsPerTier(season);
   return {
     state: "ok",
     season: { name: season.name, startAt: season.startAt, endAt: season.endAt, daysLeft: getTowerSeasonProgress(now).daysLeft },
     points,
-    tier: reachedTier(points),
+    tier: reachedTier(points, perTier),
     activity,
-    tiers: seasonPassTiers(points, new Set(claims.map(({ tier }) => tier)), isTcgEnabled()),
+    tiers: seasonPassTiers(points, perTier, new Set(claims.map(({ tier }) => tier)), isTcgEnabled()),
   };
 }
 
@@ -109,7 +110,7 @@ export async function claimSeasonPassTier(member: SeasonPassMember, tier: number
   if (!isGrantable(reward, isTcgEnabled())) return { status: "blocked" };
   if (!(await isMemberOfCommunity(member.userId, member.communityId))) return { status: "not_member" };
   const season = getTowerSchoolSeason(now);
-  if (tier > reachedTier(seasonPassPoints(await memberActivity(member, season)))) return { status: "locked" };
+  if (tier > reachedTier(seasonPassPoints(await memberActivity(member, season)), pointsPerTier(season))) return { status: "locked" };
   const status = await grantTier(member, season, tier, reward, { automatic: false, now });
   return status === "claimed" ? { status, reward } : { status };
 }
