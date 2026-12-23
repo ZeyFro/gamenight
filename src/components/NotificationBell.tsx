@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -78,11 +78,14 @@ export function NotificationBell({
   initialUnreadCount,
   notifications,
   centerHref,
+  icon,
 }: {
   initialUnreadCount: number;
   notifications: NotificationItem[];
   /** Lien vers le centre complet (`NOTIFICATION_CENTER_ENABLED`), absent sinon. */
   centerHref?: string;
+  /** Cadre V6 : dessin et aspect `.v6-icon` de la barre du haut, à la place de 🔔. */
+  icon?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
@@ -115,11 +118,11 @@ export function NotificationBell({
         <button
           type="button"
           aria-label="Notifications"
-          className="gn-touch-target relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-foreground transition-colors hover:bg-surface-hover"
+          className={icon ? "v6-icon relative" : "gn-touch-target relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-foreground transition-colors hover:bg-surface-hover"}
         >
-          🔔
+          {icon ?? "🔔"}
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">
+            <span className={`absolute ${icon ? "top-1 right-1" : "-top-0.5 -right-0.5"} flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white`}>
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

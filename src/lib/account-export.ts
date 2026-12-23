@@ -59,6 +59,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "CardXpBoost.userId",
   "MissionAssignment.userId",
   "ShopPurchase.userId",
+  "SeasonPassClaim.userId",
   "LevelUpEvent.userId",
   "UserBadge.userId",
   "SeasonSnapshot.userId",

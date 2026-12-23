@@ -75,6 +75,7 @@ Cahier C061 : « structure vérifiée, sauvegarde, tests, retour arrière, valid
 | TCG octrois de la boutique, `20261222130000_card_grant_ledger` | Migration additive : valeur `SHOP_ROTATION` ajoutée à l'enum `BoosterSource` (`ADD VALUE IF NOT EXISTS`, non utilisée dans la migration), enum `CardGrantSource` et table vide `CardGrantLedger` (registre des cartes données) ; aucune ligne existante modifiée ; rollback manuel `prisma/rollbacks/20261222130000_card_grant_ledger.sql` (supprime le registre, laisse la valeur d'enum). Le rollback de `20261220020000_tcg_cartes_boosters` supprime aussi cette table, dont la clé étrangère bloquerait la suppression de `Card` | Après fusion, vérifier « Migrations Production » vert avant la PR suivante |
 | Boutique tournante, 3 boosters par semaine, `20261222140000_shop_purchase_quantity` | Migration additive : colonne `ShopPurchase.quantity` (entier, 1 par défaut) ; aucune clé ni contrainte modifiée, les achats existants valent 1 ; rollback manuel `prisma/rollbacks/20261222140000_shop_purchase_quantity.sql` (revenir d'abord au code précédent) | Après fusion, vérifier « Migrations Production » vert avant la PR suivante et avant d'allumer `SHOP_ROTATION_ENABLED` |
 | Polices de pseudo, `20261222150000_profile_name_font` | Migration additive : colonne facultative `ProfileCustomization.nameFontId` (nulle pour tous), aucune ligne existante modifiée ; rollback manuel `prisma/rollbacks/20261222150000_profile_name_font.sql` | Après fusion, vérifier « Migrations Production » vert avant la PR suivante |
+| Pass de saison, `20261223120000_season_pass` | Migration additive : tables vides `SeasonPassClaim` et `SeasonPassSeason`, valeur `SEASON_PASS` ajoutée aux enums `XpReason` et `BoosterSource` (`ADD VALUE IF NOT EXISTS`, non utilisée dans la migration) ; aucune ligne existante modifiée ; rollback manuel `prisma/rollbacks/20261223120000_season_pass.sql` (supprime le registre, laisse les valeurs d'enum) | Après fusion, vérifier « Migrations Production » vert avant la PR suivante et avant d'allumer `SEASON_PASS_ENABLED` |
 
 ## Retour arrière d'une migration (cahier §21.4)
 
@@ -154,6 +155,12 @@ La garde est livrée en **mode rapport** : sans `MIGRATION_GATE_ENFORCE=true` el
 2. Lire dans le journal du premier build Production la ligne `[migration-gate]` : elle doit indiquer « Schéma à jour ». Si elle signale une migration en attente ou une base illisible, **ne pas activer** : corriger d'abord (par exemple, une migration déjà fusionnée mais jamais appliquée).
 3. Dans Vercel, environnement **Production** seulement, définir `MIGRATION_GATE_ENFORCE=true`. Le flag ne doit pas exister en Preview.
 4. Éventuellement créer le Deploy Hook Vercel (branche `main`) et l'ajouter comme secret `VERCEL_DEPLOY_HOOK_URL` de l'environnement `production-migrations`.
+
+### Serveur maison (hors Vercel)
+`GAMENIGHT_MIGRATION_GATE=strict` active la même garde, toujours bloquante, là où ni `VERCEL` ni `VERCEL_ENV` n'existent. Absente, rien ne change ; toute autre valeur est refusée ; sur Vercel, elle est ignorée.
+1. Appliquer d'abord les migrations sur la base du serveur : `npx prisma migrate deploy`.
+2. Poser la variable **là où le contrôle tourne**, avec `DATABASE_URL` ou `MIGRATION_GATE_DATABASE_URL` (lecture seule), puis lancer `node scripts/assert-migrations-applied.mjs` avant de démarrer la nouvelle version. `npm run build` le lance aussi, mais `npx next build` (image Docker) non.
+3. Code de sortie différent de 0 : ne pas démarrer cette version.
 
 ### Secrets et périmètre de lecture
 - La garde ne lit **rien** hors Production : `VERCEL_ENV !== production` la fait sortir avant tout accès à une variable de connexion. Les builds Preview (branches, PR) n'ouvrent donc aucune connexion, même si une variable de base est présente dans leur environnement.

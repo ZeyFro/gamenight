@@ -255,6 +255,7 @@ model User {
   fragmentBalances      FragmentBalance[]
   missionAssignments    MissionAssignment[]
   shopPurchases         ShopPurchase[]
+  seasonPassClaims      SeasonPassClaim[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -1214,6 +1215,8 @@ enum XpReason {
   STEAM_PLAY
   // R04 : bonus unique par (soirée, joueur) quand une soirée est validée (VOTING vers SCHEDULED), sourceId = id de la soirée, voir `session-validated-bonus.ts`.
   SESSION_VALIDATED_BONUS
+  // S01 : palier XP du pass de saison, sourceId = `season-pass:<communauté>:<début de saison>:<palier>`, voir src/lib/season-pass/.
+  SEASON_PASS
 }
 
 // Résultat "générique" d'une soirée (Axe 2) : podium 1er/2e/3e facultatif
@@ -4768,6 +4771,7 @@ enum BoosterSource {
   ADMIN
   MISSION_CHEST
   SHOP_ROTATION
+  SEASON_PASS
 }
 
 enum CardGrantSource {
@@ -4989,4 +4993,38 @@ model ShopPurchase {
   @@unique([communityId, userId, weekKey, itemId])
   @@index([userId])
   @@index([offerId])
+}
+
+// S01 : récompense de palier du pass de saison déjà donnée. La clé unique (communauté, membre, saison, palier) garantit une seule récupération, manuelle ou
+// automatique (`automatic`, attribution de fin de saison). `kind`, `amount` et `rarity` copient la récompense donnée : le barème peut changer ensuite.
+// Les POINTS ne sont pas stockés : ils se recalculent depuis les missions, le ledger d'XP et les étages. Interrupteur SEASON_PASS_ENABLED éteint par défaut.
+model SeasonPassClaim {
+  id            String    @id @default(cuid())
+  communityId   String
+  userId        String
+  seasonStartAt DateTime
+  tier          Int
+  kind          String    @db.VarChar(16)
+  amount        Int
+  rarity        String?   @db.VarChar(16)
+  automatic     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, seasonStartAt, tier])
+  @@index([userId])
+}
+
+// S01 : saison pendant laquelle le pass a été allumé dans une communauté. Sans cette ligne, une saison finie AVANT l'allumage ne distribue rien.
+// `settledTiers` : paliers dont l'attribution de fin de saison est terminée ; un palier bloqué (cosmétique non validé, TCG éteint) n'y entre pas et sera
+// donné plus tard, une fois débloqué.
+model SeasonPassSeason {
+  communityId   String
+  seasonStartAt DateTime
+  seasonName    String   @db.VarChar(80)
+  openedAt      DateTime @default(now())
+  settledTiers  Int[]    @default([])
+
+  @@id([communityId, seasonStartAt])
 }

@@ -100,7 +100,7 @@ async function ownedQuantity(tx: Tx, communityId: string, userId: string, cardId
   return row?.quantity ?? 0;
 }
 
-async function addFragments(tx: Tx, communityId: string, userId: string, rarity: RecyclableRarity, amount: number): Promise<number> {
+export async function addFragments(tx: Tx, communityId: string, userId: string, rarity: RecyclableRarity, amount: number): Promise<number> {
   const scopedDb = scoped(tx, communityId);
   await scopedDb.fragmentBalance.createMany({ data: [{ communityId, userId, rarity }], skipDuplicates: true });
   await scopedDb.fragmentBalance.updateMany({ where: { communityId, userId, rarity }, data: { amount: { increment: amount } } });
