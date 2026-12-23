@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextResponse, after } from "next/server";
+import { isVercelPreview } from "@/lib/preview-safety";
 import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
     );
   }
 
-  if (process.env.VERCEL_ENV === "preview") {
+  if (isVercelPreview()) {
     return NextResponse.json({ error: "preview_disabled" }, { status: 503 });
   }
 

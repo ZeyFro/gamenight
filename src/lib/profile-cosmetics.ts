@@ -1,4 +1,4 @@
-import { AURA_SHOP_PRICES, AURAS } from "./auras";
+import { AURA_SHOP_PRICES, AURAS, type AuraId } from "./auras";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
@@ -96,17 +96,22 @@ const earned = (rule: EarnRule, hint: string): Acquisition => ({ mode: "EARNED",
 /** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
 const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
 
-/**
- * Les 24 auras (`src/lib/auras.ts`). Boutique de la semaine : prix de la rareté. Les autres ne sont jamais vendues : « Poussière
- * cosmique » est une récompense d'album ; le reste, Sommet compris, garde la règle `manual` (condition pas encore décidée).
- */
+/** Auras à gagner (décision de Maxime, 23/12/2026) : règles déjà utilisées par les autres cosmétiques. */
+const AURA_REWARDS: Partial<Record<AuraId, Acquisition>> = {
+  "aura-lucioles": earned({ type: "floors", min: 20 }, "Gagner 20 étages."),
+  "aura-orage": earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."),
+  "aura-ascension": earned({ type: "seasons", min: 1 }, "Terminer une saison Tower."),
+  "aura-eclipse": earned({ type: "seasons", min: 3 }, "Terminer 3 saisons Tower."),
+  "aura-singularite": earned({ type: "grade", grade: "Grande Famille" }, "Atteindre le rang Grande Famille."),
+  "aura-poussiere-cosmique": albumReward,
+};
+
+/** Les 24 auras (`src/lib/auras.ts`) : boutique de la semaine au prix de la rareté, ou à gagner et jamais vendues. */
 const AURA_COSMETICS: readonly ProfileCosmetic[] = AURAS.map((aura) => ({
   id: aura.id, kind: "FRAME_FX", name: aura.name, description: aura.description,
   acquisition: aura.source === "SHOP"
     ? { mode: "SHOP", price: AURA_SHOP_PRICES[aura.rarity], rotationOnly: true }
-    : aura.id === "aura-poussiere-cosmique"
-      ? albumReward
-      : earned({ type: "manual" }, aura.source === "SUMMIT" ? "Aura du Sommet : elle se gagne, elle ne s'achète jamais." : "Récompense à venir, jamais en vente."),
+    : AURA_REWARDS[aura.id] ?? earned({ type: "manual" }, "Récompense à venir, jamais en vente."),
 }));
 
 export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [

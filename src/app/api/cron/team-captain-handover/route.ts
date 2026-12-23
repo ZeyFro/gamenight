@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isVercelPreview } from "@/lib/preview-safety";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { transferInactiveCommunityTeamCaptains } from "@/lib/community-team-handover";
 
@@ -8,7 +9,7 @@ export const maxDuration = 60;
  * a separate explicit flag AND execute mode, protected by CRON_SECRET.
  */
 export async function GET(request: Request) {
-  if (process.env.VERCEL_ENV === "preview") {
+  if (isVercelPreview()) {
     return NextResponse.json({ error: "preview_disabled" }, { status: 503 });
   }
   const authorized = verifyCronRequest(request);

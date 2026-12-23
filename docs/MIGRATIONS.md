@@ -155,6 +155,12 @@ La garde est livrée en **mode rapport** : sans `MIGRATION_GATE_ENFORCE=true` el
 3. Dans Vercel, environnement **Production** seulement, définir `MIGRATION_GATE_ENFORCE=true`. Le flag ne doit pas exister en Preview.
 4. Éventuellement créer le Deploy Hook Vercel (branche `main`) et l'ajouter comme secret `VERCEL_DEPLOY_HOOK_URL` de l'environnement `production-migrations`.
 
+### Serveur maison (hors Vercel)
+`GAMENIGHT_MIGRATION_GATE=strict` active la même garde, toujours bloquante, là où ni `VERCEL` ni `VERCEL_ENV` n'existent. Absente, rien ne change ; toute autre valeur est refusée ; sur Vercel, elle est ignorée.
+1. Appliquer d'abord les migrations sur la base du serveur : `npx prisma migrate deploy`.
+2. Poser la variable **là où le contrôle tourne**, avec `DATABASE_URL` ou `MIGRATION_GATE_DATABASE_URL` (lecture seule), puis lancer `node scripts/assert-migrations-applied.mjs` avant de démarrer la nouvelle version. `npm run build` le lance aussi, mais `npx next build` (image Docker) non.
+3. Code de sortie différent de 0 : ne pas démarrer cette version.
+
 ### Secrets et périmètre de lecture
 - La garde ne lit **rien** hors Production : `VERCEL_ENV !== production` la fait sortir avant tout accès à une variable de connexion. Les builds Preview (branches, PR) n'ouvrent donc aucune connexion, même si une variable de base est présente dans leur environnement.
 - **Recommandé : un rôle dédié en lecture seule.** Créer dans Neon un rôle `migration_gate` avec uniquement `CONNECT`, `USAGE` sur le schéma `public` et `SELECT` sur `public."_prisma_migrations"`, puis définir son URL dans la variable `MIGRATION_GATE_DATABASE_URL` de Vercel, **environnement Production seulement**. Sans elle, la garde utilise `DATABASE_URL` (rôle de l'application) : la transaction `READ ONLY` limite alors le risque mais le build tourne avec un rôle d'écriture. Ne jamais copier cette URL dans le dépôt, les journaux ou une PR.
