@@ -1,0 +1,14 @@
+/* Même place et même texte que le nom du jeu de la maquette ; la zone tactile de 44 px déborde sans décaler la suite. */
+.picker { position: relative; z-index: 5; width: fit-content; max-width: 100%; color: var(--muted); font-size: 14px; }
+.picker summary { position: relative; display: flex; align-items: center; gap: 6px; border-radius: 6px; list-style: none; cursor: pointer; }
+.picker summary::-webkit-details-marker { display: none; }
+.picker summary::before { content: ""; position: absolute; inset: -12px -10px; }
+.picker summary:hover, .picker[open] summary { color: var(--foreground); }
+.picker svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.picker[open] svg { rotate: 180deg; }
+.picker ul { position: absolute; top: calc(100% + 10px); left: -8px; width: min(300px, 78vw); max-height: min(380px, 60vh); padding: 6px; overflow-y: auto; border: 1px solid var(--v6-line); border-radius: 14px; background: var(--surface); box-shadow: 0 18px 40px -14px #000a; }
+.picker a { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--foreground); font-weight: 600; }
+.picker a:hover { background: var(--v6-fill); }
+.picker a[aria-current] { background: color-mix(in srgb, var(--gn-brand) 17%, transparent); }
+.picker a > span { min-width: 0; overflow-wrap: anywhere; }
+.picker small { flex: none; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
