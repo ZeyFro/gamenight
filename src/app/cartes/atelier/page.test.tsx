@@ -39,3 +39,15 @@ it("usages éteints : ni boost, ni avatar, ni onglet Album ; fabrication et recy
   for (const absent of ["#boost", "#profil", 'id="boost"', 'id="profil"', "/cartes/album"]) expect(html).not.toContain(absent);
   vi.unstubAllEnvs();
 });
+
+it("V6 : un seul outil affiché, choix des outils", async () => {
+  for (const name of ["TCG_ENABLED", "NEW_DESIGN_ENABLED", "V6_ENABLED"]) vi.stubEnv(name, "true");
+  mocks.workshop.mockResolvedValue(empty);
+  mocks.boost.mockResolvedValue({ state: "disabled" });
+  mocks.profile.mockResolvedValue({ state: "disabled" });
+  const html = renderToString(await WorkshopPage());
+  expect(html).toContain("v6-workshop");
+  expect(html).toContain('id="fabriquer"');
+  for (const absent of ['id="recycler"', "Ma vitrine"]) expect(html).not.toContain(absent);
+  vi.unstubAllEnvs();
+});

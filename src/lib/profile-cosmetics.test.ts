@@ -95,7 +95,7 @@ describe("catalogue", () => {
     expect(getProfileCosmetic("frame-nitro")?.acquisition.mode).toBe("BOOSTER");
   });
 
-  it("24 auras de type FRAME_FX : jamais dans la boutique permanente, celles à gagner nulle part en vente ni gagnées d'office", () => {
+  it("24 auras de type FRAME_FX : jamais dans la boutique permanente, celles à gagner nulle part en vente, toutes avec une règle", () => {
     vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
     expect(AURAS).toHaveLength(24);
     const weekly = new Set(profileRotationItems().map((item) => item.id));
@@ -107,10 +107,22 @@ describe("catalogue", () => {
       expect(getPurchasableItem(aura.id), aura.id).toBeNull();
       expect(profileShopItems().some((sold) => sold.id === aura.id), aura.id).toBe(false);
       expect(weekly.has(aura.id), aura.id).toBe(aura.source === "SHOP");
-      expect(isAwaitingRule(item), aura.id).toBe(aura.source !== "SHOP" && aura.id !== "aura-poussiere-cosmique");
-      expect(everything, aura.id).not.toContain(aura.id);
+      expect(isAwaitingRule(item), aura.id).toBe(false);
+      // L'aura d'album est attribuée par tcg/album-reward-service.ts, jamais par la synchronisation générale.
+      expect(everything.includes(aura.id), aura.id).toBe(aura.source !== "SHOP" && aura.id !== "aura-poussiere-cosmique");
     }
     expect(AURAS.filter((aura) => aura.rarity === "SUMMIT").map((aura) => [aura.id, weekly.has(aura.id)])).toEqual([["aura-singularite", false]]);
+  });
+
+  it.each<[string, Partial<EarnProgress>, Partial<EarnProgress>]>([
+    ["aura-lucioles", { floors: 20 }, { floors: 19 }],
+    ["aura-orage", { tournamentWins: 1 }, { tournamentWins: 0 }],
+    ["aura-ascension", { seasonsCompleted: 1 }, { seasonsCompleted: 0 }],
+    ["aura-eclipse", { seasonsCompleted: 3 }, { seasonsCompleted: 2 }],
+    ["aura-singularite", { grade: "Grande Famille" }, { grade: "Gardien" }],
+  ])("%s : gagnée au seuil exact, pas avant", (id, enough, short) => {
+    expect(earnedKeysFor({ ...none, ...enough })).toContain(id);
+    expect(earnedKeysFor({ ...none, ...short })).not.toContain(id);
   });
 
   it("aura d’album : légendaire, gagnée avec un jeu complet, même texte que le titre, ni vendue ni en rotation", () => {

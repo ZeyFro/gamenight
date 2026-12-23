@@ -1,3 +1,4 @@
+import { isVercelPreview } from "@/lib/preview-safety";
 import { logger } from "@/lib/logger";
 import type { Notification, NotificationType } from "@prisma/client";
 import { getActiveScopedPrisma, scopedPrismaForCommunity } from "@/lib/community-scoped-client";
@@ -24,7 +25,7 @@ function requireNotificationCommunity(input: CreateNotificationInput): void {
 }
 
 function eligibleWebPushInputs(inputs: CreateNotificationInput[]): Promise<CreateNotificationInput[]> {
-  if (process.env.VERCEL_ENV === "preview" || !webPushConfig(process.env)) return Promise.resolve([]);
+  if (isVercelPreview() || !webPushConfig(process.env)) return Promise.resolve([]);
   return eligibleInputs(inputs, "WEB_PUSH");
 }
 

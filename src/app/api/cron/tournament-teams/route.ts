@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isVercelPreview } from "@/lib/preview-safety";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { runTeamTournamentMaintenance } from "@/lib/tournament-teams";
 import { isTournamentTeamsEnabled } from "@/lib/tournament-teams-rules";
@@ -11,7 +12,7 @@ export const maxDuration = 60;
  * traitement. Aucune cadence créée par le dépôt : à configurer en externe (docs/CRONS.md).
  */
 export async function GET(request: Request) {
-  if (process.env.VERCEL_ENV === "preview") {
+  if (isVercelPreview()) {
     return NextResponse.json({ error: "preview_disabled" }, { status: 503 });
   }
   const authorized = verifyCronRequest(request);

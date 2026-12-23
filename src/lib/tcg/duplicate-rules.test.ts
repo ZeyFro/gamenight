@@ -53,7 +53,8 @@ describe("TCG : règles des doublons", () => {
   it("fabrication : possible, rien ne manque (avec ou sans exclusives), fragments insuffisants", () => {
     const base = { rarity: "RARE" as const, missing: 3, missingExclusive: 2, fragments: 50 };
     expect(craftBlocker(base)).toBeNull();
-    expect(craftBlocker({ ...base, fragments: 49 })).toEqual({ code: "insufficient_fragments", message: "Fragments insuffisants : cette fabrication coûte 50 fragments, tu en as 49." });
+    expect(craftBlocker({ ...base, fragments: 49 })).toEqual({ code: "insufficient_fragments", message: "Il te manque 1 fragment." });
+    expect(craftBlocker({ ...base, fragments: 45 })?.message).toBe("Il te manque 5 fragments.");
     // Rien ne manque : cette raison passe avant les fragments.
     const nothing = "Il ne te manque aucune carte à fabriquer dans cette rareté de ce jeu.";
     expect(craftBlocker({ ...base, missing: 0, missingExclusive: 0, fragments: 0 })).toEqual({ code: "nothing_missing", message: nothing });
