@@ -66,7 +66,10 @@
 .rewardList .obtained { border: 1px solid #ffe7a78c; background: #ffe7a714; }
 .rewardIcon { display: grid; flex: none; width: 46px; height: 46px; place-items: center; border-radius: 12px; background: #ffffff14; color: #ffe7a7; font-size: 24px; }
 .rewardList li:not(.obtained) .rewardIcon { filter: grayscale(1); }
-.rewardList li > span:last-child { display: flex; min-width: 0; flex-direction: column; gap: 2px; color: #d4cee5; font-size: 14px; line-height: 1.4; }
+/* La photo occupe la moitié centrale du carré de l'aura. */
+.rewardAura { position: relative; flex: none; width: 92px; height: 92px; margin: -6px; }
+.rewardAura > span { position: absolute; inset: 25%; border-radius: 50%; background: linear-gradient(140deg, #6353a8, #282242); }
+.rewardText { display: flex; min-width: 0; flex-direction: column; gap: 2px; color: #d4cee5; font-size: 14px; line-height: 1.4; }
 .rewardList small { color: #e0be90; font-size: 12px; font-weight: 700; }
 .rewardList strong { color: #fff; font-size: 16px; }
 .rewardList em { margin-top: 4px; color: #d4cee5; font-style: normal; font-weight: 700; }
