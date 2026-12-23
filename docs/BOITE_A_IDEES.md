@@ -1,6 +1,6 @@
 # Boîte à idées (V02)
 
-Chacun propose une idée et soutient celles des autres. Interrupteur `IDEA_BOX_ENABLED`, éteint par défaut. Code : `src/lib/idea-box/`. **Aucun écran** pour l'instant : la maquette est attendue.
+Chacun propose une idée et soutient celles des autres. Interrupteur `IDEA_BOX_ENABLED`, éteint par défaut. Code : `src/lib/idea-box/`. Écran : `/idees` (V6), donc ouvert seulement si `IDEA_BOX_ENABLED`, `V6_ENABLED` et `NEW_DESIGN_ENABLED` valent `true`.
 
 ## Règles
 
@@ -24,4 +24,4 @@ Les changements d'état et les masquages figurent dans `/admin/journal` (`idea.s
 
 ## Reste à faire
 
-L'écran, les actions serveur qui appelleront `service.ts`, et le lien de la notification vers l'idée.
+Le lien de la notification vers l'idée.

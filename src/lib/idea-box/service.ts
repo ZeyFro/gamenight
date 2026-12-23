@@ -9,7 +9,7 @@ import { isIdeaBoxEnabled } from "./config";
 import { DAILY_IDEA_LIMIT, ideaStatusMessage, parseIdea, parseStatusChange, type IdeaSort } from "./rules";
 
 /**
- * Boîte à idées (V02) : lecture et écritures. Aucune page ni action serveur : la maquette n'est pas arrivée.
+ * Boîte à idées (V02) : lecture et écritures. Écran : `/idees` (V6).
  *
  * Toute fonction part d'un membre ACTIF d'un serveur ACTIF et ne touche que les idées de ce serveur : une idée d'ailleurs, supprimée ou masquée
  * répond toujours `not_found`. Éteint (`IDEA_BOX_ENABLED`), aucune requête.

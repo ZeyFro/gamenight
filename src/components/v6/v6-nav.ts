@@ -2,7 +2,7 @@ import { BagIcon, CalendarIcon, CardsIcon, HomeIcon, LibraryIcon, TargetIcon, To
 import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, pathMatches } from "@/components/nav-links";
 
 /** Ce que les interrupteurs ouvrent, lu côté serveur : une page fermée n'a pas d'entrée. */
-export interface V6Features { tower: boolean; cards: boolean; missions: boolean; notifications: boolean }
+export interface V6Features { tower: boolean; cards: boolean; missions: boolean; notifications: boolean; ideas: boolean }
 export interface V6Link { href: string; label: string; icon: typeof HomeIcon; requires?: keyof V6Features }
 
 const PLAY: V6Link[] = [{ href: "/", label: "Accueil", icon: HomeIcon }, { href: "/sessions", label: "Soirées", icon: CalendarIcon }, { href: "/bibliotheque", label: "Jeux", icon: LibraryIcon }, { href: "/tower", label: "The Tower", icon: TowerIcon, requires: "tower" }];
@@ -43,6 +43,6 @@ export function v6More(features: V6Features): { label: string; links: { href: st
   const seen = new Set([...PLAY, ...MINE].map(({ href }) => href));
   return [
     ...SECTION_TABS.filter(({ id }) => id !== "tower" || features.tower).map(({ label, tabs }) => ({ label, links: tabs.filter((tab) => !tab.requires || features[tab.requires]) })),
-    { label: "Aide et réglages", links: [...PLUS_LINKS, { href: "/apparence", label: "Apparence" }] },
+    { label: "Aide et réglages", links: [...PLUS_LINKS, ...(features.ideas ? [{ href: "/idees", label: "Boîte à idées" }] : []), { href: "/apparence", label: "Apparence" }] },
   ].map(({ label, links }) => ({ label, links: links.filter(({ href }) => !seen.has(href) && seen.add(href)).map(({ href, label }) => ({ href, label })) }));
 }
