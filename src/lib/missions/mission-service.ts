@@ -173,6 +173,20 @@ export async function getCurrentMissions(
   if (!isMissionsEnabled()) return { ok: false, error: MISSIONS_NOT_OPEN }; // éteint : « désactivé », rien n'est généré ni lu
   const ensured = await ensureMissionsForUser(userId, communityId, now, options);
   if (!ensured.ok) return ensured;
+  return { ok: true, ...(await readMissions(userId, communityId, now, options)) };
+}
+
+/**
+ * Coffre du jour ou palier de la semaine à ouvrir MAINTENANT. Lecture seule, pour le cadre affiché sur toutes les pages : rien n'est
+ * tiré (une période encore sans mission n'a pas de coffre). Aucune lecture si les missions ou le jeu de cartes sont éteints.
+ */
+export async function hasMissionChestReady(userId: string, communityId: string, now: Date): Promise<boolean> {
+  if (!isMissionsEnabled() || !isTcgEnabled()) return false;
+  const { dailyChest, weeklyChest } = await readMissions(userId, communityId, now, { tcgUsable: true });
+  return dailyChest.state === "CLAIMABLE" || weeklyChest.tiers.some(tier => tier.state === "CLAIMABLE");
+}
+
+async function readMissions(userId: string, communityId: string, now: Date, options: { tcgUsable: boolean }): Promise<CurrentMissions> {
   const dailyPeriodKey = missionPeriodKey("DAILY", now);
   const weeklyPeriodKey = missionPeriodKey("WEEKLY", now);
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
@@ -191,7 +205,6 @@ export async function getCurrentMissions(
   });
   const claimedTiers = WEEKLY_TIERS.filter(t => weeklyClaimed.some(r => r.sourceId === weeklyChestSourceId(weeklyPeriodKey, t)));
   return {
-    ok: true,
     daily: daily.map(toView),
     weekly: weekly.map(toView),
     dailyPeriodKey,
