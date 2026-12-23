@@ -37,6 +37,9 @@ import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHo
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
+import { V6ProfilFrame } from "@/components/v6/V6ProfilFrame";
+// Nom propre à cet import tant que #1025 (Boutique) ajoute le sien ici : deux imports du même nom fusionneraient sans conflit et casseraient la compilation.
+import { isV6Enabled as isV6Profile } from "@/lib/v6";
 
 function formatMemberSince(date: Date): string {
   return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(date);
@@ -83,6 +86,14 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
 
   const level = levelForXp(user.xpLifetime);
   const rank = rankForLevel(level);
+  // V6 : `/profil` et la boutique sont des écrans complets ; les autres sous-pages gardent leurs onglets. Rien d'autre à lire ici.
+  if (isV6Profile()) {
+    return (
+      <V6ProfilFrame name={user.discordName} rank={rank} showAccount={isAccountDeletionEnabled()}>
+        {children}
+      </V6ProfilFrame>
+    );
+  }
   const communityId = await writeCommunityIdForUser(user.id);
   const cosmetics = communityId
     ? await getEquippedShopItems(user.id, communityId)
