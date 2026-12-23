@@ -19,7 +19,10 @@ export type TcgCardProps = SharedProps &
     | { side: "back"; card?: never; isNew?: never; quantity?: never; eager?: never }
   );
 
-/** La carte, partout dans l'application. Uniquement des `span` : utilisable dans un bouton ou un lien. */
+/** Une image de carte est la carte entière (docs/IMPORT_CARTES.md) : les textes dessinés par le composant ne servent
+ *  alors qu'aux lecteurs d'écran.
+ *
+ *  La carte, partout dans l'application. Uniquement des `span` : utilisable dans un bouton ou un lien. */
 export function TcgCard(props: TcgCardProps) {
   const frame = [styles.frame, styles[props.size ?? "medium"], props.className].filter(Boolean).join(" ");
   if (props.side === "back") {
@@ -35,7 +38,7 @@ export function TcgCard(props: TcgCardProps) {
   const { card, isNew = false, quantity, eager = false } = props;
   return (
     <span className={frame} style={rarityStyle(card.rarity)}>
-      <span className={`${styles.card} ${card.rarity === "SUMMIT" ? styles.holo : ""}`}>
+      <span className={`${styles.card} ${card.image ? styles.printed : ""} ${card.rarity === "SUMMIT" ? styles.holo : ""}`}>
         {card.image ? (
           <Image src={card.image} alt={card.imageAlt} width={800} height={1120} unoptimized loading={eager ? "eager" : "lazy"} draggable={false} className={styles.image} />
         ) : (
