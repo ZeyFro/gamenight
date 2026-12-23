@@ -1,3 +1,5 @@
+import { isVercelPreview } from "./preview-safety";
+
 export type VoicePresenceWorkerConfig = {
   token: string;
   pollIntervalMs: number;
@@ -53,6 +55,8 @@ export function voicePresenceWorkerConfig(
 ): VoicePresenceWorkerConfig | null {
   if (env.VOICE_PRESENCE_WORKER_MODE !== "standalone") return null;
   if (env.VOICE_PRESENCE_ENABLED !== "true") return null;
+  // Instance isolée : aucune connexion du bot à la passerelle vocale.
+  if (isVercelPreview(env)) return null;
 
   const token = env.DISCORD_BOT_TOKEN?.trim() ?? "";
   const consentDecision = env.VOICE_PRESENCE_CONSENT_DECISION?.trim() ?? "";

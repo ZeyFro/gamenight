@@ -12,6 +12,14 @@ export function shutdownTimeoutMs(env = process.env) {
   return Number.isSafeInteger(value) && value >= 1_000 && value <= 600_000 ? value : DEFAULT_SHUTDOWN_TIMEOUT_MS;
 }
 
+// Même règle que src/lib/preview-safety.ts : hors Vercel, un mode présent et différent de « primary » isole l'instance,
+// et le worker vocal ne s'enregistre pas. Le serveur doit alors démarrer quand même.
+/** @param {Record<string, string | undefined>} [env] */
+export function voiceWorkerExpected(env = process.env) {
+  const isolated = !env.VERCEL_ENV && env.GAMENIGHT_RUNTIME_MODE !== undefined && env.GAMENIGHT_RUNTIME_MODE !== "primary";
+  return env.VOICE_PRESENCE_WORKER_MODE === "standalone" && env.VOICE_PRESENCE_ENABLED === "true" && !isolated;
+}
+
 // SIGBREAK = Ctrl+Break Windows ; SIGHUP = fermeture de la console Windows / du terminal.
 const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"];
 
@@ -60,7 +68,7 @@ export async function startGameNightServer(app, port = 3000) {
   await preparing;
   // Capture before signal handlers unregister the shared runtime during its flush.
   stopWorker = globalThis.__gamenightVoicePresenceWorkerState?.stop;
-  if (process.env.VOICE_PRESENCE_WORKER_MODE === "standalone" && process.env.VOICE_PRESENCE_ENABLED === "true" && !stopWorker) {
+  if (voiceWorkerExpected() && !stopWorker) {
     throw new Error("Voice presence worker did not register");
   }
   if (!stopping) {

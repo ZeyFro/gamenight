@@ -5,8 +5,11 @@ import styles from "@/components/cartes/Workshop.module.css";
 import { WorkshopView } from "@/components/cartes/WorkshopView";
 import { XpBoostPanel } from "@/components/cartes/XpBoostPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { V6CardsPage } from "@/components/v6/V6CardsPage";
+import { V6Workshop } from "@/components/v6/V6Workshop";
 import { getCurrentUser } from "@/lib/current-user";
 import { pageMetadata } from "@/lib/page-title";
+import { isV6Enabled } from "@/lib/v6";
 import { getMyProfileCardsScreen, getWorkshopScreen, getXpBoostScreen } from "../reads";
 
 export const metadata = pageMetadata("Atelier");
@@ -17,6 +20,14 @@ export default async function WorkshopPage() {
   if (workshop.state !== "ok") redirect("/");
   // Boost, avatar et vitrine : absents de la page tant que `TCG_USAGES_ENABLED` est éteint.
   const [boost, profile, user] = await Promise.all([getXpBoostScreen(), getMyProfileCardsScreen(), getCurrentUser()]);
+  const member = { name: user?.discordName ?? "Moi", discordAvatar: user?.discordAvatar ?? null };
+  if (isV6Enabled()) {
+    return (
+      <V6CardsPage title="Atelier" active="/cartes/atelier">
+        <V6Workshop screen={workshop} boost={boost.state === "ok" ? boost : null} profile={profile.state === "ok" ? profile : null} member={member} renderedAt={new Date()} />
+      </V6CardsPage>
+    );
+  }
   const links = [
     ["#fabriquer", "Fabriquer"], ["#recycler", "Recycler"],
     ...(boost.state === "ok" ? [["#boost", "Boost d'XP"]] : []),
@@ -30,7 +41,7 @@ export default async function WorkshopPage() {
       <nav aria-label="Dans l'atelier" className={styles.jump}>{links.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
       <WorkshopView screen={workshop} albumOpen={boost.state === "ok"} />
       {boost.state === "ok" && <XpBoostPanel screen={boost} renderedAt={new Date()} />}
-      {profile.state === "ok" && <ProfileCardsEditor screen={profile} member={{ name: user?.discordName ?? "Moi", discordAvatar: user?.discordAvatar ?? null }} />}
+      {profile.state === "ok" && <ProfileCardsEditor screen={profile} member={member} />}
     </div>
   );
 }
