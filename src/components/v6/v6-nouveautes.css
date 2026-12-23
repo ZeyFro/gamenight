@@ -35,9 +35,12 @@ html.gn-v5 .v6-updates-foot { flex: none; padding: 12px 14px calc(12px + env(saf
 html.gn-v5 .v6-updates-foot p { display: none; font-size: 14px; color: var(--muted); }
 html.gn-v5 .v6-updates-foot .gn-button { width: 100%; min-height: 46px; }
 
+/* Fenêtre ouverte : la barre de défilement disparaît, la barre du haut garde sa place (Radix ne compense que la page). */
+html.gn-v5 body[data-scroll-locked]:has(.v6-updates) :is(.v6-topbar, .v6-bottom) { right: var(--removed-body-scroll-bar-size, 0px); }
+
 /* Entrées : « Plus » et le bloc d'activité de l'accueil. */
 html.gn-v5 .v6-updates-entry { width: 100%; margin-top: 8px; }
-html.gn-v5 .v6-updates-link { margin: -12px 0; text-align: right; }
+html.gn-v5 .v6-updates-link { flex: none; max-width: 50%; margin: -12px 0; text-align: right; text-wrap: balance; }
 
 @media (min-width: 720px) {
   html.gn-v5 .v6-updates { inset: 0; width: min(900px, calc(100vw - 48px)); height: fit-content; max-height: calc(100dvh - 48px); margin: auto; border-radius: 20px; box-shadow: 0 30px 90px #000a; }

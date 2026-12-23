@@ -112,5 +112,5 @@ function Cards({ cards }: { cards: AppUpdateCard[] }) {
 /** Entrée du bloc d'activité de l'accueil. Éteint : rien. */
 export function V6UpdatesLink() {
   const updates = useAppUpdates();
-  return updates && <button type="button" className="v6-link v6-updates-link" onClick={updates.show}>Les nouveautés de l’app</button>;
+  return updates && <button type="button" className="v6-link v6-updates-link" onClick={updates.show}>Nouveautés de l’app</button>;
 }

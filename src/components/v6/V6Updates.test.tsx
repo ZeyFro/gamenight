@@ -92,7 +92,7 @@ describe("ouverture automatique", () => {
     const { goTo } = await app(); wait(); goTo("/profil"); wait();
     expect(dialog()).toBeNull();
     expect(document.querySelector(".v6-dot")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Les nouveautés de l’app" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nouveautés de l’app" }));
     expect(dialog()).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(document.querySelector(".v6-dot")).toBeNull();
