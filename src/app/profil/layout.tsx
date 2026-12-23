@@ -12,6 +12,8 @@ import { RankAvatar } from "@/components/RankAvatar";
 import { isAuraId } from "@/lib/auras";
 import { IdentityCard } from "@/components/app/IdentityCard";
 import { isNewDesignEnabled } from "@/lib/appearance";
+import { isV6Enabled } from "@/lib/v6";
+import { V6ProfileFrame } from "@/components/v6/V6ProfileFrame";
 import { buildIdentity } from "@/lib/identity";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadViewerBoosterState } from "@/lib/booster-profile";
@@ -113,7 +115,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
       : Promise.resolve(null),
   ]);
 
-  return (
+  const frame = (
     <div className="mx-auto flex w-full gn-profile-shell max-w-6xl flex-col gap-6 pb-8 sm:pb-12">
       <ProfilHero compact={<div className="flex flex-wrap items-center gap-3 px-4 sm:px-6">
         <Link href="/profil" className="gn-touch-target relative text-sm text-accent hover:underline">← Aperçu du profil</Link>
@@ -213,10 +215,12 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
       </ProfilHero>
 
       <div className="flex flex-col gap-4 px-4 sm:px-6">
-        <ProfilTabs showCustomization={isProfileCustomizationEnabled()} showAccount={isAccountDeletionEnabled()} />
+        <ProfilTabs showCustomization={isProfileCustomizationEnabled() && !isV6Enabled()} showAccount={isAccountDeletionEnabled()} />
 
         {children}
       </div>
     </div>
   );
+  // V6 : la boutique est une page entière, sans l'en-tête ni les onglets du profil.
+  return isV6Enabled() ? <V6ProfileFrame page={children}>{frame}</V6ProfileFrame> : frame;
 }
