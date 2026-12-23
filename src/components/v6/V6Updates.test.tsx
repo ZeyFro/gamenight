@@ -8,6 +8,10 @@ vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 vi.mock("next/link", () => ({ default: ({ href, onClick, children }: React.ComponentProps<"a">) => <a href={href} onClick={(event) => { onClick?.(event); event.preventDefault(); }}>{children}</a> }));
 
 import type { AppUpdateView } from "@/lib/app-updates";
+import type { V6Features } from "./v6-nav";
+
+/** Tout éteint, quels que soient les interrupteurs ajoutés au menu. */
+const features = {} as V6Features;
 
 const view = (id: string, publishedAt: string): AppUpdateView => ({ id, publishedAt, day: publishedAt.slice(0, 10), dateLabel: `date ${id}`, title: `Titre ${id}`, intro: "Intro", cards: [{ title: `Carte ${id}`, text: "Texte", href: `/${id}`, icon: "cartes" }] });
 const RECENT = view("deux", "2026-12-23T18:00:00.000Z");
@@ -19,7 +23,7 @@ async function app({ updates = [RECENT, OLDER], newcomer = false }: { updates?: 
   vi.resetModules();
   const { V6Updates, V6UpdatesLink } = await import("./V6Updates");
   const { V6More } = await import("./V6More");
-  const page = () => <V6Updates updates={updates} newcomer={newcomer}><V6More features={{ tower: false, cards: false, missions: false, notifications: false }} appearance={{ mode: "dark", color: "#8b5cf6" }} className="" /><V6UpdatesLink /></V6Updates>;
+  const page = () => <V6Updates updates={updates} newcomer={newcomer}><V6More features={features} appearance={{ mode: "dark", color: "#8b5cf6" }} className="" /><V6UpdatesLink /></V6Updates>;
   const view = render(page());
   return { goTo: (pathname: string) => { nav.pathname = pathname; view.rerender(page()); }, unmount: view.unmount };
 }
@@ -126,7 +130,7 @@ it("éteint : ni entrée, ni pastille, ni balise de plus", async () => {
   const { V6UpdatesLink } = await import("./V6Updates");
   const { V6More } = await import("./V6More");
   expect(renderToStaticMarkup(<V6UpdatesLink />)).toBe("");
-  render(<V6More features={{ tower: false, cards: false, missions: false, notifications: false }} appearance={{ mode: "dark", color: "#8b5cf6" }} className="" />);
+  render(<V6More features={features} appearance={{ mode: "dark", color: "#8b5cf6" }} className="" />);
   expect(document.querySelector(".v6-dot")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Plus" }));
   expect(screen.queryByText("Les nouveautés")).toBeNull();

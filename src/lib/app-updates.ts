@@ -1,5 +1,7 @@
 import "server-only";
+import { isIdeaBoxEnabled } from "@/lib/idea-box/config";
 import { isMissionsEnabled } from "@/lib/missions/config";
+import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { isShopRotationEnabled } from "@/lib/shop/config";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { isV6Enabled } from "@/lib/v6";
@@ -8,14 +10,14 @@ import { isV6Enabled } from "@/lib/v6";
  * Fenêtre « Les nouveautés » (V01) : les mises à jour de l'APP, écrites ici à la main. Rien à voir avec `home-whats-new.ts`, qui liste
  * l'activité du serveur. Aucune lecture en base, aucun appel Discord. Mode d'emploi : docs/NOUVEAUTES.md.
  */
-export type AppUpdateIcon = "apparence" | "cartes" | "atelier" | "missions" | "boutique" | "profil";
+export type AppUpdateIcon = "apparence" | "cartes" | "atelier" | "missions" | "boutique" | "profil" | "pass" | "idees";
 
 /** Ce que le navigateur reçoit d'une carte. */
 export interface AppUpdateCard { title: string; text: string; href: string; icon: AppUpdateIcon }
 export interface AppUpdateView { id: string; publishedAt: string; day: string; dateLabel: string; title: string; intro: string; cards: AppUpdateCard[] }
 
 /** Interrupteurs dont une carte peut dépendre, évalués côté serveur : une fonction éteinte n'est jamais annoncée. */
-const FEATURES = { cards: isTcgEnabled, missions: isMissionsEnabled, weeklyShop: isShopRotationEnabled };
+const FEATURES = { cards: isTcgEnabled, missions: isMissionsEnabled, weeklyShop: isShopRotationEnabled, seasonPass: isSeasonPassEnabled, ideaBox: isIdeaBoxEnabled };
 export type AppUpdateFeature = keyof typeof FEATURES;
 
 export interface AppUpdate {
@@ -43,6 +45,8 @@ export const APP_UPDATES: readonly AppUpdate[] = [
       { icon: "missions", title: "Les missions", text: "Relève tes objectifs du jour et de la semaine.", href: "/missions", requires: "missions" },
       { icon: "boutique", title: "La boutique de la semaine", text: "Essaie les objets du moment sur ton profil avant de les acheter.", href: "/profil/boutique", requires: "weeklyShop" },
       { icon: "profil", title: "Ton nouveau profil", text: "Ton grade, tes récompenses et tes soirées au même endroit.", href: "/profil" },
+      { icon: "pass", title: "Le pass de saison", text: "Gagne des points et récupère tes récompenses palier par palier.", href: "/pass", requires: "seasonPass" },
+      { icon: "idees", title: "La boîte à idées", text: "Propose tes idées et soutiens celles des autres.", href: "/idees", requires: "ideaBox" },
     ],
   },
 ];

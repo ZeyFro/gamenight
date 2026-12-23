@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { APP_UPDATES, getAppUpdates, isWhatsNewWindowEnabled, visibleAppUpdates, type AppUpdate } from "./app-updates";
 
 afterEach(() => vi.unstubAllEnvs());
-const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED"];
+const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED", "SEASON_PASS_ENABLED", "IDEA_BOX_ENABLED"];
 const light = (...on: string[]) => { for (const name of FLAGS) vi.stubEnv(name, on.includes(name) ? "true" : ""); };
 const WINDOW = FLAGS.slice(0, 3);
 const OLD = new Date("2026-01-01T00:00:00Z");
@@ -29,8 +29,12 @@ describe("cartes affichées", () => {
     expect(hrefs()).toEqual(["/apparence", "/profil"]);
     light(...WINDOW, "MISSIONS_ENABLED");
     expect(hrefs()).toEqual(["/apparence", "/missions", "/profil"]);
+    light(...WINDOW, "SEASON_PASS_ENABLED");
+    expect(hrefs()).toEqual(["/apparence", "/profil", "/pass"]);
+    light(...WINDOW, "IDEA_BOX_ENABLED");
+    expect(hrefs()).toEqual(["/apparence", "/profil", "/idees"]);
     light(...FLAGS);
-    expect(hrefs()).toEqual(["/apparence", "/cartes", "/cartes/atelier", "/missions", "/profil/boutique", "/profil"]);
+    expect(hrefs()).toEqual(["/apparence", "/cartes", "/cartes/atelier", "/missions", "/profil/boutique", "/profil", "/pass", "/idees"]);
   });
   it("saute une mise à jour sans carte visible et n'envoie pas l'interrupteur au navigateur", () => {
     const update = (id: string, requires?: "cards"): AppUpdate => ({ id, publishedAt: "2026-12-23T23:30:00.000Z", title: id, intro: "", cards: [{ title: "a", text: "b", href: "/", icon: "profil", requires }] });
@@ -57,6 +61,13 @@ it("liste : identifiants et dates uniques, de la plus récente à la plus ancien
   expect(dates.map((date) => new Date(date).toISOString())).toEqual(dates);
   expect([...new Set(dates)].sort().reverse()).toEqual(dates);
   for (const { cards } of APP_UPDATES) expect(new Set(cards.map(({ href }) => href)).size).toBe(cards.length);
+});
+
+it("chaque carte mène à une page de l'app", () => {
+  // Pages livrées par #1032 et #1034, à fusionner avant cette PR.
+  const pending = ["/pass", "/idees"];
+  const missing = APP_UPDATES.flatMap(({ cards }) => cards.map(({ href }) => href)).filter((href) => !existsSync(`src/app${href}/page.tsx`));
+  expect(missing.filter((href) => !pending.includes(href))).toEqual([]);
 });
 
 it("aucun appel Discord ni lecture en base", () => {

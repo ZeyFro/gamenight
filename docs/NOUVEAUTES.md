@@ -9,7 +9,9 @@ Dans `src/lib/app-updates.ts`, en tête de `APP_UPDATES` :
 - `id` unique, jamais réutilisé ;
 - `publishedAt` : instant de mise en ligne en UTC, plus récent que tous les autres. Il donne la date affichée (heure de Paris), rouvre la fenêtre une fois et dit qui est nouveau. **À régler sur le jour où les membres voient vraiment la nouveauté** ;
 - titre court, une phrase d'introduction, puis des cartes : titre, une phrase, page, icône ;
-- `requires` si la fonction a son interrupteur (`cards`, `missions`, `weeklyShop` ; en ajouter un = une ligne dans `FEATURES`). Éteinte, sa carte n'est pas envoyée au navigateur. Sans carte visible, la mise à jour n'existe pas.
+- `requires` si la fonction a son interrupteur (`cards`, `missions`, `weeklyShop`, `seasonPass`, `ideaBox` ; en ajouter un = une ligne dans `FEATURES`). Éteinte, sa carte n'est pas envoyée au navigateur. Sans carte visible, la mise à jour n'existe pas.
+
+Les cartes « Le pass de saison » (`/pass`, `SEASON_PASS_ENABLED`) et « La boîte à idées » (`/idees`, `IDEA_BOX_ENABLED`) mènent aux pages de #1032 et #1034, à fusionner avant cette fenêtre : sans elles, ces liens donneraient une page introuvable une fois les interrupteurs allumés.
 
 Corriger un texte ne rouvre rien : seul `publishedAt` compte.
 
