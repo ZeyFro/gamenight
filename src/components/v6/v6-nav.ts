@@ -7,7 +7,8 @@ export interface V6Link { href: string; label: string; icon: typeof HomeIcon; re
 
 const PLAY: V6Link[] = [{ href: "/", label: "Accueil", icon: HomeIcon }, { href: "/sessions", label: "Soirées", icon: CalendarIcon }, { href: "/bibliotheque", label: "Jeux", icon: LibraryIcon }, { href: "/tower", label: "The Tower", icon: TowerIcon, requires: "tower" }];
 const MINE: V6Link[] = [{ href: "/cartes", label: "Cartes", icon: CardsIcon, requires: "cards" }, { href: "/missions", label: "Missions", icon: TargetIcon, requires: "missions" }, { href: "/profil/boutique", label: "Boutique", icon: BagIcon }, { href: "/profil", label: "Profil", icon: UserIcon }];
-const MOBILE = ["/", "/sessions", "/cartes", "/profil/boutique", "/profil"];
+/** Barre du téléphone, suivie du bouton « Plus ». Cartes éteintes : il reste Accueil, Soirées, Profil et Plus. */
+const MOBILE = ["/", "/sessions", "/cartes", "/profil"];
 
 export function v6Nav(features: V6Features) {
   const open = (link: V6Link) => !link.requires || features[link.requires];
@@ -28,6 +29,13 @@ export function v6Current(pathname: string): string | undefined {
     .flatMap(({ href }) => (NAV_LINKS.find((link) => link.href === href)?.match ?? [href]).map((route) => ({ href, route })))
     .filter(({ route }) => pathMatches(pathname, route))
     .sort((a, b) => b.route.length - a.route.length)[0]?.href;
+}
+
+/** « Plus » du téléphone est la page courante : soit une de ses entrées principales, soit une page sans section (Guide, Soutiens…). */
+export function v6PlusActive(pathname: string, features: V6Features): boolean {
+  const active = v6Current(pathname);
+  if (active) return v6Nav(features).mobileMore.some(({ href }) => href === active);
+  return v6More(features).some(({ links }) => links.some(({ href }) => pathMatches(pathname, href)));
 }
 
 /** Menu « Plus » : toutes les pages de la navigation actuelle qui n'ont pas d'entrée dans la maquette, sans doublon. */

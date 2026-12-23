@@ -25,11 +25,13 @@ describe("V6Shell", () => {
     expect(html).toMatch(/<main id="contenu" tabindex="-1"/i);
   });
 
-  it("ne montre le point du coffre que s'il est prêt, y compris sur « Plus » au téléphone", () => {
+  it("ne montre le point du coffre que s'il est prêt, y compris sur « Plus » au téléphone, dernier de la barre", () => {
     expect(render()).not.toContain("v6-dot");
     const html = render({ missionsReady: true });
     expect(html.match(/v6-dot/g)).toHaveLength(2);
-    expect(html).toContain("Plus, un coffre à ouvrir");
+    const bar = html.slice(html.indexOf("v6-bottom"));
+    expect([...bar.matchAll(/<span>(Accueil|Soirées|Cartes|Profil|Plus|Boutique)</g)].map(([, name]) => name)).toEqual(["Accueil", "Soirées", "Cartes", "Profil", "Plus"]);
+    expect(bar).toContain("Un coffre à ouvrir");
   });
 
   it("n'affiche ni page fermée, ni choix de serveur, ni pied de page absents", () => {

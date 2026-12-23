@@ -55,7 +55,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), notifications: isNotificationCenterEnabled() }}
       appearance={appearance}
       whatsNewLatestAt={whatsNewLatestAt}
-      switcher={communities.length > 1 ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}
+      switcher={pickerEnabled ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}
       communityId={communityId}
       tools={<>
         <ChatPanel key={`chat:${communityId ?? "none"}`} currentUserId={user.id} currentUserName={user.discordName} currentUserAvatar={user.discordAvatar} currentUserColor={user.color} initialMessages={chatMessages} icon={<Talk />} />

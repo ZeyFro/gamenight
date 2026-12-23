@@ -11,12 +11,11 @@ import type { Appearance } from "@/lib/appearance";
 import { v6More, type V6Features, type V6Link } from "./v6-nav";
 
 /**
- * « Plus » : absent de la maquette, mais il garde atteignable tout ce que la navigation actuelle propose (sous-pages, Guide, réglages,
- * mode clair ou sombre, animations). Dans l'en-tête sur téléphone, où la barre du bas n'a que cinq entrées ; au bas de la barre
- * latérale sur ordinateur. `main` : entrées principales sans place dans la barre du téléphone.
+ * « Plus » garde atteignable tout ce que la navigation actuelle propose (sous-pages, Guide, réglages, apparence, serveur, animations) :
+ * dernière entrée de la barre du téléphone, bas de la barre latérale sur ordinateur. `main` : entrées principales sans place dans la barre du téléphone.
  */
-export function V6More({ features, appearance, className, label = false, main = [], missionsReady = false, switcher }: {
-  features: V6Features; appearance: Appearance; className: string; label?: boolean; main?: V6Link[]; missionsReady?: boolean; switcher?: ReactNode;
+export function V6More({ features, appearance, className, active = false, main = [], missionsReady = false, switcher }: {
+  features: V6Features; appearance: Appearance; className: string; active?: boolean; main?: V6Link[]; missionsReady?: boolean; switcher?: ReactNode;
 }) {
   const pathname = usePathname();
   const chest = missionsReady && main.some(({ href }) => href === "/missions");
@@ -24,7 +23,7 @@ export function V6More({ features, appearance, className, label = false, main = 
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <button type="button" className={className} aria-label={label ? undefined : chest ? "Plus, un coffre à ouvrir" : "Plus"}><MoreIcon className="h-5 w-5 shrink-0" />{label && <span>Plus</span>}{chest && <i className="v6-dot" />}</button>
+        <button type="button" className={className} data-active={active || undefined}><MoreIcon className="h-5 w-5 shrink-0" /><span>Plus{active && <span className="sr-only">, section actuelle</span>}</span>{chest && <i className="v6-dot"><span className="sr-only">Un coffre à ouvrir</span></i>}</button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" />

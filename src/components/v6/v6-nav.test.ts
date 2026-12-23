@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, featureLinks } from "@/components/nav-links";
-import { v6Current, v6More, v6Nav, type V6Features } from "./v6-nav";
+import { PLUS_LINKS, SECTION_TABS, featureLinks, sectionTabsFor, visibleNavLinks } from "@/components/nav-links";
+import { v6Current, v6More, v6Nav, v6PlusActive, type V6Features } from "./v6-nav";
 
 const ALL: V6Features = { tower: true, cards: true, missions: true, notifications: true };
 const NONE: V6Features = { tower: false, cards: false, missions: false, notifications: false };
@@ -12,24 +12,32 @@ describe("navigation du cadre V6", () => {
   it("reprend les entrées de la maquette, dans son ordre", () => {
     const { play, mine, mobile, mobileMore } = v6Nav(ALL);
     expect([...play, ...mine].map(({ label }) => label)).toEqual(["Accueil", "Soirées", "Jeux", "The Tower", "Cartes", "Missions", "Boutique", "Profil"]);
-    expect(mobile.map(({ label }) => label)).toEqual(["Accueil", "Soirées", "Cartes", "Boutique", "Profil"]);
-    expect(hrefs(mobileMore)).toEqual(["/bibliotheque", "/tower", "/missions"]);
+    expect(mobile.map(({ label }) => label)).toEqual(["Accueil", "Soirées", "Cartes", "Profil"]);
+    expect(hrefs(mobileMore)).toEqual(["/bibliotheque", "/tower", "/missions", "/profil/boutique"]);
   });
 
   it("n'annonce aucune page fermée", () => {
     const { play, mine, mobile } = v6Nav(NONE);
     expect(hrefs([...play, ...mine])).toEqual(["/", "/sessions", "/bibliotheque", "/profil/boutique", "/profil"]);
-    expect(hrefs(mobile)).toEqual(["/", "/sessions", "/profil/boutique", "/profil"]);
+    expect(hrefs(mobile)).toEqual(["/", "/sessions", "/profil"]);
     for (const href of ["/classement", "/saisons", "/ascension", "/notifications", "/cartes", "/missions", "/tower"]) expect(more(NONE)).not.toContain(href);
   });
 
-  it("garde atteignable chaque destination de la navigation actuelle, une seule fois", () => {
-    const { play, mine, mobile, mobileMore } = v6Nav(ALL);
-    const today = [NAV_LINKS, PLUS_LINKS, featureLinks({ cards: true, missions: true, newDesign: true }), SECTION_TABS.flatMap(({ tabs }) => tabs)].flatMap((links) => hrefs([...links]));
-    for (const reachable of [[...hrefs([...play, ...mine]), ...more(ALL)], [...hrefs([...mobile, ...mobileMore]), ...more(ALL)]]) {
-      expect(new Set(reachable).size).toBe(reachable.length);
-      expect([...new Set(today)].filter((href) => !reachable.includes(href))).toEqual([]);
+  const COMBOS = Array.from({ length: 16 }, (_, n): V6Features => ({ tower: Boolean(n & 1), cards: Boolean(n & 2), missions: Boolean(n & 4), notifications: Boolean(n & 8) }));
+  it.each(COMBOS)("mène exactement aux pages du menu actuel, sur ordinateur et téléphone : %o", (features) => {
+    const { play, mine, mobile, mobileMore } = v6Nav(features);
+    const today = new Set([
+      ...hrefs([...visibleNavLinks(features.tower)]), ...hrefs([...PLUS_LINKS]), ...hrefs(featureLinks({ cards: features.cards, missions: features.missions, newDesign: true })),
+      ...SECTION_TABS.flatMap(({ tabs }) => hrefs([...(sectionTabsFor(tabs[0].href, features)?.tabs ?? [])])),
+    ]);
+    for (const reachable of [[...hrefs([...play, ...mine]), ...more(features)], [...hrefs([...mobile, ...mobileMore]), ...more(features)]]) {
+      expect(reachable.toSorted()).toEqual([...today].toSorted());
     }
+  });
+
+  it("« Plus » du téléphone s'allume sur ses propres pages seulement", () => {
+    for (const path of ["/bibliotheque", "/tower", "/classement", "/missions", "/profil/boutique", "/guide", "/soutiens", "/apparence"]) expect(v6PlusActive(path, ALL), path).toBe(true);
+    for (const path of ["/", "/sessions", "/calendrier", "/cartes/album", "/profil", "/potes", "/admin"]) expect(v6PlusActive(path, ALL), path).toBe(false);
   });
 
   it("active une seule entrée, la plus précise", () => {

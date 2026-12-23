@@ -14,7 +14,7 @@ import type { Appearance } from "@/lib/appearance";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import type { Identity } from "@/lib/identity";
 import { V6More } from "./V6More";
-import { v6Current, v6Nav, type V6Features, type V6Link } from "./v6-nav";
+import { v6Current, v6Nav, v6PlusActive, type V6Features, type V6Link } from "./v6-nav";
 
 export interface V6ShellProps {
   identity: Pick<Identity, "name" | "avatar" | "level">;
@@ -24,7 +24,7 @@ export interface V6ShellProps {
   features: V6Features;
   appearance: Appearance;
   whatsNewLatestAt: string | null;
-  /** Choix du serveur, seulement s'il y a un choix à faire. */
+  /** Choix du serveur, quand son interrupteur est allumé. */
   switcher?: ReactNode;
   /** Changer de serveur referme « Plus ». */
   communityId?: string | null;
@@ -48,15 +48,14 @@ export function V6Shell({ identity, balance, missionsReady, features, appearance
       <aside className="gn-sidebar v6-sidebar hidden lg:flex">
         <Link href="/" className="gn-sidebar-brand"><Logo moon /></Link>
         <nav aria-label="Navigation principale" className="v6-nav"><p className="gn-eyebrow">Jouer</p>{play.map(link)}<p className="gn-eyebrow">Mon univers</p>{mine.map(link)}</nav>
-        <V6More features={features} appearance={appearance} className="gn-nav-link v6-more-side" label />
+        <V6More features={features} appearance={appearance} className="gn-nav-link v6-more-side" />
         <Link href="/profil" className="v6-side-me"><Avatar src={identity.avatar} alt={identity.name} size={36} /><span><b>{identity.name}</b><small>{levelTierLabel(identity.level)}</small></span></Link>
       </aside>
-      <header className="v6-topbar">
+      <header className="v6-topbar" data-long={balance >= 10_000 || undefined}>
         <Link href="/" className="v6-brand-mobile" aria-label="Accueil"><Logo moon /></Link>
         {switcher && <div className="v6-server">{switcher}</div>}
         <Link href="/profil/boutique" className="v6-xp-pill"><b>{balance.toLocaleString("fr-FR")}</b> XP</Link>
         {tools}
-        <V6More key={communityId ?? "none"} features={features} appearance={appearance} className="v6-icon v6-more-top" main={mobileMore} missionsReady={missionsReady} switcher={switcher} />
       </header>
       <main id={mainId} tabIndex={mainId ? -1 : undefined} className="v6-main flex flex-col focus:outline-none">
         {/* Les onglets « Moi » ne sont pas sur le profil de la maquette : « Plus » mène à ces pages. */}
@@ -64,7 +63,9 @@ export function V6Shell({ identity, balance, missionsReady, features, appearance
         {children}
       </main>
       {footer && <div className="v6-foot">{footer}</div>}
-      <nav aria-label="Navigation principale" className="v6-bottom lg:hidden">{mobile.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className="relative" aria-current={active === href ? "page" : undefined}><Icon className="h-5 w-5" /><span>{label}</span>{badge(href)}<LinkPending /></Link>)}</nav>
+      <nav aria-label="Navigation principale" className="v6-bottom lg:hidden">{mobile.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className="relative" aria-current={active === href ? "page" : undefined}><Icon className="h-5 w-5" /><span>{label}</span>{badge(href)}<LinkPending /></Link>)}
+        <V6More key={communityId ?? "none"} features={features} appearance={appearance} className="relative" active={v6PlusActive(pathname, features)} main={mobileMore} missionsReady={missionsReady} switcher={switcher} />
+      </nav>
     </>
   );
 }
