@@ -7,6 +7,9 @@
 - [README](../README.md) — présentation, fonctions et stack.
 - [Développement local](DEVELOPPEMENT_LOCAL.md) — PostgreSQL local, migrations, OAuth et tests.
 - [Migrations Prisma](MIGRATIONS.md) — méthode standard : PR, CI, fusion, application automatique.
+- [Importer des cartes du TCG](IMPORT_CARTES.md) — remplir le modèle Minecraft, format des images, essai sans écriture, base locale uniquement.
+- [Octrois de la boutique tournante](CARTES_OCTROI_BOUTIQUE.md) — créditer un booster ou donner une carte dans la transaction d'achat : signatures, statuts, contrat de l'appelant.
+- [Cartes et missions : contrat pour les écrans](CARTES_MISSIONS_ECRANS.md) — lectures et actions serveur prêtes à brancher : entrées, sorties, états, refus et interrupteurs.
 - [Activation de la Tour](ACTIVATION_TOUR.md) — les 4 interrupteurs en une soirée, plan de la soirée et retour arrière.
 - [Soirée d'activation, pas-à-pas](SOIREE_ACTIVATION.md) — ordre de la soirée (Atlas, variables Vercel, redéploiement, import du catalogue, commandes du bot, test), retours arrière en une minute.
 - [Phase de test avant l’annonce](PHASE_TEST.md) — six groupes d’activation du moins au plus risqué, tests Discord et application, vocal temporaire, droits minimaux du bot (retrait d’Administrateur) et valeurs à renseigner avant les pages légales.
@@ -19,6 +22,7 @@
 - [Sondages de disponibilités](SONDAGES_DISPONIBILITES.md) — organisation par sondage.
 - [Jeux communs des participants](JEUX_COMMUNS_PARTICIPANTS.md) et [préférences de suggestions](PREFERENCES_SUGGESTIONS_JEUX.md).
 - [Annulation des séries](ANNULATION_SERIES.md) et [places de session](SESSION_PLACES.md).
+- [Boutique tournante (V03)](BOUTIQUE_ROTATION.md) — rotation hebdomadaire : décisions, remplissage automatique, saisir une semaine à la main, changer un prix.
 - [Abonnements calendrier](ABONNEMENT_CALENDRIER.md) — flux iCal privé.
 - [Suppression et export de compte](SUPPRESSION_COMPTE.md) — anonymisation, classement des relations vers `User`, export JSON, activation et limites.
 - [Réponses Discord aux soirées](DISCORD_REPONSES_SOIREES.md).

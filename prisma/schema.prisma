@@ -247,8 +247,12 @@ model User {
   cardInventories       CardInventory[]
   boosterBalances       BoosterBalance[]
   boosterLedger         BoosterLedger[]
+  cardGrants            CardGrantLedger[]
   boosterOpenings       BoosterOpening[]
+  cardXpBoosts          CardXpBoost[]
   fragmentBalances      FragmentBalance[]
+  missionAssignments    MissionAssignment[]
+  shopPurchases         ShopPurchase[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -4523,6 +4527,7 @@ model ProfileEntitlement {
 model ProfileCustomization {
   communityId      String
   userId           String
+  nameFontId       String?  @db.VarChar(64)
   nameStyleId      String?  @db.VarChar(64)
   cardThemeId      String?  @db.VarChar(64)
   frameFxId        String?  @db.VarChar(64)
@@ -4531,6 +4536,9 @@ model ProfileCustomization {
   titleId          String?  @db.VarChar(64)
   entranceId       String?  @db.VarChar(64)
   showcaseBadgeIds String[]
+  // T06 PR 2 : carte d'avatar et cartes de vitrine (identifiants de `Card`, SANS clé étrangère : une carte désactivée ne bloque rien).
+  avatarCardId     String?
+  showcaseCardIds  String[]
   updatedAt        DateTime @updatedAt
 
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
@@ -4691,13 +4699,16 @@ model PoteFavorite {
 }
 
 // ─── TCG GameNight (T04/T05) : moteur économique générique, sans dépendre du contenu final des cartes ───
-// Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) s'ajouteront à l'enum
-// quand leurs règles seront décidées (ALTER TYPE ... ADD VALUE, additif).
+// Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) : migration
+// 20261222120000_card_rarity_mythic_summit (ADD VALUE, additive).
+// Ordre = ordre de tri de l'album (l'enum Postgres suit l'ordre de déclaration). SUMMIT = cartes holographiques perso de la team The Tower.
 enum CardRarity {
   COMMON
   RARE
   EPIC
   LEGENDARY
+  MYTHIC
+  SUMMIT
 }
 
 enum BoosterSource {
@@ -4705,6 +4716,12 @@ enum BoosterSource {
   SESSION_VALIDATED
   XP_PURCHASE
   ADMIN
+  MISSION_CHEST
+  SHOP_ROTATION
+}
+
+enum CardGrantSource {
+  SHOP_ROTATION
 }
 
 // Catalogue global (pas de communityId : une carte est la même partout). `code` est la clé stable que Maxime fournira avec ses cartes ;
@@ -4721,6 +4738,7 @@ model Card {
   updatedAt DateTime   @updatedAt
 
   inventories CardInventory[]
+  grants      CardGrantLedger[]
 
   @@index([active, rarity])
 }
@@ -4754,7 +4772,8 @@ model BoosterBalance {
 }
 
 // Registre des boosters obtenus : la clé unique (membre, source, sourceId) rend chaque octroi idempotent.
-// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE).
+// sourceId : jour Paris (DAILY_PLAY), id de la soirée (SESSION_VALIDATED), identifiant d'achat (XP_PURCHASE), « daily:<jour Paris> » (MISSION_CHEST),
+// identifiant de l'achat fourni par la boutique tournante (SHOP_ROTATION, hors plafond d'achats par jour).
 // dayKey : jour civil Europe/Paris de l'octroi, sert au plafond d'achats par jour.
 model BoosterLedger {
   id          String        @id @default(cuid())
@@ -4772,6 +4791,25 @@ model BoosterLedger {
   @@index([userId])
 }
 
+// Registre des cartes DONNÉES une par une (hors booster, fabrication et échange) : équivalent de BoosterLedger pour `Card`. La clé unique
+// (membre, source, sourceId) rend chaque octroi idempotent. Écrit seulement par `grantCardInTx` (src/lib/tcg/shop-grant-service.ts).
+model CardGrantLedger {
+  id          String          @id @default(cuid())
+  communityId String
+  userId      String
+  cardId      String
+  source      CardGrantSource
+  sourceId    String          @db.VarChar(120)
+  createdAt   DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Restrict)
+
+  @@unique([communityId, userId, source, sourceId])
+  @@index([userId])
+  @@index([cardId])
+}
+
 // Journal des ouvertures : cartes tirées, [{ cardId, code, rarity }].
 model BoosterOpening {
   id          String   @id @default(cuid())
@@ -4783,6 +4821,29 @@ model BoosterOpening {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([communityId, userId, createdAt])
+  @@index([userId])
+}
+
+// T06 : boost d'XP temporaire obtenu en consommant un doublon. UNE ligne par consommation (historique conservé) ; le boost ACTIF est la ligne
+// dont `expiresAt` est dans le futur (au plus une, imposé par le service sous verrou). `cardId` sans clé étrangère et `rarity` en texte (pas de dépendance au type `CardRarity`, dont le retour arrière de T04 doit rester possible) : une carte retirée du
+// catalogue ne doit jamais bloquer ni effacer l'historique. `consumptionKey` = `communityId:userId:jour Paris:rang` (filet d'unicité).
+model CardXpBoost {
+  id             String     @id @default(cuid())
+  communityId    String
+  userId         String
+  cardId         String
+  rarity         String     @db.VarChar(16)
+  percent        Int
+  startsAt       DateTime
+  expiresAt      DateTime
+  dayKey         String     @db.VarChar(10)
+  consumptionKey String     @unique @db.VarChar(160)
+  createdAt      DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, userId, expiresAt])
+  @@index([communityId, userId, dayKey])
   @@index([userId])
 }
 
@@ -4798,4 +4859,84 @@ model FragmentBalance {
 
   @@id([communityId, userId, rarity])
   @@index([userId])
+}
+
+// ─── Missions (R08) : attributions par membre et par période ───
+// Pas de table de définitions : le catalogue des types est du code (src/lib/missions/catalog.ts). `missionType` est donc un texte
+// (identifiant du catalogue), jamais un enum : ajouter un type ne demande aucune migration. Une mission non terminée n'a aucune
+// conséquence : elle n'est jamais pénalisée, la période suivante en génère simplement de nouvelles.
+enum MissionScope {
+  DAILY
+  WEEKLY
+}
+
+enum MissionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+// periodKey : jour civil Europe/Paris « AAAA-MM-JJ » (DAILY) ou semaine ISO « AAAA-Www » (WEEKLY).
+// La clé unique (communauté, membre, portée, période, emplacement) rend la génération idempotente.
+model MissionAssignment {
+  id          String        @id @default(cuid())
+  communityId String
+  userId      String
+  scope       MissionScope
+  periodKey   String        @db.VarChar(10)
+  slot        Int
+  missionType String        @db.VarChar(40)
+  target      Int
+  progress    Int           @default(0)
+  status      MissionStatus @default(ACTIVE)
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, scope, periodKey, slot])
+  @@index([userId])
+}
+
+// V03 : offres de la boutique tournante. Catalogue COMMUN à l'application (aucun communityId, aucune colonne userId : rien à scoper, à exporter ni à supprimer
+// avec un compte). Écrite seulement par la première lecture de la semaine (`src/lib/shop/rotation-service.ts`) : une semaine qui a au moins une ligne est publiée et
+// figée (jamais modifiée ni supprimée). `itemId` d'une WEEKLY_CARD = `Card.id`. `weekKey` = semaine ISO Europe/Paris « AAAA-Www » ; `kind` en texte (COSMETIC, BOOSTER, WEEKLY_CARD),
+// validé par le code, sans enum SQL (retour arrière et ajout de types sans migration). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
+model ShopOffer {
+  id        String   @id @default(cuid())
+  weekKey   String   @db.VarChar(8)
+  kind      String   @db.VarChar(16)
+  itemId    String   @db.VarChar(64)
+  priceXp   Int
+  position  Int
+  createdAt DateTime @default(now())
+
+  purchases ShopPurchase[]
+
+  @@unique([weekKey, itemId])
+  @@index([weekKey, position])
+}
+
+// V03 (PR B) : achats de la boutique tournante, une ligne par (communauté, membre, semaine, article) ; `quantity` = exemplaires achetés (3 boosters au plus par semaine, 1 pour le reste : `weeklyPurchaseLimit`). Collectif (communityId obligatoire, FK vers User comme les autres
+// tables de progression). L'UNIQUE (communityId, userId, weekKey, itemId) est la protection DE DERNIER RECOURS contre le double achat (le contrôle sous verrou de la
+// ligne de stats passe d'abord). `priceXp` copie le prix UNITAIRE payé (celui de ShopOffer au moment de l'achat) ; `kind` et `itemId` copient l'offre. Écrit seulement par
+// `purchaseShopOffer` (src/lib/shop/purchase-service.ts). Interrupteur SHOP_ROTATION_ENABLED éteint par défaut.
+model ShopPurchase {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  weekKey     String   @db.VarChar(8)
+  offerId     String
+  kind        String   @db.VarChar(16)
+  itemId      String   @db.VarChar(64)
+  priceXp     Int
+  quantity    Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offer ShopOffer @relation(fields: [offerId], references: [id])
+
+  @@unique([communityId, userId, weekKey, itemId])
+  @@index([userId])
+  @@index([offerId])
 }

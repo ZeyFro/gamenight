@@ -2,16 +2,21 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { levelForXp, rankForLevel, titleForLevel } from "@/lib/xp";
+import { levelForXp, levelProgress, rankForLevel, titleForLevel } from "@/lib/xp";
 import { getEquippedShopItems } from "@/lib/xp-shop";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { getGlobalRank, getProfileStats } from "@/lib/profile-stats";
 import { nowMs } from "@/lib/wallclock";
 import { formatSteamActivityLabel } from "@/lib/steam";
 import { RankAvatar } from "@/components/RankAvatar";
+import { isAuraId } from "@/lib/auras";
+import { IdentityCard } from "@/components/app/IdentityCard";
+import { isNewDesignEnabled } from "@/lib/appearance";
+import { buildIdentity } from "@/lib/identity";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadViewerBoosterState } from "@/lib/booster-profile";
 import { BannerImage } from "@/components/BannerImage";
+import { bannerUrlForDisplay } from "@/lib/banner-animation";
 import { ColorDot } from "@/components/ColorDot";
 import { ProfilTabs } from "@/components/ProfilTabs";
 import { ProfilHero } from "@/components/ProfilHero";
@@ -115,6 +120,23 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
         <span className="text-sm font-semibold text-foreground">{user.discordName}</span>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${rank.colorClass}`}>{rank.name}</span>
       </div>}>
+      {isNewDesignEnabled() ? (
+        <div className="flex flex-col gap-3 px-4 sm:px-6">
+          <div className="flex flex-wrap justify-end gap-2">
+            <CopyProfileLinkButton userId={user.id} />
+            <ProfileEditLinks />
+          </div>
+          <IdentityCard identity={buildIdentity({ user, presentation, equipped: cosmetics })}>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <BoosterBadge state={booster} />
+              {towerProgress?.status === "PROGRESS" ? <TowerRankBadge rank={towerProgress.rank} /> : null}
+              <TowerSeasonTitles honours={towerHonours} />
+            </div>
+            <TowerSeasonBadges honours={towerHonours} />
+            <BadgeShowcase view={presentation} />
+          </IdentityCard>
+        </div>
+      ) : (
       <div className="gn-profile-cover relative overflow-hidden mx-4 sm:mx-6">
         <ShineBorder shineColor={["#b99aff", "#d4ef80"]} aria-hidden="true" />
         {presentation?.bannerFx ? (
@@ -123,7 +145,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
           </ProfileCosmeticsRoot>
         ) : (
           <BannerImage
-            url={user.bannerUrl}
+            url={bannerUrlForDisplay({ userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime })}
             color={color}
             className="banner-ken-burns h-40 w-full sm:h-56 md:h-64"
           />
@@ -133,12 +155,14 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
           <ProfileEditLinks />
         </div>
       </div>
+      )}
 
       <div className="flex flex-col gap-4 px-4 sm:px-6">
+        {!isNewDesignEnabled() && (
         <ProfileCosmeticsRoot view={presentation} className={presentation?.cardTheme ? "-mt-6" : "-mt-16 sm:-mt-20"}>
         <ParallaxHeader className="flex items-end gap-4">
-          <div className={boosterRingClass(booster)}>
-            <RankAvatar src={user.discordAvatar} alt={user.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} size={96} />
+          <div className={`${boosterRingClass(booster)}${isAuraId(presentation?.frameFx?.id) ? " m-6" : ""}`}>
+            <RankAvatar src={user.discordAvatar} alt={user.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} xpProgress={levelProgress(user.xpLifetime).fraction} size={96} />
           </div>
           <div className="name-halo relative flex flex-1 flex-col gap-1 pb-1">
             <h1 className="flex items-center gap-2 text-xl font-semibold text-foreground drop-shadow sm:text-2xl">
@@ -161,6 +185,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
         </ParallaxHeader>
         <BadgeShowcase view={presentation} />
         </ProfileCosmeticsRoot>
+        )}
 
         <p className="text-xs text-muted">
           Membre depuis {formatMemberSince(user.createdAt)} ·{" "}

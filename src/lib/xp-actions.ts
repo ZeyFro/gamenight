@@ -11,7 +11,10 @@ import { createNotification } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
 import { attemptDefaultRewardDelivery, persistRewardNotice, type RewardNotice } from "@/lib/reward-notifications";
 import { absencePenaltyAmount } from "@/lib/session-attendance";
-import { applyBoosterXpBonus, boosterXpBonusEnabled } from "@/lib/boost-perks";
+import { BOOSTER_XP_BONUS_PERCENT, boosterXpBonusEnabled } from "@/lib/boost-perks";
+import { isTcgUsagesActive } from "@/lib/tcg/config";
+import { activeCardXpPercent } from "@/lib/tcg/xp-boost-service";
+import { applyXpPercent, cardBoostAppliesTo, effectiveXpPercent } from "@/lib/tcg/xp-boost-rules";
 
 export function isUniqueConstraintViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
@@ -90,7 +93,12 @@ export async function awardXp(
       // booster-sync), lu au moment du gain : rien de rétroactif, plus rien dès la fin du boost. Point UNIQUE d'attribution.
       const boosting = boosterXpBonusEnabled() && streakAmount > 0
         && (await scopedDb.boosterSupport.findFirst({ where: { communityId: id, userId, boosting: true }, select: { id: true } })) !== null;
-      const amount = boosting ? applyBoosterXpBonus(streakAmount) : streakAmount;
+      // T06 (boost d'XP par carte, derrière TCG_USAGES_ENABLED) : on applique le PLUS GRAND du pourcentage C089 et de celui de la carte,
+      // jamais la somme ni le produit, plafond absolu +25 %. Lu au moment du gain (non rétroactif) ; XP_BET_WON exclu côté carte.
+      // Interrupteur éteint : aucune lecture, résultat identique à C089 seul.
+      const cardPercent = isTcgUsagesActive() && streakAmount > 0 && cardBoostAppliesTo(reason)
+        ? await activeCardXpPercent(scopedDb, id, userId, new Date()) : 0;
+      const amount = applyXpPercent(streakAmount, effectiveXpPercent(boosting ? BOOSTER_XP_BONUS_PERCENT : 0, cardPercent));
       let rewardCreditId: string | undefined;
       if (rewardNotice) {
         const created = await scopedDb.xpEvent.createMany({ data: [{ communityId: id, userId, reason, sourceId, amount }], skipDuplicates: true });

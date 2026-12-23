@@ -39,7 +39,7 @@ export const CATEGORY_LABELS: Record<BadgeCategory, string> = {
 };
 
 /**
- * Libellés FR des 7 types de critère (`BadgeCriteria["type"]`,
+ * Libellés FR des 8 types de critère (`BadgeCriteria["type"]`,
  * src/lib/badges.ts) — utilisés par le formulaire structuré de
  * `/admin/badges` (select type + nombre, plutôt qu'un textarea JSON
  * libre).
@@ -52,6 +52,7 @@ export const CRITERIA_TYPE_LABELS: Record<string, string> = {
   LIBRARY_SIZE: "Taille de la bibliothèque",
   STREAK_DAYS: "Série (jours)",
   ACCOUNT_AGE_DAYS: "Ancienneté du compte (jours)",
+  ALBUMS_COMPLETED: "Albums de jeu complétés",
 };
 
 export const CRITERIA_TYPES = Object.keys(CRITERIA_TYPE_LABELS);
