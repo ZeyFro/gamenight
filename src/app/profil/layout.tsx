@@ -35,6 +35,8 @@ import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHo
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
+import { V6ProfilFrame } from "@/components/v6/V6ProfilFrame";
+import { isV6Enabled } from "@/lib/v6";
 
 function formatMemberSince(date: Date): string {
   return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(date);
@@ -81,6 +83,14 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
 
   const level = levelForXp(user.xpLifetime);
   const rank = rankForLevel(level);
+  // V6 : `/profil` porte sa propre bannière (lue par la page) ; les sous-pages gardent leurs onglets. Rien d'autre à lire ici.
+  if (isV6Enabled()) {
+    return (
+      <V6ProfilFrame name={user.discordName} rank={rank} showCustomization={isProfileCustomizationEnabled()} showAccount={isAccountDeletionEnabled()}>
+        {children}
+      </V6ProfilFrame>
+    );
+  }
   const communityId = await writeCommunityIdForUser(user.id);
   const cosmetics = communityId
     ? await getEquippedShopItems(user.id, communityId)

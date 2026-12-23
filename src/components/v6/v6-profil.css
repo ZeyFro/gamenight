@@ -1,0 +1,29 @@
+/* Profil V6 : seulement ce que v6.css n'a pas (cosmétiques réels de l'app et panneaux ajoutés sous la maquette). */
+html.gn-v5 .v6-cover-portrait { margin-bottom: 0; }
+/* Bannière ou thème de carte gagnés : même priorité que la carte d'identité (image du joueur, bannière, thème, puis la Tour). */
+html.gn-v5 .v6-cover-card.pc-card { border-color: var(--pc-card-border); }
+html.gn-v5 .v6-cover-card.pc-card .v6-cover-back:empty { background: var(--pc-card-bg); }
+
+html.gn-v5 .v6-ring .v6-profil-long { font-size: 10.5px; letter-spacing: -.03em; }
+html.gn-v5 .v6-history b > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+html.gn-v5 .v6-profil-honours { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html.gn-v5 .v6-profil-now { display: grid; gap: 14px; font-size: 14.5px; }
+html.gn-v5 .v6-profil-now dt { font-size: 13px; color: var(--muted); }
+html.gn-v5 .v6-profil-now dd { overflow-wrap: anywhere; }
+html.gn-v5 .v6-profil-now dd > span { display: block; }
+html.gn-v5 .v6-profil-figures { gap: 16px 10px; margin-top: 0; padding-top: 0; border-top: 0; }
+html.gn-v5 .v6-profil-chart { height: 180px; }
+html.gn-v5 .v6-history .v6-profil-grow { flex: 1; min-width: 0; }
+html.gn-v5 .v6-history .v6-profil-icon { flex: none; width: 32px; text-align: center; font-size: 22px; }
+html.gn-v5 .v6-gain[data-lost="true"] { color: var(--destructive); }
+html.gn-v5 .v6-profil-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; }
+html.gn-v5 .v6-profil-pages h3 { font-size: 14px; font-weight: 700; color: var(--muted); }
+html.gn-v5 .v6-profil-actions, html.gn-v5 .v6-profil-actions > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html.gn-v5 .v6-profil-honours:empty { display: none; }
+/* Le graphique décale son axe vers la gauche : la place est rendue ici, sinon les milliers sont coupés. */
+html.gn-v5 .v6-profil-chart { padding-left: 18px; }
+html.gn-v5 .v6-profil-chart svg { overflow: visible; }
+@media (max-width: 767px) { html.gn-v5 .v6-profil-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } }
+/* Un nom de jeu très long passe à la ligne au lieu d'élargir la page. */
+html.gn-v5 :is(.v6-games, .v6-history) { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
