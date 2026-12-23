@@ -131,6 +131,28 @@ describe.skipIf(!url)("GET /api/profile-banner/[userId] (PostgreSQL)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("règle de niveau éteinte, V6 allumée : chacun ne reçoit que sa propre bannière figée, jamais par lien signé", async () => {
+    vi.stubEnv("BANNER_ANIMATION_LEVEL_ENABLED", "");
+    vi.stubEnv("V6_ENABLED", "true");
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    await expectHidden(await get());
+    await expectHidden(await get(ids.owner, "?s=x"));
+    expect(fetchMock).not.toHaveBeenCalled();
+    viewer.id = ids.owner;
+    expect(await bytesOf(await get())).toEqual(toStillBanner(animatedGif(1)).bytes);
+  });
+
+  it.each(["", "true"])("identité de la V6, règle de niveau « %s » : image fixe toujours fournie, l'original seulement s'il peut être montré", async (rule) => {
+    vi.stubEnv("BANNER_ANIMATION_LEVEL_ENABLED", rule);
+    const load = async () => (await import("@/lib/home-v5")).loadOwnIdentity({ ...(await db.user.findUniqueOrThrow({ where: { id: ids.owner } })), xpLifetime: xpForLevel(4) });
+    expect(await load()).not.toHaveProperty("stillBannerUrl");
+    vi.stubEnv("V6_ENABLED", "true");
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    const identity = await load();
+    expect(identity.stillBannerUrl).toMatch(/^\/api\/profile-banner\//);
+    expect(identity.bannerUrl).toBe(rule ? identity.stillBannerUrl : GIF);
+  });
+
   it("visiteur non connecté, profil inconnu, sans bannière, autre communauté : même 404, hébergeur jamais appelé", async () => {
     viewer.id = null;
     await expectHidden(await get());
