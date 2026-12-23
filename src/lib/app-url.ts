@@ -2,6 +2,8 @@ export interface VercelEnvVars {
   VERCEL_ENV?: string;
   VERCEL_URL?: string;
   VERCEL_PROJECT_PRODUCTION_URL?: string;
+  /** Hors Vercel seulement (serveur maison) : adresse publique HTTPS de l'app. */
+  AUTH_URL?: string;
 }
 
 /**
@@ -25,6 +27,11 @@ export interface VercelEnvVars {
  * une chaîne vide/`"undefined"`).
  */
 export function resolveAppOrigin(env: VercelEnvVars): string | null {
+  // Hors Vercel : aucune variable VERCEL_*, on reprend AUTH_URL si elle est en HTTPS
+  // (jamais le `http://localhost` du développement).
+  if (!env.VERCEL_ENV && !env.VERCEL_URL && env.AUTH_URL?.startsWith("https://")) {
+    return env.AUTH_URL.replace(/\/+$/, "");
+  }
   const host =
     env.VERCEL_ENV === "production" ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
   return host ? `https://${host}` : null;
