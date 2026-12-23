@@ -1,3 +1,5 @@
+import { gameNightUrl } from "@/lib/discord-links";
+import { isVercelPreview } from "@/lib/preview-safety";
 import { getChannel, listChannelMessages, sendChannelMessage, type DiscordActionRow, type DiscordRestResult, type SentMessage } from "@/lib/discord-rest";
 import { TOWER_ONBOARDING_ACTIONS } from "@/lib/tower-onboarding-actions";
 import { isNotifsCommandEnabled } from "@/lib/discord-notifs-command";
@@ -6,7 +8,7 @@ export type OnboardingAction = (typeof TOWER_ONBOARDING_ACTIONS)[number]["id"];
 
 export function welcomeActionUrl(action: string): string | null {
   const destination = TOWER_ONBOARDING_ACTIONS.find(({ id }) => id === action);
-  return destination ? new URL(destination.path, "https://gamenight-zeyfro.vercel.app").href : null;
+  return destination ? gameNightUrl(destination.path) : null;
 }
 
 export function towerWelcomePanel(env: NodeJS.ProcessEnv = process.env) {
@@ -39,7 +41,7 @@ export async function publishTowerWelcomePanel(input: {
   channelId: string;
   deadline: Date;
 }): Promise<DiscordRestResult<SentMessage & { alreadyPublished: boolean }>> {
-  if (process.env.VERCEL_ENV === "preview" ||
+  if (isVercelPreview() ||
       process.env.TOWER_ONBOARDING_PANEL_ENABLED !== "true" ||
       !input.guildId || input.guildId !== process.env.TOWER_DISCORD_GUILD_ID ||
       !input.channelId || input.channelId !== process.env.TOWER_DISCORD_WELCOME_CHANNEL_ID) {
