@@ -27,3 +27,4 @@ html.gn-v5 .v6-profil-chart svg { overflow: visible; }
 @media (max-width: 767px) { html.gn-v5 .v6-profil-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } }
 /* Un nom de jeu très long passe à la ligne au lieu d'élargir la page. */
 html.gn-v5 :is(.v6-games, .v6-history) { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+html.gn-v5 .v6-page #pc-config { scroll-margin-top: 84px; }
