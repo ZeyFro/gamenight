@@ -655,6 +655,18 @@ La requête « Doublons d'envoi » de `PROCEDURES_PREUVES.md` retourne **9 targe
 
 La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditions salon, 71 MP). Depuis le 23/11, 10 nouveaux échecs : 8 invitations « Jouer maintenant » classées `resolver:not_configured` lorsque `DISCORD_BOT_INSTANT_SESSION_INVITE_ENABLED` n'est pas actif, 1 MP indisponible et 1 cible Discord introuvable. Le code enfile ces invitations même si l'option d'envoi est désactivée, puis le résolveur les marque FAILED ; il faut vérifier l'intention du produit et la configuration avant de qualifier ce point de bug. Aucune livraison n'a été relancée ni modifiée.
 
+## Variable ajoutée le 23/12/2026 (rien n'est allumé)
+
+**Fenêtre « Les nouveautés » (V01)** : `WHATS_NEW_WINDOW_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true` et si la V6 l'est aussi (`V6_ENABLED` et `NEW_DESIGN_ENABLED`). Voir `isWhatsNewWindowEnabled` dans `src/lib/app-updates.ts`.
+
+- Éteinte : aucun changement à l'écran, aucune lecture de plus.
+- Allumée : la fenêtre présente la dernière mise à jour de l'app, une fois par appareil, puis reste accessible dans « Plus » et depuis l'accueil. Affichage seul : aucune écriture en base, aucun message Discord, sans migration.
+- Avant d'allumer : régler `publishedAt` de la mise à jour sur le jour de l'allumage (`src/lib/app-updates.ts`), et allumer d'abord les fonctions à annoncer (`TCG_ENABLED`, `MISSIONS_ENABLED`, `SHOP_ROTATION_ENABLED`) : une fonction éteinte n'a pas de carte.
+- À vérifier : la fenêtre s'ouvre une fois, ne revient pas après rechargement, et chaque carte mène à une page ouverte.
+- Retour arrière : supprimer la variable et redéployer.
+
+Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). La ligne `WHATS_NEW_WINDOW_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+
 ## Variables ajoutées le 30/11/2026
 
 **Synchro du grade Irregular depuis Discord (C008)** : `TOWER_IRREGULAR_DISCORD_ROLE_ID` (vide par défaut, identifiant non secret du rôle « Irregular » de The Tower : Paramètres du serveur → Rôles → clic droit sur Irregular → Copier l'identifiant). Le cron `/api/cron/booster-sync` (toutes les 30 minutes, déjà actif) lit les rôles de chaque membre actif et tient le grade à jour : rôle présent = grade Irregular (source Discord), rôle retiré = grade Discord retiré ; les attributions de `/admin/tower-irregular` restent prioritaires et ne sont jamais retirées. **Vide** : repli sur le seul rôle non géré nommé exactement « Irregular » (aucun ou plusieurs homonymes = aucune synchro). Exige aussi `TOWER_CHALLENGES_ENABLED`, `TOWER_IRREGULAR_GRANTS_ENABLED`, `DISCORD_BOOSTERS_ENABLED` et le jeton du bot (déjà en place). Aucune écriture Discord, sans migration. Ne pas publier la valeur dans `.env.example`.

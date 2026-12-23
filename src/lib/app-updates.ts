@@ -42,7 +42,7 @@ export const APP_UPDATES: readonly AppUpdate[] = [
       { icon: "atelier", title: "L’atelier", text: "Recycle tes doublons pour fabriquer une carte qui te manque.", href: "/cartes/atelier", requires: "cards" },
       { icon: "missions", title: "Les missions", text: "Relève tes objectifs du jour et de la semaine.", href: "/missions", requires: "missions" },
       { icon: "boutique", title: "La boutique de la semaine", text: "Essaie les objets du moment sur ton profil avant de les acheter.", href: "/profil/boutique", requires: "weeklyShop" },
-      { icon: "profil", title: "Ton nouveau profil", text: "Retrouve ton grade, tes récompenses et tes soirées au même endroit.", href: "/profil" },
+      { icon: "profil", title: "Ton nouveau profil", text: "Ton grade, tes récompenses et tes soirées au même endroit.", href: "/profil" },
     ],
   },
 ];

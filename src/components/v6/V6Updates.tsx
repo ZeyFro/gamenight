@@ -57,11 +57,17 @@ export function V6Updates({ updates, newcomer, children }: AppUpdatesProps & { c
 
 function Window({ updates: [latest, ...earlier] }: { updates: AppUpdateView[] }) {
   const content = useRef<HTMLDivElement>(null);
+  const origin = useRef<Element | null>(null);
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="v6-updates-veil fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" />
-      {/* Le focus va à la fenêtre, pas à la croix : le titre est lu, et rien n'est entouré à l'ouverture. */}
-      <Dialog.Content ref={content} className="v6-updates" onOpenAutoFocus={(event) => { event.preventDefault(); content.current?.focus(); }}>
+      {/* Le focus va à la fenêtre, pas à la croix : le titre est lu, et rien n'est entouré à l'ouverture. Sans bouton d'ouverture propre, Radix ne sait pas où le rendre. */}
+      <Dialog.Content
+        ref={content}
+        className="v6-updates"
+        onOpenAutoFocus={(event) => { event.preventDefault(); origin.current = document.activeElement; content.current?.focus(); }}
+        onCloseAutoFocus={(event) => { event.preventDefault(); if (origin.current instanceof HTMLElement) origin.current.focus(); }}
+      >
         <header className="v6-updates-head">
           <Dialog.Title className="gn-kicker">Les nouveautés</Dialog.Title>
           <h3>{latest.title}</h3>
