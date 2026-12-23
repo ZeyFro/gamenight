@@ -1,9 +1,15 @@
 import type { CardRarity } from "@prisma/client";
-import { XP_BOOST_BY_RARITY, XP_BOOST_MAX_PERCENT } from "@/lib/tcg/config";
+import { RARITIES_WITHOUT_XP_BOOST, XP_BOOST_BY_RARITY, XP_BOOST_MAX_PERCENT, type XpBoostRarity } from "@/lib/tcg/config";
 
 /** Règles PURES du boost d'XP par carte (T06 PR 3). Paramètres : `src/lib/tcg/config.ts`. */
 
-export function xpBoostFor(rarity: CardRarity): { percent: number; durationMs: number } {
+export const XP_BOOST_REFUSAL = "Cette rareté ne peut pas encore être utilisée pour un boost d'XP.";
+
+export function hasXpBoost(rarity: CardRarity): rarity is XpBoostRarity {
+  return !(RARITIES_WITHOUT_XP_BOOST as readonly CardRarity[]).includes(rarity);
+}
+
+export function xpBoostFor(rarity: XpBoostRarity): { percent: number; durationMs: number } {
   return XP_BOOST_BY_RARITY[rarity];
 }
 

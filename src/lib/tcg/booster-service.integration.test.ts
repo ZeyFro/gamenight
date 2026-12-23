@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS } from "@/lib/xp";
-import { BOOSTER_DAILY_PURCHASE_CAP, BOOSTER_SIZE, BOOSTER_XP_PRICE, boosterDayKey, type Rng } from "@/lib/tcg/booster-rules";
+import { CREATE_SESSION_XP_WINDOW_MS, SESSION_VALIDATED_BONUS_DAILY_CAP, SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS } from "@/lib/xp";
+import { BOOSTER_DAILY_PURCHASE_CAP, BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_WEIGHT_TOTAL, BOOSTER_XP_PRICE, DAILY_PLAY_MAX_LATE_DAYS, RARITIES, boosterDayKey, drawBooster, sessionPlayedInstant, type Rng } from "@/lib/tcg/booster-rules";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 vi.mock("@/lib/prisma", async () => {
@@ -42,8 +42,8 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boosters (Postgres local)", () => {
     if (cId) await db.membership.create({ data: { communityId: cId, userId: u.id, status: "ACTIVE" } });
     return u;
   };
-  const makeCard = (rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY", active = true) =>
-    db.card.create({ data: { code: `card-${++serial}`, name: `Carte ${serial}`, rarity, active } });
+  const makeCard = (rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" | "SUMMIT", active = true, metadata: object = {}) =>
+    db.card.create({ data: { code: `card-${++serial}`, name: `Carte ${serial}`, rarity, active, metadata } });
   const giveXp = (userId: string, balance: number, cId = communityId) =>
     db.communityMemberStats.upsert({
       where: { communityId_userId: { communityId: cId, userId } },
@@ -91,6 +91,35 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boosters (Postgres local)", () => {
       const results = await Promise.all([1, 2, 3, 4].map(() => svc.grantDailyPlayBooster(u.id, communityId, "SESSION_PLAYED", later)));
       expect(results.filter(Boolean)).toHaveLength(1);
       expect(await boosters(u.id)).toBe(3);
+    });
+
+    it("saisie tardive : le jour compté est celui de la soirée, et un seul booster par jour joué", async () => {
+      const u = await makeUser(communityId, { steamPlayXpEnabled: true });
+      const now = new Date();
+      const heldAt = new Date(now.getTime() - 3 * DAY_MS);
+      const played = sessionPlayedInstant(heldAt, now)!;
+      expect(await svc.grantSessionPlayedBooster(u.id, communityId, heldAt, now)).toBe(true);
+      const row = await db.boosterLedger.findFirstOrThrow({ where: { userId: u.id, source: "DAILY_PLAY" } });
+      expect(row.sourceId).toBe(boosterDayKey(heldAt));
+      expect(row.sourceId).not.toBe(boosterDayKey(now));
+      // Une autre soirée du même jour, ou le signal Steam de ce jour : aucun second booster.
+      expect(await svc.grantSessionPlayedBooster(u.id, communityId, played, now)).toBe(false);
+      await db.steamPlayDay.create({ data: { communityId, userId: u.id, dayKey: boosterDayKey(heldAt), minutes: 30 } });
+      expect(await svc.grantDailyPlayBooster(u.id, communityId, "STEAM", heldAt)).toBe(false);
+      expect(await boosters(u.id)).toBe(1);
+      // Le jour de la saisie reste libre : rien n'a été consommé pour aujourd'hui.
+      expect(await svc.grantSessionPlayedBooster(u.id, communityId, now, now)).toBe(true);
+      expect(await boosters(u.id)).toBe(2);
+    });
+
+    it("soirée dans le futur : on ne dépasse pas aujourd'hui ; soirée trop ancienne : aucun booster", async () => {
+      const u = await makeUser();
+      const now = new Date();
+      expect(await svc.grantSessionPlayedBooster(u.id, communityId, new Date(now.getTime() + 4 * DAY_MS), now)).toBe(true);
+      expect((await db.boosterLedger.findFirstOrThrow({ where: { userId: u.id, source: "DAILY_PLAY" } })).sourceId).toBe(boosterDayKey(now));
+      const v = await makeUser();
+      expect(await svc.grantSessionPlayedBooster(v.id, communityId, new Date(now.getTime() - (DAILY_PLAY_MAX_LATE_DAYS + 1) * DAY_MS), now)).toBe(false);
+      expect(await db.boosterLedger.count({ where: { userId: v.id } })).toBe(0);
     });
 
     it("un non-membre ne reçoit rien", async () => {
@@ -148,6 +177,33 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boosters (Postgres local)", () => {
       await bonusLib.awardSessionValidatedBonus(second, [a.id, b.id]);
       expect(await boosters(a.id)).toBe(2);
       expect(await boosters(c.id)).toBe(1);
+    });
+
+    it(`plafond : au plus ${SESSION_VALIDATED_BONUS_DAILY_CAP} boosters « soirée validée » par joueur et par 24 h, sans erreur au-delà`, async () => {
+      const [a, b] = [await makeUser(), await makeUser()];
+      const sessions = [];
+      for (let i = 0; i < SESSION_VALIDATED_BONUS_DAILY_CAP + 2; i += 1) sessions.push(await sessionOf(a.id));
+      for (const session of sessions) {
+        const granted = await svc.grantSessionValidatedBoosters(session, [a.id, b.id], SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS);
+        expect(granted).toBe(sessions.indexOf(session) < SESSION_VALIDATED_BONUS_DAILY_CAP ? 2 : 0);
+      }
+      expect(await boosters(a.id)).toBe(SESSION_VALIDATED_BONUS_DAILY_CAP);
+      expect(await ledger(b.id, "SESSION_VALIDATED")).toBe(SESSION_VALIDATED_BONUS_DAILY_CAP);
+      // Rejeu d'une soirée déjà payée : idempotent, rien de plus.
+      expect(await svc.grantSessionValidatedBoosters(sessions[0], [a.id, b.id], SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS)).toBe(0);
+      expect(await boosters(a.id)).toBe(SESSION_VALIDATED_BONUS_DAILY_CAP);
+      // Les gains de plus de 24 h ne comptent plus : la fenêtre glisse comme celle de l'XP.
+      const old = new Date(Date.now() - CREATE_SESSION_XP_WINDOW_MS - 60_000);
+      await db.boosterLedger.updateMany({ where: { source: "SESSION_VALIDATED" }, data: { createdAt: old } });
+      expect(await svc.grantSessionValidatedBoosters(sessions[SESSION_VALIDATED_BONUS_DAILY_CAP], [a.id, b.id], SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS)).toBe(2);
+    });
+
+    it("plafond branché au bonus d'XP : la 4e soirée validée valide quand même, sans booster ni erreur", async () => {
+      const [a, b] = [await makeUser(), await makeUser()];
+      for (let i = 0; i < SESSION_VALIDATED_BONUS_DAILY_CAP + 1; i += 1) {
+        await expect(bonusLib.awardSessionValidatedBonus(await sessionOf(a.id), [a.id, b.id])).resolves.toBeGreaterThanOrEqual(0);
+      }
+      expect(await boosters(a.id)).toBe(SESSION_VALIDATED_BONUS_DAILY_CAP);
     });
 
     it(`moins de ${SESSION_VALIDATED_BONUS_MIN_PARTICIPANTS} joueurs confirmés : rien`, async () => {
@@ -269,6 +325,88 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boosters (Postgres local)", () => {
       await db.boosterBalance.create({ data: { communityId, userId: u.id, count: 1 } });
       const result = await svc.openBooster(u.id, communityId, lowRng);
       expect(result).toMatchObject({ ok: false });
+      expect(await boosters(u.id)).toBe(1);
+      expect(await db.boosterOpening.count()).toBe(0);
+      expect(await db.cardInventory.count()).toBe(0);
+    });
+
+    it("catalogue partiel : un tirage Mythique ou Sommet sans carte replie sur la rareté du dessous", async () => {
+      const u = await makeUser();
+      const rare = await makeCard("RARE");
+      await db.boosterBalance.create({ data: { communityId, userId: u.id, count: 1 } });
+      // 0,9995 -> Sommet (vide) -> Mythique (vide) -> Légendaire (vide) -> Épique (vide) -> Rare.
+      const result = await svc.openBooster(u.id, communityId, () => 0.9995);
+      expect(result.ok && result.cards.every((c) => c.cardId === rare.id && c.rarity === "RARE")).toBe(true);
+      expect(await boosters(u.id)).toBe(0);
+    });
+
+    it("catalogue sans Commune : le tirage Commune remonte à la plus proche rareté disponible", async () => {
+      const u = await makeUser();
+      const epic = await makeCard("EPIC");
+      await db.boosterBalance.create({ data: { communityId, userId: u.id, count: 1 } });
+      const result = await svc.openBooster(u.id, communityId, lowRng);
+      expect(result.ok && result.cards.every((c) => c.cardId === epic.id)).toBe(true);
+    });
+
+    it("une carte Mythique ou Sommet sort quand son tirage tombe, est possédée et nouvelle ; une exclusive de ces raretés jamais", async () => {
+      const u = await makeUser();
+      const mythic = await makeCard("MYTHIC");
+      const summit = await makeCard("SUMMIT");
+      await makeCard("SUMMIT", true, { exclusive: true });
+      await makeCard("COMMON");
+      await db.boosterBalance.create({ data: { communityId, userId: u.id, count: 2 } });
+      const a = await svc.openBooster(u.id, communityId, () => 0.9985); // 998,5 pour mille : Mythique
+      const b = await svc.openBooster(u.id, communityId, () => 0.9995); // 999,5 pour mille : Sommet
+      expect(a.ok && a.cards.every((c) => c.cardId === mythic.id && c.isNew === (c === a.cards[0]))).toBe(true);
+      expect(b.ok && b.cards.every((c) => c.cardId === summit.id)).toBe(true);
+      expect((await db.cardInventory.findFirstOrThrow({ where: { userId: u.id, cardId: mythic.id } })).quantity).toBe(BOOSTER_SIZE);
+      expect((await db.cardInventory.findFirstOrThrow({ where: { userId: u.id, cardId: summit.id } })).quantity).toBe(BOOSTER_SIZE);
+    });
+
+    it("simulation sur 100 000 cartes avec le générateur sécurisé : 69,7 / 22 / 6 / 2 / 0,2 / 0,1 %, équiprobables au sein d'une rareté", async () => {
+      // Catalogue complet lu en base (2 cartes par rareté), pool exactement tel que l'ouverture le construit.
+      for (const rarity of RARITIES) { await makeCard(rarity); await makeCard(rarity); }
+      const pool = (await db.card.findMany({ where: { active: true }, select: { id: true, code: true, name: true, rarity: true } }));
+      expect(pool).toHaveLength(RARITIES.length * 2);
+      const total = 100_000;
+      const byRarity: Record<string, number> = Object.fromEntries(RARITIES.map((r) => [r, 0]));
+      const byCard = new Map<string, number>();
+      for (let opened = 0; opened < total / BOOSTER_SIZE; opened += 1) {
+        for (const drawn of drawBooster(pool, svc.secureRng)) {
+          byRarity[drawn.rarity] += 1;
+          byCard.set(drawn.id, (byCard.get(drawn.id) ?? 0) + 1);
+        }
+      }
+      for (const rarity of RARITIES) {
+        const p = BOOSTER_RARITY_WEIGHTS[rarity] / BOOSTER_WEIGHT_TOTAL;
+        // Tolérance = 5 écarts-types binomiaux (faux positif < 1e-6 par rareté ; ±50 cartes sur 100 pour Sommet) : un poids faux d'un cran ne passe pas.
+        expect(Math.abs(byRarity[rarity] / total - p), rarity).toBeLessThan(5 * Math.sqrt((p * (1 - p)) / total));
+      }
+      // Deux cartes par rareté : chacune reçoit la moitié des tirages de sa rareté (5 écarts-types, p = 1/2).
+      for (const card of pool) {
+        const share = (byCard.get(card.id) ?? 0) / byRarity[card.rarity];
+        expect(Math.abs(share - 0.5), card.rarity).toBeLessThan(5 * Math.sqrt(0.25 / Math.max(1, byRarity[card.rarity])));
+      }
+    }, 60_000);
+
+    it("une carte exclusive n'est jamais tirée dans un booster", async () => {
+      const u = await makeUser();
+      const exclusive = await makeCard("COMMON", true, { exclusive: true });
+      const normal = await makeCard("COMMON");
+      await db.boosterBalance.create({ data: { communityId, userId: u.id, count: 6 } });
+      for (const rng of [lowRng, () => 0.999999, () => 0.5]) {
+        await svc.openBooster(u.id, communityId, rng);
+        await svc.openBooster(u.id, communityId, rng);
+      }
+      expect(await db.cardInventory.count({ where: { userId: u.id, cardId: exclusive.id } })).toBe(0);
+      expect((await db.cardInventory.findFirstOrThrow({ where: { userId: u.id, cardId: normal.id } })).quantity).toBe(6 * BOOSTER_SIZE);
+    });
+
+    it("catalogue uniquement exclusif : refus sans débit", async () => {
+      const u = await makeUser();
+      await makeCard("EPIC", true, { exclusive: true });
+      await db.boosterBalance.create({ data: { communityId, userId: u.id, count: 1 } });
+      expect(await svc.openBooster(u.id, communityId, lowRng)).toMatchObject({ ok: false });
       expect(await boosters(u.id)).toBe(1);
       expect(await db.boosterOpening.count()).toBe(0);
       expect(await db.cardInventory.count()).toBe(0);

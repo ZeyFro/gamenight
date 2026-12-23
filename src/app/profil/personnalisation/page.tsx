@@ -11,11 +11,16 @@ import {
   SHOWCASE_MAX,
   SHOWCASE_MIN,
   isProfileCustomizationEnabled,
+  isAwaitingRule,
+  isRetiredFromShop,
+  isRotationOnly,
 } from "@/lib/profile-cosmetics";
+import { isShopRotationEnabled } from "@/lib/shop/config";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { badgeLabel } from "@/lib/visible-labels";
+import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
 import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
@@ -40,6 +45,7 @@ const STATUS_MESSAGES: Record<string, string> = {
 
 function acquisitionLabel(item: (typeof PROFILE_COSMETICS)[number]): string {
   const a = item.acquisition;
+  if (isRotationOnly(item)) return "Boutique de la semaine, quand elle y est proposée";
   if (a.mode === "SHOP") return `Boutique XP : ${a.price} XP`;
   return `${a.mode === "EARNED" ? "À gagner" : "Exclusif boosters"} : ${a.hint}`;
 }
@@ -112,6 +118,11 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           // instant (fin de boost, synchro en cours) — sinon le menu retombait sur « Aucun » à chaque rechargement
           // et le prochain enregistrement effaçait le choix.
           const paused = locked.find((item) => item.id === current) ?? null;
+          // À qui ne le possède pas, on ne propose que ce qui peut s'obtenir : ni article retiré, ni aura dont la boutique de la
+          // semaine est éteinte, ni récompense encore sans condition, ni récompense d'un album de cartes encore fermé.
+          const obtainable = locked.filter(
+            (item) => !isRetiredFromShop(item) && !isClosedAlbumReward(item) && !isAwaitingRule(item) && (!isRotationOnly(item) || isShopRotationEnabled()),
+          );
           const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (
             <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border border-border p-4">
@@ -122,9 +133,9 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
                 {owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 {paused && <option value={paused.id}>{paused.name} (en pause : droit non actif)</option>}
               </select>
-              {locked.length > 0 && (
+              {obtainable.length > 0 && (
                 <ul className="mt-1 flex flex-col gap-1 text-sm text-muted">
-                  {locked.map((item) => (
+                  {obtainable.map((item) => (
                     <li key={item.id}><span className="font-medium text-foreground">{item.name}</span> (verrouillé) · {acquisitionLabel(item)}</li>
                   ))}
                 </ul>

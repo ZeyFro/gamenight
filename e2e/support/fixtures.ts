@@ -3,7 +3,7 @@ import { loginAs, type RecetteUser } from "./auth";
 
 export { expect };
 
-const BASE = process.env.RECETTE_BASE_URL ?? "http://127.0.0.1:3100";
+export const BASE = process.env.RECETTE_BASE_URL ?? "http://127.0.0.1:3100";
 
 /**
  * `test` de la recette : `login(who)` pose la session Auth.js signée de

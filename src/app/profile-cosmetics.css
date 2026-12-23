@@ -39,6 +39,23 @@
 .pc-name-crimson { --pc-a: #fca5a5; --pc-b: #f87171; }
 .pc-name-violet  { --pc-a: #d8b4fe; --pc-b: #c4b5fd; }
 .pc-name-nitro   { --pc-a: #f9a8d4; --pc-b: #fcd34d; }
+.pc-name-dream { --pc-a: #ff9ceb; --pc-b: #65f9ff; }
+.pc-name-glitch { --pc-a: #ffffff; --pc-b: #a5f3fc; }
+.pc-name-hologram { --pc-a: #ffcdfb; --pc-b: #b8e4ff; }
+.pc-name-lagoon { --pc-a: #67e8f9; --pc-b: #5eead4; }
+.pc-name-cherry { --pc-a: #fbcfe8; --pc-b: #fb7185; }
+.pc-name-citrus { --pc-a: #bef264; --pc-b: #fde047; }
+.pc-name-frost { --pc-a: #ffffff; --pc-b: #bae6fd; }
+.pc-name-copper { --pc-a: #fed7aa; --pc-b: #e8935a; }
+.pc-name-candy { --pc-a: #ffffff; --pc-b: #ff9ecb; }
+.pc-name-terminal { --pc-a: #86efac; --pc-b: #4ade80; }
+.pc-name-rainbow { --pc-a: #fca5a5; --pc-b: #93c5fd; }
+.pc-name-galaxy { --pc-a: #c4b5fd; --pc-b: #f0abfc; }
+.pc-name-neon { --pc-a: #e6ffff; --pc-b: #68efff; }
+.pc-name-steel { --pc-a: #f8feff; --pc-b: #9fb5cf; }
+.pc-name-fire { --pc-a: #ffe3a2; --pc-b: #ff8a28; }
+.pc-name-sparks { --pc-a: #fff3c4; --pc-b: #ffe27c; }
+.pc-name-summit { --pc-a: #ffffff; --pc-b: #ffb6ff; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .pc-name[class*="pc-name-"] {
     background-image: linear-gradient(90deg, var(--pc-a), var(--pc-b));
@@ -61,10 +78,51 @@
     animation: pc-shine 4.5s ease-in-out infinite;
   }
 }
+/* Styles travaillés : posés après la règle commune, qu'ils complètent. Sans animation, le dégradé --pc-a / --pc-b reste. */
+.pc-name-frost    { text-shadow: 0 0 6px rgb(125 211 252 / 0.6); }
+.pc-name-glitch   { text-shadow: 2px 0 rgb(255 102 170 / 0.75), -2px 0 rgb(0 229 255 / 0.7); }
+.pc-name-terminal { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; text-shadow: 0 0 8px rgb(74 222 128 / 0.55); }
+.pc-name-neon     { text-shadow: 0 0 3px #68efff, 0 0 11px #00cfff, 0 0 20px #00adff; }
+.pc-name-fire     { text-shadow: 0 -2px #ff8a28, 0 -5px 9px #ff4300, 0 -10px 13px #fa2911; }
+.pc-name-summit   { text-shadow: 0 0 14px rgb(255 182 255 / 0.55); }
+/* Lueur derrière un dégradé découpé : le texte plein évite que l'ombre passe devant. */
+.pc-name.pc-name-frost, .pc-name.pc-name-glitch, .pc-name.pc-name-terminal, .pc-name.pc-name-neon, .pc-name.pc-name-fire, .pc-name.pc-name-summit {
+  background-image: none; -webkit-text-fill-color: currentColor; color: var(--pc-a);
+}
+.pc-name.pc-name-dream    { background-image: linear-gradient(105deg, #ff9ceb, #aebfff, #65f9ff, #ff9ceb); background-size: 230% 100%; animation: pc-slide 5s linear infinite; }
+.pc-name.pc-name-rainbow  { background-image: linear-gradient(90deg, #fca5a5, #fcd34d, #86efac, #93c5fd, #d8b4fe, #fca5a5); background-size: 230% 100%; animation: pc-slide 6s linear infinite; }
+.pc-name.pc-name-hologram { background-image: repeating-linear-gradient(130deg, #ffcdfb, #b8e4ff 15%, #f6ffad 20%, #ffffff 22%, #ffcdfb 30%); background-size: 210% 100%; animation: pc-slide 4s linear infinite; }
+.pc-name.pc-name-steel    { background-image: linear-gradient(#ffffff 25%, #9fb5cf 49%, #8296b4 50%, #f8feff 73%); }
+.pc-name.pc-name-copper   { background-image: linear-gradient(#ffedd5 25%, #e8935a 49%, #d07a42 50%, #fed7aa 75%); }
+.pc-name.pc-name-candy    { background-image: repeating-linear-gradient(115deg, #ffffff 0 9px, #ff9ecb 9px 18px); }
+.pc-name.pc-name-galaxy   { background-image: radial-gradient(circle, #ffffff 0 1px, transparent 1.6px), linear-gradient(90deg, #c4b5fd, #f0abfc, #a5b4fc); background-size: 13px 11px, 100% 100%; }
+.pc-name.pc-name-sparks { position: relative; display: inline-block; }
+.pc-name-sparks::before, .pc-name-sparks::after {
+  content: "✦" / ""; position: absolute; left: -1.1em; top: 0.15em; font-size: 0.65em; line-height: 1;
+  -webkit-text-fill-color: #ffe27c; animation: pc-pulse 1.5s ease-in-out infinite;
+}
+.pc-name-sparks::after { left: auto; right: -1.1em; top: -0.1em; animation-delay: -0.7s; }
+@keyframes pc-slide { to { background-position: -230% 0; } }
 @keyframes pc-shine {
   0% { background-position: 150% 0, 0 0; }
   60%, 100% { background-position: -50% 0, 0 0; }
 }
+
+/* ── Police du pseudo (variables de src/app/pseudo-fonts.ts, téléchargées seulement si elles servent) ── */
+.pc-name.pc-font-comic { font-family: var(--pf-comic), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 1.1em; }
+.pc-name.pc-font-arcade { font-family: var(--pf-arcade), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 0.68em; }
+.pc-name.pc-font-starship { font-family: var(--pf-starship), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 700; font-size: 0.88em; }
+.pc-name.pc-font-horror { font-family: var(--pf-horror), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 1.1em; }
+.pc-name.pc-font-surf { font-family: var(--pf-surf), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-empire { font-family: var(--pf-empire), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 700; }
+.pc-name.pc-font-marker { font-family: var(--pf-marker), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-retro { font-family: var(--pf-retro), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-racing { font-family: var(--pf-racing), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 0.86em; }
+.pc-name.pc-font-typewriter { font-family: var(--pf-typewriter), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-gothic { font-family: var(--pf-gothic), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; }
+.pc-name.pc-font-poster { font-family: var(--pf-poster), var(--font-geist-sans), sans-serif; letter-spacing: normal; font-weight: 400; font-size: 0.84em; }
+/* Lettres penchées : la couleur découpée par le texte couvre aussi le débord de la dernière lettre. */
+:is(.pc-font-comic, .pc-font-surf, .pc-font-marker) { padding-inline: 0.12em; }
 
 /* ── Titre sous le pseudo ─────────────────────────────────────────────────── */
 .pc-title { font-size: 0.75rem; color: var(--muted); }

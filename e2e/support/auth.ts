@@ -21,16 +21,20 @@ export const RECETTE_USERS = {
 export type RecetteUser = keyof typeof RECETTE_USERS;
 
 export async function loginAs(context: BrowserContext, who: RecetteUser, baseURL: string): Promise<void> {
+  await loginWithDiscordId(context, RECETTE_USERS[who], baseURL, who);
+}
+
+/** Même session, pour un membre créé par un test. */
+export async function loginWithDiscordId(context: BrowserContext, discordId: string, baseURL: string, name = discordId): Promise<void> {
   const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET manquant : la recette doit tourner dans son environnement isolé.");
-  const discordId = RECETTE_USERS[who];
   const token = await encode({
     secret,
     salt: "authjs.session-token",
     token: {
       sub: discordId,
       discordId,
-      name: who,
+      name,
       sessionCreatedAt: Date.now(),
       discordSyncedAt: Date.now(),
     },
