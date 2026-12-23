@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => <i data-photo={src} /> }));
+// eslint-disable-next-line @next/next/no-img-element -- doublure de next/image.
+vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => <img data-photo={src} src={src} alt="" /> }));
 // V6Home (Panel, Ring) porte aussi les votes de l’accueil (#1026) : leur action serveur n’a rien à faire ici.
 vi.mock("@/app/sessions/actions/proposals-votes", () => ({ toggleVote: vi.fn() }));
 import { buildIdentity } from "@/lib/identity";
@@ -87,6 +88,27 @@ it("historique : même jeu le même jour sans clé en double, joueurs et XP abse
   expect(host.querySelectorAll('.v6-history a[href="/sessions/1"]')).toHaveLength(1);
   expect(host.querySelector('a[href="/profil/historique"]')).not.toBeNull();
   expect(errors).not.toHaveBeenCalled();
+});
+
+describe("photo injoignable : les initiales, jamais une image cassée", () => {
+  const identity = { ...props(7400).identity, avatar: "https://cdn.discordapp.com/avatars/1/a_2.gif" };
+  const portrait = (host: HTMLElement) => host.querySelector(".v6-cover-portrait")!;
+  it.each([false, true])("échec au chargement, animations réduites : %s", (value) => {
+    reduced = value;
+    const host = mount({ identity });
+    const image = portrait(host).querySelector("img")!;
+    act(() => { image.dispatchEvent(new Event("error")); });
+    expect(portrait(host).querySelector("img")).toBeNull();
+    expect(portrait(host).textContent).toBe("ZE");
+  });
+  it("échec avant l'hydratation, sans évènement", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
+    const host = mount({ identity });
+    complete.mockRestore(); width.mockRestore();
+    expect(portrait(host).querySelector("img")).toBeNull();
+    expect(portrait(host).textContent).toBe("ZE");
+  });
 });
 
 it("avatar et bannière animés, figés seulement si le membre réduit les animations", () => {

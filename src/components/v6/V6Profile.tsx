@@ -16,7 +16,7 @@ import type { CardView } from "@/lib/tcg/card-view";
 import { RANKS, rankForLevel, rankProgress } from "@/lib/xp";
 import { GradeBadge, type GradeName } from "./GradeBadge";
 import { Panel, Ring } from "./V6Home";
-import { GameCover, stillAvatar, useReducedMotion } from "./V6ProfileMedia";
+import { GameCover, stillAvatar, usePortraitPhoto, useReducedMotion } from "./V6ProfileMedia";
 
 export interface V6ProfileProps {
   identity: Identity;
@@ -42,6 +42,7 @@ export function V6Profile({ identity, stillBannerUrl, xpLifetime, showcase, stat
   const [tab, setTab] = useState<(typeof TABS)[number]>("Aperçu");
   const { presentation, name, avatar, title, color, level, xp, bannerUrl } = identity;
   const reduced = useReducedMotion();
+  const { photo, guard } = usePortraitPhoto(reduced ? stillAvatar(avatar) : avatar);
   const frame = presentation?.frameFx?.id;
   const legacyFrame = frame && !auraColor(frame) ? frame : null;
   const rank = rankForLevel(level);
@@ -51,9 +52,9 @@ export function V6Profile({ identity, stillBannerUrl, xpLifetime, showcase, stat
     <div className="v6-page">
       <ProfileCosmeticsRoot view={presentation} className="v6-cover-card">
         <div className="v6-cover-back" aria-hidden="true">{!bannerUrl && presentation?.bannerFx && <div className={`pc-banner pc-${presentation.bannerFx.id} gn-identity-banner`} />}<IdentityBanner url={reduced ? stillBannerUrl ?? bannerUrl : bannerUrl} /></div>
-        <div className="gn-portrait v6-cover-portrait" style={color && !auraColor(frame) ? { "--accent": color } as React.CSSProperties : undefined}>
+        <div {...guard} className="gn-portrait v6-cover-portrait" style={color && !auraColor(frame) ? { "--accent": color } as React.CSSProperties : undefined}>
           {legacyFrame && <span aria-hidden="true" className={`pc-frame pc-${legacyFrame}`} />}
-          <AuraPortrait src={reduced ? stillAvatar(avatar) : avatar} name={name} size={118} auraId={frame} xpProgress={xp.fraction} reserveAura decorative />
+          <AuraPortrait src={photo} name={name} size={118} auraId={frame} xpProgress={xp.fraction} reserveAura decorative />
         </div>
         <div className="v6-cover-id"><h1><StyledName name={name} view={presentation} /></h1><p>{title}</p>
           <div className="v6-xp"><span>Niveau {level}</span><i className="v6-bar"><i style={{ width: `${xp.fraction * 100}%` }} /></i><span>{number.format(xp.needed - xp.earned)} XP avant le {level + 1}</span></div>
