@@ -267,7 +267,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(await actions.openBoosterAction()).toMatchObject({ ok: true });
       expect(mocks.after).toHaveBeenCalledTimes(1);
       await mocks.after.mock.calls[0][0]();
-      const [event, ...others] = await db.notificationEvent.findMany({ include: { deliveries: true } });
+      const [event, ...others] = await db.notificationEvent.findMany({ where: { communityId }, include: { deliveries: true } });
       expect(others).toEqual([]);
       expect(event).toMatchObject({ communityId, eventType: "COMMUNITY_SYSTEM_ANNOUNCE", deliveries: [{ channel: "DISCORD_CHANNEL" }] });
       expect(event.payload).toMatchObject({ recipientDiscordIds: [], embed: { title: "✨ Carte Mythique\u00a0!" } });
