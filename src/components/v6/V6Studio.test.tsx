@@ -49,11 +49,20 @@ describe("boutique V6", () => {
     await user.click(tile(/^Couleurs$/));
     await user.click(tile(/Lagon/));
     expect(tile(/Annuler l’essai \(2\)/)).toBeTruthy();
-    await user.click(tile(/Acheter pour 400/));
+    await user.click(tile(/^Acheter Lagon pour 400.XP$/));
     expect(screen.getByRole("dialog", { name: "Acheter Lagon ?" }).textContent).toContain("Il te restera 600 XP");
     await user.click(tile(/^Annuler$/));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     for (const action of [mocks.buyItem, mocks.buyOffer, mocks.equip, mocks.save]) expect(action).not.toHaveBeenCalled();
+  });
+
+  it("bouton d'achat : « Acheter · 12 500 XP », sans coupure possible dans le prix", async () => {
+    const user = userEvent.setup();
+    show({ week: { current: { weekKey: "w", endsAt: "", msRemaining: 0, offers: [{ ...offer, priceXp: 12_500 }] } } }, { balance: 20_000 });
+    await user.click(tile(/Prisme/));
+    const button = tile(/^Acheter Prisme pour 12.500.XP$/).cloneNode(true) as HTMLElement;
+    button.querySelector(".sr-only")!.remove();
+    expect(button.textContent).toMatch(/^Acheter · 12[\u00a0\u202f]500\u00a0XP$/);
   });
 
   it("double clic sur « Confirmer » : un seul appel, avec le nombre affiché", async () => {
@@ -62,7 +71,7 @@ describe("boutique V6", () => {
     const user = userEvent.setup();
     show();
     await user.click(tile(/Prisme/));
-    await user.click(tile(/Acheter pour 750/));
+    await user.click(tile(/^Acheter Prisme pour 750.XP$/));
     await user.dblClick(tile(/^Confirmer$/));
     expect(mocks.buyOffer.mock.calls).toEqual([[{ offerId: "o1", alreadyPurchased: 0 }]]);
     finish({ ok: true });
@@ -74,7 +83,7 @@ describe("boutique V6", () => {
     const user = userEvent.setup();
     show();
     await user.click(tile(/Prisme/));
-    await user.click(tile(/Acheter pour 750/));
+    await user.click(tile(/^Acheter Prisme pour 750.XP$/));
     await user.click(tile(/^Confirmer$/));
     await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Cette offre n'est plus en vente."));
     expect(mocks.success).not.toHaveBeenCalled();
@@ -85,11 +94,11 @@ describe("boutique V6", () => {
     const user = userEvent.setup();
     show();
     await user.click(tile(/Prisme/));
-    await user.click(tile(/Acheter pour 750/));
+    await user.click(tile(/^Acheter Prisme pour 750.XP$/));
     await user.click(tile(/^Confirmer$/));
     await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("Connexion perdue")));
     expect(mocks.success).not.toHaveBeenCalled();
-    await waitFor(() => expect(tile(/Acheter pour 750/)).toHaveProperty("disabled", false));
+    await waitFor(() => expect(tile(/^Acheter Prisme pour 750.XP$/)).toHaveProperty("disabled", false));
   });
 
   it("solde insuffisant ou aura absente de la semaine : aucun bouton d'achat", async () => {
@@ -98,7 +107,7 @@ describe("boutique V6", () => {
     await user.click(tile(/Prisme/));
     expect(screen.getByText("Il te manque 650 XP.")).toBeTruthy();
     await user.click(tile(/Aube/));
-    expect(screen.queryByRole("button", { name: /Acheter pour/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Acheter/ })).toBeNull();
   });
 
   it("rotation éteinte : ni compte à rebours ni filtre, et porter n'envoie que le choix concerné", async () => {

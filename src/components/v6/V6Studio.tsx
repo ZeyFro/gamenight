@@ -308,7 +308,10 @@ function Action({ item, balance, pending, hidden, onBuy, onWear }: { item: Studi
         : <Button type="button" variant="primary" aria-disabled={pending} onClick={() => onWear(item, true)}>Porter</Button>)}
       {status === "sale" && price !== null && (price > balance
         ? <p className="v6-hint">Il te manque {number.format(price - balance)} XP.</p>
-        : <Button type="button" variant="primary" disabled={pending} onClick={() => onBuy(item)}>Acheter pour {number.format(price)} XP</Button>)}
+        : <Button type="button" variant="primary" disabled={pending} onClick={() => onBuy(item)}>
+            {/* Lu « Acheter Arcade pour 550 XP ». */}
+            <span className="relative whitespace-nowrap">Acheter <span className="sr-only">{item.name} pour</span><span aria-hidden="true">·</span> {number.format(price)}{"\u00a0"}XP</span>
+          </Button>)}
     </div>
   );
 }
