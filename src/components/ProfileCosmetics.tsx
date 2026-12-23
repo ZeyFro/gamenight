@@ -41,9 +41,9 @@ export function ProfileCosmeticsRoot({
 }
 
 export function StyledName({ name, view }: { name: string; view: ProfilePresentation | null }) {
-  // Sans style de pseudo ni brillance : texte brut, rendu identique à l'existant.
-  if (!view?.nameStyle && view?.effect?.id !== "fx-shine") return <>{name}</>;
-  return <span className={`pc-name${view.nameStyle ? ` pc-${view.nameStyle.id}` : ""}`}>{name}</span>;
+  // Sans police, style de pseudo ni brillance : texte brut, rendu identique à l'existant.
+  if (!view?.nameFont && !view?.nameStyle && view?.effect?.id !== "fx-shine") return <>{name}</>;
+  return <span className={`pc-name${view.nameStyle ? ` pc-${view.nameStyle.id}` : ""}${view.nameFont ? ` pc-${view.nameFont.id}` : ""}`}>{name}</span>;
 }
 
 export function ProfileBanner({ view, tall = false }: { view: ProfilePresentation | null; tall?: boolean }) {

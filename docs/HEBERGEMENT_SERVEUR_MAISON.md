@@ -1,12 +1,32 @@
 # Hébergement sur le serveur de Maxime — décision du 08/12/2026
 
-**Statut : prévu, ne pas commencer.** La migration démarre seulement quand la session principale (Claude) donne son « GO » écrit à Maxime, une fois l'application déclarée terminée.
+**Statut : serveur préparé (23/12/2026), migration non commencée.** La migration des données et la bascule démarrent seulement quand la session principale (Claude) donne son « GO » écrit à Maxime, une fois l'application déclarée terminée.
 
 ## Principe retenu (validé par Maxime)
 - **Serveur maison = principal** : il héberge le site Next.js, la base PostgreSQL et les tâches planifiées.
 - **Vercel + Neon = secours** : Vercel reste déployé ; Neon reçoit une **copie continue** (réplication) de la base du serveur.
 - **Une seule base fait foi** : celle du serveur. Jamais deux bases qui écrivent en même temps.
 - **Bascule automatique** : Cloudflare surveille le serveur. S'il tombe (courant, internet), le trafic (site et interactions Discord) bascule vers Vercel, en **mode lecture / maintenance** (« retour bientôt »), sans écriture. Au retour du serveur, tout repasse dessus automatiquement.
+
+## Préparation du serveur, faite le 23/12/2026
+- HP Z800, 4 SSD en RAID matériel, Proxmox VE 9 à jour, accès à distance par Tailscale.
+- Machine virtuelle Debian 13 (4 cœurs, 8 Go, 100 Go) avec Docker ; correctifs de sécurité automatiques.
+- Toutes les 5 minutes, la machine virtuelle reconstruit l'image si `main` a changé. Première construction réussie. Le conteneur n'est pas démarré : il attend le fichier `/opt/gn/GO` et `/opt/gn/app.env`.
+- Sauvegarde de la machine virtuelle chaque nuit (3 gardées), copie vers un PC hors du serveur. Restauration jamais testée.
+- Alertes Telegram : RAID, stockage, machine virtuelle arrêtée, sauvegarde ou copie en retard, mise à jour en échec.
+
+## Côté code
+- Fait : `DATABASE_DRIVER=native` fait parler Prisma à un PostgreSQL ordinaire (vide = Neon, comme sur Vercel).
+- Fait : hors Vercel, les liens Discord reprennent `AUTH_URL` si elle est en HTTPS.
+- Images (galerie, preuves, bannières) : elles restent dans Vercel Blob ; le serveur maison a besoin du jeton Blob. Pas d'équivalent local.
+- Restent les points « à adapter » de l'[audit](AUDIT_SERVEUR_MAISON_20261220.md).
+
+## Reste à faire avant le GO
+- PostgreSQL sur le serveur, puis essai de l'application contre cette base (jamais fait).
+- `/opt/gn/app.env` rempli par Maxime (dont `DATABASE_DRIVER=native` et `AUTH_URL`).
+- Domaine et Cloudflare Tunnel.
+- Surveillance extérieure « serveur injoignable ».
+- Mode lecture côté Vercel et réplication vers Neon.
 
 ## À prévoir avant la migration
 1. **Accès internet** : nom de domaine + HTTPS (exigé par Discord) via **Cloudflare Tunnel** (aucun port ouvert sur la box).

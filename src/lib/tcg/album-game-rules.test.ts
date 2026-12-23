@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAlbumGames, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type CatalogueCount, type OwnedCount } from "./album-game-rules";
+import { buildAlbumGames, completeGameKeys, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type CatalogueCount, type OwnedCount } from "./album-game-rules";
 
 const row = (setCode: string, rarity: CatalogueCount["rarity"], count: number, game: string | null = null, missingExclusive = 0): CatalogueCount =>
   ({ setCode, rarity, count, game, missingExclusive, missingRegular: 0 });
@@ -41,5 +41,23 @@ describe("album par jeu", () => {
   it("aucun catalogue : liste vide", () => {
     expect(buildAlbumGames([], [])).toEqual([]);
     expect(sumAlbumGames([])).toEqual({ owned: 0, total: 0, missing: 0, percent: 0 });
+  });
+});
+
+describe("jeux complets", () => {
+  const row = (setCode: string, missingExclusive: number, missingRegular: number, rarity: CatalogueCount["rarity"] = "COMMON"): CatalogueCount =>
+    ({ setCode, rarity, game: null, count: 3, missingExclusive, missingRegular });
+
+  it("aucune carte manquante, exclusives comprises, sur toutes les lignes du jeu", () => {
+    expect(completeGameKeys([
+      row("plein", 0, 0), row("plein", 0, 0, "RARE"),
+      row("exclusive", 0, 0), row("exclusive", 1, 0, "SUMMIT"),
+      row("presque", 0, 1),
+    ])).toEqual(["plein"]);
+    expect(completeGameKeys([])).toEqual([]);
+  });
+
+  it("« Autres cartes » n'est pas un jeu", () => {
+    expect(completeGameKeys([row("", 0, 0), row("autres", 0, 0)])).toEqual([]);
   });
 });

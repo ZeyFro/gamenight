@@ -1,0 +1,59 @@
+/*
+ * Auras du profil (derrière la photo). Seuls `transform` et `opacity` sont animés ; ni filtre ni flou (les lueurs sont des
+ * dégradés SVG). Sans animation, chaque dessin reste complet et visible : le repos est l'état normal des éléments.
+ * Coupées par : `prefers-reduced-motion`, `[data-ambient-motion=off]`, `[data-pc-effects=off]` (préférence du spectateur) et
+ * la prop `still` (`.aura-still`).
+ */
+.aura-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.aura-layer g[class^="aura-"] {
+  transform-box: view-box;
+  transform-origin: center;
+  animation-duration: var(--aura-time, 4s);
+  animation-delay: var(--aura-delay, 0s);
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.aura-layer .aura-spin { animation-name: aura-spin; animation-timing-function: linear; }
+.aura-layer .aura-spin-back { animation-name: aura-spin; animation-direction: reverse; animation-timing-function: linear; }
+.aura-layer .aura-pulse { animation-name: aura-pulse; }
+.aura-layer .aura-twinkle { animation-name: aura-twinkle; }
+.aura-layer .aura-flash { animation-name: aura-flash; animation-timing-function: linear; }
+.aura-layer .aura-sway { animation-name: aura-sway; }
+.aura-layer .aura-drift { animation-name: aura-drift; }
+.aura-layer .aura-rise { animation-name: aura-rise; animation-timing-function: linear; }
+.aura-layer .aura-fall { animation-name: aura-fall; animation-timing-function: linear; }
+.aura-layer .aura-streak { animation-name: aura-streak; animation-timing-function: ease-in; }
+.aura-layer .aura-scatter { animation-name: aura-scatter; }
+.aura-layer .aura-flame { animation-name: aura-flame; }
+
+@keyframes aura-spin { to { transform: rotate(360deg); } }
+@keyframes aura-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.93); opacity: 0.55; } }
+@keyframes aura-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes aura-flash { 0%, 38%, 46%, 100% { opacity: 1; } 42% { opacity: 0.2; } 60%, 88% { opacity: 0.35; } }
+@keyframes aura-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes aura-drift { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(3px, -4px); } 66% { transform: translate(-3px, 2px); } }
+@keyframes aura-rise { 0% { transform: translateY(9px); opacity: 0; } 30%, 65% { opacity: 1; } 100% { transform: translateY(-13px); opacity: 0; } }
+@keyframes aura-fall { 0% { transform: translate(6px, -9px); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translate(-7px, 10px); opacity: 0; } }
+@keyframes aura-streak { 0% { transform: translate(14px, -14px); opacity: 0; } 25%, 60% { opacity: 1; } 100% { transform: translate(-12px, 12px); opacity: 0; } }
+@keyframes aura-scatter { 0%, 100% { transform: translateX(0); opacity: 1; } 50% { transform: translateX(4px); opacity: 0.55; } }
+@keyframes aura-flame { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(0.97, 1.04); } 65% { transform: scale(1.02, 0.95); } }
+
+.aura-layer.aura-still g,
+[data-ambient-motion="off"] .aura-layer g,
+[data-pc-effects="off"] .aura-layer g { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .aura-layer g { animation: none !important; }
+}
+@media (forced-colors: active) {
+  .aura-layer { display: none; }
+}
+
+/* Portrait : photo, aura et cercle d'XP superposés, centrés dans une boîte carrée. */
+.aura-portrait { position: relative; isolation: isolate; flex-shrink: 0; }
+.aura-portrait-stage { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.aura-portrait-photo {
+  position: absolute; inset: 25%; width: 50%; height: 50%; border-radius: 50%; object-fit: cover;
+  display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(140deg, #6353a8, #282242); color: #fff; font-weight: 800; line-height: 1;
+}
+.aura-xp-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

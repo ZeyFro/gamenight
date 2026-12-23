@@ -24,9 +24,9 @@ describe("badge-rarity", () => {
     }
   });
 
-  it("CRITERIA_TYPES liste les 7 types de critère", () => {
+  it("CRITERIA_TYPES liste les 8 types de critère", () => {
     expect(CRITERIA_TYPES).toEqual(Object.keys(CRITERIA_TYPE_LABELS));
-    expect(CRITERIA_TYPES).toHaveLength(7);
+    expect(CRITERIA_TYPES).toHaveLength(8);
     expect(CRITERIA_TYPES).toContain("STREAK_DAYS");
   });
 });

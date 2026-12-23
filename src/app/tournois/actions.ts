@@ -193,7 +193,7 @@ export async function createTournamentAction(formData: FormData) {
     const tournamentUrl = resolveAbsoluteUrl(`/tournois/${tournament.id}`, {
       VERCEL_ENV: process.env.VERCEL_ENV,
       VERCEL_URL: process.env.VERCEL_URL,
-      VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL, AUTH_URL: process.env.AUTH_URL,
     });
     if (!tournamentUrl) {
       logger.warn(

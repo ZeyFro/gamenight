@@ -1,17 +1,18 @@
 # Boutique tournante (V03)
 
-Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Six PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine, **F** 3 boosters de la rotation par semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
+Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Pour brancher un écran : [API pour l'écran](#api-pour-lécran). Six PR : **A** catalogue et rotation, **B** achat et inventaire, **C** équipement, **D** remplissage automatique et publication, **E** achat du booster et de la carte de la semaine, **F** 3 boosters de la rotation par semaine. Interrupteur unique : `SHOP_ROTATION_ENABLED` (éteint par défaut, [ALLUMAGES.md](ALLUMAGES.md)).
 
 ## Décisions de Maxime (décembre 2026)
 
 1. **Semaine automatique** : 5 cosmétiques de types différents + 1 booster + 1 carte de la semaine, sans reprendre les articles de la semaine précédente quand c'est possible (le booster, produit unique, revient chaque semaine). Une semaine saisie à la main est prioritaire.
-2. **Un seul prix par article**, identique dans la rotation et la boutique permanente : cosmétique au prix du code, booster à 150 XP (`BOOSTER_XP_PRICE`).
+2. **Un seul prix par article**, identique dans la rotation et la boutique permanente : cosmétique au prix du code (aura : `AURA_SHOP_PRICES`, selon la rareté ; absente de la boutique permanente), booster à 150 XP (`BOOSTER_XP_PRICE`).
 3. **Carte de la semaine** : Légendaire, 1 500 XP, 1 exemplaire par joueur et par semaine. Jamais de Mythique, Sommet, exclusive ou inactive. Aucune Légendaire disponible = pas de carte cette semaine-là.
 4. **Changement** : lundi 00:00, Europe/Paris. Les articles passés peuvent revenir. La boutique permanente reste en place, inchangée.
 5. **Une offre publiée ne change plus en cours de semaine.** Aucun cron.
 6. **Aucune bannière dans la boutique** (ni tournante, ni permanente) : les joueurs importent la leur. `banner-season` reste une récompense gagnée.
-7. **3 boosters de la rotation par joueur et par semaine**, à 150 XP l'unité, en plus des 3 par jour du booster permanent.
-8. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
+7. **Aucun cadre en vente** : `frame-pulse`, `frame-orbit`, `frame-nebula` et `frame-solar` sont retirés (les acheteurs les gardent). **24 auras** les remplacent (`src/lib/auras.ts`, type `FRAME_FX`) : 18 vendues par la rotation SEULEMENT, 6 à gagner, dont le Sommet, jamais en vente.
+8. **3 boosters de la rotation par joueur et par semaine**, à 150 XP l'unité, en plus des 3 par jour du booster permanent.
+9. **Plus tard** : rayons par grade (V08), polices, statut du moment, salle des trophées.
 
 ## Conventions
 
@@ -23,7 +24,7 @@ Backend seul, **aucun visuel** (la direction artistique est faite ailleurs). Six
 
 Chaque article reçoit une empreinte SHA-256 de `semaine:identifiant` ; l'ordre des empreintes fait le tirage. Aucun hasard : même semaine, même réserve et même semaine précédente = même résultat, quel que soit l'ordre des tableaux.
 
-- Réserve : les 7 articles historiques (`XP_SHOP_ITEMS`) et les cosmétiques de profil en vente, soit 9 types. Le type `BANNER_FX` est exclu (`EXCLUDED_KINDS`, `rotation-catalogue.ts`), même si une bannière est ajoutée un jour au catalogue.
+- Réserve : les articles historiques encore en vente (`xpShopItemsForSale`), les cosmétiques de profil en vente et les 18 auras de boutique (`profileRotationItems`), soit 8 types. Le type `BANNER_FX` est exclu (`EXCLUDED_KINDS`, `rotation-catalogue.ts`), même si une bannière est ajoutée un jour au catalogue.
 - Si la réserve ne suffit pas : on accepte d'abord une reprise de la semaine précédente, puis deux articles du même type, puis moins de 5 articles.
 - Semaine précédente : ses lignes publiées ; à défaut sa saisie manuelle ; à défaut son tirage sans exclusion.
 - La carte suit le même principe : jamais deux semaines de suite s'il existe une autre Légendaire éligible.
@@ -51,7 +52,7 @@ Le changement s'applique à la prochaine semaine publiée, sauf `WEEKLY_BOOSTER_
 
 ## Retirer un cosmétique de la vente
 
-Dans `src/lib/profile-cosmetics.ts`, remplacer `shop(prix)` par `retiredShop(prix)` : l'article n'est plus affiché ni achetable (boutique permanente et rotation), et la page de personnalisation ne le propose plus à qui ne l'a pas. **Ne jamais supprimer l'entrée** : la possession de ceux qui l'ont acheté en dépend (`resolveOwnedIds`). C'est le cas de `banner-aurora` et `banner-nebula`. La boutique permanente n'a pas d'interrupteur : le retrait prend effet au déploiement.
+Dans `src/lib/profile-cosmetics.ts`, remplacer `shop(prix)` par `retiredShop(prix)` : l'article n'est plus affiché ni achetable (boutique permanente et rotation), et la page de personnalisation ne le propose plus à qui ne l'a pas. **Ne jamais supprimer l'entrée** : la possession de ceux qui l'ont acheté en dépend (`resolveOwnedIds`). C'est le cas de `banner-aurora`, `banner-nebula`, `frame-pulse` et `frame-orbit`. Pour un article historique (`XP_SHOP_ITEMS`), ajouter `retired: true` : c'est le cas de `frame-nebula` et `frame-solar`, qui restent visibles et équipables dans la boutique permanente chez leurs acheteurs. La boutique permanente n'a pas d'interrupteur : le retrait prend effet au déploiement.
 
 ## Saisir une semaine à la main
 
@@ -67,7 +68,7 @@ La saisie remplace TOUTE la semaine : rien n'est complété (ni booster ni carte
 
 ## Achat et inventaire (PR B)
 
-Backend seul : aucune route, aucune action serveur, aucune UI. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled` / inventaire vide, aucune lecture ni écriture).
+Services seuls (actions : [API pour l'écran](#api-pour-lécran)). Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled` / inventaire vide, aucune lecture ni écriture).
 
 ### Table `ShopPurchase` (migration `20261222110000_shop_purchase`, retour arrière dans `prisma/rollbacks/`)
 
@@ -133,7 +134,7 @@ Règle de possession unique : `resolveOwnedIds`. Tri : plus récent d'abord.
 
 ## Équipement (PR C)
 
-Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serveur, aucune page, aucune migration, aucun prix, aucune écriture d'XP. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled`, aucune lecture ni écriture).
+Services seuls dans `src/lib/shop/equip-service.ts` (actions : [API pour l'écran](#api-pour-lécran)), aucune page, aucune migration, aucun prix, aucune écriture d'XP. Interrupteur : `SHOP_ROTATION_ENABLED` (éteint = `disabled`, aucune lecture ni écriture).
 
 **Aucun troisième mécanisme** : le service réutilise les deux existants.
 
@@ -151,7 +152,7 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 
 - Types V05 : polices, statut du moment, salle des trophées (aucun n'existe dans `PROFILE_COSMETICS`).
 - Essayage V04 : côté client, sans écriture.
-- Actions serveur et pages.
+- Pages.
 
 ### Tests
 
@@ -160,3 +161,35 @@ Backend seul : services dans `src/lib/shop/equip-service.ts`, aucune action serv
 ### `id` dans `getShopRotation`
 
 Les offres de `current` portent l'`id` de leur ligne `ShopOffer`, celui que `purchaseShopOffer` attend ; celles de `next` n'en ont pas. L'`id` d'une offre d'une autre semaine donne `not_current` à l'achat. Test : `shop-journey.integration.test.ts`.
+
+## API pour l'écran
+
+Mêmes conventions que les cartes ([CARTES_MISSIONS_ECRANS.md](CARTES_MISSIONS_ECRANS.md)) : `ScreenState` et `ActionResult` de `src/lib/session-member.ts`, membre et communauté pris dans la session. `SHOP_ROTATION_ENABLED` éteint : `{ state: "disabled" }` ou refus `disabled`, sans toucher ni à la session ni à la base.
+
+**Lecture** (composant serveur) : `getWeeklyShopScreen()`, `src/app/profil/boutique/rotation-reads.ts`. Types dans `src/lib/shop/screen-reads.ts`, résultat sérialisable (dates ISO).
+
+| Champ | Contenu |
+| --- | --- |
+| `xpBalance` | solde dépensable |
+| `current` | `weekKey`, `endsAt` et `msRemaining` (compte à rebours), `offers` avec `id`, `owned`, `purchased` et `limit` (exemplaires de la semaine), `affordable`, `buyBlocker` (`null` = achetable, sinon `code` et `message`) |
+| `next` | `weekKey`, `startsAt`, `notice`, `offers` sans `id` (non achetables) |
+| `inventory` | cosmétiques possédés : `source`, `acquiredAt`, `equipped`, `canEquip` |
+| `equipped` | choix enregistrés, un par type au plus |
+
+- Chaque offre a `name`, `typeLabel`, `description`, `rarity` (carte seulement : un cosmétique n'a pas de rareté), et `cosmetic` ou `card` selon son type. Aperçu sur le profil : classe `pc-<itemId>`, ou `value` pour un article historique.
+- **Aperçu de la semaine suivante** : calculé, jamais écrit. Il change si, avant lundi, un prix, le catalogue, la saisie manuelle, les cartes Légendaires ou un interrupteur change.
+- La toute première lecture de la semaine publie la semaine COURANTE (règle du moteur) ; aucune autre écriture.
+
+**Actions** (`src/app/profil/boutique/rotation-actions.ts`), appelées depuis un composant client, jamais pendant un rendu :
+
+| Action | Effet | Limite |
+| --- | --- | --- |
+| `buyShopOfferAction({ offerId, alreadyPurchased })` | achète un exemplaire d'une offre de la semaine courante | 10 par minute |
+| `equipShopCosmeticAction({ itemId })` | équipe, remplace celui du même type | 20 par minute (commune avec retirer) |
+| `unequipShopCosmeticAction({ itemId })` | retire CET article ; s'il n'est pas équipé, rien ne change et la réponse est `ok` | idem |
+
+- Succès : `{ ok: true }` ; les pages concernées sont revalidées, le nouveau solde vient de la lecture. Refus : `error` est une phrase affichable.
+- `alreadyPurchased` : la valeur `purchased` AFFICHÉE. Double clic : un seul débit, le second appel envoie le même nombre et est refusé. Désactiver le bouton pendant l'attente.
+- Le prix ne s'envoie jamais : une offre publiée est figée, donc le prix affiché est le prix débité. Page restée ouverte après le lundi 00:00 : refus « La boutique a changé de semaine ».
+
+Test : `src/app/profil/boutique/rotation.integration.test.ts`.

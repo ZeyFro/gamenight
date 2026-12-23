@@ -6,6 +6,7 @@ import { lockCommunityProgress } from "@/lib/member-stats";
 import { getProfileCosmetic, isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { resolveOwnedIds } from "@/lib/profile-customization";
 import { isTcgEnabled } from "@/lib/tcg/config";
+import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { grantBoosterInTx, grantCardInTx, type GrantBoosterResult, type GrantCardResult } from "@/lib/tcg/shop-grant-service";
 import { isShopLockTimeout, spendXpBalance } from "@/lib/xp-shop";
 import { isShopRotationEnabled, weeklyPurchaseLimit } from "./config";
@@ -79,8 +80,9 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
   if (typeof offerId !== "string" || offerId.length === 0) return "invalid";
 
   const currentWeekKey = getShopWeek(now).weekKey;
+  let cardGranted = false;
   try {
-    return await prisma.$transaction(async (tx) => {
+    const status = await prisma.$transaction(async (tx) => {
       // Même délai de verrou que la boutique XP : PostgreSQL annule l'attente (55P03) avant les 15 s de la transaction.
       await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(SHOP_LOCK_TIMEOUT_MS)}, true)`;
 
@@ -139,6 +141,7 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
           ? await grantBoosterInTx(tx, { communityId, userId, sourceId, now })
           : await grantCardInTx(tx, { communityId, userId, sourceId, cardCode });
         if (grant.status !== "granted") throw new ShopGrantRefused(grant);
+        cardGranted = cardCode !== null;
       }
       if (previous) {
         await scopedDb.shopPurchase.update({ where: { communityId_userId_weekKey_itemId: { communityId, userId, weekKey, itemId } }, data: { quantity: { increment: 1 } } });
@@ -147,6 +150,8 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
       }
       return "purchased" as const;
     }, SHOP_TX_OPTIONS);
+    if (cardGranted) await trySyncAlbumRewards("shop-card", userId, communityId);
+    return status;
   } catch (error) {
     if (error instanceof ShopGrantRefused) {
       const { refusal } = error;
