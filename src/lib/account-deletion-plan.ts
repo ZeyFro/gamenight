@@ -159,6 +159,8 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "DiscordActivityGameVote.userId": del("votes de jeux dans les Discord Activities"),
   "CommunityGameEpitaph.createdById": keep(CATALOGUE),
   "CommunityExpression.createdById": keep(CATALOGUE),
+  "Idea.authorId": keep(CATALOGUE),
+  "IdeaSupport.userId": del("soutiens de la personne dans la boîte à idées"),
   "CommunityHighlight.createdById": keep(CATALOGUE),
   "CommunityDate.createdById": keep(CATALOGUE),
   "CommunityDate.memberId": del("date (anniversaire) de la personne"),
