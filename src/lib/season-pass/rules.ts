@@ -1,4 +1,5 @@
 import type { CraftableRarity } from "@/lib/tcg/duplicate-rules";
+import type { TowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 
 /**
  * Règles PURES du pass de saison (S01) : points, paliers, récompenses. Aucune I/O. Calculs d'équilibrage : docs/PASS_SAISON.md.
@@ -9,8 +10,10 @@ import type { CraftableRarity } from "@/lib/tcg/duplicate-rules";
 
 export const SEASON_PASS_TIERS = 30;
 
-/** Points par palier (règle de Maxime : 30 × 60 = 1 800). */
-export const POINTS_PER_TIER = 60;
+/** Points par palier (décision du 23/12/2026) : 30 en S1, S2 et S3 (900 au total), 20 l'été (600), deux fois plus court. */
+export function pointsPerTier(season: Pick<TowerSchoolSeason, "name">): number {
+  return season.name.startsWith("Été") ? 20 : 30;
+}
 
 /** Points par action (règles de Maxime). */
 export const SEASON_PASS_POINTS = {
@@ -32,8 +35,8 @@ export function seasonPassPoints(activity: SeasonPassActivity): number {
 }
 
 /** Dernier palier atteint, de 0 à `SEASON_PASS_TIERS`. */
-export function reachedTier(points: number): number {
-  return Math.min(SEASON_PASS_TIERS, Math.floor(points / POINTS_PER_TIER));
+export function reachedTier(points: number, perTier: number): number {
+  return Math.min(SEASON_PASS_TIERS, Math.floor(points / perTier));
 }
 
 export type SeasonPassReward =
@@ -50,7 +53,7 @@ const fragments = (rarity: CraftableRarity, amount: number): SeasonPassReward =>
 
 /**
  * Récompense de chaque palier (l'indice 0 est le palier 1) : 10 boosters, 10 fragments, 7 XP, 3 cosmétiques (10, 20, 30).
- * Quantités PROPOSÉES, à valider par Maxime : 600 XP ; de quoi fabriquer 3 communes, 3 rares et 1 épique.
+ * Quantités validées le 23/12/2026 : 600 XP ; de quoi fabriquer 3 communes, 3 rares et 1 épique.
  */
 export const SEASON_PASS_REWARDS: readonly SeasonPassReward[] = [
   booster, fragments("COMMON", 10), xp(50), booster, fragments("COMMON", 10), booster, fragments("COMMON", 10), xp(50), booster, cosmetic,
@@ -80,11 +83,11 @@ export interface SeasonPassTierView {
   state: SeasonPassTierState;
 }
 
-export function seasonPassTiers(points: number, claimedTiers: ReadonlySet<number>, tcgEnabled: boolean): SeasonPassTierView[] {
-  const reached = reachedTier(points);
+export function seasonPassTiers(points: number, perTier: number, claimedTiers: ReadonlySet<number>, tcgEnabled: boolean): SeasonPassTierView[] {
+  const reached = reachedTier(points, perTier);
   return SEASON_PASS_REWARDS.map((reward, index) => {
     const tier = index + 1;
     const state = claimedTiers.has(tier) ? "CLAIMED" : !isGrantable(reward, tcgEnabled) ? "BLOCKED" : tier <= reached ? "CLAIMABLE" : "LOCKED";
-    return { tier, pointsRequired: tier * POINTS_PER_TIER, reward, state };
+    return { tier, pointsRequired: tier * perTier, reward, state };
   });
 }

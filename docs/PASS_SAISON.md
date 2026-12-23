@@ -30,7 +30,7 @@ Deux limites :
 
 ## Récompenses
 
-10 boosters, 10 fragments, 7 XP, 3 cosmétiques. Quantités **proposées, à valider par Maxime** : 600 XP au total (4 boosters au prix de la boutique) et 30 fragments communs, 150 rares, 200 épiques, soit 3 communes, 3 rares et 1 épique à fabriquer. Liste : `SEASON_PASS_REWARDS`.
+10 boosters, 10 fragments, 7 XP, 3 cosmétiques. Quantités validées le 23/12/2026 : 600 XP au total (4 boosters au prix de la boutique) et 30 fragments communs, 150 rares, 200 épiques, soit 3 communes, 3 rares et 1 épique à fabriquer. Liste : `SEASON_PASS_REWARDS`.
 
 Les paliers 10, 20 et 30 sont **réservés et bloqués** tant que les cosmétiques ne sont pas validés. Boosters et fragments sont bloqués tant que `TCG_ENABLED` est éteint.
 
@@ -44,24 +44,12 @@ Hypothèses par semaine :
 | Régulier (4 jours) | 8 | 2 | 1 | 3 | **240** |
 | Très actif (tous les jours) | 21 | 3 | 2 | 14 | **660** |
 
-Avec les règles codées (60 points par palier, 1 800 points) :
+**30 points par palier en S1, S2 et S3 (900 au total), 20 l'été (600)** : décision du 23/12/2026. Ce nombre tient compte des missions, qui ne rapportent des points qu'à partir de leur allumage.
 
-| Joueur | Jours pour finir | S1 | S2 et S3 | Été | S1 si les missions s'allument le 4 janvier |
-|---|---|---|---|---|---|
-| Occasionnel | 126 | palier 28 | palier 21 | palier 14 | palier 23 |
-| Régulier | 53 | fini | fini | fini | fini |
-| Très actif | 20 | fini | fini | fini | fini |
+| Joueur | Jours pour finir en S1, S2 et S3 | Jours pour finir l'été |
+|---|---|---|
+| Occasionnel | 63 sur 91 ou 121 | 42 sur 62 |
+| Régulier | 27 | 18 |
+| Très actif | 10 | 7 |
 
-**Déséquilibre** : l'occasionnel ne finit jamais, et l'été il s'arrête à la moitié, parce que l'objectif est le même pour 62 et 121 jours.
-
-**Proposition, non codée** : environ 10 points par jour de saison, soit **40 points par palier en S1, 30 en S2 et S3, 20 l'été** (1 200, 900 et 600 points).
-
-| Joueur | S1 (121 j) | S2 et S3 (91 j) | Été (62 j) |
-|---|---|---|---|
-| Occasionnel | 84 jours | 63 jours | 42 jours |
-| Régulier | 35 jours | 27 jours | 18 jours |
-| Très actif | 13 jours | 10 jours | 7 jours |
-
-L'occasionnel finit alors aux deux tiers de chaque saison. En S1 avec les missions allumées le 4 janvier, il lui faut 71 des 87 jours restants.
-
-**En option** : 300 points comptés par semaine au plus. Le très actif passe à 28, 21 et 14 jours, l'occasionnel et le régulier ne changent pas. Ce plafond limite aussi les soirées validées en série : 3 par jour rapportent 120 points par jour, soit un pass complet en 15 jours.
+En S1 avec les missions allumées le 4 janvier, l'occasionnel a déjà environ 190 points de soirées et d'étages : il finit en 50 jours, sur les 87 qui restent.
