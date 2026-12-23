@@ -11,6 +11,7 @@ import { CREATE_SESSION_XP_WINDOW_MS, SESSION_VALIDATED_BONUS_DAILY_CAP } from "
 import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
 import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view";
 import { isTcgEnabled } from "@/lib/tcg/config";
+import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
   BOOSTER_DAILY_PURCHASE_CAP,
@@ -265,6 +266,9 @@ export async function openBooster(
     return { ok: true as const, cards, boostersLeft: left.count };
   }, TX_OPTIONS);
   // R08 : ouverture réussie et validée (un refus ne compte pas) ; une ouverture = un booster, jamais rejouée.
-  if (result.ok) await trackMissionProgress("booster-opened", userId, id, "BOOSTER_OPENED", 1);
+  if (result.ok) {
+    await trackMissionProgress("booster-opened", userId, id, "BOOSTER_OPENED", 1);
+    await trySyncAlbumRewards("booster-opened", userId, id);
+  }
   return result;
 }

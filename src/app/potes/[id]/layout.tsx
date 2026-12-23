@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/Badge";
 import { PoteTabs } from "@/components/PoteTabs";
 import { PoteHero } from "@/components/PoteHero";
 import { RankAvatar } from "@/components/RankAvatar";
+import { isAuraId } from "@/lib/auras";
 import { ColorDot } from "@/components/ColorDot";
-import { levelForXp, rankForLevel } from "@/lib/xp";
+import { levelForXp, levelProgress, rankForLevel } from "@/lib/xp";
 import { PlayerEquipment } from "@/components/PlayerEquipment";
 import { PcConfig } from "@/components/PcConfig";
 import { PlayerMatchingProfile } from "@/components/PlayerMatchingProfile";
@@ -115,8 +116,8 @@ export default async function PoteLayout({
         </Link>
         <ProfileBanner view={presentation} />
         <div className="mt-2 flex items-center gap-3">
-          <div className={boosterRingClass(booster)}>
-            <RankAvatar src={pote.discordAvatar} alt={pote.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} size={48} />
+          <div className={`${boosterRingClass(booster)}${isAuraId(presentation?.frameFx?.id) ? " m-5" : ""}`}>
+            <RankAvatar src={pote.discordAvatar} alt={pote.discordName} level={level} rank={rank} frameColor={cosmetics.FRAME?.value} frameFxId={presentation?.frameFx?.id} xpProgress={levelProgress(pote.xpLifetime).fraction} size={48} />
           </div>
           <div>
             <h1 className="flex items-center gap-2 text-xl font-semibold text-foreground sm:text-2xl">

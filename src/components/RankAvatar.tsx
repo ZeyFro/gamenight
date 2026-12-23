@@ -5,6 +5,9 @@ import { levelTierLabel } from "@/lib/level-tier-label";
 import { useLayoutEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Avatar } from "@/components/ui/Avatar";
+import { AuraLayer } from "@/components/auras/AuraLayer";
+import { XpRing } from "@/components/auras/AuraPortrait";
+import { auraColor } from "@/lib/auras";
 
 /**
  * Halo pulsant réservé au rang Légende (PR 8/9) — même technique que
@@ -54,6 +57,7 @@ export function RankAvatar({
   rank,
   frameColor,
   frameFxId,
+  xpProgress = 1,
   size = 96,
 }: {
   src: string | null;
@@ -61,10 +65,16 @@ export function RankAvatar({
   level: number;
   rank: Rank;
   frameColor?: string | null;
-  /** Cadre animé de la personnalisation (identifiant du catalogue) ; décoratif, coupé par la préférence du spectateur. */
+  /**
+   * Aura (`aura-*`, derrière la photo) ou ancien cadre (`frame-*`) de la personnalisation ; décoratif, animation coupée par la
+   * préférence du spectateur. L'aura déborde d'une demi-photo de chaque côté : le parent garde la place par une marge.
+   */
   frameFxId?: string | null;
+  /** Avancement du niveau (0 à 1), montré avec une aura seulement : un cercle de sa couleur remplace l'anneau de grade. Absent : cercle plein. */
+  xpProgress?: number;
   size?: number;
 }) {
+  const aura = auraColor(frameFxId);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const [tooltipOffset, setTooltipOffset] = useState(0);
   const tooltipRef = useRef<HTMLSpanElement>(null);
@@ -83,9 +93,15 @@ export function RankAvatar({
 
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      {rank.glowing && <LegendaryGlow />}
-      {frameFxId && <span aria-hidden className={`pc-frame pc-${frameFxId}`} />}
-      {frameColor && <span aria-hidden className="pointer-events-none absolute -inset-1 rounded-full border-2" style={{ borderColor: frameColor }} />}
+      {rank.glowing && !aura && <LegendaryGlow />}
+      {aura && (
+        <span aria-hidden className="pointer-events-none absolute -inset-1/2">
+          <AuraLayer id={frameFxId} />
+          <XpRing progress={xpProgress} color={aura} />
+        </span>
+      )}
+      {frameFxId && !aura && <span aria-hidden className={`pc-frame pc-${frameFxId}`} />}
+      {frameColor && <span aria-hidden className={`pointer-events-none absolute rounded-full border-2 ${aura ? "-inset-[13%]" : "-inset-1"}`} style={{ borderColor: frameColor }} />}
       <button
         type="button"
         onClick={() => {
@@ -97,13 +113,13 @@ export function RankAvatar({
           setTooltipOffset(0);
         }}
         aria-label={`Rang : ${rank.name} — accédé au niveau ${rank.minLevel}`}
-        className="group/rank block cursor-pointer rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className={`group/rank ${aura ? "relative " : ""}block cursor-pointer rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
       >
         <Avatar
           src={src}
           alt={alt}
           size={size}
-          className={`ring-4 ring-offset-2 ring-offset-background ${rank.ringClass}`}
+          className={aura ? "" : `ring-4 ring-offset-2 ring-offset-background ${rank.ringClass}`}
         />
         <span
           ref={tooltipRef}

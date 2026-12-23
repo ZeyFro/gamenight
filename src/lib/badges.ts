@@ -38,7 +38,10 @@ export type BadgeCriteria =
   // Sprint 5 (Tournois Bracket) — "Champion de tournoi" (1 tournoi gagné),
   // "Gladiateur" (5 tournois joués).
   | { type: "TOURNAMENTS_WON"; count: number }
-  | { type: "TOURNAMENTS_PARTICIPATED"; count: number };
+  | { type: "TOURNAMENTS_PARTICIPATED"; count: number }
+  // Jeux dont l'album de cartes a été complété à 100 %. Attribué, sans annonce, par `tcg/album-reward-service.ts` : aucun appelant
+  // d'`unlockMatchingBadges` ne fournit cette statistique.
+  | { type: "ALBUMS_COMPLETED"; count: number };
 
 /**
  * Stats partielles passées à `unlockMatchingBadges` — chaque appelant ne
@@ -64,6 +67,7 @@ export interface BadgeStats {
   allInWin?: number;
   tournamentsWon?: number;
   tournamentsParticipated?: number;
+  albumsCompleted?: number;
 }
 
 /**
@@ -86,6 +90,7 @@ export const STAT_KEY_FOR_CRITERIA_TYPE: Record<BadgeCriteria["type"], keyof Bad
   ALL_IN_WIN: "allInWin",
   TOURNAMENTS_WON: "tournamentsWon",
   TOURNAMENTS_PARTICIPATED: "tournamentsParticipated",
+  ALBUMS_COMPLETED: "albumsCompleted",
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

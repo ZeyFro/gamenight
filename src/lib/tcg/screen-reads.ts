@@ -1,9 +1,12 @@
-import type { CardRarity } from "@prisma/client";
+import type { BadgeRarity, CardRarity } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { nextParisMidnight } from "@/lib/paris-reset";
+import { PROFILE_COSMETICS, type ProfileCosmeticKind } from "@/lib/profile-cosmetics";
+import { isEntitlementActive } from "@/lib/profile-customization";
 import type { SessionMember } from "@/lib/session-member";
 import { XP_BOOST_BY_RARITY, XP_BOOST_DAILY_CAP } from "@/lib/tcg/config";
+import { ALBUM_BADGE_WHERE, albumMarkerKey, isAlbumReward, trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { ALBUM_RARITY_ORDER, compareAlbumEntries } from "@/lib/tcg/album-rules";
 import { albumGameKey, buildAlbumGames, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type AlbumCount, type AlbumGame, type AlbumRarityCount, type OwnedCount } from "@/lib/tcg/album-game-rules";
 import { BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_WEIGHT_TOTAL, RARITIES, boosterDayKey } from "@/lib/tcg/booster-rules";
@@ -30,7 +33,7 @@ import { hasXpBoost, xpBoostFor } from "@/lib/tcg/xp-boost-rules";
 import { getActiveXpBoost, type ActiveXpBoost } from "@/lib/tcg/xp-boost-service";
 
 /**
- * Lectures des écrans « cartes » : assemblage des services existants, aucune règle nouvelle, aucune écriture. À appeler par
+ * Lectures des écrans « cartes » : assemblage des services existants, aucune règle nouvelle, aucune écriture (sauf `readAlbumRewards`). À appeler par
  * `src/app/cartes/reads.ts`, qui contrôle l'interrupteur puis la session : ces fonctions reçoivent un membre ACTIF déjà vérifié.
  * Une carte n'en sort que si le membre la POSSÈDE (ou, pour le profil d'un autre membre, s'il l'a mise en avant).
  */
@@ -158,6 +161,59 @@ export async function readAlbumGame(member: SessionMember, key: string): Promise
   const [catalogue, cards] = await Promise.all([countCatalogue(prisma, member, setCodes), listOwnedCards(member, setCodes)]);
   const [game] = buildAlbumGames(catalogue, cards.map(toOwnedCount));
   return { game: game ?? null, cards };
+}
+
+export interface AlbumRewardBadge {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  rarity: BadgeRarity;
+  /** `null` = pas encore obtenu. */
+  obtainedAt: Date | null;
+}
+
+export interface AlbumRewardCosmetic {
+  /** Clé de `PROFILE_COSMETICS`, à équiper depuis la personnalisation du profil. */
+  id: string;
+  kind: ProfileCosmeticKind;
+  name: string;
+  description: string;
+  obtainedAt: Date | null;
+}
+
+export interface AlbumRewardsScreen {
+  /** Jeux complétés un jour, du plus ancien au plus récent. `missing` > 0 : des cartes ont été ajoutées depuis, rien n'est retiré. */
+  completedGames: { key: string; name: string; completedAt: Date; missing: number }[];
+  badges: AlbumRewardBadge[];
+  /** Titre et, quand elle existera, aura. */
+  cosmetics: AlbumRewardCosmetic[];
+}
+
+export async function readAlbumRewards(member: SessionMember): Promise<AlbumRewardsScreen> {
+  const { userId, communityId } = member;
+  await trySyncAlbumRewards("album-read", userId, communityId);
+  const scopedDb = scoped(communityId);
+  const now = new Date();
+  const [{ games }, entitlements, badges, unlocked] = await Promise.all([
+    readAlbumGames(member),
+    scopedDb.profileEntitlement.findMany({ where: { communityId, userId, source: "EARNED" }, select: { key: true, startsAt: true, expiresAt: true, revokedAt: true } }),
+    scopedDb.badge.findMany({ where: ALBUM_BADGE_WHERE, orderBy: { createdAt: "asc" }, select: { id: true, name: true, icon: true, description: true, rarity: true, active: true } }),
+    scopedDb.userBadge.findMany({ where: { communityId, userId, badge: ALBUM_BADGE_WHERE }, select: { badgeId: true, unlockedAt: true } }),
+  ]);
+  const since = new Map(entitlements.filter((row) => isEntitlementActive(row, now)).map((row) => [row.key, row.startsAt]));
+  const unlockedAt = new Map(unlocked.map((row) => [row.badgeId, row.unlockedAt]));
+  return {
+    completedGames: games.flatMap(({ key, name, completion }) => {
+      const completedAt = since.get(albumMarkerKey(key));
+      return completedAt ? [{ key, name, completedAt, missing: completion.missing }] : [];
+    }).sort((a, b) => a.completedAt.getTime() - b.completedAt.getTime()),
+    badges: badges.flatMap(({ active, ...badge }) => {
+      const obtainedAt = unlockedAt.get(badge.id) ?? null;
+      return active || obtainedAt ? [{ ...badge, obtainedAt }] : [];
+    }),
+    cosmetics: PROFILE_COSMETICS.filter(isAlbumReward).map(({ id, kind, name, description }) => ({ id, kind, name, description, obtainedAt: since.get(id) ?? null })),
+  };
 }
 
 // ─── Recyclage et fabrication ───

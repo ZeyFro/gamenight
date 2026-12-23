@@ -1,9 +1,9 @@
 # État d'avancement : seule source de vérité
 
-> Mis à jour le 18/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
+> Mis à jour le 22/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 186 / 186 (hors 🚫 14) · 🟡 0 · ❌ 0 · ⬜ 0**
+**Compteurs : ✅ 186 / 193 (hors 🚫 14) · 🟡 6 · ❌ 0 · ⬜ 1**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -62,6 +62,21 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C121 | Appy : conserver son rôle dans les candidatures | CAHIER_FINAL + RECETTE_61 | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 — Appy retiré, les candidatures d'équipe passent par GameNight. |
 | C127 | Développement communautaire (soirées hebdomadaires, créateurs, partenariats, réseaux soci… | CAHIER_FINAL + RECETTE_61 | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 (aucune action communautaire en place au lancement ; à reprendre après). |
 | A18 | Pseudo insultant visible au classement (filtre de pseudos + signalement) | AUDIT_VISUEL_20261123 | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 (pas de compte de test au pseudo bloqué ; masquage couvert par tests automatisés). |
+| A41 | Récompense d'un album de jeu à 100 % : badge et titre, une seule fois | PR_20261222 | 🟡 | 22/12/2026 | Principal | — | PR #996 (base main, commit 143c5e52) ouverte, Draft, CI verte, non fusionnée ; non observée en production. Pas de constat Production. | Fusion (1er dans l'ordre) ; constat Production du badge et du titre attribués une seule fois. Aura exclusive PAS faite : attend #1000 (prévu : « Poussière cosmique »). |
+| A42 | Page /missions : coffres du jour et de la semaine | PR_20261222 | 🟡 | 22/12/2026 | Principal | — | PR #998 (base main, commit 775a76ee) ouverte, Draft, CI verte, non fusionnée ; non observée en production. | Fusion (2e) ; constat Production de /missions ; valeur de MISSIONS_ENABLED en Production non relevée. |
+| A43 | Page /cartes, boosters (packs de cartes) et ouverture animée | PR_20261222 | 🟡 | 22/12/2026 | Principal | — | PR #1003 (base #998, commit f1385b76) ouverte, Draft, CI verte, non fusionnée ; non observée en production. | Fusion (3e, après #998) ; constat Production de /cartes et de l'ouverture ; valeurs de TCG_ENABLED et TCG_USAGES_ENABLED en Production non relevées. Boosters Discord (C089, D15) : autre sujet, non concerné. |
+| A44 | Album par jeu (contient #996) | PR_20261222 | 🟡 | 22/12/2026 | Principal | — | PR #1004 (base #1003, commit f5eb1631) ouverte, Draft, CI verte, non fusionnée ; contient #996 ; non observée en production. | Fusion (4e) ; constat Production de l'album par jeu. |
+| A45 | Atelier (recycler, fabriquer), boost d'XP, avatar, vitrine | PR_20261222 | 🟡 | 22/12/2026 | Principal | — | PR #1005 (base #1004, commit 7cc29ade) ouverte, Draft, CI verte, non fusionnée ; non observée en production. | Fusion (5e) ; constat Production de l'atelier, du boost et de l'avatar. Composant CardShowcase pas encore posé sur un profil : à faire. |
+| A46 | Parcours complet Playwright (cartes, boosters, missions, atelier) | PR_20261222 | 🟡 | 22/12/2026 | Principal | 45/45 en local ; 40/40 en CI | PR #1006 (base #1005, commit eba4ce56) ouverte, Draft, CI verte, non fusionnée. Local : 45 passages sur 45. Recette CI : 40 sur 40. Test automatisé, pas un constat Production. | Fusion (6e, dernier) ; parcours observé en Production non fait. |
+| A47 | Compatibilité et accessibilité des écrans cartes, boosters et missions : Safari, Firefox, lecteur d'écran, vrais téléphones, vraies images de cartes | PR_20261222 | ⬜ | 22/12/2026 | Principal | — | Non vérifié à ce jour : Safari, Firefox, vrai lecteur d'écran, vrais téléphones, vraies images de cartes. Aucune preuve. | Contrôle réel de chacun de ces points. |
+
+## Note de session 22/12/2026 (écrans cartes, boosters, missions)
+
+- Source : faits vérifiés par le principal le 22/12/2026. Issue #679 relue : aucun BLOC ETAT pour ces écrans (dernier commentaire du 14/12/2026 21:29 UTC, sur C059, C078, C029).
+- Six lignes A41 à A46 ajoutées, une par PR (#996, #998, #1003, #1004, #1005, #1006) ; une ligne A47 ⬜ pour ce qui n'est pas vérifié. Identifiants en A41 à A47 : le compteur n'accepte que lettre + 2 ou 3 chiffres ; les numéros de PR sont dans les colonnes Élément et Preuve. Aucune ligne existante modifiée, aucun doublon : les boosters Discord (C089, D15, ✅) sont un autre sujet.
+- Aucune ligne ✅ : les six PR sont ouvertes, en Draft, non fusionnées, non observées en production.
+- Ordre de fusion (base de chaque PR = la précédente) : #996, #998, #1003, #1004, #1005, #1006.
+- Interrupteurs TCG_ENABLED, TCG_USAGES_ENABLED, MISSIONS_ENABLED : valeurs en Production non relevées, rien n'est affirmé.
 
 ## Où sont passées les lignes ✅ ?
 

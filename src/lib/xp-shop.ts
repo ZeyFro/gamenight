@@ -34,17 +34,28 @@ async function shopTransaction<T>(run: (tx: Prisma.TransactionClient) => Promise
   }
 }
 
-export const XP_SHOP_ITEMS = [
+type XpShopItem = { readonly id: string; readonly kind: "TITLE" | "FRAME" | "COLOR"; readonly name: string; readonly value: string; readonly price: number; readonly retired?: true };
+
+/**
+ * Les 7 articles historiques. `retired` : retiré de la vente (les deux cadres, décision de Maxime, décembre 2026) ; toujours possédé,
+ * équipable et affiché chez les acheteurs : ne jamais supprimer l'entrée.
+ */
+export const XP_SHOP_ITEMS: readonly XpShopItem[] = [
   { id: "title-strategist", kind: "TITLE", name: "Stratège", value: "Stratège", price: 250 },
   { id: "title-night-owl", kind: "TITLE", name: "Noctambule", value: "Noctambule", price: 350 },
-  { id: "frame-nebula", kind: "FRAME", name: "Nébuleuse", value: "#b99aff", price: 300 },
-  { id: "frame-solar", kind: "FRAME", name: "Solaire", value: "#d4ef80", price: 300 },
+  { id: "frame-nebula", kind: "FRAME", name: "Nébuleuse", value: "#b99aff", price: 300, retired: true },
+  { id: "frame-solar", kind: "FRAME", name: "Solaire", value: "#d4ef80", price: 300, retired: true },
   { id: "color-mint", kind: "COLOR", name: "Menthe", value: "#34d399", price: 200 },
   { id: "color-coral", kind: "COLOR", name: "Corail", value: "#fb7185", price: 200 },
   { id: "color-ice", kind: "COLOR", name: "Glace", value: "#38bdf8", price: 250 },
-] as const;
+];
 
-export type CosmeticKind = (typeof XP_SHOP_ITEMS)[number]["kind"];
+export type CosmeticKind = XpShopItem["kind"];
+
+/** Articles historiques encore en vente. */
+export function xpShopItemsForSale(): XpShopItem[] {
+  return XP_SHOP_ITEMS.filter((item) => !item.retired);
+}
 
 export function getShopItem(itemId: string) {
   return XP_SHOP_ITEMS.find((item) => item.id === itemId) ?? null;
@@ -88,13 +99,13 @@ export async function getEquippedShopItemsForViewer(userId: string) {
 }
 
 /**
- * Élément achetable avec le solde XP : les 7 éléments historiques, plus ceux de la personnalisation du profil
- * (PROFILE_CUSTOMIZATION_ENABLED) marqués « boutique ». Les éléments gagnés ou exclusifs boosters ne sont
- * jamais achetables : `null`.
+ * Élément achetable avec le solde XP : les éléments historiques encore en vente, plus ceux de la personnalisation du profil
+ * (PROFILE_CUSTOMIZATION_ENABLED) marqués « boutique ». Les éléments gagnés, exclusifs boosters,
+ * retirés ou réservés à la boutique de la semaine (auras) ne sont jamais achetables ici : `null`.
  */
 export function getPurchasableItem(itemId: string): { id: string; price: number } | null {
   const legacy = getShopItem(itemId);
-  if (legacy) return { id: legacy.id, price: legacy.price };
+  if (legacy) return legacy.retired ? null : { id: legacy.id, price: legacy.price };
   const price = isProfileCustomizationEnabled() ? profileShopPrice(itemId) : null;
   return price === null ? null : { id: itemId, price };
 }

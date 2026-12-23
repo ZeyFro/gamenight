@@ -1,6 +1,6 @@
-import { profileShopItems, type ProfileCosmeticKind } from "@/lib/profile-cosmetics";
+import { profileRotationItems, type ProfileCosmeticKind } from "@/lib/profile-cosmetics";
 import { BOOSTER_XP_PRICE } from "@/lib/tcg/booster-rules";
-import { XP_SHOP_ITEMS, type CosmeticKind } from "@/lib/xp-shop";
+import { xpShopItemsForSale, type CosmeticKind } from "@/lib/xp-shop";
 import { WEEKLY_CARD_PRICE_XP } from "./config";
 import type { ShopOfferInput, ShopOfferKind } from "./rotation-rules";
 
@@ -27,12 +27,12 @@ export function toShopCosmeticPool(items: readonly ShopCosmetic[]): ShopCosmetic
   return items.filter((item) => !EXCLUDED_KINDS.has(item.kind)).map(({ id, kind, price }) => ({ id, kind, price }));
 }
 
-/** Réserve du tirage : les cosmétiques vendus par la boutique permanente, au prix du code, sauf les types exclus. */
-export const SHOP_COSMETIC_POOL: readonly ShopCosmetic[] = toShopCosmeticPool([...XP_SHOP_ITEMS, ...profileShopItems()]);
+/** Réserve du tirage : les cosmétiques vendus par la boutique permanente et les auras de boutique, au prix du code, sauf les types exclus. */
+export const SHOP_COSMETIC_POOL: readonly ShopCosmetic[] = toShopCosmeticPool([...xpShopItemsForSale(), ...profileRotationItems()]);
 
 const COSMETIC_PRICES = new Map(SHOP_COSMETIC_POOL.map((item) => [item.id, item.price]));
 
-/** Vrai si `itemId` est un cosmétique vendable en boutique tournante : en vente dans la boutique permanente (profil ou historique) et d'un type non exclu (jamais une bannière). */
+/** Vrai si `itemId` est un cosmétique vendable en boutique tournante : en vente (profil ou historique, auras comprises) et d'un type non exclu (jamais une bannière, un cadre retiré ni une aura à gagner). */
 export function isShopCosmeticId(itemId: string): boolean {
   return COSMETIC_PRICES.has(itemId);
 }

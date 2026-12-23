@@ -106,6 +106,42 @@ export function TowerIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function CardsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M5 2h14v20H5zM5 5h14M5 19h14M12 8l3 4-3 4-3-4z" />
+    </Icon>
+  );
+}
+
+export function TargetIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </Icon>
+  );
+}
+
+export function BagIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4" />
+    </Icon>
+  );
+}
+
+export function SlidersIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M2 6h6M12 6h10M2 17h11M17 17h5" />
+      <circle cx="10" cy="6" r="2" />
+      <circle cx="15" cy="17" r="2" />
+    </Icon>
+  );
+}
+
 export function MoreIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
