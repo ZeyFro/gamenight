@@ -186,7 +186,7 @@ export interface AlbumRewardsScreen {
   /** Jeux complétés un jour, du plus ancien au plus récent. `missing` > 0 : des cartes ont été ajoutées depuis, rien n'est retiré. */
   completedGames: { key: string; name: string; completedAt: Date; missing: number }[];
   badges: AlbumRewardBadge[];
-  /** Titre et, quand elle existera, aura. */
+  /** Titre et aura. */
   cosmetics: AlbumRewardCosmetic[];
 }
 

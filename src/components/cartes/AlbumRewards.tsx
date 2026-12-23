@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AuraLayer } from "@/components/auras/AuraLayer";
+import { isAuraId } from "@/lib/auras";
 import { PROFILE_KIND_LABELS } from "@/lib/profile-cosmetics";
 import type { AlbumRewardsScreen } from "@/lib/tcg/screen-reads";
 import { albumGameHref, count, formatDay } from "./album-format";
@@ -20,8 +22,13 @@ export function AlbumRewards({ rewards, customizationOpen }: { rewards: AlbumRew
       <ul className={styles.rewardList}>
         {items.map((item) => (
           <li key={item.id} className={item.obtainedAt ? styles.obtained : undefined}>
-            <span aria-hidden="true" className={styles.rewardIcon}>{item.icon}</span>
-            <span>
+            {isAuraId(item.id) ? (
+              // Vrai dessin de l'aura, autour d'un rond qui tient la place de la photo.
+              <span aria-hidden="true" className={styles.rewardAura}><AuraLayer id={item.id} /><span /></span>
+            ) : (
+              <span aria-hidden="true" className={styles.rewardIcon}>{item.icon}</span>
+            )}
+            <span className={styles.rewardText}>
               <small>{item.kind}</small>
               <strong>{item.name}</strong>
               <span>{item.description}</span>
