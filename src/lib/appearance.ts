@@ -27,6 +27,11 @@ export function isNewDesignEnabled(env: Record<string, string | undefined> = pro
   return env.NEW_DESIGN_ENABLED === "true";
 }
 
+/** GameNight V6 : exactement `true`, et seulement avec le nouveau design, dont elle reprend les variables CSS. */
+export function isV6Enabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.V6_ENABLED === "true" && isNewDesignEnabled(env);
+}
+
 export function parseAppearance(value: string | undefined | null): Appearance {
   const match = /^(dark|light)\.([0-9a-f]{6})$/.exec(value ?? "");
   return match ? { mode: match[1] as AppearanceMode, color: `#${match[2]}` } : DEFAULT_APPEARANCE;

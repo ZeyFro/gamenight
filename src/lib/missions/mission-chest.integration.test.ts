@@ -64,6 +64,21 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
   const boosters = async (cid = communityId) => (await db.boosterBalance.findUnique({ where: { communityId_userId: { communityId: cid, userId } } }))?.count ?? 0;
   const chestRows = (cid = communityId) => db.boosterLedger.count({ where: { communityId: cid, userId, source: "MISSION_CHEST" } });
 
+  it("point du menu : allumé tant qu'un coffre attend, sans jamais tirer de mission", async () => {
+    expect(await svc.hasMissionChestReady(userId, communityId, MONDAY)).toBe(false);
+    expect(await db.missionAssignment.count()).toBe(0);
+    await completeDaily();
+    expect(await svc.hasMissionChestReady(userId, communityId, MONDAY)).toBe(true);
+    expect(await svc.hasMissionChestReady(userId, otherCommunityId, MONDAY)).toBe(false);
+    for (const name of ["TCG_ENABLED", "MISSIONS_ENABLED"]) {
+      vi.stubEnv(name, "");
+      expect(await svc.hasMissionChestReady(userId, communityId, MONDAY), name).toBe(false);
+      vi.stubEnv(name, "true");
+    }
+    await svc.claimDailyChest(userId, communityId, MONDAY, USABLE);
+    expect(await svc.hasMissionChestReady(userId, communityId, MONDAY)).toBe(false);
+  });
+
   it("missions du jour toutes terminées : coffre ouvrable puis ouvert, 1 booster crédité une seule fois", async () => {
     await completeDaily();
     const before = await svc.getCurrentMissions(userId, communityId, MONDAY, opts());

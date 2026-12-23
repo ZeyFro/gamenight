@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { APPEARANCE_COLORS, DEFAULT_APPEARANCE, SEASONAL_COLORS, appearanceVariables, contrastRatio, isNewDesignEnabled, parseAppearance, serializeAppearance } from "./appearance";
+import { APPEARANCE_COLORS, DEFAULT_APPEARANCE, SEASONAL_COLORS, appearanceVariables, contrastRatio, isNewDesignEnabled, isV6Enabled, parseAppearance, serializeAppearance } from "./appearance";
 
 describe("interrupteur NEW_DESIGN_ENABLED", () => {
   it("n'est allumé que par la valeur exacte « true »", () => {
     expect(isNewDesignEnabled({ NEW_DESIGN_ENABLED: "true" })).toBe(true);
     for (const value of [undefined, "", "1", "TRUE", "false"]) expect(isNewDesignEnabled({ NEW_DESIGN_ENABLED: value })).toBe(false);
   });
+});
+
+it("V6_ENABLED exige la valeur exacte « true » et le nouveau design", () => {
+  expect(isV6Enabled({ V6_ENABLED: "true", NEW_DESIGN_ENABLED: "true" })).toBe(true);
+  expect(isV6Enabled({ V6_ENABLED: "true" })).toBe(false);
+  for (const value of [undefined, "", "1", "TRUE", "false"]) expect(isV6Enabled({ V6_ENABLED: value, NEW_DESIGN_ENABLED: "true" })).toBe(false);
 });
 
 describe("cookie d'apparence", () => {

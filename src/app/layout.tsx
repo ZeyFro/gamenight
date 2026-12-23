@@ -25,9 +25,10 @@ import { PageTransition } from "@/components/PageTransition";
 import { CursorTrail } from "@/components/CursorTrail";
 import { MotionBackground } from "@/components/app/MotionBackground";
 import { SkyBackground } from "@/components/app/SkyBackground";
-import { appearanceVariables, serializeAppearance } from "@/lib/appearance";
+import { appearanceVariables, isV6Enabled, serializeAppearance } from "@/lib/appearance";
 import { readAppearance } from "@/lib/appearance-server";
 import { navFeatures } from "@/lib/nav-features";
+import { V6Frame } from "@/components/v6/V6Frame";
 import "./globals.css";
 import { SkipLink } from "@/components/SkipLink";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
@@ -96,6 +97,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const appearance = await readAppearance();
   // Nouveau design : la couleur du joueur prime, la couleur de saison est proposée dans Apparence.
   const seasonalTheme = appearance ? null : getSeasonalTheme(new Date());
+  // V6 : cadre des membres connectés seulement, la page de connexion ne change pas.
+  const v6User = isV6Enabled() ? user : null;
   const whatsNewLatestAt = user ? (await latestWhatsNewAt(user.id, wallClockNow()))?.toISOString() ?? null : null;
 
   return (
@@ -111,8 +114,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {/* C095 : la traduction passe par le bouton du navigateur ; ce garde évite le plantage React quand Google Traduction déplace les nœuds de texte. */}
           <TranslationGuard />
           <ServiceWorkerRegistration />
-          {appearance ? <SkyBackground /> : <MotionBackground />}
+          {!v6User && (appearance ? <SkyBackground /> : <MotionBackground />)}
           {skipLink && <SkipLink />}
+          {v6User && appearance ? (
+          <V6Frame user={v6User} appearance={appearance} whatsNewLatestAt={whatsNewLatestAt} footer={<LegalFooter raised />}>
+            <PageTransition>{children}</PageTransition>
+          </V6Frame>
+          ) : (<>
           <Header />
           <main
             id={skipLink ? SKIP_LINK_TARGET_ID : undefined}
@@ -124,8 +132,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </main>
           <LegalFooter raised={Boolean(user)} />
           {user && <BottomNav towerLink={isNavTowerEnabled()} features={navFeatures()} whatsNewLatestAt={whatsNewLatestAt} />}
+          </>)}
           <OfflineBanner raised={Boolean(user)} />
-          {user && <GuideFab />}
+          {/* V6 : le Guide est dans le menu « Plus » ; la maquette n'a pas de bouton flottant. */}
+          {user && !v6User && <GuideFab />}
           {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}
           {user && <CelebrationConfetti soundEnabled={user.soundEnabled} />}
           <Toaster theme={appearance?.mode ?? "dark"} position="bottom-center" richColors />
