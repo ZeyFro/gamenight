@@ -86,6 +86,14 @@ async function sellableNow(cardIds: string[]): Promise<(offer: ShopOfferPreview)
   };
 }
 
+/** Offres de la semaine courante SI elle est déjà publiée et vendable, pour l'annonce de l'accueil. Ne publie jamais rien ; éteint, ne lit rien. */
+export async function readPublishedWeekOffers(now: Date): Promise<ShopOfferView[]> {
+  if (!isShopRotationEnabled()) return [];
+  const offers = await publishedOffers(prisma, getShopWeek(now).weekKey);
+  const isSellable = await sellableNow(offers.filter((offer) => offer.kind === "WEEKLY_CARD").map((offer) => offer.itemId));
+  return offers.filter(isSellable);
+}
+
 /** Boutique de la semaine courante (publiée au besoin) et aperçu calculé de la suivante. Éteint : `{ enabled: false }` sans aucune lecture. */
 export async function getShopRotation(now: Date = new Date(), catalogue: readonly ShopOfferInput[] = SHOP_ROTATION_CATALOGUE): Promise<ShopRotation> {
   if (!isShopRotationEnabled()) return { enabled: false };

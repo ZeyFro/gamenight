@@ -87,6 +87,8 @@ model User {
   quickPollVotes CommunityQuickPollVote[]
   gameEpitaphs CommunityGameEpitaph[]
   communityExpressions CommunityExpression[]
+  ideas Idea[]
+  ideaSupports IdeaSupport[]
   communityHighlights CommunityHighlight[]
   availabilityPollsCreated SessionAvailabilityPoll[] @relation("AvailabilityPollCreator")
   communityDatesCreated CommunityDate[] @relation("CommunityDateCreator")
@@ -253,6 +255,7 @@ model User {
   fragmentBalances      FragmentBalance[]
   missionAssignments    MissionAssignment[]
   shopPurchases         ShopPurchase[]
+  seasonPassClaims      SeasonPassClaim[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -1212,6 +1215,8 @@ enum XpReason {
   STEAM_PLAY
   // R04 : bonus unique par (soirée, joueur) quand une soirée est validée (VOTING vers SCHEDULED), sourceId = id de la soirée, voir `session-validated-bonus.ts`.
   SESSION_VALIDATED_BONUS
+  // S01 : palier XP du pass de saison, sourceId = `season-pass:<communauté>:<début de saison>:<palier>`, voir src/lib/season-pass/.
+  SEASON_PASS
 }
 
 // Résultat "générique" d'une soirée (Axe 2) : podium 1er/2e/3e facultatif
@@ -1795,6 +1800,8 @@ enum NotificationType {
   // `Notification` nulle part ailleurs dans cette app).
   INSTANT_SESSION_INVITE
   WISHLIST_PRICE_DROP
+  // V02 : l'état d'une idée a changé (boîte à idées), pour son auteur seulement.
+  IDEA_STATUS
 }
 
 model Notification {
@@ -3263,6 +3270,7 @@ model Community {
   discordActivityGameVotes DiscordActivityGameVote[]
   gameEpitaphs CommunityGameEpitaph[]
   expressions CommunityExpression[]
+  ideas Idea[]
   highlights CommunityHighlight[]
   availabilityPolls SessionAvailabilityPoll[]
   dates CommunityDate[]
@@ -3973,6 +3981,51 @@ model CommunityGameEpitaph {
 
   @@unique([communityId, gameId])
   @@index([communityId, createdAt])
+}
+
+// V02 : boîte à idées (src/lib/idea-box/). Interrupteur IDEA_BOX_ENABLED éteint par défaut.
+enum IdeaStatus {
+  NEW
+  REVIEWING
+  ACCEPTED
+  DONE
+  REFUSED
+}
+
+model Idea {
+  id            String     @id @default(cuid())
+  communityId   String
+  community     Community  @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title         String     @db.VarChar(80)
+  body          String     @db.VarChar(500)
+  status        IdeaStatus @default(NEW)
+  // Mot d'explication, présent seulement si l'idée est refusée.
+  refusalReason String?    @db.VarChar(300)
+  // Masquée par un admin : visible des admins seulement.
+  hiddenAt      DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  supports IdeaSupport[]
+
+  @@unique([id, communityId])
+  @@index([communityId, createdAt])
+  @@index([authorId])
+}
+
+// Un soutien au plus par personne et par idée ; le retirer supprime la ligne. La clé étrangère double empêche un soutien d'un autre serveur.
+model IdeaSupport {
+  communityId String
+  ideaId      String
+  idea        Idea     @relation(fields: [ideaId, communityId], references: [id, communityId], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([ideaId, userId])
+  @@index([userId])
 }
 
 model CommunityExpression {
@@ -4718,6 +4771,7 @@ enum BoosterSource {
   ADMIN
   MISSION_CHEST
   SHOP_ROTATION
+  SEASON_PASS
 }
 
 enum CardGrantSource {
@@ -4939,4 +4993,38 @@ model ShopPurchase {
   @@unique([communityId, userId, weekKey, itemId])
   @@index([userId])
   @@index([offerId])
+}
+
+// S01 : récompense de palier du pass de saison déjà donnée. La clé unique (communauté, membre, saison, palier) garantit une seule récupération, manuelle ou
+// automatique (`automatic`, attribution de fin de saison). `kind`, `amount` et `rarity` copient la récompense donnée : le barème peut changer ensuite.
+// Les POINTS ne sont pas stockés : ils se recalculent depuis les missions, le ledger d'XP et les étages. Interrupteur SEASON_PASS_ENABLED éteint par défaut.
+model SeasonPassClaim {
+  id            String    @id @default(cuid())
+  communityId   String
+  userId        String
+  seasonStartAt DateTime
+  tier          Int
+  kind          String    @db.VarChar(16)
+  amount        Int
+  rarity        String?   @db.VarChar(16)
+  automatic     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, seasonStartAt, tier])
+  @@index([userId])
+}
+
+// S01 : saison pendant laquelle le pass a été allumé dans une communauté. Sans cette ligne, une saison finie AVANT l'allumage ne distribue rien.
+// `settledTiers` : paliers dont l'attribution de fin de saison est terminée ; un palier bloqué (cosmétique non validé, TCG éteint) n'y entre pas et sera
+// donné plus tard, une fois débloqué.
+model SeasonPassSeason {
+  communityId   String
+  seasonStartAt DateTime
+  seasonName    String   @db.VarChar(80)
+  openedAt      DateTime @default(now())
+  settledTiers  Int[]    @default([])
+
+  @@id([communityId, seasonStartAt])
 }

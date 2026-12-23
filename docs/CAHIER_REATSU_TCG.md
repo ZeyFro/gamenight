@@ -82,7 +82,7 @@ Deux échelles séparées : les étages donnent le rang de la Tour, l'XP donne l
 
 | Ligne | Fonction | Détail | État |
 | --- | --- | --- | --- |
-| S01 | Pass de saison gratuit | Un seul pass, gratuit, jamais payant. Suit les saisons de la Tour (S1 du 4 janvier au 28 mars 2027), 30 paliers. Généré automatiquement chaque saison : boosters, fragments et bonus d'XP récurrents, plus un thème de saison (nom, couleurs) décliné sur des modèles de cadres, titres et bannières validés une fois par Maxime. Maxime peut ajouter 2 ou 3 pièces exclusives à la main | ⬜ |
+| S01 | Pass de saison gratuit | Un seul pass, gratuit, jamais payant. Suit les saisons de la Tour (S1 du 1er décembre 2026 au 31 mars 2027), 30 paliers. Généré automatiquement chaque saison : boosters, fragments et bonus d'XP récurrents, plus un thème de saison (nom, couleurs) décliné sur des modèles de cadres, titres et bannières validés une fois par Maxime. Maxime peut ajouter 2 ou 3 pièces exclusives à la main | ⬜ |
 | S02 | Guerre des factions | Les factions sont les familles existantes | ⬜ |
 | S03 | Wrapped annuel | Bilan de l'année de chaque joueur et du serveur | ⬜ |
 

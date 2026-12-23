@@ -158,6 +158,8 @@ Source de vérité : `src/lib/account-deletion-plan.ts`. Le test `src/lib/accoun
 | `CommunityQuickPoll.createdById` | Conservé | catalogue ou contenu partagé de la communauté : sans lien identifiant, auteur affiché « Ancien membre » |
 | `CommunityQuickPollVote.userId` | Supprimé | votes de la personne aux sondages éclair |
 | `CommunityGameEpitaph.createdById` | Conservé | catalogue ou contenu partagé de la communauté : sans lien identifiant, auteur affiché « Ancien membre » |
+| `Idea.authorId` | Conservé | catalogue ou contenu partagé de la communauté : sans lien identifiant, auteur affiché « Ancien membre » |
+| `IdeaSupport.userId` | Supprimé | soutiens de la personne dans la boîte à idées |
 | `CommunityExpression.createdById` | Conservé | catalogue ou contenu partagé de la communauté : sans lien identifiant, auteur affiché « Ancien membre » |
 | `CommunityHighlight.createdById` | Conservé | catalogue ou contenu partagé de la communauté : sans lien identifiant, auteur affiché « Ancien membre » |
 | `CommunityDate.createdById` | Conservé | catalogue ou contenu partagé de la communauté : sans lien identifiant, auteur affiché « Ancien membre » |
