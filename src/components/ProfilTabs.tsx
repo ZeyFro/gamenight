@@ -44,7 +44,7 @@ export function ProfilTabs({ showCustomization = false, showAccount = false }: {
                   <Link
                     href={page.href}
                     aria-current={current ? "page" : undefined}
-                    className={`gn-touch-target inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                    className={`gn-touch-target relative inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
                       current ? "border-accent bg-accent/10 text-foreground" : "border-border text-muted hover:text-foreground"
                     }`}
                   >

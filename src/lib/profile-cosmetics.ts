@@ -93,15 +93,20 @@ const shop = (price: number): Acquisition => ({ mode: "SHOP", price });
 const retiredShop = (price: number): Acquisition => ({ mode: "SHOP", price, retired: true });
 const earned = (rule: EarnRule, hint: string): Acquisition => ({ mode: "EARNED", rule, hint });
 
+/** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
+const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
+
 /**
- * Les 24 auras (`src/lib/auras.ts`). Boutique de la semaine : prix de la rareté. Toutes les autres, Sommet compris : règle
- * `manual`, donc ni vendues ni gagnées automatiquement tant que leur condition n'est pas décidée.
+ * Les 24 auras (`src/lib/auras.ts`). Boutique de la semaine : prix de la rareté. Les autres ne sont jamais vendues : « Poussière
+ * cosmique » est une récompense d'album ; le reste, Sommet compris, garde la règle `manual` (condition pas encore décidée).
  */
 const AURA_COSMETICS: readonly ProfileCosmetic[] = AURAS.map((aura) => ({
   id: aura.id, kind: "FRAME_FX", name: aura.name, description: aura.description,
   acquisition: aura.source === "SHOP"
     ? { mode: "SHOP", price: AURA_SHOP_PRICES[aura.rarity], rotationOnly: true }
-    : earned({ type: "manual" }, aura.source === "SUMMIT" ? "Aura du Sommet : elle se gagne, elle ne s'achète jamais." : "Récompense à venir, jamais en vente."),
+    : aura.id === "aura-poussiere-cosmique"
+      ? albumReward
+      : earned({ type: "manual" }, aura.source === "SUMMIT" ? "Aura du Sommet : elle se gagne, elle ne s'achète jamais." : "Récompense à venir, jamais en vente."),
 }));
 
 export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
@@ -176,7 +181,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "ptitle-challenger", kind: "PROFILE_TITLE", name: "Relève-défis", description: "Titre gagné avec 5 défis validés.", acquisition: earned({ type: "challenges", min: 5 }, "Faire valider 5 défis.") },
   { id: "ptitle-veteran", kind: "PROFILE_TITLE", name: "Vétéran de saison", description: "Titre gagné avec 2 saisons terminées.", acquisition: earned({ type: "seasons", min: 2 }, "Terminer 2 saisons Tower.") },
   { id: "ptitle-champion", kind: "PROFILE_TITLE", name: "Champion de tournoi", description: "Titre gagné avec 3 tournois remportés.", acquisition: earned({ type: "tournamentWins", min: 3 }, "Remporter 3 tournois.") },
-  { id: "ptitle-album", kind: "PROFILE_TITLE", name: "Maître de l'album", description: "Titre gagné en complétant l'album d'un jeu.", acquisition: earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.") },
+  { id: "ptitle-album", kind: "PROFILE_TITLE", name: "Maître de l'album", description: "Titre gagné en complétant l'album d'un jeu.", acquisition: albumReward },
   { id: "ptitle-supporter", kind: "PROFILE_TITLE", name: "Soutien de la Tour", description: "Titre exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   { id: "ptitle-collector", kind: "PROFILE_TITLE", name: "Collectionneur", description: "Titre de la boutique XP.", acquisition: shop(300) },
   { id: "ptitle-last-game", kind: "PROFILE_TITLE", name: "Dernière partie, promis", description: "Titre à acheter en boutique.", acquisition: shop(300) },

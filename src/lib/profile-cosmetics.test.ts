@@ -107,10 +107,18 @@ describe("catalogue", () => {
       expect(getPurchasableItem(aura.id), aura.id).toBeNull();
       expect(profileShopItems().some((sold) => sold.id === aura.id), aura.id).toBe(false);
       expect(weekly.has(aura.id), aura.id).toBe(aura.source === "SHOP");
-      expect(isAwaitingRule(item), aura.id).toBe(aura.source !== "SHOP");
+      expect(isAwaitingRule(item), aura.id).toBe(aura.source !== "SHOP" && aura.id !== "aura-poussiere-cosmique");
       expect(everything, aura.id).not.toContain(aura.id);
     }
     expect(AURAS.filter((aura) => aura.rarity === "SUMMIT").map((aura) => [aura.id, weekly.has(aura.id)])).toEqual([["aura-singularite", false]]);
+  });
+
+  it("aura d’album : légendaire, gagnée avec un jeu complet, même texte que le titre, ni vendue ni en rotation", () => {
+    const aura = getProfileCosmetic("aura-poussiere-cosmique")!;
+    expect(aura.acquisition).toEqual({ mode: "EARNED", rule: { type: "completedAlbums", min: 1 }, hint: "Compléter à 100 % l’album d’un jeu, cartes exclusives comprises.".replaceAll("’", "'") });
+    expect(getProfileCosmetic("ptitle-album")!.acquisition).toEqual(aura.acquisition);
+    expect(AURAS.find((item) => item.id === aura.id)).toMatchObject({ rarity: "LEGENDARY", source: "COLLECTION" });
+    expect(profileRotationItems().map((item) => item.id)).not.toContain(aura.id);
   });
 
   it("couvre les types demandés, avec des éléments gagnés, achetables et exclusifs boosters", () => {
@@ -180,7 +188,7 @@ describe("règles gagnées", () => {
     expect(earnedKeysFor({ ...none, challengesValidated: 5 })).toContain("ptitle-challenger");
   });
   it("attribue par albums complétés, seulement quand ce nombre est fourni", () => {
-    expect(earnedKeysFor({ ...none, completedAlbums: 1 })).toEqual(["ptitle-album"]);
+    expect(earnedKeysFor({ ...none, completedAlbums: 1 })).toEqual(["aura-poussiere-cosmique", "ptitle-album"]);
     expect(earnedKeysFor({ ...none, completedAlbums: 0 })).toEqual([]);
   });
   it("ne distribue jamais les exclusifs boosters ni les éléments de boutique", () => {
