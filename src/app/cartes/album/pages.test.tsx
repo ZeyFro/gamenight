@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ games: vi.fn(), game: vi.fn(), rewards: vi.fn() }));
 vi.mock("../reads", () => ({ getAlbumGamesScreen: mocks.games, getAlbumGameScreen: mocks.game, getAlbumRewardsScreen: mocks.rewards }));
@@ -49,4 +50,46 @@ it("la clé est décodée une fois", async () => {
   mocks.game.mockResolvedValue({ state: "disabled" });
   await expect(gamePage("cl%C3%A9%20sp%C3%A9ciale")).rejects.toThrow("NOT_FOUND");
   expect(mocks.game).toHaveBeenCalledWith("clé spéciale");
+});
+
+describe("V6", () => {
+  const completion = { owned: 1, total: 2, missing: 1, percent: 50 };
+  const game = (key: string) => ({ key, name: `Jeu ${key}`, completion, missingExclusive: 0, byRarity: [], retiredOwned: 0 });
+  const rewards = { state: "ok", completedGames: [], badges: [], cosmetics: [] };
+  beforeEach(() => {
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    vi.stubEnv("V6_ENABLED", "true");
+    mocks.rewards.mockResolvedValue(rewards);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("l'album ouvre un jeu et propose les autres ; une récompense due est toujours donnée", async () => {
+    mocks.games.mockResolvedValue({ state: "ok", games: [game("a"), game("b")], overall: completion, missingExclusive: 0 });
+    mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [] });
+    const html = renderToString(await AlbumPage());
+    expect(mocks.game).toHaveBeenCalledWith("a");
+    expect(mocks.rewards).toHaveBeenCalledTimes(1);
+    expect(html).toContain("v6-album");
+    expect(html).toContain('href="/cartes/album/b"');
+  });
+
+  it("la page d'un jeu garde le choix des autres jeux", async () => {
+    mocks.games.mockResolvedValue({ state: "ok", games: [game("a"), game("b")], overall: completion, missingExclusive: 0 });
+    mocks.game.mockResolvedValue({ state: "ok", game: game("b"), cards: [] });
+    const html = renderToString(await gamePage("b"));
+    expect(html).toContain('href="/cartes/album/a"');
+    expect(html).toContain("v6-album");
+  });
+
+  it("catalogue vide : un message, aucune lecture de jeu", async () => {
+    mocks.games.mockResolvedValue({ state: "ok", games: [], overall: completion, missingExclusive: 0 });
+    expect(renderToString(await AlbumPage())).toContain("Aucune carte à collectionner");
+    expect(mocks.game).not.toHaveBeenCalled();
+  });
+
+  it("éteinte : l'écran actuel", async () => {
+    vi.stubEnv("V6_ENABLED", "");
+    mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [] });
+    expect(renderToString(await gamePage("a"))).not.toContain("v6-");
+  });
 });
