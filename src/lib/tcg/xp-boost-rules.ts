@@ -27,7 +27,10 @@ export function applyXpPercent(amount: number, percent: number): number {
   return amount + Math.floor((amount * percent + 50) / 100);
 }
 
-/** Motifs d'XP que le boost de carte ne touche jamais : le remboursement d'une mise (le bonus créerait de l'XP à partir de rien). */
+/**
+ * Motifs d'XP que le boost de carte ne touche jamais : le remboursement d'une mise (le bonus créerait de l'XP à partir de rien) et les paliers du
+ * pass de saison (montant fixe : on ne garde pas ses paliers pour les récupérer pendant un boost).
+ */
 export function cardBoostAppliesTo(reason: string): boolean {
-  return reason !== "XP_BET_WON";
+  return reason !== "XP_BET_WON" && reason !== "SEASON_PASS";
 }
