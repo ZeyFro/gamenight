@@ -11,7 +11,6 @@ import { ButtonLink } from "@/components/ui/Button";
 import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
 import { plural } from "@/lib/plural";
 import { PROFIL_ONGLETS } from "@/lib/profil-onglets";
-import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import type { ProfileMember, ProfileV6 } from "@/lib/profile-v6";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { formatSteamActivityLabel } from "@/lib/steam";
@@ -39,7 +38,8 @@ export function V6ProfileOverview({ user, data, nextSession, lastActivity, figur
   const { identity: { presentation }, booster, honours, tower, globalRank } = data;
   const steam = user.steamId64 ? formatSteamActivityLabel(user.lastPlayedGame, user.lastPlayedAt, nowMs()) : null;
   const distinguished = booster.kind === "ACTIVE" || tower || honours.active.length > 0 || honours.badges.length > 0 || (presentation?.showcase.length ?? 0) > 0;
-  const open = { customization: isProfileCustomizationEnabled(), account: isAccountDeletionEnabled() };
+  // V6 : la personnalisation est dans la boutique, qui a déjà son lien.
+  const open = { customization: false, account: isAccountDeletionEnabled() };
   return <>
     {distinguished && <Panel title="Mes distinctions">
       <div className="v6-profil-honours">

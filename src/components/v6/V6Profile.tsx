@@ -57,7 +57,7 @@ export function V6Profile({ identity, stillBannerUrl, xpLifetime, showcase, stat
         </div>
         <div className="v6-cover-id"><h1><StyledName name={name} view={presentation} /></h1><p>{title}</p>
           <div className="v6-xp"><span>Niveau {level}</span><i className="v6-bar"><i style={{ width: `${xp.fraction * 100}%` }} /></i><span>{number.format(xp.needed - xp.earned)} XP avant le {level + 1}</span></div>
-          <div className="v6-row"><ButtonLink href="/profil/boutique" variant="primary">Personnaliser</ButtonLink><ButtonLink href="/profil/parametres">Réglages</ButtonLink></div>
+          <div className="v6-row"><ButtonLink href="/profil/boutique?vue=moi" variant="primary">Personnaliser</ButtonLink><ButtonLink href="/profil/parametres">Réglages</ButtonLink></div>
         </div>
         <div className="v6-cover-grade"><GradeBadge grade={rank.name as GradeName} size={168} /><b>{rank.name}</b></div>
       </ProfileCosmeticsRoot>

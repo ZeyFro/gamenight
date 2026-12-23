@@ -51,7 +51,7 @@ describe("montée dans la Tour", () => {
 
   it("niveau 13 : mêmes nombres que la maquette", () => {
     const html = render(7400);
-    for (const text of ["Niveau 13", "1 050 XP avant le 14", "10 650 XP avant Platine"]) expect(html).toContain(text);
+    for (const text of ['href="/profil/boutique?vue=moi"', "Niveau 13", "1 050 XP avant le 14", "10 650 XP avant Platine"]) expect(html).toContain(text);
   });
 });
 

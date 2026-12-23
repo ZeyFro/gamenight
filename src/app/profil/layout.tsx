@@ -83,10 +83,10 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
 
   const level = levelForXp(user.xpLifetime);
   const rank = rankForLevel(level);
-  // V6 : `/profil` porte sa propre bannière (lue par la page) ; les sous-pages gardent leurs onglets. Rien d'autre à lire ici.
+  // V6 : `/profil` et la boutique sont des écrans complets ; les autres sous-pages gardent leurs onglets. Rien d'autre à lire ici.
   if (isV6Enabled()) {
     return (
-      <V6ProfilFrame name={user.discordName} rank={rank} showCustomization={isProfileCustomizationEnabled()} showAccount={isAccountDeletionEnabled()}>
+      <V6ProfilFrame name={user.discordName} rank={rank} showAccount={isAccountDeletionEnabled()}>
         {children}
       </V6ProfilFrame>
     );

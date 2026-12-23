@@ -64,6 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     for (const text of ["Aucune soirée prévue", "Aucune activité", "Copier le lien", "Message Discord", "Modifier mon profil", "Ma config PC", "Se déconnecter", "Rang global"]) expect(html).toContain(text);
     expect(html).toContain('href="/profil/jeux#pc-config"');
     expect(html).not.toMatch(/NaN|Infinity|undefined/);
+    expect(html).not.toContain("/profil/personnalisation");
     const { PROFIL_ONGLETS } = await import("@/lib/profil-onglets");
     for (const page of PROFIL_ONGLETS.flatMap(({ sousPages }) => sousPages).filter(({ href, flag }) => !flag && href !== "/profil")) expect(html).toContain(`href="${page.href}"`);
   });

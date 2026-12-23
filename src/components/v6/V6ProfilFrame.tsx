@@ -7,10 +7,12 @@ import { usePathname } from "next/navigation";
 import { ProfilTabs } from "@/components/ProfilTabs";
 import { Skeleton } from "@/components/ui/Skeleton";
 
+/** Écrans complets : ils portent leur propre `.v6-page`. */
+const FULL_SCREENS: ReadonlySet<string> = new Set(["/profil", "/profil/boutique"]);
+
 interface V6ProfilFrameProps {
   name: string;
   rank: { name: string; colorClass: string };
-  showCustomization: boolean;
   showAccount: boolean;
   children: ReactNode;
 }
@@ -30,11 +32,11 @@ function scrollToAnchor() {
   return stop;
 }
 
-/** Pages du profil dans le cadre V6. `/profil` est un écran complet (V6Profile) ; ses sous-pages gardent retour, nom, grade et onglets. */
-export function V6ProfilFrame({ name, rank, showCustomization, showAccount, children }: V6ProfilFrameProps) {
+/** Pages du profil dans le cadre V6. Les sous-pages gardent retour, nom, grade et onglets, sans « Personnalisation » : elle est dans la boutique. */
+export function V6ProfilFrame({ name, rank, showAccount, children }: V6ProfilFrameProps) {
   const pathname = usePathname();
   useEffect(() => scrollToAnchor(), [pathname]);
-  if (pathname === "/profil") return children;
+  if (FULL_SCREENS.has(pathname)) return children;
   return (
     <div className="v6-page">
       <div className="flex flex-wrap items-center gap-3">
@@ -42,15 +44,15 @@ export function V6ProfilFrame({ name, rank, showCustomization, showAccount, chil
         <span className="text-sm font-semibold text-foreground">{name}</span>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${rank.colorClass}`}>{rank.name}</span>
       </div>
-      <ProfilTabs showCustomization={showCustomization} showAccount={showAccount} />
+      <ProfilTabs showAccount={showAccount} />
       {children}
     </div>
   );
 }
 
-/** Attente : la bannière n'est annoncée que sur `/profil`, les sous-pages n'en ont pas. */
+/** Attente : un écran complet annonce sa page, une sous-page seulement son contenu. */
 export function V6ProfilLoading() {
-  if (usePathname() !== "/profil") return <Skeleton className="h-64 w-full" />;
+  if (!FULL_SCREENS.has(usePathname())) return <Skeleton className="h-64 w-full" />;
   return (
     <div className="v6-page">
       <Skeleton className="h-[290px] w-full" />

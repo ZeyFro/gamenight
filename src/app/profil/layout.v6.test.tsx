@@ -15,11 +15,12 @@ import ProfilLayout from "./layout";
 
 const layout = async () => renderToStaticMarkup(await ProfilLayout({ children: <p>PAGE</p> }));
 
-beforeEach(() => { vi.clearAllMocks(); mocks.pathname = "/profil"; vi.stubEnv("NEW_DESIGN_ENABLED", "true"); vi.stubEnv("V6_ENABLED", "true"); });
+beforeEach(() => { vi.clearAllMocks(); mocks.pathname = "/profil"; vi.stubEnv("NEW_DESIGN_ENABLED", "true"); vi.stubEnv("V6_ENABLED", "true"); vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true"); });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("cadre du profil", () => {
-  it("allumé, /profil : la page seule, sans seconde bannière, sans onglets en double ni lecture", async () => {
+  it.each(["/profil", "/profil/boutique"])("allumé, %s : la page seule, sans en-tête, sans onglets ni lecture", async (pathname) => {
+    mocks.pathname = pathname;
     expect(await layout()).toBe("<p>PAGE</p>");
     expect(mocks.read).not.toHaveBeenCalled();
   });
@@ -30,6 +31,8 @@ describe("cadre du profil", () => {
     expect(html).toMatch(/^<div class="v6-page">/);
     for (const text of ["← Aperçu du profil", "Moi", "Or", 'aria-label="Onglets du profil"', "PAGE"]) expect(html).toContain(text);
     expect(html).not.toContain("gn-identity");
+    expect(html).toContain("/profil/boutique");
+    expect(html).not.toContain("/profil/personnalisation");
   });
 
   it("éteint : l'en-tête actuel, inchangé", async () => {
@@ -40,8 +43,8 @@ describe("cadre du profil", () => {
     expect(renderToStaticMarkup(<Loading />)).not.toContain("v6-");
   });
 
-  it("allumé : l'attente n'annonce une bannière que sur /profil", () => {
-    expect(renderToStaticMarkup(<Loading />)).toContain("v6-page");
+  it("allumé : l'attente n'annonce une page entière que sur les écrans complets", () => {
+    for (const pathname of ["/profil", "/profil/boutique"]) { mocks.pathname = pathname; expect(renderToStaticMarkup(<Loading />)).toContain("v6-page"); }
     mocks.pathname = "/profil/badges";
     expect(renderToStaticMarkup(<Loading />)).not.toContain("v6-page");
   });
