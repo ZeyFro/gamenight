@@ -1,0 +1,32 @@
+/* Boutique V6, ajouts de l'app : v6.css reste la copie exacte de la maquette. */
+/* Cibles tactiles et focus */
+html.gn-v5 .v6-try:focus { outline: none; }
+html.gn-v5 .v6-try:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+html.gn-v5 .v6-shop-item { position: relative; }
+/* Au clavier, l'objet choisi est après l'essayage : ce lien y ramène. Invisible hors du focus. */
+html.gn-v5 .v6-shop-jump { position: absolute; z-index: 3; inset: auto 8px 8px; min-height: 44px; display: grid; place-items: center; border-radius: 11px; font-size: 13px; font-weight: 700; color: var(--gn-on-brand); background: var(--gn-brand); }
+html.gn-v5 .v6-shop-jump:not(:focus) { width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+/* Objets absents de la maquette : anciens cadres, bannières, booster et carte de la semaine */
+html.gn-v5 .v6-shop-extra { margin-top: 10px; font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-shop-frame { position: relative; display: grid; place-items: center; }
+html.gn-v5 .v6-shop-frame > .pc-frame { inset: -10px; }
+html.gn-v5 .v6-shop-ring { display: grid; padding: 5px; border: 3px solid; border-radius: 50%; }
+html.gn-v5 .v6-shop-banner { width: 86%; height: 74px; margin: 0; }
+/* Sous la boutique : ce que les pages actuelles font et que la maquette ne montre pas */
+html.gn-v5 .v6-shop-settings { display: grid; gap: var(--v6-gap); }
+html.gn-v5 .v6-shop-settings :is(h2, summary) { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-shop-settings h2 { margin-bottom: 6px; }
+html.gn-v5 .v6-shop-settings summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
+html.gn-v5 .v6-shop-settings summary::-webkit-details-marker { display: none; }
+html.gn-v5 .v6-shop-settings summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+html.gn-v5 .v6-shop-settings details[open] > summary::after { transform: rotate(-135deg); }
+html.gn-v5 .v6-shop-next { display: grid; margin-top: 10px; }
+html.gn-v5 .v6-shop-next li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--v6-line); font-size: 14px; }
+html.gn-v5 .v6-shop-next small { display: block; color: var(--muted); }
+html.gn-v5 .v6-shop-next li > b { white-space: nowrap; color: var(--accent); }
+html.gn-v5 .v6-shop-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 14px; margin-top: 10px; }
+html.gn-v5 .v6-shop-badges label { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 14px; }
+html.gn-v5 .v6-shop-badges input { flex: none; width: 18px; height: 18px; accent-color: var(--gn-brand); }
+/* Cartes miniatures : la vraie bannière en bandeau, le thème reste visible dessous */
+html.gn-v5 .v6-object-card > .gn-identity-banner { position: absolute; inset: 0 0 auto; width: 100%; height: 46px; object-fit: cover; opacity: 1; mask-image: none; }
+html.gn-v5 .v6-object-card > :is(.aura-portrait, b) { position: relative; z-index: 1; }
