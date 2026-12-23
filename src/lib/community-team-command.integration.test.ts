@@ -574,19 +574,33 @@ describe.skipIf(!TEST_DATABASE_URL)("/equipe : gestion d'équipe (PostgreSQL iso
       const extraStart = 10;
       const everyone: number[] = [];
       for (let n = extraStart; n < extraStart + 60; n++) { await addUser(n); everyone.push(n); }
-      const started = Date.now();
-      for (const n of everyone.slice(0, 49)) expect(await invite(CREATOR, did(n)), `invitation ${n}`).toContain("Invitation envoyée");
-      // Rafale : bien plus rapide qu'une invitation par seconde, sans blocage.
-      expect(Date.now() - started).toBeLessThan(49_000);
-      expect(await db.communityTeamInvitation.count({ where: { status: "PENDING" } })).toBe(49);
-      expect(await db.notificationDelivery.count({ where: { channel: "DISCORD_DM", status: "PENDING" } })).toBe(49);
-      // Chaque destinataire reçoit UN MP : très loin du plafond de 20 MP par jour et par destinataire.
-      expect(await db.notificationDelivery.count({ where: { status: "SKIPPED" } })).toBe(0);
-      // Le 51e (un dernier invité) est encore invitable tant que l'équipe n'est pas pleine, puis la limite de débit (60 par minute) s'applique.
-      for (const n of everyone.slice(49, 60)) expect(await invite(CREATOR, did(n))).toContain("Invitation envoyée");
       const lastExtra = 70;
-      await addUser(lastExtra);
-      expect(await invite(CREATOR, did(lastExtra))).toContain("Trop d’invitations");
+      // Une rafale peut franchir une minute civile, même en quelques millisecondes.
+      // Fixer uniquement l'horloge du quota teamInvite, sans simuler le compteur SQL
+      // ni l'horloge réelle qui mesure les 49 premières invitations.
+      const limits = await import("./shared-rate-limit");
+      const check = limits.checkSharedRateLimit;
+      const minute = limits.rateLimitWindowStart(Date.now(), 60_000).getTime();
+      const quota = vi.spyOn(limits, "checkSharedRateLimit").mockImplementation(
+        (userId, action, options, now, client) =>
+          check(userId, action, options, action === "teamInvite" ? minute : now, client),
+      );
+      try {
+        const started = Date.now();
+        for (const n of everyone.slice(0, 49)) expect(await invite(CREATOR, did(n)), `invitation ${n}`).toContain("Invitation envoyée");
+        // Rafale : bien plus rapide qu'une invitation par seconde, sans blocage.
+        expect(Date.now() - started).toBeLessThan(49_000);
+        expect(await db.communityTeamInvitation.count({ where: { status: "PENDING" } })).toBe(49);
+        expect(await db.notificationDelivery.count({ where: { channel: "DISCORD_DM", status: "PENDING" } })).toBe(49);
+        // Chaque destinataire reçoit UN MP : très loin du plafond de 20 MP par jour et par destinataire.
+        expect(await db.notificationDelivery.count({ where: { status: "SKIPPED" } })).toBe(0);
+        // Le 51e (un dernier invité) est encore invitable tant que l'équipe n'est pas pleine, puis la limite de débit (60 par minute) s'applique.
+        for (const n of everyone.slice(49, 60)) expect(await invite(CREATOR, did(n))).toContain("Invitation envoyée");
+        await addUser(lastExtra);
+        expect(await invite(CREATOR, did(lastExtra))).toContain("Trop d’invitations");
+      } finally {
+        quota.mockRestore();
+      }
 
       // 49 acceptations par bouton : chacune demande l'accès au salon (un événement « member » par personne).
       for (const n of everyone.slice(0, 49)) {
