@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import "./v6-cadre.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SectionTabs } from "@/components/SectionTabs";

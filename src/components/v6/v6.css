@@ -7,7 +7,7 @@ html.gn-v5 {
 
 /* ─── Cadre ─── */
 .v6-main { min-height: 100vh; padding: 68px 0 96px; }
-.v6-topbar { position: fixed; z-index: 35; inset: 0 0 auto 0; height: 68px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 clamp(14px, 3vw, 40px); background: color-mix(in srgb, var(--background) 84%, transparent); backdrop-filter: blur(20px); border-bottom: 1px solid var(--gn-edge); }
+.v6-topbar { position: fixed; z-index: 20; inset: 0 0 auto 0; height: 68px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 clamp(14px, 3vw, 40px); background: color-mix(in srgb, var(--background) 84%, transparent); backdrop-filter: blur(20px); border-bottom: 1px solid var(--gn-edge); }
 .v6-brand-mobile { margin-right: auto; font-size: 18px; }
 .v6-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--muted); }
 .v6-icon svg { width: 21px; height: 21px; }
@@ -20,22 +20,9 @@ html.gn-v5 {
 .v6-dot { margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--gn-brand); box-shadow: 0 0 10px var(--gn-brand); }
 .v6-side-me { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--v6-fill); font-size: 13px; }
 .v6-side-me small { display: block; color: var(--muted); }
-.v6-bottom { position: fixed; z-index: 35; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--background) 92%, transparent); backdrop-filter: blur(20px); border-top: 1px solid var(--gn-edge); }
+.v6-bottom { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--background) 92%, transparent); backdrop-filter: blur(20px); border-top: 1px solid var(--gn-edge); }
 .v6-bottom a { min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .v6-bottom a[aria-current] { color: var(--accent); box-shadow: inset 0 2px var(--gn-brand); }
-
-/* Cadre, ajouts de l'app : le serveur, « Plus », le pied de page et les noms longs ne sont pas dans la maquette. */
-.v6-sidebar { overflow-y: auto; scrollbar-width: none; }
-.v6-side-me > span { min-width: 0; }
-.v6-side-me b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v6-more-side { width: 100%; margin-bottom: 8px; }
-.v6-more-top { position: relative; }
-.v6-more-top .v6-dot { position: absolute; top: 9px; right: 7px; }
-.v6-server { display: none; margin-right: auto; }
-.v6-more { position: fixed; z-index: 60; inset: auto 0 0; max-height: 85dvh; overflow-y: auto; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; border: 1px solid var(--gn-edge); background: var(--surface); box-shadow: 0 -16px 50px #0008; }
-.v6-more .v6-head { margin-bottom: 4px; font-size: 19px; }
-.v6-more nav > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; margin-top: 10px; }
-.v6-more .gn-eyebrow { grid-column: 1 / -1; padding: 0 12px; }
 
 /* ─── Briques ─── */
 .v6-page { width: 100%; max-width: 1260px; margin: 0 auto; padding: 24px clamp(14px, 3vw, 40px); display: flex; flex-direction: column; gap: var(--v6-gap); }
@@ -209,18 +196,7 @@ html.gn-v5 .v6-cover-card .gn-button-secondary, html.gn-v5[data-gn-mode="light"]
 @media (min-width: 1024px) {
   .v6-main { margin-left: 218px; padding-bottom: 40px; }
   .v6-topbar { left: 218px; }
-  .v6-brand-mobile, .v6-bottom, .v6-more-top { display: none; }
-  .v6-foot { margin-left: 218px; }
-  .v6-server { display: block; }
-  .v6-more { inset: auto auto 15px 233px; width: 380px; max-height: calc(100dvh - 30px); border-radius: 20px; padding-bottom: 16px; }
-}
-/* Téléphone : la maquette remplit déjà la barre du haut ; ses espaces se resserrent pour loger « Plus » sans rien retirer. */
-@media (max-width: 480px) {
-  .v6-topbar { gap: 0; padding-right: 4px; }
-  .v6-topbar .v6-xp-pill { padding: 0 4px; }
-}
-@media (max-width: 374px) {
-  .v6-brand-mobile .gn-moon > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .v6-brand-mobile, .v6-bottom { display: none; }
 }
 @media (max-width: 1180px) {
   .v6-studio { grid-template-columns: 270px minmax(0, 1fr); }

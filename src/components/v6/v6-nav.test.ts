@@ -43,12 +43,13 @@ describe("navigation du cadre V6", () => {
   });
 });
 
-it("v6.css ne vise que des classes v6 : sans composant V6, aucune page ne change", () => {
-  const css = readFileSync("src/components/v6/v6.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+it.each(["v6.css", "v6-cadre.css"])("%s ne vise que des classes v6 : sans composant V6, aucune page ne change", (file) => {
+  const css = readFileSync(`src/components/v6/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const selectors = [...css.matchAll(/([^{}]+)\{/g)].map(([, selector]) => selector.trim()).filter((selector) => !selector.startsWith("@"));
-  expect(selectors.length).toBeGreaterThan(150);
-  // Une virgule hors parenthèses sépare deux sélecteurs : chacun doit nommer une classe v6. Le premier bloc ne pose que des variables --v6-*.
+  expect(selectors.length).toBeGreaterThan(20);
+  // Une virgule hors parenthèses sépare deux sélecteurs : chacun doit nommer une classe v6. Seul le premier bloc de v6.css s'en passe : il ne pose que des variables --v6-*.
   const loose = selectors.flatMap((selector) => selector.split(/,(?![^()]*\))/)).filter((selector) => !/\.v6-|\[class\*="v6-/.test(selector));
-  expect(loose).toEqual(["html.gn-v5"]);
-  expect([.../html\.gn-v5 \{([^}]*)\}/.exec(css)![1].matchAll(/(--[\w-]+):/g)].every(([, name]) => name.startsWith("--v6-"))).toBe(true);
+  expect(loose).toEqual(file === "v6.css" ? ["html.gn-v5"] : []);
+  const variables = /html\.gn-v5 \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  expect([...variables.matchAll(/(--[\w-]+):/g)].every(([, name]) => name.startsWith("--v6-"))).toBe(true);
 });
