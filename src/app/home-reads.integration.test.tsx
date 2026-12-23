@@ -14,6 +14,7 @@ vi.mock("@/auth", () => ({ auth, signIn: vi.fn(), signOut: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (location: string) => { throw new Error(`REDIRECT:${location}`); },
   notFound: () => { throw new Error("NOTFOUND"); },
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/components/PullToRefresh", () => ({ PullToRefresh: ({ children }: { children: ReactNode }) => children }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
@@ -86,6 +87,47 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     expect(after).toContain("Organisée par toi · 2 participants");
     expect(after).toContain("Aucun booster en réserve");
     expect(after).not.toContain("Soirée secrète");
+  });
+
+  it("V6 : éteinte, HomeV5 ne change pas ; allumée, votes, heures et boutique viennent de la base sans rien créer", async () => {
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    vi.stubEnv("WHO_PLAYS_TONIGHT_ENABLED", "true");
+    vi.stubEnv("PLAYER_CLASSIFIEDS_ENABLED", "true");
+    vi.stubEnv("MISSIONS_ENABLED", "true");
+    vi.stubEnv("TCG_ENABLED", "true");
+    vi.stubEnv("SHOP_ROTATION_ENABLED", "true");
+    await db.shopOffer.deleteMany();
+    const html = async () => renderToStaticMarkup(await Home({ searchParams: Promise.resolve({}) }) as ReactElement);
+    const other = await db.user.create({ data: { discordId: "other", discordName: "Autre", activeCommunityId: communityId } });
+    await db.membership.create({ data: { userId: other.id, communityId, status: "ACTIVE" } });
+    const future = new Date(Date.now() + 3 * 24 * 3600_000);
+    future.setUTCHours(21, 5, 0, 0);
+    const secret = await db.session.create({ data: { name: "Soirée secrète", date: new Date(future.getTime() - 3600_000), votingDeadline: future, status: "VOTING", createdById: other.id, communityId } });
+    const mine = await db.session.create({ data: { date: future, votingDeadline: future, status: "VOTING", createdById: userId, communityId } });
+    for (const [name, sessionId, voters] of [["Jeu A", mine.id, [userId, other.id]], ["Jeu B", mine.id, [userId]], ["Jeu secret", secret.id, []]] as const) {
+      const game = await db.game.create({ data: { name, source: "MANUAL", addedById: userId } });
+      await db.proposal.create({ data: { sessionId, gameId: game.id, proposedById: userId, votes: { create: voters.map((id) => ({ userId: id })) } } });
+    }
+    expect(await html()).not.toContain("v6-page");
+
+    vi.stubEnv("V6_ENABLED", "true");
+    const page = await html();
+    expect(page).toContain("v6-page");
+    expect(page).toMatch(/<b>21<\/b>h 05/);
+    expect(page.match(/aria-pressed="true"/g)).toHaveLength(2);
+    expect(page).toMatch(/Jeu A.*?2 <small>voix/);
+    expect(page).not.toMatch(/secret/);
+    expect(page).toContain("Mon défi Tower");
+    expect(page).toContain("Aucun booster à ouvrir");
+    expect(page).toContain("Découvre celles d’aujourd’hui");
+    // Ni tirage de missions, ni publication de la boutique de la semaine : l'annonce attend qu'elle existe.
+    expect(page).not.toContain("cette semaine");
+    expect([await db.missionAssignment.count(), await db.shopOffer.count()]).toEqual([0, 0]);
+
+    await db.session.update({ where: { id: mine.id }, data: { votingDeadline: new Date(Date.now() - 24 * 3600_000) } });
+    const closed = await html();
+    expect(closed).toContain("Vote terminé");
+    expect(closed).not.toContain("aria-pressed");
   });
 
   it("soirée au vote échu : clôturée avant l'affichage, jamais « Vote en cours »", async () => {

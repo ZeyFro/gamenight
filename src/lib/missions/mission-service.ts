@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { cache } from "react";
 import type { MissionScope, MissionStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
@@ -182,13 +183,40 @@ export async function getCurrentMissions(
  */
 export async function hasMissionChestReady(userId: string, communityId: string, now: Date): Promise<boolean> {
   if (!isMissionsEnabled() || !isTcgEnabled()) return false;
-  const { dailyChest, weeklyChest } = await readMissions(userId, communityId, now, { tcgUsable: true });
-  return dailyChest.state === "CLAIMABLE" || weeklyChest.tiers.some(tier => tier.state === "CLAIMABLE");
+  return chestReady(await readMissionsOnce(userId, communityId, missionPeriodKey("DAILY", now), missionPeriodKey("WEEKLY", now), true));
 }
 
-async function readMissions(userId: string, communityId: string, now: Date, options: { tcgUsable: boolean }): Promise<CurrentMissions> {
-  const dailyPeriodKey = missionPeriodKey("DAILY", now);
-  const weeklyPeriodKey = missionPeriodKey("WEEKLY", now);
+const chestReady = ({ dailyChest, weeklyChest }: CurrentMissions) =>
+  dailyChest.state === "CLAIMABLE" || weeklyChest.tiers.some(tier => tier.state === "CLAIMABLE");
+
+export interface MissionSummary {
+  /** Missions du jour terminées, sur celles DÉJÀ tirées : `total` vaut 0 tant que le membre n'a pas ouvert ses missions. */
+  done: number;
+  total: number;
+  /** Première mission du jour à terminer ; `null` s'il n'en reste pas. */
+  next: string | null;
+  chestReady: boolean;
+}
+
+/** Résumé pour l'accueil. Lecture seule comme `hasMissionChestReady` : rien n'est tiré. `null` si les missions sont éteintes. */
+export async function getMissionSummary(userId: string, communityId: string, now: Date): Promise<MissionSummary | null> {
+  if (!isMissionsEnabled()) return null;
+  const current = await readMissionsOnce(userId, communityId, missionPeriodKey("DAILY", now), missionPeriodKey("WEEKLY", now), isTcgEnabled());
+  const left = current.daily.filter(mission => mission.status !== "COMPLETED");
+  return { done: current.daily.length - left.length, total: current.daily.length, next: left[0]?.label ?? null, chestReady: chestReady(current) };
+}
+
+function readMissions(userId: string, communityId: string, now: Date, options: { tcgUsable: boolean }): Promise<CurrentMissions> {
+  return readMissionPeriods(userId, communityId, missionPeriodKey("DAILY", now), missionPeriodKey("WEEKLY", now), options.tcgUsable);
+}
+
+/**
+ * Une seule lecture par rendu pour le cadre et l'accueil. Jamais pour `getCurrentMissions` : sur `/missions`, le cadre peut avoir lu
+ * AVANT le tirage, et la page afficherait une période vide.
+ */
+const readMissionsOnce = cache(readMissionPeriods);
+
+async function readMissionPeriods(userId: string, communityId: string, dailyPeriodKey: string, weeklyPeriodKey: string, tcgUsable: boolean): Promise<CurrentMissions> {
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
   const rows = await scopedDb.missionAssignment.findMany({
     where: { communityId, userId, OR: [{ scope: "DAILY", periodKey: dailyPeriodKey }, { scope: "WEEKLY", periodKey: weeklyPeriodKey }] },
@@ -209,8 +237,8 @@ async function readMissions(userId: string, communityId: string, now: Date, opti
     weekly: weekly.map(toView),
     dailyPeriodKey,
     weeklyPeriodKey,
-    dailyChest: dailyChestView({ missions: daily, claimed, tcgUsable: options.tcgUsable }),
-    weeklyChest: weeklyChestView({ missions: weekly, claimedTiers, tcgUsable: options.tcgUsable }),
+    dailyChest: dailyChestView({ missions: daily, claimed, tcgUsable }),
+    weeklyChest: weeklyChestView({ missions: weekly, claimedTiers, tcgUsable }),
   };
 }
 
