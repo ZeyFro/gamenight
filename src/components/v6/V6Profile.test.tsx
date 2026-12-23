@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => <i data-photo={src} /> }));
+// V6Home (Panel, Ring) porte aussi les votes de l’accueil (#1026) : leur action serveur n’a rien à faire ici.
+vi.mock("@/app/sessions/actions/proposals-votes", () => ({ toggleVote: vi.fn() }));
 import { buildIdentity } from "@/lib/identity";
 import { RANKS, xpForLevel } from "@/lib/xp";
 import { GRADE_ART } from "./GradeBadge";
