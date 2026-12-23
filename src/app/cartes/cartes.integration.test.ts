@@ -425,7 +425,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       } });
       expect([await quantityOf(card.id), await quantityOf(wanted.id)]).toEqual([1, 1]);
       await makeCard("RARE");
-      expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "RARE" })).toMatchObject({ ok: false, error: expect.stringContaining("Fragments insuffisants") });
+      expect(await actions.craftCardAction({ gameKey: "jeu-a", rarity: "RARE" })).toMatchObject({ ok: false, error: expect.stringMatching(/^Il te manque \d+ fragments?\.$/) });
       expect(mocks.revalidate.mock.calls.filter(([path]) => path === "/missions")).toHaveLength(2); // un recyclage et une fabrication réussis, pas les refus
     });
   });

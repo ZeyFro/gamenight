@@ -75,7 +75,8 @@ export function craftBlocker(
   }
   const cost = craftCost(rarity);
   if (fragments < cost) {
-    return { code: "insufficient_fragments", message: `Fragments insuffisants : cette fabrication coûte ${cost} ${plural(cost, "fragment")}, tu en as ${fragments}.` };
+    const short = cost - fragments;
+    return { code: "insufficient_fragments", message: `Il te manque ${short} ${plural(short, "fragment")}.` };
   }
   return null;
 }
