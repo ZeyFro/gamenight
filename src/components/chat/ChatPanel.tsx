@@ -2,6 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 import { ChatMessages } from "@/components/chat/ChatMessages";
 import type { ChatMessageDTO } from "@/lib/chat";
 
@@ -18,12 +19,15 @@ export function ChatPanel({
   currentUserAvatar,
   currentUserColor,
   initialMessages,
+  icon,
 }: {
   currentUserId: string;
   currentUserName: string;
   currentUserAvatar: string | null;
   currentUserColor: string;
   initialMessages: ChatMessageDTO[];
+  /** Cadre V6 : dessin et aspect `.v6-icon` de la barre du haut, à la place de 💬. */
+  icon?: ReactNode;
 }) {
   return (
     <Dialog.Root>
@@ -31,9 +35,9 @@ export function ChatPanel({
         <button
           type="button"
           aria-label="Chat"
-          className="gn-touch-target relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-foreground transition-colors hover:bg-surface-hover"
+          className={icon ? "v6-icon" : "gn-touch-target relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-foreground transition-colors hover:bg-surface-hover"}
         >
-          💬
+          {icon ?? "💬"}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

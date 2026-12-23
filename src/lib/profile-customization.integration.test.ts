@@ -112,7 +112,7 @@ describe.skipIf(!TEST_DATABASE_URL)("personnalisation du profil : PostgreSQL", (
     await db.tournament.create({ data: { communityId: ids.community, name: "T", createdById: ids.owner, gameId: ids.game, maxPlayers: 4, status: "DONE", championId: ids.owner } });
     await Promise.all([lib.syncEarnedEntitlements(ids.owner, ids.community), lib.syncEarnedEntitlements(ids.owner, ids.community)]);
     const rows = await db.profileEntitlement.findMany({ where: { userId: ids.owner } });
-    expect(rows.map((row) => row.key).sort()).toEqual(["frame-champion"]);
+    expect(rows.map((row) => row.key).sort()).toEqual(["aura-orage", "frame-champion"]);
     expect(rows[0]).toMatchObject({ source: "EARNED", communityId: ids.community });
     expect(await lib.saveCustomization(ids.owner, ids.community, { frameFxId: "frame-champion" })).toBe("saved");
     expect((await present())?.frameFx?.id).toBe("frame-champion");

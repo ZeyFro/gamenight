@@ -12,6 +12,7 @@ const CHANNEL = "553922938101825539";
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "gamenight-zeyfro.vercel.app");
   vi.stubEnv("TOWER_ONBOARDING_PANEL_ENABLED", "true");
   vi.stubEnv("TOWER_DISCORD_GUILD_ID", GUILD);
   vi.stubEnv("TOWER_DISCORD_WELCOME_CHANNEL_ID", CHANNEL);
@@ -28,6 +29,15 @@ describe("panneau accueil Tower", () => {
     ]);
     expect(welcomeActionUrl("unknown")).toBeNull();
     expect(welcomeActionUrl("players")).toBe("https://gamenight-zeyfro.vercel.app/joueurs");
+  });
+
+  it("suit l'adresse de l'instance : AUTH_URL hors Vercel, aucun domaine en dur", () => {
+    vi.stubEnv("VERCEL_ENV", undefined);
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+    vi.stubEnv("AUTH_URL", "https://tour.example.org");
+    expect(welcomeActionUrl("players")).toBe("https://tour.example.org/joueurs");
+    vi.stubEnv("AUTH_URL", "http://localhost:3000");
+    expect(welcomeActionUrl("players")).toBeNull();
   });
 
   it("R07 : ajoute le bouton de réglage des notifications seulement si /notifs est ouvert", () => {

@@ -46,7 +46,7 @@ Exemple **fictif**, à ne pas recopier :
 - Format : un vrai WebP. Renommer un PNG en `.webp` ne suffit pas, le contenu est vérifié.
 - Dimensions : 800 × 1120 pixels. Une autre taille au format 5:7 donne un avertissement ; un autre format est refusé.
 - Poids : 250 Ko au plus (1 Ko = 1 024 octets).
-- Contenu : l'image est la **carte entière**, avec le cadre, le nom et la citation. **À confirmer à la réception des fichiers.**
+- Contenu : l'image est la **carte entière**, avec le cadre, le nom et la citation (marges transparentes admises). L'application ne réécrit rien par-dessus : ses textes ne servent qu'aux lecteurs d'écran.
 
 ## 3. Lancer le script
 
