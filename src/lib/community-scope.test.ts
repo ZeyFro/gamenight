@@ -24,6 +24,7 @@ const COLLECTIVE_MODELS = [
   "CommunityQuickPoll", "CommunityQuickPollVote",
   "CommunityGameEpitaph",
   "CommunityExpression",
+  "Idea", "IdeaSupport",
   "CommunityHighlight",
   "DiscordActivityGameVote",
   "FreeGameOffer",

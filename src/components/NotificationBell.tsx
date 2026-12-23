@@ -34,6 +34,7 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   DEBT: "💀",
   INSTANT_SESSION_INVITE: "🎮",
   WISHLIST_PRICE_DROP: "🏷️",
+  IDEA_STATUS: "💡",
 };
 
 /**
@@ -58,6 +59,7 @@ const TYPE_DOT_COLORS: Record<NotificationType, string> = {
   SUPERLATIVE_AWARD: "bg-orange-500",
   INSTANT_SESSION_INVITE: "bg-orange-500",
   WISHLIST_PRICE_DROP: "bg-emerald-500",
+  IDEA_STATUS: "bg-accent",
 };
 
 /**

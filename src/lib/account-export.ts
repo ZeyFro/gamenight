@@ -109,6 +109,8 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "CommunityQuickPollVote.userId",
   "CommunityGameEpitaph.createdById",
   "CommunityExpression.createdById",
+  "Idea.authorId",
+  "IdeaSupport.userId",
   "CommunityHighlight.createdById",
   "CommunityDate.createdById",
   "CommunityDate.memberId",
