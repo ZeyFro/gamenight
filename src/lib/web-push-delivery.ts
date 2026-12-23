@@ -1,4 +1,5 @@
 import { sendNotification } from "web-push";
+import { isVercelPreview } from "@/lib/preview-safety";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { webPushConfig, webPushConfigIssue, webPushIssueMessage } from "@/lib/web-push-config";
@@ -6,7 +7,7 @@ import { webPushConfig, webPushConfigIssue, webPushIssueMessage } from "@/lib/we
 export type WebPushPayload = { title: string; body: string; url: string };
 
 export async function sendUserWebPush(userId: string, payload: WebPushPayload): Promise<void> {
-  if (process.env.VERCEL_ENV === "preview") return;
+  if (isVercelPreview()) return;
   const config = webPushConfig(process.env);
   if (!config) {
     const issue = webPushConfigIssue(process.env);

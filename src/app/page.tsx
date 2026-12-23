@@ -36,7 +36,10 @@ import {
 import { getBoosterScreen } from "@/app/cartes/reads";
 import { HomeV5 } from "@/components/app/HomeV5";
 import { loadHomeSessionDetails, loadOwnIdentity, loadTonightPeople } from "@/lib/home-v5";
+import { V6Home } from "@/components/v6/V6Home";
+import { loadHomeFriends, loadHomeMissions, loadHomeNews, loadHomeSession } from "@/lib/home-v6";
 import { isNewDesignEnabled } from "@/lib/appearance";
+import { isV6Enabled } from "@/lib/v6";
 import { PullToRefresh } from "@/components/PullToRefresh";
 
 // Fix bug remonté (certains utilisateurs ne peuvent pas se connecter,
@@ -180,6 +183,7 @@ async function HomeContent({
       return {
         mode: "tonight",
         planned: board.planned,
+        plannedStarts: board.plannedStarts,
         players: board.players.map((group) => ({ game: group.game, gameId: group.gameId, players: group.players.map((p) => ({ id: p.id, name: p.discordName })) })),
         iAmAvailable: board.myGames.length > 0,
       };
@@ -253,6 +257,41 @@ async function HomeContent({
   ]);
   if (dueSession) await closeSessionIfDue(dueSession.id);
   const nextSession = dueSession ? await loadNextSession() : firstSession;
+
+  if (isV6Enabled()) {
+    const [session, friends, identity, booster, missions, news] = await Promise.all([
+      loadHomeSession(user.id, (nextSession ?? upcomingSession)?.id ?? null, Boolean(nextSession)),
+      loadHomeFriends(user.id, availability),
+      loadOwnIdentity(user),
+      getBoosterScreen(),
+      loadHomeMissions(user.id),
+      loadHomeNews(whatsNew),
+    ]);
+    const tonight = availability.mode === "tonight";
+    return (
+      <PullToRefresh>
+        <V6Home
+          viewerId={user.id}
+          identity={identity}
+          session={session}
+          availability={{
+            count: friends?.length ?? (tonight ? 0 : availability.availableCount),
+            totalUsers: tonight ? 0 : availability.totalUsers,
+            friends,
+            games: tonight ? availability.players : [],
+            iAmAvailable: tonight && availability.iAmAvailable,
+          }}
+          boosters={booster.state === "ok" ? { count: booster.boosters, cardsPerBooster: booster.cardsPerBooster } : null}
+          missions={missions}
+          news={news}
+          newsLatestAt={whatsNew[0]?.date.toISOString() ?? null}
+        >
+          <HomeTowerBlock tower={tower} />
+          <HomeTowerVotesBlock count={votesWaiting} />
+        </V6Home>
+      </PullToRefresh>
+    );
+  }
 
   if (isNewDesignEnabled()) {
     const toHomeSession = (session: typeof nextSession): HomeNextSession | null => session && {

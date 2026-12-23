@@ -43,7 +43,7 @@ export const COMMUNITY_SCOPED_MODELS: ReadonlySet<string> = new Set([
   "TowerArbiterConfigurationChange", "TowerChallengeDefinition", "TowerChallengeAttempt", "TowerChallengeAttemptParticipant", "TowerChallengeVote", "TowerChallengeProgress", "TowerChallengeAppeal", "TowerSeasonVote", "TowerSeasonVoteBallot", "TowerChallengeProposal", "TowerChallengeReplacement", "TowerIrregularGrant", "TowerIrregularLog", "TowerSeasonAward",
   "CalendarFeedToken", "GamePingOptIn",
   "CommunityQuickPoll", "CommunityQuickPollVote", "CommunityGameEpitaph",
-  "CommunityExpression",
+  "CommunityExpression", "Idea", "IdeaSupport",
   "CommunityHighlight", "DiscordActivityGameVote",
   "FreeGameOffer",
   "PlayerClassified", "PlayerClassifiedPing",
@@ -53,7 +53,7 @@ export const COMMUNITY_SCOPED_MODELS: ReadonlySet<string> = new Set([
   "GroupGameStat", "GroupActiveWeek", "SteamPlayDay",
   "CommunityMemberStats", "CommunityMemberCosmetic", "GameStyleProfile", "CommunityDate", "SessionRating", "XpEvent", "LevelUpEvent", "UserBadge", "SessionResult", "Notification", "NotificationEvent",
   "XpAdjustment", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "TournamentPrediction", "SessionAttendance",
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "MissionAssignment", "ShopPurchase",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "MissionAssignment", "ShopPurchase", "SeasonPassClaim", "SeasonPassSeason",
 ]);
 
 /**
@@ -65,7 +65,7 @@ export const COMMUNITY_REQUIRED_MODELS: ReadonlySet<string> = new Set([
   "TowerArbiterConfigurationChange", "TowerChallengeDefinition", "TowerChallengeAttempt", "TowerChallengeAttemptParticipant", "TowerChallengeVote", "TowerChallengeProgress", "TowerChallengeAppeal", "TowerSeasonVote", "TowerSeasonVoteBallot", "TowerChallengeProposal", "TowerChallengeReplacement", "TowerIrregularGrant", "TowerIrregularLog", "TowerSeasonAward",
   "CalendarFeedToken", "GamePingOptIn",
   "CommunityQuickPoll", "CommunityQuickPollVote", "CommunityGameEpitaph",
-  "CommunityExpression",
+  "CommunityExpression", "Idea", "IdeaSupport",
   "CommunityHighlight", "DiscordActivityGameVote",
   "FreeGameOffer",
   "PlayerClassified", "PlayerClassifiedPing",
@@ -73,7 +73,7 @@ export const COMMUNITY_REQUIRED_MODELS: ReadonlySet<string> = new Set([
   "GameWishlist", "GroupAchievement", "GroupSessionStats", "GroupGameStat", "GroupActiveWeek", "SteamPlayDay",
   "WeeklyChallenge", "MonthlyRecap", "Season",
   "CommunityMemberStats", "CommunityMemberCosmetic", "GameStyleProfile", "CommunityDate", "XpEvent", "LevelUpEvent", "UserBadge", "XpAdjustment", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "TournamentPrediction", "SessionAttendance",
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "MissionAssignment", "ShopPurchase",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "MissionAssignment", "ShopPurchase", "SeasonPassClaim", "SeasonPassSeason",
 ]);
 
 export class CommunityScopeError extends Error {

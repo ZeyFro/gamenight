@@ -8,7 +8,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { pageMetadata } from "@/lib/page-title";
 import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
-import { getAlbumGamesScreen, getAlbumRewardsScreen } from "../reads";
+import { V6AlbumPage, defaultAlbumGame } from "@/components/v6/V6AlbumPage";
+import { V6CardsPage } from "@/components/v6/V6CardsPage";
+import { isV6Enabled } from "@/lib/v6";
+import { getAlbumGameScreen, getAlbumGamesScreen, getAlbumRewardsScreen } from "../reads";
 
 export const metadata = pageMetadata("Album");
 
@@ -18,6 +21,14 @@ export default async function AlbumPage() {
   if (album.state !== "ok") redirect("/");
   // Donne d'abord une récompense due : l'album est le seul endroit qui la montre.
   const rewards = await getAlbumRewardsScreen();
+  if (isV6Enabled()) {
+    const first = defaultAlbumGame(album.games);
+    const screen = first && await getAlbumGameScreen(first.key);
+    if (!screen || screen.state !== "ok" || !screen.game) {
+      return <V6CardsPage title="Album" active="/cartes/album"><p className="v6-empty">Aucune carte à collectionner pour l’instant. Reviens bientôt.</p></V6CardsPage>;
+    }
+    return <V6AlbumPage game={screen.game} games={album.games} cards={screen.cards} rewards={rewards.state === "ok" ? rewards : null} />;
+  }
   const panel = rewards.state === "ok" && <AlbumRewards rewards={rewards} customizationOpen={isProfileCustomizationEnabled()} />;
   const won = rewards.state === "ok" && rewards.completedGames.length > 0;
 

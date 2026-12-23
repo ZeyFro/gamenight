@@ -18,12 +18,32 @@
 ## Côté code
 - Fait : `DATABASE_DRIVER=native` fait parler Prisma à un PostgreSQL ordinaire (vide = Neon, comme sur Vercel).
 - Fait : hors Vercel, les liens Discord reprennent `AUTH_URL` si elle est en HTTPS.
+- Fait : `GAMENIGHT_RUNTIME_MODE` dit si le serveur maison a le droit d'envoyer (voir « Mode isolé » ci-dessous).
 - Images (galerie, preuves, bannières) : elles restent dans Vercel Blob ; le serveur maison a besoin du jeton Blob. Pas d'équivalent local.
 - Restent les points « à adapter » de l'[audit](AUDIT_SERVEUR_MAISON_20261220.md).
 
+## Mode isolé (`GAMENIGHT_RUNTIME_MODE`)
+Lu **hors Vercel seulement** ; Vercel garde son comportement. Règle unique : `src/lib/preview-safety.ts`.
+
+| Valeur | Effet |
+|---|---|
+| `isolated` | essai : rien ne part |
+| `primary` | serveur principal : envoie normalement |
+| absente | comportement d'avant, donc **envoie** : toujours la définir sur le serveur maison |
+| vide ou inconnue | isolée, par sécurité |
+
+Bloqués en `isolated` : webhook Discord, toute écriture du bot (messages, MP, fils, rôles, salons, commandes), file de notifications, notifications push, toutes les routes `/api/cron` et `/api/backfill`, reconnexion forcée, panneau d'accueil, worker vocal. `/api/health` répond aussi 503.
+
+**Non couvert par ce mode :**
+1. **Réponse directe à une commande ou un bouton Discord** : elle est dans la réponse HTTP. Seule protection : ne pas pointer l'URL d'interactions du portail Discord vers le serveur isolé.
+2. **Images Vercel Blob** : avec le jeton de production, ajouter une image l'écrit et **supprimer une image la supprime vraiment**. Utiliser un jeton d'essai ou aucun.
+3. **Scripts lancés à la main** avec le jeton du bot (`register-discord-commands`, `register-tower-guild-commands`, `archive-orphan-threads`, `provision-tower-layout`) : ils ne lisent pas ce mode.
+4. **Lectures et services externes** : lectures Discord, connexion OAuth, Steam, IGDB, DeepL. Aucun message, mais des quotas partagés avec la production.
+5. **Notifications en attente** : créées pendant l'essai, elles restent dans la base et peuvent partir au passage en `primary`. Repartir d'une copie neuve de la base pour la bascule.
+
 ## Reste à faire avant le GO
 - PostgreSQL sur le serveur, puis essai de l'application contre cette base (jamais fait).
-- `/opt/gn/app.env` rempli par Maxime (dont `DATABASE_DRIVER=native` et `AUTH_URL`).
+- `/opt/gn/app.env` rempli par Maxime (dont `DATABASE_DRIVER=native`, `AUTH_URL` et `GAMENIGHT_RUNTIME_MODE=isolated` pour l'essai).
 - Domaine et Cloudflare Tunnel.
 - Surveillance extérieure « serveur injoignable ».
 - Mode lecture côté Vercel et réplication vers Neon.

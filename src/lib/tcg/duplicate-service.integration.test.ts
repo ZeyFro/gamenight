@@ -287,9 +287,9 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : doublons (Postgres local)", () => {
       const u = await makeUser();
       await makeCard("RARE");
       await giveFrags(u.id, "COMMON", 1000);
-      expect(await expectRefused(() => craft(u.id, "RARE"))).toBe("Fragments insuffisants : cette fabrication coûte 50 fragments, tu en as 0.");
+      expect(await expectRefused(() => craft(u.id, "RARE"))).toBe("Il te manque 50 fragments.");
       await giveFrags(u.id, "RARE", 49);
-      expect(await expectRefused(() => craft(u.id, "RARE"))).toContain("tu en as 49");
+      expect(await expectRefused(() => craft(u.id, "RARE"))).toBe("Il te manque 1 fragment.");
     });
 
     it("jeu inconnu et jeu importé mais pas activé : exactement la même réponse", async () => {
