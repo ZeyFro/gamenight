@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, isNavLinkActive, sectionTabsFor, visibleNavLinks } from "./nav-links";
-import { SIDEBAR_GROUPS, sidebarGroups } from "./app/Sidebar";
+import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, featureLinks, isNavLinkActive, sectionTabsFor, visibleNavLinks } from "./nav-links";
+import { SIDEBAR_GROUPS, activeSidebarHref, sidebarGroups } from "./app/Sidebar";
 
 function pageFile(href: string) {
   return join(process.cwd(), href === "/" ? "src/app/page.tsx" : `src/app${href.replace(/\/$/, "")}/page.tsx`);
@@ -83,5 +83,24 @@ describe("onglets de section", () => {
 
   it("pas de barre sur les pages de détail ni hors section", () => {
     for (const path of ["/sessions/abc", "/potes/1", "/profil/badges", "/bibliotheque", "/guide", "/"]) expect(sectionTabsFor(path, flags), path).toBeNull();
+  });
+});
+
+describe("liens derrière un interrupteur", () => {
+  const labels = (features: Parameters<typeof featureLinks>[0]) => featureLinks(features).map(({ label }) => label);
+  it("n'ajoute rien quand tout est éteint : les groupes sont exactement ceux d'avant", () => {
+    expect(labels({})).toEqual([]);
+    expect(sidebarGroups(false, { cards: false, missions: false, newDesign: false })).toBe(SIDEBAR_GROUPS);
+  });
+  it("Cartes et Missions suivent chacun leur interrupteur", () => {
+    expect(labels({ cards: true })).toEqual(["Cartes"]);
+    expect(labels({ missions: true })).toEqual(["Missions"]);
+  });
+  it("le nouveau design ajoute Boutique et Apparence, actifs sur leur page", () => {
+    expect(labels({ newDesign: true })).toEqual(["Boutique", "Apparence"]);
+    const groups = sidebarGroups(true, { cards: true, missions: true, newDesign: true });
+    expect(groups.map(({ label }) => label)).toEqual(["Menu", "Mon univers", "Plus"]);
+    expect(activeSidebarHref("/profil/boutique", groups)).toBe("/profil/boutique");
+    expect(activeSidebarHref("/cartes/album", groups)).toBe("/cartes");
   });
 });

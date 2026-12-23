@@ -9,6 +9,9 @@ import { levelForXp } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { isNavTowerEnabled } from "@/lib/launch-texts";
 import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
+import { ModeToggle } from "@/components/app/ModeToggle";
+import { readAppearance } from "@/lib/appearance-server";
+import { navFeatures } from "@/lib/nav-features";
 import { NotificationBell, type NotificationItem } from "@/components/NotificationBell";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { CommunitySwitcher } from "@/components/CommunitySwitcher";
@@ -30,6 +33,7 @@ async function renderHeader() {
   // `auth()` seul, sinon les liens de nav/cloche resteraient visibles
   // par-dessus l'écran de connexion après un déclenchement.
   const user = await getCurrentUser({ recordActivity: false });
+  const appearance = await readAppearance();
   const pickerEnabled = user && isCommunityPickerEnabled();
   const communities = pickerEnabled ? await listPickableCommunities(user.id) : [];
   const state = pickerEnabled ? await getActiveCommunityState(user.id) : null;
@@ -69,14 +73,15 @@ async function renderHeader() {
     <header className={`gn-topbar ${user ? "gn-topbar-authenticated" : ""} ${pickerEnabled ? "gn-topbar-with-picker" : ""}`}>
       <div className="gn-topbar-inner">
         <div className="flex min-w-0 items-center gap-3">
-          {user && <Sidebar user={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime), xp: user.xpLifetime }} towerLink={isNavTowerEnabled()} whatsNewLatestAt={whatsNewLatestAt} />}
-          <Link href="/" className={`shrink-0 ${user ? "lg:hidden" : ""}`} aria-label="GameNight — accueil"><Logo /></Link>
+          {user && <Sidebar user={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime), xp: user.xpLifetime }} towerLink={isNavTowerEnabled()} features={navFeatures()} whatsNewLatestAt={whatsNewLatestAt} />}
+          <Link href="/" className={`shrink-0 ${user ? "lg:hidden" : ""}`} aria-label="GameNight — accueil"><Logo moon={Boolean(appearance)} /></Link>
           {pickerEnabled && <CommunitySwitcher communities={communities} currentId={communityId} />}
           {user && !pickerEnabled && <span className="gn-eyebrow hidden lg:block">Ton prochain bon moment</span>}
         </div>
         {user && (
           <div className="flex shrink-0 items-center gap-1 max-sm:pointer-coarse:gap-2 sm:gap-3">
             <Link href="/profil" className="gn-header-xp hidden xl:flex">✦ {levelTierLabel(levelForXp(user.xpLifetime))} <span className="text-muted">· {user.xpLifetime.toLocaleString("fr-FR")} XP</span></Link>
+            {appearance && <span className="hidden md:block"><ModeToggle initial={appearance} /></span>}
             {currentUser && (
               <ChatPanel
                 key={`chat:${communityId ?? "none"}`}

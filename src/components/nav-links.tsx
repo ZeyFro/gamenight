@@ -1,8 +1,12 @@
 import {
+  BagIcon,
   CalendarIcon,
+  CardsIcon,
   HomeIcon,
   LibraryIcon,
   MoreIcon,
+  SlidersIcon,
+  TargetIcon,
   TowerIcon,
   TrophyIcon,
   UserIcon,
@@ -54,6 +58,18 @@ export const PLUS_LINKS: readonly { href: string; label: string; icon: typeof Ho
   { href: "/tierlist", label: "Classement des jeux", icon: TrophyIcon },
   { href: "/profil/parametres", label: "Réglages", icon: UserIcon },
 ];
+
+/** Liens qui dépendent d'un interrupteur, lus côté serveur. Tout éteint = aucun lien ajouté. */
+export interface NavFeatures { cards?: boolean; missions?: boolean; newDesign?: boolean }
+
+/** Cartes et Missions suivent leur propre interrupteur ; Boutique et Apparence arrivent avec le nouveau design. */
+export function featureLinks({ cards, missions, newDesign }: NavFeatures): { href: string; label: string; icon: typeof HomeIcon }[] {
+  return [
+    ...(cards ? [{ href: "/cartes", label: "Cartes", icon: CardsIcon }] : []),
+    ...(missions ? [{ href: "/missions", label: "Missions", icon: TargetIcon }] : []),
+    ...(newDesign ? [{ href: "/profil/boutique", label: "Boutique", icon: BagIcon }, { href: "/apparence", label: "Apparence", icon: SlidersIcon }] : []),
+  ];
+}
 
 export const PLUS_ICON = MoreIcon;
 

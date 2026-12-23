@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { PLUS_ICON, PLUS_LINKS, isNavLinkActive, pathMatches, visibleNavLinks } from "@/components/nav-links";
+import { PLUS_ICON, PLUS_LINKS, featureLinks, isNavLinkActive, pathMatches, visibleNavLinks, type NavFeatures } from "@/components/nav-links";
 import { LinkPending } from "@/components/ui/LinkPending";
 import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
 
@@ -13,12 +13,13 @@ import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
  * trois signaux (barre d'accent en haut, couleur, `aria-current`) : la couleur
  * seule ne suffit pas à distinguer la page courante (WCAG 1.4.1).
  */
-export function BottomNav({ towerLink = false, whatsNewLatestAt = null }: { towerLink?: boolean; whatsNewLatestAt?: string | null }) {
+export function BottomNav({ towerLink = false, features = {}, whatsNewLatestAt = null }: { towerLink?: boolean; features?: NavFeatures; whatsNewLatestAt?: string | null }) {
   const pathname = usePathname();
   const links = visibleNavLinks(towerLink);
+  const plusLinks = [...featureLinks(features), ...PLUS_LINKS];
   const sectionActive = links.some((link) => isNavLinkActive(pathname, link));
   // « Plus » n'est actif que sur ses propres pages (Guide, Soutiens, Classement des jeux), jamais sur celles d'une section.
-  const plusActive = !sectionActive && PLUS_LINKS.some(({ href }) => pathMatches(pathname, href));
+  const plusActive = !sectionActive && plusLinks.some(({ href }) => pathMatches(pathname, href));
   const cell = "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] leading-tight font-medium transition-colors";
   const bar = <span aria-hidden="true" className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent" />;
   const PlusIcon = PLUS_ICON;
@@ -64,13 +65,13 @@ export function BottomNav({ towerLink = false, whatsNewLatestAt = null }: { towe
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" />
             <Dialog.Content
-              className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-border bg-background p-4 shadow-2xl"
+              className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 shadow-2xl"
               style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
             >
               <Dialog.Title className="mb-2 text-sm font-semibold">Plus</Dialog.Title>
               <Dialog.Description className="sr-only">Autres pages de GameNight.</Dialog.Description>
               <nav aria-label="Plus de pages">
-                {PLUS_LINKS.map(({ href, label, icon: Icon }) => (
+                {plusLinks.map(({ href, label, icon: Icon }) => (
                   <Dialog.Close asChild key={href}>
                     <Link
                       href={href}

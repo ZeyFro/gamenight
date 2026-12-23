@@ -8,7 +8,7 @@ const EVENT = "gamenight:ambient-motion-change";
 function preference() {
   try { return localStorage.getItem(KEY) !== "off"; } catch { return true; }
 }
-function subscribe(onChange: () => void) {
+export function subscribeAmbient(onChange: () => void) {
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   const desktop = matchMedia("(min-width: 768px)");
   const update = () => {
@@ -31,12 +31,12 @@ function subscribe(onChange: () => void) {
 }
 const pausedOnServer = () => false;
 const serverPreference = () => true;
-function animated() {
+export function ambientAnimated() {
   return preference() && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches && matchMedia("(min-width: 768px)").matches;
 }
 
 export function MotionBackground() {
-  const active = useSyncExternalStore(subscribe, animated, pausedOnServer);
+  const active = useSyncExternalStore(subscribeAmbient, ambientAnimated, pausedOnServer);
   return <div className="gn-ambient" aria-hidden="true">
     <div className="gn-aurora gn-aurora-one" /><div className="gn-aurora gn-aurora-two" />
     <div className="gn-aurora gn-aurora-three" />
@@ -55,9 +55,9 @@ export function MotionBackground() {
   </div>;
 }
 
-export function MotionToggle() {
-  const enabled = useSyncExternalStore(subscribe, preference, serverPreference);
-  return <button type="button" className="gn-nav-link w-full text-left" aria-pressed={enabled} onClick={() => {
+export function MotionToggle({ className = "gn-nav-link w-full text-left" }: { className?: string }) {
+  const enabled = useSyncExternalStore(subscribeAmbient, preference, serverPreference);
+  return <button type="button" className={className} aria-pressed={enabled} onClick={() => {
     try { localStorage.setItem(KEY, enabled ? "off" : "on"); }
     catch { return; } // Stockage désactivé : la préférence système reste appliquée.
     window.dispatchEvent(new Event(EVENT));

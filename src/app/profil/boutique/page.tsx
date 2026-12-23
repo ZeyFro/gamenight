@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { buyShopItemAction, equipShopItemAction } from "./actions";
 import { pageMetadata } from "@/lib/page-title";
+import { WeeklyShop } from "@/components/shop/WeeklyShop";
+import { isNewDesignEnabled } from "@/lib/appearance";
+import { loadOwnIdentity } from "@/lib/home-v5";
+import { getWeeklyShopScreen } from "./rotation-reads";
 
 export const metadata = pageMetadata("Boutique XP");
 
@@ -38,10 +42,14 @@ export default async function XpShopPage({
     searchParams,
   ]);
 
+  // Boutique de la semaine (SHOP_ROTATION_ENABLED), écran de la V5.2 : affichée avec le nouveau design seulement.
+  const weekly = isNewDesignEnabled() ? await getWeeklyShopScreen() : null;
+  const weeklyShop = weekly?.state === "ok" ? <WeeklyShop screen={weekly} identity={await loadOwnIdentity(user)} /> : null;
+
   const profileEnabled = isProfileCustomizationEnabled();
   const profileItems = profileEnabled ? profileShopItems() : [];
 
-  return (
+  const permanent = (
     <section className="flex flex-col gap-5">
       <div>
         <h2 className="text-xl font-semibold text-foreground">Boutique XP</h2>
@@ -53,11 +61,12 @@ export default async function XpShopPage({
           {STATUS_MESSAGES[query.status]}
         </p>
       )}
-      {(["TITLE", "FRAME", "COLOR"] as const).map((kind) => (
+      {/* Un article retiré de la vente reste visible, donc équipable, chez ses acheteurs seulement. */}
+      {(["TITLE", "FRAME", "COLOR"] as const).map((kind) => ({ kind, items: XP_SHOP_ITEMS.filter((item) => item.kind === kind && (!item.retired || ownedIds.has(item.id))) })).filter(({ items }) => items.length > 0).map(({ kind, items }) => (
         <section key={kind} className="flex flex-col gap-3" aria-labelledby={`shop-${kind}`}>
           <h3 id={`shop-${kind}`} className="text-lg font-semibold text-foreground">{KIND_LABELS[kind]}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            {XP_SHOP_ITEMS.filter((item) => item.kind === kind).map((item) => {
+            {items.map((item) => {
               const owned = ownedIds.has(item.id);
               const isEquipped = equipped[kind] === item.id;
               return (
@@ -134,5 +143,16 @@ export default async function XpShopPage({
         </section>
       )}
     </section>
+  );
+  if (!weeklyShop) return permanent;
+  // Boutique permanente repliée sous celle de la semaine, ouverte au retour d'un achat pour montrer son résultat.
+  return (
+    <div className="flex flex-col gap-6">
+      {weeklyShop}
+      <details open={Boolean(query.status)} className="border-t border-border pt-4">
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold text-foreground">Toujours en vente : titres, couleurs et effets</summary>
+        <div className="pt-4">{permanent}</div>
+      </details>
+    </div>
   );
 }
