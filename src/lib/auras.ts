@@ -4,8 +4,8 @@
  *
  * `source` dit d'où vient l'aura :
  * - `SHOP` : vendue par la boutique de la semaine SEULEMENT (jamais par la boutique permanente), au prix de sa rareté ;
- * - les autres se gagnent et ne se vendent jamais. AUCUN mécanisme ne les attribue aujourd'hui (règle `manual` de
- *   `profile-cosmetics.ts`) : elles attendent une décision du propriétaire sur leur condition.
+ * - les autres se gagnent et ne se vendent jamais. Leur condition est dans `profile-cosmetics.ts` : « Poussière cosmique » se gagne
+ *   en complétant l'album d'un jeu ; les cinq autres restent `manual` (aucun mécanisme), en attente d'une décision du propriétaire.
  */
 
 export type AuraRarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" | "SUMMIT";

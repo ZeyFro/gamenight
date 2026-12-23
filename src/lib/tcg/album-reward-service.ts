@@ -11,16 +11,16 @@ import { countCatalogue } from "@/lib/tcg/catalogue-counts";
 import { isTcgUsagesActive } from "@/lib/tcg/config";
 
 /**
- * Récompense d'un jeu complété à 100 % (exclusives comprises, même décompte que l'album affiché) : badge et titre, une seule fois par
+ * Récompense d'un jeu complété à 100 % (exclusives comprises, même décompte que l'album affiché) : badge, titre et aura, une seule fois par
  * membre et par communauté. Sans effet tant que `TCG_ENABLED` ET `TCG_USAGES_ENABLED` ne sont pas allumés.
  *
  * État, sans table nouvelle :
  *  - un MARQUEUR par jeu complété (`ProfileEntitlement`, clé `tcg-album:<jeu>`, source EARNED), hors du catalogue des cosmétiques donc
  *    jamais équipable. Il reste : ni une carte ajoutée au jeu, ni un recyclage ne le retire ;
- *  - le titre (`ProfileEntitlement`) et le badge (`UserBadge`), dus selon le NOMBRE de marqueurs.
+ *  - le titre et l'aura (`ProfileEntitlement`) et le badge (`UserBadge`), dus selon le NOMBRE de marqueurs.
  * Rejouable : chaque passage donne seulement ce qui manque, y compris une récompense créée après coup.
  *
- * AJOUTER L'AURA (ou tout autre cosmétique) : une entrée dans `PROFILE_COSMETICS` avec
+ * AJOUTER UN COSMÉTIQUE : une entrée dans `PROFILE_COSMETICS` avec
  * `acquisition: earned({ type: "completedAlbums", min: 1 }, "…")`. Rien à changer ici : les membres qui ont déjà complété un jeu la
  * reçoivent au passage suivant (album, personnalisation du profil ou prochaine carte).
  *

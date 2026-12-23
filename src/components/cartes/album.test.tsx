@@ -91,18 +91,24 @@ describe("récompense d'un jeu complet", () => {
   const rewards = (obtainedAt: Date | null, missing = 0): AlbumRewardsScreen => ({
     completedGames: obtainedAt ? [{ key: "zz", name: "Jeu fictif", completedAt: obtainedAt, missing }] : [],
     badges: [{ id: "b", name: "Album complet", icon: "📖", description: "Un jeu complet.", rarity: "LEGENDARY", obtainedAt }],
-    cosmetics: [{ id: "t", kind: "PROFILE_TITLE", name: "Maître de l'album", description: "Titre.", obtainedAt }],
+    cosmetics: [{ id: "t", kind: "PROFILE_TITLE", name: "Maître de l'album", description: "Titre.", obtainedAt }, { id: "aura-poussiere-cosmique", kind: "FRAME_FX", name: "Poussière cosmique", description: "Aura.", obtainedAt }],
   });
 
   it("à gagner : le dit, sans lien vers le profil", () => {
     render(<AlbumRewards rewards={rewards(null)} customizationOpen />);
-    expect(screen.getAllByText("À gagner")).toHaveLength(2);
+    expect(screen.getAllByText("À gagner")).toHaveLength(3);
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("montre le vrai dessin de l’aura, obtenue ou non", () => {
+    const { container } = render(<AlbumRewards rewards={rewards(null)} customizationOpen />);
+    expect(container.querySelector('svg[data-aura="aura-poussiere-cosmique"]')).not.toBeNull();
+    expect(container.querySelectorAll("svg[data-aura]")).toHaveLength(1);
   });
 
   it("gagnée : dates, jeu, cartes ajoutées depuis, lien seulement si la page existe", () => {
     const { container, rerender } = render(<AlbumRewards rewards={rewards(at, 2)} customizationOpen />);
-    expect(screen.getAllByText("Obtenu le 22 décembre 2026")).toHaveLength(2);
+    expect(screen.getAllByText("Obtenu le 22 décembre 2026")).toHaveLength(3);
     expect(container.textContent).toContain("2 cartes à trouver depuis");
     expect(screen.getByRole("link", { name: /Équiper/ }).getAttribute("href")).toBe("/profil/personnalisation");
     rerender(<AlbumRewards rewards={rewards(at)} customizationOpen={false} />);

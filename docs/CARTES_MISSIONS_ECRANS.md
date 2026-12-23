@@ -89,7 +89,7 @@ Décision du propriétaire (22/12/2026) : le joueur choisit **un jeu et une rare
 
 ## Récompense d'un jeu complet
 
-Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album affiché : le badge « Album complet » et le titre « Maître de l'album », donnés **une seule fois** par membre et par communauté. Service : `src/lib/tcg/album-reward-service.ts`.
+Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album affiché : le badge « Album complet », le titre « Maître de l'album » et l'aura « Poussière cosmique » (`aura-poussiere-cosmique`), donnés **une seule fois** par membre et par communauté. Service : `src/lib/tcg/album-reward-service.ts`.
 
 - **Génériques**, pas un par jeu : les titres équipables sont un catalogue fixe dans le code, et un badge par jeu annoncerait les jeux dans la grille de badges. Un nouveau jeu compte donc sans rien ajouter. Chaque jeu complété reste noté avec sa date.
 - **Jamais retirée** : ni une carte ajoutée au jeu (`missing` repasse au-dessus de 0), ni un recyclage.
@@ -99,7 +99,7 @@ Album d'un jeu à 100 %, exclusives comprises, au même décompte que l'album af
 - **Badge** : créé par la réconciliation quotidienne (`/api/backfill/seed-reconcile`), seulement une fois les deux interrupteurs allumés. Avant, `badges` est vide ; il est ensuite donné à ceux qui y ont droit.
 - **Activer toutes les cartes d'un jeu d'un coup** : un jeu activé en partie pourrait être complété trop tôt, et la récompense resterait acquise.
 
-**Ajouter l'aura** : une entrée dans `PROFILE_COSMETICS` (`src/lib/profile-cosmetics.ts`) avec `acquisition: earned({ type: "completedAlbums", min: 1 }, "…")`. Rien d'autre à changer pour l'octroi : ceux qui ont déjà complété un jeu la reçoivent au passage suivant, et elle apparaît dans `cosmetics`.
+**L'aura** : légendaire, jamais vendue ni mise en rotation ; l'album en montre l'aperçu (`AuraLayer`, figé avec « réduire les animations ») et elle s'équipe depuis la personnalisation du profil, comme le titre. Ceux qui avaient complété un jeu avant son ajout la reçoivent au passage suivant. Un autre cosmétique d'album = une entrée dans `PROFILE_COSMETICS` (`src/lib/profile-cosmetics.ts`) avec la règle `completedAlbums`, rien d'autre pour l'octroi.
 
 ## Pages
 

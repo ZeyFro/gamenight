@@ -42,6 +42,8 @@ describe("ProfilTabs : 5 onglets", () => {
     const pages = within(screen.getByRole("navigation", { name: /Pages de l’onglet Récompenses/ }));
     expect(pages.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/profil/superlatifs", "/profil/badges", "/ascension", "/profil/boutique", "/profil/personnalisation"]);
     expect(pages.getByRole("link", { name: "Badges" }).getAttribute("aria-current")).toBe("page");
+    // Sans `relative`, la zone tactile de 44 px (pseudo-élément absolu) recouvre la page et capte les touchers.
+    for (const link of pages.getAllByRole("link")) expect(link.classList.contains("relative")).toBe(true);
   });
 
   it("masque Personnalisation et Compte tant que leur interrupteur est éteint", () => {
