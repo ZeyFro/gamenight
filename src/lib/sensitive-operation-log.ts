@@ -20,6 +20,7 @@ export const SENSITIVE_OPERATIONS = [
   "discord.welcome_panel_publish",
   "discord.team_space_delete",
   "team.dissolve",
+  "idea.status", "idea.hide",
   "admin.badges", "admin.game_roles", "admin.free_games", "admin.game_stats", "admin.messages", "admin.superlatives",
   "tower.admin_assign", "tower.admin_retire",
   "tower.irregular_grant", "tower.irregular_revoke", "tower.participant_confirm",

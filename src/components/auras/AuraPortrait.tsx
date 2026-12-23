@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { auraColor } from "@/lib/auras";
 import { AuraLayer } from "./AuraLayer";
@@ -14,6 +15,7 @@ import "./auras.css";
  * - `auraId` : `frameFx?.id` tel quel ; une valeur qui n'est pas une aura (`frame-*`, `null`) ne dessine rien ;
  * - `xpProgress` : 0 à 1 (`levelProgress(xp).fraction`) ; absent = pas de cercle ;
  * - `still` : aura figée ;
+ * - `photo` : remplace la photo par défaut (même classe `aura-portrait-photo` attendue) ;
  * - `reserveAura` : garde la place de l'aura même sans aura équipée (essayage en boutique, grilles alignées).
  *
  * Boîte occupée : 2 × `size` avec une aura (rien ne dépasse), 1,2 × `size` avec le seul cercle, `size` sinon.
@@ -25,6 +27,7 @@ export type AuraPortraitProps = {
   auraId?: string | null;
   xpProgress?: number;
   still?: boolean;
+  photo?: ReactNode;
   reserveAura?: boolean;
   decorative?: boolean;
   className?: string;
@@ -36,7 +39,7 @@ export function initialsOf(name: string): string {
   return letters.join("").toUpperCase() || "?";
 }
 
-export function AuraPortrait({ src, name, size = 96, auraId, xpProgress, still, reserveAura = false, decorative = false, className = "" }: AuraPortraitProps) {
+export function AuraPortrait({ src, name, size = 96, auraId, xpProgress, still, photo, reserveAura = false, decorative = false, className = "" }: AuraPortraitProps) {
   const color = auraColor(auraId);
   const box = Math.round(size * (color || reserveAura ? 2 : xpProgress === undefined ? 1 : 1.2));
   return (
@@ -47,7 +50,7 @@ export function AuraPortrait({ src, name, size = 96, auraId, xpProgress, still, 
     >
       <span className="aura-portrait-stage" style={{ width: size * 2, height: size * 2 }}>
         <AuraLayer id={auraId} still={still} />
-        {src ? (
+        {photo ? photo : src ? (
           <Image src={src} alt="" width={size} height={size} className="aura-portrait-photo" />
         ) : (
           <span className="aura-portrait-photo" style={{ fontSize: Math.round(size * 0.3) }}>{initialsOf(name)}</span>
