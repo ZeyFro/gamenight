@@ -2,7 +2,7 @@
 
 Le script `scripts/import-cards.mjs` lit un fichier JSON et crée ou met à jour les cartes correspondantes. Les cartes créées sont **inactives** : elles n'apparaissent dans aucun booster tant qu'une activation n'a pas été décidée.
 
-> **Base locale uniquement.** Le script refuse tout hôte autre que `127.0.0.1` ou `localhost`. L'import en production est une décision séparée, qui n'est pas prise ici. Ne pas contourner ce refus par un tunnel local vers la production.
+> **Base locale uniquement.** Le script refuse tout hôte autre que `127.0.0.1` ou `localhost`. La production passe seulement par le [workflow GitHub](#4-importer-et-activer-en-production). Ne pas contourner ce refus par un tunnel local vers la production.
 
 ## 1. Remplir le modèle
 
@@ -73,7 +73,7 @@ Le rapport liste les cartes créées, mises à jour (avec les champs changés), 
 
 - **Tout ou rien** : une seule erreur dans le fichier, ou une panne pendant l'écriture, et aucune carte n'est écrite.
 - **Relançable** : une deuxième exécution identique n'écrit rien.
-- **`active` n'est jamais modifié** sur une carte existante, et il n'existe pas d'option pour activer.
+- **`active` n'est jamais modifié** sur une carte existante, et ce script n'a pas d'option pour activer.
 - **Rien n'est supprimé** : une carte du set absente du fichier est seulement signalée.
 - Dans `metadata`, seules les clés `number`, `quote`, `game`, `image`, `imageAlt` et `exclusive` sont gérées. Les autres sont conservées.
 
@@ -86,7 +86,50 @@ Le rapport liste les cartes créées, mises à jour (avec les champs changés), 
 - Un changement de rareté ou d'exclusivité sur une carte dont un joueur possède au moins un exemplaire.
 - Un hôte non local, ou `--execute` sans le nom exact de la base dans `--confirm-database`.
 
-## Reste à décider
+## 4. Importer et activer en production
 
-- **L'activation** : comment et quand rendre les cartes disponibles dans les boosters. Le script ne le fait pas.
-- **L'import en production** : méthode, sauvegarde préalable et responsable.
+Le workflow **Cartes Minecraft Production** (`.github/workflows/cards-production.yml`) se lance à la main, depuis `main`. Seul Maxime décide de le lancer. Il ne traite que `data/cartes/minecraft.json`.
+
+> Le secret utilisé est celui des migrations. L'environnement GitHub `production-migrations` n'a pas de relecteur : toute personne autorisée à lancer un workflow peut lancer celui-ci. Les deux confirmations protègent d'une erreur, pas d'un accès malveillant.
+
+| Action | Effet | Phrase à recopier |
+|---|---|---|
+| `essai` (par défaut) | Compare le fichier à la base. N'écrit rien. | aucune |
+| `importer` | Crée ou met à jour les 30 cartes, **inactives** à la création | `IMPORTER MINECRAFT` |
+| `activer` | Rend les 30 cartes disponibles dans les boosters | `ACTIVER MINECRAFT` |
+| `desactiver` | Retire les cartes Minecraft des boosters | `DESACTIVER MINECRAFT` |
+
+Pour écrire, il faut aussi recopier l'**identifiant de la base** affiché par l'essai : son nom suivi de huit caractères (`<nom>-1a2b3c4d`). Ils changent si la base change, même quand le nom reste le même.
+
+### Avant : la sauvegarde
+
+1. Dans Neon, créer une branche de sauvegarde à partir de la branche de production, et noter son nom et l'heure.
+2. Vérifier que cette branche s'ouvre.
+3. Le résumé du workflow note aussi l'heure UTC juste avant l'action.
+
+### Dans l'ordre
+
+1. Lancer `essai`. Attendu la première fois : « À créer : 30 », « Erreurs : 0 ». Noter l'identifiant de la base et le nombre de cartes actives des autres jeux.
+2. Lancer `importer`, avec l'identifiant et la phrase.
+3. Relancer `essai` et contrôler (ci-dessous).
+4. Plus tard, et séparément : lancer `activer`.
+
+### Après : le contrôle
+
+L'essai doit afficher, et l'import le vérifie avant de valider ses écritures :
+
+- « Cartes Minecraft en base : 30 sur 30 », dont 0 active après l'import, 30 après l'activation ;
+- répartition `14/8/4/3/1/0` : 14 communes, 8 rares, 4 épiques, 3 légendaires, 1 mythique, 0 Sommet ;
+- « Inchangées : 30 », « Erreurs : 0 » ;
+- le même nombre de cartes actives des autres jeux qu'avant.
+
+Après l'activation, ouvrir l'album dans l'application et vérifier que les 30 cartes et leurs images s'affichent.
+
+### Revenir en arrière
+
+- **Retirer les cartes des boosters** : lancer `desactiver`. Les exemplaires déjà gagnés restent dans les albums. C'est le retour arrière normal, toujours possible.
+- **Corriger un texte** : corriger le fichier dans une PR, puis relancer `importer`. L'état actif ou inactif ne change pas.
+- **Import en échec** : rien n'a été écrit. Lire l'erreur, puis relancer `essai`.
+- **Restaurer la sauvegarde Neon** : en dernier recours et sur décision de Maxime, car tout ce qui a été écrit depuis serait perdu. Des cartes importées mais inactives ne gênent personne : cela ne justifie pas une restauration.
+
+Aucune action ne supprime de carte.

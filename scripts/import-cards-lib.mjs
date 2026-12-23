@@ -51,7 +51,7 @@ export function readArgs(argv) {
 export function assertImportTarget(databaseUrl, { execute, confirm }) {
   const target = parseTarget(databaseUrl);
   if (target.host !== "127.0.0.1" && target.host !== "localhost") {
-    throw new RefusalError("Hôte refusé : cet import est réservé à une base locale (127.0.0.1 ou localhost). L'import en production est une décision séparée.");
+    throw new RefusalError("Hôte refusé : cet import est réservé à une base locale (127.0.0.1 ou localhost). En production, passer par le workflow « Cartes Minecraft Production ».");
   }
   if (execute && confirm !== target.database) {
     throw new RefusalError("--confirm-database=<nom exact de la base> absent ou différent de la cible");
@@ -271,9 +271,10 @@ export function buildPlan(cards, existing, ownedIds) {
 /**
  * Lit la base, calcule le plan et, avec `execute`, l'applique : le tout dans UNE transaction. Un problème = aucune écriture.
  * Les cartes concernées sont verrouillées avant le calcul (une première obtention, qui référence `Card`, attend la fin).
+ * `verify`, facultatif, relit la base après les écritures : s'il lève, tout est annulé.
  * @param {import("@prisma/client").PrismaClient} client
  */
-export function runImport(client, cards, { execute }) {
+export function runImport(client, cards, { execute, verify }) {
   const codes = cards.map((card) => card.code);
   return client.$transaction(async (tx) => {
     if (execute) await tx.$queryRaw`SELECT "id" FROM "Card" WHERE "code" = ANY(${codes}) ORDER BY "code" FOR UPDATE`;
@@ -289,6 +290,7 @@ export function runImport(client, cards, { execute }) {
     if (!execute || plan.problems.length) return plan;
     for (const data of plan.create) await tx.card.create({ data });
     for (const { id, data } of plan.update) await tx.card.update({ where: { id }, data });
+    await verify?.(tx);
     return plan;
   }, { timeout: 60_000 });
 }
