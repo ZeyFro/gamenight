@@ -7,7 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui/Avatar";
 import { HomeIcon } from "@/components/icons";
-import { PLUS_LINKS, pathMatches, visibleNavLinks } from "@/components/nav-links";
+import { PLUS_LINKS, featureLinks, pathMatches, visibleNavLinks, type NavFeatures } from "@/components/nav-links";
 import { MotionToggle } from "@/components/app/MotionBackground";
 import { LinkPending } from "@/components/ui/LinkPending";
 import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
@@ -23,9 +23,14 @@ export const SIDEBAR_GROUPS: ReadonlyArray<SidebarGroup> = [
   { label: "Plus", links: PLUS_LINKS },
 ];
 
-export function sidebarGroups(towerLink = false): ReadonlyArray<SidebarGroup> {
-  if (!towerLink) return SIDEBAR_GROUPS;
-  return [{ label: "Menu", links: visibleNavLinks(true) }, SIDEBAR_GROUPS[1]];
+export function sidebarGroups(towerLink = false, features: NavFeatures = {}): ReadonlyArray<SidebarGroup> {
+  const extras = featureLinks(features);
+  if (!towerLink && extras.length === 0) return SIDEBAR_GROUPS;
+  return [
+    { label: "Menu", links: visibleNavLinks(towerLink) },
+    ...(extras.length > 0 ? [{ label: "Mon univers", links: extras }] : []),
+    SIDEBAR_GROUPS[1],
+  ];
 }
 
 // Le lien le plus précis gagne : « Réglages » ne laisse pas « Moi » actif sur
@@ -42,8 +47,8 @@ export function activeSidebarHref(pathname: string, groups: ReturnType<typeof si
 
 interface SidebarUser { name: string; avatar: string | null; level: number; xp: number }
 
-export function Sidebar({ user, towerLink = false, whatsNewLatestAt = null }: { user: SidebarUser; towerLink?: boolean; whatsNewLatestAt?: string | null }) {
-  const groups = sidebarGroups(towerLink);
+export function Sidebar({ user, towerLink = false, features = {}, whatsNewLatestAt = null }: { user: SidebarUser; towerLink?: boolean; features?: NavFeatures; whatsNewLatestAt?: string | null }) {
+  const groups = sidebarGroups(towerLink, features);
   const active = activeSidebarHref(usePathname(), groups);
   function content(mobile: boolean) {
     const link = (href: string, children: React.ReactNode, className: string, current = false) => {
@@ -51,7 +56,7 @@ export function Sidebar({ user, towerLink = false, whatsNewLatestAt = null }: { 
       return mobile ? <Dialog.Close asChild>{element}</Dialog.Close> : element;
     };
     return <>
-      {link("/", <Logo className="text-xl" />, "gn-sidebar-brand")}
+      {link("/", <Logo className="text-xl" moon={features.newDesign} />, "gn-sidebar-brand")}
       <div className="gn-sidebar-scroll">
         <nav aria-label={mobile ? "Navigation mobile" : "Navigation principale"}>
           {groups.map((group) => <div className="gn-nav-group" key={group.label}>

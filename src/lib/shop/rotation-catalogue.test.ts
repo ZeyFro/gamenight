@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import { PROFILE_COSMETICS } from "@/lib/profile-cosmetics";
+import { AURAS } from "@/lib/auras";
 import { XP_SHOP_ITEMS } from "@/lib/xp-shop";
 import { isShopCosmeticId, SHOP_COSMETIC_POOL, SHOP_ROTATION_CATALOGUE, shopOfferPrice, toShopCosmeticPool } from "./rotation-catalogue";
 import { validateShopCatalogue, type ShopOfferInput } from "./rotation-rules";
@@ -40,6 +41,22 @@ describe("aucune bannière (décision de Maxime)", () => {
     expect(isShopCosmeticId(itemId)).toBe(false);
     expect(shopOfferPrice("COSMETIC", itemId)).toBeNull();
     expect(validateShopCatalogue([offer({ kind: "COSMETIC", itemId })], ctx).join()).toMatch(/non vendable en boutique/);
+  });
+});
+
+describe("cadres retirés et auras à gagner (décision de Maxime)", () => {
+  const forbidden = ["frame-pulse", "frame-orbit", "frame-nebula", "frame-solar", "frame-champion", "frame-nitro", ...AURAS.filter((aura) => aura.source !== "SHOP").map((aura) => aura.id)];
+  it.each(forbidden)("%s : hors réserve, saisie manuelle refusée, sans prix", (itemId) => {
+    expect(SHOP_COSMETIC_POOL.some((item) => item.id === itemId)).toBe(false);
+    expect(shopOfferPrice("COSMETIC", itemId)).toBeNull();
+    expect(validateShopCatalogue([offer({ kind: "COSMETIC", itemId })], ctx).join()).toMatch(/non vendable en boutique/);
+  });
+
+  it("le Sommet fait partie des interdits et les auras de boutique sont vendables au prix de leur rareté", () => {
+    expect(forbidden).toContain("aura-singularite");
+    expect(SHOP_COSMETIC_POOL.filter((item) => item.id.startsWith("aura-"))).toHaveLength(18);
+    expect(shopOfferPrice("COSMETIC", "aura-aube")).toBe(400);
+    expect(shopOfferPrice("COSMETIC", "aura-vitrail")).toBe(1_000);
   });
 });
 

@@ -16,7 +16,9 @@ export function ProfilTabs({ showCustomization = false, showAccount = false }: {
   const pathname = usePathname();
   const bar = useRef<HTMLDivElement>(null);
   // Sur téléphone la barre défile : l'onglet de la page ouverte doit être visible sans geste.
-  useEffect(() => { bar.current?.querySelector("[aria-current=page]")?.scrollIntoView?.({ inline: "center", block: "nearest" }); }, [pathname]);
+  useEffect(() => { bar.current?.querySelector("[aria-current=page]")?.scrollIntoView?.({ inline: "center", block: "nearest" });
+    // Nouveau design : la carte d'identité repousse les onglets sous l'écran ; centrer l'onglet ne doit pas faire défiler la page.
+    if (pathname === "/profil" && document.documentElement.classList.contains("gn-v5") && !window.location.hash) window.scrollTo({ top: 0, behavior: "instant" }); }, [pathname]);
   const activeId = profilOngletForPath(pathname);
   const active = PROFIL_ONGLETS.find((onglet) => onglet.id === activeId);
   const sousPages = (active?.sousPages ?? []).filter((page) => (page.flag === "customization" ? showCustomization : page.flag === "account" ? showAccount : true));

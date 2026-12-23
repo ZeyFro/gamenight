@@ -4527,6 +4527,7 @@ model ProfileEntitlement {
 model ProfileCustomization {
   communityId      String
   userId           String
+  nameFontId       String?  @db.VarChar(64)
   nameStyleId      String?  @db.VarChar(64)
   cardThemeId      String?  @db.VarChar(64)
   frameFxId        String?  @db.VarChar(64)

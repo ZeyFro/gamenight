@@ -75,6 +75,7 @@ export type ShowcaseBadge = { id: string; name: string; icon: string };
 export type ProfilePresentation = {
   /** Effets animés visibles pour CE spectateur (préférence stockée). Les styles statiques restent affichés. */
   effectsEnabled: boolean;
+  nameFont: ProfileCosmetic | null;
   nameStyle: ProfileCosmetic | null;
   cardTheme: ProfileCosmetic | null;
   frameFx: ProfileCosmetic | null;
@@ -86,6 +87,7 @@ export type ProfilePresentation = {
 };
 
 const KIND_TO_KEY: Record<ProfileCosmeticKind, keyof Omit<ProfilePresentation, "effectsEnabled" | "showcase">> = {
+  NAME_FONT: "nameFont",
   NAME_STYLE: "nameStyle",
   CARD_THEME: "cardTheme",
   FRAME_FX: "frameFx",
@@ -109,7 +111,7 @@ export function buildPresentation(input: {
 }): ProfilePresentation {
   const view: ProfilePresentation = {
     effectsEnabled: input.effectsEnabled,
-    nameStyle: null, cardTheme: null, frameFx: null, bannerFx: null, effect: null, title: null, entrance: null,
+    nameFont: null, nameStyle: null, cardTheme: null, frameFx: null, bannerFx: null, effect: null, title: null, entrance: null,
     showcase: [],
   };
   const row = input.customization;
@@ -133,7 +135,7 @@ export function buildPresentation(input: {
 }
 
 export function hasAnyPresentation(view: ProfilePresentation): boolean {
-  return Boolean(view.nameStyle || view.cardTheme || view.frameFx || view.bannerFx || view.effect || view.title || view.entrance || view.showcase.length);
+  return Boolean(view.nameFont || view.nameStyle || view.cardTheme || view.frameFx || view.bannerFx || view.effect || view.title || view.entrance || view.showcase.length);
 }
 
 // ─── Lecture ─────────────────────────────────────────────────────────────────
