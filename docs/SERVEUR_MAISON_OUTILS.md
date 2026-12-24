@@ -24,6 +24,8 @@ Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/bas
 - `pg_dump` et `pg_restore` doivent avoir la même version majeure que la base écrite (le conteneur `outils` la garantit). Sinon les scripts refusent avant d'écrire. Le test de la CI, dont le client est plus récent que le serveur, prend les outils dans l'image `postgres` de la version du serveur.
 
 ## Sonde
+Le service tourne sous l'utilisateur système `gamenight-sonde`, sans droits, à partir de la copie `/usr/local/lib/gamenight/sonde.sh` (à réinstaller après un changement du script).
+
 Toutes les 2 minutes : santé de l'application (`/api/health`, ou la page d'accueil en essai `isolated`), disque, tâches en échec. Alerte après 2 passages ratés, rappel toutes les 6 h, message de retour après 2 passages bons. Un envoi Telegram raté est retenté.
 
 **Limite** : la sonde vit sur le serveur. Courant coupé ou internet perdu : elle ne peut rien dire. Il faut en plus un moniteur extérieur.
