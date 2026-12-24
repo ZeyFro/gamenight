@@ -1,0 +1,73 @@
+/* Bilan de l'année : une scène toujours sombre, comme la couverture du profil, dont la teinte (--h) change à chaque carte. */
+html.gn-v5 .v6-bilan-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+html.gn-v5 .v6-bilan-tabs a { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 17px; border-radius: 11px; font-size: 14px; font-weight: 650; color: var(--muted); }
+html.gn-v5 .v6-bilan-tabs a:hover { color: var(--foreground); }
+html.gn-v5 .v6-bilan-tabs a[aria-current] { background: var(--gn-brand); color: var(--gn-on-brand); }
+
+html.gn-v5 .v6-bilan-deck { width: 100%; max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+html.gn-v5 .v6-bilan-steps { display: flex; gap: 5px; }
+html.gn-v5 .v6-bilan-steps i { flex: 1; height: 5px; border-radius: 5px; background: var(--v6-line); }
+html.gn-v5 .v6-bilan-steps i[data-done="true"] { background: var(--gn-brand); }
+html.gn-v5 .v6-bilan-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 24px; }
+html.gn-v5 .v6-bilan-track::-webkit-scrollbar { display: none; }
+html.gn-v5 .v6-bilan-track:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+html.gn-v5 .v6-bilan-slide { --h: 262; --foreground: #f7f6ff; --muted: #d3d1e6; flex: 0 0 100%; min-width: 0; min-height: 500px; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 38px clamp(18px, 6vw, 56px); text-align: center; overflow-wrap: anywhere; color: var(--foreground); background: radial-gradient(110% 80% at 50% 112%, hsl(var(--h) 75% 34%), transparent 72%), radial-gradient(70% 55% at 88% -8%, hsl(calc(var(--h) + 38) 70% 30%), transparent 75%), #0d0e18; }
+html.gn-v5 .v6-bilan-slide[data-tone="jeux"] { --h: 205; }
+html.gn-v5 .v6-bilan-slide[data-tone="potes"] { --h: 328; }
+html.gn-v5 .v6-bilan-slide[data-tone="tour"] { background: linear-gradient(#090a1c8c, #090a1cd9), url("/design/tour-accueil.webp") 70% 45% / cover, #0d0e18; }
+html.gn-v5 .v6-bilan-slide[data-tone="grade"] { --h: 286; }
+html.gn-v5 .v6-bilan-slide[data-tone="badges"] { --h: 158; }
+html.gn-v5 .v6-bilan-slide[data-tone="cartes"] { --h: 14; }
+html.gn-v5 .v6-bilan-slide[data-tone="moments"] { --h: 248; }
+html.gn-v5 .v6-bilan-slide h2 { font-size: clamp(25px, 5vw, 36px); font-weight: 780; letter-spacing: -.02em; word-spacing: .04em; line-height: 1.15; text-wrap: balance; }
+html.gn-v5 .v6-bilan-slide p { font-size: 17px; line-height: 1.5; color: var(--muted); text-wrap: balance; }
+html.gn-v5 .v6-bilan-slide .v6-bilan-kicker { font-size: 15px; font-weight: 650; }
+html.gn-v5 .v6-bilan-big b { display: block; font-size: clamp(96px, 26vw, 176px); font-weight: 820; letter-spacing: -.07em; line-height: .95; }
+html.gn-v5 .v6-bilan-under small { display: block; margin-top: 4px; font-size: 15px; }
+html.gn-v5 .v6-bilan-rows { width: 100%; max-width: 440px; display: grid; gap: 10px; margin-top: 10px; text-align: left; }
+html.gn-v5 .v6-bilan-rows li { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 16px; background: #ffffff14; }
+html.gn-v5 .v6-bilan-rows li > span:not(.v6-cover) { min-width: 0; }
+html.gn-v5 .v6-bilan-rows b { font-size: 17px; line-height: 1.25; }
+html.gn-v5 .v6-bilan-rows span > b { display: block; }
+html.gn-v5 .v6-bilan-rows small { font-size: 14px; color: var(--muted); }
+/* Initiales d'un joueur sans photo : la scène est sombre dans les deux modes. */
+html.gn-v5 .v6-bilan-rows li > div { background: #ffffff2b; color: #fff; font-size: 20px; }
+html.gn-v5 .v6-bilan-rows .v6-cover { width: 92px; }
+html.gn-v5 .v6-bilan-badges i { flex: none; width: 34px; font-size: 25px; font-style: normal; text-align: center; }
+html.gn-v5 .v6-bilan-cards { width: 100%; display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
+html.gn-v5 .v6-bilan-cards li { flex: 0 1 158px; min-width: 0; }
+html.gn-v5 .v6-bilan-list { width: 100%; max-width: 440px; display: grid; gap: 16px; margin-top: 8px; }
+html.gn-v5 .v6-bilan-list dt { font-size: 14px; color: var(--muted); }
+html.gn-v5 .v6-bilan-list dd { font-size: 19px; font-weight: 700; line-height: 1.35; }
+
+html.gn-v5 .v6-bilan-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html.gn-v5 .v6-bilan-controls p { text-align: center; font-size: 15px; color: var(--muted); }
+html.gn-v5 .v6-bilan-controls b { color: var(--foreground); margin-right: 6px; }
+html.gn-v5 .v6-bilan-arrow { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: var(--gn-brand); color: var(--gn-on-brand); }
+html.gn-v5 .v6-bilan-arrow[aria-disabled="true"] { background: var(--v6-fill); color: var(--muted); cursor: default; }
+html.gn-v5 .v6-bilan-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; }
+html.gn-v5 .v6-bilan-tools p { flex-basis: 100%; text-align: center; }
+html.gn-v5 .v6-bilan-motion { min-height: 44px; font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+html.gn-v5 .v6-bilan-motion:hover { color: var(--foreground); }
+html.gn-v5 .v6-bilan-text { width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--gn-edge); background: var(--surface); font-size: 14px; }
+html.gn-v5 .v6-bilan-method { width: 100%; max-width: 760px; margin: 0 auto; color: var(--muted); font-size: 14px; line-height: 1.55; }
+html.gn-v5 .v6-bilan-method summary { min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 600; cursor: pointer; }
+html.gn-v5 .v6-bilan-method ul { display: grid; gap: 8px; padding-left: 20px; list-style: disc; }
+html.gn-v5 .v6-bilan-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 22px; text-align: center; }
+html.gn-v5 .v6-bilan-empty h2 { font-size: 26px; font-weight: 780; letter-spacing: -.035em; }
+html.gn-v5 .v6-bilan-empty p { max-width: 46ch; color: var(--muted); }
+
+/* Le contenu monte en place quand sa carte arrive ; sans animation, il est toujours là. */
+@media (prefers-reduced-motion: no-preference) {
+  html.gn-v5 .v6-bilan-deck[data-motion="on"] .v6-bilan-slide > * { transition: opacity .5s ease-out, transform .6s cubic-bezier(.2, .8, .2, 1); }
+  html.gn-v5 .v6-bilan-deck[data-motion="on"] .v6-bilan-slide > :nth-child(2) { transition-delay: .09s; }
+  html.gn-v5 .v6-bilan-deck[data-motion="on"] .v6-bilan-slide > :nth-child(n + 3) { transition-delay: .18s; }
+  html.gn-v5 .v6-bilan-deck[data-motion="on"] .v6-bilan-slide[data-on="false"] > * { opacity: .2; transform: translateY(26px) scale(.97); transition-delay: 0s; }
+}
+/* Sous la réduction demandée par l'appareil, il n'y a rien à couper. */
+@media (prefers-reduced-motion: reduce) { html.gn-v5 .v6-bilan-motion { display: none; } }
+@media (max-width: 560px) {
+  html.gn-v5 .v6-bilan-slide { min-height: 440px; padding-block: 30px; }
+  html.gn-v5 .v6-bilan-rows li { gap: 12px; padding: 10px 12px; }
+  html.gn-v5 .v6-bilan-rows .v6-cover { width: 74px; }
+}
