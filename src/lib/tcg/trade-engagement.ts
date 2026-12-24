@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { friendPairKey } from "@/lib/friends-rules";
 import { prisma } from "@/lib/prisma";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { isCardTradesActive } from "@/lib/tcg/config";
 
 /**
@@ -39,16 +40,18 @@ export async function engagedByCard(communityId: string, userIds: string[], db: 
 }
 
 /**
- * Ce qui empêche `userId` et `otherId` d'échanger, `null` si rien. Verrouille la ligne d'amitié (`FOR SHARE`) jusqu'à la fin de la
- * transaction : une rupture ou un blocage simultané attend, puis voit l'offre et l'annule. Le blocage a la même phrase que l'absence
- * d'amitié, pour ne pas être révélé.
+ * Ce qui empêche `userId` (la personne qui agit) et `otherId` d'échanger, `null` si rien. Verrouille la ligne d'amitié (`FOR SHARE`) jusqu'à la fin de la
+ * transaction : une rupture ou un blocage simultané attend, puis voit l'offre et l'annule. Le blocage et le profil
+ * masqué de l'autre ont la même phrase que l'absence d'amitié, pour ne pas être révélés.
  */
 export async function tradeBlocker(tx: Tx, userId: string, otherId: string): Promise<string | null> {
   const refusal = "Cet échange n'est pas possible avec ce joueur. Les échanges se font entre amis seulement.";
   const rows = await tx.$queryRaw<{ status: string }[]>`SELECT "status"::text AS "status" FROM "Friendship" WHERE "pairKey" = ${friendPairKey(userId, otherId)} FOR SHARE`;
   if (rows[0]?.status !== "ACCEPTED") return refusal;
   const blocks = await tx.userBlock.count({ where: { OR: [{ blockerId: userId, blockedId: otherId }, { blockerId: otherId, blockedId: userId }] } });
-  return blocks > 0 ? refusal : null;
+  const visible = await tx.user.findMany({ where: { id: { in: [userId, otherId] }, ...profileVisibilityWhere() }, select: { id: true } });
+  if (blocks > 0 || !visible.some((user) => user.id === otherId)) return refusal;
+  return visible.length === 2 ? null : "Ton profil est masqué : rends-le visible pour échanger des cartes.";
 }
 
 /** Annule les offres en attente entre deux personnes, dans les deux sens et dans tous leurs serveurs (l'amitié et le blocage sont globaux). */

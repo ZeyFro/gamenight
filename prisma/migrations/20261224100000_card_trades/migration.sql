@@ -1,5 +1,5 @@
 -- T04 / T05 : offres d'échange de cartes entre amis, blocage d'un joueur, signalement privé d'un échange. Additive : aucune table ni ligne
--- existante modifiée. Rien n'est lu ni écrit tant que CARD_TRADES_ENABLED est éteint (sauf l'annulation des offres d'une amitié retirée).
+-- existante modifiée. Rien n'est lu ni écrit tant que CARD_TRADES_ENABLED est éteint, sauf par l'export et la suppression de compte (ACCOUNT_DELETION_ENABLED).
 -- Appliquée automatiquement après fusion dans main par `migrate-production.yml` (docs/MIGRATIONS.md), jamais au build.
 -- CreateEnum
 CREATE TYPE "CardTradeStatus" AS ENUM ('PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED');
