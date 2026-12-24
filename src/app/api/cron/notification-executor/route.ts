@@ -6,6 +6,7 @@ import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { runExecutorBatch } from "@/lib/notification-executor";
 import { DISPATCH_RESOLVER } from "@/lib/notification-dispatch";
+import { isTowerCosmeticsEnabled } from "@/lib/reward-gates";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 
 /**
@@ -105,6 +106,15 @@ export async function GET(request: Request) {
         } catch (error) {
           persistServerError("cron:tower-awards", error, { route: "cron/notification-executor" });
           logger.error("cron:tower-awards", error, { owner });
+        }
+      }
+      if (towerEnabled && isTowerCosmeticsEnabled()) {
+        try {
+          const { grantTowerCosmetics } = await import("@/lib/tower-cosmetics");
+          logger.info("cron:notification-executor", "Cosmétiques de la Tour.", await grantTowerCosmetics());
+        } catch (error) {
+          persistServerError("cron:tower-cosmetics", error, { route: "cron/notification-executor" });
+          logger.error("cron:tower-cosmetics", error, { owner });
         }
       }
       const seasonPassEnabled = isSeasonPassEnabled();
