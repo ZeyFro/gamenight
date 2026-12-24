@@ -10,7 +10,7 @@ import {
   type GuildInspection, type MemberStanding, type RankRolesConfig, type RoleTrace,
 } from "@/lib/discord-rank-roles-rules";
 import { getGuildMemberRoles, getSetupBot, listGuildRoles, listSetupChannels, type GuildRole } from "@/lib/discord-rest";
-import { createNotificationEvent, enqueueDelivery } from "@/lib/notification-delivery";
+import { createNotificationEvent, enqueueDelivery, type NotificationDb } from "@/lib/notification-delivery";
 import type { DeliveryResolver, TerminalDiscordFailureInput } from "@/lib/notification-executor";
 import { getScoreboard } from "@/lib/scoreboard";
 import { TOWER_ALL_GENRES_ROLE_ID, TOWER_GENRE_ROLE_IDS } from "@/lib/tower-genre-roles";
@@ -125,7 +125,7 @@ export async function readRankRoleGuild(communityId: string, guildId: string, co
   };
 }
 
-export type MemberPreview = { userId: string; name: string; state: "read" | "left" | "unreadable" | "refused" | "waiting"; hidden: boolean; add: string[]; remove: string[]; foreign: string[]; /** Portés, mais Discord n'a jamais confirmé la pose. */ unconfirmed: string[] };
+export type MemberPreview = { userId: string; name: string; state: "read" | "left" | "unreadable" | "refused" | "waiting"; hidden: boolean; /** N'est plus membre de cette communauté GameNight. */ former: boolean; add: string[]; remove: string[]; foreign: string[]; /** Portés, mais Discord n'a jamais confirmé la pose. */ unconfirmed: string[] };
 
 const lotOf = (targets: RankRoleTarget[], after: string | null) => {
   const rest = targets.filter((target) => !after || target.userId > after);
@@ -143,7 +143,7 @@ export async function previewRankRoles(input: { communityId: string; guildId: st
   let limited = false;
   for (let index = 0; index < lot.length; index += PARALLEL_READS) {
     members.push(...await Promise.all(lot.slice(index, index + PARALLEL_READS).map(async (target): Promise<MemberPreview> => {
-      const base = { userId: target.userId, name: target.name, hidden: target.hidden, add: [], remove: [], foreign: [], unconfirmed: [] };
+      const base = { userId: target.userId, name: target.name, hidden: target.hidden, former: !target.hidden && !target.standing, add: [], remove: [], foreign: [], unconfirmed: [] };
       if (limited) return { ...base, state: "unreadable" };
       const read = await getGuildMemberRoles({ guildId: input.guildId, userId: target.discordId, deadline });
       if (!read.ok) {
@@ -152,7 +152,7 @@ export async function previewRankRoles(input: { communityId: string; guildId: st
       }
       const plan = input.intent === "rollback" || !input.config
         ? { add: [], remove: planRollback(read.data.roles, target.traces), foreign: [] }
-        : planMember({ config: input.config, standing: target.standing, memberRoleIds: read.data.roles, traces: target.traces });
+        : planMember({ config: input.config, standing: target.standing, hidden: target.hidden, memberRoleIds: read.data.roles, traces: target.traces });
       const last = plan.add.map((id) => target.traces.get(id));
       return {
         ...base, ...plan, unconfirmed: read.data.roles.filter((id) => target.traces.get(id) === "add_started"),
@@ -204,7 +204,7 @@ export async function queueRankRoleSync(input: { communityId: string; lot?: { af
   const parsed = readRankRolesConfig(guildId);
   if (parsed.status !== "ok") return { status: "config" };
   const { targets } = await loadRankRoleTargets(input.communityId);
-  const isLate = (target: RankRoleTarget) => needsSync(parsed.config, target.standing, target.traces);
+  const isLate = (target: RankRoleTarget) => needsSync(parsed.config, target.standing, target.traces, target.hidden);
   const late = input.lot ? lotOf(targets, input.lot.after).lot : targets.filter(isLate);
   const day = parisDayNumber(now);
   const batch = input.lot ? late : [...new Set([...dailyLot(targets, day, CRON_LATE, isLate), ...dailyLot(targets, day, CRON_VERIFY)])];
@@ -227,12 +227,18 @@ export async function queueRankRoleRollback(communityId: string, after: string |
   return queuedResult(await enqueue(guildId, communityId, "rollback", lot), owned.length - lot.length);
 }
 
+/** Lecture du journal pour un parcours personnel (suppression, masquage) : abandonnée après 2 s, elle ne le retient pas. */
+const shortRead = <T>(read: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> => prisma.$transaction(async (tx) => {
+  await tx.$queryRaw`SELECT set_config('statement_timeout', '2000', true)`;
+  return read(tx);
+}, { timeout: 5_000, maxWait: 2_000 });
+
 /** Profil masqué : retrait mis en file tout de suite, sans attendre la tâche planifiée (qui rattrape sinon). Rien hors du mode réel. */
 export async function queueRankRoleWithdrawals(userId: string): Promise<void> {
   if (rankRolesMode() !== "execute" || !rankRoleQueueReady()) return;
-  const communities = await prisma.sensitiveOperationLog.findMany({
+  const communities = await shortRead((tx) => tx.sensitiveOperationLog.findMany({
     where: { action: RANK_ROLE_TRACE_ACTION, target: { startsWith: `${userId}:` }, communityRef: { not: null } }, distinct: ["communityRef"], select: { communityRef: true },
-  });
+  }));
   for (const { communityRef } of communities) {
     const guildId = communityRef && await rankRoleGuild(communityRef);
     if (guildId) await enqueue(guildId, communityRef, "sync", [{ userId }]);
@@ -256,38 +262,70 @@ export const rankRoleCandidates = (roles: readonly GuildRole[]) => adoptionCandi
 const payloadSchema = z.object({ intent: z.enum(["sync", "rollback", "erase"]) });
 const erasureSchema = z.object({ intent: z.literal("erase"), discordId: z.string().regex(SNOWFLAKE), roleIds: z.array(z.string().regex(SNOWFLAKE)) });
 
+export type RankRoleErasure = { communityId: string; guildId: string; roleIds: string[] };
+
 /**
- * Suppression de compte, DANS sa transaction et avant l'effacement de la ligne `User` : met en file le retrait des rôles posés par GameNight.
- * L'événement garde l'identifiant Discord le temps du retrait seulement (`forgetRankRoleErasure`). Sans serveur joignable, la suppression continue.
+ * Suppression de compte, HORS de sa transaction : rôles posés par GameNight à retirer, par serveur. Interrupteur éteint : rien n'est lu
+ * (faire le retour arrière avant d'éteindre). Journal illisible ou verrouillé : échec journalisé, la suppression continue.
  */
-export async function enqueueRankRoleErasures(tx: Prisma.TransactionClient, user: { id: string; discordId: string }): Promise<number> {
-  const rows = await tx.$queryRaw<{ communityId: string; roleId: string; outcome: RoleTrace }[]>`
-    SELECT DISTINCT ON ("communityRef", target) "communityRef" AS "communityId", split_part(target, ':', 2) AS "roleId", outcome
-    FROM "SensitiveOperationLog" WHERE action = ${RANK_ROLE_TRACE_ACTION} AND split_part(target, ':', 1) = ${user.id} AND "communityRef" IS NOT NULL
-    ORDER BY "communityRef", target, "createdAt" DESC, id DESC
-  `;
-  const owned = rows.filter((row) => isOwned(row.outcome));
-  // Traces sans rôle à retirer : plus aucune utilité une fois le compte supprimé.
-  await tx.sensitiveOperationLog.deleteMany({ where: { action: RANK_ROLE_TRACE_ACTION, target: { startsWith: `${user.id}:`, notIn: owned.map((row) => `${user.id}:${row.roleId}`) } } });
-  let queued = 0;
-  for (const communityId of new Set(owned.map((row) => row.communityId))) {
-    const community = await tx.community.findFirst({ where: { id: communityId, status: { in: [...WITHDRAW_STATUSES] } }, select: { discordGuildId: true } });
-    const guildId = community?.discordGuildId;
-    if (!guildId || !SNOWFLAKE.test(guildId) || !SNOWFLAKE.test(user.discordId)) {
-      logger.warn("discord:roles-rang", "Compte supprimé : serveur injoignable, rôles à retirer à la main.", { communityId });
-      continue;
-    }
-    const event = await createNotificationEvent({
-      communityId, category: "ADMIN", eventType: RANK_ROLE_EVENT, sourceId: user.id, occurrence: `erase:${communityId}`,
-      payload: { intent: "erase", discordId: user.discordId, roleIds: owned.filter((row) => row.communityId === communityId).map((row) => row.roleId) },
-    }, tx);
-    await enqueueDelivery({
-      eventId: event.id, channel: "DISCORD_CHANNEL", transport: "BOT", operation: "SEND",
-      recipientKey: `rank:${user.id}`, targetSlot: slotFor(guildId, communityId, "erase", user.id),
-    }, tx);
-    queued += 1;
+export async function readRankRoleErasures(userId: string): Promise<RankRoleErasure[]> {
+  if (!rankRolesEnabled()) return [];
+  try {
+    return await shortRead(async (tx) => {
+      const rows = await tx.$queryRaw<{ communityId: string; roleId: string; outcome: RoleTrace }[]>`
+        SELECT DISTINCT ON ("communityRef", target) "communityRef" AS "communityId", split_part(target, ':', 2) AS "roleId", outcome
+        FROM "SensitiveOperationLog" WHERE action = ${RANK_ROLE_TRACE_ACTION} AND split_part(target, ':', 1) = ${userId} AND "communityRef" IS NOT NULL
+        ORDER BY "communityRef", target, "createdAt" DESC, id DESC
+      `;
+      const owned = rows.filter((row) => isOwned(row.outcome));
+      const communities = await tx.community.findMany({ where: { id: { in: owned.map((row) => row.communityId) }, status: { in: [...WITHDRAW_STATUSES] } }, select: { id: true, discordGuildId: true } });
+      const erasures = communities.flatMap(({ id, discordGuildId }) => (discordGuildId && SNOWFLAKE.test(discordGuildId)
+        ? [{ communityId: id, guildId: discordGuildId, roleIds: owned.filter((row) => row.communityId === id).map((row) => row.roleId) }] : []));
+      if (new Set(owned.map((row) => row.communityId)).size > erasures.length) logger.warn("discord:roles-rang", "Compte supprimé : serveur injoignable, rôles à retirer à la main.", { userId });
+      return erasures;
+    });
+  } catch (error) {
+    reportErasureFailure(error);
+    return [];
   }
-  return queued;
+}
+
+function reportErasureFailure(error: unknown): void {
+  logger.error("discord:roles-rang", error, { task: "retrait des rôles d'un compte supprimé" });
+  persistServerError("discord:roles-rang", error);
+}
+
+/** Met en file le retrait : l'événement garde l'identifiant Discord jusqu'au retrait, 30 jours au plus (`purgeRankRoleErasures`). */
+export async function enqueueRankRoleErasures(user: { id: string; discordId: string }, erasures: readonly RankRoleErasure[], db: NotificationDb = prisma): Promise<number> {
+  if (!SNOWFLAKE.test(user.discordId)) return 0;
+  for (const { communityId, guildId, roleIds } of erasures) {
+    const payload = { intent: "erase", discordId: user.discordId, roleIds };
+    const event = await createNotificationEvent({ communityId, category: "ADMIN", eventType: RANK_ROLE_EVENT, sourceId: user.id, occurrence: `erase:${communityId}`, payload }, db);
+    // Demande déjà traitée (identifiant effacé) : on la relance.
+    if (!erasureSchema.safeParse(event.payload).success) await db.notificationEvent.update({ where: { id: event.id }, data: { payload } });
+    await enqueueDelivery({
+      eventId: event.id, channel: "DISCORD_CHANNEL", transport: "BOT", operation: "SEND", rearm: true,
+      recipientKey: `rank:${user.id}`, targetSlot: slotFor(guildId, communityId, "erase", user.id),
+    }, db);
+  }
+  return erasures.length;
+}
+
+/** Juste après la suppression : rattrape une pose commencée pendant celle-ci. Ne lève jamais, le compte est déjà supprimé. */
+export async function enqueueLateRankRoleErasures(user: { id: string; discordId: string }, queued: readonly RankRoleErasure[]): Promise<void> {
+  const late = (await readRankRoleErasures(user.id)).filter((erasure) => !queued.some((entry) => entry.communityId === erasure.communityId));
+  try {
+    await enqueueRankRoleErasures(user, late);
+  } catch (error) {
+    reportErasureFailure(error);
+  }
+}
+
+/** Tâche quotidienne, hors de la file : aucun identifiant Discord d'un compte supprimé n'est gardé plus de 30 jours, quel que soit l'état de la livraison. */
+export async function purgeRankRoleErasures(now: Date = new Date()): Promise<number> {
+  return (await prisma.notificationEvent.deleteMany({
+    where: { category: "ADMIN", eventType: RANK_ROLE_EVENT, occurrence: { startsWith: "erase:" }, createdAt: { lt: new Date(now.getTime() - ERASURE_MAX_MS) } },
+  })).count;
 }
 
 export async function readRankRoleErasure(eventId: string) {

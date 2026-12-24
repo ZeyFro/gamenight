@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
-import { readRankRoleTraces, forgetRankRoleErasure, loadRankRoleTargets, rankRoleGuild, RANK_ROLE_TRACE_ACTION, readRankRoleErasure, reservedRoleIds, type RankRoleIntent } from "@/lib/discord-rank-roles";
-import { inspectRankRoles, isOwned, readRankRolesConfig, planMember, planRollback, rankRolesMode, type RoleTrace } from "@/lib/discord-rank-roles-rules";
+import { prisma } from "@/lib/prisma";
+import { enqueueRankRoleErasures, readRankRoleTraces, forgetRankRoleErasure, loadRankRoleTargets, rankRoleGuild, RANK_ROLE_TRACE_ACTION, readRankRoleErasure, reservedRoleIds, type RankRoleIntent, type RankRoleTarget } from "@/lib/discord-rank-roles";
+import { inspectRankRoles, isOwned, readRankRolesConfig, planMember, planRollback, rankRolesMode, type RankRolesConfig, type RoleTrace } from "@/lib/discord-rank-roles-rules";
 import { addGuildMemberRole, getGuildMemberRoles, listGuildRoles, removeGuildMemberRole, type DiscordRestFailure, type DiscordRestResult, type GuildRole } from "@/lib/discord-rest";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 
@@ -26,6 +27,27 @@ export const createRankRoleApi = (deadline: Date): RankRoleApi => ({
 const failure = (message: string, retryable = false): DiscordRestFailure => ({ ok: false, kind: retryable ? "server_error" : "invalid_request", message, retryable });
 const done = { ok: true, data: {} } as const;
 
+const ownedRoleIds = async (input: { communityId: string; userId: string }): Promise<string[]> =>
+  [...(await readRankRoleTraces(input.communityId, input.userId)).get(input.userId) ?? []].flatMap(([roleId, last]) => (isOwned(last) ? [roleId] : []));
+
+/** Faux dès que le compte est supprimé (identifiant Discord remplacé). */
+const accountExists = async (target: RankRoleTarget): Promise<boolean> =>
+  (await prisma.user.findUnique({ where: { id: target.userId }, select: { discordId: true } }))?.discordId === target.discordId;
+
+/** Compte supprimé PENDANT ce passage : ce qui vient d'être posé est retiré et rien ne reste au journal ; refus de Discord = retrait remis en file. */
+async function undoForDeletedAccount(input: { communityId: string; guildId: string; target: RankRoleTarget }, api: RankRoleApi): Promise<void> {
+  const { communityId, guildId, target } = input;
+  const roleIds = await ownedRoleIds({ communityId, userId: target.userId });
+  for (const roleId of roleIds) {
+    const removed = await api.removeRole(guildId, target.discordId, roleId);
+    if (!removed.ok && removed.kind !== "not_found") {
+      await enqueueRankRoleErasures({ id: target.userId, discordId: target.discordId }, [{ communityId, guildId, roleIds }]);
+      return;
+    }
+  }
+  await prisma.sensitiveOperationLog.deleteMany({ where: { action: RANK_ROLE_TRACE_ACTION, communityRef: communityId, target: { startsWith: `${target.userId}:` } } });
+}
+
 /** Compte supprimé : retire ses rôles d'après l'événement, puis efface l'identifiant Discord qu'il portait. */
 async function runErasure(input: { intent: "erase" | "forget"; communityId: string; userId: string; eventId: string }, api: RankRoleApi): Promise<DiscordRestResult<Record<string, never>>> {
   if (input.intent === "forget") {
@@ -39,12 +61,67 @@ async function runErasure(input: { intent: "erase" | "forget"; communityId: stri
   const guildId = await rankRoleGuild(input.communityId, true);
   if (!guildId) return failure("Serveur Discord introuvable.");
   // Une pose en cours pendant la suppression a pu être notée après coup.
-  const late = [...(await readRankRoleTraces(input.communityId, input.userId)).get(input.userId) ?? []].flatMap(([roleId, last]) => (isOwned(last) ? [roleId] : []));
-  for (const roleId of new Set([...erasure.roleIds, ...late])) {
+  for (const roleId of new Set([...erasure.roleIds, ...await ownedRoleIds(input)])) {
     const removed = await api.removeRole(guildId, erasure.discordId, roleId);
     if (!removed.ok && removed.kind !== "not_found") return removed;
   }
   await forgetRankRoleErasure({ ...input, withdrawn: true });
+  return done;
+}
+
+function unexpected(error: unknown): DiscordRestFailure {
+  logger.warn("discord:roles-rang", "Rôles de rang et de grade non synchronisés.", { errorType: error instanceof Error ? error.name : "unknown" });
+  return failure("Rôles de rang et de grade non synchronisés.", true);
+}
+
+/** Compare le membre au plan et écrit. `config: null` = retour arrière. */
+async function applyMemberRoles(input: { communityId: string; guildId: string; target: RankRoleTarget; config: RankRolesConfig | null }, api: RankRoleApi): Promise<DiscordRestResult<Record<string, never>>> {
+  const { communityId, guildId, target, config } = input;
+  const trace = (roleId: string, outcome: RoleTrace) =>
+    recordSensitiveOperation({ actorId: null, action: RANK_ROLE_TRACE_ACTION, communityId: communityId, target: `${target.userId}:${roleId}`, outcome });
+
+  const member = await api.memberRoles(guildId, target.discordId);
+  if (!member.ok) {
+    if (member.kind !== "not_found") return member;
+    // Membre parti : Discord a déjà retiré ses rôles.
+    for (const [roleId, last] of target.traces) if (isOwned(last)) await trace(roleId, "removed");
+    return done;
+  }
+  const has = new Set(member.data.roles);
+  const plan = config
+    ? planMember({ config, standing: target.standing, hidden: target.hidden, memberRoleIds: member.data.roles, traces: target.traces })
+    : { add: [], remove: planRollback(member.data.roles, target.traces) };
+
+  for (const roleId of plan.add) {
+    if (!(await accountExists(target))) return done;
+    await trace(roleId, "add_started");
+    const added = await api.addRole(guildId, target.discordId, roleId);
+    if (!added.ok) {
+      // Refus ou limite de débit : le rôle n'est pas à nous. Réponse perdue : `add_started` reste, le prochain passage tranche.
+      if (added.kind === "rate_limited") await trace(roleId, "add_waiting");
+      else if (!added.retryable) await trace(roleId, "add_failed");
+      return added;
+    }
+    await trace(roleId, "added");
+  }
+  for (const roleId of plan.remove) {
+    if (!(await accountExists(target))) return done;
+    const removed = await api.removeRole(guildId, target.discordId, roleId);
+    if (!removed.ok && removed.kind !== "not_found") return removed;
+    await trace(roleId, "removed");
+  }
+  if (config && target.standing) {
+    const wanted = [config.rangs?.get(target.standing.rang ?? ""), config.grades?.get(target.standing.grade ?? "")];
+    for (const roleId of wanted) {
+      if (!roleId || !has.has(roleId)) continue;
+      const last = target.traces.get(roleId);
+      if (last === "add_started") await trace(roleId, "added");
+      else if (last !== "added" && last !== "already") await trace(roleId, "already");
+    }
+  }
+  // Rôle posé par nous mais déjà retiré à la main sur Discord : on ne le revendique plus.
+  const settled = new Set([...plan.add, ...plan.remove, ...has]);
+  for (const [roleId, last] of target.traces) if (isOwned(last) && !settled.has(roleId)) await trace(roleId, "removed");
   return done;
 }
 
@@ -62,9 +139,6 @@ export async function runRankRoleAction(
     const target = (await loadRankRoleTargets(input.communityId)).targets.find((entry) => entry.userId === input.userId);
     // Ni membre actif, ni rôle posé par GameNight, ou compte supprimé : rien à faire.
     if (!target) return done;
-    const trace = (roleId: string, outcome: RoleTrace) =>
-      recordSensitiveOperation({ actorId: null, action: RANK_ROLE_TRACE_ACTION, communityId: input.communityId, target: `${target.userId}:${roleId}`, outcome });
-
     const parsed = intent === "sync" ? readRankRolesConfig(guildId) : null;
     if (parsed && parsed.status !== "ok") return failure("Correspondance des rôles absente ou invalide.");
     if (parsed?.status === "ok") {
@@ -74,49 +148,13 @@ export async function runRankRoleAction(
       if (problems.length) return failure(problems[0]);
     }
 
-    const member = await api.memberRoles(guildId, target.discordId);
-    if (!member.ok) {
-      if (member.kind !== "not_found") return member;
-      // Membre parti : Discord a déjà retiré ses rôles.
-      for (const [roleId, last] of target.traces) if (isOwned(last)) await trace(roleId, "removed");
-      return done;
-    }
-    const has = new Set(member.data.roles);
-    const plan = parsed?.status === "ok"
-      ? planMember({ config: parsed.config, standing: target.standing, memberRoleIds: member.data.roles, traces: target.traces })
-      : { add: [], remove: planRollback(member.data.roles, target.traces) };
-
-    for (const roleId of plan.add) {
-      await trace(roleId, "add_started");
-      const added = await api.addRole(guildId, target.discordId, roleId);
-      if (!added.ok) {
-        // Refus ou limite de débit : le rôle n'est pas à nous. Réponse perdue : `add_started` reste, le prochain passage tranche.
-        if (added.kind === "rate_limited") await trace(roleId, "add_waiting");
-        else if (!added.retryable) await trace(roleId, "add_failed");
-        return added;
-      }
-      await trace(roleId, "added");
-    }
-    for (const roleId of plan.remove) {
-      const removed = await api.removeRole(guildId, target.discordId, roleId);
-      if (!removed.ok && removed.kind !== "not_found") return removed;
-      await trace(roleId, "removed");
-    }
-    if (parsed?.status === "ok" && target.standing) {
-      const wanted = [parsed.config.rangs?.get(target.standing.rang ?? ""), parsed.config.grades?.get(target.standing.grade ?? "")];
-      for (const roleId of wanted) {
-        if (!roleId || !has.has(roleId)) continue;
-        const last = target.traces.get(roleId);
-        if (last === "add_started") await trace(roleId, "added");
-        else if (last !== "added" && last !== "already") await trace(roleId, "already");
-      }
-    }
-    // Rôle posé par nous mais déjà retiré à la main sur Discord : on ne le revendique plus.
-    const settled = new Set([...plan.add, ...plan.remove, ...has]);
-    for (const [roleId, last] of target.traces) if (isOwned(last) && !settled.has(roleId)) await trace(roleId, "removed");
+    const config = parsed?.status === "ok" ? parsed.config : null;
+    const result = await applyMemberRoles({ communityId: input.communityId, guildId, target, config }, api).catch((error: unknown) => unexpected(error));
+    // Vérifié APRÈS les écritures : une suppression terminée pendant le passage n'a pas pu voir ce qu'il posait.
+    if (await accountExists(target)) return result;
+    await undoForDeletedAccount({ communityId: input.communityId, guildId, target }, api);
     return done;
   } catch (error) {
-    logger.warn("discord:roles-rang", "Rôles de rang et de grade non synchronisés.", { errorType: error instanceof Error ? error.name : "unknown" });
-    return failure("Rôles de rang et de grade non synchronisés.", true);
+    return unexpected(error);
   }
 }

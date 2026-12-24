@@ -82,7 +82,7 @@ Une famille est déclarée en entier ou pas du tout. Un nom écrit deux fois est
 - La file traite 25 membres par passage ; la suite part au passage suivant de `/api/cron/notification-executor`.
 - Membre parti de Discord : rien à faire. Refus pour un membre : lui seul échoue, et un nouveau clic le relance.
 - L'aperçu distingue « Discord demande d'attendre » (la reprise est automatique) d'un vrai refus.
-- **Profil masqué** : aucun rôle posé. Masquer son profil met en file le retrait des rôles posés par GameNight.
+- **Profil masqué** : aucun rôle posé. Masquer son profil met en file le retrait des rôles posés par GameNight. Un rôle adopté part aussi, au plus tard à la vérification planifiée.
 - Propriétaire du serveur : traité comme les autres (la hiérarchie porte sur le rôle, pas sur la personne). Non vérifié sur un vrai serveur.
 
 ## 5. Retour arrière
@@ -102,4 +102,6 @@ Un rôle donné à la main reste en place. Limites :
 
 ### Compte GameNight supprimé
 
-Le retrait de ses rôles est mis en file pendant la suppression, sans la retarder. Son identifiant Discord est gardé dans cette seule demande, puis effacé avec ses lignes du journal dès que le retrait est fait. En essai, la demande attend. L'identifiant est effacé aussi si Discord refuse, si le serveur est perdu, ou après 30 jours : les rôles sont alors à retirer à la main, et un refus apparaît dans `/admin/erreurs`.
+Le retrait de ses rôles est mis en file pendant la suppression, sans la retarder. Son identifiant Discord est gardé dans cette seule demande, puis effacé avec ses lignes du journal dès que le retrait est fait. En essai, la demande attend. L'identifiant est effacé aussi si Discord refuse, si le serveur est perdu, ou après 30 jours (purge quotidienne, même file éteinte) : les rôles sont alors à retirer à la main, et un refus apparaît dans `/admin/erreurs`.
+
+**Avant d'éteindre `DISCORD_RANK_ROLES_ENABLED`, faire le retour arrière.** Éteint, une suppression de compte ne lit pas le journal : les rôles posés resteraient sur Discord. Si le journal est illisible, la suppression continue et l'échec apparaît dans `/admin/erreurs`.

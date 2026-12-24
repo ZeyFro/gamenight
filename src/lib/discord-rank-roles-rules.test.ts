@@ -5,7 +5,7 @@ import { contrastRatio } from "@/lib/appearance";
 import { TOWER_STEPS } from "@/lib/tower-ranks";
 import { RANKS } from "@/lib/xp";
 import {
-  adoptionCandidates, dailyLot, GRADE_ROLE_BLUEPRINT, inspectRankRoles, needsSync, parisDayNumber, planMember, planRollback, RANK_ROLE_BLUEPRINT, rankRolesMode, readRankRolesConfig,
+  adoptionCandidates, dailyLot, foreignAdvice, GRADE_ROLE_BLUEPRINT, inspectRankRoles, needsSync, parisDayNumber, planMember, planRollback, RANK_ROLE_BLUEPRINT, rankRolesMode, readRankRolesConfig,
   type RankRolesConfig, type RoleTrace,
 } from "./discord-rank-roles-rules";
 
@@ -108,6 +108,22 @@ describe("plan d'un membre", () => {
   it("ancien membre : seuls les rôles posés par GameNight partent, même si un autre est adopté", () => {
     const plan = planMember({ config: config({ rangs, grades, adoptes: [grades.Or] }), standing: null, memberRoleIds: [grades.Or, grades.Bronze], traces: traces({ [grades.Bronze]: "add_started" }) });
     expect(plan.remove).toEqual([grades.Bronze]);
+  });
+
+  it("profil masqué : les rôles adoptés partent aussi, un autre rôle donné à la main reste", () => {
+    const adopted = config({ rangs, grades, adoptes: [grades.Or] });
+    const held = { standing: null, hidden: true, memberRoleIds: [grades.Or, grades.Argent, grades.Bronze], traces: traces({ [grades.Or]: "already", [grades.Bronze]: "added" }) };
+    expect(planMember({ ...held, config: adopted })).toEqual({ add: [], remove: [grades.Or, grades.Bronze], foreign: [grades.Argent] });
+    expect(needsSync(adopted, null, traces({ [grades.Or]: "already" }), true)).toBe(true);
+    expect(needsSync(adopted, null, traces({ [grades.Or]: "already" }))).toBe(false);
+  });
+
+  it("conseil de l'aperçu : gérer, retirer (profil masqué) ou à la main (ancien membre)", () => {
+    const advice = (extra: object) => foreignAdvice({ foreign: [grades.Or], hidden: false, former: false, ...extra }, () => "grade Or");
+    expect(advice({})).toContain("Pour que GameNight le gère, ajoute son identifiant");
+    expect(advice({ hidden: true })).toContain("Pour que GameNight le retire, ajoute son identifiant");
+    expect(advice({ former: true })).toContain("à la main sur Discord");
+    expect(advice({ former: true })).not.toContain("adoptes");
   });
 
   it("retour arrière : exactement les rôles posés, y compris un rôle qui n'est plus déclaré", () => {
