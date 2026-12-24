@@ -67,7 +67,10 @@ describe.skipIf(!TEST_DATABASE_URL)("mode lecture seule (Postgres isolé)", () =
   const SLUG = "h03-lecture";
   const fetchMock = vi.fn(async () => new Response(null, { status: 401 }));
 
+  let createdDefault = false;
   beforeAll(async () => {
+    // Un site en service a toujours sa communauté par défaut : la pause ne la crée pas.
+    createdDefault = (await writable.community.createMany({ data: [{ slug: "default", name: "GameNight", status: "ACTIVE" }], skipDuplicates: true })).count > 0;
     const community = await writable.community.upsert({
       where: { slug: SLUG }, update: { status: "ACTIVE" }, create: { slug: SLUG, name: "Lecture", status: "ACTIVE", discordGuildId: "930000000000000001" },
     });
@@ -95,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)("mode lecture seule (Postgres isolé)", () =
     await writable.membership.deleteMany({ where: { user: { discordId: state.discordId } } });
     await writable.communityMemberStats.deleteMany({ where: { user: { discordId: state.discordId } } });
     await writable.user.deleteMany({ where: { discordId: state.discordId } });
-    await writable.community.deleteMany({ where: { slug: SLUG } });
+    await writable.community.deleteMany({ where: { slug: { in: createdDefault ? [SLUG, "default"] : [SLUG] } } });
     await writable.$disconnect();
   });
 
