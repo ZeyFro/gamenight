@@ -23,6 +23,8 @@ import { listTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { TeamCriteriaSummary } from "./TeamCriteria";
 import { loadTeamSpaceNotices } from "@/lib/team-space-notice";
 import { TeamRecruitmentMode } from "@prisma/client";
+import { isFactionWarEnabled } from "@/lib/faction-war/config";
+import { isV6Enabled } from "@/lib/v6";
 
 export const metadata = pageMetadata("Familles et aventures");
 
@@ -64,6 +66,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
         <h1 className="text-2xl font-semibold text-foreground">🧭 Familles et aventures</h1>
         <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et jouez à votre rythme. Aucun ping ni message Discord n’est envoyé.</p>
         {isTeamApplicationsEnabled() && <p className="mt-2 text-sm"><Link href="/equipes/candidatures" className="text-accent underline-offset-4 hover:underline">Candidatures de famille →</Link></p>}
+        {isFactionWarEnabled() && isV6Enabled() && <p className="mt-2 text-sm"><Link href="/factions" className="text-accent underline-offset-4 hover:underline">Guerre des factions →</Link></p>}
       </header>
       {hasCaptainedTeam && <Link href="/equipes/gestion" className="text-sm font-medium text-accent hover:underline">
         Gérer mes familles →
