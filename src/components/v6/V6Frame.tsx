@@ -9,6 +9,7 @@ import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunit
 import { withCommunityReadContext } from "@/lib/community-read-context";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
+import { isIdeaBoxEnabled } from "@/lib/idea-box/config";
 import { isNavTowerEnabled } from "@/lib/launch-texts";
 import type { CommunityProgress } from "@/lib/member-stats";
 import { hasMissionChestReady } from "@/lib/missions/mission-service";
@@ -53,7 +54,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       identity={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime) }}
       balance={user.xpBalance}
       missionsReady={missionsReady}
-      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled() }}
+      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled(), ideas: isIdeaBoxEnabled() }}
       appearance={appearance}
       whatsNewLatestAt={whatsNewLatestAt}
       switcher={pickerEnabled ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}
