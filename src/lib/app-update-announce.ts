@@ -7,6 +7,7 @@ import { resolveSessionAnnounceConfig } from "@/lib/community-channels";
 import { ACCENT_COLOR, type DiscordEmbed } from "@/lib/discord";
 import { gameNightLine } from "@/lib/discord-links";
 import { createNotificationEvent, enqueueDelivery } from "@/lib/notification-delivery";
+import { kickNotificationExecutor } from "@/lib/notification-executor-kick";
 import { isVercelPreview } from "@/lib/preview-safety";
 import { prisma } from "@/lib/prisma";
 import { isV6Enabled } from "@/lib/v6";
@@ -59,35 +60,39 @@ export function currentAppUpdateAnnouncement(): AppUpdateAnnouncement | "nothing
 const eventKey = (updateId: string, communityId: string) =>
   ({ category: "REWARD", eventType: EVENT_TYPE, sourceId: `app-update:${updateId}:${communityId}`, occurrence: "" }) as const;
 
+const storedPayload = z.object({ embed: z.object({ title: z.string(), description: z.string() }) });
+export type AppUpdateMessage = z.infer<typeof storedPayload>["embed"];
+
 export interface AppUpdateServer {
   id: string;
   name: string;
   channelReady: boolean;
-  /** `status` null : événement gardé, livraison effacée. */
-  announced: { requestedAt: Date; status: DeliveryStatus | null; sentAt: Date | null } | null;
+  /** `status` null : événement gardé, livraison effacée. `retry` : seulement pour un envoi en échec. */
+  announced: { requestedAt: Date; status: DeliveryStatus | null; sentAt: Date | null; retry: { deliveryId: string; message: AppUpdateMessage } | null } | null;
 }
 
 export async function listAppUpdateServers(updateId: string): Promise<AppUpdateServer[]> {
   const communities = await prisma.community.findMany({ where: { status: "ACTIVE" }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] });
   const events = await prisma.notificationEvent.findMany({
     where: { OR: communities.map(({ id }) => eventKey(updateId, id)) },
-    select: { sourceId: true, createdAt: true, deliveries: { select: { status: true, sentAt: true }, orderBy: { sequence: "desc" }, take: 1 } },
+    select: { sourceId: true, createdAt: true, payload: true, deliveries: { select: { id: true, status: true, sentAt: true }, orderBy: { sequence: "desc" }, take: 1 } },
   });
   const bySource = new Map(events.map((event) => [event.sourceId, event]));
   return Promise.all(communities.map(async ({ id, name }) => {
     const event = bySource.get(eventKey(updateId, id).sourceId);
     const delivery = event?.deliveries[0];
+    const payload = delivery?.status === "FAILED" ? storedPayload.safeParse(event?.payload) : null;
     return {
       id, name,
       channelReady: (await resolveSessionAnnounceConfig(id)) !== null,
-      announced: event ? { requestedAt: event.createdAt, status: delivery?.status ?? null, sentAt: delivery?.sentAt ?? null } : null,
+      announced: event ? { requestedAt: event.createdAt, status: delivery?.status ?? null, sentAt: delivery?.sentAt ?? null, retry: delivery && payload?.success ? { deliveryId: delivery.id, message: payload.data.embed } : null } : null,
     };
   }));
 }
 
 const announceInput = z.object({ communityId: z.string().min(1).max(191), fingerprint: z.string().regex(/^[0-9a-f]{64}$/) });
 
-export type AppUpdateAnnounceCode = "announced" | "already" | "disabled" | "bot_off" | "no_origin" | "nothing" | "invalid" | "changed" | "unavailable" | "no_channel" | "rate";
+export type AppUpdateAnnounceCode = "announced" | "already" | "retried" | "not_failed" | "disabled" | "bot_off" | "no_origin" | "nothing" | "invalid" | "changed" | "unavailable" | "no_channel" | "rate";
 
 /**
  * Enfile l'annonce, une seule fois par mise à jour et par serveur. La ligne du serveur est verrouillée et l'événement sert de preuve :
@@ -121,4 +126,32 @@ export async function announceAppUpdate(input: { communityId: unknown; fingerpri
     return "announced";
   });
   return { code, updateId };
+}
+
+const retryInput = z.object({ communityId: z.string().min(1).max(191), deliveryId: z.string().min(1).max(191) });
+
+/**
+ * Relance la MÊME livraison, seulement si elle est en échec : jamais envoyée, ni en attente, ni en cours. La mise à jour conditionnelle
+ * est atomique, un second clic ne trouve plus d'échec. L'admin de l'app n'a pas à être membre du serveur (`requireAdmin` chez l'appelant).
+ */
+export async function retryAppUpdate(input: { communityId: unknown; deliveryId: unknown }): Promise<{ code: AppUpdateAnnounceCode; updateId: string | null }> {
+  const refuse = (code: AppUpdateAnnounceCode, updateId: string | null = null) => ({ code, updateId });
+  if (!isAppUpdateAnnounceEnabled()) return refuse("disabled");
+  const parsed = retryInput.safeParse(input);
+  if (!parsed.success) return refuse("invalid");
+  const { communityId, deliveryId } = parsed.data;
+  if (missingBotSettings().length > 0) return refuse("bot_off");
+  const announcement = currentAppUpdateAnnouncement();
+  if (typeof announcement === "string") return refuse(announcement);
+  const { updateId } = announcement;
+  const community = await prisma.community.findUnique({ where: { id: communityId }, select: { status: true } });
+  if (community?.status !== "ACTIVE") return refuse("unavailable", updateId);
+  if ((await resolveSessionAnnounceConfig(communityId)) === null) return refuse("no_channel", updateId);
+  const { count } = await prisma.notificationDelivery.updateMany({
+    where: { id: deliveryId, status: "FAILED", sentAt: null, discordMessageId: null, event: { ...eventKey(updateId, communityId), communityId } },
+    data: { status: "PENDING", attempts: 0, nextAttemptAt: null, errorClass: null, lastError: null, reservedBy: null, reservationToken: null, reservedUntil: null },
+  });
+  if (count === 0) return refuse("not_failed", updateId);
+  kickNotificationExecutor();
+  return { code: "retried", updateId };
 }
