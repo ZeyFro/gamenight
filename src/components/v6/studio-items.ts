@@ -41,6 +41,8 @@ export interface StudioItem {
   price: number | null;
   /** Condition d'obtention, ou raison pour laquelle rien ne peut être fait. */
   hint: string | null;
+  /** Étage de la Tour ou palier du pass, écrit sur la vignette à la place de « À gagner ». */
+  milestone?: string;
   /** Dans la sélection de la semaine, possédé ou non. */
   inWeek: boolean;
   /** Offre de la semaine : l'achat passe alors par `buyShopOfferAction`, avec le nombre affiché. */
@@ -57,7 +59,7 @@ export interface StudioInput {
   ownedIds: ReadonlySet<string>;
   /** Choix ENREGISTRÉS (bruts : un choix en pause y figure). */
   equipped: Partial<Record<StudioKind, string | null>>;
-  /** Récompense d'un album de cartes encore fermé (`isClosedAlbumReward`, qui lit les interrupteurs côté serveur). */
+  /** Récompense fermée pour l'instant : album, Tour, pass (`isClosedReward`, reward-gates.ts, qui lit les interrupteurs côté serveur). */
   isClosedReward: (item: ProfileCosmetic) => boolean;
 }
 
@@ -99,9 +101,9 @@ export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, 
     }
     const { acquisition } = item;
     if (acquisition.mode !== "SHOP") {
-      // Album fermé : la récompense n'est pas annoncée. Règle pas encore décidée : l'objet s'essaie, sans rien promettre.
+      // Récompense fermée : elle n'est pas annoncée. Règle pas encore décidée : l'objet s'essaie, sans rien promettre.
       if (isClosedReward(item)) continue;
-      items.push(isAwaitingRule(item) ? { ...base, status: "unavailable", hint: UNAVAILABLE_HINT } : { ...base, status: "earn", hint: acquisition.hint });
+      items.push(isAwaitingRule(item) ? { ...base, status: "unavailable", hint: UNAVAILABLE_HINT } : { ...base, status: "earn", hint: acquisition.hint, milestone: acquisition.mode === "EARNED" && acquisition.gate ? acquisition.hint : undefined });
       continue;
     }
     if (isRetiredFromShop(item)) continue;

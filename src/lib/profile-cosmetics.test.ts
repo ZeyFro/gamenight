@@ -18,6 +18,7 @@ import {
   type EarnProgress,
 } from "./profile-cosmetics";
 import { AURAS } from "./auras";
+import { getTowerPersonalRank } from "./tower-ranks";
 import { getPurchasableItem, XP_SHOP_ITEMS, xpShopItemsForSale } from "./xp-shop";
 
 const css = readFileSync(new URL("../app/profile-cosmetics.css", import.meta.url), "utf8");
@@ -95,9 +96,9 @@ describe("catalogue", () => {
     expect(getProfileCosmetic("frame-nitro")?.acquisition.mode).toBe("BOOSTER");
   });
 
-  it("24 auras de type FRAME_FX : jamais dans la boutique permanente, celles à gagner nulle part en vente, toutes avec une règle", () => {
+  it("27 auras de type FRAME_FX : jamais dans la boutique permanente, celles à gagner nulle part en vente, toutes avec une règle", () => {
     vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
-    expect(AURAS).toHaveLength(24);
+    expect(AURAS).toHaveLength(27);
     const weekly = new Set(profileRotationItems().map((item) => item.id));
     const everything = earnedKeysFor({ floors: BigInt(1_000_000), grade: "King of the Tower", seasonsCompleted: 99, tournamentWins: 99, challengesValidated: 999 });
     for (const aura of AURAS) {
@@ -108,8 +109,8 @@ describe("catalogue", () => {
       expect(profileShopItems().some((sold) => sold.id === aura.id), aura.id).toBe(false);
       expect(weekly.has(aura.id), aura.id).toBe(aura.source === "SHOP");
       expect(isAwaitingRule(item), aura.id).toBe(false);
-      // L'aura d'album est attribuée par tcg/album-reward-service.ts, jamais par la synchronisation générale.
-      expect(everything.includes(aura.id), aura.id).toBe(aura.source !== "SHOP" && aura.id !== "aura-poussiere-cosmique");
+      // Album et pass ont leur propre service d'attribution, jamais la synchronisation générale.
+      expect(everything.includes(aura.id), aura.id).toBe(aura.source !== "SHOP" && !["aura-poussiere-cosmique", "aura-compagnon", "aura-comete"].includes(aura.id));
     }
     expect(AURAS.filter((aura) => aura.rarity === "SUMMIT").map((aura) => [aura.id, weekly.has(aura.id)])).toEqual([["aura-singularite", false]]);
   });
@@ -131,6 +132,28 @@ describe("catalogue", () => {
     expect(getProfileCosmetic("ptitle-album")!.acquisition).toEqual(aura.acquisition);
     expect(AURAS.find((item) => item.id === aura.id)).toMatchObject({ rarity: "LEGENDARY", source: "COLLECTION" });
     expect(profileRotationItems().map((item) => item.id)).not.toContain(aura.id);
+  });
+
+  it("V07 : un cosmétique tous les 10 étages, au seuil exact ; ni cadre, ni bannière, ni vente", () => {
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
+    const names = (floors: number) => earnedKeysFor({ ...none, floors, grade: getTowerPersonalRank(floors, 0) }).map((id) => getProfileCosmetic(id)!.name);
+    const steps: [number, string][] = [[10, "Étages de la Tour"], [20, "Lucioles"], [30, "Flammes de Ranker"], [40, "Pierre gravée"], [50, "Étincelles"], [60, "Salle des coffres"], [70, "Ascenseur"], [80, "Vent d'altitude"], [90, "Dernière marche"], [100, "Violet Irrégulier"]];
+    for (const [floor, name] of steps) {
+      expect(names(floor), name).toContain(name);
+      expect(names(floor - 1), name).not.toContain(name);
+    }
+    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate);
+    expect(gated).toHaveLength(8);
+    for (const item of gated) {
+      expect(item.id).not.toMatch(/^(frame|banner)-/);
+      expect(getPurchasableItem(item.id), item.id).toBeNull();
+      expect(profileRotationItems().some(({ id }) => id === item.id), item.id).toBe(false);
+    }
+    expect(getProfileCosmetic("name-engraved")!.acquisition).toMatchObject({ hint: "Étage 40 de la Tour" });
+  });
+
+  it("dessins SVG : visibles et immobiles quand les animations sont coupées, contrairement aux couches CSS", () => {
+    expect(css.match(/\.pc-layer:not\(\.pc-layer-art\) \{ display: none; \}/g)).toHaveLength(2);
   });
 
   it("couvre les types demandés, avec des éléments gagnés, achetables et exclusifs boosters", () => {
@@ -223,7 +246,7 @@ describe("CSS : légèreté et mouvement", () => {
     expect(css).toContain('[data-pc-effects="off"]');
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("@media (forced-colors: active)");
-    expect(css).toMatch(/\[data-pc-effects="off"\] \.pc-layer \{ display: none; \}/);
+    expect(css).toMatch(/\[data-pc-effects="off"\] \.pc-layer:not\(\.pc-layer-art\) \{ display: none; \}/);
   });
   it("n'anime que transform, opacity, background-position et box-shadow (pas de filtre ni de flou)", () => {
     expect(css).not.toMatch(/filter:|backdrop-filter|blur\(/);

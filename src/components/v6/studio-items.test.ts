@@ -42,6 +42,11 @@ describe("rayons de la boutique V6", () => {
     }
   });
 
+  it("pièces de la Tour : l'étage est écrit tant qu'elles ne sont pas gagnées, puis plus rien", () => {
+    expect(build().get("name-engraved")).toMatchObject({ status: "earn", milestone: "Étage 40 de la Tour", price: null });
+    expect(build({ ownedIds: new Set(["name-engraved"]) }).get("name-engraved")).toMatchObject({ status: "owned", hint: null });
+  });
+
   it("album fermé : la récompense est tue, sauf pour qui l'a déjà", () => {
     const isClosedReward = (item: { id: string }) => item.id === "ptitle-album";
     expect(build({ isClosedReward }).get("ptitle-album")).toBeUndefined();
