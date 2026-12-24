@@ -703,3 +703,13 @@ Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection s
 - Retour arrière : supprimer la variable et redéployer ; offres et cartes restent en base. Pour retirer les tables, revenir d'abord au code précédent, puis lancer `prisma/rollbacks/20261224100000_card_trades.sql`.
 
 Détail : [CARTES_ECHANGES.md](CARTES_ECHANGES.md). La ligne `CARD_TRADES_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+
+## Compléments des cartes (T04, T05) : rien n'est allumé
+
+Deux interrupteurs, **éteints par défaut**, allumés seulement si la valeur vaut exactement `true`. Tous deux demandent `TCG_ENABLED` et la V6 (`V6_ENABLED` et `NEW_DESIGN_ENABLED`). Aucune migration, aucune écriture, aucun cron.
+
+- `CARD_EXTRAS_ENABLED` : page `/cartes/calendrier` (onglet « À venir ») et jauge de recyclage dans l'atelier. Éteint : ni page, ni onglet, ni jauge.
+- `CARD_PITY_ENABLED` : compteur des boosters ouverts depuis la dernière Légendaire, Mythique ou Sommet, sous les boosters. Éteint : rien n'est lu ni affiché. **Aucune chance de tirage ne change, allumé ou non.**
+- Retour arrière : supprimer la variable et redéployer.
+
+Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRAS_ENABLED=` et `CARD_PITY_ENABLED=` restent à ajouter dans `.env.example`.

@@ -34,13 +34,13 @@ export function isCardTradesActive(env: Record<string, string | undefined> = pro
 }
 
 /** Calendrier des sorties et jauge de recyclage, ÉTEINTS par défaut : `CARD_EXTRAS_ENABLED=true` (exactement) et `TCG_ENABLED`. */
-export function isCardExtrasActive(): boolean {
-  return process.env.CARD_EXTRAS_ENABLED === "true" && isTcgEnabled();
+export function isCardExtrasActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_EXTRAS_ENABLED === "true" && isTcgEnabled();
 }
 
 /** Compteur de garantie, ÉTEINT par défaut : `CARD_PITY_ENABLED=true` (exactement) et `TCG_ENABLED`. Affichage seul, jamais lu par le tirage. */
-export function isCardPityActive(): boolean {
-  return process.env.CARD_PITY_ENABLED === "true" && isTcgEnabled();
+export function isCardPityActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_PITY_ENABLED === "true" && isTcgEnabled();
 }
 
 /**
