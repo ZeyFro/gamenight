@@ -1,6 +1,5 @@
 import { enqueueLateRankRoleErasures, enqueueRankRoleErasures, readRankRoleErasures } from "@/lib/discord-rank-roles";
 import { externalSignal } from "@/lib/external-timeout";
-import { enqueueRankRoleErasures } from "@/lib/discord-rank-roles";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
