@@ -35,7 +35,7 @@ export interface AppUpdate {
 export const APP_UPDATES: readonly AppUpdate[] = [
   {
     id: "2026-12-v6",
-    publishedAt: "2026-12-23T18:00:00.000Z",
+    publishedAt: "2026-12-24T08:00:00.000Z",
     title: "GameNight fait peau neuve",
     intro: "Un nouveau design, et plein de choses à découvrir.",
     cards: [

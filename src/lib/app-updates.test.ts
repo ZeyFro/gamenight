@@ -75,3 +75,8 @@ it("aucun appel Discord ni lecture en base", () => {
     expect(readFileSync(file, "utf8")).not.toMatch(/from "[^"]*(discord|prisma|notification)[^"]*"/i);
   }
 });
+
+it("la mise à jour V6 est datée du 24 décembre 2026, heure de Paris", () => {
+  light(...WINDOW);
+  expect(getAppUpdates(OLD)?.updates.find(({ id }) => id === "2026-12-v6")).toMatchObject({ day: "2026-12-24", dateLabel: "24 décembre 2026" });
+});
