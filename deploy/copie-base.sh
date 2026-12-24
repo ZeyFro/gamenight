@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Copie la base source (Neon) dans la base PostgreSQL du serveur. ESSAI par défaut : rien n'est écrit.
+#   copie-base.sh
+#   copie-base.sh --executer --confirmation="ECRIRE DANS gamenight"
+#   copie-base.sh --executer --remplacer --confirmation="EFFACER ET ECRIRE DANS gamenight"
+# SOURCE_DATABASE_URL : base lue, jamais écrite. CIBLE_DATABASE_URL (ou POSTGRES_PASSWORD) : base du serveur.
+set -euo pipefail
+umask 077
+source "$(dirname "$0")/lib-base.sh"
+
+executer=non remplacer=non confirmation=
+for a in "$@"; do
+  case "$a" in
+    --executer) executer=oui ;;
+    --remplacer) remplacer=oui ;;
+    --confirmation=*) confirmation=${a#*=} ;;
+    *) refus "option inconnue : $a" ;;
+  esac
+done
+
+[ -n "${SOURCE_DATABASE_URL:-}" ] || refus "SOURCE_DATABASE_URL est vide"
+lire_url SRC "$SOURCE_DATABASE_URL"
+lire_url CIB "${CIBLE_DATABASE_URL:-postgresql://gamenight:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque}@db:5432/gamenight}"
+case "$SRC_HOTE" in *-pooler*) refus "donne l'adresse DIRECTE de la source (sans « -pooler » dans l'hôte)" ;; esac
+exiger_locale CIB
+exiger_nom_simple "$CIB_BASE"
+[ "$CIB_BASE" != postgres ] || refus "la cible ne peut pas être la base « postgres »"
+[ "$SRC_HOTE:$SRC_PORT/$SRC_BASE" != "$CIB_HOTE:$CIB_PORT/$CIB_BASE" ] || refus "la source et la cible sont la même base"
+
+v_src=$(majeure SRC)
+v_cib=$(CIB_BASE=postgres; majeure CIB)
+v_outil=$(pg_dump --version | grep -oE '[0-9]+' | head -n 1)
+[ "$v_outil" -ge "$v_src" ] && [ "$v_cib" -ge "$v_src" ] \
+  || refus "PostgreSQL $v_src à la source : règle PG_VERSION=$v_src (outils $v_outil, serveur $v_cib)"
+
+existe=$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")
+tables_cible=0
+[ "$existe" = 0 ] || tables_cible=$(nb_tables CIB)
+avant=$(empreinte SRC)
+autres=$(sql SRC "select string_agg(nspname, ', ') from pg_namespace where nspname !~ '^pg_' and nspname not in ('information_schema','public')")
+
+echo "Source : $SRC_HOTE/$SRC_BASE (PostgreSQL $v_src, lecture seule) : $(resume "$avant")"
+echo "Cible  : $CIB_HOTE/$CIB_BASE (PostgreSQL $v_cib) : $tables_cible table(s) aujourd'hui"
+[ -z "$autres" ] || echo "Schémas non copiés (l'application n'utilise que public) : $autres"
+
+phrase="ECRIRE DANS $CIB_BASE"
+[ "$remplacer" = non ] || phrase="EFFACER ET ECRIRE DANS $CIB_BASE"
+if [ "$executer" = non ]; then
+  echo "ESSAI : rien n'a été écrit. Pour copier : ajoute --executer --confirmation=\"$phrase\""
+  [ "$tables_cible" = 0 ] || echo "La cible n'est pas vide : il faudra aussi --remplacer (elle sera effacée)."
+  exit 0
+fi
+[ "$confirmation" = "$phrase" ] || refus "confirmation attendue : --confirmation=\"$phrase\""
+[ "$tables_cible" = 0 ] || [ "$remplacer" = oui ] || refus "la cible contient $tables_cible table(s) ; ajoute --remplacer pour l'effacer"
+
+dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
+mkdir -p "$dossier"
+fichier=$dossier/copie-$(date +%Y%m%d-%H%M%S).dump
+lecture SRC pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$fichier"
+echo "Copie de la source enregistrée : $fichier"
+
+[ "$remplacer" = non ] || admin CIB "drop database if exists \"$CIB_BASE\" with (force)"
+[ "$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")" != 0 ] || admin CIB "create database \"$CIB_BASE\""
+restaurer CIB "$fichier"
+sur CIB psql -X -q -v ON_ERROR_STOP=1 -c 'analyze'
+
+apres=$(empreinte CIB)
+source_apres=$(empreinte SRC)
+if [ "$avant" != "$source_apres" ]; then
+  echo "ÉCHEC : la source a changé pendant la copie. Mets-la en lecture seule, puis relance avec --remplacer." >&2
+  exit 1
+fi
+if [ "$avant" != "$apres" ]; then
+  echo "ÉCHEC : la cible diffère de la source (< source, > cible) :" >&2
+  diff <(echo "$avant") <(echo "$apres") >&2 || true
+  exit 1
+fi
+echo "CONTRÔLES OK : $(resume "$apres"), séquences, index et contraintes identiques."

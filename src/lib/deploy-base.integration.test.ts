@@ -1,0 +1,111 @@
+// @vitest-environment node
+// Copie de base et essai de restauration du serveur maison (H03), entre deux bases LOCALES jetables.
+// Il faut psql, pg_dump et pg_restore sur la machine qui lance le test.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const DEPLOY = path.resolve(__dirname, "../../deploy");
+const BASE = process.env.TEST_DATABASE_URL;
+const SOURCE = `gn_outils_source_${process.pid}`;
+const CIBLE = `gn_outils_cible_${process.pid}`;
+
+describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () => {
+  const url = (base: string) => Object.assign(new URL(BASE!), { pathname: `/${base}`, search: "" }).toString();
+  const psql = (base: string, requete: string) => {
+    const r = spawnSync("psql", ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-d", url(base), "-c", requete], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(r.stderr);
+    return r.stdout.trim();
+  };
+  let dossier: string;
+
+  function lancer(script: string, args: string[] = [], env: Record<string, string> = {}) {
+    const r = spawnSync("bash", [path.join(DEPLOY, script), ...args], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, GN_SAUVEGARDES: dossier, SOURCE_DATABASE_URL: url(SOURCE), CIBLE_DATABASE_URL: url(CIBLE), ...env } as unknown as NodeJS.ProcessEnv,
+    });
+    return { code: r.status, sortie: r.stdout + r.stderr };
+  }
+  const copier = (...args: string[]) => lancer("copie-base.sh", args);
+  const executer = ["--executer", `--confirmation=ECRIRE DANS ${CIBLE}`];
+  const cibleExiste = () => psql("postgres", `select count(*) from pg_database where datname='${CIBLE}'`) === "1";
+  const empreinteSource = () => psql(SOURCE, "select (select count(*) from jeu), (select count(*) from avis), (select last_value from jeu_id_seq)");
+
+  beforeAll(() => {
+    dossier = mkdtempSync(path.join(tmpdir(), "gn-base-"));
+    psql("postgres", `create database ${SOURCE}`);
+    psql(SOURCE, `
+      create table jeu (id serial primary key, nom text not null);
+      create table avis (id serial primary key, jeu_id int not null references jeu(id), note int);
+      create index avis_jeu on avis(jeu_id);
+      create table _prisma_migrations (migration_name text, finished_at timestamptz);
+      insert into _prisma_migrations values ('init', now());
+      insert into jeu (nom) select 'jeu ' || g from generate_series(1, 25) g;
+      insert into avis (jeu_id, note) select 1, g from generate_series(1, 7) g;`);
+  });
+  afterAll(() => {
+    for (const base of [SOURCE, CIBLE, "gamenight_essai_restauration"]) psql("postgres", `drop database if exists ${base} with (force)`);
+    rmSync(dossier, { recursive: true, force: true });
+  });
+
+  it("essai par défaut : rien n'est écrit", () => {
+    const { code, sortie } = copier();
+    expect(code, sortie).toBe(0);
+    expect(sortie).toContain("ESSAI : rien n'a été écrit");
+    expect(sortie).toContain("3 tables, 33 lignes");
+    expect(cibleExiste()).toBe(false);
+    expect(readdirSync(dossier)).toEqual([]);
+  });
+
+  it("refuse sans la phrase exacte", () => {
+    for (const args of [["--executer"], ["--executer", "--confirmation=ecrire dans " + CIBLE], ["--executer", "--confirmation=oui"]]) {
+      expect(copier(...args).code).toBe(2);
+    }
+    expect(cibleExiste()).toBe(false);
+  });
+
+  it("refuse une cible distante, identique à la source, ou une source « pooler »", () => {
+    const distante = "postgresql://u:p@db.example.com:5432/gamenight";
+    expect(lancer("copie-base.sh", executer, { CIBLE_DATABASE_URL: distante }).sortie).toContain("doit être sur ce serveur");
+    expect(lancer("copie-base.sh", executer, { CIBLE_DATABASE_URL: url(SOURCE) }).sortie).toContain("même base");
+    expect(lancer("copie-base.sh", [], { SOURCE_DATABASE_URL: "postgresql://u:p@ep-x-pooler.example.com/gamenight" }).sortie).toContain("DIRECTE");
+  });
+
+  it("copie, contrôle les comptages, et n'écrit pas dans la source", () => {
+    const avant = empreinteSource();
+    const { code, sortie } = copier(...executer);
+    expect(code, sortie).toBe(0);
+    expect(sortie).toContain("CONTRÔLES OK : 3 tables, 33 lignes");
+    expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+    expect(psql(CIBLE, "insert into jeu (nom) values ('suivant') returning id")).toBe("26");
+    expect(empreinteSource()).toBe(avant);
+    expect(readdirSync(dossier).filter((f) => f.startsWith("copie-"))).toHaveLength(1);
+  });
+
+  it("une cible remplie exige --remplacer et sa propre phrase", () => {
+    expect(copier(...executer).sortie).toContain("--remplacer");
+    expect(copier("--executer", "--remplacer", `--confirmation=ECRIRE DANS ${CIBLE}`).code).toBe(2);
+    expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
+    const { code, sortie } = copier("--executer", "--remplacer", `--confirmation=EFFACER ET ECRIRE DANS ${CIBLE}`);
+    expect(code, sortie).toBe(0);
+    expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+  });
+
+  it("essai de restauration : essai, refus, puis restauration identique et base jetable supprimée", () => {
+    const essai = lancer("essai-restauration.sh");
+    expect(essai.sortie).toContain("ESSAI : rien n'a été écrit");
+    expect(lancer("essai-restauration.sh", ["--executer"]).code).toBe(2);
+    const { code, sortie } = lancer("essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION"]);
+    expect(code, sortie).toBe(0);
+    expect(sortie).toContain("RESTAURATION OK : 3 tables, 33 lignes, 1 migrations. Identique");
+    expect(psql("postgres", "select count(*) from pg_database where datname='gamenight_essai_restauration'")).toBe("0");
+    expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+  });
+
+  it("un fichier abîmé fait échouer l'essai", () => {
+    const { code } = lancer("essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION", `--fichier=${path.join(DEPLOY, "lib-base.sh")}`]);
+    expect(code).not.toBe(0);
+  });
+});

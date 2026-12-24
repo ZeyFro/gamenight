@@ -1,0 +1,14 @@
+[Unit]
+Description=GameNight : sonde du serveur (alerte Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/gn/depot/deploy/sonde/sonde.sh
+TimeoutStartSec=120s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+StateDirectory=gamenight-sonde
