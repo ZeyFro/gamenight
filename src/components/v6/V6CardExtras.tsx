@@ -17,7 +17,7 @@ export function V6CraftGauge({ screen }: { screen: Pick<WorkshopScreen, "scales"
           <li key={rarity} style={rarityStyle(rarity)}>
             <p><b>{rarityLabel(rarity)}</b><span>{formatNumber(toward)} / {formatNumber(cost)}</span></p>
             <span className="v6-gauge-bar" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>
-            <small>{ready > 0 ? `${count(ready, "fabrication prête", "fabrications prêtes")}` : `Encore ${count(cost - toward, "fragment")}`}{spare > 0 && ` · tes doublons en valent ${formatNumber(spare)}`}</small>
+            <small>{ready > 0 ? `${count(ready, "fabrication prête", "fabrications prêtes")}` : `Encore ${count(cost - toward, "fragment")}`}{spare > 0 && ` · tes doublons en valent\u00a0${formatNumber(spare)}`}</small>
           </li>
         );
       })}

@@ -28,10 +28,9 @@ export function V6Workshop({ screen, boost, profile, member, renderedAt, gauge =
   const tools = TOOLS.filter(({ id }) => (id !== "boost" || boost) && (id !== "vitrine" || profile));
   return (
     <div className="v6-workshop">
-      <dl className="v6-fragments" aria-label="Tes fragments">
+      {gauge ? <V6CraftGauge screen={screen} /> : <dl className="v6-fragments" aria-label="Tes fragments">
         {screen.scales.map(({ rarity, fragments }) => <div key={rarity} style={rarityStyle(rarity)}><dt><i aria-hidden="true" />{rarityLabel(rarity)}</dt><dd>{fragments.toLocaleString("fr-FR")}</dd></div>)}
-      </dl>
-      {gauge && <V6CraftGauge screen={screen} />}
+      </dl>}
       <div className="v6-tools" role="group" aria-label="Outil de l’atelier">
         {tools.map((t) => <button key={t.id} type="button" aria-pressed={t.id === tool} onClick={() => setTool(t.id)}><b>{t.label}</b><small>{t.hint}</small></button>)}
       </div>

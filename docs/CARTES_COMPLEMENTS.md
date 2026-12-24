@@ -13,7 +13,7 @@ Liste écrite à la main dans `src/lib/tcg/release-calendar.ts`, au départ les 
 
 ## Jauge de recyclage
 
-Par rareté : fragments vers la prochaine fabrication, fabrications déjà prêtes, valeur des doublons libres (`craftProgress`).
+Elle remplace la ligne de fragments. Par rareté : fragments vers la prochaine fabrication, fabrications déjà prêtes, valeur des doublons libres (`craftProgress`).
 
 ## Garantie : règle PROPOSÉE, non codée dans le tirage
 
