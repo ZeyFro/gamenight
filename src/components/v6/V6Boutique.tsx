@@ -1,6 +1,5 @@
 import type { User } from "@prisma/client";
 import { getWeeklyShopScreen } from "@/app/profil/boutique/rotation-reads";
-import { bannerUrlForDisplay } from "@/lib/banner-animation";
 import { loadOwnIdentity } from "@/lib/home-v5";
 import type { CommunityProgress } from "@/lib/member-stats";
 import { isProfileCustomizationEnabled, PROFILE_COSMETIC_KINDS, PROFILE_KIND_FIELD, SHOWCASE_MAX, SHOWCASE_MIN } from "@/lib/profile-cosmetics";
@@ -55,7 +54,7 @@ export async function V6Boutique({ user, communityId, status, view }: { user: Us
 
   return (
     <V6Studio
-      identity={{ ...identity, bannerUrl: bannerUrlForDisplay({ userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime }) }}
+      identity={identity}
       balance={shop.balance}
       items={items}
       tabs={studioTabs(items)}
