@@ -15,7 +15,7 @@ import type { CraftableRarity } from "@/lib/tcg/duplicate-rules";
 type Db = Pick<Prisma.TransactionClient, "$queryRaw">;
 
 /** Même sens que `isExclusiveCard` : le booléen JSON `true`, rien d'autre (`"true"`, 1, tableau ou clé absente = non exclusive). */
-const IS_EXCLUSIVE = Prisma.sql`(COALESCE(c."metadata"->'exclusive' = 'true'::jsonb, FALSE))`;
+export const IS_EXCLUSIVE = Prisma.sql`(COALESCE(c."metadata"->'exclusive' = 'true'::jsonb, FALSE))`;
 
 function activeCardsWithOwnership({ userId, communityId }: SessionMember): Prisma.Sql {
   return Prisma.sql`

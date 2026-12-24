@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
  */
 export const HOSTING_WARN_PERCENT = 70;
 export const HOSTING_CRITICAL_PERCENT = 90;
-/** Offre gratuite de Neon relevée dans docs/HEBERGEMENT.md ; la limite se corrige par variable si Neon la change. */
+/** Offre gratuite de Neon relevée dans docs/HEBERGEMENT.md ; la limite se corrige par variable si Neon la change. Sans objet avec `DATABASE_DRIVER=native`. */
 export const DEFAULT_STORAGE_LIMIT_BYTES = 1024 ** 3;
 
 export type UsageLevel = "ok" | "warn" | "critical" | "unknown";
@@ -22,7 +22,8 @@ export interface UsageMetric {
   key: "storage";
   label: string;
   used: number | null;
-  limit: number;
+  /** `null` : aucun plafond connu (PostgreSQL local sans `HOSTING_STORAGE_LIMIT_BYTES`). */
+  limit: number | null;
   unit: "octets";
   percent: number | null;
   level: UsageLevel;
@@ -40,7 +41,7 @@ export function isHostingAlertEnabled(env: Env = process.env): boolean {
   return env.HOSTING_ALERT_ENABLED === "true";
 }
 
-function positiveNumber(raw: string | undefined, fallback: number): number {
+function positiveNumber<T>(raw: string | undefined, fallback: T): number | T {
   const value = Number(raw);
   return raw !== undefined && raw.trim() !== "" && Number.isFinite(value) && value > 0 ? value : fallback;
 }
@@ -53,13 +54,14 @@ export function levelForPercent(percent: number | null): UsageLevel {
 
 /** Module pur : évalue la mesure contre la limite (variable facultative). */
 export function evaluateHostingUsage(measures: { storageBytes: number | null }, env: Env = process.env): HostingUsageReport {
-  const limit = positiveNumber(env.HOSTING_STORAGE_LIMIT_BYTES, DEFAULT_STORAGE_LIMIT_BYTES);
-  const percent = measures.storageBytes === null ? null : Math.round((measures.storageBytes / limit) * 1000) / 10;
+  const neon = env.DATABASE_DRIVER !== "native";
+  const limit = positiveNumber(env.HOSTING_STORAGE_LIMIT_BYTES, neon ? DEFAULT_STORAGE_LIMIT_BYTES : null);
+  const percent = measures.storageBytes === null || limit === null ? null : Math.round((measures.storageBytes / limit) * 1000) / 10;
   const level = levelForPercent(percent);
   return {
-    metrics: [{ key: "storage", label: "Stockage de la base (Neon)", used: measures.storageBytes, limit, unit: "octets", percent, level }],
+    metrics: [{ key: "storage", label: neon ? "Stockage de la base (Neon)" : "Stockage de la base", used: measures.storageBytes, limit, unit: "octets", percent, level }],
     level,
-    manual: ["Temps de calcul Neon du mois (100 h sur l'offre gratuite) : à relever à la main dans Neon → Billing"],
+    manual: neon ? ["Temps de calcul Neon du mois (100 h sur l'offre gratuite) : à relever à la main dans Neon → Billing"] : [],
   };
 }
 

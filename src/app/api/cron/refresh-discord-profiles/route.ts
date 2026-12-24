@@ -24,7 +24,7 @@ import { verifyCronRequest } from "@/lib/cron-auth";
  * du diagnostic et le rollout progressif (les jetons OAuth ne se peuplent
  * qu'à la prochaine vraie reconnexion de chaque utilisateur).
  */
-// Boucle HTTP sur tous les comptes, sans budget propre : 202 + `after()`
+// Boucle HTTP sur tous les comptes, bornée par `PROFILE_REFRESH_BUDGET_MS` (240 s) : 202 + `after()`
 // (cron-job.org coupe à 30 s), résultat dans les logs.
 export const maxDuration = 300;
 // A07 : relève de l'icône/nom du serveur Discord, bornée et indépendante du rafraîchissement des profils.
