@@ -10,6 +10,8 @@ import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { listOAuthUserGuildIds } from "@/lib/discord-user-guilds";
 import { syncOAuthMemberships } from "@/lib/community-oauth";
 import { ensureDefaultCommunityRecord } from "@/lib/default-community";
+import { isReadOnlyMode } from "@/lib/read-only";
+import { refuseActionWhilePaused } from "@/lib/read-only-action";
 import { importConnectionSuggestionsAtLogin, scopeIncludesConnections } from "@/lib/discord-connections";
 /** Refus normal (compte sans communauté ACTIVE) : annule la transaction sans pile ni erreur applicative. */
 class NotAdmitted extends Error {
@@ -18,7 +20,7 @@ class NotAdmitted extends Error {
   }
 }
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+const nextAuth = NextAuth({
   providers: [
     Discord({
       issuer: "https://discord.com",
@@ -35,6 +37,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
     async signIn({ user, profile, account }) {
       if (!profile?.id) return false;
+      // Pause (H03) : la route refuse déjà la connexion ; ici, filet de sécurité avant la première écriture.
+      if (isReadOnlyMode()) return false;
 
       const verifiedAt = new Date();
       // Liste de secours moins les admins révoqués en base (src/lib/admin-revocation.ts). Révocations illisibles
@@ -228,3 +232,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
 });
+
+export const { handlers, signOut, auth } = nextAuth;
+
+/** Les boutons « Se connecter » passent tous ici : pendant la pause, ils rouvrent la page avec le message. */
+export const signIn: typeof nextAuth.signIn = async (...args) => {
+  await refuseActionWhilePaused();
+  return nextAuth.signIn(...args);
+};

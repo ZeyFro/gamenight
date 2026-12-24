@@ -7,6 +7,7 @@ import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { scopedPrismaForCommunity } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
 import { wallClockNow } from "@/lib/wallclock";
+import { pauseResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -92,6 +93,8 @@ async function todaySession(scopedDb: ReturnType<typeof scopedPrismaForCommunity
 }
 
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   const actor = await context(request);
   if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
   let body: unknown;

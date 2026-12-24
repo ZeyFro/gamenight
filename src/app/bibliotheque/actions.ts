@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { getGameDetails } from "@/lib/game-details";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Enrichissement IGDB à la demande (PR 32, 2.5/4 — Bug 2B) : déclenché
@@ -20,6 +21,8 @@ import { logger } from "@/lib/logger";
  * mécanisme séparé.
  */
 export async function enrichGamesForCoopFilter(gameIds: string[]): Promise<void> {
+  // Appelée toute seule par la page, sans clic : pendant la pause elle ne fait rien, sans message.
+  if (isReadOnlyMode()) return;
   const user = await getCurrentUser();
   if (!user) redirect("/");
   if (!checkRateLimit(user.id, "enrichGamesForCoopFilter")) return;
