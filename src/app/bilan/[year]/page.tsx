@@ -7,7 +7,7 @@ import { getYearRecap } from "@/lib/year-recap/service";
 
 export const metadata = pageMetadata("Bilan de l’année");
 
-/** `/bilan/2026`, ou `/bilan` pour l’année proposée. Éteint : 404. Le récap du mois (`/recap/2026/12`) est une autre page, inchangée. */
+/** `/bilan/2026`, ou `/bilan` pour l’année proposée. Éteint ou année inconnue : écran « introuvable » (servi en HTTP 200). Le récap du mois (`/recap/2026/12`) est une autre page, inchangée. */
 export default async function YearRecapPage({ params, searchParams }: { params: Promise<{ year?: string }>; searchParams: Promise<{ vue?: string | string[] }> }) {
   if (!isYearRecapEnabled()) notFound();
   const [{ year }, { vue }] = await Promise.all([params, searchParams]);

@@ -6,6 +6,12 @@ import { wallClockToInstant } from "@/lib/wallclock";
 const TOP = 3;
 
 /**
+ * Seuil du bilan du SERVEUR : une soirée peut être privée, et un chiffre porté par une ou deux soirées la désignerait. Un jeu, un joueur,
+ * un mois, une tablée ou le total ne sort donc qu'à partir de ce nombre de soirées distinctes.
+ */
+export const SERVER_MIN_NIGHTS = 3;
+
+/**
  * Année civile de Paris dans les deux conventions du dépôt (fin exclue) : heure murale pour `Session.date`, instants réels pour les
  * colonnes d'horodatage. Les confondre ferait passer une heure du Nouvel An dans la mauvaise année.
  */
@@ -35,6 +41,8 @@ export interface Night {
   players: ReadonlySet<string>;
   /** Faux pour une soirée effacée par le nettoyage : ses autres joueurs ne sont plus sûrs. */
   live: boolean;
+  /** Le lecteur y était. */
+  withViewer?: boolean;
 }
 
 /** Une présence saisie par l'organisateur l'emporte toujours sur la participation enregistrée au moment du vote. */
@@ -74,8 +82,10 @@ export function topPlayers(nights: readonly Night[], except?: string): { userId:
     for (const id of players) if (id !== except) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   return [...counts].map(([userId, count]) => ({ userId, nights: count }))
-    .sort((a, b) => b.nights - a.nights || (a.userId < b.userId ? -1 : 1)).slice(0, TOP);
+    .sort(byNights).slice(0, TOP);
 }
+
+const byNights = (a: { userId: string; nights: number }, b: { userId: string; nights: number }) => b.nights - a.nights || (a.userId < b.userId ? -1 : 1);
 
 export interface NightMoments {
   first: { at: Date; game: string | null };
@@ -94,6 +104,45 @@ export function nightMoments(nights: readonly Night[]): NightMoments | null {
     first: { at: first.at, game: first.game?.name ?? null },
     busiest: months.reduce((a, b) => (b.nights > a.nights ? b : a)),
     biggest: biggest >= 2 ? biggest : null,
+  };
+}
+
+export interface ServerNights {
+  nights: number;
+  players: number;
+  games: (RecapGame & { nights: number })[];
+  regulars: { userId: string; nights: number }[];
+  /** `table` : taille atteinte par au moins `SERVER_MIN_NIGHTS` soirées. */
+  moments: { month: { month: number; nights: number } | null; table: number | null } | null;
+}
+
+/**
+ * Soirées que l'on peut dire au lecteur sans en désigner une. Celles où il n'était pas ne s'ajoutent qu'à partir de `SERVER_MIN_NIGHTS` :
+ * sinon, présent à deux soirées sur trois, il déduirait tout de la troisième.
+ */
+function tellable(nights: readonly Night[]): readonly Night[] {
+  const known = nights.filter((night) => night.withViewer);
+  const told = nights.length - known.length >= SERVER_MIN_NIGHTS ? nights : known;
+  return told.length >= SERVER_MIN_NIGHTS ? told : [];
+}
+
+/** Chiffres du serveur : le seuil s'applique séparément à chaque jeu, joueur, mois et taille de tablée. */
+export function serverNights(nights: readonly Night[]): ServerNights {
+  const all = tellable(nights);
+  const games = [...new Set(all.flatMap((night) => night.game?.id ?? []))].flatMap((id) => tellable(nights.filter((night) => night.game?.id === id)));
+  const regulars = [...new Set(all.flatMap((night) => [...night.players]))]
+    .map((userId) => ({ userId, nights: tellable(nights.filter((night) => night.players.has(userId))).length })).filter((row) => row.nights > 0);
+  const month = Array.from({ length: 12 }, (_, index) => ({ month: index, nights: tellable(nights.filter((night) => night.at.getUTCMonth() === index)).length }))
+    .reduce((a, b) => (b.nights > a.nights ? b : a));
+  const live = nights.filter((night) => night.live);
+  const table = [...new Set(live.map((night) => night.players.size))].sort((a, b) => b - a)
+    .find((size) => size >= 2 && tellable(live.filter((night) => night.players.size >= size)).length > 0) ?? null;
+  return {
+    nights: all.length,
+    players: new Set(all.flatMap((night) => [...night.players])).size,
+    games: topGames(games),
+    regulars: regulars.sort(byNights).slice(0, TOP),
+    moments: all.length > 0 && (month.nights > 0 || table !== null) ? { month: month.nights > 0 ? month : null, table } : null,
   };
 }
 
