@@ -20,6 +20,7 @@ import {
   type ProfileCosmeticKind,
   type ProfileCustomizationField,
 } from "@/lib/profile-cosmetics";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Personnalisation du profil : lecture, validation et écriture. DONNÉES DE PRÉSENTATION UNIQUEMENT :
@@ -285,7 +286,7 @@ export async function loadEarnProgress(userId: string, communityId: string, now:
 export async function syncEarnedEntitlements(userId: string, communityId: string, now: Date = new Date()): Promise<string[]> {
   if (!isProfileCustomizationEnabled()) return [];
   const keys = earnedKeysFor(await loadEarnProgress(userId, communityId, now));
-  if (keys.length === 0) return [];
+  if (keys.length === 0 || isReadOnlyMode()) return [];
   const scopedDb = await scopedPrismaForCommunityId(communityId);
   await scopedDb.profileEntitlement.createMany({
     data: keys.map((key) => ({ communityId, userId, key, source: "EARNED" as const, reason: "règle gagnée", startsAt: now })),

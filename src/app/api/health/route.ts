@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
+import { isVercelPreview } from "@/lib/preview-safety";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 
@@ -18,7 +19,9 @@ export const dynamic = "force-dynamic";
  * aucun secret, aucune variable d'environnement, aucune donnée métier.
  */
 export async function GET(request: Request) {
-  const auth = checkCronAuth(process.env.HEALTH_CHECK_SECRET, request.headers.get("authorization"));
+  // Pause (READ_ONLY_MODE) : la sonde ne fait que lire et doit répondre, sinon la surveillance croirait le secours en panne.
+  const blocked = isVercelPreview({ ...process.env, READ_ONLY_MODE: undefined });
+  const auth = checkCronAuth(process.env.HEALTH_CHECK_SECRET, request.headers.get("authorization"), blocked);
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.status === 503 ? "not_configured" : "unauthorized" },

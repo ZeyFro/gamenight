@@ -18,6 +18,7 @@ import { creditBoosterInTx } from "@/lib/tcg/booster-service";
 import { plural } from "@/lib/plural";
 import { dailyChestSourceId, dailyChestView, weeklyChestSourceId, weeklyChestView, weeklyTierRules, type ChestView, type WeeklyChestView, type WeeklyTier } from "./chest-rules";
 import { allMissionsCompleted, missionPercent, missionPeriodKey } from "./rules";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Génération PARESSEUSE des missions (R08, PR 2/4) : appelée à la lecture, jamais par un cron. Sans variable d'environnement :
@@ -138,6 +139,7 @@ export async function ensureMissionsForUser(
   if (!isMissionsEnabled()) return { ok: false, error: MISSIONS_NOT_OPEN };
   const ctx = await missionContext(userId, communityId, options.tcgUsable);
   if (!ctx) return { ok: false, error: NOT_MEMBER };
+  if (isReadOnlyMode()) return { ok: true, created: 0 }; // pause : les missions déjà tirées s'affichent, aucune nouvelle
   const rng = options.rng ?? secureMissionRng;
   return prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };

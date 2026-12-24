@@ -7,6 +7,7 @@ import {
 import { translateToFrench } from "@/lib/deepl";
 import { logger } from "@/lib/logger";
 import type { Game } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Dérive la mise à jour `isCoop`/`maxPlayers` à appliquer à `Game` depuis
@@ -59,6 +60,12 @@ export async function getGameDetails(
   >,
   { forceRefresh = false, signal }: { forceRefresh?: boolean; signal?: AbortSignal } = {}
 ): Promise<GameDetailsResult> {
+  // Pause : rien ne peut être mis en cache, donc aucun appel à IGDB ni à DeepL ; on montre ce qui est déjà connu.
+  if (isReadOnlyMode()) {
+    const details = game.igdbDetails as unknown as IgdbGameDetails | null;
+    return { details, fetchedAt: game.igdbDetailsFetchedAt, error: details ? null : "fetch_failed" };
+  }
+
   let igdbId = game.igdbId;
 
   // Bug corrigé : l'import Steam ne renseignait jamais `igdbId` — la

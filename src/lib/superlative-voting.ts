@@ -9,6 +9,7 @@ import { resolvePronostics } from "@/lib/pronostics";
 import { resolveBets } from "@/lib/xp-bets";
 import { createNotifications } from "@/lib/notifications";
 import type { User } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Sprint 4 (Pronostics + Paris d'XP) — "a gagné Le Carry ou MVP" (spec)
@@ -278,6 +279,7 @@ async function finalizeSuperlativeVoting(sessionId: string): Promise<void> {
  * 24h est dépassée, whichever comes first.
  */
 export async function finalizeSuperlativeVotingIfDue(sessionId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // pause : la page se lit, l’échéance attend la reprise
   const scopedDb = scopedPrisma(await cronCommunityScope());
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },

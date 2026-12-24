@@ -12,6 +12,7 @@ import { createRouletteResultSession } from "@/lib/sessions";
 import { logger } from "@/lib/logger";
 import { isRoulettePlayerFilterEnabled, pickWeightedRouletteCandidate } from "@/lib/roulette-draw";
 import type { Prisma, Roulette } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 const REMINDER_BEFORE_DEADLINE_MS = 60 * 60 * 1000;
 
@@ -129,6 +130,7 @@ export async function eligibleRouletteEntries<E extends { userId: string }>(
 
 /** Déclenchement paresseux (chargement de page) — même contrat que `closeSessionIfDue`. */
 export async function spinRouletteIfDue(rouletteId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // pause : la page se lit, l’échéance attend la reprise
   const scopedDb = scopedPrisma(await cronCommunityScope());
   const roulette = await scopedDb.roulette.findUnique({
     where: { id: rouletteId },
