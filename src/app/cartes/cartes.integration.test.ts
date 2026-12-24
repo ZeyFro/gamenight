@@ -4,9 +4,10 @@ import { XP_BOOST_DAILY_CAP } from "@/lib/tcg/config";
 import { BOOSTER_DAILY_PURCHASE_CAP, BOOSTER_SIZE, BOOSTER_XP_PRICE, boosterDayKey } from "@/lib/tcg/booster-rules";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), database: vi.fn(), revalidate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), database: vi.fn(), revalidate: vi.fn(), after: vi.fn() }));
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<object>()), after: mocks.after }));
 vi.mock("@/lib/discord-level-up", () => ({ announceLevelUp: vi.fn(async () => undefined) }));
 // Tout accès à la base par le code testé passe par ce mandataire : un interrupteur éteint ne doit PAS y toucher.
 vi.mock("@/lib/prisma", async () => {
@@ -249,6 +250,29 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       });
       expect(result.cards.slice(1).every((drawn) => !drawn.isNew)).toBe(true);
       expect(await quantityOf(card.id)).toBe(BOOSTER_SIZE);
+    });
+
+    it("carte Mythique : une seule annonce mise en file, sans mention ni nom de carte ; éteinte, rien", async () => {
+      const card = await makeCard("MYTHIC");
+      await giveBoosters(2);
+      vi.stubEnv("DISCORD_BOT_SESSION_ANNOUNCE_ENABLED", "true");
+      vi.stubEnv("DISCORD_BOT_TOKEN", "jeton-de-test");
+      vi.stubEnv("DISCORD_BOT_GUILD_ID", "111111111111111111");
+      vi.stubEnv("DISCORD_BOT_SESSION_CHANNEL_ID", "222222222222222222");
+      vi.stubEnv("NOTIFICATION_EXECUTOR_ENABLED", "");
+      expect(await actions.openBoosterAction()).toMatchObject({ ok: true });
+      expect(mocks.after).not.toHaveBeenCalled();
+
+      vi.stubEnv("TCG_RARE_PULL_ANNOUNCE_ENABLED", "true");
+      expect(await actions.openBoosterAction()).toMatchObject({ ok: true });
+      expect(mocks.after).toHaveBeenCalledTimes(1);
+      await mocks.after.mock.calls[0][0]();
+      const [event, ...others] = await db.notificationEvent.findMany({ where: { communityId }, include: { deliveries: true } });
+      expect(others).toEqual([]);
+      expect(event).toMatchObject({ communityId, eventType: "COMMUNITY_SYSTEM_ANNOUNCE", deliveries: [{ channel: "DISCORD_CHANNEL" }] });
+      expect(event.payload).toMatchObject({ recipientDiscordIds: [], embed: { title: "✨ Carte Mythique\u00a0!" } });
+      expect(event.payload).not.toHaveProperty("content");
+      expect(JSON.stringify(event.payload)).not.toContain(card.name);
     });
 
     it("page fermée pendant l'animation : dès la réponse, tout est déjà dans l'album et le booster est débité", async () => {
