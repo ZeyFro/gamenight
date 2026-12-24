@@ -12,6 +12,7 @@ import { BOOSTER_SYNC_EVENT, boosterSyncResolver } from "@/lib/booster-support";
 import { MODERATION_REPORT_EVENT, reportTicketResolver } from "@/lib/discord-report-command";
 import { PROJECT_SYNC_EVENT, projectSyncResolver } from "@/lib/project-space-queue";
 import { PLAYER_CLASSIFIED_FORUM_EVENT, playerClassifiedForumResolver } from "@/lib/player-classified-forum";
+import { RANK_ROLE_EVENT, rankRoleResolver } from "@/lib/discord-rank-roles";
 import { ROLE_AUTOCREATE_EVENT, roleCreationResolver } from "@/lib/discord-role-autocreate";
 import { TOURNAMENT_TEAM_NOTIFY, teamTournamentNoticeResolver } from "@/lib/tournament-team-notify";
 import { sessionSpaceSyncResolver } from "@/lib/session-space-queue";
@@ -59,6 +60,7 @@ export const DISPATCH_RESOLVER: DeliveryResolver = {
     if (input.event.category === "ADMIN" && input.event.eventType === TOWER_SEASON_PODIUM_PROPOSAL_EVENT) return towerSeasonProposalResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === TOWER_SEASON_PODIUM_ANNOUNCE_EVENT) return towerSeasonAnnounceResolver.resolve(input);
     if (input.event.category === "ADMIN" && input.event.eventType === TOWER_SEASON_CHAMPION_ROLE_EVENT) return towerSeasonChampionRoleResolver.resolve(input);
+    if (input.event.category === "ADMIN" && input.event.eventType === RANK_ROLE_EVENT) return rankRoleResolver.resolve(input);
     if (input.event.category === "ADMIN") return onboardingReminderResolver.resolve(input);
     return NOT_CONFIGURED_RESOLVER.resolve(input);
   },
