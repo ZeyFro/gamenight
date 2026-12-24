@@ -6,7 +6,7 @@ set -euo pipefail
 
 FICHIER=${GN_ENV:-/opt/gn/app.env}
 BASE=${GN_BASE_URL:-http://127.0.0.1:3000}
-TENTATIVES=${GN_TENTATIVES:-6}
+ATTENTE=${GN_ATTENTE:-300}
 PAUSE=${GN_PAUSE:-10}
 tache=${1:-}
 
@@ -44,17 +44,19 @@ secret=$(valeur CRON_SECRET)
 [ -n "$secret" ] || { echo "$tache : CRON_SECRET vide ou absent" >&2; exit 1; }
 case "$secret" in *[\"\\]*) echo "$tache : CRON_SECRET contient un guillemet ou une barre oblique inverse" >&2; exit 1 ;; esac
 
+# Après un redémarrage, le port de Docker répond avant l'application (connexion fermée, pas refusée). On attend donc que
+# l'accueil réponde, sans secret et pendant une durée bornée ; la tâche n'est ensuite appelée qu'UNE fois.
+limite=$((SECONDS + ATTENTE))
+until curl -q -s --noproxy '*' -o /dev/null --connect-timeout 5 --max-time 10 "$BASE/"; do
+  [ "$SECONDS" -lt "$limite" ] || { echo "$tache : ÉCHEC, l'application n'a pas répondu en $ATTENTE s, rien appelé" >&2; exit 1; }
+  sleep "$PAUSE"
+done
+
 corps=$(mktemp); trap 'rm -f "$corps"' EXIT
 debut=$SECONDS
-essai=1
-while :; do
-  code=0
-  http=$(printf 'header = "Authorization: Bearer %s"\n' "$secret" |
-    curl -q -K - -sS --noproxy '*' -X "$methode" -o "$corps" -w '%{http_code}' --connect-timeout 5 --max-time 320 "$BASE$chemin") || code=$?
-  # Seule la connexion refusée est rejouée (application pas encore démarrée) : rien n'a été reçu.
-  [ "$code" = 7 ] && [ "$essai" -lt "$TENTATIVES" ] || break
-  essai=$((essai + 1)); sleep "$PAUSE"
-done
+code=0
+http=$(printf 'header = "Authorization: Bearer %s"\n' "$secret" |
+  curl -q -K - -sS --noproxy '*' -X "$methode" -o "$corps" -w '%{http_code}' --connect-timeout 5 --max-time 320 "$BASE$chemin") || code=$?
 duree=$((SECONDS - debut))
 
 resume=$(head -c 300 "$corps" | tr '\n' ' ')

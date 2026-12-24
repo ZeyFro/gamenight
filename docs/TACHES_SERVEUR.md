@@ -4,7 +4,7 @@ Minuteurs systemd de la VM Debian. Ils appellent l'application sur `127.0.0.1:30
 
 | Fichier | Rôle |
 |---|---|
-| `deploy/taches/appeler.sh <tâche>` | un appel ; lit `/opt/gn/app.env` |
+| `deploy/taches/appeler.sh <tâche>` | un appel ; lit `/opt/gn/app.env`, installé dans `/usr/local/lib/gamenight/` |
 | `deploy/taches/gamenight-tache@.service` | exécution d'une tâche (`oneshot`) |
 | `deploy/taches/minuteurs/*.timer` | 21 horaires |
 | `deploy/taches/minuteurs.sh installer\|retirer\|etat` | mise en place et retrait |
@@ -26,11 +26,15 @@ Les interrupteurs de l'application restent seuls maîtres de ce que fait chaque 
 - **Double exécution** : systemd ne relance pas une tâche en cours. Pour les routes en 202, le travail continue après la réponse ; chaque budget interne (240 s au plus) reste inférieur à l'intervalle.
 - **Journal** : `journalctl -u 'gamenight-tache@*'`. Un échec laisse l'unité en `failed` (vue par la sonde).
 - **Redémarrage** : les minuteurs repartent au démarrage. Les tâches quotidiennes et hebdomadaires manquées sont rejouées une fois (`Persistent=true`) ; les tâches fréquentes attendent le créneau suivant, sans rafale.
-- **Application pas encore prête** : connexion refusée rejouée 6 fois à 10 s d'écart. Aucune autre erreur n'est rejouée (401, 503, délai dépassé).
+- **Application pas encore prête** : après un redémarrage, le port de Docker répond avant Next. Le lanceur attend que la page d'accueil réponde (sans secret, 5 minutes au plus), puis appelle la tâche **une seule fois**. Aucun appel n'est rejoué.
+- **Droits** : chaque tâche tourne sous un utilisateur jetable (`DynamicUser`) ; systemd lui donne une copie en lecture de `app.env` (`LoadCredential`). Le script exécuté est la copie de `/usr/local/lib/gamenight/` : après une mise à jour du dépôt qui le change, relancer `minuteurs.sh installer`.
 - Non planifiées : `igdb-coop` et `seed-reconcile` (manuelles). `hosting-usage` est installée mais pas démarrée.
 
 ## Avant d'installer : un seul planificateur
 Arrêter les tâches sur cron-job.org, et mettre la variable GitHub Actions `TOWER_TEAM_DAILY_ENABLED` à `false` (sinon le défi de 18 h a deux déclencheurs ; sa clé de jour empêche le doublon).
+
+## Essai sous systemd (24/12/2026)
+Conteneur Debian 13 jetable avec systemd 257 et une fausse application : installation, utilisateur jetable (copie de `app.env` lisible et non modifiable, original illisible), tâche quotidienne manquée rattrapée pendant que les connexions sont fermées (un seul appel après attente), retrait. Il a fallu y rendre les montages partagés (`mount --make-rshared /`), ce qu'une vraie machine fait déjà. Jamais essayé sur la VM du serveur.
 
 ## Écarts relevés (CRONS_SERVEUR_MAISON.md, CRONS.md, routes)
 - Routes : 19 `cron` et 4 `backfill` dans le code, comme annoncé. Méthodes conformes (vérifié par `deploy-taches.test.ts`).
