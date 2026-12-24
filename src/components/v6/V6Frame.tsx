@@ -14,6 +14,7 @@ import type { CommunityProgress } from "@/lib/member-stats";
 import { hasMissionChestReady } from "@/lib/missions/mission-service";
 import { isMissionsEnabled } from "@/lib/missions/config";
 import { getUnreadNotificationCount, groupNotifications, listRecentNotifications } from "@/lib/notifications";
+import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { SKIP_LINK_TARGET_ID, isSkipLinkEnabled } from "@/lib/skip-link";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { levelForXp } from "@/lib/xp";
@@ -52,7 +53,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       identity={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime) }}
       balance={user.xpBalance}
       missionsReady={missionsReady}
-      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), notifications: isNotificationCenterEnabled() }}
+      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled() }}
       appearance={appearance}
       whatsNewLatestAt={whatsNewLatestAt}
       switcher={pickerEnabled ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}
