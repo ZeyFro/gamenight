@@ -12,10 +12,10 @@ import { AssistantDraft, type AssistantFormData } from "./AssistantDraft";
 const EXAMPLES = ["À quoi on joue ce soir ?", "Soirée vendredi 21h", "Comment ajouter mes jeux ?"];
 const OFFLINE: AssistantReply = { kind: "error", message: "Je n’ai pas pu répondre. Vérifie ta connexion et réessaie." };
 
-export function AssistantView({ initialDraft, form }: { initialDraft: SessionDraft | null; form: AssistantFormData }) {
+export function AssistantView({ initialDraft, initialError, form }: { initialDraft: SessionDraft | null; initialError: string | null; form: AssistantFormData }) {
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState<{ id: number; reply: AssistantReply | null }>({
-    id: 0, reply: initialDraft && { kind: "session", draft: initialDraft, game: null, guests: [] },
+    id: 0, reply: initialError ? { kind: "error", message: initialError } : initialDraft && { kind: "session", draft: initialDraft, game: null, guests: [] },
   });
   const [pending, startTransition] = useTransition();
   const result = useRef<HTMLElement>(null);

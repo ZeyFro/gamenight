@@ -192,6 +192,37 @@ describe("assistant — joueurs", () => {
   });
 });
 
+describe("assistant — joueurs refusés", () => {
+  it.each([
+    "avec Zoé sans Paul", "avec Zoé mais pas Paul", "avec Zoé, n'invite pas Paul", "avec Zoé sauf Paul", "sans Paul mais avec Zoé", "sans Paul mais Zoé", "avec Zoé, pas avec Paul", "AVEC ZOÉ SANS PAUL",
+    "avec Zoé, je ne veux pas inviter Paul", "avec Zoé, ne pas inviter Paul", "avec Zoé, n’invite surtout pas Paul", "avec Paul et Zoé, mais pas Paul", "avec Zoé hormis paull", "avec Zoé et pas Paul", "avec Zoé, je veux pas Paul", "avec Zoé, veux pas Paul", "avec Zoé, on ne peut pas avec Paul",
+    "avec Zoé, Paul ne vient pas", "avec Zoé et Paul ne peut pas", "Paul n'est pas dispo, invite Zoé", "avec Zoé, Paul est pas là", "avec <@111111111111111111> et Zoé sans Paul",
+    "avec Zoé sans <@111111111111111111>", "avec Zoé, <@!111111111111111111> ne vient pas",
+  ])("%s → Zoé seule, et le dit", (text) => {
+    expect(draft(`soirée valheim demain 21h ${text}`)).toMatchObject({ gameId: "valheim", guestIds: ["zoe"], questions: [], notes: ["Je n’invite pas Paul, comme demandé."] });
+  });
+
+  it("refuse toute la liste, jusqu'au prochain « avec »", () => {
+    expect(draft("soirée demain 21h sans Paul ni Zoé avec Samir")).toMatchObject({ guestIds: ["samir"], notes: ["Je n’invite pas Paul et Zoé, comme demandé."] });
+    expect(draft("soirée demain 21h avec Samir sauf Paul et Zoé").guestIds).toEqual(["samir"]);
+    expect(draft("soirée demain 21h avec Samir, Paul et Zoé ne viennent pas").guestIds).toEqual(["samir"]);
+  });
+
+  it("un nom refusé disparaît aussi des choix", () => {
+    expect(draft("soirée demain 21h avec max sans Maxime")).toMatchObject({ guestIds: ["max1"], questions: [] });
+    expect(draft("soirée demain 21h avec Zoé sans max")).toMatchObject({ guestIds: ["zoe"], questions: [], notes: ["Je n’invite pas « max », comme demandé."] });
+  });
+
+  it("garde le jeu et ne prend pas toute négation pour un refus", () => {
+    expect(draft("soirée demain 21h avec Zoé sur valhiem sans Paul")).toMatchObject({ gameId: "valheim", guestIds: ["zoe"] });
+    expect(draft("soirée demain 21h sans Paul, valhiem")).toMatchObject({ gameId: "valheim", guestIds: [] });
+    expect(draft("soirée valheim demain 21h avec Zoé et pourquoi pas Paul").guestIds.sort()).toEqual(["paul", "zoe"]);
+    expect(draft("soirée valheim demain 21h avec Paul sans faute et Zoé").guestIds.sort()).toEqual(["paul", "zoe"]);
+    expect(draft("soirée valheim demain 21h avec Paul + Zoé, pas trop long")).toMatchObject({ guestIds: expect.arrayContaining(["paul", "zoe"]), notes: [] });
+    expect(draft("soirée valheim demain 21h avec Paul sans Gontran")).toMatchObject({ guestIds: ["paul"], notes: [] });
+  });
+});
+
 describe("assistant — intention", () => {
   it.each([
     ["à quoi on joue ?", "play"], ["A QUOI ON JOUE CE SOIR", "play"], ["on joue à quoi avec Paul", "play"], ["propose-moi un jeu pour 4", "play"], ["quel jeu pour 3 joueurs", "play"], ["quoi jouer ce soir", "play"],

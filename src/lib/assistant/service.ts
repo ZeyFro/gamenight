@@ -80,7 +80,7 @@ export async function askAssistant({ userId, communityId, text, now = wallClockN
   return topics.length ? { kind: "help", topics } : { kind: "unknown" };
 }
 
-async function suggestGames({ userId, communityId, now, request: { draft, playerCount, text, unknownNames }, members, classifieds }: {
+async function suggestGames({ userId, communityId, now, request: { draft, playerCount, text, unknownNames, excludedIds }, members: everyone, classifieds }: {
   userId: string;
   communityId: string;
   now: Date;
@@ -88,6 +88,7 @@ async function suggestGames({ userId, communityId, now, request: { draft, player
   members: AssistantMember[];
   classifieds: boolean;
 }): Promise<AssistantReply> {
+  const members = everyone.filter(({ id }) => !excludedIds.includes(id));
   const idea = (names: string[]) => names.slice(0, GAMES_SHOWN).map((name) => `À quoi on joue avec ${name} ?`);
   const play = (reply: string, ideas: string[], games: Extract<AssistantReply, { kind: "play" }>["games"] = []): AssistantReply => ({ kind: "play", text: reply, games, ideas: [...new Set(ideas)] });
   const guestQuestion = draft.questions.find(({ kind }) => kind === "guest");
