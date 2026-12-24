@@ -18,7 +18,7 @@ export const SENSITIVE_OPERATIONS = [
   "discord.commands_execute",
   "discord.commands_bulk",
   "discord.welcome_panel_publish",
-  "discord.app_update_announce",
+  "discord.app_update_announce", "discord.app_update_retry",
   "discord.team_space_delete",
   "team.dissolve",
   "idea.status", "idea.hide",

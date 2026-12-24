@@ -19,6 +19,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 describe.skipIf(!TEST_DATABASE_URL)("annonce des nouveautés : action → executor → Discord simulé", () => {
   let db: import("@prisma/client").PrismaClient;
   let posts: { channel: string; body: Record<string, unknown> }[];
+  let refuseMessages: boolean;
   let adminId = 0;
   const lib = () => import("./app-update-announce");
   const announcement = async () => {
@@ -31,6 +32,12 @@ describe.skipIf(!TEST_DATABASE_URL)("annonce des nouveautés : action → execut
     form.set("communityId", communityId);
     form.set("fingerprint", fingerprint ?? (await announcement()).fingerprint);
     return (await import("@/app/admin/nouveautes/actions")).announceAppUpdateAction(null, form);
+  };
+  const retry = async (communityId = "a", deliveryId?: string) => {
+    const form = new FormData();
+    form.set("communityId", communityId);
+    form.set("deliveryId", deliveryId ?? (await db.notificationDelivery.findFirstOrThrow()).id);
+    return (await import("@/app/admin/nouveautes/actions")).retryAppUpdateAction(null, form);
   };
   const send = async () => {
     const [{ runExecutorBatch }, { DISPATCH_RESOLVER }] = await Promise.all([import("./notification-executor"), import("./notification-dispatch")]);
@@ -56,11 +63,13 @@ describe.skipIf(!TEST_DATABASE_URL)("annonce des nouveautés : action → execut
       } });
     }
     posts = [];
+    refuseMessages = false;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       const [, channel, messages] = new URL(url).pathname.match(/\/channels\/(\d+)(\/messages)?$/) ?? [];
       const side = channel === CHANNELS.a ? "a" : channel === CHANNELS.b ? "b" : null;
       if (side && !messages && (init.method ?? "GET") === "GET") return json(200, { id: channel, guild_id: GUILDS[side], type: 0 });
       if (side && messages && init.method === "POST") {
+        if (refuseMessages) return json(403, { message: "Missing Permissions", code: 50013 });
         posts.push({ channel, body: JSON.parse(init.body as string) });
         return json(200, { id: `m${posts.length}`, channel_id: channel });
       }
@@ -119,6 +128,46 @@ describe.skipIf(!TEST_DATABASE_URL)("annonce des nouveautés : action → execut
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     expect(await click("a", fingerprint)).toBe("no_origin");
     expect(await db.notificationEvent.count()).toBe(0);
+  });
+
+  it("envoi en échec : relance de la même livraison par un admin qui n'est pas membre, une seule fois, jamais après l'envoi", async () => {
+    const { embed } = await announcement();
+    await click();
+    const { id } = await db.notificationDelivery.findFirstOrThrow();
+    expect(await retry()).toBe("not_failed"); // en attente
+    await db.notificationDelivery.update({ where: { id }, data: { status: "RESERVED" } });
+    expect(await retry()).toBe("not_failed"); // en cours
+    await db.notificationDelivery.update({ where: { id }, data: { status: "PENDING" } });
+    refuseMessages = true;
+    expect(await send()).toMatchObject({ sent: 0, failed: 1 });
+    expect((await servers()).a.announced).toMatchObject({ status: "FAILED", retry: { deliveryId: id, message: { title: embed.title, description: embed.description } } });
+
+    expect(await click()).toBe("already");
+    expect(await retry("b", id)).toBe("not_failed"); // livraison d'un autre serveur
+    expect(await retry("a", "")).toBe("invalid");
+    admin.requireAdmin.mockResolvedValueOnce(null);
+    await expect(retry()).rejects.toThrow("redirect:/");
+    vi.stubEnv("APP_UPDATE_ANNOUNCE_ENABLED", "");
+    expect(await retry()).toBe("disabled");
+    vi.stubEnv("APP_UPDATE_ANNOUNCE_ENABLED", "true");
+    vi.stubEnv("DISCORD_BOT_TOKEN", "");
+    expect(await retry()).toBe("bot_off");
+    vi.stubEnv("DISCORD_BOT_TOKEN", "bot-simule");
+    expect((await db.notificationDelivery.findUniqueOrThrow({ where: { id } })).status).toBe("FAILED");
+
+    // Une fonction allumée depuis : c'est le message d'origine qui repart.
+    vi.stubEnv("TCG_ENABLED", "true");
+    refuseMessages = false;
+    expect((await Promise.all([retry(), retry(), retry()])).sort()).toEqual(["not_failed", "not_failed", "retried"]);
+    expect(await send()).toMatchObject({ sent: 1, failed: 0 });
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body.embeds).toEqual([embed]);
+    expect(await retry()).toBe("not_failed");
+    await send();
+    expect(posts).toHaveLength(1);
+    expect(await db.notificationDelivery.count()).toBe(1);
+    expect((await servers()).a.announced).toMatchObject({ status: "SENT", retry: null });
+    expect(await db.sensitiveOperationLog.count({ where: { action: "discord.app_update_retry", outcome: "retried", communityRef: "a" } })).toBe(1);
   });
 
   it("interrupteur éteint, non-admin ou trop de demandes : aucune écriture", async () => {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
-import { AppUpdateAnnounceDialog } from "@/components/admin/AppUpdateAnnounceDialog";
+import { AppUpdateAnnounceDialog, AppUpdateRetryDialog } from "@/components/admin/AppUpdateAnnounceDialog";
+import { DiscordEmbedPreview } from "@/components/admin/DiscordEmbedPreview";
 import { Card } from "@/components/ui/Card";
 import { requireAdmin } from "@/lib/admin";
 import { currentAppUpdateAnnouncement, isAppUpdateAnnounceEnabled, listAppUpdateServers, missingBotSettings, type AppUpdateServer } from "@/lib/app-update-announce";
@@ -13,19 +13,11 @@ export const metadata = pageMetadata("Annoncer les nouveautés · Admin");
 
 const moment = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris" });
 
-/** Gras et lien, comme Discord les affiche. */
-function DiscordText({ text }: { text: string }) {
-  return text.split(/(\*\*[^*]+\*\*|https:\/\/\S+)/).map((part, index) =>
-    part.startsWith("**") ? <strong key={index}>{part.slice(2, -2)}</strong>
-      : part.startsWith("https://") ? <a key={index} href={part} className="break-all text-accent underline underline-offset-4">{part}</a>
-        : <Fragment key={index}>{part}</Fragment>);
-}
-
 function announcedText({ requestedAt, status, sentAt }: NonNullable<AppUpdateServer["announced"]>): string {
   if (status === "SENT") return `Déjà annoncée : envoyée le ${moment.format(sentAt ?? requestedAt)}.`;
   const asked = `Déjà annoncée : demandée le ${moment.format(requestedAt)}`;
   if (status === "PENDING" || status === "RESERVED") return `${asked}, en attente d’envoi.`;
-  if (status === "FAILED") return `${asked}, envoi en échec.`;
+  if (status === "FAILED") return `${asked}, envoi en échec. Le message n’est pas confirmé dans le salon.`;
   return `${asked}${status === "SKIPPED" ? ", envoi abandonné" : ""}.`;
 }
 
@@ -53,10 +45,7 @@ export default async function AppUpdateAnnouncePage() {
       {ready ? <>
         <Card>
           <h2 className="text-lg font-semibold text-foreground">Aperçu du message</h2>
-          <div data-testid="apercu" className="mt-4 rounded-lg border-l-4 border-accent bg-background p-4 text-sm text-foreground">
-            <p className="font-semibold">{ready.embed.title}</p>
-            <p className="mt-2 leading-relaxed whitespace-pre-line"><DiscordText text={ready.embed.description ?? ""} /></p>
-          </div>
+          <div className="mt-4"><DiscordEmbedPreview embed={ready.embed} /></div>
         </Card>
         <Card>
           <h2 className="text-lg font-semibold text-foreground">Serveurs</h2>
@@ -67,12 +56,12 @@ export default async function AppUpdateAnnouncePage() {
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="font-medium break-words text-foreground">{name}</p>
                     <p role="status" className="text-sm text-muted">
-                      {announced ? announcedText(announced) : channelReady ? "Pas encore annoncée." : "Salon des soirées non réglé."}
+                      {announced ? `${announcedText(announced)}${announced.status === "FAILED" && !channelReady ? " Salon des soirées non réglé." : ""}` : channelReady ? "Pas encore annoncée." : "Salon des soirées non réglé."}
                     </p>
-                    {announced?.status === "FAILED" ? <Link href="/admin?tab=nettoyage" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">Réessayer depuis Nettoyage, avec ce serveur affiché</Link> : null}
-                    {!announced && !channelReady && isCommunityAdminEnabled() ? <Link href="/admin?tab=communautes" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">Régler le salon</Link> : null}
+                    {(!announced || announced.status === "FAILED") && !channelReady && isCommunityAdminEnabled() ? <Link href="/admin?tab=communautes" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">Régler le salon</Link> : null}
                   </div>
                   {!blocker && !announced && channelReady ? <AppUpdateAnnounceDialog communityId={id} serverName={name} fingerprint={ready.fingerprint} /> : null}
+                  {!blocker && announced?.retry && channelReady ? <AppUpdateRetryDialog communityId={id} serverName={name} {...announced.retry} /> : null}
                 </li>
               ))}
             </ul>
