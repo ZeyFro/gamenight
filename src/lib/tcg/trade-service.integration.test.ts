@@ -167,6 +167,71 @@ describe.skipIf(!TEST_DATABASE_URL)("offres d'échange (Postgres local)", () => 
     expect(await svc.acceptTrade(b, id)).toMatchObject({ ok: false, error: expect.stringContaining("amis") });
   });
 
+  it("éteint et table absente (migration pas encore passée) : retirer un ami marche ; rallumé, redevenus amis, l'offre d'avant est annulée à l'acceptation", async () => {
+    const { a, b, ca, cb, offer } = await setup();
+    const friends = await import("@/lib/friends");
+    const id = await offer();
+    vi.stubEnv("CARD_TRADES_ENABLED", "");
+    await db.$executeRawUnsafe('ALTER TABLE "CardTrade" RENAME TO "CardTrade_absente"');
+    try {
+      expect(await friends.removeFriend(a.userId, b.userId)).toBe(true);
+    } finally {
+      await db.$executeRawUnsafe('ALTER TABLE "CardTrade_absente" RENAME TO "CardTrade"');
+    }
+    await db.friendship.create({ data: { requesterId: a.userId, addresseeId: b.userId, pairKey: friendPairKey(a.userId, b.userId), status: "PENDING" } });
+    const [request] = await db.friendship.findMany();
+    expect(await friends.respondFriendRequest(b.userId, request.id, true)).toBe("accepted");
+    vi.stubEnv("CARD_TRADES_ENABLED", "true");
+    expect(await svc.acceptTrade(b, id)).toEqual({ ok: false, error: "Cette offre n'est plus disponible." });
+    expect(await statusOf(id)).toBe("CANCELLED");
+    expect([await qty(a, ca.id), await qty(b, cb.id)]).toEqual([2, 2]);
+    expect(await svc.acceptTrade(b, await offer())).toMatchObject({ ok: true });
+  });
+
+  it("profil masqué : absent de l'écran, ni proposition ni acceptation, refus identique à l'absence d'amitié ; soi-même masqué, on sait pourquoi", async () => {
+    vi.stubEnv("PROFILE_VISIBILITY_ENABLED", "true");
+    const { a, b, cb, propose, offer } = await setup();
+    const generic = { ok: false, error: "Cet échange n'est pas possible avec ce joueur. Les échanges se font entre amis seulement." };
+    const back = () => svc.proposeTrade(b, { friendId: a.userId, gameKey: "zz", rarity: "RARE", offeredCardId: cb.id });
+    const id = await offer();
+    await db.userProfileVisibility.create({ data: { userId: a.userId, visibility: "HIDDEN" } });
+    expect(await svc.readTrades(b)).toMatchObject({ friends: [], received: [] });
+    expect(await back()).toEqual(generic);
+    expect(await svc.acceptTrade(b, id)).toEqual(generic);
+    expect((await svc.readTrades(a)).sent).toHaveLength(1);
+    await svc.closeTrade(a, id);
+    expect(await propose()).toEqual({ ok: false, error: expect.stringContaining("Ton profil est masqué") });
+    await db.userProfileVisibility.deleteMany();
+    expect(await propose()).toMatchObject({ ok: true });
+  });
+
+  it("carte retirée du catalogue après l'offre : l'acceptation est refusée, rien ne bouge", async () => {
+    for (const side of ["ca", "cb"] as const) {
+      const { a, b, offer, ...cards } = await setup();
+      const id = await offer();
+      await db.card.update({ where: { id: cards[side].id }, data: { active: false } });
+      expect(await svc.acceptTrade(b, id)).toEqual({ ok: false, error: "Une des cartes n'est plus au catalogue." });
+      expect([await qty(a, cards.ca.id), await qty(b, cards.cb.id), await statusOf(id)]).toEqual([2, 2, "PENDING"]);
+    }
+  });
+
+  it("créneaux du jour pris dans l'ordre des identifiants : deux échanges croisés dans deux serveurs ne s'attendent jamais l'un l'autre", async () => {
+    const { a, b, ca, cb } = await setup();
+    const [low, high] = a.userId < b.userId ? [a, b] : [b, a];
+    const sent = await svc.proposeTrade(high, { friendId: low.userId, gameKey: "zz", rarity: "RARE", offeredCardId: high === a ? ca.id : cb.id });
+    if (!sent.ok) throw new Error(sent.error);
+    const slot = (member: Member) => `tcg-trade:${member.userId}`;
+    for (const member of [low, high]) await db.rateLimitWindow.create({ data: { key: slot(member), windowStart: tradeWindowStart(Date.now()), count: 0 } });
+    let accepted: ReturnType<typeof svc.acceptTrade> | undefined;
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "RateLimitWindow" WHERE "key" = ${slot(low)} FOR UPDATE`;
+      accepted = svc.acceptTrade(low, sent.tradeId);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await tx.$queryRaw`SELECT 1 FROM "RateLimitWindow" WHERE "key" = ${slot(high)} FOR UPDATE NOWAIT`;
+    }, { timeout: 10_000 });
+    expect(await accepted).toMatchObject({ ok: true });
+  });
+
   it("rupture ou blocage pendant une proposition ou une acceptation : jamais d'offre vivante après coup", async () => {
     const { removeFriend } = await import("@/lib/friends");
     for (let round = 0; round < 4; round += 1) {
@@ -281,15 +346,37 @@ describe.skipIf(!TEST_DATABASE_URL)("offres d'échange (Postgres local)", () => 
     const tradeId = await offer();
     const results = await Promise.all([1, 2].map(() => svc.reportTrade(b, { tradeId, reason: "PRESSURE", note: "Il insiste" })));
     expect(results.filter((result) => result.ok)).toHaveLength(1);
-    const [report, ...rest] = await svc.listOpenTradeReports();
+    const admin = await makeUser();
+    const [report, ...rest] = await svc.listOpenTradeReports(admin.userId);
     expect(rest).toEqual([]);
     expect(report).toMatchObject({ reason: "PRESSURE", note: "Il insiste", reporterId: b.userId });
     expect((await svc.readTrades(b)).received[0].reported).toBe(true);
     const other = await svc.readTrades(a);
     expect(other.sent[0].reported).toBe(false);
     expect(JSON.stringify(other)).not.toContain("Il insiste");
-    expect((await Promise.all([1, 2].map(() => svc.closeTradeReport(report.id)))).sort()).toEqual([false, true]);
-    expect(await svc.listOpenTradeReports()).toEqual([]);
+    expect((await Promise.all([1, 2].map(() => svc.closeTradeReport(report.id, admin.userId)))).sort()).toEqual([false, true]);
+    expect(await svc.listOpenTradeReports(admin.userId)).toEqual([]);
+  });
+
+  it("un admin visé ne voit ni ne classe le signalement ; seul admin, la personne qui signale le sait", async () => {
+    vi.stubEnv("ADMIN_DISCORD_IDS", "");
+    const { a, b, offer } = await setup();
+    const tradeId = await offer();
+    await db.user.update({ where: { id: a.userId }, data: { role: "ADMIN" } });
+    expect((await svc.readTrades(b)).received[0].soleAdmin).toBe(true);
+    expect((await svc.readTrades(a)).sent[0].soleAdmin).toBe(false);
+    await svc.reportTrade(b, { tradeId, reason: "PRESSURE", note: "" });
+    const { id } = await db.cardTradeReport.findFirstOrThrow();
+    expect(await svc.listOpenTradeReports(a.userId)).toEqual([]);
+    expect(await svc.closeTradeReport(id, a.userId)).toBe(false);
+    const other = await makeUser();
+    await db.user.update({ where: { id: other.userId }, data: { role: "ADMIN" } });
+    expect((await svc.readTrades(b)).received[0].soleAdmin).toBe(false);
+    expect(await svc.listOpenTradeReports(other.userId)).toHaveLength(1);
+    // Son propre signalement, lui, reste lisible.
+    await svc.reportTrade(a, { tradeId, reason: "OTHER", note: "" });
+    expect(await svc.listOpenTradeReports(a.userId)).toMatchObject([{ reporterId: a.userId }]);
+    expect(await svc.closeTradeReport(id, other.userId)).toBe(true);
   });
 
   it("éteint : rien n'est écrit, et un doublon promis redevient utilisable", async () => {
@@ -306,6 +393,9 @@ describe.skipIf(!TEST_DATABASE_URL)("offres d'échange (Postgres local)", () => 
     expect(await statusOf(id)).toBe("PENDING");
     expect(await db.userBlock.count() + await db.cardTradeReport.count()).toBe(0);
     vi.stubEnv("CARD_TRADES_ENABLED", "");
+    const tooMany = await dup.recycleDuplicates(a.userId, communityId, ca.id, 2);
+    expect(tooMany).toMatchObject({ ok: false, error: expect.stringContaining("1 doublon") });
+    expect(JSON.stringify(tooMany)).not.toContain("échange");
     expect(await dup.recycleDuplicates(a.userId, communityId, ca.id)).toMatchObject({ ok: true });
   });
 });

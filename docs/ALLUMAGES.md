@@ -696,10 +696,10 @@ Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection s
 
 `CARD_TRADES_ENABLED`, **éteint par défaut**, allumé seulement si la valeur vaut exactement `true`. Voir `isCardTradesActive` dans `src/lib/tcg/config.ts`.
 
-- Éteint : ni page ni onglet, aucune offre lue ni proposée, aucun doublon engagé, et la mission « Réaliser un échange » n'est plus tirée. Seul le retrait d'un ami annule encore ses offres en attente.
+- Éteint : ni page ni onglet, aucune offre lue ni proposée, aucun doublon engagé, et la mission « Réaliser un échange » n'est plus tirée. Retirer un ami ne touche pas la table des offres.
 - Allumé : `/cartes/echanges` (offres, « Ça colle », blocage, signalement) et `/admin/echanges` (signalements, administrateurs seulement).
 - Dépendances : `TCG_ENABLED` et `POTES_FRIENDS_ENABLED`, et la V6 pour l'écran (`V6_ENABLED` et `NEW_DESIGN_ENABLED`).
-- Migration requise, **même éteint** (retirer un ami écrit dans `CardTrade`) : `20261224100000_card_trades`, additive. Aucun cron.
+- Migration : `20261224100000_card_trades`, additive. **Attendre son run vert avant d'allumer**, et avant tout export ou toute suppression de compte : ces deux fonctions lisent toutes les tables du plan, interrupteur allumé ou non, comme pour les autres lots. Aucun cron.
 - Retour arrière : supprimer la variable et redéployer ; offres et cartes restent en base. Pour retirer les tables, revenir d'abord au code précédent, puis lancer `prisma/rollbacks/20261224100000_card_trades.sql`.
 
 Détail : [CARTES_ECHANGES.md](CARTES_ECHANGES.md). La ligne `CARD_TRADES_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.

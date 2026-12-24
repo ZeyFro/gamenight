@@ -13,7 +13,7 @@ export async function closeTradeReportAction(formData: FormData): Promise<void> 
   if (!admin || !isCardTradesActive() || !checkRateLimit(admin.id, "closeTradeReport", { limit: 30 })) return;
   const id = memberIdSchema.safeParse(sensitiveTarget(formData));
   if (!id.success) return;
-  const closed = await closeTradeReport(id.data);
+  const closed = await closeTradeReport(id.data, admin.id);
   await recordSensitiveOperation({ actorId: admin.id, action: "cards.trade_report_close", target: id.data, outcome: closed ? "ok" : "not_found" });
   revalidatePath("/admin/echanges");
 }

@@ -1,9 +1,11 @@
 import type { CardRarity, CardTradeReportReason, CardTradeStatus, Prisma } from "@prisma/client";
+import { getSoleAdminId } from "@/lib/admin-revocation";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { listFriendIds } from "@/lib/friends";
 import { friendPairKey } from "@/lib/friends-rules";
 import { nextParisMidnight } from "@/lib/paris-reset";
 import { prisma } from "@/lib/prisma";
+import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import type { SessionMember } from "@/lib/session-member";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import { setCodesOfGame } from "@/lib/tcg/album-game-rules";
@@ -86,6 +88,8 @@ export interface TradeOffer {
   expiresAt: Date;
   /** J'ai déjà signalé cet échange. */
   reported: boolean;
+  /** L'autre est la seule personne admin : elle ne lira pas un signalement qui la vise, et personne d'autre ne le peut. */
+  soleAdmin: boolean;
 }
 
 export interface TradeFriend extends TradePlayer, TradeMatch {
@@ -119,16 +123,19 @@ export async function readTrades({ userId, communityId }: SessionMember, now: Da
     initiator: PLAYER, partner: PLAYER, offeredCard: { select: CARD_VIEW_SELECT }, requestedCard: { select: CARD_VIEW_SELECT },
     reports: { where: { reporterId: userId }, select: { id: true } },
   } as const;
-  const [open, closed, blocks, friendIds, done] = await Promise.all([
-    scopedDb.cardTrade.findMany({ where: { ...mine, ...openOffer(now) }, orderBy: { createdAt: "desc" }, include }),
+  // Une offre reçue d'un profil masqué ne peut pas être acceptée : elle n'apparaît pas. Celle que je lui ai envoyée reste, pour l'annuler.
+  const visibleOpen = { communityId, OR: [{ initiatorId: userId }, { partnerId: userId, initiator: profileVisibilityWhere() }] };
+  const [open, closed, blocks, friendIds, done, soleAdminId] = await Promise.all([
+    scopedDb.cardTrade.findMany({ where: { ...visibleOpen, ...openOffer(now) }, orderBy: { createdAt: "desc" }, include }),
     scopedDb.cardTrade.findMany({ where: { ...mine, NOT: openOffer(now) }, orderBy: { createdAt: "desc" }, take: 10, include }),
     prisma.userBlock.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] }, select: { blockerId: true, blockedId: true, blocked: PLAYER } }),
     listFriendIds(userId),
     tradesDoneToday(userId, now.getTime()),
+    getSoleAdminId(),
   ]);
   const cut = new Set(blocks.flatMap((row) => [row.blockerId, row.blockedId]));
   const friends = await prisma.user.findMany({
-    where: { id: { in: friendIds.filter((id) => !cut.has(id)) }, memberships: { some: { communityId, status: "ACTIVE" } } }, ...PLAYER, orderBy: { discordName: "asc" },
+    where: { id: { in: friendIds.filter((id) => !cut.has(id)) }, memberships: { some: { communityId, status: "ACTIVE" } }, ...profileVisibilityWhere() }, ...PLAYER, orderBy: { discordName: "asc" },
   });
   const [stocks, owned] = await Promise.all([
     readStocks(prisma, communityId, [userId, ...friends.map((friend) => friend.id)]),
@@ -149,6 +156,7 @@ export async function readTrades({ userId, communityId }: SessionMember, now: Da
       give: tradeCard(isMine ? row.offeredCard : row.requestedCard), receive: tradeCard(isMine ? row.requestedCard : row.offeredCard),
       status: row.status === "PENDING" && row.expiresAt <= now ? "EXPIRED" : row.status,
       createdAt: row.createdAt, expiresAt: row.expiresAt, reported: row.reports.length > 0,
+      soleAdmin: soleAdminId === (isMine ? row.partnerId : row.initiatorId),
     };
   };
   const sent = open.filter((row) => row.initiatorId === userId);
@@ -221,7 +229,7 @@ export async function proposeTrade(
   }, TX_OPTIONS));
 }
 
-/** Seul le destinataire accepte. Amitié, blocage, adhésions, doublons et plafonds des deux joueurs sont tous revérifiés. */
+/** Seul le destinataire accepte. Amitié, blocage, profils masqués, adhésions, doublons et plafonds des deux joueurs sont tous revérifiés. */
 export async function acceptTrade({ userId, communityId }: SessionMember, tradeId: string, now: Date = new Date()): Promise<DuplicateResult<{ card: CardView }>> {
   if (!isCardTradesActive()) return { ok: false, error: NOT_OPEN };
   const where = { id: tradeId, communityId, partnerId: userId, ...openOffer(now) };
@@ -230,6 +238,12 @@ export async function acceptTrade({ userId, communityId }: SessionMember, tradeI
   const offer = await scopedDb.cardTrade.findFirst({ where });
   if (!offer) return { ok: false, error: OFFER_GONE };
   const { initiatorId, offeredCardId, requestedCardId } = offer;
+  // Amitié retirée puis refaite pendant que les échanges étaient éteints : l'offre d'avant n'a pas été annulée, elle l'est ici.
+  const friendship = await prisma.friendship.findUnique({ where: { pairKey: friendPairKey(initiatorId, userId) }, select: { respondedAt: true } });
+  if (friendship?.respondedAt && friendship.respondedAt > offer.createdAt) {
+    await scopedDb.cardTrade.updateMany({ where, data: { status: "CANCELLED", respondedAt: now } });
+    return { ok: false, error: OFFER_GONE };
+  }
   const result = await executeCardTrade({
     initiatorId, partnerId: userId, communityId, offeredCardId, requestedCardId, now: now.getTime(),
     claim: (tx, id) => claimed(scoped(tx, id)),
@@ -281,11 +295,16 @@ export async function reportTrade(
   return count === 1 ? { ok: true } : { ok: false, error: "Tu as déjà signalé cet échange." };
 }
 
-/** Signalements ouverts, du plus ancien au plus récent, tous serveurs. L'appelant a vérifié `requireAdmin`. */
-export async function listOpenTradeReports() {
+/** Un admin joue aussi : un signalement qui le vise (il est dans l'échange, sans en être l'auteur) n'existe pas pour lui. */
+function readableBy(adminId: string) {
+  return { closedAt: null, OR: [{ reporterId: adminId }, { trade: { initiatorId: { not: adminId }, partnerId: { not: adminId } } }] };
+}
+
+/** Signalements ouverts que `adminId` peut lire, du plus ancien au plus récent, tous serveurs. L'appelant a vérifié `requireAdmin`. */
+export async function listOpenTradeReports(adminId: string) {
   const scopedDb = scopedTransactionPrisma(prisma, null);
   return scopedDb.cardTradeReport.findMany({
-    where: { closedAt: null }, orderBy: { createdAt: "asc" }, take: 100,
+    where: readableBy(adminId), orderBy: { createdAt: "asc" }, take: 100,
     select: {
       id: true, reason: true, note: true, createdAt: true, reporterId: true,
       trade: { select: { status: true, rarity: true, createdAt: true, initiatorId: true, initiator: { select: { discordName: true } }, partner: { select: { discordName: true } }, offeredCard: { select: { metadata: true } }, requestedCard: { select: { metadata: true } } } },
@@ -293,8 +312,8 @@ export async function listOpenTradeReports() {
   });
 }
 
-/** `false` si le signalement n'existe pas ou est déjà classé. */
-export async function closeTradeReport(reportId: string, now: Date = new Date()): Promise<boolean> {
+/** `false` si le signalement n'existe pas, est déjà classé ou vise `adminId`. */
+export async function closeTradeReport(reportId: string, adminId: string, now: Date = new Date()): Promise<boolean> {
   const scopedDb = scopedTransactionPrisma(prisma, null);
-  return (await scopedDb.cardTradeReport.updateMany({ where: { id: reportId, closedAt: null }, data: { closedAt: now } })).count === 1;
+  return (await scopedDb.cardTradeReport.updateMany({ where: { id: reportId, ...readableBy(adminId) }, data: { closedAt: now } })).count === 1;
 }

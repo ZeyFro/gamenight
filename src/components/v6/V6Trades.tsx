@@ -301,11 +301,13 @@ function ReportDialog({ offer, fallback, onClose }: DialogProps & { offer: Trade
   const [reason, setReason] = useState<keyof typeof TRADE_REPORT_REASONS>("PRESSURE");
   const [note, setNote] = useState("");
   async function send() {
-    if (await run(() => reportTradeAction({ tradeId: offer.id, reason, note }))) onClose("Signalement envoyé aux admins.");
+    if (await run(() => reportTradeAction({ tradeId: offer.id, reason, note }))) onClose(offer.soleAdmin ? "Signalement enregistré." : "Signalement envoyé aux admins.");
   }
   return (
     <Modal title="Signaler cet échange" locked={busy} onClose={() => onClose()} fallback={fallback}>
-      <p className="v6-muted">Seuls les admins le lisent. {offer.friend.name} n’est pas prévenu.</p>
+      <p className="v6-muted">{offer.soleAdmin
+        ? `${offer.friend.name} est la seule personne admin et ne voit pas les signalements qui la visent. Le tien attendra qu’il y ait un autre admin.`
+        : `Seuls les admins le lisent. ${offer.friend.name} n’est pas prévenu.`}</p>
       <fieldset className="v6-trade-field" disabled={busy}>
         <legend>Que se passe-t-il ?</legend>
         <div className="v6-trade-choices">

@@ -143,7 +143,7 @@ export async function recycleDuplicates(
     const spare = spareCopies(quantity, engaged);
     if (spare < 1 && spareCopies(quantity) > 0) return { ok: false as const, error: ENGAGED_REFUSAL };
     if (spare < 1) return { ok: false as const, error: "Tu n'as aucun doublon de cette carte : le dernier exemplaire est toujours conservé." };
-    if (count > spare) return { ok: false as const, error: `Tu n'as que ${spare} ${plural(spare, "doublon")} de cette carte à recycler (le dernier exemplaire et ceux promis dans un échange sont conservés).` };
+    if (count > spare) return { ok: false as const, error: `Tu n'as que ${spare} ${plural(spare, "doublon")} de cette carte à recycler (${engaged > 0 ? "le dernier exemplaire et ceux promis dans un échange sont conservés" : "le dernier exemplaire est conservé"}).` };
     if (!(await removeSpareCopies(tx, id, userId, cardId, count, engaged))) throw new Refusal("Tes cartes ont changé entre-temps : réessaie.");
     const gained = recycleGain(card.rarity, count);
     const fragments = await addFragments(tx, id, userId, card.rarity, gained);
@@ -243,7 +243,7 @@ export const OFFER_GONE = "Cette offre n'est plus disponible.";
  * Exécute un échange DÉJÀ consenti par les deux membres (`acceptTrade`, `trade-service.ts`, apporte l'offre et la prend avec `claim`).
  * Règles du cahier T05 : entre amis (amitié ACCEPTED) membres actifs de la même communauté, carte contre carte de même rareté,
  * 3 échanges par jour au plus et par joueur. Règles de moteur : on ne cède que des doublons (jamais la dernière copie), deux cartes
- * différentes, aucune carte exclusive, aucun blocage entre les deux. Atomique : l'offre, les deux inventaires et les deux compteurs changent
+ * différentes, aucune carte exclusive ni retirée du catalogue, aucun blocage entre les deux. Atomique : l'offre, les deux inventaires et les deux compteurs changent
  * ensemble, ou rien : tout refus est levé pour annuler aussi la prise de l'offre.
  */
 export async function executeCardTrade(input: CardTradeInput): Promise<DuplicateResult<{ offeredCardId: string; requestedCardId: string; rarity: CardRarity }>> {
@@ -259,13 +259,14 @@ export async function executeCardTrade(input: CardTradeInput): Promise<Duplicate
     for (const userId of [initiatorId, partnerId].sort()) {
       if (!(await lockMember(tx, id, userId))) throw new Refusal(userId === actorId ? NOT_MEMBER : PARTNER_NOT_MEMBER);
     }
-    const blocker = await tradeBlocker(tx, initiatorId, partnerId);
+    const blocker = await tradeBlocker(tx, actorId, actorId === initiatorId ? partnerId : initiatorId);
     if (blocker) throw new Refusal(blocker);
     if (input.claim && !(await input.claim(tx, id))) throw new Refusal(OFFER_GONE);
-    const cards = await tx.card.findMany({ where: { id: { in: [offeredCardId, requestedCardId] } }, select: { id: true, rarity: true, metadata: true } });
+    const cards = await tx.card.findMany({ where: { id: { in: [offeredCardId, requestedCardId] } }, select: { id: true, rarity: true, metadata: true, active: true } });
     const offered = cards.find((card) => card.id === offeredCardId);
     const requested = cards.find((card) => card.id === requestedCardId);
     if (!offered || !requested) throw new Refusal("Une des cartes n'existe pas.");
+    if (!offered.active || !requested.active) throw new Refusal("Une des cartes n'est plus au catalogue.");
     if (isExclusiveCard(offered.metadata) || isExclusiveCard(requested.metadata)) throw new Refusal("Les cartes exclusives ne s'échangent pas.");
     if (offered.rarity !== requested.rarity) throw new Refusal("Un échange se fait carte contre carte de même rareté.");
     // L'offre acceptée ne compte plus : le doublon qu'elle engageait est justement celui qui part.
@@ -274,8 +275,10 @@ export async function executeCardTrade(input: CardTradeInput): Promise<Duplicate
     if (spareCopies(await ownedQuantity(tx, id, partnerId, requestedCardId), requestedEngaged) < 1) throw new Refusal(input.claim ? "Tu n'as plus de doublon libre de cette carte : le dernier exemplaire et ceux promis dans un échange sont conservés." : "Ton ami n'a pas de doublon de cette carte à céder.");
     // Plafond compté en dernier : seul un échange valide consomme un créneau ; un refus annule la transaction (compteurs compris).
     const [mine, theirs] = [`Limite atteinte : ${TRADE_DAILY_CAP} échanges par jour. Reviens demain.`, `Ton ami a atteint sa limite de ${TRADE_DAILY_CAP} échanges par jour.`];
-    if (!(await consumeTradeSlot(tx, initiatorId, nowMs))) throw new Refusal(input.claim ? theirs : mine);
-    if (!(await consumeTradeSlot(tx, partnerId, nowMs))) throw new Refusal(input.claim ? mine : theirs);
+    // Compteurs globaux, pris dans l'ordre des identifiants : les verrous de membre sont par serveur et n'ordonnent pas deux échanges croisés.
+    for (const userId of [initiatorId, partnerId].sort()) {
+      if (!(await consumeTradeSlot(tx, userId, nowMs))) throw new Refusal(userId === actorId ? mine : theirs);
+    }
     if (!(await removeSpareCopies(tx, id, initiatorId, offeredCardId, 1, offeredEngaged)) || !(await removeSpareCopies(tx, id, partnerId, requestedCardId, 1, requestedEngaged))) {
       throw new Refusal("Les cartes ont changé entre-temps : réessaie.");
     }

@@ -24,7 +24,7 @@ const friend = (extra: Partial<TradeFriend> = {}): TradeFriend => ({
 });
 const offer = (extra: Partial<TradeOffer> = {}): TradeOffer => ({
   id: "o1", mine: false, friend: { userId: "u-ami", name: "Léa", avatar: null }, give: { rarity: "RARE", game: "Jeu ZZ", card: card("a") }, receive: { rarity: "RARE", game: "Jeu ZZ", card: null },
-  status: "PENDING", createdAt: new Date(), expiresAt: new Date(), reported: false, ...extra,
+  status: "PENDING", createdAt: new Date(), expiresAt: new Date(), reported: false, soleAdmin: false, ...extra,
 });
 const show = (extra: Partial<TradeScreen> = {}) => render(<V6Trades screen={{
   dailyCap: 3, leftToday: 3, resetsAt: new Date(), pendingMax: 5, received: [], sent: [], history: [], friends: [friend()],
@@ -97,4 +97,12 @@ it("v6-echanges.css ne vise que des classes v6 sous la V5", () => {
     expect(selector.trim()).toMatch(/^html\.gn-v5 /);
     expect(selector).toContain(".v6-");
   }
+});
+
+it("signaler la seule personne admin : la fenêtre dit que personne ne peut encore le lire", () => {
+  show({ received: [offer({ soleAdmin: true })] });
+  press("Signaler l’échange avec Léa");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(/Léa est la seule personne admin/)).toBeTruthy();
+  expect(dialog.queryByText(/Seuls les admins le lisent/)).toBeNull();
 });
