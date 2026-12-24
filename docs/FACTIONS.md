@@ -1,6 +1,6 @@
 # Guerre des factions (S02)
 
-Les factions sont les familles. Chaque mois, elles s'affrontent sur ce que leurs membres font déjà : rien de nouveau à remplir. Écran V6 `/factions`, sans entrée de menu. Interrupteur `FACTION_WAR_ENABLED`, éteint par défaut (exige aussi `V6_ENABLED`, `NEW_DESIGN_ENABLED` et les familles ouvertes sur le serveur). Tout le barème est dans `src/lib/faction-war/rules.ts`.
+Les factions sont les familles. Chaque mois, elles s'affrontent sur ce que leurs membres font déjà : rien de nouveau à remplir. Écran V6 `/factions`, ouvert par un lien en haut de la page des familles (`/equipes`), sans entrée de menu. Interrupteur `FACTION_WAR_ENABLED`, éteint par défaut (exige aussi `V6_ENABLED`, `NEW_DESIGN_ENABLED` et les familles ouvertes sur le serveur). Tout le barème est dans `src/lib/faction-war/rules.ts`.
 
 ## Durée
 
