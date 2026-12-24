@@ -60,12 +60,12 @@ describe.skipIf(!TEST_DATABASE_URL)("guerre des factions (Postgres local)", () =
     await db.membership.create({ data: { communityId: cid, userId: user.id, status: "ACTIVE" } });
     return user.id;
   };
-  /** Famille de `size` membres, entrés bien avant la guerre. */
+  /** Famille de `size` membres, entrés plus de 7 jours avant la guerre. */
   const family = async (name: string, size: number, cid = communityId) => {
     const users: string[] = [];
     for (let i = 0; i < size; i++) users.push(await member(cid));
     const { id } = await db.communityTeam.create({ data: { communityId: cid, createdById: users[0], captainId: users[0], name, description: "", platform: "PC", maxMembers: 10 } });
-    await db.communityTeamMember.createMany({ data: users.map((userId) => ({ communityId: cid, teamId: id, userId, joinedAt: new Date(war.startAt.getTime() - DAY) })) });
+    await db.communityTeamMember.createMany({ data: users.map((userId) => ({ communityId: cid, teamId: id, userId, joinedAt: new Date(war.startAt.getTime() - 8 * DAY) })) });
     return { id, users };
   };
   const open = (cid = communityId) => db.factionWar.create({ data: { communityId: cid, startAt: war.startAt, endAt: war.endAt, countsFrom: war.startAt } });
@@ -167,6 +167,60 @@ describe.skipIf(!TEST_DATABASE_URL)("guerre des factions (Postgres local)", () =
     expect(await db.factionWarReward.count({ where: { won: true } })).toBe(4);
     // Seules les journées déjà passées au moment du départ comptaient pour la famille dissoute : les membres gardent leur palier.
     expect(await db.factionWarReward.count({ where: { userId: { in: beta.users.concat(gamma.users) }, tier: 1 } })).toBe(4);
+  });
+
+  it("dissolution entre la fin du mois et la clôture : la famille garde sa victoire", async () => {
+    await open();
+    const [alpha, beta] = [await family("Alpha", 2), await family("Beta", 2)];
+    for (const userId of alpha.users) await play(userId, 3);
+    for (const userId of beta.users) await play(userId, 2);
+    // Même écriture que `recordFactionDepartures`, datée de 30 minutes après la fin.
+    const leftAt = new Date(war.endAt.getTime() + 30 * 60_000);
+    await db.factionWarDeparture.createMany({ data: alpha.users.map((userId) => ({ communityId, teamId: alpha.id, userId, joinedAt: new Date(war.startAt.getTime() - 8 * DAY), leftAt })) });
+    await db.communityTeamMember.deleteMany({ where: { teamId: alpha.id } });
+    await run();
+    expect((await read(alpha.users[0], after))?.last).toMatchObject({ standings: [{ name: "Alpha", rank: 1 }, { name: "Beta", rank: 2 }], reward: { won: true } });
+  });
+
+  it("entrer, marquer, repartir : moins de 7 jours dans une famille ne pèse pas sur elle, le joueur garde ses paliers", async () => {
+    await open();
+    const [alpha, solo] = [await family("Alpha", 2), await family("Solo", 1)];
+    for (const userId of [...alpha.users, solo.users[0]]) await play(userId, 4);
+    const at = (days: number) => new Date(war.startAt.getTime() + days * DAY);
+    const [spy, second] = [await member(), await member()];
+    await play(spy, 1);
+    await play(second, 1);
+    await db.factionWarDeparture.createMany({ data: [
+      { communityId, teamId: alpha.id, userId: spy, joinedAt: war.startAt, leftAt: at(3) },
+      { communityId, teamId: solo.id, userId: second, joinedAt: war.startAt, leftAt: new Date(at(7).getTime() - 1) },
+    ] });
+    const screen = await read(spy);
+    expect(screen?.me.points).toBe(50);
+    expect(screen?.war?.standings).toMatchObject([{ name: "Alpha", points: 400, members: 2 }, { name: "Solo", members: 1, rank: null }]);
+  });
+
+  it("nouveau membre : ses points entrent dans la famille au bout de 7 jours, et l'écran dit quand", async () => {
+    await open();
+    const { id } = await family("Alpha", 1);
+    const rookie = await member();
+    const joinedAt = new Date(war.startAt.getTime() + DAY);
+    await db.communityTeamMember.create({ data: { communityId, teamId: id, userId: rookie, joinedAt } });
+    await play(rookie, 3);
+    const countsAt = new Date(joinedAt.getTime() + 7 * DAY);
+    const before = await read(rookie, new Date(countsAt.getTime() - 1));
+    expect(before).toMatchObject({ me: { points: 100, campPoints: 0, rank: null, countsAt }, war: { standings: [{ members: 0 }] } });
+    const later = await read(rookie, countsAt);
+    expect(later).toMatchObject({ me: { campPoints: 100, countsAt: null }, war: { standings: [{ members: 1, points: 100 }] } });
+  });
+
+  it("membre exclu du serveur : ne compte plus dans la moyenne ni dans le minimum de 2", async () => {
+    await open();
+    const { users } = await family("Alpha", 3);
+    for (const userId of users) await play(userId, 2);
+    await db.membership.updateMany({ where: { userId: users[2] }, data: { status: "REMOVED" } });
+    expect((await read(users[0]))?.war?.standings[0]).toMatchObject({ members: 2, points: 200, rank: 1 });
+    await db.membership.updateMany({ where: { userId: users[1] }, data: { status: "REMOVED" } });
+    expect((await read(users[0]))?.war?.standings[0]).toMatchObject({ members: 1, rank: null });
   });
 
   it("sources : missions, étages seul et en famille, heure Steam ; le bonus de partie détectée ne compte pas", async () => {

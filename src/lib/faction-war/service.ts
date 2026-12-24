@@ -9,7 +9,7 @@ import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
 import { computeFactionWar } from "./activity";
 import { isFactionWarEnabled } from "./config";
-import { factionWarPeriod, type Faction, type FactionSource, type FactionStanding } from "./rules";
+import { factionCountsAt, factionWarPeriod, type Faction, type FactionSource, type FactionStanding } from "./rules";
 
 /** Joueurs nommés dans le classement d'un camp. */
 export const FACTION_CAMP_LIMIT = 5;
@@ -21,7 +21,8 @@ export interface FactionWarScreen {
   /** Guerre du mois ; nul tant que la route planifiée ne l'a pas ouverte. */
   war: { name: string; endAt: Date; daysLeft: number; standings: FactionStanding[] } | null;
   family: Faction | null;
-  me: { points: number; today: number; campPoints: number; rank: number | null };
+  /** `countsAt` : quand mes points compteront pour ma famille ; nul si c'est déjà le cas, ou sans famille. */
+  me: { points: number; today: number; campPoints: number; rank: number | null; countsAt: Date | null };
   camp: CampMember[];
   sources: FactionSource[];
   /** Dernière guerre close. */
@@ -44,14 +45,14 @@ export async function readFactionWar({ userId, communityId }: { userId: string; 
     scopedDb.factionWar.findUnique({ where: { communityId_startAt: { communityId, startAt: period.startAt } } }),
     scopedDb.factionWar.findFirst({ where: { communityId, closedAt: { not: null } }, orderBy: { startAt: "desc" } }),
     scopedDb.factionWar.count({ where: { communityId, closedAt: null, endAt: { lte: now } } }),
-    scopedDb.communityTeamMember.findFirst({ where: { communityId, userId }, select: { team: { select: { id: true, name: true, color: true, emblem: true } } } }),
+    scopedDb.communityTeamMember.findFirst({ where: { communityId, userId }, select: { joinedAt: true, team: { select: { id: true, name: true, color: true, emblem: true } } } }),
   ]);
   const { id: teamId, ...identity } = membership?.team ?? { id: null };
   const family = teamId ? ({ teamId, ...identity } as Faction) : null;
 
   const screen: FactionWarScreen = {
     teamsOpen: community?.communityTeamsEnabled ?? false,
-    war: null, family, me: { points: 0, today: 0, campPoints: 0, rank: null }, camp: [], last: null, closing: unclosed > 0,
+    war: null, family, me: { points: 0, today: 0, campPoints: 0, rank: null, countsAt: null }, camp: [], last: null, closing: unclosed > 0,
     sources: [
       ...(isMissionsEnabled() ? ["dailyMission", "weeklyMission"] as const : []),
       "validatedSession",
@@ -69,9 +70,13 @@ export async function readFactionWar({ userId, communityId }: { userId: string; 
   }
   if (!current) return screen;
 
-  const { contributions, standings } = await computeFactionWar(prisma, communityId, current);
+  const { contributions, standings } = await computeFactionWar(prisma, communityId, current, now);
   screen.war = { name: period.name, endAt: current.endAt, daysLeft: Math.ceil((current.endAt.getTime() - now.getTime()) / 86_400_000), standings };
-  screen.me = { points: contributions.byMember.get(userId) ?? 0, today: contributions.onDay(userId, getTowerParisDayKey(now)), campPoints: 0, rank: null };
+  const countsAt = membership && factionCountsAt(membership.joinedAt);
+  screen.me = {
+    points: contributions.byMember.get(userId) ?? 0, today: contributions.onDay(userId, getTowerParisDayKey(now)),
+    campPoints: 0, rank: null, countsAt: countsAt && countsAt > now ? countsAt : null,
+  };
   const points = family && contributions.byTeam.get(family.teamId);
   if (!family || !points) return screen;
 
