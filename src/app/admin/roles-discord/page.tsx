@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { previewRankRoles, rankRoleCandidates, rankRoleQueueReady, readRankRoleGuild, type MemberPreview, type RankRoleIntent } from "@/lib/discord-rank-roles";
+import { previewRankRoles, rankRoleCandidates, rankRoleQueueReady, readRankRoleGuild, WITHDRAW_STATUSES, type MemberPreview, type RankRoleIntent } from "@/lib/discord-rank-roles";
 import { GRADE_ROLE_BLUEPRINT, RANK_ROLE_BLUEPRINT, rankRolesEnabled, rankRolesMode, readRankRolesConfig, type RankRolesConfig } from "@/lib/discord-rank-roles-rules";
 import { pageMetadata } from "@/lib/page-title";
 import { plural } from "@/lib/plural";
@@ -28,7 +28,8 @@ const REFUSALS: Record<string, string> = {
   config: "La correspondance des rôles est absente ou invalide.",
   blocked: "Rien n’a été mis en file : un rôle déclaré pose problème. Lance l’aperçu pour voir lequel.",
   discord: "Discord n’a pas répondu : rien n’a été mis en file.",
-  nothing: "Personne à mettre à jour.",
+  wait: "Discord demande d’attendre : rien n’a été mis en file. Réessaie dans une minute.",
+  nothing: "Rien n’a été mis en file : personne à mettre à jour.",
   invalid: "Demande invalide.",
   rate: "Trop de demandes, réessaie dans quelques minutes.",
 };
@@ -38,6 +39,7 @@ const STATES: Record<MemberPreview["state"], string | null> = {
   left: "N’est plus sur le serveur Discord.",
   unreadable: "Discord n’a pas répondu pour ce membre.",
   refused: "Discord a refusé le dernier essai pour ce membre.",
+  waiting: "Discord demande d’attendre : la pose reprendra toute seule.",
 };
 
 const link = "inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-hover";
@@ -49,10 +51,12 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
   if (!admin) redirect("/");
   if (!rankRolesEnabled()) notFound();
   const query = await searchParams;
-  const communities = await prisma.community.findMany({ where: { status: "ACTIVE", discordGuildId: { not: null } }, orderBy: { name: "asc" }, select: { id: true, name: true, discordGuildId: true } });
-  const community = communities.find((entry) => entry.id === query.c) ?? communities[0];
+  const communities = await prisma.community.findMany({ where: { status: { in: [...WITHDRAW_STATUSES] }, discordGuildId: { not: null } }, orderBy: { name: "asc" }, select: { id: true, name: true, status: true, discordGuildId: true } });
+  const community = communities.find((entry) => entry.id === query.c) ?? communities.find((entry) => entry.status === "ACTIVE") ?? communities[0];
+  // Communauté suspendue ou archivée : on peut encore retirer, plus poser.
+  const active = community?.status === "ACTIVE";
   const mode = rankRolesMode();
-  const intent: RankRoleIntent = query.sens === "retour" ? "rollback" : "sync";
+  const intent: RankRoleIntent = query.sens === "retour" || !active ? "rollback" : "sync";
   const config = community ? readRankRolesConfig(community.discordGuildId!) : null;
   const declared = config?.status === "ok" ? config.config : null;
   const after = query.lot && query.lot !== "debut" && /^[\w-]{1,191}$/.test(query.lot) ? query.lot : null;
@@ -63,7 +67,7 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
     ? await previewRankRoles({ communityId: community.id, guildId: community.discordGuildId!, config: declared, intent, after })
     : null;
   const label = roleLabels(declared, guild?.status === "ok" ? guild.roles : []);
-  const changes = preview?.members.filter((member) => member.add.length || member.remove.length || member.foreign.length || STATES[member.state]) ?? [];
+  const changes = preview?.members.filter((member) => member.add.length || member.remove.length || member.foreign.length || member.unconfirmed.length || STATES[member.state]) ?? [];
   const problems = guild?.status === "ok" ? guild.inspection?.problems ?? [] : [];
   const canWrite = rankRoleQueueReady() && mode === (intent === "sync" ? "execute" : "rollback") && (intent === "rollback" || problems.length === 0);
   const queued = query.r === "queued";
@@ -82,7 +86,7 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
           {queued ? `${count} ${plural(count, "membre")} en file. La file en traite 25 par passage : relance l’aperçu dans quelques minutes pour vérifier.${Number(query.reste) > 0 ? ` Il en reste ${Number(query.reste)} : relance ensuite.` : ""}` : REFUSALS[query.r] ?? REFUSALS.invalid}
         </p>
       )}
-      {queued && community && query.suite && <Link prefetch={false} href={params({ c: community.id, lot: query.suite })} className={`${link} self-start`}>Aperçu du lot suivant</Link>}
+      {queued && community && query.suite && <Link prefetch={false} href={params({ c: community.id, lot: query.suite, ...(mode === "rollback" ? { sens: "retour" } : {}) })} className={`${link} self-start`}>Aperçu du lot suivant</Link>}
       {!community && <p className="text-sm text-muted">Aucune communauté active reliée à un serveur Discord.</p>}
       {community && communities.length > 1 && (
         <nav aria-label="Communautés" className="flex flex-wrap gap-2">
@@ -92,10 +96,11 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
       {community && (
         <Card className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold text-foreground">{community.name}</h2>
-          {config?.status === "missing" && <p className="text-sm text-muted">Aucun rôle déclaré pour ce serveur. Crée les rôles de la liste ci-dessous, puis déclare leurs identifiants (docs/ROLES_DISCORD_E04.md).</p>}
+          {!active && <p className="text-sm text-muted">Cette communauté est suspendue ou archivée : seul le retour arrière est possible.</p>}
+          {active && config?.status === "missing" && <p className="text-sm text-muted">Aucun rôle déclaré pour ce serveur. Crée les rôles de la liste ci-dessous, puis déclare leurs identifiants (docs/ROLES_DISCORD_E04.md).</p>}
           {config?.status === "invalid" && <p role="alert" className="text-sm text-destructive">{config.reason}</p>}
           <div className="flex flex-wrap gap-2">
-            <Link prefetch={false} href={params({ c: community.id, lot: "debut" })} className={link}>{declared ? "Aperçu des changements" : "Lire les rôles du serveur"}</Link>
+            {active && <Link prefetch={false} href={params({ c: community.id, lot: "debut" })} className={link}>{declared ? "Aperçu des changements" : "Lire les rôles du serveur"}</Link>}
             <Link prefetch={false} href={params({ c: community.id, lot: "debut", sens: "retour" })} className={link}>Aperçu du retour arrière</Link>
           </div>
           {asked && !allowed && <p role="alert" className="text-sm text-destructive">{REFUSALS.rate}</p>}
@@ -121,6 +126,8 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
                   {member.add.length > 0 && <p className="text-foreground">Ajouter : {member.add.map(label).join(", ")}</p>}
                   {member.remove.length > 0 && <p className="text-foreground">Retirer : {member.remove.map(label).join(", ")}</p>}
                   {member.foreign.length > 0 && <p className="text-muted">Donné à la main, laissé en place : {member.foreign.map(label).join(", ")}. Pour laisser GameNight le gérer, ajoute son identifiant ({member.foreign.join(", ")}) dans «&nbsp;adoptes&nbsp;».</p>}
+                  {member.unconfirmed.length > 0 && <p className="text-muted">Pose jamais confirmée par Discord : {member.unconfirmed.map(label).join(", ")}. GameNight le considère comme posé par lui et le retirera au retour arrière. Si tu l’as donné à la main, remets-le ensuite.</p>}
+                  {member.hidden && <p className="text-muted">Profil masqué : aucun rôle posé.</p>}
                   {STATES[member.state] && <p className="text-muted">{STATES[member.state]}</p>}
                 </li>
               ))}
@@ -131,10 +138,10 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
               <form action={intent === "sync" ? syncRankRolesAction : rollbackRankRolesAction}>
                 <input type="hidden" name="communityId" value={community.id} />
                 {after && <input type="hidden" name="after" value={after} />}
-                {intent === "sync" && preview.next && <input type="hidden" name="next" value={preview.next} />}
+                {preview.next && <input type="hidden" name="next" value={preview.next} />}
                 {intent === "sync"
                   ? <ConfirmSubmitButton variant="primary" size="md" message="Poser et retirer ces rôles sur Discord ?">Appliquer ce lot</ConfirmSubmitButton>
-                  : <ConfirmSubmitButton size="md" message="Retirer tous les rôles posés par GameNight ?">Retirer les rôles posés par GameNight</ConfirmSubmitButton>}
+                  : <ConfirmSubmitButton size="md" message="Retirer à ces membres les rôles posés par GameNight ?">Retirer les rôles de ce lot</ConfirmSubmitButton>}
               </form>
             )}
             {preview.next && <Link prefetch={false} href={params({ c: community.id, lot: preview.next, ...(intent === "rollback" ? { sens: "retour" } : {}) })} className={link}>Lot suivant</Link>}

@@ -61,6 +61,22 @@ const configSchema = z.record(roleId, z.strictObject({
   adoptes: z.array(roleId).max(14).optional(),
 }));
 
+/** `JSON.parse` garde en silence la dernière valeur d'une clé répétée : un rôle collé deux fois passerait inaperçu. */
+function repeatedKey(raw: string): string | null {
+  const open: Array<Set<string>> = [];
+  for (const match of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}]/g)) {
+    if (match[0] === "{") open.push(new Set());
+    else if (match[0] === "}") open.pop();
+    else if (/^\s*:/.test(raw.slice(match.index + match[0].length))) {
+      const key = JSON.parse(match[0]) as string;
+      const keys = open[open.length - 1];
+      if (keys.has(key)) return key;
+      keys.add(key);
+    }
+  }
+  return null;
+}
+
 /** Correspondance d'UN serveur dans `DISCORD_RANK_ROLES_MAP` (JSON, une entrée par identifiant de serveur). Tout doute = refus. */
 export function readRankRolesConfig(guildId: string, env: NodeJS.ProcessEnv = process.env): RankRolesConfigResult {
   const raw = env.DISCORD_RANK_ROLES_MAP;
@@ -71,6 +87,8 @@ export function readRankRolesConfig(guildId: string, env: NodeJS.ProcessEnv = pr
   } catch {
     return { status: "invalid", reason: "DISCORD_RANK_ROLES_MAP n’est pas un JSON valide." };
   }
+  const repeated = repeatedKey(raw);
+  if (repeated !== null) return { status: "invalid", reason: `« ${repeated} » est écrit deux fois dans DISCORD_RANK_ROLES_MAP. Garde une seule ligne.` };
   const parsed = configSchema.safeParse(json);
   if (!parsed.success) return { status: "invalid", reason: "DISCORD_RANK_ROLES_MAP a une forme inattendue (serveur, « rangs », « grades », « adoptes », identifiants de 16 à 20 chiffres)." };
   const entry = parsed.data[guildId];
@@ -98,15 +116,15 @@ export const configuredRoleIds = (config: RankRolesConfig): string[] => FAMILIES
 /** Ce que GameNight calcule pour un membre ; `null` = inconnu (Tour éteinte…), la famille n'est alors pas touchée. */
 export type MemberStanding = { rang: string | null; grade: string | null };
 
-/** Trace d'un rôle pour un membre, relue dans le journal (`readRankRoleTraces`). */
-export type RoleTrace = "add_started" | "added" | "already" | "add_failed" | "removed";
+/** Trace d'un rôle pour un membre (`add_failed` : refus de Discord ; `add_waiting` : limite de débit, reprise prévue), relue dans le journal (`readRankRoleTraces`). */
+export type RoleTrace = "add_started" | "added" | "already" | "add_failed" | "add_waiting" | "removed";
 /** Posé par GameNight : pose confirmée, ou commencée sans réponse claire de Discord. */
 export const isOwned = (trace: RoleTrace | undefined): boolean => trace === "added" || trace === "add_started";
 
 export type MemberPlan = { add: string[]; remove: string[]; foreign: string[] };
 
 /**
- * Plan d'un membre. `standing: null` = membre parti du serveur GameNight : seuls les rôles posés par GameNight partent.
+ * Plan d'un membre. `standing: null` = membre parti du serveur GameNight ou profil masqué : seuls les rôles posés par GameNight partent.
  * Un rôle non déclaré n'apparaît JAMAIS dans le plan. Un rôle déclaré mais donné à la main est signalé (`foreign`) et
  * n'est retiré que s'il a été adopté.
  */
@@ -150,6 +168,20 @@ export function needsSync(config: RankRolesConfig, standing: MemberStanding | nu
     if (trace !== "added" && trace !== "already") return true;
     return [...config[family]!.values()].some((id) => id !== wanted && (isOwned(traces.get(id)) || (config.adopted.has(id) && traces.get(id) === "already")));
   });
+}
+
+/** Numéro du jour à Paris : fait tourner les lots de la tâche planifiée. */
+export function parisDayNumber(now: Date): number {
+  return Date.parse(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now)}T00:00:00Z`) / 86_400_000;
+}
+
+/**
+ * Lot du jour : le départ avance de `size` places par jour dans la liste COMPLÈTE, puis on garde les `size` premiers retenus.
+ * Toute la liste passe donc en `ceil(longueur / size)` jours, même si certains membres retenus restent toujours refusés.
+ */
+export function dailyLot<T>(items: readonly T[], day: number, size: number, keep: (item: T) => boolean = () => true): T[] {
+  const start = items.length > 0 ? (day * size) % items.length : 0;
+  return [...items.slice(start), ...items.slice(0, start)].filter(keep).slice(0, size);
 }
 
 export type GuildInspection = { problems: string[]; warnings: string[] };

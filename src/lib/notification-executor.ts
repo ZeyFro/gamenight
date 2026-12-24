@@ -291,9 +291,11 @@ export type ResolvedAction =
        * `runRankRoleAction`, jamais de création de rôle. Réservée au résolveur `rankRoleResolver`
        * (ADMIN / DISCORD_RANK_ROLE_SYNC), hors essai seulement. */
       kind: "sync_rank_role";
-      intent: "sync" | "rollback";
+      /** `erase` : compte supprimé, retrait de ses rôles ; `forget` : délai dépassé, identifiant Discord effacé sans appel Discord. */
+      intent: "sync" | "rollback" | "erase" | "forget";
       communityId: string;
       userId: string;
+      eventId: string;
     }
   | {
       /** Espace temporaire d'une soirée (fil privé + vocal privé) : création à T-30 min,
@@ -769,7 +771,7 @@ export async function performDiscordAction(
     }
     case "sync_rank_role": {
       return mapDiscordResult(
-        await runRankRoleAction({ intent: action.intent, communityId: action.communityId, userId: action.userId }, deadline),
+        await runRankRoleAction({ intent: action.intent, communityId: action.communityId, userId: action.userId, eventId: action.eventId }, deadline),
         () => ({})
       );
     }

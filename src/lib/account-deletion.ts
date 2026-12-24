@@ -1,4 +1,5 @@
 import { externalSignal } from "@/lib/external-timeout";
+import { enqueueRankRoleErasures } from "@/lib/discord-rank-roles";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
@@ -242,6 +243,10 @@ export async function deleteAccount(
           }
         }
       }
+
+      // Rôles Discord de rang et de grade (E04) : retrait mis en file tant que l'identifiant Discord est connu ; annulé avec la transaction. Placé
+      // après la neutralisation des JSON : cet événement garde l'identifiant jusqu'au retrait (30 jours au plus), puis l'efface.
+      add("NotificationEvent.rankRoleErasure", await enqueueRankRoleErasures(tx, user));
 
       // La ligne User devient un compte anonymisé : jamais supprimée (les contenus collectifs conservés la référencent).
       await tx.user.update({ where: { id: user.id }, data: tombstoneUserData(user.id, now) });

@@ -121,7 +121,11 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     await drain();
     expect([...guildMembers.get(ANNA)!].sort()).toEqual([HAND, rangs["Régulier"], grades.Bronze].sort());
     expect(await trace(anna)).toEqual({ [rangs["Régulier"]]: "added", [grades.Bronze]: "added" });
-    expect(await sync(later(20))).toEqual({ status: "nothing" });
+    // Passage suivant : simple vérification, aucune écriture.
+    writes = [];
+    await sync(later(20));
+    await drain();
+    expect(writes).toEqual([]);
   });
 
   it("double clic : une seule livraison par membre, une seule pose", async () => {
@@ -136,7 +140,7 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     await drain();
     await setXp(anna, 450);
     writes = [];
-    expect(await sync(later(20))).toMatchObject({ status: "queued", count: 1 });
+    await sync(later(20));
     await drain();
     expect(writes).toEqual([`PUT ${ANNA} ${grades.Argent}`, `DELETE ${ANNA} ${grades.Bronze}`]);
   });
@@ -151,11 +155,11 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     vi.stubEnv("DISCORD_RANK_ROLES_MAP", "");
     const preview = await lib.previewRankRoles({ communityId, guildId: GUILD, config: null, intent: "rollback", after: null });
     expect(preview.members.find((member) => member.userId === paul)?.remove).toEqual([rangs["Régulier"]]);
-    expect(await lib.queueRankRoleRollback(communityId, later(20))).toMatchObject({ status: "queued", count: 2 });
+    expect(await lib.queueRankRoleRollback(communityId)).toMatchObject({ status: "queued", count: 2 });
     await drain();
     expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
     expect([...guildMembers.get(PAUL)!]).toEqual([grades.Bronze]);
-    expect(await lib.queueRankRoleRollback(communityId, later(40))).toEqual({ status: "nothing" });
+    expect(await lib.queueRankRoleRollback(communityId)).toEqual({ status: "nothing" });
   });
 
   it("limite de débit : la livraison attend et rien n'est revendiqué ; la reprise termine", async () => {
@@ -163,7 +167,7 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     nextWrite = [() => json({ message: "rate limited", retry_after: 3, global: false }, 429)];
     await sync();
     await drain();
-    expect(await trace(anna)).toEqual({ [rangs["Régulier"]]: "add_failed" });
+    expect(await trace(anna)).toEqual({ [rangs["Régulier"]]: "add_waiting" });
     const waiting = await db.notificationDelivery.findFirstOrThrow();
     expect(waiting.nextAttemptAt!.getTime()).toBeGreaterThan(Date.now());
     await db.notificationDelivery.updateMany({ data: { nextAttemptAt: new Date(0) } });
@@ -177,7 +181,163 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     await drain();
     const statuses = (await db.notificationDelivery.findMany()).map((delivery) => delivery.status).sort();
     expect(statuses).toEqual(["FAILED", "SENT"]);
-    expect(await sync(later(20))).toMatchObject({ status: "queued", count: 1 });
+  });
+
+  it("nouveau clic juste après un refus : la pose est relancée, puis le retrait aussi, sans double écriture", async () => {
+    await db.membership.deleteMany({ where: { userId: paul } });
+    const refus = () => json({ code: 50013, message: "Missing Permissions" }, 403);
+    const click = () => lib.queueRankRoleSync({ communityId, lot: { after: null } });
+    nextWrite = [refus];
+    await click();
+    await drain();
+    expect(writes).toEqual([]);
+    expect(await Promise.all([click(), click()])).toEqual([{ status: "queued", count: 1, remaining: 0 }, { status: "queued", count: 1, remaining: 0 }]);
+    await drain();
+    expect(writes).toHaveLength(2);
+    // Livraison déjà terminée : un clic relit le membre et remet le rôle retiré à la main.
+    guildMembers.get(ANNA)!.delete(grades.Bronze);
+    expect(await click()).toMatchObject({ status: "queued", count: 1 });
+    await drain();
+    expect(guildMembers.get(ANNA)!.has(grades.Bronze)).toBe(true);
+
+    vi.stubEnv("DISCORD_RANK_ROLES_MODE", "rollback");
+    nextWrite = [refus];
+    await lib.queueRankRoleRollback(communityId);
+    await drain();
+    expect(guildMembers.get(ANNA)!.size).toBe(3);
+    expect(await lib.queueRankRoleRollback(communityId)).toMatchObject({ status: "queued", count: 1 });
+    await drain();
+    expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+    // Retour en mode réel : l'ancienne livraison de pose est bien relancée comme une pose.
+    vi.stubEnv("DISCORD_RANK_ROLES_MODE", "execute");
+    await click();
+    await drain();
+    expect(guildMembers.get(ANNA)!.has(grades.Bronze)).toBe(true);
+  });
+
+  it("vérification tournante : rôle retiré à la main et membre revenu sont réparés sans clic", async () => {
+    guildMembers.get(PAUL)!.add(grades.Bronze);
+    await sync();
+    await drain();
+    expect((await trace(paul))[grades.Bronze]).toBe("already");
+    guildMembers.get(ANNA)!.delete(grades.Bronze);
+    guildMembers.set(PAUL, new Set());
+    await sync(later(20));
+    await drain();
+    expect(guildMembers.get(ANNA)!.has(grades.Bronze)).toBe(true);
+    expect([...guildMembers.get(PAUL)!].sort()).toEqual([rangs["Régulier"], grades.Bronze].sort());
+  });
+
+  it("tâche planifiée : 25 membres au plus par passage", async () => {
+    await db.user.createMany({ data: Array.from({ length: 60 }, (_, n) => ({ id: `m${String(n).padStart(3, "0")}`, discordId: `5000000000000000${String(n).padStart(2, "0")}`, discordName: `M${n}` })) });
+    await db.membership.createMany({ data: Array.from({ length: 60 }, (_, n) => ({ userId: `m${String(n).padStart(3, "0")}`, communityId, status: "ACTIVE" as const })) });
+    await lib.runRankRoleCron();
+    const count = await db.notificationDelivery.count();
+    expect(count).toBeGreaterThanOrEqual(15);
+    expect(count).toBeLessThanOrEqual(25);
+  });
+
+  it("limite de débit pendant la lecture du serveur : « attendre », pas un refus", async () => {
+    fetchMock.mockImplementationOnce(async () => json({ message: "rate limited", retry_after: 3, global: false }, 429));
+    expect(await sync()).toEqual({ status: "wait" });
+    expect(await db.notificationEvent.count()).toBe(0);
+  });
+
+  it("aperçu : distingue l'attente demandée par Discord d'un vrai refus, et signale une pose jamais confirmée", async () => {
+    const parsed = (await import("./discord-rank-roles-rules")).readRankRolesConfig(GUILD);
+    if (parsed.status !== "ok") throw new Error("correspondance attendue");
+    const state = async () => (await lib.previewRankRoles({ communityId, guildId: GUILD, config: parsed.config, intent: "sync", after: null })).members.find((member) => member.userId === anna);
+    const log = (outcome: string) => db.sensitiveOperationLog.create({ data: { action: lib.RANK_ROLE_TRACE_ACTION, communityRef: communityId, target: `${anna}:${grades.Bronze}`, outcome } });
+    await log("add_waiting");
+    expect((await state())?.state).toBe("waiting");
+    await log("add_failed");
+    expect((await state())?.state).toBe("refused");
+    await log("add_started");
+    guildMembers.get(ANNA)!.add(grades.Bronze);
+    expect(await state()).toMatchObject({ state: "read", unconfirmed: [grades.Bronze] });
+  });
+
+  it("communauté suspendue : la pose est refusée, le retour arrière passe", async () => {
+    await sync();
+    await drain();
+    await db.community.update({ where: { id: communityId }, data: { status: "SUSPENDED" } });
+    expect(await sync()).toEqual({ status: "unavailable" });
+    vi.stubEnv("DISCORD_RANK_ROLES_MODE", "rollback");
+    expect(await lib.queueRankRoleRollback(communityId)).toMatchObject({ status: "queued", count: 2 });
+    await drain();
+    expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+  });
+
+  it("Tour éteinte pour ce serveur : aucun rang posé, le grade oui", async () => {
+    await db.community.update({ where: { id: communityId }, data: { towerChallengesEnabled: false } });
+    await sync();
+    await drain();
+    expect([...guildMembers.get(ANNA)!].sort()).toEqual([HAND, grades.Bronze].sort());
+  });
+
+  it("profil masqué : aucun rôle posé ; masquer son profil retire ceux déjà posés", async () => {
+    vi.stubEnv("PROFILE_VISIBILITY_ENABLED", "true");
+    const { setProfileVisibility } = await import("./profile-visibility");
+    await setProfileVisibility(paul, "HIDDEN");
+    await sync();
+    await drain();
+    expect([...guildMembers.get(PAUL)!]).toEqual([]);
+    expect(guildMembers.get(ANNA)!.size).toBe(3);
+    await setProfileVisibility(anna, "HIDDEN");
+    await drain();
+    expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+  });
+
+  describe("compte supprimé", () => {
+    const blobOps = { listPublicUrls: async () => [], deletePublic: async () => {}, deletePrivate: async () => {} };
+    const erase = async () => (await import("./account-deletion")).deleteAccount(anna, { blobOps });
+    const journal = () => db.sensitiveOperationLog.count({ where: { target: { startsWith: `${anna}:` } } });
+    const payloads = async () => JSON.stringify((await db.notificationEvent.findMany()).map((event) => event.payload));
+
+    it("ses rôles posés sont retirés après l'effacement, puis son identifiant Discord et ses traces partent", async () => {
+      await sync();
+      await drain();
+      await erase();
+      expect((await db.user.findUniqueOrThrow({ where: { id: anna } })).discordId).toBe(`deleted:${anna}`);
+      expect(await payloads()).toContain(ANNA);
+      await drain();
+      expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+      expect(await payloads()).not.toContain(ANNA);
+      expect(await journal()).toBe(0);
+    });
+
+    it("en essai, le retrait attend ; après 30 jours l'identifiant est effacé sans appel Discord", async () => {
+      await sync();
+      await drain();
+      vi.stubEnv("DISCORD_RANK_ROLES_MODE", "");
+      await erase();
+      writes = [];
+      await drain();
+      expect(await payloads()).toContain(ANNA);
+      await db.notificationEvent.updateMany({ data: { createdAt: new Date(Date.now() - 31 * 86_400_000) } });
+      await db.notificationDelivery.updateMany({ where: { status: "PENDING" }, data: { nextAttemptAt: new Date(0) } });
+      await drain();
+      expect(writes).toEqual([]);
+      expect(await payloads()).not.toContain(ANNA);
+    });
+
+    it("Discord refuse le retrait : l'identifiant est effacé quand même", async () => {
+      await sync();
+      await drain();
+      await erase();
+      nextWrite = [() => json({ code: 50013, message: "Missing Permissions" }, 403)];
+      await drain();
+      expect(await payloads()).not.toContain(ANNA);
+      expect(await journal()).toBeGreaterThan(0);
+    });
+
+    it("serveur perdu : la suppression passe et rien ne garde l'identifiant", async () => {
+      await sync();
+      await drain();
+      await db.community.update({ where: { id: communityId }, data: { status: "LEFT" } });
+      await erase();
+      expect(await payloads()).not.toContain(ANNA);
+    });
   });
 
   it("réponse perdue après la pose : la reprise reconnaît le rôle comme posé par GameNight", async () => {

@@ -5,7 +5,7 @@ import { contrastRatio } from "@/lib/appearance";
 import { TOWER_STEPS } from "@/lib/tower-ranks";
 import { RANKS } from "@/lib/xp";
 import {
-  adoptionCandidates, GRADE_ROLE_BLUEPRINT, inspectRankRoles, needsSync, planMember, planRollback, RANK_ROLE_BLUEPRINT, rankRolesMode, readRankRolesConfig,
+  adoptionCandidates, dailyLot, GRADE_ROLE_BLUEPRINT, inspectRankRoles, needsSync, parisDayNumber, planMember, planRollback, RANK_ROLE_BLUEPRINT, rankRolesMode, readRankRolesConfig,
   type RankRolesConfig, type RoleTrace,
 } from "./discord-rank-roles-rules";
 
@@ -44,6 +44,41 @@ describe("réglages", () => {
     expect(read({ rangs, grades: { ...grades, Or: rangs.Ranker } })).toMatchObject({ status: "invalid", reason: expect.stringContaining("deux fois") });
     expect(read({ grades, adoptes: [rangs.Ranker] }).status).toBe("invalid");
     expect(read({ grades }).status).toBe("ok");
+  });
+});
+
+describe("clé répétée", () => {
+  it("refusée clairement : rang, serveur ou famille ; une valeur identique à une clé ne gêne pas", () => {
+    const text = JSON.stringify({ [GUILD]: { rangs, grades } });
+    const raw = (value: string) => readRankRolesConfig(GUILD, env(value));
+    expect(raw(text.replace('"Ranker":', `"Ranker":"${id(60)}","Ranker":`))).toMatchObject({ status: "invalid", reason: expect.stringContaining("« Ranker » est écrit deux fois") });
+    expect(raw(text.replace('"Ranker":', `"Ran\\u006ber":"${id(60)}","Ranker":`)).status).toBe("invalid");
+    expect(raw(`{"${GUILD}":{},${text.slice(1)}`)).toMatchObject({ status: "invalid", reason: expect.stringContaining(GUILD) });
+    expect(raw(JSON.stringify({ [GUILD]: { rangs, grades }, "100000000000000002": { rangs, grades } })).status).toBe("ok");
+  });
+});
+
+describe("lots du jour", () => {
+  it.each([100, 137, 150, 225, 299, 300])("%i membres : tous passent en ceil(n / taille) jours, même avec des membres toujours refusés", (total) => {
+    const members = Array.from({ length: total }, (_, index) => index);
+    for (const size of [10, 15]) for (const first of [20_000, 20_811]) {
+      const seen = new Set<number>();
+      const late = new Set<number>();
+      for (let day = first; day < first + Math.ceil(total / size); day += 1) {
+        for (const member of dailyLot(members, day, size)) seen.add(member);
+        for (const member of dailyLot(members, day, size, (entry) => entry % 3 !== 0)) late.add(member);
+        expect(dailyLot(members, day, size)).toHaveLength(size);
+      }
+      expect(seen.size).toBe(total);
+      expect(late.size).toBe(members.filter((entry) => entry % 3 !== 0).length);
+    }
+  });
+
+  it("change à minuit à Paris, sans saut au changement d'heure", () => {
+    const day = (value: string) => parisDayNumber(new Date(value));
+    expect(day("2026-12-24T22:59:00Z") + 1).toBe(day("2026-12-24T23:00:00Z"));
+    expect(day("2027-03-28T21:59:00Z") + 1).toBe(day("2027-03-28T22:00:00Z"));
+    expect(day("2027-03-28T10:00:00Z") - day("2027-03-27T10:00:00Z")).toBe(1);
   });
 });
 
