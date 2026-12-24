@@ -36,3 +36,11 @@ it("usages éteints : ni boost, ni vitrine", () => {
   render(<V6Workshop {...props} boost={null} profile={null} />);
   expect(screen.getAllByRole("button").map((node) => node.querySelector("b")?.textContent)).toEqual(["Fabriquer", "Recycler"]);
 });
+
+it("jauge de recyclage : vers la prochaine fabrication, absente sans son interrupteur", () => {
+  const { unmount } = render(<V6Workshop {...props} boost={null} profile={null} />);
+  expect(screen.queryByRole("list", { name: "Prochaine fabrication par rareté" })).toBeNull();
+  unmount();
+  render(<V6Workshop {...props} boost={null} profile={null} gauge />);
+  expect(screen.getByRole("list", { name: "Prochaine fabrication par rareté" }).textContent).toBe("Rare15 / 5021 fabrications prêtes");
+});

@@ -33,6 +33,16 @@ export function isCardTradesActive(): boolean {
   return process.env.CARD_TRADES_ENABLED === "true" && isTcgEnabled() && isFriendsEnabled();
 }
 
+/** Calendrier des sorties et jauge de recyclage, ÉTEINTS par défaut : `CARD_EXTRAS_ENABLED=true` (exactement) et `TCG_ENABLED`. */
+export function isCardExtrasActive(): boolean {
+  return process.env.CARD_EXTRAS_ENABLED === "true" && isTcgEnabled();
+}
+
+/** Compteur de garantie, ÉTEINT par défaut : `CARD_PITY_ENABLED=true` (exactement) et `TCG_ENABLED`. Affichage seul, jamais lu par le tirage. */
+export function isCardPityActive(): boolean {
+  return process.env.CARD_PITY_ENABLED === "true" && isTcgEnabled();
+}
+
 /**
  * T06 PR 3 — BOOST D'XP TEMPORAIRE par consommation d'un doublon. PARAMÈTRES PROPOSÉS, À VALIDER PAR MAXIME (le cahier ne les fixe pas).
  * Pourcentage (pas de valeur fixe) : suit le point d'attribution de C089 (+10 % Nitro) et pèse autant sur un vote de 2 XP que sur un gros gain.
