@@ -12,9 +12,10 @@ ETAT=${GN_SONDE_ETAT:-/var/lib/gamenight-sonde}/etat
 DISQUE=${GN_DISQUE:-/}
 SYSTEMCTL=${GN_SYSTEMCTL:-systemctl}
 
-valeur() { # fichier nom
+valeur() { # fichier nom ; fichier absent = valeur vide
   local v
-  v=$(sed -n "s/^[[:space:]]*$2=//p" "$1" 2>/dev/null | tail -n 1)
+  [ -r "$1" ] || return 0
+  v=$(sed -n "s/^[[:space:]]*$2=//p" "$1" | tail -n 1)
   v=${v%$'\r'}
   case "$v" in
     \"*) v=${v#\"}; v=${v%%\"*} ;;
@@ -66,8 +67,12 @@ fi
 occupe=$(df -P "$DISQUE" | awk 'NR == 2 { sub("%", "", $5); print $5 }')
 [ "$occupe" -lt "$disque_max" ] || problemes+=("disque rempli à $occupe %")
 if command -v "$SYSTEMCTL" >/dev/null; then
-  taches=$("$SYSTEMCTL" list-units --state=failed --plain --no-legend 'gamenight-tache@*' 2>/dev/null | awk '{ print $1 }' | sed -E 's/^gamenight-tache@//; s/\.service$//' | tr '\n' ' ')
-  [ -z "${taches// /}" ] || problemes+=("tâches en échec : ${taches% }")
+  if unites=$("$SYSTEMCTL" list-units --state=failed --plain --no-legend 'gamenight-tache@*'); then
+    taches=$(awk '{ print $1 }' <<<"$unites" | sed -E 's/^gamenight-tache@//; s/\.service$//' | tr '\n' ' ')
+    [ -z "${taches// /}" ] || problemes+=("tâches en échec : ${taches% }")
+  else
+    problemes+=("état des tâches planifiées illisible")
+  fi
 fi
 
 # État gardé entre deux passages : alerte = 1 si une panne a été annoncée.

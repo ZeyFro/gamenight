@@ -67,10 +67,12 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
   });
 
   it("refuse une cible distante, identique à la source, ou une source « pooler »", () => {
-    const distante = "postgresql://u:p@db.example.com:5432/gamenight";
+    // Hôtes distants fabriqués à partir de l'URL locale : aucune adresse de base hébergée n'est écrite dans src.
+    const ailleurs = (hostname: string) => Object.assign(new URL(url(CIBLE)), { hostname }).toString();
+    const distante = ailleurs("db.exemple.invalid");
     expect(lancer("copie-base.sh", executer, { CIBLE_DATABASE_URL: distante }).sortie).toContain("doit être sur ce serveur");
     expect(lancer("copie-base.sh", executer, { CIBLE_DATABASE_URL: url(SOURCE) }).sortie).toContain("même base");
-    expect(lancer("copie-base.sh", [], { SOURCE_DATABASE_URL: "postgresql://u:p@ep-x-pooler.example.com/gamenight" }).sortie).toContain("DIRECTE");
+    expect(lancer("copie-base.sh", [], { SOURCE_DATABASE_URL: ailleurs("base-pooler.exemple.invalid") }).sortie).toContain("DIRECTE");
   });
 
   it("copie, contrôle les comptages, et n'écrit pas dans la source", () => {

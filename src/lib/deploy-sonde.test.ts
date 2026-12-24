@@ -53,7 +53,7 @@ beforeEach(() => {
   writeFileSync(path.join(dossier, "echecs"), "");
 });
 
-function sonde(maintenant: number, { args = [] as string[], mode = "primary", reglages = "" } = {}) {
+function sonde(maintenant: number, { args = [] as string[], mode = "primary", reglages = "", sansApp = false } = {}) {
   writeFileSync(path.join(dossier, "sonde-essai"), `TELEGRAM_BOT_TOKEN=${JETON}\nTELEGRAM_CHAT_ID=-42\nTELEGRAM_API_URL=${base}\nSONDE_URL=${base}\nSONDE_DISQUE_MAX=101\n${reglages}`);
   writeFileSync(path.join(dossier, "app-essai"), `HEALTH_CHECK_SECRET=${SANTE}\nGAMENIGHT_RUNTIME_MODE=${mode}\n`);
   return new Promise<{ code: number | null; sortie: string }>((ok) => {
@@ -61,7 +61,7 @@ function sonde(maintenant: number, { args = [] as string[], mode = "primary", re
       env: {
         PATH: process.env.PATH,
         GN_SONDE_ENV: path.join(dossier, "sonde-essai"),
-        GN_ENV: path.join(dossier, "app-essai"),
+        GN_ENV: path.join(dossier, sansApp ? "absent" : "app-essai"),
         GN_SONDE_ETAT: etat,
         GN_SYSTEMCTL: path.join(dossier, "systemctl"),
         GN_MAINTENANT: String(maintenant),
@@ -130,6 +130,23 @@ describe("sonde", { timeout: 30_000 }, () => {
     await sonde(120, { reglages: "SONDE_DISQUE_MAX=0\n" });
     expect(messages[0].texte).toContain("tâches en échec : reminders");
     expect(messages[0].texte).toMatch(/disque rempli à \d+ %/);
+  });
+
+  it("systemctl en panne : la sonde continue et le signale", async () => {
+    writeFileSync(path.join(dossier, "systemctl"), "#!/bin/sh\nexit 1\n");
+    try {
+      await sonde(0);
+      expect((await sonde(120)).code).toBe(0);
+      expect(messages[0].texte).toContain("état des tâches planifiées illisible");
+    } finally {
+      writeFileSync(path.join(dossier, "systemctl"), `#!/bin/sh\ncat "${dossier}/echecs" 2>/dev/null\n`);
+    }
+  });
+
+  it("app.env absent : la sonde contrôle quand même la page d'accueil", async () => {
+    const { code, sortie } = await sonde(0, { sansApp: true });
+    expect(code, sortie).toBe(0);
+    expect(sortie).toContain("tout va bien");
   });
 
   it("en essai isolé, ne lit que la page d'accueil, sans secret", async () => {
