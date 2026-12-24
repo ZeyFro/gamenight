@@ -8,27 +8,29 @@ Commencé le 24/12/2026. Tenu par la session principale, sur `claude/tout-reuni`
 
 | Lot | Sujet | État | PR | SHA | Reste à faire |
 |---|---|---|---|---|---|
-| 1 | Réunion des PR | en cours | #1031 #1030 #1014 #1019 #1032 #1034 #1033 #1035 | voir PR | suite complète, essai navigateur, ajout de chaque lot |
+| 1 | Réunion des PR | en cours | #1030 #1031 #1032 #1033 #1035 #1019 #1014 dans main ; #1034 PR | c76e003b (tout-reuni) | suite complète, essai navigateur |
 | — | Import des 30 cartes Minecraft | PR | #1036 | 27fd5c30 | à part, en tout dernier |
-| 2 | Achat sans carte | en cours | | | branche `claude/boosters-sans-carte` |
-| 3 | Cosmétiques gagnés (S01, V07) | à faire | | | après le lot 2 |
+| 2 | Achat sans carte | sur main | #1040 | 81659f8b | 4 finitions non poussées avant fusion : petite PR à part |
+| 3 | Cosmétiques gagnés (S01, V07) | en cours | | | branche `claude/v07-cosmetiques-gagnes` |
 | 4 | Rayons par grade (V08) | à faire | | | après le lot 3 |
-| 5 | Compléments des cartes (T04, T05) | en cours | | | branche `claude/cartes-complements`, migration 20261224100000 |
+| 5 | Compléments des cartes (T04, T05) | en cours | #1042 puis #1044 | | corrections de relecture ; migration 20261224100000 |
 | 6 | Ouverture, thèmes, victoires (T07, V06) | à faire | | | après le lot 4 |
-| 7 | Bilan annuel (S03) | en cours | | | branche `claude/bilan-annuel` |
-| 8 | Guerre des factions (S02) | à faire | | | migration 20261224110000 |
+| 7 | Bilan annuel (S03) | sur main | #1039 | 0feaa68c | essai en production (`YEAR_RECAP_ENABLED`) |
+| 8 | Guerre des factions (S02) | PR | #1047 | 2f277610 | relecture ; migration 20261224110000 |
 | 9 | Onglet Jeux (J01) | à faire | | | migration 20261224120000 |
-| 10 | Assistant (R10) | à faire | | | |
-| 11 | Rang et grade sur Discord (E04) | à faire | | | |
+| 10 | Assistant (R10) | PR | #1046 | 21570eef | relecture |
+| 11 | Rang et grade sur Discord (E04) | PR, relue « prête » | #1041 | 1bf81713 | deux défauts mineurs en correction ; rôles à valider |
 | 12 | Partie détectée en vocal (R03) | à faire | | | migration 20261224130000 si besoin |
-| 13 | Annonce Discord des nouveautés (V01) | à faire | | | |
-| 14 | Hors Vercel et Neon (H04) | en cours | | | branche `claude/h04-hors-vercel` |
-| 15 | Lecture seule (H03) | en cours | | | branche `claude/h03-lecture-seule` |
-| 16 | Tâches planifiées du serveur (H02) | à faire | | | |
+| 13 | Annonce Discord des nouveautés (V01) | PR, relue | #1037 | d1501b48 | base à faire passer sur main |
+| 14 | Hors Vercel et Neon (H04) | sur main | #1038 | a00a1f7a | essai sur le serveur maison |
+| 15 | Lecture seule (H03) | PR, à corriger | #1045 | 05fffc68 | bloquant : accueil et Tour en pause |
+| 16 | Tâches planifiées du serveur (H02) | en cours | | | branche `claude/h02-taches` |
 | 17 | app.env, copie, charge, sonde (H01, H03, H05) | à faire | | | |
 | 18 | Guide du jour J | à faire | | | |
 | 21 | Oubli : salle des trophées et statut du moment (V05) | à faire | | | migration 20261224140000 si besoin |
 | 22 | Oubli : carte d'amitié et cosmétiques en duo (R09) | à faire | | | |
+| 24 | Victoires en équipe (tournois) | PR, relue « prête » | #1043 | 3c12b63f | rattrapage à lancer après déploiement |
+| 30 | Retouches téléphone V6 | PR | #1048 | | rapport attendu |
 | 23 | Menu et documentation communs aux lots | à faire | | | en dernier |
 | 19 | Tests complets | à faire | | | |
 | 20 | Bilan final | à faire | | | |
