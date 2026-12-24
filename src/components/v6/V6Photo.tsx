@@ -1,7 +1,8 @@
 "use client";
 
-import { getImageProps } from "next/image";
+import Image, { getImageProps } from "next/image";
 import { useState, type ReactNode } from "react";
+import { initialsOf } from "@/components/auras/AuraPortrait";
 
 /** Discord sert la même photo en image fixe sous l'extension `.png`. `null` : photo déjà fixe, ou pas un avatar Discord. */
 export function stillAvatarUrl(src: string): string | null {
@@ -28,5 +29,14 @@ export function V6Photo({ src, size, fallback, children }: { src: string | null;
       {still && <source style={{ display: "none" }} media="(prefers-reduced-motion: reduce)" srcSet={getImageProps({ src: still, alt: "", width: size, height: size }).props.srcSet} />}
       {children}
     </picture>
+  );
+}
+
+/** La photo d'`AuraPortrait` (prop `photo`), figée sur demande et remplacée par les initiales si elle manque ou échoue. */
+export function V6PortraitPhoto({ src, name, size }: { src: string | null; name: string; size: number }) {
+  return (
+    <V6Photo src={src} size={size} fallback={<span className="aura-portrait-photo" style={{ fontSize: Math.round(size * 0.3) }}>{initialsOf(name)}</span>}>
+      {src && <Image src={src} alt="" width={size} height={size} className="aura-portrait-photo" />}
+    </V6Photo>
   );
 }

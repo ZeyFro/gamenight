@@ -57,7 +57,7 @@ En S1 avec les missions allumées le 4 janvier, l'occasionnel a déjà environ 1
 
 ## Récupération et fin de saison
 
-- `readSeasonPass` et `claimSeasonPassTier` (`service.ts`) : aucun écran ni action serveur ne les appelle encore. On ne récupère que les paliers de la saison en cours.
+- Écran : `/pass` (V6), donc ouvert seulement si `SEASON_PASS_ENABLED`, `V6_ENABLED` et `NEW_DESIGN_ENABLED` valent `true`. On récupère un palier ou tous ceux déjà atteints d’un coup. On ne récupère que les paliers de la saison en cours.
 - Une seule fois : clé unique de `SeasonPassClaim` (serveur, membre, saison, palier), et une clé unique de plus pour l'XP.
 - L'XP n'a ni bonus de série ni boost de carte ; le bonus de booster Discord (+10 %) s'applique comme partout.
 - `settleSeasonPasses` (`settlement.ts`) tourne dans le cron `notification-executor`, une heure après la fin de la saison. Il donne les paliers atteints et non récupérés, sans message Discord, et reprend au passage suivant s'il manque de temps.

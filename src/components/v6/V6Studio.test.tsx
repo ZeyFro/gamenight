@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildIdentity } from "@/lib/identity";
 
 const mocks = vi.hoisted(() => ({
-  reduced: false,
   buyItem: vi.fn(), equipItem: vi.fn(), buyOffer: vi.fn(), equip: vi.fn(), unequip: vi.fn(), save: vi.fn(), success: vi.fn(), error: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
@@ -38,8 +37,7 @@ const sent = (mock: ReturnType<typeof vi.fn>) => Object.fromEntries(mock.mock.ca
 describe("boutique V6", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.reduced = false;
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: mocks.reduced && query.includes("reduced-motion"), addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -161,15 +159,14 @@ describe("boutique V6", () => {
     show({}, { identity: { ...identity, avatar: discord } });
     expect(photos().length).toBeGreaterThan(5);
     expect(photos().every((src) => src.includes("a_abc.gif"))).toBe(true);
-    cleanup();
-    mocks.reduced = true;
-    show({}, { identity: { ...identity, avatar: discord } });
-    expect(photos().every((src) => src.includes("a_abc.png"))).toBe(true);
+    const stills = [...document.querySelectorAll<HTMLSourceElement>("picture:has(> img.aura-portrait-photo) > source")];
+    expect(stills).toHaveLength(photos().length);
+    expect(stills.every((source) => source.media === "(prefers-reduced-motion: reduce)" && decodeURIComponent(source.srcset).includes("a_abc.png"))).toBe(true);
   });
 
   it("photo injoignable : les initiales la remplacent partout ; sans photo, aucune image", () => {
     show({}, { identity: { ...identity, avatar: discord } });
-    fireEvent.error(document.querySelector("img.aura-portrait-photo")!);
+    document.querySelectorAll("img.aura-portrait-photo").forEach((image) => fireEvent.error(image));
     expect(photos()).toEqual([]);
     expect(document.querySelectorAll(".aura-portrait-photo").length).toBeGreaterThan(5);
   });

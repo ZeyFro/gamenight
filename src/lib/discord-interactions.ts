@@ -74,6 +74,7 @@ export interface InteractionOutput {
   runPlayers?: () => Promise<void>;
   runReport?: () => Promise<void>;
   runNotifs?: () => Promise<void>;
+  runCards?: () => Promise<void>;
 }
 
 const reply = (content: string): InteractionOutput => ({
@@ -142,6 +143,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     // /notifs : réglages de notifications existants du site, réponse privée.
     const { handleSignedNotifsCommand } = await import("@/lib/discord-notifs-command");
     return handleSignedNotifsCommand(json, input.timestamp);
+  }
+  if (interaction.type === 2 && interaction.data?.name === "cartes") {
+    // /cartes : album et boosters du joueur, réponse privée, lecture seule.
+    const { handleSignedCardsCommand } = await import("@/lib/discord-cards-command");
+    return handleSignedCardsCommand(json, input.timestamp);
   }
   if (interaction.type === 2 && interaction.data?.name === "tournoi") {
     // /tournoi : lecture seule sur les tournois de la communauté.
