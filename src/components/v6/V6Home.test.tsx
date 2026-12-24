@@ -82,8 +82,9 @@ describe("accueil V6", () => {
   });
 
   it("boosters et missions : seulement allumés, avec les vrais nombres", () => {
-    expect(text({ boosters: { count: 0, cardsPerBooster: 5 } })).toContain("Aucun booster à ouvrir 5 cartes par booster");
-    expect(text({ boosters: { count: 1, cardsPerBooster: 5 } })).toContain("1 booster à ouvrir");
+    expect(text({ boosters: { count: 0, cardsPerBooster: 5, cardsAvailable: true } })).toContain("Aucun booster à ouvrir 5 cartes par booster");
+    expect(text({ boosters: { count: 1, cardsPerBooster: 5, cardsAvailable: true } })).toContain("1 booster à ouvrir");
+    expect(text({ boosters: { count: 2, cardsPerBooster: 5, cardsAvailable: false } })).toContain("2 boosters en réserve Les cartes arrivent bientôt.");
     const missions = (done: number, total: number, next: string | null, chestReady = false) => text({ missions: { done, total, next, chestReady } });
     expect(missions(1, 3, "Ouvrir un booster")).toMatch(/1\/3 Missions du jour Ouvrir un booster/);
     expect(missions(3, 3, null, true)).toMatch(/3\/3 Un coffre t’attend Ouvre-le pour gagner un booster/);

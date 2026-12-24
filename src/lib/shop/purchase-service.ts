@@ -7,6 +7,7 @@ import { getProfileCosmetic, isProfileCustomizationEnabled } from "@/lib/profile
 import { resolveOwnedIds } from "@/lib/profile-customization";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
+import { hasDrawableCard } from "@/lib/tcg/drawable-cards";
 import { grantBoosterInTx, grantCardInTx, type GrantBoosterResult, type GrantCardResult } from "@/lib/tcg/shop-grant-service";
 import { isShopLockTimeout, spendXpBalance } from "@/lib/xp-shop";
 import { isShopRotationEnabled, weeklyPurchaseLimit } from "./config";
@@ -41,6 +42,7 @@ export type PurchaseShopOfferStatus =
   | "limit_reached"
   | "insufficient"
   | "not_current"
+  | "no_cards" // booster : aucune carte tirable, il ne pourrait pas s'ouvrir
   | "disabled"
   | "invalid"
   | "busy";
@@ -128,6 +130,8 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
         if (!card || !isEligibleWeeklyCard(card)) return "invalid" as const;
         cardCode = card.code;
       }
+
+      if (kind === "BOOSTER" && !(await hasDrawableCard(tx))) return "no_cards" as const;
 
       const sourceId = shopOfferSourceId(weekKey, itemId, purchased + 1);
       const balance = await spendXpBalance(tx, communityId, userId, priceXp, sourceId);

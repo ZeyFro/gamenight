@@ -20,7 +20,7 @@ export function IdentityCard({ identity, mini = false, photo, children }: { iden
       className={`gn-identity${mini ? " gn-identity-mini" : ""}${bannerUrl && !mini ? " gn-identity-own" : ""}`}
     >
       {!mini && !bannerUrl && presentation?.bannerFx && <div aria-hidden="true" className={`pc-banner pc-${presentation.bannerFx.id} gn-identity-banner`} />}
-      {!mini && <IdentityBanner url={bannerUrl} />}
+      {!mini && <IdentityBanner url={bannerUrl} still={identity.stillBannerUrl} />}
       <div className="gn-portrait" style={color && !auraColor(frame) ? { "--accent": color } as React.CSSProperties : undefined}>
         {legacyFrame && <span aria-hidden="true" className={`pc-frame pc-${legacyFrame}`} />}
         <AuraPortrait src={avatar} name={name} size={mini ? 56 : 96} auraId={frame} xpProgress={xp.fraction} photo={photo} reserveAura decorative />

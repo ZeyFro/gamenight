@@ -1,0 +1,45 @@
+/* Pass de saison V6. La maquette n'a pas cet écran : il reprend ses briques (carte, barre, fond sombre des objets, couleurs de rareté). */
+html.gn-v5 .v6-pass-head { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px 48px; align-items: center; }
+html.gn-v5 .v6-pass-tier { margin-bottom: 12px; font-size: 20px; font-weight: 650; }
+html.gn-v5 .v6-pass-tier b { font-size: 44px; letter-spacing: -.05em; }
+html.gn-v5 .v6-pass-head .v6-bar { height: 12px; margin-bottom: 10px; }
+html.gn-v5 .v6-pass-head p b { color: var(--foreground); }
+html.gn-v5 .v6-pass-all { margin-top: 16px; }
+html.gn-v5 .v6-pass-status { font-size: 14px; font-weight: 650; color: var(--accent); }
+html.gn-v5 .v6-pass-status:not(:empty) { margin-top: 12px; }
+html.gn-v5 .v6-pass-status:focus { outline: none; }
+html.gn-v5 .v6-pass-status[data-ok="false"] { color: var(--destructive); }
+html.gn-v5 .v6-pass-head h3 { margin-bottom: 6px; font-size: 16px; }
+html.gn-v5 .v6-pass-sources li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--v6-line); font-size: 14.5px; }
+html.gn-v5 .v6-pass-sources li:first-child { border-top: 0; }
+html.gn-v5 .v6-pass-sources small { margin-left: 8px; white-space: nowrap; font-size: 13px; color: var(--muted); }
+html.gn-v5 .v6-pass-sources b { white-space: nowrap; }
+
+html.gn-v5 .v6-pass-track { display: grid; gap: 14px; container-type: inline-size; }
+html.gn-v5 .v6-pass-track h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-pass-tiers { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
+html.gn-v5 .v6-pass-tile { position: relative; display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; border-radius: 15px; text-align: center; background: var(--surface); border: 1.5px solid var(--gn-edge); }
+html.gn-v5 .v6-pass-tile > small { padding: 7px 4px 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
+html.gn-v5 .v6-pass-tile > .v6-object { height: 78px; }
+html.gn-v5 .v6-pass-tile > .v6-object svg { height: 66px; width: auto; }
+html.gn-v5 .v6-pass-tile > .v6-object strong { font-size: 25px; font-weight: 800; letter-spacing: -.03em; color: var(--rarity-light); }
+html.gn-v5 .v6-pass-tile > b { align-self: center; padding: 8px 6px 2px; font-size: 13px; line-height: 1.25; text-wrap: balance; }
+html.gn-v5 .v6-pass-tile > :is(span:last-child, button) { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+html.gn-v5 .v6-pass-tile > button:last-child { margin: 6px 5px 5px; border-radius: 10px; font-weight: 700; color: var(--gn-on-brand); background: var(--gn-brand); }
+html.gn-v5 .v6-pass-tile > button:hover { filter: brightness(1.12); }
+html.gn-v5 .v6-pass-tile[data-state="CLAIMABLE"] { border-color: var(--gn-brand); box-shadow: 0 8px 24px -12px var(--gn-brand); }
+html.gn-v5 .v6-pass-tile[data-state="CLAIMABLE"] > small { color: var(--accent); }
+html.gn-v5 .v6-pass-tile[data-state="CLAIMED"] > span:last-child { color: var(--accent); }
+html.gn-v5 .v6-pass-tile[data-state="CLAIMED"] > .v6-object > * { opacity: .4; }
+html.gn-v5 .v6-pass-tile[data-next] { border-style: dashed; border-color: var(--accent); }
+html.gn-v5 .v6-pass-shards { position: relative; width: 48px; height: 44px; }
+html.gn-v5 .v6-pass-shards i { position: absolute; rotate: 45deg; border-radius: 3px; background: linear-gradient(135deg, var(--rarity-light), var(--rarity-ink)); }
+html.gn-v5 .v6-pass-shards i:nth-child(1) { width: 25px; height: 25px; left: 11px; top: 5px; }
+html.gn-v5 .v6-pass-shards i:nth-child(2) { width: 12px; height: 12px; left: 0; top: 27px; }
+html.gn-v5 .v6-pass-shards i:nth-child(3) { width: 9px; height: 9px; right: 1px; top: 30px; }
+@container (width < 980px) { html.gn-v5 .v6-pass-tiers { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container (width < 540px) { html.gn-v5 .v6-pass-tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+@media (max-width: 860px) {
+  html.gn-v5 .v6-pass-head { grid-template-columns: minmax(0, 1fr); }
+  html.gn-v5 .v6-pass-all { width: 100%; }
+}

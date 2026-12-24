@@ -1,3 +1,4 @@
+import { publicLink } from "@/lib/app-url";
 import { getActiveScopedPrisma, scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { listCronCommunityIds } from "@/lib/community-isolation";
 import { isUniqueConstraintViolation } from "@/lib/xp-actions";
@@ -186,10 +187,9 @@ async function generateMonthlyRecapForCommunity(communityId: string, year: numbe
     return; // Un autre cron a créé le snapshot : aucune seconde annonce.
   }
 
-  const base = (process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const result = await postToCommunity(communityId, {
     title: "📊 Le récap du mois est prêt !",
-    description: `${data.sessionsPlayed} ${plural(data.sessionsPlayed, "soirée")} ${plural(data.sessionsPlayed, "jouée")} le mois dernier — va voir ton Wrapped !\n${base}/recap/${year}/${month}`,
+    description: `${data.sessionsPlayed} ${plural(data.sessionsPlayed, "soirée")} ${plural(data.sessionsPlayed, "jouée")} le mois dernier — va voir ton Wrapped !\n${publicLink(`/recap/${year}/${month}`)}`,
     color: ACCENT_COLOR,
   });
   if (!result.ok) {

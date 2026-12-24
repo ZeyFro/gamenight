@@ -8,6 +8,8 @@ export interface Identity {
   name: string;
   avatar: string | null;
   bannerUrl: string | null;
+  /** V6, « réduire les animations » : image fixe de la bannière ; `null` si l'app ne sait pas en faire. */
+  stillBannerUrl?: string | null;
   presentation: ProfilePresentation | null;
   title: string;
   /** Couleur achetée dans la boutique ; colore le cercle d'XP quand aucune aura n'est équipée. */

@@ -38,6 +38,8 @@ function discordAvatarUrl(id: string, avatar: string | null, discriminator: stri
  * (try/catch par utilisateur), et le lot continue.
  */
 const DISCORD_HTTP_TIMEOUT_MS = 10_000;
+/** Budget d'un passage complet, sous le `maxDuration` de 300 s de la route : hors Vercel, seul ce budget l'arrête. */
+export const PROFILE_REFRESH_BUDGET_MS = 240_000;
 
 interface DiscordSelfResponse {
   id: string;
@@ -142,7 +144,7 @@ interface OAuthProfileUser {
  *   catégories vers le repli bot, pas seulement la seconde — une colonne
  *   non nulle mais illisible ne doit jamais empêcher le repli.
  */
-export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
+export async function refreshAllDiscordProfilesViaOAuth(deadlineMs = Date.now() + PROFILE_REFRESH_BUDGET_MS): Promise<{
   checked: number;
   updated: number;
   failed: number;
@@ -212,6 +214,10 @@ export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
   const unreadableUsers: OAuthProfileUser[] = [];
 
   for (const user of users) {
+    if (Date.now() >= deadlineMs) {
+      logger.warn("discord-profile", "Budget de temps atteint (OAuth) : profils restants au prochain passage.");
+      break;
+    }
     // Défense en profondeur : jamais de renouvellement ni d'appel `/users/@me` pour un identifiant anonymisé.
     if (isTombstoneDiscordId(user.discordId)) continue;
     try {
@@ -389,7 +395,7 @@ export async function refreshAllDiscordProfilesViaOAuth(): Promise<{
  * doit jamais être traité comme "couvert par l'OAuth" au seul motif que
  * la colonne n'est pas nulle.
  */
-export async function refreshAllDiscordProfiles(): Promise<{
+export async function refreshAllDiscordProfiles(deadlineMs = Date.now() + PROFILE_REFRESH_BUDGET_MS): Promise<{
   oauth: {
     checked: number;
     updated: number;
@@ -409,7 +415,7 @@ export async function refreshAllDiscordProfiles(): Promise<{
     error?: string;
   };
 }> {
-  const oauth = await refreshAllDiscordProfilesViaOAuth();
+  const oauth = await refreshAllDiscordProfilesViaOAuth(deadlineMs);
 
   // Discord limite aussi par IP : après un 429 OAuth, enchaîner le repli bot
   // depuis la même fonction serverless ne ferait qu'insister. Reprise au
@@ -466,7 +472,7 @@ export async function refreshAllDiscordProfiles(): Promise<{
     };
   }
 
-  const bot = await refreshAllDiscordProfilesViaBotFor(usersToCheckViaBot, botToken);
+  const bot = await refreshAllDiscordProfilesViaBotFor(usersToCheckViaBot, botToken, deadlineMs);
   return { oauth, bot };
 }
 
@@ -510,7 +516,8 @@ async function encryptLegacyTokens(
  */
 async function refreshAllDiscordProfilesViaBotFor(
   users: { discordId: string; discordName: string; discordAvatar: string | null }[],
-  botToken: string
+  botToken: string,
+  deadlineMs: number
 ): Promise<{
   checked: number;
   updated: number;
@@ -522,6 +529,10 @@ async function refreshAllDiscordProfilesViaBotFor(
   let failed = 0;
   let rateLimited = false;
   for (const user of users) {
+    if (Date.now() >= deadlineMs) {
+      logger.warn("discord-profile", "Budget de temps atteint (bot) : profils restants au prochain passage.");
+      break;
+    }
     // Compte anonymisé : identifiant qui n'est plus Discord, aucun appel réseau (même si la liste en contenait un).
     if (isTombstoneDiscordId(user.discordId)) continue;
     try {
