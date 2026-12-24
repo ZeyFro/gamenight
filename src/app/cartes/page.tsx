@@ -2,8 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { BoosterRoom } from "@/components/cartes/BoosterRoom";
 import { CartesTabs } from "@/components/cartes/CartesTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { V6CardsPage } from "@/components/v6/V6CardsPage";
 import { getCurrentUser } from "@/lib/current-user";
 import { pageMetadata } from "@/lib/page-title";
+import { isV6Enabled } from "@/lib/v6";
 import { getBoosterScreen } from "./reads";
 
 export const metadata = pageMetadata("Boosters");
@@ -14,11 +16,14 @@ export default async function BoostersPage() {
   if (screen.state !== "ok") redirect("/");
   const user = await getCurrentUser();
 
+  const room = <BoosterRoom screen={screen} renderedAt={new Date()} soundEnabled={user?.soundEnabled ?? true} />;
+  if (isV6Enabled()) return <V6CardsPage title="Boosters" active="/cartes">{room}</V6CardsPage>;
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader title="Boosters" />
       <CartesTabs active="/cartes" />
-      <BoosterRoom screen={screen} renderedAt={new Date()} soundEnabled={user?.soundEnabled ?? true} />
+      {room}
     </div>
   );
 }

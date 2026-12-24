@@ -1,3 +1,4 @@
+import { publicLink } from "@/lib/app-url";
 import { sessionMessage } from "@/lib/session-message";
 import { sessionRsvpComponents } from "@/lib/session-rsvp-components";
 import { isMemberOfCommunity } from "@/lib/community-isolation";
@@ -1345,8 +1346,7 @@ async function loadSession(sessionId: string): Promise<SessionWithVotes | null> 
 }
 
 function absoluteSessionUrl(sessionId: string): string {
-  const base = (process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  return `${base}/sessions/${sessionId}`;
+  return publicLink(`/sessions/${sessionId}`);
 }
 
 /**

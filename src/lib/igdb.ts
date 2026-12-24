@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { logger } from "@/lib/logger";
 
 interface CachedToken {
@@ -27,7 +28,7 @@ async function getIgdbToken(signal?: AbortSignal): Promise<string> {
   url.searchParams.set("client_secret", clientSecret);
   url.searchParams.set("grant_type", "client_credentials");
 
-  const res = await fetch(url, { method: "POST", signal });
+  const res = await fetch(url, { method: "POST", signal: externalSignal(signal) });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(
@@ -103,6 +104,7 @@ export async function searchIgdbGames(
 
   const res = await fetch("https://api.igdb.com/v4/games", {
     method: "POST",
+    signal: externalSignal(),
     headers: {
       "Client-ID": clientId,
       Authorization: `Bearer ${token}`,
@@ -206,6 +208,7 @@ export async function resolveIgdbIdForSteamGame(
 
     const res = await fetch("https://api.igdb.com/v4/external_games", {
       method: "POST",
+      signal: externalSignal(),
       headers: {
         "Client-ID": clientId,
         Authorization: `Bearer ${token}`,
@@ -358,7 +361,7 @@ export async function fetchIgdbGameDetails(
 
   const res = await fetch("https://api.igdb.com/v4/games", {
     method: "POST",
-    signal: options?.signal,
+    signal: externalSignal(options?.signal),
     headers: {
       "Client-ID": clientId,
       Authorization: `Bearer ${token}`,

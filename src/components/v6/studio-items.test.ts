@@ -83,6 +83,8 @@ describe("rayons de la boutique V6", () => {
     const booster = offer("tcg-booster", { kind: "BOOSTER", cosmetic: null, limit: 3 });
     expect(build({ week: week({ ...booster, purchased: 1 }) }).get(booster.id)).toMatchObject({ kind: "WEEKLY_EXTRA", status: "sale", offer: { purchased: 1, limit: 3 } });
     expect(build({ week: week({ ...booster, purchased: 3 }) }).get(booster.id)).toMatchObject({ status: "sold", price: null });
+    const buyBlocker = { code: "no_cards" as const, message: "Les cartes arrivent bientôt." };
+    expect(build({ week: week({ ...booster, buyBlocker }) }).get(booster.id)).toMatchObject({ status: "soon", price: booster.priceXp, hint: buyBlocker.message });
   });
 
   it("n'affiche que les rayons qui contiennent quelque chose, et aucun article en double", () => {

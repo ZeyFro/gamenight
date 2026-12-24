@@ -45,6 +45,8 @@ html.gn-v5 .v6-object .pc-doors i + i { transform: translateX(62%); }
 /* Petits téléphones : le bouton passe sous la carte, sur toute la largeur, pour garder le prix sur une ligne */
 @media (max-width: 860px) {
   html.gn-v5 .v6-action .gn-button { padding-inline: 4px; }
+  /* Au clavier, en remontant : l’objet s’arrête sous l’essayage, collé en haut (environ 210 px). */
+  html.gn-v5 .v6-shelf button { scroll-margin-top: 212px; }
 }
 @media (max-width: 374px) {
   html.gn-v5 .v6-try { display: flow-root; }

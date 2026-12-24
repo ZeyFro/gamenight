@@ -4,7 +4,7 @@ import { HomeV5, type HomeV5Props } from "./HomeV5";
 
 const identity: HomeV5Props["identity"] = { name: "ZeyFro", avatar: null, bannerUrl: null, presentation: null, title: "Recrue", color: null, level: 3, xp: { earned: 25, needed: 100, fraction: 0.25 } };
 const base: HomeV5Props = {
-  viewerId: "me", tonight: null, upcoming: null, details: null, people: [], identity, boosters: null,
+  viewerId: "me", tonight: null, upcoming: null, details: null, people: [], identity, boosters: null, cardsAvailable: true,
   availability: { mode: "tonight", players: [], iAmAvailable: false },
 };
 const html = (props: Partial<HomeV5Props> = {}) => renderToStaticMarkup(<HomeV5 {...base} {...props} />);
@@ -49,6 +49,7 @@ describe("accueil V5.2", () => {
     expect(text()).not.toContain("Booster de la Tour");
     expect(text({ boosters: 0 })).toContain("Aucun booster en réserve");
     expect(text({ boosters: 2 })).toContain("2 boosters à ouvrir");
+    expect(text({ boosters: 2, cardsAvailable: false })).toContain("2 boosters en réserve. Les cartes arrivent bientôt.");
   });
 
   it("montre le niveau et l'XP réels", () => {
