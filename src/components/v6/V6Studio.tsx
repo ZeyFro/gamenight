@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { buyShopItemAction, equipShopItemAction } from "@/app/profil/boutique/actions";
 import { buyShopOfferAction, equipShopCosmeticAction, unequipShopCosmeticAction } from "@/app/profil/boutique/rotation-actions";
@@ -22,6 +22,7 @@ import { RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import type { ActionResult } from "@/lib/session-member";
 import { rarityStyle } from "@/lib/tcg/rarity-display";
 import type { StudioItem, StudioItemKind } from "./studio-items";
+import { V6PortraitPhoto } from "./V6Photo";
 import "./v6-boutique.css";
 
 export type StudioFilter = "week" | "all" | "mine";
@@ -29,17 +30,7 @@ const FILTERS: { id: StudioFilter; label: string }[] = [{ id: "all", label: "Tou
 const number = new Intl.NumberFormat("fr-FR");
 const mine = ({ status }: StudioItem) => status === "worn" || status === "owned" || status === "paused";
 const chosen = ({ status }: StudioItem) => status === "worn" || status === "paused";
-const DISCORD_GIF = /^(https:\/\/cdn\.discordapp\.com\/.+)\.gif$/;
-const PHOTO = "img.aura-portrait-photo";
 const isLegacy = (kind: StudioItemKind): kind is "TITLE" | "COLOR" | "FRAME" => kind === "TITLE" || kind === "COLOR" || kind === "FRAME";
-
-const MOTION = "(prefers-reduced-motion: reduce)";
-const prefersStill = () => window.matchMedia(MOTION).matches;
-function watchMotion(changed: () => void) {
-  const media = window.matchMedia(MOTION);
-  media.addEventListener("change", changed);
-  return () => media.removeEventListener("change", changed);
-}
 
 /** Résultat d'une action qui redirige vers la page avec `?status=` : le message arrive alors par `notice`. */
 const REDIRECTED = Symbol("redirigé");
@@ -85,7 +76,7 @@ async function redirecting(action: (data: FormData) => Promise<void>, fields: Re
 }
 
 /** Boutique et Personnalisation dans un seul écran : on voit l'objet, on l'essaie, on l'achète et on le porte au même endroit. */
-export function V6Studio({ identity: saved, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialFilter, notice, children }: V6StudioProps) {
+export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialFilter, notice, children }: V6StudioProps) {
   const [tab, setTab] = useState(() => (initialFilter === "mine" && tabs.find(({ id }) => items.some((item) => item.tab === id && mine(item)))?.id) || tabs[0]?.id);
   const [filter, setFilter] = useState<StudioFilter>(initialFilter);
   const [tries, setTries] = useState<Partial<Record<StudioItemKind, string>>>({});
@@ -96,12 +87,6 @@ export function V6Studio({ identity: saved, balance, items, tabs, weekEndsAt, re
   const busy = useRef(false);
   const awaiting = useRef(true);
   const panel = useRef<HTMLElement>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const still = useSyncExternalStore(watchMotion, prefersStill, () => false);
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
-  // Photo injoignable : initiales, partout à la fois. « Réduire les animations » : Discord sert la même photo, figée, en PNG.
-  const photo = still ? saved.avatar?.replace(DISCORD_GIF, "$1.png") ?? null : saved.avatar;
-  const identity: Identity = { ...saved, avatar: photo === failedPhoto ? null : photo };
 
   const byId = new Map(items.map((item) => [item.id, item]));
   const last = (lastId && byId.get(lastId)) || null;
@@ -127,12 +112,6 @@ export function V6Studio({ identity: saved, balance, items, tabs, weekEndsAt, re
     url.searchParams.delete("status");
     window.history.replaceState(null, "", url);
   }, [notice, renderedAt]);
-
-  // Une photo déjà en échec avant l'hydratation n'émet plus d'erreur : on la rattrape au montage.
-  useEffect(() => {
-    const broken = [...(root.current?.querySelectorAll<HTMLImageElement>(PHOTO) ?? [])].some((image) => image.complete && image.naturalWidth === 0);
-    if (broken) setFailedPhoto(photo);
-  }, [photo]);
 
   function pick(item: StudioItem) {
     setLastId(item.id);
@@ -210,7 +189,7 @@ export function V6Studio({ identity: saved, balance, items, tabs, weekEndsAt, re
   );
 
   return (
-    <div ref={root} className="v6-page" aria-busy={pending} onErrorCapture={(event) => { if ((event.target as Element).matches?.(PHOTO)) setFailedPhoto(photo); }}>
+    <div className="v6-page" aria-busy={pending}>
       {weekEndsAt !== null && <RefreshAtReset resetsAt={weekEndsAt} />}
       <header className="v6-title">
         <div><h1>Boutique</h1><p>Clique sur un objet pour l’essayer. Rien n’est payé avant que tu confirmes.</p></div>
@@ -218,7 +197,7 @@ export function V6Studio({ identity: saved, balance, items, tabs, weekEndsAt, re
       </header>
       <div className="v6-studio">
         <aside ref={panel} id="essayage" tabIndex={-1} className="v6-try gn-card v6-card" aria-label="Essayage">
-          <div className="v6-try-card" key={last?.kind === "ENTRANCE" ? replay : "card"}><IdentityCard identity={preview} /></div>
+          <div className="v6-try-card" key={last?.kind === "ENTRANCE" ? replay : "card"}><IdentityCard identity={preview} photo={<V6PortraitPhoto src={identity.avatar} name={identity.name} size={96} />} /></div>
           <div className="v6-try-side" aria-live="polite">
             {last ? <Action item={last} balance={balance} pending={pending} hidden={hidden} onBuy={setConfirming} onWear={wear} /> : <p className="v6-muted">Essaie une aura, une couleur, une police… tout se cumule ici.</p>}
             {trying.length > 0 && <button type="button" className="v6-link" onClick={reset}>Annuler l’essai ({trying.length})</button>}
@@ -273,6 +252,7 @@ function priceText(item: StudioItem): string {
     case "later": return "Reviendra";
     case "unavailable": return "Pas disponible";
     case "sold": return "Acheté";
+    case "soon": return "Bientôt";
     case "sale": return `${number.format(item.price ?? 0)} XP${item.offer && item.offer.limit > 1 ? ` · ${item.offer.purchased}/${item.offer.limit}` : ""}`;
   }
 }
@@ -282,17 +262,18 @@ function ObjectView({ item, identity }: { item: StudioItem; identity: Identity }
   // Le reste de la présentation est retiré, sauf la préférence « effets animés » du membre.
   const bare = identity.presentation && { ...identity.presentation, nameFont: null, nameStyle: null, cardTheme: null, frameFx: null, bannerFx: null, effect: null, title: null, entrance: null };
   const view = tryOn({ ...identity, presentation: bare }, { itemId: item.id, cosmeticKind: item.kind, value: null }).presentation;
+  const portrait = (size: number, aura?: string) => <AuraPortrait src={identity.avatar} photo={<V6PortraitPhoto src={identity.avatar} name={identity.name} size={size} />} name={identity.name} size={size} auraId={aura} reserveAura={aura !== undefined} decorative />;
   switch (item.kind) {
     case "FRAME_FX": return item.id.startsWith("aura-")
-      ? <AuraPortrait src={identity.avatar} name={identity.name} size={68} auraId={item.id} reserveAura decorative />
-      : <span className="v6-shop-frame"><i className={`pc-frame pc-${item.id}`} /><AuraPortrait src={identity.avatar} name={identity.name} size={68} decorative /></span>;
-    case "FRAME": return <span className="v6-shop-ring" style={{ borderColor: item.value ?? undefined }}><AuraPortrait src={identity.avatar} name={identity.name} size={68} decorative /></span>;
+      ? portrait(68, item.id)
+      : <span className="v6-shop-frame"><i className={`pc-frame pc-${item.id}`} />{portrait(68)}</span>;
+    case "FRAME": return <span className="v6-shop-ring" style={{ borderColor: item.value ?? undefined }}>{portrait(68)}</span>;
     case "COLOR": return <span className="v6-object-name" style={{ color: item.value ?? undefined }}>{identity.name}</span>;
     case "NAME_STYLE": case "NAME_FONT": return <ProfileCosmeticsRoot view={view} className="v6-object-name"><StyledName name={identity.name} view={view} /></ProfileCosmeticsRoot>;
     case "TITLE": case "PROFILE_TITLE": return <span className="v6-object-title">{item.name}</span>;
     case "BANNER_FX": return <i className={`pc-banner pc-${item.id} v6-shop-banner`} />;
     case "WEEKLY_EXTRA": return item.image ? <Image src={item.image} alt="" width={96} height={134} className="rounded-lg object-cover" /> : <CardsIcon className="h-16 w-16" />;
-    default: return <ProfileCosmeticsRoot view={view && { ...view, entrance: null }} className={`v6-object-card ${item.kind === "ENTRANCE" && view?.effectsEnabled ? `v6-loop-${item.id}` : ""}`}><IdentityBanner url={identity.bannerUrl} />{identity.avatar ? <AuraPortrait src={identity.avatar} name={identity.name} size={38} decorative /> : <i />}<b><StyledName name={identity.name} view={view} /></b></ProfileCosmeticsRoot>;
+    default: return <ProfileCosmeticsRoot view={view && { ...view, entrance: null }} className={`v6-object-card ${item.kind === "ENTRANCE" && view?.effectsEnabled ? `v6-loop-${item.id}` : ""}`}><IdentityBanner url={identity.bannerUrl} still={identity.stillBannerUrl} />{identity.avatar ? portrait(38) : <i />}<b><StyledName name={identity.name} view={view} /></b></ProfileCosmeticsRoot>;
   }
 }
 
@@ -306,9 +287,9 @@ function Action({ item, balance, pending, hidden, onBuy, onWear }: { item: Studi
       {mine(item) && item.canEquip && (chosen(item)
         ? <Button type="button" aria-disabled={pending} onClick={() => onWear(item, false)}>Retirer</Button>
         : <Button type="button" variant="primary" aria-disabled={pending} onClick={() => onWear(item, true)}>Porter</Button>)}
-      {status === "sale" && price !== null && (price > balance
+      {(status === "sale" || status === "soon") && price !== null && (status === "sale" && price > balance
         ? <p className="v6-hint">Il te manque {number.format(price - balance)} XP.</p>
-        : <Button type="button" variant="primary" disabled={pending} onClick={() => onBuy(item)}>
+        : <Button type="button" variant="primary" disabled={pending || status === "soon"} onClick={() => onBuy(item)}>
             {/* Lu « Acheter Arcade pour 550 XP ». */}
             <span className="relative whitespace-nowrap">Acheter <span className="sr-only">{item.name} pour</span><span aria-hidden="true">·</span> {number.format(price)}{"\u00a0"}XP</span>
           </Button>)}
