@@ -64,6 +64,17 @@ nb_tables() { sql "$1" "select count(*) from pg_class c join pg_namespace s on s
 
 majeure() { sql "$1" "select current_setting('server_version_num')::int / 10000"; }
 
+# pg_dump et pg_restore doivent avoir la MÊME version majeure que la base écrite : une version plus récente produit des
+# ordres que le serveur ne connaît pas (« transaction_timeout »), une plus ancienne ne sait pas lire la source.
+# Cherche GN_PG_BIN, puis /usr/lib/postgresql/<version>/bin, puis le PATH ; refuse avant toute écriture.
+choisir_outils() {
+  local v=$1 dossier=${GN_PG_BIN:-/usr/lib/postgresql/$1/bin} d r
+  [ ! -x "$dossier/pg_dump" ] || PATH=$dossier:$PATH
+  d=$(pg_dump --version | grep -oE '[0-9]+' | head -n 1)
+  r=$(pg_restore --version | grep -oE '[0-9]+' | head -n 1)
+  [ "$d" = "$v" ] && [ "$r" = "$v" ] || refus "le serveur est en PostgreSQL $v mais pg_dump est en $d et pg_restore en $r. Rien n'a été écrit. Lance le script par « docker compose -f deploy/compose.yaml run --rm outils … » (mêmes versions), ou installe les outils PostgreSQL $v."
+}
+
 # restaurer <préfixe> <fichier> : dans une base VIDE, tout ou rien.
 restaurer() {
   sur "$1" psql -X -q -v ON_ERROR_STOP=1 -c 'drop schema if exists public'

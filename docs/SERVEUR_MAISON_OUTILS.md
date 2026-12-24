@@ -20,7 +20,8 @@ Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/bas
 - Seul le schéma `public` est copié. Contrôles : lignes par table, séquences, nombre d'index et de contraintes. Si la source change pendant la copie, le script échoue.
 - Le contenu des lignes n'est pas comparé une à une.
 - Chaque copie et chaque essai laissent un fichier `.dump` dans `/opt/gn/sauvegardes` : il contient des données personnelles, et rien ne les supprime. À trier à la main.
-- `PG_VERSION` (17 par défaut) doit être au moins la version de Neon ; le script le vérifie.
+- Version : `compose.yaml` installe PostgreSQL **17** (`PG_VERSION`). Neon doit être en 17 ou moins ; au-delà, changer le numéro par défaut avant de créer la base.
+- `pg_dump` et `pg_restore` doivent avoir la même version majeure que la base écrite (le conteneur `outils` la garantit). Sinon les scripts refusent avant d'écrire. Le test de la CI, dont le client est plus récent que le serveur, prend les outils dans l'image `postgres` de la version du serveur.
 
 ## Sonde
 Toutes les 2 minutes : santé de l'application (`/api/health`, ou la page d'accueil en essai `isolated`), disque, tâches en échec. Alerte après 2 passages ratés, rappel toutes les 6 h, message de retour après 2 passages bons. Un envoi Telegram raté est retenté.

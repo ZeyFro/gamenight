@@ -25,6 +25,7 @@ exiger_locale TMP
 [ "$SRC_BASE" != "$TMP_BASE" ] || refus "la base à sauvegarder ne peut pas être la base d'essai"
 [ -z "$fichier" ] || [ -r "$fichier" ] || refus "fichier illisible : $fichier"
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
+choisir_outils "$(TMP_BASE=postgres; majeure TMP)"
 
 if [ "$executer" = non ]; then
   echo "Base du serveur : $SRC_HOTE/$SRC_BASE : $(resume "$(empreinte SRC)")"

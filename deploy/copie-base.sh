@@ -29,9 +29,9 @@ exiger_nom_simple "$CIB_BASE"
 
 v_src=$(majeure SRC)
 v_cib=$(CIB_BASE=postgres; majeure CIB)
-v_outil=$(pg_dump --version | grep -oE '[0-9]+' | head -n 1)
-[ "$v_outil" -ge "$v_src" ] && [ "$v_cib" -ge "$v_src" ] \
-  || refus "PostgreSQL $v_src à la source : règle PG_VERSION=$v_src (outils $v_outil, serveur $v_cib)"
+[ "$v_cib" -ge "$v_src" ] \
+  || refus "la source est en PostgreSQL $v_src, plus récente que le serveur ($v_cib). Rien n'a été écrit. Il faut PG_VERSION=$v_src dans deploy/compose.yaml, avant de créer la base : arrête-toi et préviens Claude."
+choisir_outils "$v_cib"
 
 existe=$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")
 tables_cible=0

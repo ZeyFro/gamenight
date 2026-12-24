@@ -2,7 +2,7 @@
 // Copie de base et essai de restauration du serveur maison (H03), entre deux bases LOCALES jetables.
 // Il faut psql, pg_dump et pg_restore sur la machine qui lance le test.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,11 +20,28 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     return r.stdout.trim();
   };
   let dossier: string;
+  let outils: string | undefined; // GN_PG_BIN
+  let faux: string;
+
+  // Outils de la version du serveur. Si la machine n'en a pas (CI : client plus récent que le serveur 16),
+  // ils viennent de l'image officielle de cette version ; les réglages PG* passent par leur nom, sans valeur.
+  function outilsDeLaVersion(majeure: string) {
+    const locale = spawnSync("pg_dump", ["--version"], { encoding: "utf8" }).stdout.match(/\d+/)?.[0];
+    if (locale === majeure || existsSync(`/usr/lib/postgresql/${majeure}/bin/pg_dump`)) return undefined;
+    const bin = path.join(dossier, "outils");
+    mkdirSync(bin);
+    const variables = ["HOST", "PORT", "USER", "PASSWORD", "DATABASE", "SSLMODE", "CHANNELBINDING", "OPTIONS", "CONNECT_TIMEOUT"].map((v) => `-e PG${v}`).join(" ");
+    for (const outil of ["pg_dump", "pg_restore"]) {
+      writeFileSync(path.join(bin, outil), `#!/bin/sh\nexec docker run --rm --network host --user "$(id -u):$(id -g)" ${variables} -v "${dossier}:${dossier}" -v "${DEPLOY}:${DEPLOY}:ro" postgres:${majeure}-alpine ${outil} "$@"\n`);
+      chmodSync(path.join(bin, outil), 0o755);
+    }
+    return bin;
+  }
 
   function lancer(script: string, args: string[] = [], env: Record<string, string> = {}) {
     const r = spawnSync("bash", [path.join(DEPLOY, script), ...args], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH, GN_SAUVEGARDES: dossier, SOURCE_DATABASE_URL: url(SOURCE), CIBLE_DATABASE_URL: url(CIBLE), ...env } as unknown as NodeJS.ProcessEnv,
+      env: { PATH: process.env.PATH, GN_SAUVEGARDES: dossier, SOURCE_DATABASE_URL: url(SOURCE), CIBLE_DATABASE_URL: url(CIBLE), ...(outils && { GN_PG_BIN: outils }), ...env } as unknown as NodeJS.ProcessEnv,
     });
     return { code: r.status, sortie: r.stdout + r.stderr };
   }
@@ -35,6 +52,9 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
 
   beforeAll(() => {
     dossier = mkdtempSync(path.join(tmpdir(), "gn-base-"));
+    faux = mkdtempSync(path.join(tmpdir(), "gn-faux-outils-"));
+    for (const outil of ["pg_dump", "pg_restore"]) writeFileSync(path.join(faux, outil), `#!/bin/sh\necho "${outil} (PostgreSQL) 99.0"\n`, { mode: 0o755 });
+    outils = outilsDeLaVersion(String(Math.floor(Number(psql("postgres", "show server_version_num")) / 10_000)));
     psql("postgres", `create database ${SOURCE}`);
     psql(SOURCE, `
       create table jeu (id serial primary key, nom text not null);
@@ -48,6 +68,7 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
   afterAll(() => {
     for (const base of [SOURCE, CIBLE, "gamenight_essai_restauration"]) psql("postgres", `drop database if exists ${base} with (force)`);
     rmSync(dossier, { recursive: true, force: true });
+    rmSync(faux, { recursive: true, force: true });
   });
 
   it("essai par défaut : rien n'est écrit", () => {
@@ -56,7 +77,18 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     expect(sortie).toContain("ESSAI : rien n'a été écrit");
     expect(sortie).toContain("3 tables, 33 lignes");
     expect(cibleExiste()).toBe(false);
-    expect(readdirSync(dossier)).toEqual([]);
+    expect(readdirSync(dossier).filter((f) => f.endsWith(".dump"))).toEqual([]);
+  });
+
+  it("refuse des outils d'une autre version que le serveur, avant d'écrire", () => {
+    for (const [script, args] of [["copie-base.sh", executer], ["essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION"]]] as const) {
+      const { code, sortie } = lancer(script, [...args], { GN_PG_BIN: faux, CIBLE_DATABASE_URL: url(script === "copie-base.sh" ? CIBLE : SOURCE) });
+      expect(code, sortie).toBe(2);
+      expect(sortie).toContain("pg_dump est en 99");
+      expect(sortie).toContain("Rien n'a été écrit");
+    }
+    expect(cibleExiste()).toBe(false);
+    expect(readdirSync(dossier).filter((f) => f.endsWith(".dump"))).toEqual([]);
   });
 
   it("refuse sans la phrase exacte", () => {
