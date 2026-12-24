@@ -48,6 +48,7 @@ const COLLECTIVE_MODELS = [
   // Boutique tournante (V03, PR B) : achats par membre et par semaine, collectifs (communityId obligatoire).
   "ShopPurchase",
   "SeasonPassClaim", "SeasonPassSeason",
+  "FactionWar", "FactionWarDeparture", "FactionWarReward",
 ] as const;
 
 /** Modules autorisés à accéder directement aux modèles collectifs (point de contrôle). */
