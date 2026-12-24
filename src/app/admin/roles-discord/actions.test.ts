@@ -50,7 +50,8 @@ describe("actions des rôles de rang et de grade", () => {
   });
 
   it("retour arrière journalisé", async () => {
-    expect(await run(rollbackRankRolesAction, { communityId: "c1" })).toContain("r=nothing");
+    expect(await run(rollbackRankRolesAction, { communityId: "c1", after: "u1" })).toContain("r=nothing");
+    expect(mocks.rollback).toHaveBeenCalledWith("c1", "u1");
     expect(mocks.record).toHaveBeenCalledWith({ actorId: "admin1", action: "discord.rank_roles_rollback", communityId: "c1", outcome: "nothing" });
   });
 });

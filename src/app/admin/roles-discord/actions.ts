@@ -38,7 +38,7 @@ export async function syncRankRolesAction(formData: FormData): Promise<void> {
   await run(formData, "discord.rank_roles_sync", ({ communityId, after }) => queueRankRoleSync({ communityId, lot: { after } }));
 }
 
-/** Retour arrière : retire seulement les rôles posés par GameNight (mode `rollback`). */
+/** Retour arrière du lot affiché : retire seulement les rôles posés par GameNight (mode `rollback`). */
 export async function rollbackRankRolesAction(formData: FormData): Promise<void> {
-  await run(formData, "discord.rank_roles_rollback", ({ communityId }) => queueRankRoleRollback(communityId));
+  await run(formData, "discord.rank_roles_rollback", ({ communityId, after }) => queueRankRoleRollback(communityId, after));
 }

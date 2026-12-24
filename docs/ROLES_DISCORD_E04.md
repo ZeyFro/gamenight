@@ -6,7 +6,7 @@ Le **rang de la Tour** place le membre dans la liste des membres. Le **grade Gam
 
 Pour tous : **aucune permission** (tout décocher), **non mentionnable**, aucun réglage dans les salons. De haut en bas, dans cet ordre, sous le rôle du bot GameNight.
 
-| Position | Nom | Couleur | Afficher séparément (hoist) |
+| Position | Nom | Couleur | Afficher séparément |
 | --- | --- | --- | --- |
 | 1 | King of the Tower | aucune | oui |
 | 2 | Tour · Grande Famille | aucune | oui |
@@ -52,7 +52,7 @@ Un rôle n'a qu'une couleur pour les deux thèmes : 4,5:1 des deux côtés est i
 | | `rollback` | Permet seulement le retour arrière. |
 | `DISCORD_RANK_ROLES_MAP` | JSON | Identifiants des rôles, par serveur. |
 
-Il faut aussi `NOTIFICATION_EXECUTOR_ENABLED=true` et le jeton du bot pour écrire. Les rangs demandent `TOWER_CHALLENGES_ENABLED=true` ; sinon ils sont inconnus et ne sont pas touchés.
+Il faut aussi `NOTIFICATION_EXECUTOR_ENABLED=true` et le jeton du bot pour écrire. Les rangs demandent `TOWER_CHALLENGES_ENABLED=true` ; sinon ils sont inconnus et ne sont pas touchés. Même règle si les défis de la Tour sont éteints pour ce serveur : aucun rang posé.
 
 ```json
 {"IDENTIFIANT_DU_SERVEUR":{
@@ -62,7 +62,7 @@ Il faut aussi `NOTIFICATION_EXECUTOR_ENABLED=true` et le jeton du bot pour écri
 }}
 ```
 
-Une famille est déclarée en entier ou pas du tout. **`adoptes`** (facultatif) : identifiants de rôles déclarés dont GameNight peut aussi retirer les exemplaires donnés à la main. Sans cela, il les signale et les laisse.
+Une famille est déclarée en entier ou pas du tout. Un nom écrit deux fois est refusé. **`adoptes`** (facultatif) : identifiants de rôles déclarés dont GameNight peut aussi retirer les exemplaires donnés à la main. Sans cela, il les signale et les laisse.
 
 ## 3. Mise en route
 
@@ -72,21 +72,34 @@ Une famille est déclarée en entier ou pas du tout. **`adoptes`** (facultatif) 
 4. Passer `DISCORD_RANK_ROLES_MODE` à `execute`, puis « Appliquer ce lot » (25 membres), vérifier sur Discord, et continuer lot par lot.
 5. Ensuite, planifier `/api/cron/rank-roles-sync` une fois par jour pour suivre les changements.
 
+**Ce que fait un passage planifié.** 25 membres au plus, pour ne pas retarder les annonces de soirée : 15 dont le rang ou le grade a changé, et 10 relus sur Discord pour réparer un rôle retiré à la main ou un membre revenu. Les membres passent à tour de rôle, jour après jour : pour 300 membres, tous les changements en 20 jours au plus et toutes les vérifications en 30 jours. Pour aller plus vite, « Appliquer ce lot » relit et répare tout de suite.
+
 ## 4. Ce qui protège le serveur
 
 - Seuls les rôles déclarés sont ajoutés ou retirés. Tout autre rôle est ignoré.
 - Blocage complet si un rôle déclaré est absent, plus haut que le bot, d'une intégration, avec une permission, utilisé dans un salon ou déjà réservé. Hauteur du bot et salons sont contrôlés à la mise en file ; ensuite Discord refuse lui-même.
 - Écritures par la file existante : le délai demandé par Discord (429) est respecté, un passage interrompu reprend sans double effet.
 - La file traite 25 membres par passage ; la suite part au passage suivant de `/api/cron/notification-executor`.
-- Membre parti de Discord : rien à faire. Refus pour un membre : lui seul échoue.
+- Membre parti de Discord : rien à faire. Refus pour un membre : lui seul échoue, et un nouveau clic le relance.
+- L'aperçu distingue « Discord demande d'attendre » (la reprise est automatique) d'un vrai refus.
+- **Profil masqué** : aucun rôle posé. Masquer son profil met en file le retrait des rôles posés par GameNight.
 - Propriétaire du serveur : traité comme les autres (la hiérarchie porte sur le rôle, pas sur la personne). Non vérifié sur un vrai serveur.
 
 ## 5. Retour arrière
 
-Chaque pose et chaque retrait est noté dans le journal (`SensitiveOperationLog`, action `discord.rank_role_member`, cible `membre:rôle`). **Ne jamais purger ces lignes** : elles disent quels rôles viennent de GameNight. Elles ne s'affichent pas dans `/admin/journal`, qui garde les clics des administrateurs.
+Chaque pose et chaque retrait est noté dans le journal (`SensitiveOperationLog`, action `discord.rank_role_member`, cible `membre:rôle`). **Ne jamais purger ces lignes à la main** : elles disent quels rôles viennent de GameNight. Elles ne s'affichent pas dans `/admin/journal`, qui garde les clics des administrateurs.
 
 1. « Aperçu du retour arrière » (possible dans tous les modes).
 2. Passer `DISCORD_RANK_ROLES_MODE` à `rollback` : la tâche planifiée s'arrête et ne remet rien.
-3. « Retirer les rôles posés par GameNight » (100 membres par clic).
+3. « Retirer les rôles de ce lot » (25 membres par clic), puis lot suivant.
 
-Un rôle donné à la main reste en place. Limites : un rôle adopté puis retiré par GameNight n'est pas remis ; un compte GameNight supprimé n'a plus d'identifiant Discord, son rôle est à retirer à la main.
+Le retour arrière reste possible pour une communauté suspendue ou archivée, tant que le bot est sur le serveur.
+
+Un rôle donné à la main reste en place. Limites :
+
+- Un rôle adopté puis retiré par GameNight n'est pas remis.
+- **Cas rare** : Discord ne répond pas pendant une pose, puis quelqu'un donne le même rôle à la main. GameNight croit l'avoir posé et le retirera au retour arrière. L'aperçu l'écrit : « Pose jamais confirmée par Discord ».
+
+### Compte GameNight supprimé
+
+Le retrait de ses rôles est mis en file pendant la suppression, sans la retarder. Son identifiant Discord est gardé dans cette seule demande, puis effacé avec ses lignes du journal dès que le retrait est fait. En essai, la demande attend. L'identifiant est effacé aussi si Discord refuse, si le serveur est perdu, ou après 30 jours : les rôles sont alors à retirer à la main, et un refus apparaît dans `/admin/erreurs`.
