@@ -65,6 +65,18 @@ export function bannerUrlForDisplay(owner: BannerOwner): string | null {
   return decision.kind === "still" ? `/api/profile-banner/${owner.userId}?v=${decision.version}` : null;
 }
 
+/**
+ * Image fixe de la bannière du membre connecté, pour « réduire les animations » en V6, quel que soit son niveau. `null` : hôte
+ * que le serveur refuse de lire ; l'écran montre alors son repli, jamais l'original.
+ */
+export function stillBannerUrl({ userId, bannerUrl }: Pick<BannerOwner, "userId" | "bannerUrl">): string | null {
+  const url = bannerUrl ? parseFetchableBannerUrl(bannerUrl) : null;
+  if (!url || !bannerUrl) return null;
+  if (isOwnStoredJpeg(url, userId)) return bannerUrl;
+  const version = bannerVersion(userId, bannerUrl);
+  return version && `/api/profile-banner/${userId}?v=${version}`;
+}
+
 const linkMac = (link: { userId: string; communityId: string; version: string; expiresAt: number }) =>
   mac("gamenight:banner-discord-link:v1", [link.userId, link.communityId, link.version, String(link.expiresAt)], 43);
 

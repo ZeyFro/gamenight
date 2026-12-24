@@ -214,7 +214,6 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
     return (
       <V6Profile
         identity={v6.identity}
-        stillBannerUrl={v6.stillBannerUrl}
         xpLifetime={user.xpLifetime}
         showcase={v6.showcase}
         stats={[

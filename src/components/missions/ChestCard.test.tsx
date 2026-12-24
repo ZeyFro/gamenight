@@ -7,7 +7,7 @@ const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 import { CHEST_OPENING_MS, ChestCard } from "./ChestCard";
 
-const props = { title: "Coffre du jour", state: "CLAIMABLE" as const, hint: "Tout est prêt." };
+const props = { title: "Coffre du jour", state: "CLAIMABLE" as const, hint: "Tout est prêt.", cardsAvailable: true };
 const openButton = () => screen.getByRole("button", { name: /Ouvrir le coffre/ });
 const media = (reduced: boolean) => vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
 
@@ -82,6 +82,9 @@ describe("ChestCard", () => {
     view.rerender(<ChestCard {...props} state="CLAIMED" action={action} />);
     expect(screen.getByText("Ouvert")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Ouvrir mes boosters/ })).toBeTruthy();
+    cleanup();
+    render(<ChestCard {...props} state="CLAIMED" cardsAvailable={false} action={vi.fn()} />); // sans carte, on ne promet pas d'ouvrir
+    expect(screen.getByRole("link", { name: /Voir mes boosters/ })).toBeTruthy();
     expect(action).not.toHaveBeenCalled();
   });
 });
