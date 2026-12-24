@@ -112,7 +112,7 @@ describe.skipIf(!TEST_DATABASE_URL)("victoires de tournoi, seul et en équipe (P
     expect(await customization.syncEarnedEntitlements(players[0], communityId)).toEqual(expect.arrayContaining(["frame-champion", "name-fire"]));
   });
 
-  it.each(["moins de 3 participants établis", "plafond hebdomadaire atteint"])("victoire sans XP (%s) : comptée au profil, aucun badge, ni normal ni au rattrapage", async (reason) => {
+  it.each(["moins de 3 participants établis", "plafond hebdomadaire atteint"])("victoire sans XP (%s) : comptée pour les cosmétiques, jauge du badge à 0, aucun badge, ni normal ni au rattrapage", async (reason) => {
     // Le plafond compte tous les gains de tournoi de la semaine : des 2es places suffisent, sans aucune victoire.
     if (reason.startsWith("plafond")) await db.xpEvent.createMany({ data: players.flatMap((userId) => Array.from({ length: TOURNAMENT_XP_WEEKLY_CAP }, (_, i) => ({ communityId, userId, reason: "TOURNAMENT_RESULT" as const, sourceId: `ancien-${i}:2nd:${userId}`, amount: 1 }))) });
     else await db.membership.updateMany({ where: { userId: { in: players.slice(2) } }, data: { joinedAt: new Date() } });
@@ -122,7 +122,8 @@ describe.skipIf(!TEST_DATABASE_URL)("victoires de tournoi, seul et en équipe (P
     const mate = winners.find((id) => id !== players[0])!;
     for (const [userId, expected] of [[players[0], 2], [mate, 1]] as const) {
       expect(await count(userId)).toBe(expected);
-      expect(await profileWins(userId)).toBe(expected);
+      // La jauge suit la règle du badge : jamais « 1/1 » sur un badge verrouillé.
+      expect(await profileWins(userId)).toBe(0);
       expect((await customization.loadEarnProgress(userId, communityId)).tournamentWins).toBe(expected);
       await badges.checkTournamentBadges(userId, null);
     }
