@@ -17,15 +17,16 @@ export const metadata = pageMetadata("Échanges signalés · Admin");
 
 /** Signalements privés d'échanges (T05). Jeu et rareté seulement : un admin joue aussi, les cartes ne lui sont pas dévoilées. */
 export default async function TradeReportsPage() {
-  if (!(await requireAdmin()) || !isCardTradesActive()) notFound();
-  const reports = await listOpenTradeReports();
+  const admin = await requireAdmin();
+  if (!admin || !isCardTradesActive()) notFound();
+  const reports = await listOpenTradeReports(admin.id);
   const game = (card: { metadata: unknown }) => readCardFace(card.metadata).game ?? "Autres cartes";
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <Link href="/admin" className="text-sm text-accent underline-offset-4 hover:underline">← Administration</Link>
       <header>
         <h1 className="text-2xl font-semibold text-foreground">Échanges de cartes signalés</h1>
-        <p className="mt-1 text-sm text-muted">Signalements ouverts. La personne signalée n’est pas prévenue. Classer un signalement ne change ni l’échange ni les comptes.</p>
+        <p className="mt-1 text-sm text-muted">Signalements ouverts. La personne signalée n’est pas prévenue. Un signalement qui te vise n’apparaît pas ici. Classer un signalement ne change ni l’échange ni les comptes.</p>
       </header>
       {reports.length === 0 && <Card><p className="text-sm text-muted">Aucun signalement ouvert.</p></Card>}
       {reports.map(({ id, reason, note, createdAt, reporterId, trade }) => {

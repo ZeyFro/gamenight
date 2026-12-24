@@ -6,6 +6,7 @@ import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { effectiveVisibility } from "@/lib/session-visibility";
 import { wallClockNow } from "@/lib/wallclock";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
+import { isCardTradesActive } from "@/lib/tcg/config";
 import { cancelPendingTrades } from "@/lib/tcg/trade-engagement";
 import {
   FRIEND_SEARCH_LIMIT,
@@ -83,12 +84,12 @@ export async function cancelFriendRequest(viewerId: string, friendshipId: string
   return removed.count === 1;
 }
 
-/** Retire une amitié (l'un ou l'autre) et annule leurs offres d'échange de cartes en attente ; chacun pourra redemander plus tard. */
+/** Retire une amitié (l'un ou l'autre) et annule leurs offres d'échange de cartes en attente (échanges éteints : la table n'est pas touchée) ; chacun pourra redemander plus tard. */
 export async function removeFriend(viewerId: string, otherId: string): Promise<boolean> {
   if (!isFriendsEnabled()) return false;
   return prisma.$transaction(async (tx) => {
     const removed = await tx.friendship.deleteMany({ where: { pairKey: friendPairKey(viewerId, otherId), status: "ACCEPTED" } });
-    if (removed.count === 1) await cancelPendingTrades(tx, viewerId, otherId);
+    if (removed.count === 1 && isCardTradesActive()) await cancelPendingTrades(tx, viewerId, otherId);
     return removed.count === 1;
   });
 }

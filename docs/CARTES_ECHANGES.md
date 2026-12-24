@@ -23,14 +23,15 @@ Le dernier exemplaire tient l'avatar et la vitrine : une carte affichée ne peut
 
 ## Fin d'amitié et blocage
 
-- `removeFriend` (`src/lib/friends.ts`) annule les offres en attente dans la même transaction. L'acceptation revérifie amitié, blocage, adhésions, doublons et plafonds.
-- `UserBlock` est global comme l'amitié. Il empêche tout échange dans les deux sens et annule les offres en attente ; il ne retire pas l'amitié et ne touche à rien d'autre. La personne bloquée n'est pas prévenue : elle reçoit la même phrase qu'en l'absence d'amitié. Seule la personne qui a bloqué peut débloquer.
+- `removeFriend` (`src/lib/friends.ts`) annule les offres en attente dans la même transaction, si les échanges sont allumés. Éteints, il ne touche pas la table : une offre antérieure à l'amitié actuelle est annulée quand on essaie de l'accepter. L'acceptation revérifie amitié, blocage, profils masqués, adhésions, catalogue, doublons et plafonds.
+- Profil masqué (`PROFILE_VISIBILITY_ENABLED`) : ni proposition ni acceptation, dans les deux sens, avec la même phrase que l'absence d'amitié. Seule la personne masquée lit la vraie raison. L'offre reçue d'un profil masqué n'apparaît pas ; celle qu'on lui a envoyée reste, pour pouvoir l'annuler.
+- `UserBlock` est global comme l'amitié. Il ne concerne QUE les échanges de cartes : il les empêche dans les deux sens et annule les offres en attente. L'amitié, les soirées, le profil et les messages ne changent pas : ce n'est pas un blocage général. La personne bloquée n'est pas prévenue et reçoit la même phrase qu'en l'absence d'amitié, mais elle peut le deviner : l'ami disparaît de sa page Échanges alors qu'il reste dans ses amis. Seule la personne qui a bloqué peut débloquer.
 - Verrous : proposer et accepter lisent la ligne `Friendship` `FOR SHARE` ; retirer ou bloquer la verrouille avant d'annuler. Aucune offre ne survit à une rupture simultanée.
 
 ## Signalement
 
-Privé, un par personne et par échange, quel que soit l'état de l'offre. `ModerationReport` n'est pas réutilisable : il décrit un message Discord (salon, message, auteur obligatoires). Table dédiée `CardTradeReport`, lue sur `/admin/echanges` par les administrateurs (`requireAdmin`), classée avec une ligne au journal (`cards.trade_report_close`).
+Privé, un par personne et par échange, quel que soit l'état de l'offre. `ModerationReport` n'est pas réutilisable : il décrit un message Discord (salon, message, auteur obligatoires). Table dédiée `CardTradeReport`, lue sur `/admin/echanges` par les administrateurs (`requireAdmin`), classée avec une ligne au journal (`cards.trade_report_close`). Un admin visé ne voit pas le signalement et ne peut pas le classer. S'il est le seul admin, la fenêtre de signalement le dit : le signalement attend un autre admin.
 
 ## Données
 
-Migration `20261224100000_card_trades` (additive) : `CardTrade`, `CardTradeReport`, `UserBlock`. Retour arrière : `prisma/rollbacks/20261224100000_card_trades.sql`. Suppression de compte : tout est supprimé. Export : mes offres sans la carte ni l'identité de l'autre ; un blocage reçu n'y figure pas (`EXPORT_EXCLUSIONS`).
+Migration `20261224100000_card_trades` (additive) : `CardTrade`, `CardTradeReport`, `UserBlock`. Retour arrière : `prisma/rollbacks/20261224100000_card_trades.sql`. Attendre le run vert de la migration avant d'allumer, et avant tout export ou toute suppression de compte, qui lisent ces tables même échanges éteints. Suppression de compte : tout est supprimé. Export : mes offres sans la carte ni l'identité de l'autre ; un blocage reçu n'y figure pas (`EXPORT_EXCLUSIONS`).

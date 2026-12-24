@@ -18,7 +18,14 @@ export default async function BoostersPage() {
   const [user, pity] = await Promise.all([getCurrentUser(), getPityScreen()]);
 
   const room = <BoosterRoom screen={screen} renderedAt={new Date()} soundEnabled={user?.soundEnabled ?? true} />;
-  if (isV6Enabled()) return <V6CardsPage title="Boosters" active="/cartes">{room}{pity.state === "ok" && <V6Pity since={pity.since} target={pity.target} />}</V6CardsPage>;
+  if (isV6Enabled()) {
+    return (
+      <V6CardsPage title="Boosters" active="/cartes">
+        {room}
+        {pity.state === "ok" && <V6Pity since={pity.since} target={pity.target} />}
+      </V6CardsPage>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
