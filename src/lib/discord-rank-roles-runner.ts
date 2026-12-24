@@ -35,9 +35,10 @@ const accountExists = async (target: RankRoleTarget): Promise<boolean> =>
   (await prisma.user.findUnique({ where: { id: target.userId }, select: { discordId: true } }))?.discordId === target.discordId;
 
 /** Compte supprimé PENDANT ce passage : ce qui vient d'être posé est retiré et rien ne reste au journal ; refus de Discord = retrait remis en file. */
-async function undoForDeletedAccount(input: { communityId: string; guildId: string; target: RankRoleTarget }, api: RankRoleApi): Promise<void> {
+async function undoForDeletedAccount(input: { communityId: string; guildId: string; target: RankRoleTarget; attempted: readonly string[] }, api: RankRoleApi): Promise<void> {
   const { communityId, guildId, target } = input;
-  const roleIds = await ownedRoleIds({ communityId, userId: target.userId });
+  // Le journal a pu être effacé par le retrait déjà traité : les rôles tentés pendant ce passage comptent aussi.
+  const roleIds = [...new Set([...input.attempted, ...await ownedRoleIds({ communityId, userId: target.userId })])];
   for (const roleId of roleIds) {
     const removed = await api.removeRole(guildId, target.discordId, roleId);
     if (!removed.ok && removed.kind !== "not_found") {
@@ -75,7 +76,7 @@ function unexpected(error: unknown): DiscordRestFailure {
 }
 
 /** Compare le membre au plan et écrit. `config: null` = retour arrière. */
-async function applyMemberRoles(input: { communityId: string; guildId: string; target: RankRoleTarget; config: RankRolesConfig | null }, api: RankRoleApi): Promise<DiscordRestResult<Record<string, never>>> {
+async function applyMemberRoles(input: { communityId: string; guildId: string; target: RankRoleTarget; config: RankRolesConfig | null; /** Rempli avant chaque pose. */ attempted: string[] }, api: RankRoleApi): Promise<DiscordRestResult<Record<string, never>>> {
   const { communityId, guildId, target, config } = input;
   const trace = (roleId: string, outcome: RoleTrace) =>
     recordSensitiveOperation({ actorId: null, action: RANK_ROLE_TRACE_ACTION, communityId: communityId, target: `${target.userId}:${roleId}`, outcome });
@@ -95,6 +96,7 @@ async function applyMemberRoles(input: { communityId: string; guildId: string; t
   for (const roleId of plan.add) {
     if (!(await accountExists(target))) return done;
     await trace(roleId, "add_started");
+    input.attempted.push(roleId);
     const added = await api.addRole(guildId, target.discordId, roleId);
     if (!added.ok) {
       // Refus ou limite de débit : le rôle n'est pas à nous. Réponse perdue : `add_started` reste, le prochain passage tranche.
@@ -149,10 +151,11 @@ export async function runRankRoleAction(
     }
 
     const config = parsed?.status === "ok" ? parsed.config : null;
-    const result = await applyMemberRoles({ communityId: input.communityId, guildId, target, config }, api).catch((error: unknown) => unexpected(error));
+    const attempted: string[] = [];
+    const result = await applyMemberRoles({ communityId: input.communityId, guildId, target, config, attempted }, api).catch((error: unknown) => unexpected(error));
     // Vérifié APRÈS les écritures : une suppression terminée pendant le passage n'a pas pu voir ce qu'il posait.
     if (await accountExists(target)) return result;
-    await undoForDeletedAccount({ communityId: input.communityId, guildId, target }, api);
+    await undoForDeletedAccount({ communityId: input.communityId, guildId, target, attempted }, api);
     return done;
   } catch (error) {
     return unexpected(error);
