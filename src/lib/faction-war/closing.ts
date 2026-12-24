@@ -17,7 +17,7 @@ async function closeFactionWar(communityId: string, startAt: Date, now: Date): P
       SELECT "endAt", "countsFrom", "closedAt" FROM "FactionWar" WHERE "communityId" = ${communityId} AND "startAt" = ${startAt} FOR UPDATE`;
     if (!war || war.closedAt) return null;
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-    const { contributions, standings } = await computeFactionWar(tx, communityId, war);
+    const { contributions, standings } = await computeFactionWar(tx, communityId, war, now);
     const active = new Set((await tx.membership.findMany({ where: { communityId, status: "ACTIVE" }, select: { userId: true } })).map(({ userId }) => userId));
     const { count } = await scopedDb.factionWarReward.createMany({
       data: factionRewards(contributions, winningFactions(standings)).filter(({ userId }) => active.has(userId)).map((reward) => ({ ...reward, communityId, warStartAt: startAt })),

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { activeTeamMemberWhere } from "@/lib/community-teams";
-import { countContributions, rankFactions, type FactionContributions, type FactionEvent, type FactionStanding } from "./rules";
+import { countContributions, livingFactions, rankFactions, type FactionContributions, type FactionEvent, type FactionStanding } from "./rules";
 
 export interface CountedPeriod { countsFrom: Date; endAt: Date }
 
@@ -30,15 +30,23 @@ async function readEvents(tx: Prisma.TransactionClient, communityId: string, { c
   ];
 }
 
-/** Contributions et classement d'une guerre, recalculés. Une famille sans membre actif n'est pas classée. */
-export async function computeFactionWar(tx: Prisma.TransactionClient, communityId: string, period: CountedPeriod): Promise<{ contributions: FactionContributions; standings: FactionStanding[] }> {
+/**
+ * Contributions et classement d'une guerre à l'instant `now`, ou à sa fin si elle est passée. Seuls les membres ACTIFS du serveur comptent ; une famille sans
+ * membre actif à cet instant n'est pas classée.
+ */
+export async function computeFactionWar(tx: Prisma.TransactionClient, communityId: string, period: CountedPeriod, now: Date): Promise<{ contributions: FactionContributions; standings: FactionStanding[] }> {
   const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-  const [events, members, departures, factions] = await Promise.all([
+  const until = now < period.endAt ? now : period.endAt;
+  const active = activeTeamMemberWhere(communityId);
+  const [events, members, departures] = await Promise.all([
     readEvents(tx, communityId, period),
-    scopedDb.communityTeamMember.findMany({ where: { communityId }, select: { userId: true, teamId: true, joinedAt: true } }),
-    scopedDb.factionWarDeparture.findMany({ where: { communityId, leftAt: { gt: period.countsFrom } }, select: { userId: true, teamId: true, joinedAt: true, leftAt: true } }),
-    scopedDb.communityTeam.findMany({ where: { communityId, members: { some: activeTeamMemberWhere(communityId) } }, select: { id: true, name: true, color: true, emblem: true } }),
+    scopedDb.communityTeamMember.findMany({ where: { communityId, ...active }, select: { userId: true, teamId: true, joinedAt: true } }),
+    scopedDb.factionWarDeparture.findMany({ where: { communityId, ...active, leftAt: { gt: period.countsFrom } }, select: { userId: true, teamId: true, joinedAt: true, leftAt: true } }),
   ]);
-  const contributions = countContributions(events, [...departures, ...members.map((member) => ({ ...member, leftAt: null }))]);
+  const stints = [...departures, ...members.map((member) => ({ ...member, leftAt: null }))];
+  const contributions = countContributions(events, stints, until);
+  const factions = await scopedDb.communityTeam.findMany({
+    where: { communityId, id: { in: [...livingFactions(stints, until)] } }, select: { id: true, name: true, color: true, emblem: true },
+  });
   return { contributions, standings: rankFactions(factions.map(({ id, ...faction }) => ({ teamId: id, ...faction })), contributions) };
 }

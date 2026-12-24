@@ -26,6 +26,8 @@ La toute première compte **à partir de son ouverture** (premier passage de la 
 
 **Score = moyenne des points des membres qui comptent.** Un membre compte à partir de 50 points : en dessous, il ne pèse ni en bien ni en mal, un inactif ne coûte rien.
 
+**7 jours dans la famille** (`FACTION_TENURE_DAYS`, décision à confirmer par Maxime) : avant, un membre ne compte ni dans les points, ni dans la moyenne, ni dans le minimum de 2. Au bout de 7 jours, ses points gagnés depuis son arrivée entrent d'un coup ; s'il part avant, il n'aura jamais pesé. Cela empêche d'entrer chez une rivale, de marquer peu, puis de repartir. Ses paliers personnels, eux, avancent dès le premier jour. L'écran donne la date.
+
 | Cas | Règle |
 |---|---|
 | Famille d'une personne | Il faut **2 membres qui comptent** pour être classée. Seul, on garde ses paliers |
@@ -33,8 +35,10 @@ La toute première compte **à partir de son ouverture** (premier passage de la 
 | Une seule famille en lice | Pas de vainqueur |
 | Égalité exacte | Victoire partagée |
 | Membre sans famille | Ses actions ne comptent pas. Dès qu'il entre dans une famille, les suivantes comptent |
-| Changement de famille | Chaque action reste au camp où elle a été gagnée. Le plafond du jour suit le joueur : aucun double compte |
-| Famille dissoute ou vide | Retirée du classement. Ses anciens membres gardent leurs paliers |
+| Changement de famille | Chaque action reste au camp où elle a été gagnée, s'il y est resté 7 jours. Le plafond du jour suit le joueur : aucun double compte |
+| Famille dissoute ou vide avant la fin du mois | Retirée du classement. Ses anciens membres gardent leurs paliers |
+| Famille dissoute entre la fin du mois et la clôture | Elle garde sa place et sa victoire |
+| Membre parti ou exclu du serveur | Ne compte plus, même pour les points déjà gagnés |
 
 **Limite connue** : dans une moyenne, un membre à 60 points baisse le score d'une famille à 300. L'éviter en ne retenant que les meilleurs rendrait l'avantage au nombre. Les récompenses de chacun ne dépendent donc que de ses propres points.
 

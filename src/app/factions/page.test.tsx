@@ -15,7 +15,7 @@ const row = (name: string, points: number, members: number, rank: number | null)
 const war = (standings: FactionStanding[]) => ({ name: "Guerre de janvier 2027", endAt: new Date("2027-01-31T23:00:00Z"), daysLeft: 8, standings });
 const base: FactionWarScreen = {
   teamsOpen: true, war: war([row("Alpha", 600, 2, 1), row("Beta", 1_000, 5, 2), row("Gamma", 100, 2, 3), row("Seul", 900, 1, null)]),
-  family: { teamId: "Alpha", name: "Alpha", color: null, emblem: null }, me: { points: 210, today: 35, campPoints: 210, rank: 2 },
+  family: { teamId: "Alpha", name: "Alpha", color: null, emblem: null }, me: { points: 210, today: 35, campPoints: 210, rank: 2, countsAt: null },
   camp: [{ userId: "a", name: "Zoé", avatar: null, points: 390, rank: 1, isMe: false }, { userId: "u1", name: "Max", avatar: null, points: 210, rank: 2, isMe: true }],
   sources: ["dailyMission", "validatedSession"], last: null, closing: false,
 };
@@ -67,9 +67,18 @@ describe("/factions", () => {
   });
 
   it("sans famille : lien vers les familles, aucun rang", async () => {
-    await show({ family: null, camp: [], me: { points: 0, today: 0, campPoints: 0, rank: null } });
+    await show({ family: null, camp: [], me: { points: 0, today: 0, campPoints: 0, rank: null, countsAt: null } });
     expect(screen.getByRole("link", { name: "Voir les familles" }).getAttribute("href")).toBe("/equipes");
     expect(screen.queryByText(/de mon camp/)).toBeNull();
+  });
+
+  it("arrivé depuis moins de 7 jours : la date où mes points compteront, ou « pas ce mois-ci »", async () => {
+    const me = { points: 60, today: 10, campPoints: 0, rank: null };
+    await show({ camp: [], me: { ...me, countsAt: new Date("2027-01-20T11:00:00Z") } });
+    expect(screen.getByText(/dans le score de Alpha le 20 janvier à 12:00, après 7 jours/)).toBeTruthy();
+    cleanup();
+    await show({ camp: [], me: { ...me, countsAt: new Date("2027-02-03T11:00:00Z") } });
+    expect(screen.getByText(/n’entreront pas dans son score ce mois-ci/)).toBeTruthy();
   });
 
   it("pas encore commencée, puis terminée avec ma distinction, puis en attente de clôture, puis familles fermées", async () => {

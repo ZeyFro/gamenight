@@ -1,4 +1,8 @@
 /* Guerre des factions V6 : reprend les briques de la V6 (carte, barre, pastille). Seule la corde est nouvelle. */
+/* Un nom de famille peut faire 80 lettres sans espace. */
+html.gn-v5 .v6-factions { overflow-wrap: anywhere; }
+html.gn-v5 .v6-factions .v6-head h2 { min-width: 0; }
+html.gn-v5 .v6-factions .gn-pill { flex: none; }
 html.gn-v5 .v6-rope { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin-bottom: 14px; }
 html.gn-v5 .v6-rope-side { min-width: 0; }
 html.gn-v5 .v6-rope-side:nth-child(2) { text-align: right; }

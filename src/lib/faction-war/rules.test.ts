@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  countContributions, FACTION_DAILY_CAP, factionRewards, factionScore, factionTier, factionWarPeriod, rankFactions, ropePosition, winningFactions,
+  countContributions, FACTION_DAILY_CAP, factionRewards, factionScore, factionTier, factionWarPeriod, livingFactions, rankFactions, ropePosition, winningFactions,
   type FactionEvent, type FactionSource, type FactionStint,
 } from "./rules";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 
 const at = (iso: string) => new Date(iso);
-const START = at("2027-01-01T00:00:00Z");
+const START = at("2026-12-24T00:00:00Z");
+const END = at("2027-01-31T23:00:00Z");
 const event = (userId: string, iso: string, source: FactionSource = "validatedSession", units = 1): FactionEvent => ({ userId, source, units, at: at(iso) });
 const stint = (userId: string, teamId: string, joinedAt = START, leftAt: Date | null = null): FactionStint => ({ userId, teamId, joinedAt, leftAt });
 const team = (teamId: string) => ({ teamId, name: teamId, color: null, emblem: null });
@@ -43,7 +44,7 @@ describe("durée", () => {
 describe("contributions", () => {
   it("plafond du jour, remis à zéro à minuit de Paris et non à minuit UTC", () => {
     const events = [event("a", "2027-01-05T20:00:00Z", "floor", 12), event("a", "2027-01-05T22:30:00Z"), event("a", "2027-01-05T23:30:00Z")];
-    const result = countContributions(events, [stint("a", "x")]);
+    const result = countContributions(events, [stint("a", "x")], END);
     expect(result.onDay("a", "2027-01-05")).toBe(FACTION_DAILY_CAP);
     expect(result.onDay("a", "2027-01-06")).toBe(25);
     expect(result.byMember.get("a")).toBe(FACTION_DAILY_CAP + 25);
@@ -52,14 +53,19 @@ describe("contributions", () => {
   it("changement de famille : chaque action reste au camp du moment, sans double compte ni second plafond", () => {
     const moved = at("2027-01-05T12:00:00Z");
     const events = [event("a", "2027-01-05T10:00:00Z", "floor", 3), event("a", "2027-01-05T14:00:00Z", "floor", 4), event("a", "2027-01-06T14:00:00Z")];
-    const result = countContributions(events, [stint("a", "x", START, moved), stint("a", "y", moved)]);
+    const result = countContributions(events, [stint("a", "x", START, moved), stint("a", "y", moved)], END);
     expect(result.byTeam.get("x")?.get("a")).toBe(30);
     expect(result.byTeam.get("y")?.get("a")).toBe(20 + 25);
     expect(result.byMember.get("a")).toBe(75);
   });
 
+  it("famille en vie : un membre présent à la fin suffit, un départ antérieur non", () => {
+    const end = END;
+    expect([...livingFactions([stint("a", "x", START, new Date(end.getTime() + 1)), stint("b", "y", START, new Date(end.getTime() - 1)), stint("c", "z"), stint("d", "w", end)], end)]).toEqual(["x", "z"]);
+  });
+
   it("sans famille, avant d'y entrer ou entre deux familles : rien", () => {
-    const result = countContributions([event("a", "2027-01-05T10:00:00Z"), event("b", "2027-01-05T10:00:00Z")], [stint("a", "x", at("2027-01-06T00:00:00Z"))]);
+    const result = countContributions([event("a", "2027-01-05T10:00:00Z"), event("b", "2027-01-05T10:00:00Z")], [stint("a", "x", at("2027-01-06T00:00:00Z"))], END);
     expect(result.byMember.size).toBe(0);
   });
 });
@@ -133,7 +139,7 @@ describe("une famille de 10 ne bat pas d'office une famille de 3", () => {
     seed = 2_027;
     for (let i = 0; i < runs; i++) {
       const [ten, three] = [family("ten", 10, big, active), family("three", 3, small, active)];
-      const contributions = countContributions([...ten.events, ...three.events], [...ten.stints, ...three.stints]);
+      const contributions = countContributions([...ten.events, ...three.events], [...ten.stints, ...three.stints], END);
       const winners = winningFactions(rankFactions([team("ten"), team("three")], contributions));
       if (winners.length === 0) won.none += 1;
       else if (winners.includes("ten")) won.big += 1;

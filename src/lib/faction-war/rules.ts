@@ -26,6 +26,15 @@ export const FACTION_WINNER_TITLE = "Vainqueur";
 /** Anti-triche : une famille n'est classée qu'avec 2 membres qui comptent. Seul dans sa famille, on garde ses paliers mais on ne gagne pas la guerre. */
 export const FACTION_MIN_COUNTING_MEMBERS = 2;
 
+/**
+ * Anti-triche (« entrer, marquer, repartir ») : un membre ne compte pour une famille (points, moyenne, minimum de 2) qu'après 7 jours dedans. Ses points des
+ * premiers jours entrent alors d'un coup ; parti avant, il n'aura jamais pesé. Valeur à confirmer par Maxime.
+ */
+export const FACTION_TENURE_DAYS = 7;
+const TENURE_MS = FACTION_TENURE_DAYS * 86_400_000;
+/** Moment où un membre entré à `joinedAt` commence à compter pour sa famille. */
+export const factionCountsAt = (joinedAt: Date): Date => new Date(joinedAt.getTime() + TENURE_MS);
+
 /** Marge avant la clôture : une action de 23 h 59 a le temps d'être enregistrée. */
 export const FACTION_CLOSE_DELAY_MS = 60 * 60 * 1000;
 
@@ -47,7 +56,7 @@ export interface FactionEvent { userId: string; source: FactionSource; units: nu
 export interface FactionStint { userId: string; teamId: string; joinedAt: Date; leftAt: Date | null }
 
 export interface FactionContributions {
-  /** Points gagnés par chacun POUR chaque famille : famille, puis membre. */
+  /** Points gagnés par chacun POUR chaque famille (7 jours dedans au moins) : famille, puis membre. */
   byTeam: Map<string, Map<string, number>>;
   /** Points de chacun, toutes familles confondues : ses paliers. */
   byMember: Map<string, number>;
@@ -57,9 +66,9 @@ export interface FactionContributions {
 
 /**
  * Chaque action va à la famille où était le joueur À CE MOMENT, une seule fois ; sans famille, elle ne compte pas. Le plafond du jour suit le joueur, pas la
- * famille : en changer ne le remet pas à zéro.
+ * famille : en changer ne le remet pas à zéro. `until` : instant présent, ou fin de la guerre si elle est passée ; l'ancienneté se mesure jusque-là.
  */
-export function countContributions(events: readonly FactionEvent[], stints: readonly FactionStint[]): FactionContributions {
+export function countContributions(events: readonly FactionEvent[], stints: readonly FactionStint[], until: Date): FactionContributions {
   const stintsOf = Map.groupBy(stints, ({ userId }) => userId);
   const byTeam = new Map<string, Map<string, number>>();
   const byMember = new Map<string, number>();
@@ -74,10 +83,16 @@ export function countContributions(events: readonly FactionEvent[], stints: read
     if (points <= 0) continue;
     byDay.set(day, today + points);
     byMember.set(userId, (byMember.get(userId) ?? 0) + points);
+    if (factionCountsAt(stint.joinedAt) > (stint.leftAt && stint.leftAt < until ? stint.leftAt : until)) continue;
     const team = byTeam.get(stint.teamId) ?? new Map<string, number>();
     byTeam.set(stint.teamId, team.set(userId, (team.get(userId) ?? 0) + points));
   }
   return { byTeam, byMember, onDay: (userId, dayKey) => byDay.get(`${userId}:${dayKey}`) ?? 0 };
+}
+
+/** Familles qui ont encore un membre à `until` : un départ postérieur à la fin de la guerre n'efface rien. */
+export function livingFactions(stints: readonly FactionStint[], until: Date): Set<string> {
+  return new Set(stints.filter(({ joinedAt, leftAt }) => joinedAt < until && (leftAt === null || leftAt >= until)).map(({ teamId }) => teamId));
 }
 
 export interface Faction { teamId: string; name: string; color: string | null; emblem: string | null }
@@ -91,7 +106,7 @@ export interface FactionStanding extends Faction {
 
 export const factionScore = ({ points, members }: Pick<FactionStanding, "points" | "members">): number => (members === 0 ? 0 : points / members);
 
-/** Classement. `factions` ne contient que les familles qui ont encore un membre actif : une famille vide ou supprimée n'est jamais classée. */
+/** Classement. `factions` ne contient que les familles de `livingFactions` : une famille vide ou supprimée n'est jamais classée. */
 export function rankFactions(factions: readonly Faction[], { byTeam }: Pick<FactionContributions, "byTeam">): FactionStanding[] {
   const rows = factions.map((faction): FactionStanding => {
     const counting = [...(byTeam.get(faction.teamId)?.values() ?? [])].filter((points) => points >= FACTION_COUNTING_POINTS);
