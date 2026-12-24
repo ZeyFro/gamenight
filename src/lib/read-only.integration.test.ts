@@ -193,8 +193,8 @@ describe.skipIf(!TEST_DATABASE_URL)("mode lecture seule (Postgres isolé)", () =
       const own = { ...content, userId: user.id, definitionId: definition.id, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3_600_000) };
       await writable.towerChallengeProgress.create({ data: { communityId: community.id, userId: user.id } });
       await writable.towerChallengeAttempt.createMany({ data: [
-        { ...own, requestKey: "h03-lecture-en-cours", status: "ASSIGNED" },
-        { ...own, requestKey: "h03-lecture-refusee", status: "REJECTED", rejectedAt: new Date() },
+        { ...own, requestKey: "en-cours", status: "ASSIGNED" },
+        { ...own, requestKey: "refusee", status: "REJECTED", rejectedAt: new Date() },
       ] });
       try {
         const { getTowerChallengeState } = await import("@/lib/tower-challenges");
