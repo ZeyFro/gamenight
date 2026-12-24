@@ -24,13 +24,13 @@ Commencé le 24/12/2026. Tenu par la session principale, sur `claude/tout-reuni`
 | 13 | Annonce Discord des nouveautés (V01) | PR, relue | #1037 | d1501b48 | base à faire passer sur main |
 | 14 | Hors Vercel et Neon (H04) | sur main | #1038 | a00a1f7a | essai sur le serveur maison |
 | 15 | Lecture seule (H03) | PR, à corriger | #1045 | 05fffc68 | bloquant : accueil et Tour en pause |
-| 16 | Tâches planifiées du serveur (H02) | en cours | | | branche `claude/h02-taches` |
+| 16 | Tâches planifiées du serveur (H02) | PR | #1048 | | rapport et relecture ; base `claude/h03-lecture-seule` |
 | 17 | app.env, copie, charge, sonde (H01, H03, H05) | à faire | | | |
 | 18 | Guide du jour J | à faire | | | |
 | 21 | Oubli : salle des trophées et statut du moment (V05) | à faire | | | migration 20261224140000 si besoin |
 | 22 | Oubli : carte d'amitié et cosmétiques en duo (R09) | à faire | | | |
 | 24 | Victoires en équipe (tournois) | PR, relue « prête » | #1043 | 3c12b63f | rattrapage à lancer après déploiement |
-| 30 | Retouches téléphone V6 | PR | #1048 | | rapport attendu |
+| 30 | Retouches téléphone V6 | en cours | | | branche `claude/retouches-telephone-v6` |
 | 23 | Menu et documentation communs aux lots | à faire | | | en dernier |
 | 19 | Tests complets | à faire | | | |
 | 20 | Bilan final | à faire | | | |
