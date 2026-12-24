@@ -43,6 +43,7 @@ import { runTeamSpaceAction, type TeamSpaceIntent } from "@/lib/discord-team-spa
 import { runBoosterSyncAction } from "@/lib/booster-support-runner";
 import { runProjectSpaceAction, type ProjectSpaceIntent } from "@/lib/project-space-runner";
 import { runRoleCreationAction } from "@/lib/discord-role-autocreate";
+import { runRankRoleAction } from "@/lib/discord-rank-roles-runner";
 import { runChampionRoleAction } from "@/lib/tower-season-champion-role-runner";
 import { runPlayerClassifiedForumAction } from "@/lib/player-classified-forum-runner";
 import type { PlayerClassifiedForumIntent } from "@/lib/player-classified-forum";
@@ -284,6 +285,15 @@ export type ResolvedAction =
       intent: "grant" | "revoke";
       awardId: string;
       communityId: string;
+    }
+  | {
+      /** Rôles de rang de la Tour et de grade GameNight d'UN membre (E04, DISCORD_RANK_ROLES_ENABLED) : pose et retrait par
+       * `runRankRoleAction`, jamais de création de rôle. Réservée au résolveur `rankRoleResolver`
+       * (ADMIN / DISCORD_RANK_ROLE_SYNC), hors essai seulement. */
+      kind: "sync_rank_role";
+      intent: "sync" | "rollback";
+      communityId: string;
+      userId: string;
     }
   | {
       /** Espace temporaire d'une soirée (fil privé + vocal privé) : création à T-30 min,
@@ -754,6 +764,12 @@ export async function performDiscordAction(
     case "sync_champion_role": {
       return mapDiscordResult(
         await runChampionRoleAction({ intent: action.intent, awardId: action.awardId, communityId: action.communityId }, deadline, undefined, now),
+        () => ({})
+      );
+    }
+    case "sync_rank_role": {
+      return mapDiscordResult(
+        await runRankRoleAction({ intent: action.intent, communityId: action.communityId, userId: action.userId }, deadline),
         () => ({})
       );
     }

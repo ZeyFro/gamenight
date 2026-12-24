@@ -14,6 +14,7 @@ import { isCommunityAdminEnabled } from "@/lib/community-admin";
 import { pageMetadata } from "@/lib/page-title";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import Link from "next/link";
+import { rankRolesEnabled } from "@/lib/discord-rank-roles-rules";
 import { adminDashboardV2Enabled } from "@/lib/admin-dashboard-v2";
 import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 
@@ -71,6 +72,11 @@ export default async function AdminPage({
         {isTowerIrregularGrantsEnabled() && (
           <Link href="/admin/tower-irregular" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
             Grade Irregular →
+          </Link>
+        )}
+        {rankRolesEnabled() && (
+          <Link href="/admin/roles-discord" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
+            Rangs et grades sur Discord →
           </Link>
         )}
         {adminDashboardV2Enabled() && (
