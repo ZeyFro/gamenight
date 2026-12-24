@@ -103,6 +103,7 @@ Le TCG donne l'article (`grantBoosterInTx`, `grantCardInTx` : [CARTES_OCTROI_BOU
 | `TCG_ENABLED` éteint | `disabled` | non |
 | Nombre déjà acheté différent de `alreadyPurchased` (double clic, page périmée) | `already_owned` | non |
 | 3 boosters ou 1 carte déjà achetés cette semaine | `limit_reached` | non |
+| Booster alors qu'aucune carte n'est tirable ([BOOSTERS_SANS_CARTE.md](BOOSTERS_SANS_CARTE.md)) | `no_cards` | non |
 | Carte absente, inactive, exclusive ou qui n'est plus Légendaire (`isEligibleWeeklyCard`) | `invalid` | non |
 | Octroi refusé : `tcg_disabled` | `disabled` | annulé |
 | Octroi refusé : `already_granted` | `already_owned` | annulé |

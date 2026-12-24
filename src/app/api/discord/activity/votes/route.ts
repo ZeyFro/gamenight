@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { accessibleSessionWhere } from "@/lib/session-access";
@@ -16,7 +17,7 @@ async function context(request: Request) {
   if (disabled()) return null;
   const accessToken = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
   if (!accessToken || accessToken.length > 4096) return null;
-  const identityResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  const identityResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: externalSignal() });
   if (!identityResponse.ok) return null;
   const identity: unknown = await identityResponse.json();
   const discordId = typeof identity === "object" && identity !== null && "id" in identity && typeof identity.id === "string" ? identity.id : "";

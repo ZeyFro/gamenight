@@ -20,12 +20,19 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+/** Un seul processus = un seul pool : taille fixe si l'URL ne la donne pas, plutôt que « nombre de cœurs × 2 + 1 ». */
+export const NATIVE_CONNECTION_LIMIT = 10;
+export function withConnectionLimit(raw: string | undefined): string | undefined {
+  if (!raw || /[?&]connection_limit=/.test(raw)) return raw;
+  return `${raw}${raw.includes("?") ? "&" : "?"}connection_limit=${NATIVE_CONNECTION_LIMIT}`;
+}
+
 // Serveur maison : `DATABASE_DRIVER=native` parle à un PostgreSQL ordinaire avec le
 // moteur Prisma. Absent ou toute autre valeur : adaptateur Neon, comme sur Vercel.
 const options: Prisma.PrismaClientOptions = testDatabaseUrl
   ? { datasourceUrl: testDatabaseUrl }
   : process.env.DATABASE_DRIVER === "native"
-    ? {}
+    ? { datasourceUrl: withConnectionLimit(process.env.DATABASE_URL) }
     : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
 export const prisma = globalForPrisma.prisma ?? new PrismaClient(options);
 

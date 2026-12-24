@@ -22,6 +22,7 @@ export type StudioStatus =
   | "owned"
   | "sale" // en vente maintenant, au prix `price`
   | "sold" // booster ou carte : limite de la semaine atteinte
+  | "soon" // booster : aucune carte tirable, l'achat est fermé
   | "later" // aura absente de la semaine : s'essaie, ne s'achète pas
   | "earn" // se gagne, avec une condition réelle
   | "unavailable"; // aucun moyen de l'obtenir aujourd'hui : rien n'est promis
@@ -37,7 +38,7 @@ export interface StudioItem {
   value: string | null;
   rarity: AuraRarity;
   status: StudioStatus;
-  /** Prix demandé, seulement si l'article est en vente maintenant. */
+  /** Prix demandé, seulement si l'article est en vente maintenant ou le sera (`soon`). */
   price: number | null;
   /** Condition d'obtention, ou raison pour laquelle rien ne peut être fait. */
   hint: string | null;
@@ -128,10 +129,11 @@ export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, 
   for (const offer of offers.values()) {
     if (offer.cosmetic) continue;
     const sold = offer.purchased >= offer.limit;
+    const soon = offer.buyBlocker?.code === "no_cards";
     items.push({
       id: offer.id, kind: "WEEKLY_EXTRA", tab: "", typeLabel: offer.typeLabel, name: offer.name, description: offer.description, value: null,
-      rarity: offer.rarity ?? "COMMON", status: sold ? "sold" : "sale", price: sold ? null : offer.priceXp,
-      hint: sold ? offer.buyBlocker?.message ?? null : null, inWeek: true, offer: { id: offer.id, purchased: offer.purchased, limit: offer.limit },
+      rarity: offer.rarity ?? "COMMON", status: sold ? "sold" : soon ? "soon" : "sale", price: sold ? null : offer.priceXp,
+      hint: sold || soon ? offer.buyBlocker?.message ?? null : null, inWeek: true, offer: { id: offer.id, purchased: offer.purchased, limit: offer.limit },
       image: offer.card?.image ?? null, canEquip: false,
     });
   }

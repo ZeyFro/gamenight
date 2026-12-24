@@ -37,6 +37,7 @@ describe("cibles tactiles marquées gn-touch-target + relative", () => {
     ["components/BibliothequeGrid.tsx", 2],
     ["components/CopyProfileLinkButton.tsx", 2],
     ["app/profil/layout.tsx", 2],
+    ["app/profil/defis/page.tsx", 1],
   ];
   it.each(cases)("%s", (file, min) => {
     const src = read(file);
