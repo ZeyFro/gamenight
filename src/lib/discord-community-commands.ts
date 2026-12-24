@@ -3,6 +3,7 @@ import { isCardsCommandEnabled } from "@/lib/discord-cards-command";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
+import { isAssistantEnabled } from "@/lib/assistant/config";
 import { logger } from "@/lib/logger";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 import { editSetupResponse } from "@/lib/discord-rest";
@@ -91,6 +92,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/soiree\` — soirées : \`liste\`, \`voir\`, \`creer\`, \`rejoindre\`, \`quitter\` (${state(flags.sessions)}).`,
     `• \`/tournoi\` — tournois : \`liste\`, \`voir\`, \`inscription\`, \`desinscription\`, \`mes-inscriptions\` (${state(flags.tournaments)}).`,
     `• \`/joueurs\` — recherche de partenaires : \`chercher\`, \`annonces\`, \`mes-annonces\`, \`publier\`, \`retirer\` (${state(flags.players)}).`,
+    ...(isAssistantEnabled(env) ? ["• `/assistant` : demande un jeu, une soirée ou de l’aide avec une phrase simple. Réponse visible par toi seul."] : []),
     "**Réservé à la modération**",
     `• \`/gamenight setup\` — activer GameNight sur le serveur (${state(flags.setup)}).`,
     "• \`/tower-admin\` — catalogue des défis The Tower et retrait du défi solo d'un joueur.",

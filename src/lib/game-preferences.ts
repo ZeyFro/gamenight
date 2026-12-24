@@ -39,14 +39,14 @@ export function matchesGameCategory(game: SuggestibleGame, category: string): bo
   return expected ? expected.some(value => values.includes(value)) : null;
 }
 /** Les refus de jeux nommés sont filtrés en SQL avant ce classement. */
-export function rankGameSuggestions(games: SuggestibleGame[], tastes: GameTaste[]) {
+export function rankGameSuggestions(games: SuggestibleGame[], tastes: GameTaste[], playerCount = tastes.length) {
   const suggestions: Array<{ id: string; name: string; preferredByCount: number; capacityKnown: boolean }> = [];
   let unknownMetadataCount = 0;
   if (!tastes.length) return { suggestions, unknownMetadataCount };
   const refusedCategories = [...new Set(tastes.flatMap(taste => taste.refusedGameCategories))];
   const relevantCategories = [...new Set([...refusedCategories, ...tastes.flatMap(taste => taste.preferredGameCategories)])];
   for (const game of games) {
-    if ((game.minPlayers !== null && tastes.length < game.minPlayers) || (game.maxPlayers !== null && tastes.length > game.maxPlayers)) continue;
+    if ((game.minPlayers !== null && playerCount < game.minPlayers) || (game.maxPlayers !== null && playerCount > game.maxPlayers)) continue;
     const matches = new Map(relevantCategories.map(category => [category, matchesGameCategory(game, category)]));
     const checks = refusedCategories.map(category => matches.get(category) ?? null);
     if (checks.includes(true)) continue;
