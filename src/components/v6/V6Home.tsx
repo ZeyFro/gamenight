@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TowerHero } from "@/components/app/TowerHero";
 import { IdentityCard } from "@/components/app/IdentityCard";
 import { WhatsNewSeenMarker } from "@/components/app/WhatsNewSeenMarker";
+import { V6UpdatesLink } from "@/components/v6/V6Updates";
 import { BoosterPackArt } from "@/components/cartes/TowerArt";
 import { TargetIcon } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
@@ -106,7 +107,7 @@ export function V6Home({ viewerId, identity, session, availability, boosters, mi
       </div>
 
       {news.length > 0 && (
-        <Panel title="Du nouveau dans la Tour">
+        <Panel title="Du nouveau dans la Tour" aside={<V6UpdatesLink />}>
           {newsLatestAt && <WhatsNewSeenMarker latestAt={newsLatestAt} />}
           <ul className="v6-news">{news.map((n) => <li key={n.key}><Link href={n.href} prefetch={false}><b>{n.title}</b><small>{n.isNew && <span className="v6-new">Nouveau · </span>}{n.text}</small></Link></li>)}</ul>
         </Panel>
