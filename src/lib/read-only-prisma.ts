@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { ReadOnlyError } from "@/lib/read-only";
 
-/** Seules lectures permises. Toute opération inconnue (nouvelle version de Prisma) est refusée. */
+/** Seules lectures permises, avec `$queryRaw` paramétré. Le SQL brut non paramétré est refusé en entier, même pour lire. Toute opération inconnue (nouvelle version de Prisma) est refusée. */
 const READS = new Set([
   "findUnique", "findUniqueOrThrow", "findFirst", "findFirstOrThrow", "findMany", "count", "aggregate", "groupBy",
 ]);
@@ -31,14 +31,12 @@ const SHARE_LOCK = /\bFOR\s+(?:KEY\s+)?SHARE\b(?:\s+OF\s+"?\w+"?(?:\s*,\s*"?\w+"
  * `FOR UPDATE` annonce une écriture et reste refusé.
  */
 function withoutShareLocks(args: unknown): unknown {
-  if (Array.isArray(args)) return typeof args[0] === "string" ? [args[0].replace(SHARE_LOCK, ""), ...args.slice(1)] : args;
   const { strings, values } = (args ?? {}) as { strings?: string[]; values?: unknown[] };
   return Array.isArray(strings) && Array.isArray(values) ? Prisma.sql(strings.map((part) => part.replace(SHARE_LOCK, "")), ...values) : args;
 }
 
-/** Texte SQL d'un `$queryRaw` (objet `Sql`) ou d'un `$queryRawUnsafe` (tableau). Forme inconnue : chaîne vide, donc refus. */
+/** Texte SQL d'un `$queryRaw` paramétré (objet `Sql`). Forme inconnue : chaîne vide, donc refus. */
 function rawSql(args: unknown): string {
-  if (Array.isArray(args)) return typeof args[0] === "string" ? args[0] : "";
   const strings = (args as { strings?: unknown } | null)?.strings;
   return Array.isArray(strings) ? strings.join(" $ ") : "";
 }
@@ -52,9 +50,9 @@ export function guardReadOnly(client: PrismaClient): PrismaClient {
     name: "read-only",
     query: {
       $allOperations({ model, operation, args, query }) {
-        const safeArgs = operation.startsWith("$queryRaw") ? (withoutShareLocks(args) as typeof args) : args;
+        const safeArgs = operation === "$queryRaw" ? (withoutShareLocks(args) as typeof args) : args;
         const sql = model ? "" : rawSql(safeArgs);
-        const allowed = model ? READS.has(operation) : operation.startsWith("$queryRaw") && isReadOnlySql(sql);
+        const allowed = model ? READS.has(operation) : operation === "$queryRaw" && isReadOnlySql(sql);
         // Le modèle SQL (jamais ses valeurs) suffit à retrouver l'appel dans les journaux.
         if (!allowed) throw new ReadOnlyError(model ? `${model}.${operation}` : `${operation} ${sql.replace(/\s+/g, " ").trim().slice(0, 120)}`);
         return query(safeArgs);
