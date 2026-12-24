@@ -1,4 +1,7 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { V6YearRecap } from "@/components/v6/V6YearRecap";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 const queries = vi.hoisted(() => ({ count: 0 }));
@@ -95,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     // La seule soirée sans moi n'est pas comptée ; à trois, elles le sont.
     expect(await server()).toBeNull();
     for (const day of ["04", "05"]) await night(`2026-06-${day}T21:00:00Z`, [pal]);
-    expect(await server()).toMatchObject({ nights: 5, players: 2 });
+    expect(await server()).toMatchObject({ nights: 5 });
   });
 
   it("une soirée effacée ne reste que par son résultat, sans ses autres joueurs", async () => {
@@ -117,7 +120,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     await db.towerChallengeProgress.create({ data: { communityId, userId: hidden, floorsClimbed: 3 } });
     const [recap, all] = [await mine(), await server()];
     expect(recap).toMatchObject({ nights: 3, companions: [{ id: rude, name: "Joueur masqué", avatar: null }], moments: { biggest: 2 } });
-    expect(all).toMatchObject({ nights: 3, players: 2, viewerHidden: false });
+    expect(all).toMatchObject({ nights: 3, regulars: [{ id: rude }, { id: me }], viewerHidden: false });
     expect(JSON.stringify([recap, all])).not.toMatch(/cachottier|parti|connard/);
     // Le joueur masqué garde son propre bilan.
     expect(await mine(2026, hidden)).toMatchObject({ nights: 2 });
@@ -150,7 +153,23 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     expect(JSON.stringify(seen)).not.toMatch(/secret|pote|moi/);
     // Trois soirées sans lui : plus aucune n'est reconnaissable.
     for (const day of ["04", "05"]) await night(`2026-07-${day}T21:00:00Z`, [me, pal], { visibility: "PRIVATE", game: secret });
-    expect(await server(c)).toMatchObject({ nights: 6, games: [{ name: "Jeu secret", nights: 5 }], moments: { month: { month: 6, nights: 5 }, table: 2 } });
+    expect(await server(c)).toMatchObject({ nights: 5, games: [{ name: "Jeu secret", nights: 5 }], moments: { months: { list: [6], nights: 5 }, table: 2 } });
+  });
+
+  it("une soirée privée de plus ne change l'écran ni d'un absent, ni entre deux lecteurs", async () => {
+    const [a, b, c] = [await member("a"), await member("b"), await member("c")];
+    const secret = (await db.game.create({ data: { name: "Jeu secret", source: "MANUAL", addedById: me } })).id;
+    /** Tout l'écran du serveur, texte à copier compris ; « (toi) » seul dépend du lecteur. */
+    const page = async (userId: string) => renderToStaticMarkup(V6YearRecap({ data: (await svc.getYearRecap({ userId, communityId }, "serveur", 2026, NOW))! })).replace(" (toi)", "");
+    for (const day of ["01", "02", "03"]) await night(`2026-05-${day}T21:00:00Z`, [a, b]);
+    const before = await page(c);
+    expect(before).toContain("Portal");
+    await night("2026-06-01T21:00:00Z", [a, b], { visibility: "PRIVATE", game: secret });
+    expect(await page(c)).toBe(before); // (a) entre les cartes
+    await db.session.deleteMany();
+    for (const day of ["01", "02", "03"]) await night(`2026-05-${day}T21:00:00Z`, [a, b, me]);
+    await night("2026-06-01T21:00:00Z", [a, b], { visibility: "PRIVATE", game: secret });
+    expect(await page(me)).toBe(await page(c)); // (b) entre lecteurs : l'un compte 3, l'autre 4
   });
 
   it("Tour, grade, badges, cartes : seulement l'année demandée, seulement les miens", async () => {
