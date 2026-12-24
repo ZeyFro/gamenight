@@ -192,3 +192,29 @@ describe("boutique V6", () => {
     expect(document.querySelector(".v6-shelf .v6-tabs")).toBeTruthy();
   });
 });
+
+describe("aperçu de la boutique sur téléphone", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
+  });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("se réduit une fois collé en haut et défilé, puis reprend sa taille en remontant", () => {
+    show();
+    const aside = screen.getByRole("complementary", { name: "Essayage" });
+    let top = 300;
+    Object.defineProperty(aside, "offsetHeight", { get: () => (aside.hasAttribute("data-compact") ? 64 : 200) });
+    aside.parentElement!.getBoundingClientRect = () => ({ top } as DOMRect);
+    const scrollTo = (value: number) => { top = value; fireEvent.scroll(window); };
+    scrollTo(72); // vient de se coller : encore en grand
+    expect(aside.hasAttribute("data-compact")).toBe(false);
+    scrollTo(-100);
+    expect(aside.hasAttribute("data-compact")).toBe(true);
+    // La place libérée est rendue au rayon : la page ne saute pas.
+    expect(aside.parentElement!.style.getPropertyValue("--v6-try-freed")).toBe("136px");
+    scrollTo(72);
+    expect(aside.hasAttribute("data-compact")).toBe(false);
+    expect(aside.parentElement!.style.getPropertyValue("--v6-try-freed")).toBe("0px");
+  });
+});

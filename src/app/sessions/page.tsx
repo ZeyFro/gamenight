@@ -211,14 +211,6 @@ export default async function SessionsPage({
               Durées vocales
             </ButtonLink>
           )}
-          {/* Roue du gambling (Sprint 3) — accès depuis /sessions, cf. spec. */}
-          <ButtonLink href="/roulette" variant="secondary" size="sm">
-            🎰 Roulette
-          </ButtonLink>
-          {/* Tournois bracket (Sprint 5) — même logique de découvrabilité. */}
-          <ButtonLink href="/tournois" variant="secondary" size="sm">
-            🏆 Tournois
-          </ButtonLink>
           {/* V2 — "Jouer maintenant", même logique de découvrabilité —
               distinct d'une soirée planifiée ET de la roulette. */}
           <ButtonLink href="/jouer-maintenant" variant="secondary" size="sm">
