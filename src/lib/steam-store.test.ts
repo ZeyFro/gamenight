@@ -17,7 +17,7 @@ describe("prix Steam explicitement typé", () => {
     expect(await fetchSteamStoreDetails(620,{signal,countryCode:"fr"})).toMatchObject({ isFree: false, priceFormatted: "19,99€", initialPriceFormatted: "39,99€", discountPercent: 50, priceCurrency: "EUR", isCoop: true });
     expect(fetcher).toHaveBeenCalledWith("https://store.steampowered.com/api/appdetails?appids=620&l=french&cc=fr",{signal});
     await fetchSteamStoreDetails(620);
-    expect(fetcher).toHaveBeenLastCalledWith("https://store.steampowered.com/api/appdetails?appids=620&l=french",{signal:undefined});
+    expect(fetcher).toHaveBeenLastCalledWith("https://store.steampowered.com/api/appdetails?appids=620&l=french",{signal:expect.any(AbortSignal)});
   });
   it("ne remplace pas le statut explicite par une promotion à zéro, et borne le texte reçu", async () => {
     respond({ is_free: false, price_overview: { final_formatted: "0€", currency: "EUR" } }); expect(await fetchSteamStoreDetails(620)).toMatchObject({ isFree: false, priceFormatted: "0€" });
