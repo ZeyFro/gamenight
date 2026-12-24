@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { awardXp } from "@/lib/xp-actions";
 import { announceBadgeUnlocked } from "@/lib/discord-badge-unlocked";
 import { createNotification } from "@/lib/notifications";
+import { countTournamentWins } from "@/lib/tournament-wins";
 export { BADGE_XP_BY_RARITY, RARITY_LABELS, CATEGORY_LABELS } from "@/lib/badge-rarity";
 
 /**
@@ -268,10 +269,9 @@ export async function checkBetBadges(userId: string, communityId: string | null)
  * `SessionResult`/`SuperlativeAward`/`Pronostic`/`XpBet`, aucune autre
  * lecture durable n'en dépend — voir docs/archive/README_IMPLEMENTATION_HISTORY_2026-10.md) : ces deux critères ne
  * peuvent donc plus compter des lignes live.
- *   - `tournamentsWon` — compte les `XpEvent` `TOURNAMENT_RESULT` dont le
- *     `sourceId` finit par `:1st` (posé UNIQUEMENT pour le champion, voir
- *     `announceTournamentFinalization`, tournaments.ts) — déjà durable,
- *     aucun nouveau champ nécessaire.
+ *   - `tournamentsWon` — `countTournamentWins` (tournament-wins.ts) :
+ *     victoires seul ET en équipe, registre d'XP (durable) et tournois
+ *     encore en base réunis sans double compte.
  *   - `tournamentsParticipated` — `CommunityMemberStats.tournamentsParticipatedCount`,
  *     résumé durable MINIMAL maintenu à l'inscription/désinscription (voir
  *     `registerForTournamentAction`/`unregisterFromTournamentAction`,
@@ -279,9 +279,8 @@ export async function checkBetBadges(userId: string, communityId: string | null)
  */
 export async function checkTournamentBadges(userId: string, communityId: string | null): Promise<void> {
   const id = await statsCommunityIdForSession(communityId);
-  const scopedDb = await scopedPrismaForCommunityId(id);
   const [won, stats] = await Promise.all([
-    scopedDb.xpEvent.count({ where: { communityId: id, userId, reason: "TOURNAMENT_RESULT", sourceId: { endsWith: ":1st" } } }),
+    countTournamentWins(userId, id),
     getMemberStats(userId, id),
   ]);
   await unlockMatchingBadges(userId, id, {

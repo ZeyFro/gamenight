@@ -12,6 +12,7 @@ import { nightLabel, xpBySession, type ProfileNight } from "@/lib/profile-v6-rul
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { isTcgUsagesActive } from "@/lib/tcg/config";
 import { readProfileCards } from "@/lib/tcg/screen-reads";
+import { countTournamentWins } from "@/lib/tournament-wins";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { nowMs, wallClockNow } from "@/lib/wallclock";
@@ -42,7 +43,7 @@ async function load(user: ProfileMember, communityId: string | null) {
     scopedDb.xpEvent.groupBy({ by: ["reason"], where: { ...mine, reason: { in: ["CREATE_SESSION", "PARTICIPATE", "VOTE", "CHALLENGE_COMPLETE"] } }, _count: { _all: true } }),
     scopedDb.userGame.count({ where: { userId: user.id, owned: true } }),
     scopedDb.superlativeAward.count({ where: { winnerUserId: user.id } }),
-    scopedDb.xpEvent.count({ where: { ...mine, reason: "TOURNAMENT_RESULT", sourceId: { endsWith: ":1st" } } }),
+    communityId ? countTournamentWins(user.id, communityId) : 0,
     scopedDb.xpBet.groupBy({ by: ["allIn"], where: { voterId: user.id, won: true }, _count: { _all: true } }),
     scopedDb.badge.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, description: true, active: true, criteria: true } }),
     scopedDb.userBadge.findMany({ where: mine, select: { badgeId: true } }),
