@@ -160,7 +160,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
             className="banner-ken-burns h-40 w-full sm:h-56 md:h-64"
           />
         )}
-        <div className="absolute right-4 top-4 flex max-w-[calc(100%-2rem)] flex-wrap justify-end gap-2">
+        <div className="gn-profile-cover-actions absolute right-4 top-4 flex max-w-[calc(100%-2rem)] flex-wrap justify-end gap-2">
           <CopyProfileLinkButton userId={user.id} />
           <ProfileEditLinks />
         </div>
