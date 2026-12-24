@@ -1,0 +1,10 @@
+[Unit]
+Description=GameNight : horaire de monthly-tasks
+
+[Timer]
+OnCalendar=*-*-* 03:10:00 Europe/Paris
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

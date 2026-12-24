@@ -1,0 +1,16 @@
+[Unit]
+Description=GameNight : tâche planifiée %i
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+# oneshot : systemd ne relance jamais une tâche tant que la précédente n'a pas rendu la main.
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/gn/depot/deploy/taches/appeler.sh %i
+TimeoutStartSec=420s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
