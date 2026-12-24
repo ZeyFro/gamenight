@@ -33,6 +33,8 @@ import {
  * fonctionnels restent indépendants de cette authentification.
  */
 export const maxDuration = 60;
+/** Marge sous `maxDuration` et sous le bail du verrou : hors Vercel, seul ce budget arrête la boucle. */
+const TIME_BUDGET_MS = 45_000;
 
 /**
  * Fix bug remonté (cron "Rappels" en Échec + Inactif sur cron-job.org
@@ -124,6 +126,7 @@ export async function GET(request: Request) {
     );
   }
 
+  const startedAt = Date.now();
   try {
     const now = wallClockNow();
     const sessions = await prisma.session.findMany({
@@ -146,6 +149,10 @@ export async function GET(request: Request) {
     const staleSkipped: string[] = [];
 
     for (const session of sessions) {
+      if (Date.now() - startedAt >= TIME_BUDGET_MS) {
+        logger.warn("cron:reminders", "Budget de temps atteint : rappels restants au prochain passage.");
+        break;
+      }
       // `createdAt` est un vrai instant UTC ; `date` et `now` sont en horloge murale.
       const { toSend, toResolveWithoutSending } = computeTimingsDue(
         { ...session, createdAt: toWallClock(session.createdAt) },

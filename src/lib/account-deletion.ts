@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
@@ -62,20 +63,20 @@ export const defaultAccountBlobOps: AccountBlobOps = {
     const urls: string[] = [];
     let cursor: string | undefined;
     do {
-      const page = await list({ prefix, cursor });
+      const page = await list({ prefix, cursor, abortSignal: externalSignal() });
       urls.push(...page.blobs.map((blob) => blob.url));
       cursor = page.hasMore ? page.cursor : undefined;
     } while (cursor);
     return urls;
   },
   async deletePublic(urls) {
-    if (urls.length > 0) await del(urls);
+    if (urls.length > 0) await del(urls, { abortSignal: externalSignal() });
   },
   async deletePrivate(pathnames) {
     if (pathnames.length === 0) return;
     const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
     if (!token) throw new AccountBlobUnavailableError("SESSION_MEDIA_BLOB_TOKEN absent : les médias de galerie ne peuvent pas être supprimés.");
-    await del(pathnames, { token });
+    await del(pathnames, { token, abortSignal: externalSignal() });
   },
 };
 
