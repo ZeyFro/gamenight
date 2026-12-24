@@ -1,3 +1,4 @@
+import { publicLink } from "@/lib/app-url";
 import { communityMemberUserWhere, isMemberOfCommunity } from "@/lib/community-isolation";
 import { buildTournamentThreadName } from "@/lib/discord-thread-name";
 import { notificationEventMatchesSource } from "@/lib/notification-delivery";
@@ -636,8 +637,7 @@ async function loadTournament(tournamentId: string): Promise<TournamentWithMatch
 }
 
 function absoluteTournamentUrl(tournamentId: string): string {
-  const base = (process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  return `${base}/tournois/${tournamentId}`;
+  return publicLink(`/tournois/${tournamentId}`);
 }
 
 interface AnnounceRendering {

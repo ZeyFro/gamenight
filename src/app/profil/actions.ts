@@ -1,5 +1,6 @@
 "use server";
 
+import { EXTERNAL_UPLOAD_TIMEOUT_MS } from "@/lib/external-timeout";
 import { put } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -233,6 +234,7 @@ export async function uploadBannerAction(formData: FormData) {
 
   const previousUrl = user.bannerUrl;
   const blob = await put(buildBannerBlobPathname(user.id, extension), file, {
+    abortSignal: AbortSignal.timeout(EXTERNAL_UPLOAD_TIMEOUT_MS),
     access: "public",
     addRandomSuffix: true,
     contentType: detectedMime,

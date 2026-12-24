@@ -210,7 +210,7 @@ describe.skipIf(!url)("défis Tower simples : tirage annoncé, preuve du site, v
     expect((await api.submitTowerChallengeProofFromSite({ communityId, userId: voter, attemptId, publicationConsent: false })).status).toBe("UNAVAILABLE");
     expect((await api.submitTowerChallengeProofFromSite({ communityId: otherCommunityId, userId: outsider, attemptId, publicationConsent: false })).status).toBe("UNAVAILABLE");
     expect((await images.removeTowerProofImage({ communityId, userId: author, attemptId, path: stored.path })).status).toBe("REMOVED");
-    expect(blob.del).toHaveBeenCalledWith(stored.path, { token: "test-private-token" });
+    expect(blob.del).toHaveBeenCalledWith(stored.path, { token: "test-private-token", abortSignal: expect.any(AbortSignal) });
     // Sans image, pas d'envoi.
     expect((await api.submitTowerChallengeProofFromSite({ communityId, userId: author, attemptId, publicationConsent: false })).status).toBe("NO_IMAGE");
   });

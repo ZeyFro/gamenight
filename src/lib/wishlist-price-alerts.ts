@@ -135,7 +135,7 @@ export async function checkWishlistSteamPriceAlerts(): Promise<{ checked: number
       notified += result.results.filter((item) => item.status === "fulfilled" && item.value).length;
     }
   } finally {
-    await releaseCronLock(lock.token);
+    await releaseCronLock(lock.token, STEAM_PRICE_ALERT_CRON_LOCK);
   }
 
   logger.info("wishlist-price-alerts", `${checked} entrée(s) vérifiée(s), ${notified} alerte(s) in-app.`);

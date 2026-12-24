@@ -26,9 +26,12 @@ import { logger } from "@/lib/logger";
  * tuée par la plateforme, donc un verrou plus vieux que ce bail ne peut
  * correspondre qu'à une exécution déjà morte.
  *
- * Limite assumée et documentée (pas de solution — impossible avec un
- * simple verrou à bail sans mécanisme de renouvellement/heartbeat, hors
- * scope de ce fix) : si une exécution dépasse elle-même le bail (dans les
+ * Hors Vercel, rien ne tue une exécution lente : `acquireCronLock` renouvelle
+ * alors le bail tant qu'elle tourne (`startLeaseRenewal`), au plus
+ * `MAX_RENEWAL_MS` pour qu'un appel bloqué ne garde pas le verrou à vie. Un
+ * processus mort ne renouvelle plus : le bail expire normalement.
+ *
+ * Limite assumée sur Vercel (pas de renouvellement) : si une exécution dépasse elle-même le bail (dans les
  * faits jamais plus de 60s, le `maxDuration` de la route), une exécution suivante
  * peut reprendre la main AVANT que la première ne se termine — un
  * doublon Discord reste alors possible pour les rappels encore en cours
@@ -57,6 +60,33 @@ export function isLockAvailable(
 ): boolean {
   if (lockedAt === null) return true;
   return now.getTime() - lockedAt.getTime() > leaseMs;
+}
+
+/** Durée maximale de renouvellement d'un verrou ; au-delà, il expire comme avant. */
+export const MAX_RENEWAL_MS = 10 * 60_000;
+const renewals = new Map<string, ReturnType<typeof setInterval>>();
+
+function stopLeaseRenewal(token: string): void {
+  clearInterval(renewals.get(token));
+  renewals.delete(token);
+}
+
+function startLeaseRenewal(name: string, token: string, leaseMs: number): void {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return;
+  const startedAt = Date.now();
+  const timer = setInterval(() => {
+    if (Date.now() - startedAt > MAX_RENEWAL_MS) {
+      logger.warn("cron-lock", `Verrou "${name}" tenu depuis trop longtemps : renouvellement arrêté.`);
+      stopLeaseRenewal(token);
+      return;
+    }
+    prisma.cronLock.updateMany({ where: { name, token }, data: { lockedAt: new Date() } }).then(
+      ({ count }) => { if (count === 0) stopLeaseRenewal(token); },
+      (error: unknown) => logger.error("cron-lock", error, { name, step: "renew" })
+    );
+  }, leaseMs / 3);
+  timer.unref();
+  renewals.set(token, timer);
 }
 
 export type CronLockAcquireResult =
@@ -91,6 +121,7 @@ export async function acquireCronLock(
   });
 
   if (claim.count === 1) {
+    startLeaseRenewal(name, token, leaseMs);
     return { acquired: true, token };
   }
 
@@ -119,6 +150,7 @@ export async function releaseCronLock(
   token: string,
   name: string = CRON_LOCK_NAME
 ): Promise<void> {
+  stopLeaseRenewal(token);
   const released = await prisma.cronLock.updateMany({
     where: { name, token },
     data: { lockedAt: null, token: null },
