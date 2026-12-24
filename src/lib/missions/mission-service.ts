@@ -6,7 +6,7 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
-import { isTcgEnabled } from "@/lib/tcg/config";
+import { isCardTradesActive, isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
 import { EMPTY_MISSION_CONTEXT, getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
@@ -107,7 +107,7 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
   for (const row of balances) fragments[row.rarity] = row.amount;
   const facts = deriveTcgFacts(inventory.map(r => ({ rarity: r.card.rarity, quantity: r.quantity, metadata: r.card.metadata })), fragments, catalogue);
   let hasFriend = false;
-  if (facts.hasTradableSpare) {
+  if (facts.hasTradableSpare && isCardTradesActive()) {
     const friendships = await prisma.friendship.findMany({
       where: { status: "ACCEPTED", OR: [{ requesterId: userId }, { addresseeId: userId }] },
       select: { requesterId: true, addresseeId: true },

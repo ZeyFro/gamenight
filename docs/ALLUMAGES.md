@@ -708,3 +708,25 @@ S07 : comparaison sans divulgation de l'URL de test du diff du commit 9952f525 :
 Cause (logs Vercel, ChatGPT) : un formulaire resté ouvert dans le navigateur avant un redeploy référence un identifiant de Server Action devenu obsolète ; le rejeu manuel a réussi juste après. Comportement documenté de Next.js App Router (chaque déploiement change l'identifiant de ses Server Actions, au plus tard tous les 14 jours même sans changement de code) : `src/components/DeleteAccountForm.tsx` affiche désormais un message dédié et ne retente jamais la suppression automatiquement (`src/lib/server-action-skew.ts`).
 
 Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection serveur) : d'après la documentation Vercel, elle est liée aux « Rolling Releases », qui exigent un plan **Pro ou Enterprise** (CLAUDE.md et ce document situent ce projet sur Vercel **Hobby**, notamment pour la rétention des journaux à 1 h). Elle n'est donc pas disponible gratuitement ici : le correctif applicatif (message clair + pas de nouvelle tentative automatique) est le filet de sécurité réel, pas une activation d'interrupteur.
+
+## Échanges de cartes entre amis (T04, T05) : rien n'est allumé
+
+`CARD_TRADES_ENABLED`, **éteint par défaut**, allumé seulement si la valeur vaut exactement `true`. Voir `isCardTradesActive` dans `src/lib/tcg/config.ts`.
+
+- Éteint : ni page ni onglet, aucune offre lue ni proposée, aucun doublon engagé, et la mission « Réaliser un échange » n'est plus tirée. Seul le retrait d'un ami annule encore ses offres en attente.
+- Allumé : `/cartes/echanges` (offres, « Ça colle », blocage, signalement) et `/admin/echanges` (signalements, administrateurs seulement).
+- Dépendances : `TCG_ENABLED` et `POTES_FRIENDS_ENABLED`, et la V6 pour l'écran (`V6_ENABLED` et `NEW_DESIGN_ENABLED`).
+- Migration requise, **même éteint** (retirer un ami écrit dans `CardTrade`) : `20261224100000_card_trades`, additive. Aucun cron.
+- Retour arrière : supprimer la variable et redéployer ; offres et cartes restent en base. Pour retirer les tables, revenir d'abord au code précédent, puis lancer `prisma/rollbacks/20261224100000_card_trades.sql`.
+
+Détail : [CARTES_ECHANGES.md](CARTES_ECHANGES.md). La ligne `CARD_TRADES_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+
+## Compléments des cartes (T04, T05) : rien n'est allumé
+
+Deux interrupteurs, **éteints par défaut**, allumés seulement si la valeur vaut exactement `true`. Tous deux demandent `TCG_ENABLED` et la V6 (`V6_ENABLED` et `NEW_DESIGN_ENABLED`). Aucune migration, aucune écriture, aucun cron.
+
+- `CARD_EXTRAS_ENABLED` : page `/cartes/calendrier` (onglet « À venir ») et jauge de recyclage dans l'atelier. Éteint : ni page, ni onglet, ni jauge.
+- `CARD_PITY_ENABLED` : compteur des boosters ouverts depuis la dernière Légendaire, Mythique ou Sommet, sous les boosters. Éteint : rien n'est lu ni affiché. **Aucune chance de tirage ne change, allumé ou non.**
+- Retour arrière : supprimer la variable et redéployer.
+
+Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRAS_ENABLED=` et `CARD_PITY_ENABLED=` restent à ajouter dans `.env.example`.
