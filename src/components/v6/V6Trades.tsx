@@ -182,7 +182,7 @@ function Friends({ friends, screen, open }: { friends: TradeFriend[]; screen: Tr
             {friend.wishes.length > 0 && (
               <ul className="v6-trade-wishes" aria-label="Ce qu’il peut te donner">
                 {matchedFirst(friend).slice(0, 4).map((wish) => <li key={wish.rarity + wish.gameKey} style={rarityStyle(wish.rarity)}><i aria-hidden="true" />{rarityLabel(wish.rarity)} · {wish.game}{wish.count > 1 && ` × ${wish.count}`}</li>)}
-                {friend.wishes.length > 4 && <li>et {friend.wishes.length - 4} autres</li>}
+                {friend.wishes.length > 4 && <li>et {friend.wishes.length - 4} {friend.wishes.length === 5 ? "autre" : "autres"}</li>}
               </ul>
             )}
             <div className="v6-trade-actions">
