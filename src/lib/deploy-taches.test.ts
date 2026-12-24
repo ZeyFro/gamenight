@@ -23,11 +23,16 @@ let base: string;
 let dossier: string;
 let recues: { methode: string; chemin: string; autorisation: string | undefined }[] = [];
 let reponse = 200;
+let fermetures = 0; // connexions fermées sans réponse, comme le port Docker avant Next
 
 beforeAll(async () => {
   dossier = mkdtempSync(path.join(tmpdir(), "gn-taches-"));
   serveur = createServer((req, res) => {
     recues.push({ methode: req.method!, chemin: req.url!, autorisation: req.headers.authorization });
+    if (fermetures > 0) {
+      fermetures--;
+      return void req.socket.destroy();
+    }
     // La route renvoie ici le secret reçu : le lanceur ne doit pas le recopier dans le journal.
     res.writeHead(reponse).end(`{"recu":"${req.headers.authorization}"}`);
   });
@@ -41,7 +46,10 @@ afterAll(() => {
 beforeEach(() => {
   recues = [];
   reponse = 200;
+  fermetures = 0;
 });
+
+const appels = () => recues.filter((r) => r.chemin !== "/");
 
 const REGLAGES = `TACHES_SERVEUR_ENABLED=true\nGAMENIGHT_RUNTIME_MODE="primary"\nCRON_SECRET='${SECRET}'\n`;
 
@@ -50,7 +58,7 @@ function lancer(tache: string, reglages = REGLAGES, env: Record<string, string> 
   writeFileSync(fichier, reglages);
   return new Promise<{ code: number | null; sortie: string }>((ok) => {
     const p = spawn("bash", [LANCEUR, tache], {
-      env: { PATH: process.env.PATH, GN_ENV: fichier, GN_BASE_URL: base, GN_PAUSE: "0", GN_TENTATIVES: "2", ...env } as unknown as NodeJS.ProcessEnv,
+      env: { PATH: process.env.PATH, GN_ENV: fichier, GN_BASE_URL: base, GN_PAUSE: "0.1", GN_ATTENTE: "2", ...env } as unknown as NodeJS.ProcessEnv,
     });
     let sortie = "";
     p.stdout.on("data", (d) => (sortie += d));
@@ -70,7 +78,7 @@ describe("minuteurs", () => {
       recues = [];
       const { code, sortie } = await lancer(tache);
       expect(code, sortie).toBe(0);
-      const [{ methode, chemin, autorisation }] = recues;
+      const [{ methode, chemin, autorisation }] = appels();
       expect(autorisation).toBe(`Bearer ${SECRET}`);
       const source = readFileSync(path.join(RACINE, "src/app", chemin, "route.ts"), "utf8");
       expect(source, `${methode} ${chemin}`).toMatch(new RegExp(`export (async function|const) ${methode}\\b`));
@@ -110,7 +118,7 @@ describe("lanceur", () => {
       recues = [];
       reponse = statut;
       expect((await lancer("reminders")).code).toBe(1);
-      expect(recues).toHaveLength(1);
+      expect(appels()).toHaveLength(1);
     }
   });
 
@@ -130,9 +138,42 @@ describe("lanceur", () => {
     expect(recues).toHaveLength(0);
   });
 
-  it("application arrêtée : réessaie puis échoue", async () => {
-    const { code, sortie } = await lancer("reminders", REGLAGES, { GN_BASE_URL: "http://127.0.0.1:1" });
+  it("port ouvert avant l'application : attend sans secret, puis appelle une seule fois", async () => {
+    fermetures = 3;
+    const { code, sortie } = await lancer("monthly-tasks");
+    expect(code, sortie).toBe(0);
+    expect(appels()).toHaveLength(1);
+    const attentes = recues.filter((r) => r.chemin === "/");
+    expect(attentes.length).toBeGreaterThanOrEqual(4);
+    expect(attentes.every((r) => r.autorisation === undefined)).toBe(true);
+  });
+
+  it("une connexion coupée pendant l'appel n'est pas rejouée", async () => {
+    let coupe = false;
+    const couper = (req: import("node:http").IncomingMessage) => {
+      if (req.url !== "/") {
+        coupe = true;
+        req.socket.destroy();
+      }
+    };
+    serveur.prependListener("request", couper);
+    try {
+      expect((await lancer("monthly-tasks")).code).toBe(1);
+      expect(coupe).toBe(true);
+      expect(appels()).toHaveLength(1);
+    } finally {
+      serveur.removeListener("request", couper);
+    }
+  });
+
+  it.each([
+    ["port refusé", "http://127.0.0.1:1", 0],
+    ["connexion toujours fermée", undefined, 1000],
+  ])("application jamais prête (%s) : échec borné, secret jamais envoyé", async (_cas, adresse, coupures) => {
+    fermetures = coupures;
+    const { code, sortie } = await lancer("reminders", REGLAGES, adresse ? { GN_BASE_URL: adresse } : {});
     expect(code).toBe(1);
-    expect(sortie).toContain("curl 7");
+    expect(sortie).toContain("n'a pas répondu");
+    expect(appels()).toHaveLength(0);
   });
 });
