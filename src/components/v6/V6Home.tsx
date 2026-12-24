@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import "./v6-accueil.css";
-import Image from "next/image";
 import Link from "next/link";
-import { initialsOf } from "@/components/auras/AuraPortrait";
 import { TowerHero } from "@/components/app/TowerHero";
 import { IdentityCard } from "@/components/app/IdentityCard";
 import { WhatsNewSeenMarker } from "@/components/app/WhatsNewSeenMarker";
+import { V6UpdatesLink } from "@/components/v6/V6Updates";
 import { BoosterPackArt } from "@/components/cartes/TowerArt";
 import { TargetIcon } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
@@ -13,9 +12,10 @@ import { ButtonLink } from "@/components/ui/Button";
 import type { Identity } from "@/lib/identity";
 import type { MissionSummary } from "@/lib/missions/mission-service";
 import { plural } from "@/lib/plural";
+import { CARDS_SOON } from "@/lib/tcg/booster-rules";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
 import { Cover } from "./V6Cover";
-import { V6Photo } from "./V6Photo";
+import { V6Photo, V6PortraitPhoto } from "./V6Photo";
 import { V6Votes, type HomeProposal } from "./V6Votes";
 
 export { Cover };
@@ -47,7 +47,7 @@ export interface V6HomeProps {
   /** `friends` est `null` sans « Qui joue ce soir ? » : seul le nombre de dispos de la semaine est connu. */
   availability: { count: number; totalUsers: number; friends: HomeFriend[] | null; games: { game: string; gameId: string; players: { id: string; name: string }[] }[]; iAmAvailable: boolean };
   /** `null` : cartes éteintes. */
-  boosters: { count: number; cardsPerBooster: number } | null;
+  boosters: { count: number; cardsPerBooster: number; cardsAvailable: boolean } | null;
   /** `null` : missions éteintes. */
   missions: MissionSummary | null;
   news: HomeNews[];
@@ -89,11 +89,11 @@ export function V6Home({ viewerId, identity, session, availability, boosters, mi
           </Panel>
         </div>
         <div className="v6-stack">
-          <section aria-label="Mon profil" className="gn-card v6-card v6-me"><IdentityCard identity={identity} photo={<ProfilePhoto name={identity.name} src={identity.avatar} />}><Link className="v6-me-link" href="/profil">Voir mon profil</Link></IdentityCard></section>
+          <section aria-label="Mon profil" className="gn-card v6-card v6-me"><IdentityCard identity={identity} photo={<V6PortraitPhoto name={identity.name} src={identity.avatar} size={96} />}><Link className="v6-me-link" href="/profil">Voir mon profil</Link></IdentityCard></section>
           {boosters && (
             <Link href="/cartes" className="gn-card v6-card v6-booster">
               <BoosterPackArt className="v6-booster-art" />
-              <span><b>{boosters.count === 0 ? "Aucun booster à ouvrir" : `${boosters.count} ${plural(boosters.count, "booster")} à ouvrir`}</b><small>{boosters.cardsPerBooster} {plural(boosters.cardsPerBooster, "carte")} par booster</small></span>
+              <span><b>{boosters.count === 0 ? "Aucun booster" : `${boosters.count} ${plural(boosters.count, "booster")}`} {boosters.cardsAvailable ? "à ouvrir" : "en réserve"}</b><small>{boosters.cardsAvailable ? `${boosters.cardsPerBooster} ${plural(boosters.cardsPerBooster, "carte")} par booster` : `${CARDS_SOON}.`}</small></span>
               <span className="v6-go" aria-hidden="true">→</span>
             </Link>
           )}
@@ -108,7 +108,7 @@ export function V6Home({ viewerId, identity, session, availability, boosters, mi
       </div>
 
       {news.length > 0 && (
-        <Panel title="Du nouveau dans la Tour">
+        <Panel title="Du nouveau dans la Tour" aside={<V6UpdatesLink />}>
           {newsLatestAt && <WhatsNewSeenMarker latestAt={newsLatestAt} />}
           <ul className="v6-news">{news.map((n) => <li key={n.key}><Link href={n.href} prefetch={false}><b>{n.title}</b><small>{n.isNew && <span className="v6-new">Nouveau · </span>}{n.text}</small></Link></li>)}</ul>
         </Panel>
@@ -187,15 +187,6 @@ function Friends({ friends, viewerId, iAmAvailable }: { friends: HomeFriend[]; v
 
 function FriendPhoto({ friend: { name, avatar, color } }: { friend: HomeFriend }) {
   return <V6Photo src={avatar} size={54} fallback={<Avatar src={null} alt={name} size={54} ringColor={color} />}><Avatar src={avatar} alt={name} size={54} ringColor={color} /></V6Photo>;
-}
-
-/** Même photo que `AuraPortrait` (96 px), figée sur demande et remplacée par les initiales si elle échoue. */
-function ProfilePhoto({ name, src }: { name: string; src: string | null }) {
-  return (
-    <V6Photo src={src} size={96} fallback={<span className="aura-portrait-photo" style={{ fontSize: 29 }}>{initialsOf(name)}</span>}>
-      {src && <Image src={src} alt="" width={96} height={96} className="aura-portrait-photo" />}
-    </V6Photo>
-  );
 }
 
 export function Panel({ title, aside, children, className = "" }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {

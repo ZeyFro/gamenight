@@ -1,13 +1,24 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { useSyncExternalStore } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProfileCardsScreen, WorkshopScreen, XpBoostScreen } from "@/lib/tcg/screen-reads";
 
 vi.mock("@/app/cartes/actions", () => ({}));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+// Comme Next : l'adresse, remplacée sans relire la page, redessine l'atelier.
+const watchers = vi.hoisted(() => new Set<() => void>());
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(useSyncExternalStore((changed) => { watchers.add(changed); return () => watchers.delete(changed); }, () => window.location.search)),
+}));
 import { V6Workshop } from "./V6Workshop";
 
-afterEach(cleanup);
+const replace = window.history.replaceState.bind(window.history);
+beforeEach(() => {
+  replace(null, "", "/cartes/atelier");
+  vi.spyOn(window.history, "replaceState").mockImplementation((...args) => { replace(...args); watchers.forEach((changed) => changed()); });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const screenData: WorkshopScreen = {
   scales: [{ rarity: "RARE", fragments: 1065, recycleGain: 5, craftCost: 50 }], raritiesWithoutScale: ["MYTHIC", "SUMMIT"],
   recyclable: [], craft: [], missing: { total: 0, exclusive: 0, byRarity: [] },
@@ -30,11 +41,22 @@ it("un seul outil à la fois, les fragments toujours visibles", () => {
   }
   fireEvent.click(screen.getByRole("button", { name: /^Ma vitrine/ }));
   expect(container.querySelector("#profil")).toBeTruthy();
+  expect(window.location.search).toBe("?outil=vitrine");
+});
+
+it.each([["recycler", "Recycler"], ["vitrine", "Ma vitrine"], ["boost", "Boost d’XP"], ["fabriquer", "Fabriquer"], ["inconnu", "Fabriquer"], ["", "Fabriquer"]])("adresse ?outil=%s : ouvre « %s »", (asked, label) => {
+  replace(null, "", `/cartes/atelier?outil=${asked}`);
+  render(<V6Workshop {...props} boost={boost} profile={profile} />);
+  expect(screen.getByRole("button", { pressed: true }).querySelector("b")?.textContent).toBe(label);
 });
 
 it("usages éteints : ni boost, ni vitrine", () => {
   render(<V6Workshop {...props} boost={null} profile={null} />);
   expect(screen.getAllByRole("button").map((node) => node.querySelector("b")?.textContent)).toEqual(["Fabriquer", "Recycler"]);
+  cleanup();
+  replace(null, "", "/cartes/atelier?outil=vitrine");
+  render(<V6Workshop {...props} boost={null} profile={null} />);
+  expect(titles()).toEqual(["Fabriquer une carte"]);
 });
 
 it("jauge de recyclage : vers la prochaine fabrication, absente sans son interrupteur", () => {

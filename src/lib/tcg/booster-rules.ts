@@ -8,6 +8,9 @@ import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
 /** Cartes par booster (proposé : 5). */
 export const BOOSTER_SIZE = 5;
 
+/** Aucune carte tirable (`hasDrawableCard`) : même phrase partout où un booster s'achète ou s'ouvre. */
+export const CARDS_SOON = "Les cartes arrivent bientôt";
+
 /** Prix d'un booster en XP, prélevé sur le SOLDE (`xpBalance`), jamais sur `xpLifetime` (proposé : 150, un cosmétique coûte 200 à 350). */
 export const BOOSTER_XP_PRICE = 150;
 

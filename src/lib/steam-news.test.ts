@@ -25,7 +25,7 @@ describe("fetchGameNews", () => {
     expect(parsed.searchParams.get("count")).toBe("3");
     expect(parsed.searchParams.get("maxlength")).toBe("200");
     expect(parsed.searchParams.get("format")).toBe("json");
-    expect(init).toEqual({ cache: "no-store" });
+    expect(init).toEqual({ cache: "no-store", signal: expect.any(AbortSignal) });
   });
 
   it("mappe les actus et convertit la date (secondes → Date)", async () => {

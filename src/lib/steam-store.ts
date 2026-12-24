@@ -1,3 +1,5 @@
+import { externalSignal } from "@/lib/external-timeout";
+
 /**
  * Client Steam Store API (endpoint public, sans clé) — PR 32.6, Bloc A.
  * Complète le backfill IGDB (PR 32/2.5) : IGDB n'a pas les données de
@@ -80,7 +82,7 @@ export async function fetchSteamStoreDetails(
 ): Promise<SteamStoreDetails | null> {
   const res = await fetch(
     `https://store.steampowered.com/api/appdetails?appids=${steamAppId}&l=french${options?.countryCode ? `&cc=${options.countryCode}` : ""}`,
-    { signal: options?.signal }
+    { signal: externalSignal(options?.signal) }
   );
   if (!res.ok) {
     throw new SteamStoreHttpError(

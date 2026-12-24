@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Modal } from "@/components/cartes/Modal";
 import { TcgCard } from "@/components/cartes/TcgCard";
-import type { AlbumGame } from "@/lib/tcg/album-game-rules";
+import { boostersFill, type AlbumGame } from "@/lib/tcg/album-game-rules";
 import { plural } from "@/lib/plural";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
 import type { OwnedCard } from "@/lib/tcg/screen-reads";
@@ -35,7 +35,7 @@ export function V6Album({ game, choices, cards, won }: { game: AlbumGame; choice
         </div>
       </section>
       <div className="v6-filters"><button type="button" aria-pressed={!doubles} onClick={() => setDoubles(false)}>Toutes</button><button type="button" aria-pressed={doubles} onClick={() => setDoubles(true)}>Mes doublons</button><span role="status">{shown.length} {plural(shown.length, "carte affichée", "cartes affichées")}</span></div>
-      {shown.length === 0 && <p className="v6-empty">Aucune carte ici pour l’instant. <Link href="/cartes">Ouvrir un booster</Link></p>}
+      {shown.length === 0 && <p className="v6-empty">Aucune carte ici pour l’instant.{boostersFill(game) && <> <Link href="/cartes">Ouvrir un booster</Link></>}</p>}
       {current.length > 0 && <CardGrid cards={current} onOpen={setOpen} />}
       {retired.length > 0 && (
         <section aria-labelledby="cartes-retirees" className="v6-stack">
@@ -48,7 +48,7 @@ export function V6Album({ game, choices, cards, won }: { game: AlbumGame; choice
           <div className="v6-detail"><TcgCard card={open} size="large" /><p>{rarityLabel(open.rarity)} · {open.quantity} {plural(open.quantity, "exemplaire")}</p>
             {open.exclusive && <p className="v6-muted text-center">Carte exclusive : elle se gagne par des exploits ou dans la Tour, jamais dans un booster.</p>}
             {open.retired && <p className="v6-muted text-center">Carte hors catalogue : tu la gardes, mais elle ne compte plus dans la progression.</p>}
-            {open.spare > 0 && <Link className="v6-link" href="/cartes/atelier" onClick={() => setOpen(null)}>Utiliser {open.spare === 1 ? "mon doublon" : `mes ${open.spare} doublons`}</Link>}
+            {open.spare > 0 && <Link className="v6-link" href="/cartes/atelier?outil=recycler" onClick={() => setOpen(null)}>Utiliser {open.spare === 1 ? "mon doublon" : `mes ${open.spare} doublons`}</Link>}
           </div>
         </Modal>
       )}

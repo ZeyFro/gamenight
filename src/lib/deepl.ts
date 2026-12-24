@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { logger } from "@/lib/logger";
 
 const DEEPL_FREE_ENDPOINT = "https://api-free.deepl.com/v2/translate";
@@ -40,6 +41,7 @@ export async function translateToFrench(text: string): Promise<string | null> {
   try {
     const res = await fetch(DEEPL_FREE_ENDPOINT, {
       method: "POST",
+      signal: externalSignal(),
       headers: {
         Authorization: `DeepL-Auth-Key ${apiKey}`,
         "Content-Type": "application/x-www-form-urlencoded",

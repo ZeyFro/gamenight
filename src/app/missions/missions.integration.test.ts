@@ -48,6 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : actions et lecture des écrans (
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
     userId = await signInNewUser([communityId]);
+    await db.card.create({ data: { code: "carte", name: "Carte", rarity: "COMMON" } }); // sans carte tirable : no-cards.integration.test.ts
     vi.clearAllMocks();
   }, 30_000);
   afterEach(() => vi.unstubAllEnvs());
