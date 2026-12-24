@@ -32,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
   let paul: string;
   let guildMembers: Map<string, Set<string>>;
   let writes: string[];
-  let nextWrite: Array<() => Response>;
+  let nextWrite: Array<() => Response | Promise<Response>>;
   let botPermissions: string;
 
   const json = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -288,6 +288,32 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
   });
 
+  /** Journal illisible : table absente le temps de `action`. */
+  const withoutJournal = async <T>(action: () => Promise<T>): Promise<T> => {
+    await db.$executeRawUnsafe('ALTER TABLE "SensitiveOperationLog" RENAME TO "SensitiveOperationLog_absent"');
+    try {
+      return await action();
+    } finally {
+      await db.$executeRawUnsafe('ALTER TABLE "SensitiveOperationLog_absent" RENAME TO "SensitiveOperationLog"');
+    }
+  };
+
+  it("masquer son profil avec un journal illisible : le choix est enregistré, sans erreur", async () => {
+    vi.stubEnv("PROFILE_VISIBILITY_ENABLED", "true");
+    const { setProfileVisibility, getProfileVisibility } = await import("./profile-visibility");
+    expect(await withoutJournal(() => setProfileVisibility(anna, "HIDDEN"))).toBe("saved");
+    expect(await getProfileVisibility(anna)).toBe("HIDDEN");
+  });
+
+  it("profil masqué : un rôle adopté donné à la main est retiré aussi", async () => {
+    vi.stubEnv("DISCORD_RANK_ROLES_MAP", JSON.stringify({ [GUILD]: { rangs, grades, adoptes: [grades.Or] } }));
+    await db.userProfileVisibility.create({ data: { userId: anna, visibility: "HIDDEN" } });
+    guildMembers.get(ANNA)!.add(grades.Or);
+    await sync();
+    await drain();
+    expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+  });
+
   describe("compte supprimé", () => {
     const blobOps = { listPublicUrls: async () => [], deletePublic: async () => {}, deletePrivate: async () => {} };
     const erase = async () => (await import("./account-deletion")).deleteAccount(anna, { blobOps });
@@ -329,6 +355,77 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
       await drain();
       expect(await payloads()).not.toContain(ANNA);
       expect(await journal()).toBeGreaterThan(0);
+    });
+
+    it.each(["", "true"])("journal illisible (interrupteur « %s ») : la suppression va au bout", async (enabled) => {
+      vi.stubEnv("DISCORD_RANK_ROLES_ENABLED", enabled);
+      expect((await withoutJournal(erase)).status).toBe("deleted");
+    });
+
+    it("journal verrouillé par une autre session : la suppression va au bout sans l'attendre", async () => {
+      const { PrismaClient: Client } = await import("@prisma/client");
+      const other = new Client({ datasourceUrl: TEST_DATABASE_URL });
+      let release = () => {};
+      let locked = () => {};
+      const ready = new Promise<void>((resolve) => { locked = resolve; });
+      const holding = other.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('LOCK TABLE "SensitiveOperationLog" IN ACCESS EXCLUSIVE MODE');
+        locked();
+        await new Promise<void>((resolve) => { release = resolve; });
+      }, { timeout: 60_000 });
+      await ready;
+      const outcome = await Promise.race([erase().then((result) => result.status), new Promise((resolve) => setTimeout(() => resolve("bloquée"), 9_000))]);
+      release();
+      await holding;
+      await other.$disconnect();
+      expect(outcome).toBe("deleted");
+    }, 30_000);
+
+    it("interrupteur éteint : rien n'est lu ni mis en file", async () => {
+      await sync();
+      await drain();
+      vi.stubEnv("DISCORD_RANK_ROLES_ENABLED", "");
+      await erase();
+      expect(await payloads()).not.toContain(ANNA);
+    });
+
+    it("suppression pendant une pose : rien ne reste sur Discord ni au journal, même si Discord refuse d'abord le retrait", async () => {
+      for (const refused of [false, true]) {
+        const discordId = refused ? PAUL : ANNA;
+        const userId = refused ? paul : anna;
+        await db.membership.updateMany({ where: { userId: refused ? anna : paul }, data: { status: "REMOVED" } });
+        await db.membership.updateMany({ where: { userId }, data: { status: "ACTIVE" } });
+        const before = [...guildMembers.get(discordId)!];
+        const { deleteAccount } = await import("./account-deletion");
+        nextWrite = [
+          async () => {
+            await deleteAccount(userId, { blobOps });
+            // Un autre passage de la file traite le retrait AVANT que Discord finisse la pose.
+            await drain();
+            expect(await payloads()).not.toContain(discordId);
+            if (refused) nextWrite.push(() => json({}, 500));
+            guildMembers.get(discordId)!.add(rangs["Régulier"]);
+            return json(null, 204);
+          },
+        ];
+        await sync();
+        await drain();
+        await db.notificationDelivery.updateMany({ where: { status: "PENDING" }, data: { nextAttemptAt: new Date(0) } });
+        await drain();
+        expect([...guildMembers.get(discordId)!]).toEqual(before);
+        expect(await db.sensitiveOperationLog.count({ where: { target: { startsWith: `${userId}:` } } })).toBe(0);
+        expect(await payloads()).not.toContain(discordId);
+      }
+    });
+
+    it("pose terminée entre la lecture du journal et l'effacement : retrait mis en file quand même", async () => {
+      await db.membership.updateMany({ where: { userId: paul }, data: { status: "REMOVED" } });
+      const { deleteAccount } = await import("./account-deletion");
+      await deleteAccount(anna, { blobOps: { ...blobOps, deletePrivate: async () => { await sync(); await drain(); } } });
+      expect(guildMembers.get(ANNA)!.size).toBe(3);
+      await drain();
+      expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+      expect(await journal()).toBe(0);
     });
 
     it("serveur perdu : la suppression passe et rien ne garde l'identifiant", async () => {

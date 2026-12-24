@@ -124,13 +124,15 @@ export const isOwned = (trace: RoleTrace | undefined): boolean => trace === "add
 export type MemberPlan = { add: string[]; remove: string[]; foreign: string[] };
 
 /**
- * Plan d'un membre. `standing: null` = membre parti du serveur GameNight ou profil masqué : seuls les rôles posés par GameNight partent.
+ * Plan d'un membre. `standing: null` = membre parti du serveur GameNight ou profil masqué (`hidden`) : les rôles posés par GameNight partent,
+ * et aussi les rôles adoptés si le profil est masqué.
  * Un rôle non déclaré n'apparaît JAMAIS dans le plan. Un rôle déclaré mais donné à la main est signalé (`foreign`) et
  * n'est retiré que s'il a été adopté.
  */
 export function planMember(input: {
   config: RankRolesConfig;
   standing: MemberStanding | null;
+  hidden?: boolean;
   memberRoleIds: readonly string[];
   traces: ReadonlyMap<string, RoleTrace>;
 }): MemberPlan {
@@ -146,7 +148,7 @@ export function planMember(input: {
     if (wanted && !has.has(wanted)) plan.add.push(wanted);
     for (const id of roles.values()) {
       if (id === wanted || !has.has(id)) continue;
-      if (isOwned(traces.get(id)) || (standing && config.adopted.has(id))) plan.remove.push(id);
+      if (isOwned(traces.get(id)) || ((standing || input.hidden) && config.adopted.has(id))) plan.remove.push(id);
       else plan.foreign.push(id);
     }
   }
@@ -158,8 +160,8 @@ export const planRollback = (memberRoleIds: readonly string[], traces: ReadonlyM
   memberRoleIds.filter((id) => isOwned(traces.get(id)));
 
 /** Sans lire Discord : ce membre a-t-il besoin d'un passage, d'après le journal seul ? */
-export function needsSync(config: RankRolesConfig, standing: MemberStanding | null, traces: ReadonlyMap<string, RoleTrace>): boolean {
-  if (!standing) return configuredRoleIds(config).some((id) => isOwned(traces.get(id)));
+export function needsSync(config: RankRolesConfig, standing: MemberStanding | null, traces: ReadonlyMap<string, RoleTrace>, hidden = false): boolean {
+  if (!standing) return configuredRoleIds(config).some((id) => isOwned(traces.get(id)) || (hidden && config.adopted.has(id) && traces.get(id) === "already"));
   return FAMILIES.some((family) => {
     const key = family === "rangs" ? standing.rang : standing.grade;
     const wanted = key ? config[family]?.get(key) : undefined;
@@ -168,6 +170,13 @@ export function needsSync(config: RankRolesConfig, standing: MemberStanding | nu
     if (trace !== "added" && trace !== "already") return true;
     return [...config[family]!.values()].some((id) => id !== wanted && (isOwned(traces.get(id)) || (config.adopted.has(id) && traces.get(id) === "already")));
   });
+}
+
+/** Conseil pour un rôle donné à la main : `adoptes` n'agit pas sur un ancien membre, et le retire si le profil est masqué. */
+export function foreignAdvice(member: { foreign: string[]; hidden: boolean; former: boolean }, label: (id: string) => string): string {
+  const start = `Donné à la main, laissé en place : ${member.foreign.map(label).join(", ")}.`;
+  if (member.former) return `${start} Cette personne n’est plus membre ici : retire-le à la main sur Discord si besoin.`;
+  return `${start} Pour que GameNight ${member.hidden ? "le retire" : "le gère"}, ajoute son identifiant (${member.foreign.join(", ")}) dans « adoptes ».`;
 }
 
 /** Numéro du jour à Paris : fait tourner les lots de la tâche planifiée. */

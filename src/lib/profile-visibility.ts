@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { persistServerError } from "@/lib/error-log";
 import { queueRankRoleWithdrawals } from "@/lib/discord-rank-roles";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 
@@ -41,7 +42,14 @@ export async function setProfileVisibility(userId: string, visibility: ProfileVi
   if (visibility === "HIDDEN" && (await enqueueForumRemovalsForUser(userId)) > 0) {
     logger.warn("profile-visibility", "Suppression des fils forum non enfilée : le balayage du cron la rattrapera.", {});
   }
-  // E04 : les rôles Discord de rang et de grade posés par GameNight partent aussi.
-  if (visibility === "HIDDEN") await queueRankRoleWithdrawals(userId);
+  // E04 : les rôles Discord de rang et de grade partent aussi. Le choix est déjà enregistré : un échec est journalisé, la tâche planifiée rattrape.
+  if (visibility === "HIDDEN") {
+    try {
+      await queueRankRoleWithdrawals(userId);
+    } catch (error) {
+      logger.error("profile-visibility", error, { task: "retrait des rôles Discord" });
+      persistServerError("profile-visibility", error);
+    }
+  }
   return "saved";
 }

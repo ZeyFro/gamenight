@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { previewRankRoles, rankRoleCandidates, rankRoleQueueReady, readRankRoleGuild, WITHDRAW_STATUSES, type MemberPreview, type RankRoleIntent } from "@/lib/discord-rank-roles";
-import { GRADE_ROLE_BLUEPRINT, RANK_ROLE_BLUEPRINT, rankRolesEnabled, rankRolesMode, readRankRolesConfig, type RankRolesConfig } from "@/lib/discord-rank-roles-rules";
+import { foreignAdvice, GRADE_ROLE_BLUEPRINT, RANK_ROLE_BLUEPRINT, rankRolesEnabled, rankRolesMode, readRankRolesConfig, type RankRolesConfig } from "@/lib/discord-rank-roles-rules";
 import { pageMetadata } from "@/lib/page-title";
 import { plural } from "@/lib/plural";
 import { prisma } from "@/lib/prisma";
@@ -125,7 +125,7 @@ export default async function AdminRankRolesPage({ searchParams }: { searchParam
                   <p className="break-words font-medium text-foreground">{member.name}</p>
                   {member.add.length > 0 && <p className="text-foreground">Ajouter : {member.add.map(label).join(", ")}</p>}
                   {member.remove.length > 0 && <p className="text-foreground">Retirer : {member.remove.map(label).join(", ")}</p>}
-                  {member.foreign.length > 0 && <p className="text-muted">Donné à la main, laissé en place : {member.foreign.map(label).join(", ")}. Pour laisser GameNight le gérer, ajoute son identifiant ({member.foreign.join(", ")}) dans «&nbsp;adoptes&nbsp;».</p>}
+                  {member.foreign.length > 0 && <p className="text-muted">{foreignAdvice(member, label)}</p>}
                   {member.unconfirmed.length > 0 && <p className="text-muted">Pose jamais confirmée par Discord : {member.unconfirmed.map(label).join(", ")}. GameNight le considère comme posé par lui et le retirera au retour arrière. Si tu l’as donné à la main, remets-le ensuite.</p>}
                   {member.hidden && <p className="text-muted">Profil masqué : aucun rôle posé.</p>}
                   {STATES[member.state] && <p className="text-muted">{STATES[member.state]}</p>}
