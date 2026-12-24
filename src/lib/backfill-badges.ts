@@ -4,7 +4,7 @@ import { getMemberStats, lockCommunityProgress, durableProgressWhere } from "@/l
 import { scopedPrismaForCommunityId, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { isUniqueConstraintViolation } from "@/lib/xp-actions";
 import { STAT_KEY_FOR_CRITERIA_TYPE, type BadgeCriteria, type BadgeStats } from "@/lib/badges";
-import { readTournamentWins } from "@/lib/tournament-wins";
+import { readRewardedTournamentWins } from "@/lib/tournament-wins";
 import type { Badge } from "@prisma/client";
 
 /**
@@ -123,7 +123,7 @@ export interface TournamentBadgesBackfillSummary {
 /**
  * Rattrapage des badges « tournois remportés » : une victoire en équipe n'a longtemps rien débloqué. À la demande seulement
  * (`/api/backfill/tournament-badges`), jamais dans la réconciliation quotidienne ; ESSAI par défaut, rien n'est écrit sans `execute`.
- * Toutes les communautés actives, membres actifs seulement. Rejouable sans doublon, aucun badge retiré, aucune notification.
+ * Victoires récompensées par de l'XP seulement, comme le déblocage normal (audit 1.11). Toutes les communautés actives, membres actifs seulement. Rejouable sans doublon, aucun badge retiré, aucune notification.
  */
 export async function backfillTournamentBadges({ execute = false }: { execute?: boolean } = {}): Promise<TournamentBadgesBackfillSummary> {
   const summary: TournamentBadgesBackfillSummary = { execute, communities: 0, missing: 0, awarded: 0 };
@@ -133,7 +133,7 @@ export async function backfillTournamentBadges({ execute = false }: { execute?: 
   if (badges.length === 0) return summary;
   for (const { id: communityId } of await prisma.community.findMany({ where: { status: "ACTIVE" }, orderBy: { id: "asc" }, select: { id: true } })) {
     summary.communities += 1;
-    const wins = await readTournamentWins(communityId);
+    const wins = await readRewardedTournamentWins(communityId);
     const userId = { in: [...wins.keys()] };
     const scopedDb = await scopedPrismaForCommunityId(communityId);
     const [members, owned] = await Promise.all([

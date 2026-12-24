@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
+import { TOURNAMENT_XP_WEEKLY_CAP } from "@/lib/xp";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 const effects = vi.hoisted(() => ({ announceBadge: vi.fn(), notify: vi.fn() }));
@@ -80,7 +81,7 @@ describe.skipIf(!TEST_DATABASE_URL)("victoires de tournoi, seul et en équipe (P
     const winners = team ? (await db.tournamentTeamMember.findMany({ where: { teamId: team.teamId } })).map((row) => row.userId) : [me];
     return { id, winners };
   }
-  const count = (userId = players[0], cid = communityId) => wins.countTournamentWins(userId, cid);
+  const count = (userId = players[0], cid = communityId) => wins.countAllTournamentWins(userId, cid);
   const owners = async (id = badgeId) => (await db.userBadge.findMany({ where: { badgeId: id } })).map((row) => row.userId).sort();
   const profileWins = async (userId: string) => {
     const { loadProfileV6 } = await import("./profile-v6");
@@ -111,13 +112,23 @@ describe.skipIf(!TEST_DATABASE_URL)("victoires de tournoi, seul et en équipe (P
     expect(await customization.syncEarnedEntitlements(players[0], communityId)).toEqual(expect.arrayContaining(["frame-champion", "name-fire"]));
   });
 
-  it("victoire sans XP (participants non établis) : comptée tant que le tournoi existe", async () => {
-    await db.membership.updateMany({ data: { joinedAt: new Date() } });
+  it.each(["moins de 3 participants établis", "plafond hebdomadaire atteint"])("victoire sans XP (%s) : comptée au profil, aucun badge, ni normal ni au rattrapage", async (reason) => {
+    // Le plafond compte tous les gains de tournoi de la semaine : des 2es places suffisent, sans aucune victoire.
+    if (reason.startsWith("plafond")) await db.xpEvent.createMany({ data: players.flatMap((userId) => Array.from({ length: TOURNAMENT_XP_WEEKLY_CAP }, (_, i) => ({ communityId, userId, reason: "TOURNAMENT_RESULT" as const, sourceId: `ancien-${i}:2nd:${userId}`, amount: 1 }))) });
+    else await db.membership.updateMany({ where: { userId: { in: players.slice(2) } }, data: { joinedAt: new Date() } });
     const { winners } = await play("TEAMS");
     await play("INDIVIDUAL");
-    expect(await db.xpEvent.count({ where: { reason: "TOURNAMENT_RESULT" } })).toBe(0);
-    expect(await count()).toBe(2);
-    expect(await count(winners.find((id) => id !== players[0]))).toBe(1);
+    expect(await db.xpEvent.count({ where: { reason: "TOURNAMENT_RESULT", sourceId: { contains: ":1st" } } })).toBe(0);
+    const mate = winners.find((id) => id !== players[0])!;
+    for (const [userId, expected] of [[players[0], 2], [mate, 1]] as const) {
+      expect(await count(userId)).toBe(expected);
+      expect(await profileWins(userId)).toBe(expected);
+      expect((await customization.loadEarnProgress(userId, communityId)).tournamentWins).toBe(expected);
+      await badges.checkTournamentBadges(userId, null);
+    }
+    expect(await backfill.backfillTournamentBadges({ execute: true })).toMatchObject({ missing: 0, awarded: 0 });
+    expect(await owners()).toEqual([]);
+    expect(await db.xpEvent.count({ where: { reason: "BADGE_UNLOCKED" } })).toBe(0);
   });
 
   it("tournoi annulé, 2e place, et registre d'un autre joueur : jamais une victoire", async () => {

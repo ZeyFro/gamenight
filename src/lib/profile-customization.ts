@@ -3,7 +3,7 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { canViewPote } from "@/lib/community-isolation";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
-import { countTournamentWins } from "@/lib/tournament-wins";
+import { countAllTournamentWins } from "@/lib/tournament-wins";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import {
   BOOSTER_ELIGIBILITY_KEY,
@@ -265,7 +265,7 @@ export async function saveCustomization(userId: string, communityId: string, inp
 export async function loadEarnProgress(userId: string, communityId: string, now: Date = new Date()): Promise<EarnProgress> {
   const [tower, tournamentWins] = await Promise.all([
     getTowerPersonalProgress({ viewerId: userId, memberId: userId, communityId }, now),
-    countTournamentWins(userId, communityId),
+    countAllTournamentWins(userId, communityId),
   ]);
   const progress = tower.status === "PROGRESS" ? tower : null;
   return {

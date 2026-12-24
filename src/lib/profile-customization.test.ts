@@ -17,7 +17,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { userProfileEffectsPreference: mocks.p
 vi.mock("@/lib/community-scoped-client", () => ({ scopedPrismaForCommunityId: async () => mocks.db }));
 vi.mock("@/lib/community-isolation", () => ({ canViewPote: mocks.canView }));
 vi.mock("@/lib/community-stats", () => ({ writeCommunityIdForUser: mocks.community }));
-vi.mock("@/lib/tournament-wins", () => ({ countTournamentWins: mocks.wins }));
+vi.mock("@/lib/tournament-wins", () => ({ countAllTournamentWins: mocks.wins }));
 vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mocks.tower }));
 
 import {
