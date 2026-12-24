@@ -4,6 +4,8 @@ Rapport de lecture du code à la date du 20/12/2026 (base : `main` au commit `dd
 
 Méthode : lecture du code (`src/`, `scripts/`, `.github/workflows/`, `vercel.json`, `next.config.ts`, `docker/`, `packaging/`) et des documents `CRONS.md`, `ALLUMAGES.md`, `HEBERGEMENT*.md`. Rien n'a été exécuté contre Neon ni contre une base réelle. Quand un constat repose sur un comportement de bibliothèque que je n'ai pas essayé, il est marqué **à vérifier par un essai**.
 
+> **Mise à jour du 24/12/2026** : l'état réel de chaque point est en [§ 8](#8-état-au-24122026-lot-h04). Les sections 1 à 7 restent le constat du 20/12.
+
 ## 1. Synthèse
 
 Le dépôt a déjà des bases saines pour l'auto-hébergement : `scripts/gamenight-server.mjs` (arrêt propre), `packaging/systemd/gamenight.service`, `docker/voice-worker/Dockerfile` (qui construit en réalité toute l'application), `scripts/db-migrate.mjs` (migration hors build, cible vérifiée), aucune limitation par IP, aucun `@vercel/analytics`, `speed-insights`, `kv` ni `edge-config`, `proxy.ts` sur le runtime Node (pas Edge). La migration n'a **aucun verrou irréversible**, mais cinq points la bloquent ou la dégradent en silence si on les oublie :
@@ -241,5 +243,49 @@ Légende de la dernière colonne : **L** = peut passer à un minuteur local (sys
 9. **Calendrier** : à quelle date vise-t-on le « GO » ? Faut-il une période de double fonctionnement (serveur maison en essai pendant que Vercel reste le principal) ? Quelle fenêtre de coupure (la copie Neon → local prend quelques minutes) ?
 10. **REATSU/TCG** : veux-tu que H01 devienne une **liste de contrôle obligatoire** dans les PR (mémoire, requêtes, `after()`) pour tout nouveau lot de cette série ?
 11. **Matériel** : onduleur, disque (taille et type, RAID ou non), mises à jour automatiques de l'hôte, redémarrage planifié ? Besoin de connaître la capacité réelle pour dimensionner `connection_limit` et `MemoryMax`.
+
+## 8. État au 24/12/2026 (lot H04)
+
+Relecture de chaque point « bloquant » ou « à adapter » contre le code. **Fait** = dans le code avec un test ; **Serveur** = se règle ou se prouve seulement sur la vraie machine ; **Décision** = attend Maxime. Rien n'a été exécuté sur le serveur, Vercel ni Neon.
+
+| § | Point | État | Fichier et preuve |
+| --- | --- | --- | --- |
+| 2.1 | Pilote Prisma Neon | Fait (déjà) | `src/lib/prisma.ts`, `DATABASE_DRIVER=native` |
+| 2.1, 3 | `connection_limit` | **Fait** | 10 connexions en `native` si l'URL ne dit rien ; test `off-vercel.test.ts`. `max_connections` de PostgreSQL : Serveur |
+| 2.1 | `hosting-usage`, plafond Neon | **Fait** | `src/lib/hosting-usage.ts` : en `native`, aucun plafond supposé donc aucune fausse alerte ; `HOSTING_STORAGE_LIMIT_BYTES` en pose un. Même test |
+| 2.2 | Durée des interactions Discord et des `after()` | **Fait** | `src/lib/external-timeout.ts` : tout `fetch` serveur a un délai (20 s par défaut, 120 s pour l'envoi d'un fichier). Garde : « aucun fetch côté serveur sans signal » |
+| 2.2 | `refresh-discord-profiles` sans budget | **Fait** | `PROFILE_REFRESH_BUDGET_MS` = 240 s, `src/lib/discord-profile.ts` |
+| 2.2 | `reminders` | **Fait** | L'audit annonçait un budget de 45 s qui n'existait pas dans la route ; il existe maintenant |
+| 2.2 | Bail de `cron-lock` | **Fait** | Hors Vercel, le bail est renouvelé tant que l'exécution vit (10 min au plus) ; `cron-lock.renewal.integration.test.ts`. Sur Vercel : inchangé |
+| 2.2 | Verrou des backfills | Constat corrigé | Le tableau § 4.2 parle d'un « Verrou » : il n'y en a **aucun**. Ils sont idempotents et bornés ; ne pas lancer le même deux fois de suite |
+| 2.3 | Médias dans Vercel Blob | Décision | Aucun équivalent local ; le serveur a besoin du jeton Blob |
+| 2.4 | Origine publique des liens | **Fait** | Un seul résolveur, `publicAppOrigin` / `publicLink` (`src/lib/app-url.ts`). Sans origine HTTPS : « sur GameNight », jamais `http://localhost:3000`. Garde dans `off-vercel.test.ts` |
+| 2.4 | `metadataBase` | Fait (déjà) | `src/app/layout.tsx`, repli sur `AUTH_URL` |
+| 2.4 | Équivalent de Preview hors Vercel | Fait (déjà) | `GAMENIGHT_RUNTIME_MODE`, `runtime-mode.test.ts` |
+| 2.4, 2.9 | Garde de migration hors Vercel | **Fait** | `GAMENIGHT_MIGRATION_GATE=strict` est aussi lue **au démarrage** de `scripts/gamenight-server.mjs` : base en retard ou illisible = le serveur ne démarre pas |
+| 2.5, 2.8 | `.next/cache` persistant | Serveur | Volume à monter sur `/app/.next/cache`, sinon images et prix sont recalculés à chaque redémarrage |
+| 2.7 | `Map` de `rate-limit.ts` | **Fait** | Compteurs expirés oubliés toutes les minutes ; test « mémoire bornée » |
+| 2.9 | `migrate-production.yml`, `precheck-production.yml` | Inchangés exprès | Voir ci-dessous |
+| 2.9 | `tower-team-daily.yml` | Inchangé exprès | Voir ci-dessous |
+| 2.9 | Écoute sur 127.0.0.1 seulement | **Fait** | `GAMENIGHT_LISTEN_HOST` : `127.0.0.1` par défaut, `0.0.0.0` pour un conteneur, toute autre valeur refusée |
+| 2.9 | Compose d'ensemble | Serveur | Vit dans `/opt/gn`, hors du dépôt |
+| 2.10 | Secret de la sonde | Fait (déjà) | `HEALTH_CHECK_SECRET`, `src/app/api/health/route.ts` |
+| 2.10 | Routes cron publiques | Serveur | Règle Cloudflare refusant `/api/cron/*` et `/api/backfill/*` |
+| 2.11 | Lecture seule | Lot H03 | PR séparée |
+| 3 | Arrêt propre | Fait | `gamenight-server.mjs` : plus de nouvelle connexion, collecte vocale vidée, `after()` en cours attendus par Next, sortie forcée à 40 s. Essai réel du 24/12 (build de production, PostgreSQL 16 local, `native`) : SIGTERM pendant un `after()` bloqué 6 s par un verrou SQL, travail terminé puis sortie 0 |
+| 3 | Mémoire, p95, débit montant, RAID, coupure de courant | Serveur | À mesurer pendant l'essai `isolated` |
+
+### Pour un conteneur
+`GAMENIGHT_LISTEN_HOST=0.0.0.0` permet à `cloudflared` (autre conteneur, même réseau Docker) de joindre l'application. Ne jamais publier le port 3000 sur toutes les interfaces de la machine ; pour un test, `-p 127.0.0.1:3000:3000`.
+
+### Workflows GitHub le jour de la bascule
+Leur comportement n'est **pas** modifié : Vercel et Neon restent en service jusqu'au GO.
+1. `migrate-production.yml` migre Neon, puis redéploie Vercel. Après la bascule, la base du serveur doit passer **d'abord** (`npx prisma migrate deploy`, puis démarrage avec `GAMENIGHT_MIGRATION_GATE=strict`), Neon ensuite. GitHub ne peut pas joindre le serveur. Une réplication logique ne copie pas les changements de structure.
+2. `precheck-production.yml` lit Neon : utile pour la copie de secours seulement.
+3. `tower-team-daily.yml` : mettre `TOWER_TEAM_DAILY_ENABLED` à autre chose que `true` **avant** d'activer le minuteur local de 18:05, jamais les deux.
+
+### Trouvé au passage
+- Le verrou des alertes de prix de la wishlist n'était jamais libéré (mauvais nom passé à `releaseCronLock`) : il attendait 90 s. Corrigé.
+- Les quatre backfills lancent leur travail dans `after()` sans rendre la promesse. Next ne sait donc pas qu'il est en cours, et un arrêt du serveur ne l'attend pas. Sans danger (idempotents, reprise au passage suivant), non modifié car cela changerait la durée facturée sur Vercel.
 
 *Ce rapport n'a pas été relu par Maxime. Les constats « à vérifier par un essai » doivent être confirmés avant toute décision.*

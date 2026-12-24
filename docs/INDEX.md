@@ -24,6 +24,7 @@
 - [Boîte à idées (V02)](BOITE_A_IDEES.md) — règles, droits, notification, ce qu'il reste à faire.
 - [Annulation des séries](ANNULATION_SERIES.md) et [places de session](SESSION_PLACES.md).
 - [Boutique tournante (V03)](BOUTIQUE_ROTATION.md) — rotation hebdomadaire : décisions, remplissage automatique, saisir une semaine à la main, changer un prix.
+- [Fenêtre « Les nouveautés » (V01)](NOUVEAUTES.md) — ajouter une mise à jour, quand la fenêtre s'ouvre, limites.
 - [Abonnements calendrier](ABONNEMENT_CALENDRIER.md) — flux iCal privé.
 - [Suppression et export de compte](SUPPRESSION_COMPTE.md) — anonymisation, classement des relations vers `User`, export JSON, activation et limites.
 - [Réponses Discord aux soirées](DISCORD_REPONSES_SOIREES.md).

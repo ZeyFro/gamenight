@@ -1,3 +1,4 @@
+import { publicAppOrigin } from "@/lib/app-url";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
@@ -55,8 +56,8 @@ export function verifyTeamInviteToken(token: string, now: number = Date.now()): 
 /** Chemin (sans origine) de la page d'arrivée du lien. */
 export const teamInviteLinkPath = (token: string) => `/equipes/rejoindre/${token}`;
 
-/** Adresse complète à copier : origine publique de l'application (`AUTH_URL`) puis le chemin. */
+/** Adresse complète à copier : origine publique de l'application (`publicAppOrigin`) puis le chemin. */
 export function teamInviteLinkUrl(token: string): string {
-  const base = (process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  return `${base}${teamInviteLinkPath(token)}`;
+  // Affiché dans le site, jamais envoyé : en développement, l'adresse locale reste utile à copier.
+  return `${publicAppOrigin() ?? process.env.AUTH_URL?.replace(/\/+$/, "") ?? ""}${teamInviteLinkPath(token)}`;
 }

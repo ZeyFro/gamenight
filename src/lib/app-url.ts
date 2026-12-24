@@ -37,6 +37,21 @@ export function resolveAppOrigin(env: VercelEnvVars): string | null {
   return host ? `https://${host}` : null;
 }
 
+/**
+ * Origine publique unique des liens envoyés à des personnes : `AUTH_URL` si elle est en HTTPS (comportement historique des
+ * annonces), sinon l'origine du déploiement Vercel. `null` en développement local : jamais de `http://localhost` sur Discord.
+ */
+export function publicAppOrigin(env: VercelEnvVars = process.env as VercelEnvVars): string | null {
+  if (env.AUTH_URL?.startsWith("https://")) return env.AUTH_URL.replace(/\/+$/, "");
+  return resolveAppOrigin(env);
+}
+
+/** Lien complet pour un message ; sans origine publique, un texte lisible plutôt qu'une adresse inutilisable. */
+export function publicLink(path: string, env?: VercelEnvVars): string {
+  const origin = publicAppOrigin(env);
+  return origin ? `${origin}${path}` : "sur GameNight";
+}
+
 /** Combine `resolveAppOrigin` avec un chemin (ex. `/tournois/abc123`) — `null` si l'origine n'a pas pu être résolue. */
 export function resolveAbsoluteUrl(path: string, env: VercelEnvVars): string | null {
   const origin = resolveAppOrigin(env);

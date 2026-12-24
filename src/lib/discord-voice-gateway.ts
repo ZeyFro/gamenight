@@ -1,3 +1,4 @@
+import { externalSignal } from "./external-timeout";
 import { applyVoiceState, type VoiceInterval, type VoiceVisit } from "./discord-voice-presence";
 
 type Packet = { op: number; d?: unknown; s?: number | null; t?: string | null };
@@ -244,7 +245,7 @@ export function createVoiceGatewayCollector(config: VoiceGatewayConfig, options:
       const generation = ++startGeneration;
       try {
         const fetchUrl = options.fetchGatewayUrl ?? (async token => {
-          const response = await fetch("https://discord.com/api/v10/gateway/bot", { headers: { Authorization: `Bot ${token}` } });
+          const response = await fetch("https://discord.com/api/v10/gateway/bot", { headers: { Authorization: `Bot ${token}` }, signal: externalSignal() });
           if ([401, 403].includes(response.status)) throw new FatalGatewayDiscoveryError(response.status);
           if (!response.ok) throw new Error(`Discord Gateway lookup failed (${response.status})`);
           return (await response.json() as { url: string }).url;

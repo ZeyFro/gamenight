@@ -230,6 +230,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
 
     it("double clic simultané : un seul débit, un seul achat", async () => {
       await giveXp(1_000);
+      await db.card.create({ data: { code: "carte", name: "Carte", rarity: "COMMON" } });
       const offer = await publish("tcg-booster", 150, { kind: "BOOSTER" });
       const results = await Promise.all([1, 2, 3].map(() => actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })));
       expect(results.filter((result) => result.ok)).toHaveLength(1);
@@ -239,8 +240,17 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique de la semaine : lecture et actions
       expect((await db.boosterBalance.findFirstOrThrow()).count).toBe(1);
     });
 
+    it("booster sans aucune carte tirable : achat fermé à l'écran comme au serveur, rien n'est débité", async () => {
+      await giveXp(1_000);
+      const offer = await publish("tcg-booster", 150, { kind: "BOOSTER" });
+      expect((await screen()).current.offers[0].buyBlocker).toEqual({ code: "no_cards", message: "Les cartes arrivent bientôt." });
+      expect(await actions.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })).toMatchObject({ ok: false, reason: "refused", error: "Les cartes arrivent bientôt : aucun XP n'a été débité." });
+      expect(await balance()).toBe(1_000);
+    });
+
     it("booster : 3 par semaine, un par nombre affiché, puis limite sans débit", async () => {
       await giveXp(1_000);
+      await db.card.create({ data: { code: "carte", name: "Carte", rarity: "COMMON" } });
       const offer = await publish("tcg-booster", 150, { kind: "BOOSTER" });
       for (const bought of [0, 1, 2]) {
         expect((await screen()).current.offers[0]).toMatchObject({ purchased: bought, limit: 3, buyBlocker: null });
