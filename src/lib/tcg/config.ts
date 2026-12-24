@@ -29,8 +29,8 @@ export function isTcgUsagesActive(): boolean {
  * Échanges de cartes entre amis (T04 / T05), ÉTEINTS par défaut : `CARD_TRADES_ENABLED=true` (exactement) les ouvre, si `TCG_ENABLED` et
  * les amis (`POTES_FRIENDS_ENABLED`) sont allumés aussi. Éteint : aucune page, aucune offre lue ni écrite, aucun doublon engagé.
  */
-export function isCardTradesActive(): boolean {
-  return process.env.CARD_TRADES_ENABLED === "true" && isTcgEnabled() && isFriendsEnabled();
+export function isCardTradesActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_TRADES_ENABLED === "true" && isTcgEnabled() && isFriendsEnabled();
 }
 
 /** Calendrier des sorties et jauge de recyclage, ÉTEINTS par défaut : `CARD_EXTRAS_ENABLED=true` (exactement) et `TCG_ENABLED`. */
