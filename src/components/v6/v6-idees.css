@@ -50,9 +50,6 @@ html.gn-v5 .v6-idea-form textarea { resize: vertical; }
 }
 @media (max-width: 560px) {
   html.gn-v5 .v6-idea { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; padding: 14px; }
-  html.gn-v5 .v6-idea-focus { display: grid; gap: 10px; margin-bottom: var(--v6-gap); }
-html.gn-v5 .v6-idea-focus h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
-html.gn-v5 .v6-idea-focus .v6-idea { border-color: var(--gn-brand); }
-html.gn-v5 .v6-idea-sort { align-self: stretch; }
+  html.gn-v5 .v6-idea-sort { align-self: stretch; }
   html.gn-v5 .v6-idea-sort a { flex: 1; padding: 0 8px; }
 }
