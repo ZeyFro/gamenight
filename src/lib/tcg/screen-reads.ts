@@ -9,10 +9,11 @@ import { XP_BOOST_BY_RARITY, XP_BOOST_DAILY_CAP } from "@/lib/tcg/config";
 import { ALBUM_BADGE_WHERE, albumMarkerKey, isAlbumReward, trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { ALBUM_RARITY_ORDER, compareAlbumEntries } from "@/lib/tcg/album-rules";
 import { albumGameKey, buildAlbumGames, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type AlbumCount, type AlbumGame, type AlbumRarityCount, type OwnedCount } from "@/lib/tcg/album-game-rules";
-import { BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_WEIGHT_TOTAL, RARITIES, boosterDayKey } from "@/lib/tcg/booster-rules";
+import { BOOSTER_RARITY_WEIGHTS, BOOSTER_SIZE, BOOSTER_WEIGHT_TOTAL, CARDS_SOON, RARITIES, boosterDayKey } from "@/lib/tcg/booster-rules";
 import { getBoosterState } from "@/lib/tcg/booster-service";
 import { CARD_VIEW_SELECT, readCardFace, toCardView, type CardView } from "@/lib/tcg/card-view";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
+import { hasDrawableCard } from "@/lib/tcg/drawable-cards";
 import {
   CRAFT_FRAGMENT_COST,
   RARITIES_WITHOUT_RECYCLING,
@@ -79,6 +80,8 @@ export interface Blocker<C extends string> {
 
 export interface BoosterScreen {
   boosters: number;
+  /** Au moins une carte tirable (`hasDrawableCard`) : sinon, rien ne s'achète ni ne s'ouvre. */
+  cardsAvailable: boolean;
   xpBalance: number;
   price: number;
   cardsPerBooster: number;
@@ -89,7 +92,7 @@ export interface BoosterScreen {
   freeBoosterToday: "obtained" | "not_yet";
   /** Prochain minuit à Paris : achats et booster gratuit repartent à zéro. */
   resetsAt: Date;
-  buyBlocker: Blocker<"daily_cap" | "insufficient_xp"> | null;
+  buyBlocker: Blocker<"no_cards" | "daily_cap" | "insufficient_xp"> | null;
   openBlocker: Blocker<"no_booster" | "no_cards"> | null;
   /** Chances par carte tirée, en pour mille (somme 1 000) et en pourcentage. */
   odds: { rarity: CardRarity; perMille: number; percent: number }[];
@@ -97,15 +100,15 @@ export interface BoosterScreen {
 
 export async function readBoosterScreen({ userId, communityId }: SessionMember, now: Date = new Date()): Promise<BoosterScreen> {
   const scopedDb = scoped(communityId);
-  const [state, freeToday, activeCards, exclusiveCards] = await Promise.all([
+  const [state, freeToday, cardsAvailable] = await Promise.all([
     getBoosterState(userId, communityId, now),
     scopedDb.boosterLedger.count({ where: { communityId, userId, source: "DAILY_PLAY", sourceId: boosterDayKey(now) } }),
-    prisma.card.count({ where: { active: true } }),
-    prisma.card.count({ where: { active: true, metadata: { path: ["exclusive"], equals: true } } }),
+    hasDrawableCard(prisma),
   ]);
   const purchasesLeftToday = Math.max(0, state.dailyPurchaseCap - state.purchasedToday);
   return {
     boosters: state.boosters,
+    cardsAvailable,
     xpBalance: state.xpBalance,
     price: state.price,
     cardsPerBooster: BOOSTER_SIZE,
@@ -115,12 +118,13 @@ export async function readBoosterScreen({ userId, communityId }: SessionMember, 
     freeBoosterToday: freeToday > 0 ? "obtained" : "not_yet",
     resetsAt: nextParisMidnight(now),
     buyBlocker:
-      purchasesLeftToday === 0 ? { code: "daily_cap", message: "Tu as atteint la limite d'achats du jour. Reviens demain." }
+      !cardsAvailable ? { code: "no_cards", message: `${CARDS_SOON}.` }
+      : purchasesLeftToday === 0 ? { code: "daily_cap", message: "Tu as atteint la limite d'achats du jour. Reviens demain." }
       : state.xpBalance < state.price ? { code: "insufficient_xp", message: `Il te manque ${state.price - state.xpBalance} XP.` }
       : null,
     openBlocker:
       state.boosters === 0 ? { code: "no_booster", message: "Tu n'as aucun booster à ouvrir." }
-      : activeCards - exclusiveCards <= 0 ? { code: "no_cards", message: "Aucune carte n'est disponible pour le moment : tes boosters sont conservés." }
+      : !cardsAvailable ? { code: "no_cards", message: `${CARDS_SOON} : tes boosters sont conservés.` }
       : null,
     odds: RARITIES.map((rarity) => ({ rarity, perMille: BOOSTER_RARITY_WEIGHTS[rarity], percent: (BOOSTER_RARITY_WEIGHTS[rarity] * 100) / BOOSTER_WEIGHT_TOTAL })),
   };

@@ -273,6 +273,7 @@ function priceText(item: StudioItem): string {
     case "later": return "Reviendra";
     case "unavailable": return "Pas disponible";
     case "sold": return "Acheté";
+    case "soon": return "Bientôt";
     case "sale": return `${number.format(item.price ?? 0)} XP${item.offer && item.offer.limit > 1 ? ` · ${item.offer.purchased}/${item.offer.limit}` : ""}`;
   }
 }
@@ -306,9 +307,9 @@ function Action({ item, balance, pending, hidden, onBuy, onWear }: { item: Studi
       {mine(item) && item.canEquip && (chosen(item)
         ? <Button type="button" aria-disabled={pending} onClick={() => onWear(item, false)}>Retirer</Button>
         : <Button type="button" variant="primary" aria-disabled={pending} onClick={() => onWear(item, true)}>Porter</Button>)}
-      {status === "sale" && price !== null && (price > balance
+      {(status === "sale" || status === "soon") && price !== null && (status === "sale" && price > balance
         ? <p className="v6-hint">Il te manque {number.format(price - balance)} XP.</p>
-        : <Button type="button" variant="primary" disabled={pending} onClick={() => onBuy(item)}>
+        : <Button type="button" variant="primary" disabled={pending || status === "soon"} onClick={() => onBuy(item)}>
             {/* Lu « Acheter Arcade pour 550 XP ». */}
             <span className="relative whitespace-nowrap">Acheter <span className="sr-only">{item.name} pour</span><span aria-hidden="true">·</span> {number.format(price)}{"\u00a0"}XP</span>
           </Button>)}

@@ -21,6 +21,8 @@ export interface MissionContext {
   steamShared: boolean;
   /** Le TCG est utilisable (`isTcgEnabled()`, src/lib/tcg/config.ts, évalué par l'appelant). */
   tcgUsable: boolean;
+  /** Au moins une carte peut sortir d'un booster (`hasDrawableCard`) : sinon « Ouvrir un booster » serait impossible. */
+  cardsAvailable: boolean;
   /** Exemplaires en trop recyclables (la dernière copie de chaque carte est gardée), toutes cartes confondues. */
   recyclableCopies: number;
   /** Il manque au joueur au moins UNE carte fabricable (jeu et rareté) dont il a le coût en fragments. */
@@ -33,7 +35,7 @@ export interface MissionContext {
 
 /** Contexte « joueur sans rien » (Steam non partagé, TCG inutilisable) : base des tests et des profils. */
 export const EMPTY_MISSION_CONTEXT: MissionContext = {
-  steamShared: false, tcgUsable: false, recyclableCopies: 0, canCraft: false, canTrade: false,
+  steamShared: false, tcgUsable: false, cardsAvailable: false, recyclableCopies: 0, canCraft: false, canTrade: false,
   unvotedWishlistGames: 0,
 };
 
@@ -63,7 +65,7 @@ export interface MissionTypeDef {
 
 const always = (): boolean => true;
 const needsSteam = (ctx: MissionContext): boolean => ctx.steamShared;
-const needsTcg = (ctx: MissionContext): boolean => ctx.tcgUsable;
+const canOpenBooster = (ctx: MissionContext): boolean => ctx.tcgUsable && ctx.cardsAvailable;
 /** Recyclage : le joueur a au moins autant de doublons que la cible MINIMALE du type pour cette portée. */
 const canRecycle = (ctx: MissionContext, scope: MissionScopeName): boolean =>
   ctx.tcgUsable && ctx.recyclableCopies >= minTarget("CARD_RECYCLED", scope);
@@ -116,7 +118,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { DAILY: 4, WEEKLY: 4 },
     // T04 : `openBooster` (src/lib/tcg/booster-service.ts) ; PR4 incrémente après une ouverture réussie.
     signal: "T04 booster ouvert (openBooster)",
-    eligible: needsTcg,
+    eligible: canOpenBooster,
   },
   {
     id: "CARD_RECYCLED",

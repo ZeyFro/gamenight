@@ -111,6 +111,17 @@ describe("boutique V6", () => {
     expect(screen.queryByRole("button", { name: /^Acheter/ })).toBeNull();
   });
 
+  it("booster sans aucune carte tirable : le bouton est là, inactif, avec la raison", async () => {
+    const user = userEvent.setup();
+    const booster = { ...offer, kind: "BOOSTER" as const, itemId: "tcg-booster", typeLabel: "Booster", name: "Booster de cartes", priceXp: 150, cosmetic: null, limit: 3, buyBlocker: { code: "no_cards" as const, message: "Les cartes arrivent bientôt." } };
+    show({ week: { current: { weekKey: "w", endsAt: "", msRemaining: 0, offers: [booster] } } }, { initialFilter: "week" });
+    await user.click(tile(/Booster de cartes/));
+    expect(screen.getByText("Les cartes arrivent bientôt.")).toBeTruthy();
+    expect(tile(/^Acheter Booster de cartes/)).toHaveProperty("disabled", true);
+    await user.click(tile(/^Acheter Booster de cartes/));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("rotation éteinte : ni compte à rebours ni filtre, et porter n'envoie que le choix concerné", async () => {
     mocks.save.mockImplementation(redirected);
     const user = userEvent.setup();

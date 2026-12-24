@@ -118,7 +118,8 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     expect(page).toMatch(/Jeu A.*?2 <small>voix/);
     expect(page).not.toMatch(/secret/);
     expect(page).toContain("Mon défi Tower");
-    expect(page).toContain("Aucun booster à ouvrir");
+    expect(page).toContain("Aucun booster en réserve");
+    expect(page).toContain("Les cartes arrivent bientôt.");
     expect(page).toContain("Découvre celles d’aujourd’hui");
     // Ni tirage de missions, ni publication de la boutique de la semaine : l'annonce attend qu'elle existe.
     expect(page).not.toContain("cette semaine");

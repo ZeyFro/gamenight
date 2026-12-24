@@ -45,6 +45,7 @@ describe("boutique tournante : achat (service, base simulée)", () => {
     vi.stubEnv("TCG_ENABLED", "true");
     grants.grantBoosterInTx.mockResolvedValue({ status: "granted", boosters: 1 });
     grants.grantCardInTx.mockResolvedValue({ status: "granted", card: {}, quantity: 1 });
+    db.$queryRaw.mockResolvedValue([{ ok: 1 }]); // au moins une carte tirable
     db.card.findUnique.mockResolvedValue({ code: "carte-x", rarity: "LEGENDARY", active: true, metadata: {} });
     Object.assign(stats, { xpTotal: 2_000, xpLifetime: 2_000, xpBalance: 1_000 });
     Object.assign(lockState, { member: true, failWith: null });

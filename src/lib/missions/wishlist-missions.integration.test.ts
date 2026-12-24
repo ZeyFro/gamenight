@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true");
     mocks.broken = false;
     mocks.logged.mockClear();
-    await db.$executeRawUnsafe('TRUNCATE "MissionAssignment", "GameWishlistVote", "GameWishlist", "Game", "Membership", "Community", "User" CASCADE');
+    await db.$executeRawUnsafe('TRUNCATE "Card", "MissionAssignment", "GameWishlistVote", "GameWishlist", "Game", "Membership", "Community", "User" CASCADE');
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
@@ -141,6 +141,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
 
   it("le nombre de jeux à voter compte aussi quand le TCG est utilisable", async () => {
     vi.stubEnv("TCG_ENABLED", "true");
+    await db.card.create({ data: { code: "wishlist-carte", name: "Carte", rarity: "COMMON" } });
     const a = await addGame();
     await addGame();
     await vote(a.id);

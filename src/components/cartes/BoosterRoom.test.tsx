@@ -18,7 +18,7 @@ vi.mock("./opening/BoosterOpening", () => ({
 import { BoosterRoom } from "./BoosterRoom";
 
 const screenData: BoosterScreen = {
-  boosters: 3, xpBalance: 1240, price: 150, cardsPerBooster: 5, purchasedToday: 1, dailyPurchaseCap: 3, purchasesLeftToday: 2, freeBoosterToday: "not_yet",
+  boosters: 3, cardsAvailable: true, xpBalance: 1240, price: 150, cardsPerBooster: 5, purchasedToday: 1, dailyPurchaseCap: 3, purchasesLeftToday: 2, freeBoosterToday: "not_yet",
   resetsAt: new Date("2026-12-22T23:00:00Z"), buyBlocker: null, openBlocker: null,
   odds: [{ rarity: "COMMON", perMille: 697, percent: 69.7 }, { rarity: "SUMMIT", perMille: 1, percent: 0.1 }],
 };

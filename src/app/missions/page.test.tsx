@@ -22,7 +22,7 @@ const mission = (progress: number, target: number, missionType = "SESSION_VALIDA
   status: progress >= target ? "COMPLETED" : "ACTIVE", completedAt: null,
 });
 const chests = (daily: ChestState, weekly: MissionView[], claimedTiers: WeeklyTier[] = []): MissionsScreen["chests"] => ({
-  state: "ok", daily: { state: daily, missionsDone: daily !== "LOCKED" }, weekly: weeklyChestView({ missions: weekly, claimedTiers, tcgUsable: true }),
+  state: "ok", daily: { state: daily, missionsDone: daily !== "LOCKED" }, weekly: weeklyChestView({ missions: weekly, claimedTiers, tcgUsable: true }), cardsAvailable: true,
 });
 const show = async (data: { daily: MissionView[]; weekly: MissionView[]; chests: MissionsScreen["chests"] }) => {
   mocks.read.mockResolvedValue({
