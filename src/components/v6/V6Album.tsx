@@ -48,7 +48,7 @@ export function V6Album({ game, choices, cards, won }: { game: AlbumGame; choice
           <div className="v6-detail"><TcgCard card={open} size="large" /><p>{rarityLabel(open.rarity)} · {open.quantity} {plural(open.quantity, "exemplaire")}</p>
             {open.exclusive && <p className="v6-muted text-center">Carte exclusive : elle se gagne par des exploits ou dans la Tour, jamais dans un booster.</p>}
             {open.retired && <p className="v6-muted text-center">Carte hors catalogue : tu la gardes, mais elle ne compte plus dans la progression.</p>}
-            {open.spare > 0 && <Link className="v6-link" href="/cartes/atelier" onClick={() => setOpen(null)}>Utiliser {open.spare === 1 ? "mon doublon" : `mes ${open.spare} doublons`}</Link>}
+            {open.spare > 0 && <Link className="v6-link" href="/cartes/atelier?outil=recycler" onClick={() => setOpen(null)}>Utiliser {open.spare === 1 ? "mon doublon" : `mes ${open.spare} doublons`}</Link>}
           </div>
         </Modal>
       )}

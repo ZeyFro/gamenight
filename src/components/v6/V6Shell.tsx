@@ -14,6 +14,7 @@ import type { Appearance } from "@/lib/appearance";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import type { Identity } from "@/lib/identity";
 import { V6More } from "./V6More";
+import { V6Photo } from "./V6Photo";
 import { v6Current, v6Nav, v6PlusActive, type V6Features, type V6Link } from "./v6-nav";
 
 export interface V6ShellProps {
@@ -49,7 +50,7 @@ export function V6Shell({ identity, balance, missionsReady, features, appearance
         <Link href="/" className="gn-sidebar-brand"><Logo moon /></Link>
         <nav aria-label="Navigation principale" className="v6-nav"><p className="gn-eyebrow">Jouer</p>{play.map(link)}<p className="gn-eyebrow">Mon univers</p>{mine.map(link)}</nav>
         <V6More features={features} appearance={appearance} className="gn-nav-link v6-more-side" />
-        <Link href="/profil" className="v6-side-me"><Avatar src={identity.avatar} alt={identity.name} size={36} /><span><b>{identity.name}</b><small>{levelTierLabel(identity.level)}</small></span></Link>
+        <Link href="/profil" className="v6-side-me"><V6Photo src={identity.avatar} size={36} fallback={<Avatar src={null} alt={identity.name} size={36} />}><Avatar src={identity.avatar} alt={identity.name} size={36} /></V6Photo><span><b>{identity.name}</b><small>{levelTierLabel(identity.level)}</small></span></Link>
       </aside>
       <header className="v6-topbar" data-long={balance >= 10_000 || undefined}>
         <Link href="/" className="v6-brand-mobile" aria-label="Accueil"><Logo moon /></Link>

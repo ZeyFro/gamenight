@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { isV6Enabled } from "@/lib/v6";
 
 const ID = /^[a-zA-Z0-9_-]{1,191}$/;
 const CHUNK_BYTES = 64 * 1024;
@@ -23,7 +24,9 @@ const empty = (status: number) => new NextResponse(null, { status, headers: { "C
  * masqué, inconnu, d'un autre serveur ou d'un non-ami donne le même 404. Deux accès : la session, ou le lien signé de Discord (`?s=`).
  */
 export async function GET(request: Request, { params }: { params: Promise<{ userId: string }> }) {
-  if (!isBannerAnimationLevelEnabled()) return empty(404);
+  // Règle de niveau éteinte : seule la V6 s'en sert, pour figer la bannière du membre connecté (« réduire les animations »).
+  const levelRule = isBannerAnimationLevelEnabled();
+  if (!levelRule && !isV6Enabled()) return empty(404);
   const { userId } = await params;
   if (!ID.test(userId)) return empty(404);
 
@@ -31,6 +34,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   let bannerUrl: string | null | undefined;
   let signedVersion: string | null = null;
   if (query.has("s")) {
+    if (!levelRule) return empty(404);
     const link = verifyDiscordBannerLink(userId, query);
     if (!link) return empty(404);
     if (!checkRateLimit(userId, "profileBannerDiscord", DISCORD_LIMIT)) return empty(429);
@@ -39,7 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     bannerUrl = (await prisma.user.findFirst({ where: { id: userId, memberships: member, ...profileVisibilityWhere() }, select: { bannerUrl: true } }))?.bannerUrl;
   } else {
     const viewer = await getCurrentUser({ recordActivity: false });
-    if (!viewer) return empty(404);
+    if (!viewer || (!levelRule && viewer.id !== userId)) return empty(404);
     if (!checkRateLimit(viewer.id, "profileBanner", VIEWER_LIMIT)) return empty(429);
     if (!(await canViewPote(viewer.id, userId))) return empty(404);
     bannerUrl = (await prisma.user.findUnique({ where: { id: userId }, select: { bannerUrl: true } }))?.bannerUrl;
