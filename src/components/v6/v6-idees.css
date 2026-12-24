@@ -50,6 +50,6 @@ html.gn-v5 .v6-idea-form textarea { resize: vertical; }
 }
 @media (max-width: 560px) {
   html.gn-v5 .v6-idea { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; padding: 14px; }
-html.gn-v5 .v6-idea-sort { align-self: stretch; }
+  html.gn-v5 .v6-idea-sort { align-self: stretch; }
   html.gn-v5 .v6-idea-sort a { flex: 1; padding: 0 8px; }
 }
