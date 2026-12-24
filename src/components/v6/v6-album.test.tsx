@@ -50,7 +50,7 @@ it("ouvre une carte : exemplaires, lien vers l'atelier seulement s'il y a un dou
   press(/^Carte a/);
   const dialog = screen.getByRole("dialog", { name: "Carte a" });
   expect(dialog.textContent).toContain("Commune · 3 exemplaires");
-  expect(within(dialog).getByRole("link", { name: "Utiliser mes 2 doublons" }).getAttribute("href")).toBe("/cartes/atelier");
+  expect(within(dialog).getByRole("link", { name: "Utiliser mes 2 doublons" }).getAttribute("href")).toBe("/cartes/atelier?outil=recycler");
   fireEvent(dialog, new Event("cancel", { cancelable: true }));
   press(/^Carte vieille/);
   expect(within(screen.getByRole("dialog")).queryByRole("link")).toBeNull();
