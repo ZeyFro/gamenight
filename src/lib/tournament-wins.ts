@@ -2,9 +2,9 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 
 /**
  * Victoires de tournoi, seul ou en équipe : SEUL module qui les compte, avec deux lectures.
- * - RÉCOMPENSÉES (registre d'XP) : pour les badges, qui rapportent de l'XP. Une victoire sans XP (moins de 3 participants établis, ou
+ * - RÉCOMPENSÉES (registre d'XP) : pour les badges, qui rapportent de l'XP, et leur jauge au profil. Une victoire sans XP (moins de 3 participants établis, ou
  *   plafond hebdomadaire atteint, audit 1.11) n'en débloque aucun. Survit à la suppression du tournoi.
- * - TOUTES (registre d'XP et tournois terminés encore en base) : pour le profil et les cosmétiques, sans valeur en XP.
+ * - TOUTES (registre d'XP et tournois terminés encore en base) : pour les cosmétiques, sans valeur en XP.
  */
 
 /** `<tournoi>:1st` (individuel) ou `<tournoi>:1st:<joueur>` (en équipe), voir `announceTournamentFinalization`. */
@@ -25,7 +25,7 @@ export async function readRewardedTournamentWins(communityId: string, userId?: s
   return wins;
 }
 
-/** Victoires RÉCOMPENSÉES par de l'XP : la seule lecture permise pour débloquer un badge. */
+/** Victoires RÉCOMPENSÉES par de l'XP : la seule lecture permise pour débloquer un badge ou remplir sa jauge. */
 export async function countRewardedTournamentWins(userId: string, communityId: string): Promise<number> {
   return (await readRewardedTournamentWins(communityId, userId)).get(userId)?.size ?? 0;
 }
