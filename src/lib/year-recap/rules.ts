@@ -11,6 +11,10 @@ const TOP = 3;
  */
 export const SERVER_MIN_NIGHTS = 3;
 
+/** Le serveur ne dit que des paliers (« 5 soirées ou plus ») : un nombre exact, comparé à une autre carte ou à un autre lecteur, trahirait la soirée en trop. */
+const BANDS = [SERVER_MIN_NIGHTS, 5, 10, 20, 50, 100, 200, 500, 1000];
+const band = (count: number) => BANDS.findLast((from) => count >= from) ?? 0;
+
 /**
  * Année civile de Paris dans les deux conventions du dépôt (fin exclue) : heure murale pour `Session.date`, instants réels pour les
  * colonnes d'horodatage. Les confondre ferait passer une heure du Nouvel An dans la mauvaise année.
@@ -107,13 +111,13 @@ export function nightMoments(nights: readonly Night[]): NightMoments | null {
   };
 }
 
+/** Tous les `nights` sont des PALIERS, jamais des nombres exacts. */
 export interface ServerNights {
   nights: number;
-  players: number;
   games: (RecapGame & { nights: number })[];
   regulars: { userId: string; nights: number }[];
   /** `table` : taille atteinte par au moins `SERVER_MIN_NIGHTS` soirées. */
-  moments: { month: { month: number; nights: number } | null; table: number | null } | null;
+  moments: { months: { list: number[]; nights: number } | null; table: number | null } | null;
 }
 
 /**
@@ -126,24 +130,30 @@ function tellable(nights: readonly Night[]): readonly Night[] {
   return told.length >= SERVER_MIN_NIGHTS ? told : [];
 }
 
-/** Chiffres du serveur : le seuil s'applique séparément à chaque jeu, joueur, mois et taille de tablée. */
-export function serverNights(nights: readonly Night[]): ServerNights {
+/**
+ * Bilan du serveur : seuil et palier s'appliquent séparément au total et à chaque jeu, joueur, mois et taille de tablée. À palier égal,
+ * l'ordre est celui des noms (`nameOf`), et les mois sont donnés tous ensemble : rien ne dit lequel a une soirée de plus.
+ */
+export function serverNights(nights: readonly Night[], nameOf: (userId: string) => string = (userId) => userId): ServerNights {
+  const total = (keep: (night: Night) => boolean) => band(tellable(nights.filter(keep)).length);
   const all = tellable(nights);
-  const games = [...new Set(all.flatMap((night) => night.game?.id ?? []))].flatMap((id) => tellable(nights.filter((night) => night.game?.id === id)));
-  const regulars = [...new Set(all.flatMap((night) => [...night.players]))]
-    .map((userId) => ({ userId, nights: tellable(nights.filter((night) => night.players.has(userId))).length })).filter((row) => row.nights > 0);
-  const month = Array.from({ length: 12 }, (_, index) => ({ month: index, nights: tellable(nights.filter((night) => night.at.getUTCMonth() === index)).length }))
-    .reduce((a, b) => (b.nights > a.nights ? b : a));
-  const live = nights.filter((night) => night.live);
-  const table = [...new Set(live.map((night) => night.players.size))].sort((a, b) => b - a)
-    .find((size) => size >= 2 && tellable(live.filter((night) => night.players.size >= size)).length > 0) ?? null;
+  const games = [...new Map(all.flatMap(({ game }) => (game ? [[game.id, game] as const] : []))).values()]
+    .map((game) => ({ ...game, nights: total((night) => night.game?.id === game.id) }));
+  const regulars = [...new Set(all.flatMap((night) => [...night.players]))].map((userId) => ({ userId, nights: total((night) => night.players.has(userId)) }));
+  const months = Array.from({ length: 12 }, (_, month) => total((night) => night.at.getUTCMonth() === month));
+  const top = Math.max(...months);
+  const table = [...new Set(nights.map((night) => night.players.size))].sort((a, b) => b - a)
+    .find((size) => size >= 2 && total((night) => night.live && night.players.size >= size) > 0) ?? null;
   return {
-    nights: all.length,
-    players: new Set(all.flatMap((night) => [...night.players])).size,
-    games: topGames(games),
-    regulars: regulars.sort(byNights).slice(0, TOP),
-    moments: all.length > 0 && (month.nights > 0 || table !== null) ? { month: month.nights > 0 ? month : null, table } : null,
+    nights: band(all.length),
+    games: neutralTop(games, (game) => game.name),
+    regulars: neutralTop(regulars, (row) => nameOf(row.userId)),
+    moments: top > 0 || table !== null ? { months: top > 0 ? { list: months.flatMap((value, month) => (value === top ? [month] : [])), nights: top } : null, table } : null,
   };
+}
+
+function neutralTop<T extends { nights: number }>(rows: T[], nameOf: (row: T) => string): T[] {
+  return rows.filter((row) => row.nights > 0).sort((a, b) => b.nights - a.nights || nameOf(a).localeCompare(nameOf(b), "fr")).slice(0, TOP);
 }
 
 const monthFormat = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "long" });

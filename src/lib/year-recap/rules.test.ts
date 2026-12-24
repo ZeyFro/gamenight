@@ -62,17 +62,30 @@ describe("bilan de l'année : règles", () => {
   it(`serveur : rien sous ${SERVER_MIN_NIGHTS} soirées, et celles sans le lecteur seulement par ${SERVER_MIN_NIGHTS} au moins`, () => {
     const known = (at: string, gameId: string, players: string[]) => ({ ...night(at, gameId, players), withViewer: true });
     const three = ["01", "02", "03"].map((day) => night(`2026-05-${day}T20:00:00Z`, "x", ["a", "b"]));
-    expect(serverNights(three.slice(0, 2))).toEqual({ nights: 0, players: 0, games: [], regulars: [], moments: null });
-    expect(serverNights(three)).toMatchObject({ nights: 3, players: 2, games: [{ id: "x", nights: 3 }], regulars: [{ userId: "a", nights: 3 }, { userId: "b", nights: 3 }], moments: { month: { month: 4, nights: 3 }, table: 2 } });
+    expect(serverNights(three.slice(0, 2))).toEqual({ nights: 0, games: [], regulars: [], moments: null });
+    expect(serverNights(three)).toMatchObject({ nights: 3, games: [{ id: "x", nights: 3 }], regulars: [{ userId: "a", nights: 3 }, { userId: "b", nights: 3 }], moments: { months: { list: [4], nights: 3 }, table: 2 } });
     // Une seule tablée de cinq, un seul jeu « y » en juin : ni l'une ni l'autre ne ressort.
     const rare = night("2026-06-01T20:00:00Z", "y", ["a", "b", "c", "d", "e"]);
     const all = serverNights([...three, rare]);
-    expect(all).toMatchObject({ nights: 4, moments: { month: { month: 4 }, table: 2 } });
+    expect(all).toMatchObject({ nights: 3, moments: { months: { list: [4], nights: 3 }, table: 2 } });
     expect(all.games).toHaveLength(1);
     expect(all.regulars.map((row) => row.userId)).toEqual(["a", "b"]);
     // Le lecteur en connaît trois : la quatrième, sans lui, n'est comptée nulle part.
     const mine = ["01", "02", "03"].map((day) => known(`2026-05-${day}T20:00:00Z`, "x", ["a", "me"]));
-    expect(serverNights([...mine, night("2026-05-04T20:00:00Z", "x", ["a"])])).toMatchObject({ nights: 3, games: [{ nights: 3 }], regulars: [{ userId: "a", nights: 3 }, { userId: "me", nights: 3 }], moments: { month: { nights: 3 } } });
+    expect(serverNights([...mine, night("2026-05-04T20:00:00Z", "x", ["a"])])).toMatchObject({ nights: 3, games: [{ nights: 3 }], regulars: [{ userId: "a", nights: 3 }, { userId: "me", nights: 3 }], moments: { months: { list: [4], nights: 3 } } });
+  });
+
+  it("serveur : des paliers, jamais un nombre exact ni un ordre qui le trahit", () => {
+    const at = (month: number, day: number) => `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T20:00:00Z`;
+    const many = (count: number, month: number, gameId: string, players: string[]) => Array.from({ length: count }, (_, index) => night(at(month, index + 1), gameId, players));
+    expect([2, 3, 4, 5, 9, 10, 19, 20, 28].map((count) => serverNights(many(count, 1, "x", ["a"])).nights)).toEqual([0, 3, 3, 5, 5, 10, 10, 20, 20]);
+    // « z » a une soirée de plus que « a », et juin une de plus que mai : même palier, donc ordre alphabétique et mois ensemble.
+    const seen = serverNights([...many(4, 6, "z", ["zoe"]), ...many(3, 5, "a", ["ana"]), ...many(5, 7, "m", ["max"])]);
+    expect(seen.games.map(({ id, nights }) => [id, nights])).toEqual([["m", 5], ["a", 3], ["z", 3]]);
+    expect(seen.regulars).toEqual([{ userId: "max", nights: 5 }, { userId: "ana", nights: 3 }, { userId: "zoe", nights: 3 }]);
+    expect(serverNights([...many(4, 6, "z", ["zoe"]), ...many(3, 5, "a", ["ana"])]).moments?.months).toEqual({ list: [4, 5], nights: 3 });
+    // Quatre à égalité : la place perdue l'est par le nom, pas par le nombre.
+    expect(serverNights([...many(4, 1, "d", ["d"]), ...many(3, 2, "c", ["c"]), ...many(3, 3, "b", ["b"]), ...many(3, 4, "a", ["a"])], (id) => id).regulars.map((row) => row.userId)).toEqual(["a", "b", "c"]);
   });
 
   it("le texte partagé saute les lignes vides", () => {

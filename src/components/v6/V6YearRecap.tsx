@@ -12,6 +12,7 @@ import { V6Photo } from "./V6Photo";
 import "./v6-bilan.css";
 
 const nightsLabel = (count: number) => counted(count, "soirée");
+const bandLabel = (from: number) => `${nightsLabel(from)} ou plus`;
 const place = (value: number) => (value === 1 ? "1re" : `${value}e`);
 
 export function V6YearRecap({ data }: { data: YearRecap }) {
@@ -44,7 +45,7 @@ export function V6YearRecap({ data }: { data: YearRecap }) {
           <li>Au-delà de trois soirées en 24 heures, les suivantes ne comptent que si l’organisateur a noté ta présence.</li>
           <li>Les parties lancées avec « Jouer maintenant » ne sont pas comptées.</li>
           <li>Un tournoi gagné ne compte que s’il a rapporté de l’XP : au plus cinq par semaine, et il faut au moins trois participants membres du serveur depuis trois jours.</li>
-          <li>Dans le bilan du serveur, un jeu, un joueur, un mois ou une tablée n’apparaît qu’à partir de {SERVER_MIN_NIGHTS} soirées. Celles où tu n’étais pas ne sont ajoutées que s’il y en a au moins {SERVER_MIN_NIGHTS} : une soirée privée ne doit pas se deviner.</li>
+          <li>Dans le bilan du serveur, un jeu, un joueur, un mois ou une tablée n’apparaît qu’à partir de {SERVER_MIN_NIGHTS} soirées, et par paliers (« 5 soirées ou plus »), sans classement à palier égal. Celles où tu n’étais pas ne sont ajoutées que s’il y en a au moins {SERVER_MIN_NIGHTS} : une soirée privée ne doit pas se deviner.</li>
           <li>Une ancienne soirée effacée par le nettoyage automatique ne reste comptée que si ses résultats avaient été saisis, et sans ses autres joueurs.</li>
           <li>Ton temps de jeu Steam n’apparaît pas : GameNight ne garde son détail qu’une trentaine de jours, trop peu pour une année.</li>
           <li>Un joueur qui a masqué son profil ou quitté le serveur n’apparaît ni dans le bilan des autres, ni dans celui du serveur.</li>
@@ -85,7 +86,7 @@ function playerDeck(recap: PlayerRecap, year: number, community: string, inProgr
       ? <Big value={recap.nights} unit={recap.nights > 1 ? "soirées jouées" : "soirée jouée"}>avec {community}</Big>
       : <><Kicker>{community}</Kicker><h2>Une année sans soirée terminée</h2><p>Mais pas sans rien : la suite est juste après.</p></>),
     games.length > 0 && slide("jeux", games.length > 1 ? "Tes jeux" : "Ton jeu", <Games title={games.length > 1 ? "Tes jeux de l’année" : "Ton jeu de l’année"} games={games} />),
-    companions.length > 0 && slide("potes", "Tes compagnons de jeu", <Players title={companions.length > 1 ? "Ils ont le plus joué avec toi" : "Vous avez joué ensemble"} players={companions} unit="ensemble" />),
+    companions.length > 0 && slide("potes", "Tes compagnons de jeu", <Players title={companions.length > 1 ? "Ils ont le plus joué avec toi" : "Vous avez joué ensemble"} players={companions} />),
     tower && tower.challenges > 0 && slide("tour", "La Tour", (
       <Big value={tower.floors} unit={tower.floors > 1 ? "étages gagnés" : "étage gagné"}>
         {counted(tower.challenges, "défi réussi", "défis réussis")} dans la Tour
@@ -126,10 +127,10 @@ function serverDeck(recap: ServerRecap, year: number, community: string): Deck {
     .filter((line): line is string => Boolean(line));
   const slides = [
     slide("soirees", "Les soirées", recap.nights > 0
-      ? <Big value={recap.nights} unit={recap.nights > 1 ? "soirées jouées" : "soirée jouée"}>par {counted(recap.players, "joueur")} de {community}</Big>
+      ? <Big value={recap.nights} unit="soirées ou plus">jouées sur {community}</Big>
       : <><Kicker>{community}</Kicker><h2>Pas encore assez de soirées</h2><p>{FEW_NIGHTS}</p></>),
-    games.length > 0 && slide("jeux", "Les jeux", <Games title={games.length > 1 ? "Les jeux de l’année" : "Le jeu de l’année"} games={games} />),
-    regulars.length > 0 && slide("potes", "Les plus présents", <Players title={regulars.length > 1 ? "Les plus présents" : "Le plus présent"} players={regulars} unit="" />),
+    games.length > 0 && slide("jeux", "Les jeux", <Games title={games.length > 1 ? "Les jeux de l’année" : "Le jeu de l’année"} games={games} bands />),
+    regulars.length > 0 && slide("potes", "Les habitués", <Players title={regulars.length > 1 ? "Des habitués" : "Toujours là"} players={regulars} bands />),
     tower && (tower.challenges > 0 || tower.champions.length > 0) && slide("tour", "La Tour", <>
       <Big value={tower.floors} unit={tower.floors > 1 ? "étages gagnés" : "étage gagné"}>grâce à {counted(tower.challenges, "défi réussi", "défis réussis")}</Big>
       {tower.champions.length > 0 && <dl className="v6-bilan-list">{tower.champions.map(({ season, names }) => <div key={season}><dt>{season}</dt><dd>{names.join(", ")}</dd></div>)}</dl>}
@@ -140,7 +141,7 @@ function serverDeck(recap: ServerRecap, year: number, community: string): Deck {
     moments && slide("moments", "Les moments forts", <>
       <Kicker>À retenir</Kicker><h2>Les moments forts</h2>
       <dl className="v6-bilan-list">
-        {moments.month && <div><dt>Mois le plus animé</dt><dd>{monthLabel(moments.month.month)}, {nightsLabel(moments.month.nights)}</dd></div>}
+        {moments.months && <div><dt>{moments.months.list.length > 1 ? "Mois les plus animés" : "Mois le plus animé"}</dt><dd>{moments.months.list.map(monthLabel).join(", ")}</dd><dd>{bandLabel(moments.months.nights)}{moments.months.list.length > 1 && " chacun"}</dd></div>}
         {moments.table !== null && <div><dt>Grandes tablées</dt><dd>{moments.table} joueurs ou plus, au moins {SERVER_MIN_NIGHTS} fois</dd></div>}
       </dl>
     </>),
@@ -148,8 +149,8 @@ function serverDeck(recap: ServerRecap, year: number, community: string): Deck {
   return {
     slides,
     share: shareText(`L’année ${year} de ${community} sur GameNight`, [
-      recap.nights > 0 && `${nightsLabel(recap.nights)} ${recap.nights > 1 ? "jouées" : "jouée"} par ${counted(recap.players, "joueur")}`,
-      games.length > 0 && `Jeu de l’année : ${games[0].name}`,
+      recap.nights > 0 && bandLabel(recap.nights),
+      games.length > 0 && `${games.length > 1 ? "Jeux" : "Jeu"} de l’année : ${games.map((game) => game.name).join(", ")}`,
       tower && tower.challenges > 0 && `${counted(tower.challenges, "défi réussi", "défis réussis")} et ${counted(tower.floors, "étage gagné", "étages gagnés")} dans la Tour`,
       ...totals,
       trophies.length > 0 && counted(trophies.length, "trophée de groupe", "trophées de groupe"),
@@ -165,22 +166,25 @@ function Big({ value, unit, children }: { value: number; unit: string; children:
   return <><h2 className="v6-bilan-big"><b>{value.toLocaleString("fr-FR")}</b> {unit}</h2><p className="v6-bilan-under">{children}</p></>;
 }
 
-function Games({ title, games }: { title: string; games: (RecapGame & { nights: number })[] }) {
+/** `bands` : bilan du serveur, des paliers et une liste sans rang. */
+function Games({ title, games, bands = false }: { title: string; games: (RecapGame & { nights: number })[]; bands?: boolean }) {
+  const List = bands ? "ul" : "ol";
   return (
-    <><h2>{title}</h2><ol className="v6-bilan-rows">{games.map((game) => (
-      <li key={game.id}><Cover name={game.name} src={game.cover} /><span><b>{game.name}</b><small>{nightsLabel(game.nights)}</small></span></li>
-    ))}</ol></>
+    <><h2>{title}</h2><List className="v6-bilan-rows">{games.map((game) => (
+      <li key={game.id}><Cover name={game.name} src={game.cover} /><span><b>{game.name}</b><small>{(bands ? bandLabel : nightsLabel)(game.nights)}</small></span></li>
+    ))}</List></>
   );
 }
 
-function Players({ title, players, unit }: { title: string; players: RecapPlayer[]; unit: string }) {
+function Players({ title, players, bands = false }: { title: string; players: RecapPlayer[]; bands?: boolean }) {
+  const List = bands ? "ul" : "ol";
   return (
-    <><h2>{title}</h2><ol className="v6-bilan-rows">{players.map((player) => (
+    <><h2>{title}</h2><List className="v6-bilan-rows">{players.map((player) => (
       <li key={player.id}>
         <V6Photo src={player.avatar} size={56} fallback={<Avatar src={null} alt={player.name} size={56} />}><Avatar src={player.avatar} alt="" size={56} /></V6Photo>
-        <span><b>{player.name}{player.me && " (toi)"}</b><small>{nightsLabel(player.nights)} {unit}</small></span>
+        <span><b>{player.name}{player.me && " (toi)"}</b><small>{bands ? bandLabel(player.nights) : `${nightsLabel(player.nights)} ensemble`}</small></span>
       </li>
-    ))}</ol></>
+    ))}</List></>
   );
 }
 

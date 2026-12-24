@@ -49,8 +49,8 @@ export interface PlayerRecap {
 }
 
 export interface ServerRecap {
+  /** Paliers, comme tous les `nights` de cet écran (voir `serverNights`). */
   nights: number;
-  players: number;
   games: (RecapGame & { nights: number })[];
   regulars: RecapPlayer[];
   moments: ServerNights["moments"];
@@ -165,7 +165,7 @@ async function readServer(context: Context): Promise<ServerRecap | null> {
     tcg ? scopedDb.boosterOpening.count({ where: { ...theirs, createdAt: instant } }) : null,
   ]);
   // Rien ne distingue « aucune soirée » de « trop peu » : l'écran est le même.
-  const nights = serverNights(visibleNights(allNights.map((night) => ({ ...night, withViewer: night.players.has(userId) })), new Set(ids)));
+  const nights = serverNights(visibleNights(allNights.map((night) => ({ ...night, withViewer: night.players.has(userId) })), new Set(ids)), (id) => members.get(id)!.name);
   if (nights.nights === 0 && tower.challenges === 0 && awards.length === 0 && badges === 0 && trophies.length === 0 && !boosters) return null;
   const champions = new Map<string, string[]>();
   for (const { seasonName, userId: champion } of awards) champions.set(seasonName, [...(champions.get(seasonName) ?? []), members.get(champion)!.name]);
