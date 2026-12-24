@@ -75,6 +75,7 @@ export interface InteractionOutput {
   runReport?: () => Promise<void>;
   runNotifs?: () => Promise<void>;
   runAssistant?: () => Promise<void>;
+  runCards?: () => Promise<void>;
 }
 
 const reply = (content: string): InteractionOutput => ({
@@ -148,6 +149,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     // /assistant : lecture seule, réponse privée ; une soirée se confirme sur le site.
     const { handleSignedAssistantCommand } = await import("@/lib/discord-assistant-command");
     return handleSignedAssistantCommand(json, input.timestamp);
+  }
+  if (interaction.type === 2 && interaction.data?.name === "cartes") {
+    // /cartes : album et boosters du joueur, réponse privée, lecture seule.
+    const { handleSignedCardsCommand } = await import("@/lib/discord-cards-command");
+    return handleSignedCardsCommand(json, input.timestamp);
   }
   if (interaction.type === 2 && interaction.data?.name === "tournoi") {
     // /tournoi : lecture seule sur les tournois de la communauté.

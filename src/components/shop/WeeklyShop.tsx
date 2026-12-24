@@ -49,7 +49,7 @@ export function WeeklyShop({ screen, identity }: { screen: WeeklyShopScreen; ide
   const entries: Record<Tab, Entry[]> = {
     week: screen.current.offers.map((offer) => ({
       key: offer.id, name: offer.name, typeLabel: offer.typeLabel, description: offer.description, cosmetic: offer.cosmetic, offer, current: offer, owned: inventory.get(offer.itemId),
-      note: offer.purchased >= offer.limit ? "Acheté" : offer.owned ? "Possédé" : offer.limit > 1 ? `${xp(offer.priceXp)} · ${offer.purchased}/${offer.limit}` : xp(offer.priceXp),
+      note: offer.purchased >= offer.limit ? "Acheté" : offer.owned ? "Possédé" : offer.buyBlocker?.code === "no_cards" ? "Bientôt" : offer.limit > 1 ? `${xp(offer.priceXp)} · ${offer.purchased}/${offer.limit}` : xp(offer.priceXp),
     })),
     mine: screen.inventory.map((item) => ({ key: item.itemId, name: item.name, typeLabel: item.typeLabel, description: item.description, cosmetic: item, owned: item, note: item.equipped ? "Équipé" : SOURCE_LABELS[item.source] })),
     next: screen.next.offers.map((offer) => ({ key: `${offer.kind}:${offer.itemId}`, name: offer.name, typeLabel: offer.typeLabel, description: offer.description, cosmetic: offer.cosmetic, offer, note: xp(offer.priceXp) })),

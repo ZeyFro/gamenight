@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
@@ -77,7 +78,7 @@ export async function getPlayersGames(
     url.searchParams.set("steamids", batch.join(","));
     url.searchParams.set("format", "json");
 
-    const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+    const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
     if (!res.ok) throw new Error(`Steam GetPlayerSummaries a répondu ${res.status}`);
 
     const data = (await res.json()) as {

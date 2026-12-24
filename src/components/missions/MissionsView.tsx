@@ -30,7 +30,7 @@ export function MissionsView({ screen, renderedAt }: { screen: MissionsScreen; r
         empty="Aucune mission pour toi aujourd’hui. Celles de la semaine sont juste en dessous."
         chest={chests.state === "ok" && daily.missions.length > 0 && (
           <ChestCard
-            key={daily.resetsAt.getTime()} title="Coffre du jour" state={chests.daily.state} action={openDailyChestAction}
+            key={daily.resetsAt.getTime()} title="Coffre du jour" state={chests.daily.state} action={openDailyChestAction} cardsAvailable={chests.cardsAvailable}
             hint={dailyHint(chests.daily.state, daily.missions)}
           />
         )}
@@ -42,7 +42,7 @@ export function MissionsView({ screen, renderedAt }: { screen: MissionsScreen; r
           <ChestCard
             // Un nouveau palier atteint repart d'un coffre fermé ; l'ouvrir ne change pas ce nombre.
             key={`${weekly.resetsAt.getTime()}-${chests.weekly.tiers.filter((tier) => tier.state !== "LOCKED").length}`}
-            title="Coffre de la semaine" state={weeklyState(chests.weekly)} action={openWeeklyChestAction}
+            title="Coffre de la semaine" state={weeklyState(chests.weekly)} action={openWeeklyChestAction} cardsAvailable={chests.cardsAvailable}
             hint={weeklyHint(chests.weekly)}
           >
             <Tiers tiers={chests.weekly.tiers} />

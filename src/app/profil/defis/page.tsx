@@ -56,7 +56,7 @@ export default async function ProfilDefisPage() {
         <ul className="grid gap-3 sm:grid-cols-3">
           {LINKS.map((link) => (
             <li key={link.href}>
-              <Link href={link.href} className="gn-touch-target block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-accent">
+              <Link href={link.href} className="gn-touch-target relative block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-accent">
                 <Card className="card-glow h-full">
                   <p className="font-medium text-foreground">{link.label}</p>
                   <p className="mt-1 text-sm text-muted">{link.description}</p>

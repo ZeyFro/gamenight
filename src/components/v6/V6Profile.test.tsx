@@ -2,10 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // eslint-disable-next-line @next/next/no-img-element -- doublure de next/image.
-vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => <img data-photo={src} src={src} alt="" /> }));
+vi.mock("next/image", () => ({ default: ({ src }: { src: string }) => <img data-photo={src} src={src} alt="" />, getImageProps: ({ src }: { src: string }) => ({ props: { srcSet: src } }) }));
 // V6Home (Panel, Ring) porte aussi les votes de l’accueil (#1026) : leur action serveur n’a rien à faire ici.
 vi.mock("@/app/sessions/actions/proposals-votes", () => ({ toggleVote: vi.fn() }));
 import { buildIdentity } from "@/lib/identity";
@@ -15,12 +15,10 @@ import { V6Profile, type V6ProfileProps } from "./V6Profile";
 
 const props = (xpLifetime: number, over: Partial<V6ProfileProps> = {}): V6ProfileProps => ({
   identity: buildIdentity({ user: { discordName: "ZeyFro", discordAvatar: null, bannerUrl: null, xpLifetime }, presentation: null, equipped: null }),
-  stillBannerUrl: null, xpLifetime, showcase: [], stats: [], topGames: [], rewards: [], history: [], overview: <p>SUITE</p>, awards: <p>GAGNÉES</p>, ...over,
+  xpLifetime, showcase: [], stats: [], topGames: [], rewards: [], history: [], overview: <p>SUITE</p>, awards: <p>GAGNÉES</p>, ...over,
 });
 const render = (xp: number, over?: Partial<V6ProfileProps>) => renderToStaticMarkup(<V6Profile {...props(xp, over)} />).replace(/\s/g, " ");
 
-let reduced = false;
-beforeEach(() => { reduced = false; vi.stubGlobal("matchMedia", () => ({ matches: reduced, addEventListener: () => {}, removeEventListener: () => {} })); });
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 function mount(over: Partial<V6ProfileProps>): HTMLElement {
@@ -93,8 +91,7 @@ it("historique : même jeu le même jour sans clé en double, joueurs et XP abse
 describe("photo injoignable : les initiales, jamais une image cassée", () => {
   const identity = { ...props(7400).identity, avatar: "https://cdn.discordapp.com/avatars/1/a_2.gif" };
   const portrait = (host: HTMLElement) => host.querySelector(".v6-cover-portrait")!;
-  it.each([false, true])("échec au chargement, animations réduites : %s", (value) => {
-    reduced = value;
+  it("échec au chargement", () => {
     const host = mount({ identity });
     const image = portrait(host).querySelector("img")!;
     act(() => { image.dispatchEvent(new Event("error")); });
@@ -104,8 +101,9 @@ describe("photo injoignable : les initiales, jamais une image cassée", () => {
   it("échec avant l'hydratation, sans évènement", () => {
     const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
+    const source = vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockReturnValue(identity.avatar);
     const host = mount({ identity });
-    complete.mockRestore(); width.mockRestore();
+    complete.mockRestore(); width.mockRestore(); source.mockRestore();
     expect(portrait(host).querySelector("img")).toBeNull();
     expect(portrait(host).textContent).toBe("ZE");
   });
@@ -114,11 +112,20 @@ describe("photo injoignable : les initiales, jamais une image cassée", () => {
 it("avatar et bannière animés, figés seulement si le membre réduit les animations", () => {
   const gif = "https://cdn.discordapp.com/avatars/1/a_2.gif";
   const identity = buildIdentity({ user: { discordName: "Z", discordAvatar: gif, bannerUrl: "https://static.klipy.com/b.gif", xpLifetime: 0 }, presentation: null, equipped: null });
-  const shown = (host: HTMLElement) => [host.querySelector("[data-photo]")?.getAttribute("data-photo"), host.querySelector(".gn-identity-banner")?.getAttribute("src")];
-  expect(shown(mount({ identity, stillBannerUrl: "/fixe" }))).toEqual([gif, "https://static.klipy.com/b.gif"]);
-  act(() => root!.unmount());
-  reduced = true;
-  expect(shown(mount({ identity, stillBannerUrl: "/fixe" }))).toEqual(["https://cdn.discordapp.com/avatars/1/a_2.png", "/fixe"]);
+  const still = (host: HTMLElement, image: string) => host.querySelector(`picture:has(${image}) > source[media="(prefers-reduced-motion: reduce)"]`)?.getAttribute("srcset");
+  const host = mount({ identity: { ...identity, stillBannerUrl: "/fixe" } });
+  expect(host.querySelector("[data-photo]")?.getAttribute("src")).toBe(gif);
+  expect(host.querySelector(".gn-identity-banner")?.getAttribute("src")).toBe("https://static.klipy.com/b.gif");
+  expect(still(host, "[data-photo]")).toBe("https://cdn.discordapp.com/avatars/1/a_2.png");
+  expect(still(host, ".gn-identity-banner")).toBe("/fixe");
+});
+
+it("bannière sans image fixe : une source vide, donc le repli, jamais le GIF animé", () => {
+  const identity = buildIdentity({ user: { discordName: "Z", discordAvatar: null, bannerUrl: "https://ancien.example/b.gif", xpLifetime: 0 }, presentation: null, equipped: null });
+  const host = mount({ identity: { ...identity, stillBannerUrl: null } });
+  expect(host.querySelector("source")?.getAttribute("srcset")).toBe("data:,");
+  act(() => { host.querySelector(".gn-identity-banner")!.dispatchEvent(new Event("error")); });
+  expect(host.querySelector(".v6-cover-back")!.childElementCount).toBe(0);
 });
 
 it("jaquette : l'image réelle, les initiales seulement après un échec", () => {

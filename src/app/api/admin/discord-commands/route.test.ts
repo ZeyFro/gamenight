@@ -132,7 +132,7 @@ describe("POST /api/admin/discord-commands : refus", () => {
 });
 
 describe("POST /api/admin/discord-commands : mode check", () => {
-  it("un seul GET sur la route du serveur, aucune écriture, 15 commandes listées", async () => {
+  it("un seul GET sur la route du serveur, aucune écriture, 16 commandes listées", async () => {
     const response = await call({ mode: "check" });
     expect(response.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -142,7 +142,7 @@ describe("POST /api/admin/discord-commands : mode check", () => {
     const body = await response.json();
     expect(body.mode).toBe("check");
     expect(body.ok).toBe(true);
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.every((c: { status: string }) => c.status === "absente")).toBe(true);
     expect(body.commands.some((c: { name: string; kind: string }) => c.name === "Signaler" && c.kind === "message")).toBe(true);
   });
@@ -150,7 +150,7 @@ describe("POST /api/admin/discord-commands : mode check", () => {
   it("classe présente / différente / absente et compte les commandes hors manifeste sans les toucher", async () => {
     const first = await call({ mode: "check" });
     const names = (await first.json()).commands.map((c: { name: string }) => c.name) as string[];
-    expect(names.length).toBe(15);
+    expect(names.length).toBe(16);
     discordOk([{ name: "commande-etrangere", type: 1, description: "x" }, { name: "aide", type: 1, description: "pas la bonne description" }]);
     const body = await (await call({ mode: "check" })).json();
     expect(body.outsideManifest).toBe(1);
@@ -165,11 +165,11 @@ describe("POST /api/admin/discord-commands : mode execute", () => {
     expect(response.status).toBe(200);
     const methods = fetchMock.mock.calls.map(([, init]) => (init as RequestInit | undefined)?.method ?? "GET");
     expect(methods.filter((m) => m === "GET")).toHaveLength(1);
-    expect(methods.filter((m) => m === "POST")).toHaveLength(15);
+    expect(methods.filter((m) => m === "POST")).toHaveLength(16);
     expect(methods.some((m) => ["PUT", "PATCH", "DELETE"].includes(m))).toBe(false);
     expect(fetchMock.mock.calls.every(([url]) => url === ENDPOINT)).toBe(true);
     const body = await response.json();
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.every((c: { status: string }) => c.status === "enregistrée")).toBe(true);
   });
 
@@ -194,7 +194,7 @@ describe("POST /api/admin/discord-commands : mode execute", () => {
     const response = await call({ mode: "execute" });
     expect(response.status).toBe(502);
     const body = await response.json();
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.slice(0, 2).every((c: { status: string }) => c.status === "enregistrée")).toBe(true);
     expect(body.commands[2].status).toBe("échec");
     expect(body.commands.slice(3).every((c: { status: string }) => c.status === "en attente")).toBe(true);
@@ -213,7 +213,7 @@ describe("POST /api/admin/discord-commands : mode execute", () => {
 });
 
 describe("POST /api/admin/discord-commands : limite de débit Discord", () => {
-  it("429 avec Retry-After : attend puis réessaie la même commande, les 15 finissent enregistrées", async () => {
+  it("429 avec Retry-After : attend puis réessaie la même commande, les 16 finissent enregistrées", async () => {
     let posts = 0;
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
       if (init?.method !== "POST") return new Response("[]", { status: 200 });
@@ -224,11 +224,11 @@ describe("POST /api/admin/discord-commands : limite de débit Discord", () => {
     const response = await call({ mode: "execute" });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.every((c: { status: string }) => c.status === "enregistrée")).toBe(true);
-    expect(posts).toBe(16);
-    // 14 pauses d'au moins 1 s + l'attente Retry-After (2,5 s du corps)
-    expect(Date.now() - started).toBeGreaterThanOrEqual(14_000 + 2_500 - 1_000);
+    expect(posts).toBe(17);
+    // 15 pauses d'au moins 1 s + l'attente Retry-After (2,5 s du corps)
+    expect(Date.now() - started).toBeGreaterThanOrEqual(15_000 + 2_500 - 1_000);
   });
 
   it("seau épuisé (X-RateLimit-Remaining 0) : attend Reset-After avant l'écriture suivante", async () => {
@@ -243,7 +243,7 @@ describe("POST /api/admin/discord-commands : limite de débit Discord", () => {
     expect(times[2] - times[1]).toBeGreaterThanOrEqual(1_000);
   });
 
-  it("429 persistant : arrêt propre en 202, 15 lignes, aucune boucle sans fin, délai conseillé", async () => {
+  it("429 persistant : arrêt propre en 202, 16 lignes, aucune boucle sans fin, délai conseillé", async () => {
     let posts = 0;
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
       if (init?.method !== "POST") return new Response("[]", { status: 200 });
@@ -253,9 +253,9 @@ describe("POST /api/admin/discord-commands : limite de débit Discord", () => {
     const response = await call({ mode: "execute" });
     expect(response.status).toBe(202);
     const body = await response.json();
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.filter((c: { status: string }) => c.status === "enregistrée")).toHaveLength(5);
-    expect(body.commands.filter((c: { status: string }) => c.status === "en attente")).toHaveLength(10);
+    expect(body.commands.filter((c: { status: string }) => c.status === "en attente")).toHaveLength(11);
     expect(body.failure).toMatchObject({ stage: "rate_limit", retryAfterSeconds: 20 });
     expect(posts).toBeLessThanOrEqual(8);
   });
@@ -263,7 +263,7 @@ describe("POST /api/admin/discord-commands : limite de débit Discord", () => {
   it("reprise : les commandes déjà à jour sont sautées, seules les manquantes sont écrites", async () => {
     const first = await call({ mode: "check" });
     const names = (await first.json()).commands as { name: string }[];
-    expect(names).toHaveLength(15);
+    expect(names).toHaveLength(16);
     // Simule 5 commandes déjà enregistrées à l'identique : on relit le manifeste réel.
     const manifest = (await import("../../../../../scripts/discord-commands.json")).default as { name: string; type?: number }[];
     const installed = manifest.slice(0, 5).map((command) => ({ ...command, id: "1", application_id: "2", version: "3" }));
@@ -276,9 +276,9 @@ describe("POST /api/admin/discord-commands : limite de débit Discord", () => {
     const response = await call({ mode: "execute" });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.filter((c: { status: string }) => c.status === "déjà à jour")).toHaveLength(5);
-    expect(posted).toHaveLength(10);
+    expect(posted).toHaveLength(11);
     expect(posted).not.toContain(manifest[0].name);
   });
 });
@@ -330,9 +330,9 @@ describe("POST /api/admin/discord-commands : mode bulk (tout enregistrer d’un 
     expect(all.every((c) => c.url === ENDPOINT)).toBe(true);
     expect(all.some((c) => c.url.includes("/applications/") && !c.url.includes("/guilds/"))).toBe(false);
     const sent = JSON.parse(String(all[1].body)) as { name: string }[];
-    expect(sent).toHaveLength(15);
+    expect(sent).toHaveLength(16);
     const body = await response.json();
-    expect(body.commands).toHaveLength(15);
+    expect(body.commands).toHaveLength(16);
     expect(body.commands.every((c: { status: string }) => c.status === "enregistrée")).toBe(true);
     expect(JSON.stringify(body)).not.toContain(TOKEN);
     expect(recordSensitiveOperation).toHaveBeenCalledWith(expect.objectContaining({ action: "discord.commands_bulk", outcome: "ok" }));

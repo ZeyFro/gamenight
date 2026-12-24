@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { NextResponse } from "next/server";
 import { isAllowedActivityOrigin } from "@/lib/discord-activity-origin";
 
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
     headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri }),
     cache: "no-store",
+    signal: externalSignal(),
   });
   if (!tokenResponse.ok) return NextResponse.json({ error: "authorization_failed" }, { status: 401 });
   const tokenBody: unknown = await tokenResponse.json();

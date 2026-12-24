@@ -1,4 +1,5 @@
 import { levelProgress } from "@/lib/xp";
+import { isCardsCommandEnabled } from "@/lib/discord-cards-command";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
@@ -59,6 +60,7 @@ export function commandStates(env: NodeJS.ProcessEnv = process.env) {
     profile: env.DISCORD_PROFILE_COMMAND_ENABLED === "true",
     famille: env.DISCORD_FAMILLE_COMMAND_ENABLED === "true",
     notifs: env.DISCORD_NOTIFS_COMMAND_ENABLED === "true",
+    cards: isCardsCommandEnabled(env),
     boost: env.DISCORD_BOOSTER_ENABLED === "true",
     sessions: env.DISCORD_SESSION_COMMAND_ENABLED === "true",
     tournaments: env.DISCORD_TOURNAMENT_COMMAND_ENABLED === "true",
@@ -80,6 +82,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/aide\` — cette liste.`,
     `• \`/profil\` — ton étage, ton niveau, tes badges et tes familles (${state(flags.profile)}).`,
     `• \`/notifs\` — tes réglages de notifications, affichés et modifiables en privé (${state(flags.notifs)}).`,
+    ...(flags.cards ? ["• `/cartes` — ton album de cartes et tes boosters, en privé (actif)."] : []),
     `• \`/role\` — chercher, obtenir ou retirer un rôle de jeu, sans passer par un modérateur (${state(flags.role)}).`,
     `• \`/boost\` — tes avantages de soutien : distinction, halo et +10 % d’XP (${state(flags.boost)}).`,
     `• \`/tower\` — \`defi\`, \`progression\`, \`classement\`, \`vote\`, \`equipe\` (${state(flags.tower)}) — dans n’importe quel salon (preuves dans ⚡・épreuves).`,
