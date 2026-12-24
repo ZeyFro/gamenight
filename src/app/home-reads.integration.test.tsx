@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { wallClockNow } from "@/lib/wallclock";
 
 /**
  * Accueil `/` — preuve d'intégration Postgres que les lectures lancées en
@@ -41,11 +42,12 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     Home = (await import("./page")).default as unknown as typeof Home;
   });
   afterAll(async () => { await db?.$disconnect(); });
+  afterEach(() => { vi.useRealTimers(); });
   beforeEach(async () => {
     vi.unstubAllEnvs();
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true");
     vi.stubEnv("COMMUNITY_PICKER_ENABLED", "true");
-    await db.$executeRawUnsafe('TRUNCATE "User", "Community" CASCADE');
+    await db.$executeRawUnsafe('TRUNCATE "Card", "User", "Community" CASCADE');
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
     communityId = (await db.community.create({ data: { slug: "default", name: "default", status: "ACTIVE", discordGuildId: "g-default" } })).id;
     userId = (await db.user.create({ data: { discordId: "me", discordName: "Moi", activeCommunityId: communityId } })).id;
@@ -120,6 +122,10 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
     expect(page).toContain("Mon défi Tower");
     expect(page).toContain("Aucun booster en réserve");
     expect(page).toContain("Les cartes arrivent bientôt.");
+    await db.card.create({ data: { code: "carte", name: "Carte", rarity: "COMMON" } });
+    const withCard = await html();
+    expect(withCard).toContain("Aucun booster à ouvrir");
+    expect(withCard).not.toContain("Les cartes arrivent bientôt");
     expect(page).toContain("Découvre celles d’aujourd’hui");
     // Ni tirage de missions, ni publication de la boutique de la semaine : l'annonce attend qu'elle existe.
     expect(page).not.toContain("cette semaine");
@@ -158,8 +164,13 @@ describe.skipIf(!TEST_DATABASE_URL)("accueil : lectures en parallèle, même com
   });
 
   it("soirée dans la fenêtre de ce soir : affichée avec son statut", async () => {
+    // Figé à 20 h (Paris) aujourd'hui : la fenêtre se ferme en fin de nuit, « dans 2 h » en sortait donc vers 4 h du matin.
+    const wall = wallClockNow();
+    const evening = new Date(wall).setUTCHours(20, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + evening - wall.getTime() });
+    // Dates de soirée en heure murale de Paris, comme en base.
     await db.session.create({ data: {
-      date: new Date(Date.now() + 2 * 3600_000), votingDeadline: new Date(Date.now() + 1 * 3600_000),
+      date: new Date(evening + 2 * 3600_000), votingDeadline: new Date(evening + 3600_000),
       status: "VOTING", createdById: userId, communityId,
     } });
     const rendered = texts(await Home({ searchParams: Promise.resolve({}) })).join(" ");
