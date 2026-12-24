@@ -80,7 +80,7 @@ export async function askAssistant({ userId, communityId, text, now = wallClockN
   return topics.length ? { kind: "help", topics } : { kind: "unknown" };
 }
 
-async function suggestGames({ userId, communityId, now, request: { draft, playerCount, text, unknownNames, excludedIds }, members: everyone, classifieds }: {
+async function suggestGames({ userId, communityId, now, request: { draft, playerCount, text, unknownNames, excludedIds, excludedGameIds }, members: everyone, classifieds }: {
   userId: string;
   communityId: string;
   now: Date;
@@ -114,8 +114,9 @@ async function suggestGames({ userId, communityId, now, request: { draft, player
     return play(`Vous êtes ${group} avec toi et tu cherches un jeu pour ${playerCount}. Dis-moi avec qui tu joues.`, idea(names));
   }
   const count = Math.max(playerCount ?? 0, group);
-  const { suggestions, error: failure } = await loadGameSuggestions(userId, [userId, ...others.map(({ id }) => id)], { memberWhere: await communityMemberUserWhere(communityId), playerCount: count });
+  const { suggestions: shared, error: failure } = await loadGameSuggestions(userId, [userId, ...others.map(({ id }) => id)], { memberWhere: await communityMemberUserWhere(communityId), playerCount: count });
   if (failure) return error("La liste des membres a changé. Réessaie.");
+  const suggestions = shared.filter(({ id }) => !excludedGameIds.includes(id));
   const who = `${missing}${named ? "Avec" : "Dispos ce soir :"} ${names.slice(0, 8).join(", ")}${names.length > 8 ? ` et ${names.length - 8} ${plural(names.length - 8, "autre")}` : ""}`;
   if (!suggestions.length) return play(`${who}. Je ne trouve aucun jeu que vous avez tous et qui se joue à ${count}.`, group > 2 ? idea(names) : []);
 

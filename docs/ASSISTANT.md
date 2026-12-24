@@ -12,7 +12,7 @@ Aucune IA, aucun appel externe : des règles et des mots-clés en français, cô
 | « à quoi on joue ce soir ? », « à quoi on joue à 4 avec Paul ? » | Les jeux que tout le groupe possède, au bon nombre de joueurs. Sans nom : les personnes disponibles ce soir |
 | « soirée Lethal Company vendredi 21h avec Paul et Zoé » | Un résumé modifiable ; la soirée n'est créée qu'au bouton « Créer la soirée » |
 
-Un nom refusé (« sans Paul », « mais pas Paul », « n'invite pas Paul », « sauf Paul », « Paul ne vient pas ») n'est jamais coché, et une note le dit.
+Un nom refusé (« sans Paul », « mais pas Paul », « n'invite pas Paul », « sauf Paul », « Paul ne vient pas ») n'est jamais coché, et une note le dit. De même, un jeu refusé (« sans Valheim ») n'est jamais choisi ni proposé.
 
 En cas de doute (deux jeux, deux joueurs, date passée, « samedi prochain », 25 h, heure supprimée ou doublée au changement d'heure), il le dit et propose des choix.
 

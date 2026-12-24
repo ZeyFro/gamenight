@@ -223,6 +223,26 @@ describe("assistant — joueurs refusés", () => {
   });
 });
 
+describe("assistant — jeux refusés", () => {
+  const refused = "Je ne choisis pas Valheim, comme demandé.";
+  it.each(["sans Valheim", "mais pas Valheim", "sauf Valheim", "pas de Valheim", "on ne joue pas à Valheim", "je ne veux pas jouer à Valheim", "SANS VALHEIM", "sans valhiem", "tout sauf valhiem"])("%s → aucun jeu, et le dit", (text) => {
+    expect(draft(`soirée demain 21h ${text}`)).toMatchObject({ gameId: null, date: "2026-12-25", questions: [], notes: [refused] });
+  });
+  it.each(["Rust pas Valheim", "sans Valheim mais Rust", "Rust, sans valhiem", "sans Valheim, plutôt Rust"])("%s → Rust", (text) => {
+    expect(draft(`soirée ${text} demain 21h`)).toMatchObject({ gameId: "rust", questions: [], notes: [refused] });
+  });
+  it("refuse toute la liste et retire le jeu des choix", () => {
+    expect(draft("soirée demain 21h sans Valheim ni Rust")).toMatchObject({ gameId: null, notes: ["Je ne choisis pas Valheim et Rust, comme demandé."] });
+    expect(draft("soirée demain 21h sauf Valheim et Rust").gameId).toBeNull();
+    expect(draft("soirée civilization demain 21h sans Sid Meier's Civilization V")).toMatchObject({ gameId: "civ6", questions: [] });
+  });
+  it("ne confond pas joueur refusé et jeu voulu", () => {
+    for (const text of ["soirée demain 21h sans Paul sur Valheim", "soirée sans Paul, Valheim demain 21h", "soirée demain 21h pourquoi pas Valheim", "Paul ne vient pas, soirée Valheim demain 21h"]) expect(draft(text).gameId, text).toBe("valheim");
+    expect(draft("soirée demain 21h avec Paul, pas Valheim, et Zoé")).toMatchObject({ gameId: null, notes: [refused] });
+    expect(draft("soirée demain 21h avec Paul, pas Valheim, et Zoé").guestIds.sort()).toEqual(["paul", "zoe"]);
+  });
+});
+
 describe("assistant — intention", () => {
   it.each([
     ["à quoi on joue ?", "play"], ["A QUOI ON JOUE CE SOIR", "play"], ["on joue à quoi avec Paul", "play"], ["propose-moi un jeu pour 4", "play"], ["quel jeu pour 3 joueurs", "play"], ["quoi jouer ce soir", "play"],

@@ -103,6 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)("assistant : Postgres local", () => {
     expect(await names("à quoi on joue avec Paul et Zoé ?")).toEqual(["Lethal Company"]);
     expect(await names("à quoi on joue à 4 avec Paul ?")).toEqual(["Lethal Company"]);
     expect(await names("à quoi on joue à 5 avec Paul ?")).toEqual([]);
+    expect(await names("à quoi on joue avec Paul, sans Lethal Company ?")).toEqual(["It Takes Two"]);
   });
 
   it("sans nom, prend les personnes disponibles ce soir, jamais un joueur masqué", async () => {
