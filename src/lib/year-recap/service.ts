@@ -14,8 +14,8 @@ import { toWallClock } from "@/lib/wallclock";
 import { levelForXp, rankForLevel } from "@/lib/xp";
 import { isYearRecapEnabled } from "./config";
 import {
-  defaultRecapYear, nightMoments, nightPlayers, recapYears, topGames, topPlayers, visibleNights, yearWindows,
-  type Night, type NightMoments, type RecapGame,
+  defaultRecapYear, nightMoments, nightPlayers, recapYears, serverNights, topGames, topPlayers, visibleNights, yearWindows,
+  type Night, type NightMoments, type RecapGame, type ServerNights,
 } from "./rules";
 
 /**
@@ -23,7 +23,7 @@ import {
  * du nombre de joueurs ni du nombre de soirées.
  *
  * Confidentialité : un autre joueur n'est lu que s'il est membre ACTIF du serveur et n'a pas masqué son profil (`visibleMembers`). Tous
- * les chiffres du serveur ne portent que sur ces joueurs. L'activité Steam n'est jamais utilisée.
+ * les chiffres du serveur ne portent que sur ces joueurs, et sur au moins `SERVER_MIN_NIGHTS` soirées. L'activité Steam n'est jamais utilisée.
  */
 
 const SHOWN_BADGES = 4;
@@ -53,7 +53,7 @@ export interface ServerRecap {
   players: number;
   games: (RecapGame & { nights: number })[];
   regulars: RecapPlayer[];
-  moments: NightMoments | null;
+  moments: ServerNights["moments"];
   tower: { challenges: number; floors: number; champions: { season: string; names: string[] }[] } | null;
   badges: number;
   trophies: RecapBadge[];
@@ -110,7 +110,7 @@ async function readPlayer(context: Context): Promise<PlayerRecap | null> {
     context.tower && current ? getTowerPersonalProgress({ viewerId: userId, memberId: userId, communityId }, now) : null,
     scopedDb.sessionResult.count({ where: { userId, placement: 1, sessionDate: wall } }),
     scopedDb.xpEvent.count({ where: { ...mine, reason: "TOURNAMENT_RESULT", createdAt: instant, OR: [{ sourceId: { endsWith: ":1st" } }, { sourceId: { endsWith: `:1st:${userId}` } }] } }),
-    scopedDb.superlativeAward.findMany({ where: { winnerUserId: userId, createdAt: instant }, select: { category: { select: { id: true, name: true, icon: true } } } }),
+    scopedDb.superlativeAward.findMany({ where: { winnerUserId: userId, OR: [{ sessionDate: wall }, { sessionDate: null, createdAt: instant }] }, select: { category: { select: { id: true, name: true, icon: true } } } }),
     scopedDb.communityMemberStats.findUnique({ where: { communityId_userId: mine }, select: { xpLifetime: true } }),
     scopedDb.levelUpEvent.aggregate({ where: { ...mine, createdAt: { lt: instant.lt } }, _max: { level: true } }),
     scopedDb.levelUpEvent.count({ where: { ...mine, createdAt: instant } }),
@@ -164,16 +164,14 @@ async function readServer(context: Context): Promise<ServerRecap | null> {
     scopedDb.groupAchievement.findMany({ where: { communityId, unlockedAt: instant }, orderBy: [{ unlockedAt: "desc" }, { id: "asc" }], select: { name: true, icon: true } }),
     tcg ? scopedDb.boosterOpening.count({ where: { ...theirs, createdAt: instant } }) : null,
   ]);
-  const nights = visibleNights(allNights, new Set(ids));
-  if (nights.length === 0 && tower.challenges === 0 && awards.length === 0 && badges === 0 && trophies.length === 0 && !boosters) return null;
+  // Rien ne distingue « aucune soirée » de « trop peu » : l'écran est le même.
+  const nights = serverNights(visibleNights(allNights.map((night) => ({ ...night, withViewer: night.players.has(userId) })), new Set(ids)));
+  if (nights.nights === 0 && tower.challenges === 0 && awards.length === 0 && badges === 0 && trophies.length === 0 && !boosters) return null;
   const champions = new Map<string, string[]>();
   for (const { seasonName, userId: champion } of awards) champions.set(seasonName, [...(champions.get(seasonName) ?? []), members.get(champion)!.name]);
   return {
-    nights: nights.length,
-    players: new Set(nights.flatMap((night) => [...night.players])).size,
-    games: topGames(nights),
-    regulars: topPlayers(nights).map((row) => toPlayer(row, members, userId)),
-    moments: nightMoments(nights),
+    ...nights,
+    regulars: nights.regulars.map((row) => toPlayer(row, members, userId)),
     tower: context.tower ? { ...tower, champions: [...champions].map(([season, names]) => ({ season, names })) } : null,
     badges,
     trophies,

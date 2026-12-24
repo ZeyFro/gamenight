@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isYearRecapEnabled } from "./config";
-import { dayLabel, defaultRecapYear, nightMoments, nightPlayers, recapYears, shareText, topGames, topPlayers, visibleNights, yearWindows, type Night } from "./rules";
+import { dayLabel, defaultRecapYear, nightMoments, nightPlayers, recapYears, SERVER_MIN_NIGHTS, serverNights, shareText, topGames, topPlayers, visibleNights, yearWindows, type Night } from "./rules";
 
 const game = (id: string) => ({ id, name: `Jeu ${id}`, cover: null });
 const night = (at: string, gameId: string | null, players: string[], live = true): Night => ({ at: new Date(at), game: gameId ? game(gameId) : null, players: new Set(players), live });
@@ -57,6 +57,22 @@ describe("bilan de l'année : règles", () => {
     expect(nightMoments([night("2026-05-02T20:00:00Z", "a", ["a"])])?.biggest).toBeNull();
     expect(dayLabel(new Date("2026-03-01T20:00:00Z"))).toBe("1er mars");
     expect(dayLabel(new Date("2026-03-11T20:00:00Z"))).toBe("11 mars");
+  });
+
+  it(`serveur : rien sous ${SERVER_MIN_NIGHTS} soirées, et celles sans le lecteur seulement par ${SERVER_MIN_NIGHTS} au moins`, () => {
+    const known = (at: string, gameId: string, players: string[]) => ({ ...night(at, gameId, players), withViewer: true });
+    const three = ["01", "02", "03"].map((day) => night(`2026-05-${day}T20:00:00Z`, "x", ["a", "b"]));
+    expect(serverNights(three.slice(0, 2))).toEqual({ nights: 0, players: 0, games: [], regulars: [], moments: null });
+    expect(serverNights(three)).toMatchObject({ nights: 3, players: 2, games: [{ id: "x", nights: 3 }], regulars: [{ userId: "a", nights: 3 }, { userId: "b", nights: 3 }], moments: { month: { month: 4, nights: 3 }, table: 2 } });
+    // Une seule tablée de cinq, un seul jeu « y » en juin : ni l'une ni l'autre ne ressort.
+    const rare = night("2026-06-01T20:00:00Z", "y", ["a", "b", "c", "d", "e"]);
+    const all = serverNights([...three, rare]);
+    expect(all).toMatchObject({ nights: 4, moments: { month: { month: 4 }, table: 2 } });
+    expect(all.games).toHaveLength(1);
+    expect(all.regulars.map((row) => row.userId)).toEqual(["a", "b"]);
+    // Le lecteur en connaît trois : la quatrième, sans lui, n'est comptée nulle part.
+    const mine = ["01", "02", "03"].map((day) => known(`2026-05-${day}T20:00:00Z`, "x", ["a", "me"]));
+    expect(serverNights([...mine, night("2026-05-04T20:00:00Z", "x", ["a"])])).toMatchObject({ nights: 3, games: [{ nights: 3 }], regulars: [{ userId: "a", nights: 3 }, { userId: "me", nights: 3 }], moments: { month: { nights: 3 } } });
   });
 
   it("le texte partagé saute les lignes vides", () => {

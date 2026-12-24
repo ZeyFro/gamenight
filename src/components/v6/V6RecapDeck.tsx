@@ -39,7 +39,8 @@ export function V6RecapDeck({ title, slides, share }: { title: string; slides: R
     node.scrollTo({ left: target.current * node.clientWidth, behavior: motion ? "smooth" : "auto" });
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    // Maj sélectionne du texte, et le résumé à copier garde ses propres flèches.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target instanceof HTMLTextAreaElement) return;
     const next = { ArrowRight: target.current + 1, ArrowLeft: target.current - 1, Home: 0, End: last }[event.key];
     if (next === undefined) return;
     event.preventDefault();

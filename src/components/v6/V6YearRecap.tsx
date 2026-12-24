@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { TcgCard } from "@/components/cartes/TcgCard";
 import { Avatar } from "@/components/ui/Avatar";
 import { ButtonLink } from "@/components/ui/Button";
-import { counted, dayLabel, monthLabel, shareText, type NightMoments, type RecapGame } from "@/lib/year-recap/rules";
+import { counted, dayLabel, monthLabel, SERVER_MIN_NIGHTS, shareText, type RecapGame } from "@/lib/year-recap/rules";
 import type { PlayerRecap, RecapBadge, RecapPlayer, ServerRecap, YearRecap } from "@/lib/year-recap/service";
 import { GradeBadge, type GradeName } from "./GradeBadge";
 import { V6RecapDeck, type RecapSlide } from "./V6RecapDeck";
@@ -41,6 +41,10 @@ export function V6YearRecap({ data }: { data: YearRecap }) {
         <summary>Comment c’est compté ?</summary>
         <ul>
           <li>Seules les soirées terminées comptent. Une présence notée par l’organisateur l’emporte sur le vote.</li>
+          <li>Au-delà de trois soirées en 24 heures, les suivantes ne comptent que si l’organisateur a noté ta présence.</li>
+          <li>Les parties lancées avec « Jouer maintenant » ne sont pas comptées.</li>
+          <li>Un tournoi gagné ne compte que s’il a rapporté de l’XP : au plus cinq par semaine, et il faut au moins trois participants membres du serveur depuis trois jours.</li>
+          <li>Dans le bilan du serveur, un jeu, un joueur, un mois ou une tablée n’apparaît qu’à partir de {SERVER_MIN_NIGHTS} soirées. Celles où tu n’étais pas ne sont ajoutées que s’il y en a au moins {SERVER_MIN_NIGHTS} : une soirée privée ne doit pas se deviner.</li>
           <li>Une ancienne soirée effacée par le nettoyage automatique ne reste comptée que si ses résultats avaient été saisis, et sans ses autres joueurs.</li>
           <li>Ton temps de jeu Steam n’apparaît pas : GameNight ne garde son détail qu’une trentaine de jours, trop peu pour une année.</li>
           <li>Un joueur qui a masqué son profil ou quitté le serveur n’apparaît ni dans le bilan des autres, ni dans celui du serveur.</li>
@@ -50,14 +54,17 @@ export function V6YearRecap({ data }: { data: YearRecap }) {
   );
 }
 
+/** Le même texte pour zéro, une ou deux soirées : il ne dit pas qu'il y en a eu une. */
+const FEW_NIGHTS = `Les soirées du serveur s’affichent ici à partir de ${SERVER_MIN_NIGHTS} soirées terminées.`;
+
 function EmptyYear({ mine, year, inProgress }: { mine: boolean; year: number; inProgress: boolean }) {
   return (
     <section className="gn-card v6-card v6-bilan-empty">
       <GradeBadge grade="Bronze" size={132} />
-      <h2>{inProgress ? (mine ? "Ton année commence ici" : "L’année du serveur commence ici") : `Rien d’enregistré en ${year}`}</h2>
-      <p>{inProgress
+      <h2>{!mine ? "Pas encore assez de soirées" : inProgress ? "Ton année commence ici" : `Rien d’enregistré en ${year}`}</h2>
+      <p>{!mine ? FEW_NIGHTS : inProgress
         ? "Après une première soirée terminée, tu retrouveras ici les jeux, les joueurs et les moments de l’année."
-        : mine ? "Aucune soirée ni récompense à ton nom sur ce serveur cette année-là." : "Aucune soirée de cette année n’a été gardée."}</p>
+        : "Aucune soirée ni récompense à ton nom sur ce serveur cette année-là."}</p>
       {inProgress && <div className="v6-row"><ButtonLink href="/sessions" variant="primary">Voir les soirées</ButtonLink></div>}
     </section>
   );
@@ -97,7 +104,7 @@ function playerDeck(recap: PlayerRecap, year: number, community: string, inProgr
       <h2>{cards.count > 0 ? counted(cards.count, "nouvelle carte", "nouvelles cartes") : "Que des doublons cette année"}</h2>
       {cards.best.length > 0 && <><ul className="v6-bilan-cards">{cards.best.map((card) => <li key={card.cardId}><TcgCard card={card} size="fill" /></li>)}</ul><p>{cards.best.length > 1 ? "Tes plus rares de l’année" : "Ta nouvelle carte"}</p></>}
     </>),
-    (moments || exploits.length > 0) && slide("moments", "Tes moments forts", <><Kicker>À retenir</Kicker><h2>Tes moments forts</h2><Moments moments={moments} extra={exploits} /></>),
+    (moments || exploits.length > 0) && slide("moments", "Tes moments forts", <><Kicker>À retenir</Kicker><h2>Tes moments forts</h2><Moments moments={moments} exploits={exploits} /></>),
   ].filter((value): value is RecapSlide => Boolean(value));
   return {
     slides,
@@ -120,7 +127,7 @@ function serverDeck(recap: ServerRecap, year: number, community: string): Deck {
   const slides = [
     slide("soirees", "Les soirées", recap.nights > 0
       ? <Big value={recap.nights} unit={recap.nights > 1 ? "soirées jouées" : "soirée jouée"}>par {counted(recap.players, "joueur")} de {community}</Big>
-      : <><Kicker>{community}</Kicker><h2>Une année sans soirée terminée</h2><p>Le serveur a quand même bougé : la suite est juste après.</p></>),
+      : <><Kicker>{community}</Kicker><h2>Pas encore assez de soirées</h2><p>{FEW_NIGHTS}</p></>),
     games.length > 0 && slide("jeux", "Les jeux", <Games title={games.length > 1 ? "Les jeux de l’année" : "Le jeu de l’année"} games={games} />),
     regulars.length > 0 && slide("potes", "Les plus présents", <Players title={regulars.length > 1 ? "Les plus présents" : "Le plus présent"} players={regulars} unit="" />),
     tower && (tower.challenges > 0 || tower.champions.length > 0) && slide("tour", "La Tour", <>
@@ -130,7 +137,13 @@ function serverDeck(recap: ServerRecap, year: number, community: string): Deck {
     (totals.length > 0 || trophies.length > 0) && slide("badges", "Les récompenses", trophies.length > 0
       ? <><Badges title={counted(trophies.length, "trophée de groupe", "trophées de groupe")} badges={trophies.slice(0, 4)} more={trophies.length - 4} />{totals.length > 0 && <p>{totals.join(" · ")}</p>}</>
       : <><Kicker>Tous ensemble</Kicker><h2>{totals.join(" et ")}</h2></>),
-    moments && (moments.busiest.nights > 1 || moments.biggest !== null) && slide("moments", "Les moments forts", <><Kicker>À retenir</Kicker><h2>Les moments forts</h2><Moments moments={moments} extra={[]} server /></>),
+    moments && slide("moments", "Les moments forts", <>
+      <Kicker>À retenir</Kicker><h2>Les moments forts</h2>
+      <dl className="v6-bilan-list">
+        {moments.month && <div><dt>Mois le plus animé</dt><dd>{monthLabel(moments.month.month)}, {nightsLabel(moments.month.nights)}</dd></div>}
+        {moments.table !== null && <div><dt>Grandes tablées</dt><dd>{moments.table} joueurs ou plus, au moins {SERVER_MIN_NIGHTS} fois</dd></div>}
+      </dl>
+    </>),
   ].filter((value): value is RecapSlide => Boolean(value));
   return {
     slides,
@@ -177,16 +190,15 @@ function Badges({ title, badges, more }: { title: string; badges: RecapBadge[]; 
   );
 }
 
-function Moments({ moments, extra, server = false }: { moments: NightMoments | null; extra: string[]; server?: boolean }) {
+function Moments({ moments, exploits }: { moments: PlayerRecap["moments"]; exploits: string[] }) {
   return (
     <dl className="v6-bilan-list">
       {moments && <>
-        {/* Côté serveur, ni la date ni le jeu d'une soirée précise : elle peut être privée. */}
-        {!server && <div><dt>Première soirée</dt><dd>le {dayLabel(moments.first.at)}{moments.first.game && `, sur ${moments.first.game}`}</dd></div>}
-        {moments.busiest.nights > 1 && <div><dt>{server ? "Mois le plus animé" : "Ton mois le plus rempli"}</dt><dd>{monthLabel(moments.busiest.month)}, {nightsLabel(moments.busiest.nights)}</dd></div>}
+        <div><dt>Première soirée</dt><dd>le {dayLabel(moments.first.at)}{moments.first.game && `, sur ${moments.first.game}`}</dd></div>
+        {moments.busiest.nights > 1 && <div><dt>Ton mois le plus rempli</dt><dd>{monthLabel(moments.busiest.month)}, {nightsLabel(moments.busiest.nights)}</dd></div>}
         {moments.biggest !== null && <div><dt>Plus grande tablée</dt><dd>{counted(moments.biggest, "joueur")}</dd></div>}
       </>}
-      {extra.length > 0 && <div><dt>{extra.length > 1 ? "Tes exploits" : "Ton exploit"}</dt>{extra.map((line) => <dd key={line}>{line}</dd>)}</div>}
+      {exploits.length > 0 && <div><dt>{exploits.length > 1 ? "Tes exploits" : "Ton exploit"}</dt>{exploits.map((line) => <dd key={line}>{line}</dd>)}</div>}
     </dl>
   );
 }

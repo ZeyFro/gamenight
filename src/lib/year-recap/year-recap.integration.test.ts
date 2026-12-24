@@ -46,9 +46,9 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     await db.membership.create({ data: { communityId: cid, userId, status } });
     return userId;
   }
-  async function night(date: string, players: string[], data: { status?: "DONE" | "CANCELLED"; cid?: string | null } = {}) {
+  async function night(date: string, players: string[], data: { status?: "DONE" | "CANCELLED"; cid?: string | null; visibility?: "PRIVATE"; game?: string } = {}) {
     const cid = data.cid === undefined ? communityId : data.cid;
-    const { id } = await db.session.create({ data: { date: new Date(date), status: data.status ?? "DONE", decidedGameId: gameId, createdById: players[0], communityId: cid } });
+    const { id } = await db.session.create({ data: { date: new Date(date), status: data.status ?? "DONE", decidedGameId: data.game ?? gameId, visibility: data.visibility, createdById: players[0], communityId: cid } });
     await db.xpEvent.createMany({ data: players.map((userId) => ({ communityId: cid ?? communityId, userId, reason: "PARTICIPATE" as const, sourceId: id, amount: 20, createdAt: new Date(date) })) });
     return id;
   }
@@ -92,14 +92,18 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     await db.sessionAttendance.createMany({ data: [{ sessionId: missed, communityId, userId: me, present: false }, { sessionId: missed, communityId, userId: pal, present: true }] });
     expect(await mine()).toMatchObject({ nights: 2, games: [{ name: "Portal", nights: 2 }], companions: [{ id: pal, nights: 1 }], moments: { biggest: 2 } });
     expect((await mine(2025))?.nights).toBe(1);
-    expect(await server()).toMatchObject({ nights: 3, players: 2 });
+    // La seule soirée sans moi n'est pas comptée ; à trois, elles le sont.
+    expect(await server()).toBeNull();
+    for (const day of ["04", "05"]) await night(`2026-06-${day}T21:00:00Z`, [pal]);
+    expect(await server()).toMatchObject({ nights: 5, players: 2 });
   });
 
   it("une soirée effacée ne reste que par son résultat, sans ses autres joueurs", async () => {
     const at = new Date("2026-02-01T21:00:00Z");
     await db.sessionResult.createMany({ data: [me, pal].map((userId, index) => ({ communityId, userId, placement: index + 1, gameId, gameName: "Portal", sessionDate: at })) });
     expect(await mine()).toMatchObject({ nights: 1, wins: 1, companions: [], moments: { biggest: null } });
-    expect(await server()).toMatchObject({ nights: 1, players: 2 });
+    // Une seule soirée : le serveur ne dit rien.
+    expect(await server()).toBeNull();
   });
 
   it("profil masqué, ancien membre et pseudo filtré : absents ou masqués, chez les autres comme sur le serveur", async () => {
@@ -108,15 +112,45 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     const rude = await member("connard69");
     await db.userProfileVisibility.create({ data: { userId: hidden, visibility: "HIDDEN" } });
     await night("2026-03-01T21:00:00Z", [me, hidden, gone, rude]);
+    for (const day of ["03", "04"]) await night(`2026-03-${day}T21:00:00Z`, [me, rude]);
     await night("2026-03-02T21:00:00Z", [hidden]);
     await db.towerChallengeProgress.create({ data: { communityId, userId: hidden, floorsClimbed: 3 } });
     const [recap, all] = [await mine(), await server()];
-    expect(recap).toMatchObject({ nights: 1, companions: [{ id: rude, name: "Joueur masqué", avatar: null }], moments: { biggest: 2 } });
-    expect(all).toMatchObject({ nights: 1, players: 2, viewerHidden: false });
+    expect(recap).toMatchObject({ nights: 3, companions: [{ id: rude, name: "Joueur masqué", avatar: null }], moments: { biggest: 2 } });
+    expect(all).toMatchObject({ nights: 3, players: 2, viewerHidden: false });
     expect(JSON.stringify([recap, all])).not.toMatch(/cachottier|parti|connard/);
     // Le joueur masqué garde son propre bilan.
     expect(await mine(2026, hidden)).toMatchObject({ nights: 2 });
-    expect(await server(hidden)).toMatchObject({ nights: 1, viewerHidden: true });
+    for (const day of ["05", "06"]) await night(`2026-03-${day}T21:00:00Z`, [me, rude]);
+    expect(await server(hidden)).toMatchObject({ nights: 5, viewerHidden: true });
+  });
+
+  it("un superlatif appartient à l'année de sa soirée, pas à celle de la fin du vote", async () => {
+    const { id: categoryId } = await db.superlativeCategory.create({ data: { name: "Le rire", icon: "😂", modifiedById: me } });
+    await night("2025-12-31T21:00:00Z", [me]);
+    const award = (sessionDate: string | null, createdAt: string) => db.superlativeAward.create({ data: { communityId, categoryId, winnerUserId: me, voteCount: 1, sessionDate: sessionDate && new Date(sessionDate), createdAt: new Date(createdAt) } });
+    await award("2025-12-31T21:00:00Z", "2026-01-01T10:00:00Z");
+    expect(await mine(2026)).toBeNull();
+    expect((await mine(2025))?.superlatives).toMatchObject([{ name: "Le rire", count: 1 }]);
+    await award(null, "2026-01-01T10:00:00Z"); // Date de soirée inconnue : fin du vote.
+    expect((await mine(2026))?.superlatives).toMatchObject([{ count: 1 }]);
+  });
+
+  it("une soirée privée ne se devine pas depuis le bilan du serveur", async () => {
+    const c = await member("tiers");
+    const secret = (await db.game.create({ data: { name: "Jeu secret", source: "MANUAL", addedById: me } })).id;
+    await night("2026-07-01T21:00:00Z", [me, pal], { visibility: "PRIVATE", game: secret });
+    expect(await server(c)).toBeNull();
+    // c était aux deux autres : sans précaution, la différence désignerait la soirée privée.
+    for (const day of ["02", "03"]) await night(`2026-07-${day}T21:00:00Z`, [me, pal, c], { game: secret });
+    expect(await server(c)).toBeNull();
+    await night("2026-08-01T21:00:00Z", [c]);
+    const seen = await server(c);
+    expect(seen).toMatchObject({ nights: 3, games: [], regulars: [{ id: c, nights: 3 }], moments: null });
+    expect(JSON.stringify(seen)).not.toMatch(/secret|pote|moi/);
+    // Trois soirées sans lui : plus aucune n'est reconnaissable.
+    for (const day of ["04", "05"]) await night(`2026-07-${day}T21:00:00Z`, [me, pal], { visibility: "PRIVATE", game: secret });
+    expect(await server(c)).toMatchObject({ nights: 6, games: [{ name: "Jeu secret", nights: 5 }], moments: { month: { month: 6, nights: 5 }, table: 2 } });
   });
 
   it("Tour, grade, badges, cartes : seulement l'année demandée, seulement les miens", async () => {

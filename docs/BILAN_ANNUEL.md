@@ -4,7 +4,7 @@ Page `/bilan` (année proposée) et `/bilan/<année>` : le bilan du joueur conne
 
 ## Interrupteur
 
-`YEAR_RECAP_ENABLED=true` (valeur exacte), éteint par défaut, et `V6_ENABLED` avec `NEW_DESIGN_ENABLED`. Sinon la page répond « introuvable » et aucune requête n'est faite. **Aucune migration, aucune écriture, aucun envoi Discord** : tout est calculé à l'ouverture. Retour arrière : éteindre l'interrupteur.
+`YEAR_RECAP_ENABLED=true` (valeur exacte), éteint par défaut, et `V6_ENABLED` avec `NEW_DESIGN_ENABLED`. Sinon l'écran « introuvable » s'affiche et aucun bilan n'est lu ; même écran pour une année hors de la liste ou mal écrite. Il est servi en **HTTP 200**, pas 404 : l'écran de chargement du site part avant la réponse de la page. Un contrôle automatique doit donc regarder le contenu, pas le code. **Aucune migration, aucune écriture, aucun envoi Discord** : tout est calculé à l'ouverture. Retour arrière : éteindre l'interrupteur.
 
 ## Ce qui est compté
 
@@ -18,21 +18,29 @@ Année civile à l'heure de Paris. L'année proposée est l'année en cours, sau
 | Badges, cartes, boosters | date d'obtention (`UserBadge`, première entrée dans `CardInventory`, `BoosterOpening`) ; seulement des cartes possédées |
 | Moments forts | première soirée, mois le plus rempli, plus grande tablée, victoires, tournois gagnés, superlatifs, podiums de saison |
 
+Un superlatif va dans l'année de sa soirée, pas dans celle de la fin du vote (date du vote seulement si celle de la soirée est inconnue).
+
 Une carte sans donnée n'est pas montrée ; un nouveau membre voit un écran d'accueil.
+
+## À décider avant l'allumage : la rétention
+
+`RETENTION_CLEANUP_MODE=execute` (avec `RETENTION_CLEANUP_ENABLED`) efface pour de bon les soirées terminées depuis plus de 7 jours (critères : `docs/RETENTION_BASCULE.md`). Le bilan perdrait alors presque toute l'année : il ne resterait que les soirées aux résultats saisis, sans les compagnons ni les tablées. Tant que la rétention est en simulation, rien n'est perdu. **Maxime doit choisir avant d'allumer les deux** : garder la simulation, ou accepter un bilan partiel. Rien dans ce lot ne change la rétention.
 
 ## Limites (dites dans la page, « Comment c'est compté ? »)
 
 - **Temps de jeu Steam : absent.** `SteamPlayDay` est purgé au bout de 30 jours, une année ne peut pas en être tirée.
 - **Soirée effacée par la rétention** : seule reste sa trace `SessionResult` (résultats saisis). Elle compte pour les soirées et les jeux, jamais pour les compagnons ni la plus grande tablée. Sans résultat saisi, elle est perdue.
-- Au-delà de 3 soirées en 24 h, `PARTICIPATE` n'est plus versé : la soirée ne compte que si la présence a été saisie.
-- Un tournoi gagné n'est compté que si son XP a été versée (règle des participants établis).
+- Au-delà de 3 soirées en 24 h, `PARTICIPATE` n'est plus versé : les suivantes ne comptent que si la présence a été saisie.
+- **« Jouer maintenant »** (`InstantSession`) n'est pas compté.
+- Un tournoi gagné n'est compté que si son XP a été versée : au plus 5 gains en 7 jours, et au moins 3 participants membres depuis 3 jours.
 
 ## Confidentialité
 
 - Un autre joueur n'apparaît, et ne compte dans les chiffres du serveur, que s'il est membre **actif** du serveur et n'a pas **masqué son profil** (`PROFILE_VISIBILITY_ENABLED`). Une soirée où il ne reste aucun joueur visible n'est pas comptée. Celui qui s'est masqué garde son propre bilan.
 - Pseudo filtré : « Joueur masqué », sans avatar.
 - Chacun ne voit que **son** bilan : il n'existe pas d'adresse pour lire celui d'un autre.
-- Côté serveur, ni la date ni le jeu d'une soirée précise : elle peut être privée.
+- **Soirées privées, bilan du serveur** : `SERVER_MIN_NIGHTS` (3, `src/lib/year-recap/rules.ts`, seule constante). Le total, un jeu, un joueur, un mois ou une taille de tablée ne sort qu'à partir de 3 soirées distinctes. Les soirées où le lecteur n'était pas ne s'ajoutent, pour chacun de ces chiffres, que si elles sont au moins 3 : sinon, présent à deux sur trois, il déduirait la troisième. Conséquences : deux membres peuvent lire des chiffres un peu différents, et zéro, une ou deux soirées donnent le même écran « Pas encore assez de soirées ». Tour, badges, boosters et trophées de groupe ne parlent d'aucune soirée : pas de seuil.
+- Limite qui reste : quelqu'un qui note les chiffres chaque jour peut voir qu'ils augmentent, donc deviner qu'une soirée vient d'avoir lieu.
 - « Partager mon activité Steam » ne concerne que Steam (texte du réglage) : aucune donnée Steam n'étant lue ici, il ne retire personne.
 - L'application n'a ni blocage entre joueurs, ni réglage « mineur » : rien à appliquer aujourd'hui. Si l'un arrive, le filtre unique est `visibleMembers` (`src/lib/year-recap/service.ts`).
 - « Copier le résumé » met un texte dans le presse-papiers de l'appareil, sans le nom d'un autre joueur.
