@@ -11,7 +11,7 @@ import { saveCustomizationAction } from "@/app/profil/personnalisation/actions";
 import { IdentityBanner } from "@/components/app/IdentityBanner";
 import { IdentityCard } from "@/components/app/IdentityCard";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
-import { CardsIcon } from "@/components/icons";
+import { CardsIcon, LockIcon } from "@/components/icons";
 import { RefreshAtReset, ResetCountdown } from "@/components/missions/ResetCountdown";
 import { LiftDoors } from "@/components/cosmetic-art";
 import { ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
@@ -42,7 +42,9 @@ export interface V6StudioProps {
   identity: Identity;
   balance: number;
   items: readonly StudioItem[];
-  tabs: readonly { id: string; label: string }[];
+  tabs: readonly { id: string; label: string; locked?: string | null }[];
+  /** « Niveau 5 · Argent », seulement quand les rayons par grade sont allumés (V08). */
+  level?: string | null;
   /** Fin de la semaine, `null` si la boutique de la semaine est éteinte : ni filtre, ni compte à rebours. */
   weekEndsAt: number | null;
   renderedAt: number;
@@ -77,8 +79,8 @@ async function redirecting(action: (data: FormData) => Promise<void>, fields: Re
 }
 
 /** Boutique et Personnalisation dans un seul écran : on voit l'objet, on l'essaie, on l'achète et on le porte au même endroit. */
-export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialFilter, notice, children }: V6StudioProps) {
-  const [tab, setTab] = useState(() => (initialFilter === "mine" && tabs.find(({ id }) => items.some((item) => item.tab === id && mine(item)))?.id) || tabs[0]?.id);
+export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialFilter, notice, level = null, children }: V6StudioProps) {
+  const [tab, setTab] = useState(() => (initialFilter === "mine" && tabs.find(({ id }) => items.some((item) => item.tab === id && mine(item)))?.id) || (tabs.find(({ locked }) => !locked) ?? tabs[0])?.id);
   const [filter, setFilter] = useState<StudioFilter>(initialFilter);
   const [tries, setTries] = useState<Partial<Record<StudioItemKind, string>>>({});
   const [lastId, setLastId] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
   const byId = new Map(items.map((item) => [item.id, item]));
   const last = (lastId && byId.get(lastId)) || null;
   const tried = Object.values(tries).flatMap((id) => byId.get(id) ?? []);
+  const locked = tabs.find(({ id }) => id === tab)?.locked;
   const filters = FILTERS.filter(({ id }) => id !== "week" || weekEndsAt !== null);
   const shown = items.filter((item) => item.tab === tab && (filter === "all" || (filter === "mine" ? mine(item) : item.inWeek)));
   const extras = filter === "week" ? items.filter((item) => item.kind === "WEEKLY_EXTRA") : [];
@@ -205,11 +208,12 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
           </div>
         </aside>
         <section aria-label="Objets" className="v6-shelf">
-          {tabs.length > 0 && <div className="v6-tabs" role="group" aria-label="Type d’objet">{tabs.map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>}
+          {tabs.length > 0 && <div className="v6-tabs" role="group" aria-label="Type d’objet">{tabs.map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => setTab(t.id)}>{t.label}{t.locked && <><LockIcon className="v6-shop-lock" /><span className="sr-only"> (fermé)</span></>}</button>)}</div>}
           <div className="v6-filters" role="group" aria-label="Filtrer">
             {filters.map((f) => <button key={f.id} type="button" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.label}</button>)}
             {weekEndsAt !== null && <span>Nouvelle sélection dans <ResetCountdown resetsAt={weekEndsAt} renderedAt={renderedAt} /></span>}
           </div>
+          {locked && <p className="v6-hint v6-shop-locked"><b>Rayon fermé.</b> {locked} Tu es {level}. Ce que tu as déjà reste à toi.</p>}
           {shown.length === 0
             ? <p className="v6-empty">{filter === "mine" ? "Tu n’as encore rien ici." : filter === "week" ? "Rien dans cette catégorie cette semaine." : "Rien à montrer pour le moment."}</p>
             : <ul className="v6-tiles">{shown.map(tile)}</ul>}
@@ -249,6 +253,7 @@ function priceText(item: StudioItem): string {
     case "worn": return "Porté";
     case "paused": return "Choisi, en pause";
     case "owned": return "À toi";
+    case "locked":
     case "earn": return item.milestone ?? "À gagner";
     case "later": return "Reviendra";
     case "unavailable": return "Pas disponible";
