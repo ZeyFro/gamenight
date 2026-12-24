@@ -1,5 +1,6 @@
 "use server";
 
+import { EXTERNAL_UPLOAD_TIMEOUT_MS, externalSignal } from "@/lib/external-timeout";
 import { del, put } from "@vercel/blob";
 import type { CommunityRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -53,6 +54,7 @@ export async function uploadSessionGalleryImageAction(formData: FormData): Promi
   let blob: Awaited<ReturnType<typeof put>>;
   try {
     blob = await put(pathname, file, {
+      abortSignal: AbortSignal.timeout(EXTERNAL_UPLOAD_TIMEOUT_MS),
       access: "private",
       token: blobToken,
       contentType: mimeType,
@@ -84,7 +86,7 @@ export async function uploadSessionGalleryImageAction(formData: FormData): Promi
     if (!inserted) throw new Error("Gallery access or capacity changed during upload");
   } catch {
     // shortcut: Blob cleanup is best-effort after a database outage; add a cleanup queue if orphan volume grows.
-    await del(blob.pathname, { token: blobToken }).catch(() => undefined);
+    await del(blob.pathname, { token: blobToken, abortSignal: externalSignal() }).catch(() => undefined);
     redirect(`/sessions/${sessionId}?gallery=echec`);
   }
   revalidatePath(`/sessions/${sessionId}`);
@@ -103,7 +105,7 @@ export async function deleteSessionGalleryImageAction(formData: FormData): Promi
   if (!media) return;
   if (!checkRateLimit(user.id, "deleteSessionGalleryImage")) redirect(`/sessions/${sessionId}?gallery=indisponible`);
   await prisma.sessionGalleryMedia.delete({ where: { id: media.id } });
-  await del(media.pathname, { token: blobToken }).catch(() => undefined);
+  await del(media.pathname, { token: blobToken, abortSignal: externalSignal() }).catch(() => undefined);
   revalidatePath(`/sessions/${sessionId}`);
   redirect(`/sessions/${sessionId}?gallery=ok`);
 }

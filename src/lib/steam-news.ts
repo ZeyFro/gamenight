@@ -1,3 +1,5 @@
+import { externalSignal } from "@/lib/external-timeout";
+
 /**
  * Actu gaming (Sprint 3) — `ISteamNews/GetNewsForApp`, endpoint public de
  * l'API Steam qui n'exige pas de clé (contrairement à
@@ -33,7 +35,7 @@ export async function fetchGameNews(steamAppId: number): Promise<SteamNewsItem[]
   url.searchParams.set("maxlength", String(NEWS_MAX_LENGTH));
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal() });
   if (!res.ok) {
     throw new Error(`Steam GetNewsForApp a répondu ${res.status}`);
   }

@@ -1,3 +1,4 @@
+import { EXTERNAL_UPLOAD_TIMEOUT_MS } from "@/lib/external-timeout";
 import { put } from "@vercel/blob";
 import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
 import { logger } from "@/lib/logger";
@@ -25,7 +26,7 @@ export async function addTowerProofImage(input: { communityId: string; userId: s
   const path = `tower-proofs/${input.communityId}/${input.attemptId}/${crypto.randomUUID()}`;
   let blobPath: string;
   try {
-    const blob = await put(path, file, { access: "private", token, contentType: check.mime, addRandomSuffix: false });
+    const blob = await put(path, file, { abortSignal: AbortSignal.timeout(EXTERNAL_UPLOAD_TIMEOUT_MS), access: "private", token, contentType: check.mime, addRandomSuffix: false });
     blobPath = blob.pathname;
   } catch (error) {
     logger.warn("tower-proof-images", "Envoi Blob impossible.", { errorType: error instanceof Error ? error.name : "unknown" });

@@ -15,7 +15,7 @@ import {
 } from "./rules";
 
 /**
- * Pass de saison (S01) : lecture et récupération d'un palier. Aucune page ni action serveur : la maquette n'est pas arrivée.
+ * Pass de saison (S01) : lecture et récupération des paliers. Écran : `/pass` (V6).
  * Éteint (`SEASON_PASS_ENABLED`), aucune lecture ni écriture en base.
  */
 
@@ -113,4 +113,18 @@ export async function claimSeasonPassTier(member: SeasonPassMember, tier: number
   if (tier > reachedTier(seasonPassPoints(await memberActivity(member, season)), pointsPerTier(season))) return { status: "locked" };
   const status = await grantTier(member, season, tier, reward, { automatic: false, now });
   return status === "claimed" ? { status, reward } : { status };
+}
+
+/** Récupère d'un coup tous les paliers atteints et disponibles de la saison en cours. Rend ce qui vient d'être donné. */
+export async function claimReachedSeasonPassTiers(member: SeasonPassMember, now: Date = new Date()): Promise<GrantableReward[]> {
+  const screen = await readSeasonPass(member, now);
+  if (screen.state !== "ok") return [];
+  const granted: GrantableReward[] = [];
+  for (const { tier, reward, state } of screen.tiers) {
+    if (state !== "CLAIMABLE" || !isGrantable(reward, isTcgEnabled())) continue;
+    const status = await grantTier(member, screen.season, tier, reward, { automatic: false, now });
+    if (status === "not_member") break;
+    if (status === "claimed") granted.push(reward);
+  }
+  return granted;
 }

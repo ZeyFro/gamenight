@@ -6,6 +6,7 @@ import { runMemberAction, type ActionResult } from "@/lib/session-member";
 import { isShopRotationEnabled } from "@/lib/shop/config";
 import { equipRotationCosmetic, getEquippedCosmetics, unequipRotationCosmetic, type EquipStatus } from "@/lib/shop/equip-service";
 import { purchaseShopOffer, type PurchaseShopOfferStatus } from "@/lib/shop/purchase-service";
+import { CARDS_SOON } from "@/lib/tcg/booster-rules";
 import { shopCosmeticInputSchema, shopOfferInputSchema } from "@/lib/validations";
 import { getShopItem } from "@/lib/xp-shop";
 
@@ -19,6 +20,7 @@ const PURCHASE_REFUSALS: Record<Exclude<PurchaseShopOfferStatus, "purchased">, s
   limit_reached: "Tu as atteint la limite de la semaine pour cet article : aucun XP n'a été débité.",
   insufficient: "Tu n'as pas assez d'XP pour cet article.",
   not_current: "La boutique a changé de semaine : cette offre n'est plus en vente. Recharge la page.",
+  no_cards: `${CARDS_SOON} : aucun XP n'a été débité.`,
   disabled: "Cet article n'est pas disponible pour le moment.",
   invalid: "Cette offre n'existe pas ou n'est plus en vente. Recharge la page.",
   busy: "La boutique est occupée. Rien n'a été débité : réessaie dans un instant.",

@@ -160,7 +160,7 @@ La garde est livrée en **mode rapport** : sans `MIGRATION_GATE_ENFORCE=true` el
 ### Serveur maison (hors Vercel)
 `GAMENIGHT_MIGRATION_GATE=strict` active la même garde, toujours bloquante, là où ni `VERCEL` ni `VERCEL_ENV` n'existent. Absente, rien ne change ; toute autre valeur est refusée ; sur Vercel, elle est ignorée.
 1. Appliquer d'abord les migrations sur la base du serveur : `npx prisma migrate deploy`.
-2. Poser la variable **là où le contrôle tourne**, avec `DATABASE_URL` ou `MIGRATION_GATE_DATABASE_URL` (lecture seule), puis lancer `node scripts/assert-migrations-applied.mjs` avant de démarrer la nouvelle version. `npm run build` le lance aussi, mais `npx next build` (image Docker) non.
+2. Poser la variable **là où le contrôle tourne**, avec `DATABASE_URL` ou `MIGRATION_GATE_DATABASE_URL` (lecture seule), puis lancer `node scripts/assert-migrations-applied.mjs` avant de démarrer la nouvelle version. `npm run build` le lance aussi, et `scripts/gamenight-server.mjs` (image Docker, systemd) le lance au démarrage quand la variable est posée ; `npx next build` seul non.
 3. Code de sortie différent de 0 : ne pas démarrer cette version.
 
 ### Secrets et périmètre de lecture

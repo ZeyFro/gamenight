@@ -37,7 +37,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 
 ## Réponse 202 et `after()` (limite cron-job.org de 30 s)
 
-cron-job.org coupe à 30 s. Les routes dont le travail peut les dépasser répondent `202` après l’authentification et les interrupteurs, puis travaillent dans `after()` (modèle : `steam-library-full-sync`). Le résultat est dans les logs Vercel (`début` / `fin`, erreurs en `logger.error` ; un `début` sans `fin` = coupure plateforme). Éteint, une route répond toujours `{enabled:false…}` en 200, de façon synchrone.
+cron-job.org coupe à 30 s. Les routes dont le travail peut les dépasser répondent `202` après l’authentification et les interrupteurs, puis travaillent dans `after()` (modèle : `steam-library-full-sync`). Le résultat est dans les logs Vercel (`début` / `fin`, erreurs en `logger.error` ; un `début` sans `fin` = coupure plateforme, sur Vercel seulement : hors Vercel `maxDuration` est ignoré et seuls les budgets internes arrêtent un passage). Éteint, une route répond toujours `{enabled:false…}` en 200, de façon synchrone.
 
 Converties en 202 :
 

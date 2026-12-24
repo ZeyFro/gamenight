@@ -55,6 +55,9 @@ sont jamais modifiés, l'animation revient donc d'elle-même au niveau 5.
   nouvelle page qui montre une bannière l'appelle dans un composant serveur ; ne jamais passer `User.bannerUrl` à un composant client.
 - **Route** `GET /api/profile-banner/[userId]?v=<version>` : reçoit un profil, jamais une adresse. Accès `canViewPote` relu à chaque
   requête, avant le 304, le cache et l'hébergeur ; masqué, inconnu, autre serveur ou non-ami = même 404. `v` est un HMAC de la bannière.
+- **V6 et « réduire les animations »** : l'Accueil, la Boutique et le Profil V6 montrent au membre SA bannière figée, à tout niveau et
+  même interrupteur éteint (`stillBannerUrl`). La route s'ouvre alors avec `V6_ENABLED`, mais seulement à son propriétaire connecté,
+  jamais par lien signé. Hôte non autorisé (ancienne bannière) : la Tour, pas l'original animé.
 - **Lecture chez l'hébergeur** (`src/lib/banner-source.ts`) : HTTPS et `BANNER_ALLOWED_HOSTS` revérifiés à chaque redirection (3 au
   plus), 5 s en tout, 5 Mo comptés pendant la lecture, type lu dans la signature. Aucun en-tête du visiteur n'est transmis.
 - **Cache** : images fixes en mémoire, par instance, 24 Mo au plus ; côté navigateur `private, no-cache` avec ETag.
