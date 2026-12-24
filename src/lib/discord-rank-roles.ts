@@ -227,8 +227,8 @@ export async function queueRankRoleRollback(communityId: string, after: string |
   return queuedResult(await enqueue(guildId, communityId, "rollback", lot), owned.length - lot.length);
 }
 
-/** Lecture du journal pour un parcours personnel (suppression, masquage) : abandonnée après 2 s, elle ne le retient pas. */
-const shortRead = <T>(read: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> => prisma.$transaction(async (tx) => {
+/** Accès au journal pour un parcours personnel (suppression, masquage) : abandonnée après 2 s, elle ne le retient pas. */
+const shortJournal = <T>(read: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> => prisma.$transaction(async (tx) => {
   await tx.$queryRaw`SELECT set_config('statement_timeout', '2000', true)`;
   return read(tx);
 }, { timeout: 5_000, maxWait: 2_000 });
@@ -236,7 +236,7 @@ const shortRead = <T>(read: (tx: Prisma.TransactionClient) => Promise<T>): Promi
 /** Profil masqué : retrait mis en file tout de suite, sans attendre la tâche planifiée (qui rattrape sinon). Rien hors du mode réel. */
 export async function queueRankRoleWithdrawals(userId: string): Promise<void> {
   if (rankRolesMode() !== "execute" || !rankRoleQueueReady()) return;
-  const communities = await shortRead((tx) => tx.sensitiveOperationLog.findMany({
+  const communities = await shortJournal((tx) => tx.sensitiveOperationLog.findMany({
     where: { action: RANK_ROLE_TRACE_ACTION, target: { startsWith: `${userId}:` }, communityRef: { not: null } }, distinct: ["communityRef"], select: { communityRef: true },
   }));
   for (const { communityRef } of communities) {
@@ -271,7 +271,7 @@ export type RankRoleErasure = { communityId: string; guildId: string; roleIds: s
 export async function readRankRoleErasures(userId: string): Promise<RankRoleErasure[]> {
   if (!rankRolesEnabled()) return [];
   try {
-    return await shortRead(async (tx) => {
+    return await shortJournal(async (tx) => {
       const rows = await tx.$queryRaw<{ communityId: string; roleId: string; outcome: RoleTrace }[]>`
         SELECT DISTINCT ON ("communityRef", target) "communityRef" AS "communityId", split_part(target, ':', 2) AS "roleId", outcome
         FROM "SensitiveOperationLog" WHERE action = ${RANK_ROLE_TRACE_ACTION} AND split_part(target, ':', 1) = ${userId} AND "communityRef" IS NOT NULL
@@ -311,11 +311,25 @@ export async function enqueueRankRoleErasures(user: { id: string; discordId: str
   return erasures.length;
 }
 
-/** Juste après la suppression : rattrape une pose commencée pendant celle-ci. Ne lève jamais, le compte est déjà supprimé. */
+/**
+ * Juste après la suppression, hors transaction : rattrape une pose commencée pendant celle-ci et efface les lignes du journal des rôles déjà
+ * rendus (les autres partent avec leur retrait). Ne lève jamais, le compte est déjà supprimé. Interrupteur éteint : rien.
+ */
 export async function enqueueLateRankRoleErasures(user: { id: string; discordId: string }, queued: readonly RankRoleErasure[]): Promise<void> {
   const late = (await readRankRoleErasures(user.id)).filter((erasure) => !queued.some((entry) => entry.communityId === erasure.communityId));
   try {
     await enqueueRankRoleErasures(user, late);
+    if (!rankRolesEnabled()) return;
+    await shortJournal((tx) => tx.$executeRaw`
+      WITH latest AS (
+        SELECT DISTINCT ON ("communityRef", target) "communityRef", target, outcome FROM "SensitiveOperationLog"
+        WHERE action = ${RANK_ROLE_TRACE_ACTION} AND split_part(target, ':', 1) = ${user.id}
+        ORDER BY "communityRef", target, "createdAt" DESC, id DESC
+      )
+      DELETE FROM "SensitiveOperationLog" log USING latest
+      WHERE log.action = ${RANK_ROLE_TRACE_ACTION} AND log."communityRef" = latest."communityRef" AND log.target = latest.target
+        AND latest.outcome NOT IN ('added', 'add_started')
+    `);
   } catch (error) {
     reportErasureFailure(error);
   }

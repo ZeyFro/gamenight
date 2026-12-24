@@ -418,6 +418,34 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
       }
     });
 
+    it("suppression pendant une pose dont la réponse est perdue, retrait déjà traité : le rôle tenté est retiré", async () => {
+      await db.membership.updateMany({ where: { userId: paul }, data: { status: "REMOVED" } });
+      nextWrite = [async () => {
+        await erase();
+        await drain();
+        guildMembers.get(ANNA)!.add(rangs["Régulier"]);
+        return json({}, 500);
+      }];
+      await sync();
+      await drain();
+      expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
+      expect(await journal()).toBe(0);
+    });
+
+    it("rôles déjà rendus avant la suppression : leurs lignes du journal partent, celles des autres restent", async () => {
+      await sync();
+      await drain();
+      vi.stubEnv("DISCORD_RANK_ROLES_MODE", "rollback");
+      await lib.queueRankRoleRollback(communityId);
+      await drain();
+      expect(await journal()).toBeGreaterThan(0);
+      const others = await db.sensitiveOperationLog.count({ where: { target: { startsWith: `${paul}:` } } });
+      await erase();
+      expect(await journal()).toBe(0);
+      expect(await db.sensitiveOperationLog.count({ where: { target: { startsWith: `${paul}:` } } })).toBe(others);
+      expect(await payloads()).not.toContain(ANNA);
+    });
+
     it("pose terminée entre la lecture du journal et l'effacement : retrait mis en file quand même", async () => {
       await db.membership.updateMany({ where: { userId: paul }, data: { status: "REMOVED" } });
       const { deleteAccount } = await import("./account-deletion");

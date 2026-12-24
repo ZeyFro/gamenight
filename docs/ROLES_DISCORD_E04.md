@@ -102,6 +102,6 @@ Un rôle donné à la main reste en place. Limites :
 
 ### Compte GameNight supprimé
 
-Le retrait de ses rôles est mis en file pendant la suppression, sans la retarder. Son identifiant Discord est gardé dans cette seule demande, puis effacé avec ses lignes du journal dès que le retrait est fait. En essai, la demande attend. L'identifiant est effacé aussi si Discord refuse, si le serveur est perdu, ou après 30 jours (purge quotidienne, même file éteinte) : les rôles sont alors à retirer à la main, et un refus apparaît dans `/admin/erreurs`.
+Le retrait de ses rôles est mis en file pendant la suppression, sans la retarder. Son identifiant Discord est gardé dans cette seule demande, puis effacé avec ses lignes du journal dès que le retrait est fait. Les lignes des rôles déjà rendus partent juste après la suppression. En essai, la demande attend. L'identifiant est effacé aussi si Discord refuse, si le serveur est perdu, ou après 30 jours (purge quotidienne, même file éteinte) : les rôles sont alors à retirer à la main, et un refus apparaît dans `/admin/erreurs`.
 
-**Avant d'éteindre `DISCORD_RANK_ROLES_ENABLED`, faire le retour arrière.** Éteint, une suppression de compte ne lit pas le journal : les rôles posés resteraient sur Discord. Si le journal est illisible, la suppression continue et l'échec apparaît dans `/admin/erreurs`.
+**Avant d'éteindre `DISCORD_RANK_ROLES_ENABLED`, faire le retour arrière.** Éteint, une suppression de compte ne touche pas au journal : les rôles posés resteraient sur Discord, et les lignes de la personne au journal. Si le journal est illisible, la suppression continue et l'échec apparaît dans `/admin/erreurs`.
