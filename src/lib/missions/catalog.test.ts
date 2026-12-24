@@ -5,7 +5,7 @@ import {
 } from "./catalog";
 
 const NONE: MissionContext = EMPTY_MISSION_CONTEXT;
-const ALL: MissionContext = { steamShared: true, tcgUsable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5 };
+const ALL: MissionContext = { steamShared: true, tcgUsable: true, cardsAvailable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5 };
 const ids = (defs: readonly MissionTypeDef[]) => defs.map(d => d.id);
 
 describe("catalogue des missions", () => {
@@ -52,6 +52,9 @@ describe("catalogue des missions", () => {
     const noTcg = ids(eligibleMissionTypes("WEEKLY", { ...ALL, tcgUsable: false }));
     expect(noTcg.some(id => id.startsWith("CARD_") || id === "BOOSTER_OPENED")).toBe(false);
     expect(noTcg).toContain("STEAM_PLAY_MINUTES");
+    // Aucune carte tirable : seule l'ouverture disparaît, les doublons déjà possédés restent recyclables et échangeables.
+    const noCards = ids(eligibleMissionTypes("WEEKLY", { ...ALL, cardsAvailable: false }));
+    expect(ids(eligibleMissionTypes("WEEKLY", ALL)).filter(id => !noCards.includes(id))).toEqual(["BOOSTER_OPENED"]);
     expect(ids(eligibleMissionTypes("DAILY", NONE))).toEqual([]);
     expect(ids(eligibleMissionTypes("WEEKLY", NONE))).toEqual(["SESSION_VALIDATED", "WISHLIST_PROPOSED"]);
   });
@@ -110,13 +113,13 @@ describe("catalogue des missions", () => {
     const dup = { recyclableCopies: 4 };
     const vote = { unvotedWishlistGames: 2 };
     const count = (ctx: MissionContext) => eligibleMissionTypes("DAILY", ctx).length;
-    const TCG = { ...NONE, tcgUsable: true };
+    const TCG = { ...NONE, tcgUsable: true, cardsAvailable: true };
     expect(count(NONE)).toBe(0); // sans Steam ni TCG
     expect(count({ ...NONE, steamShared: true })).toBe(1); // Steam seul
-    expect(count({ ...NONE, tcgUsable: true })).toBe(1); // TCG seul, sans doublon
-    expect(count({ ...NONE, tcgUsable: true, ...dup })).toBe(2); // TCG avec doublons
-    expect(count({ ...NONE, steamShared: true, tcgUsable: true })).toBe(2); // Steam + TCG sans doublon
-    expect(count({ ...NONE, steamShared: true, tcgUsable: true, ...dup })).toBe(3); // Steam + TCG avec doublons
+    expect(count(TCG)).toBe(1); // TCG seul, sans doublon
+    expect(count({ ...TCG, ...dup })).toBe(2); // TCG avec doublons
+    expect(count({ ...TCG, steamShared: true })).toBe(2); // Steam + TCG sans doublon
+    expect(count({ ...TCG, steamShared: true, ...dup })).toBe(3); // Steam + TCG avec doublons
     // Avec au moins 2 jeux de wishlist à voter : un type de plus pour chaque profil.
     expect(count({ ...NONE, ...vote })).toBe(1);
     expect(count({ ...TCG, ...vote })).toBe(2);

@@ -281,7 +281,7 @@ async function HomeContent({
             games: tonight ? availability.players : [],
             iAmAvailable: tonight && availability.iAmAvailable,
           }}
-          boosters={booster.state === "ok" ? { count: booster.boosters, cardsPerBooster: booster.cardsPerBooster } : null}
+          boosters={booster.state === "ok" ? { count: booster.boosters, cardsPerBooster: booster.cardsPerBooster, cardsAvailable: booster.cardsAvailable } : null}
           missions={missions}
           news={news}
           newsLatestAt={whatsNew[0]?.date.toISOString() ?? null}
@@ -318,6 +318,7 @@ async function HomeContent({
           people={people}
           identity={identity}
           boosters={booster.state === "ok" ? booster.boosters : null}
+          cardsAvailable={booster.state === "ok" && booster.cardsAvailable}
         >
           <HomeTowerBlock tower={tower} />
           <HomeTowerVotesBlock count={votesWaiting} />
