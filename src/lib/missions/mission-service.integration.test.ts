@@ -201,7 +201,8 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : génération paresseuse (Postgre
     expect((await weeklyTypes()).has("CARD_CRAFTED")).toBe(true); // possédée ailleurs ne compte pas ici
   }, 60_000);
 
-  it("contexte : échange seulement avec un ami ACCEPTED membre actif de la communauté ET un doublon échangeable", async () => {
+  it("contexte : échange seulement avec un ami ACCEPTED membre actif de la communauté ET un doublon échangeable, échanges ouverts", async () => {
+    for (const name of ["CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED"]) vi.stubEnv(name, "true");
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // doublons mais aucun ami
     const friend = await db.user.create({ data: { discordId: "mission-friend", discordName: "Ami" } });
     const pairKey = [userId, friend.id].sort().join(":");
@@ -210,12 +211,15 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : génération paresseuse (Postgre
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // demande en attente
     await db.friendship.update({ where: { id: friendship.id }, data: { status: "ACCEPTED" } });
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(true);
+    vi.stubEnv("CARD_TRADES_ENABLED", "");
+    expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // échanges fermés : mission impossible
+    vi.stubEnv("CARD_TRADES_ENABLED", "true");
     await db.membership.update({ where: { communityId_userId: { communityId, userId: friend.id } }, data: { status: "REMOVED" } });
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // l'ami a quitté la communauté
     await db.membership.update({ where: { communityId_userId: { communityId, userId: friend.id } }, data: { status: "ACTIVE" } });
     await db.cardInventory.updateMany({ data: { quantity: 1 } });
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // plus de doublon
-  });
+  }, 60_000);
 
   it("interrupteur MISSIONS_ENABLED éteint : ensure et getCurrentMissions refusent en français, sans aucune écriture", async () => {
     vi.stubEnv("MISSIONS_ENABLED", "");

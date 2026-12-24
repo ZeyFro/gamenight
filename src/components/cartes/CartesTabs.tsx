@@ -1,16 +1,18 @@
 import { TabLink } from "@/components/ui/TabLink";
-import { isTcgUsagesActive } from "@/lib/tcg/config";
+import { isCardTradesActive, isTcgUsagesActive } from "@/lib/tcg/config";
+import { isV6Enabled } from "@/lib/v6";
 
-/** Pages « cartes » existantes. `usages` : ouverte seulement avec `TCG_USAGES_ENABLED`. */
+/** Pages « cartes » existantes. `open` : condition d'ouverture (sans elle, toujours ouverte). Les échanges n'existent qu'en V6. */
 const TABS = [
   { href: "/cartes", label: "Boosters" },
-  { href: "/cartes/album", label: "Album", usages: true },
+  { href: "/cartes/album", label: "Album", open: isTcgUsagesActive },
   { href: "/cartes/atelier", label: "Atelier" },
+  { href: "/cartes/echanges", label: "Échanges", open: () => isCardTradesActive() && isV6Enabled() },
 ];
 
 /** Composant serveur : seules les pages ouvertes sont montrées, et rien s'il n'y en a qu'une. */
 export function CartesTabs({ active }: { active: string }) {
-  const tabs = TABS.filter((tab) => !tab.usages || isTcgUsagesActive());
+  const tabs = TABS.filter((tab) => tab.open?.() ?? true);
   if (tabs.length < 2) return null;
   return (
     <nav aria-label="Pages des cartes" className="gn-scroll-x flex gap-3 border-b border-border">
