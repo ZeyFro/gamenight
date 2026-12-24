@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Modal } from "@/components/cartes/Modal";
 import { TcgCard } from "@/components/cartes/TcgCard";
-import type { AlbumGame } from "@/lib/tcg/album-game-rules";
+import { boostersFill, type AlbumGame } from "@/lib/tcg/album-game-rules";
 import { plural } from "@/lib/plural";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
 import type { OwnedCard } from "@/lib/tcg/screen-reads";
@@ -35,7 +35,7 @@ export function V6Album({ game, choices, cards, won }: { game: AlbumGame; choice
         </div>
       </section>
       <div className="v6-filters"><button type="button" aria-pressed={!doubles} onClick={() => setDoubles(false)}>Toutes</button><button type="button" aria-pressed={doubles} onClick={() => setDoubles(true)}>Mes doublons</button><span role="status">{shown.length} {plural(shown.length, "carte affichée", "cartes affichées")}</span></div>
-      {shown.length === 0 && <p className="v6-empty">Aucune carte ici pour l’instant. <Link href="/cartes">Ouvrir un booster</Link></p>}
+      {shown.length === 0 && <p className="v6-empty">Aucune carte ici pour l’instant.{boostersFill(game) && <> <Link href="/cartes">Ouvrir un booster</Link></>}</p>}
       {current.length > 0 && <CardGrid cards={current} onOpen={setOpen} />}
       {retired.length > 0 && (
         <section aria-labelledby="cartes-retirees" className="v6-stack">

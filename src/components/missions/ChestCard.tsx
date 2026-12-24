@@ -26,12 +26,14 @@ function motionReduced(): boolean {
   return matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.ambientMotion === "off";
 }
 
-export function ChestCard({ title, state, hint, action, children }: {
+export function ChestCard({ title, state, hint, action, cardsAvailable, children }: {
   title: string;
   state: ChestState;
   hint: string;
   /** Le coffre du jour ne renvoie pas `credited` : il donne toujours 1 booster. */
   action: () => Promise<ActionResult<{ boosters: number; credited?: number }>>;
+  /** `false` : aucun booster ne peut s'ouvrir pour l'instant, le lien n'y invite donc pas. */
+  cardsAvailable: boolean;
   children?: ReactNode;
 }) {
   const { refresh } = useRouter();
@@ -110,7 +112,7 @@ export function ChestCard({ title, state, hint, action, children }: {
             {step.name === "idle" ? "Ouvrir le coffre" : "Ouverture…"} <span aria-hidden="true">→</span>
           </button>
         )}
-        {opened && <Link ref={boostersLink} href="/cartes" className={done ? styles.ignite : styles.quiet}>Ouvrir mes boosters <span aria-hidden="true">→</span></Link>}
+        {opened && <Link ref={boostersLink} href="/cartes" className={done ? styles.ignite : styles.quiet}>{cardsAvailable ? "Ouvrir" : "Voir"} mes boosters <span aria-hidden="true">→</span></Link>}
       </div>
     </div>
   );

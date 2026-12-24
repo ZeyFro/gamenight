@@ -193,6 +193,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
 
   describe("boosters", () => {
     it("joueur sans rien : état « ok » avec des zéros et les raisons", async () => {
+      await makeCard("COMMON");
       const screen = ok(await reads.getBoosterScreen());
       expect(screen).toMatchObject({
         boosters: 0, xpBalance: 0, price: BOOSTER_XP_PRICE, purchasedToday: 0, purchasesLeftToday: BOOSTER_DAILY_PURCHASE_CAP,
@@ -213,6 +214,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
 
     it("achète jusqu'au plafond du jour, débite le solde et revalide", async () => {
       await giveXp(BOOSTER_XP_PRICE * 10);
+      expect(await actions.buyBoosterAction()).toMatchObject({ ok: false, reason: "refused", error: "Les cartes arrivent bientôt." });
+      await makeCard("COMMON");
       const before = ok(await reads.getBoosterScreen());
       expect(before.buyBlocker).toBeNull();
       for (let i = 1; i <= BOOSTER_DAILY_PURCHASE_CAP; i += 1) expect(await actions.buyBoosterAction()).toMatchObject({ ok: true, boosters: i });

@@ -11,6 +11,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import type { Identity } from "@/lib/identity";
 import type { MissionSummary } from "@/lib/missions/mission-service";
 import { plural } from "@/lib/plural";
+import { CARDS_SOON } from "@/lib/tcg/booster-rules";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
 import { Cover } from "./V6Cover";
 import { V6Photo, V6PortraitPhoto } from "./V6Photo";
@@ -45,7 +46,7 @@ export interface V6HomeProps {
   /** `friends` est `null` sans « Qui joue ce soir ? » : seul le nombre de dispos de la semaine est connu. */
   availability: { count: number; totalUsers: number; friends: HomeFriend[] | null; games: { game: string; gameId: string; players: { id: string; name: string }[] }[]; iAmAvailable: boolean };
   /** `null` : cartes éteintes. */
-  boosters: { count: number; cardsPerBooster: number } | null;
+  boosters: { count: number; cardsPerBooster: number; cardsAvailable: boolean } | null;
   /** `null` : missions éteintes. */
   missions: MissionSummary | null;
   news: HomeNews[];
@@ -91,7 +92,7 @@ export function V6Home({ viewerId, identity, session, availability, boosters, mi
           {boosters && (
             <Link href="/cartes" className="gn-card v6-card v6-booster">
               <BoosterPackArt className="v6-booster-art" />
-              <span><b>{boosters.count === 0 ? "Aucun booster à ouvrir" : `${boosters.count} ${plural(boosters.count, "booster")} à ouvrir`}</b><small>{boosters.cardsPerBooster} {plural(boosters.cardsPerBooster, "carte")} par booster</small></span>
+              <span><b>{boosters.count === 0 ? "Aucun booster" : `${boosters.count} ${plural(boosters.count, "booster")}`} {boosters.cardsAvailable ? "à ouvrir" : "en réserve"}</b><small>{boosters.cardsAvailable ? `${boosters.cardsPerBooster} ${plural(boosters.cardsPerBooster, "carte")} par booster` : `${CARDS_SOON}.`}</small></span>
               <span className="v6-go" aria-hidden="true">→</span>
             </Link>
           )}
