@@ -1,7 +1,6 @@
 import "server-only";
 import type { User } from "@prisma/client";
 import type { BadgeStats } from "@/lib/badges";
-import { bannerUrlForDisplay, bannerVersion, isBannerAnimationLevelEnabled } from "@/lib/banner-animation";
 import { loadViewerBoosterState } from "@/lib/booster-profile";
 import { withCommunityReadContext } from "@/lib/community-read-context";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
@@ -31,8 +30,7 @@ async function load(user: ProfileMember, communityId: string | null) {
   const scopedDb = await getActiveScopedPrisma(user.id);
   const mine = { userId: user.id, communityId: { in: communityId ? [communityId] : [] } };
   const [identity, cards, booster, honours, tower, globalRank, xpCounts, libraryCount, superlativesWon, tournamentsWon, bets, badges, unlocked, nights] = await Promise.all([
-    // Sous le niveau 5, une bannière animée est remplacée par son image fixe : l'adresse d'origine ne doit pas sortir du serveur.
-    loadOwnIdentity({ ...user, bannerUrl: bannerUrlForDisplay({ userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime }) }),
+    loadOwnIdentity(user),
     isTcgUsagesActive() && communityId ? readProfileCards({ userId: user.id, communityId }, user.id) : null,
     communityId ? loadViewerBoosterState({ userId: user.id, communityId }) : { kind: "DISABLED" as const },
     getTowerSeasonHonoursForProfile(user.id, user.id),
@@ -63,10 +61,8 @@ async function load(user: ProfileMember, communityId: string | null) {
     tournamentsWon,
     tournamentsParticipated: user.tournamentsParticipatedCount,
   } satisfies BadgeStats;
-  const still = user.bannerUrl && isBannerAnimationLevelEnabled() ? bannerVersion(user.id, user.bannerUrl) : null;
   return {
     identity,
-    stillBannerUrl: still && `/api/profile-banner/${user.id}?v=${still}`,
     showcase: cards && cards.showcase,
     booster,
     honours,
