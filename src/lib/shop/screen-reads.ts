@@ -10,6 +10,7 @@ import { getShopItem, type CosmeticKind } from "@/lib/xp-shop";
 import { getEquippedCosmetics, type EquipKind } from "./equip-service";
 import { getShopInventory, type ShopInventorySource } from "./inventory-service";
 import { weeklyPurchaseLimit } from "./config";
+import { closedShelfForItem, shelfOpensAt } from "./grade-shelves";
 import type { ShopOfferKind } from "./rotation-rules";
 import { getShopRotation, type ShopOfferPreview } from "./rotation-service";
 
@@ -63,7 +64,7 @@ export interface ShopCurrentOffer extends ShopPreviewOffer {
   /** Le solde couvre le prix (indépendant de la possession). */
   affordable: boolean;
   /** `null` = achetable maintenant ; sinon la raison, affichable telle quelle. */
-  buyBlocker: { code: "purchased_this_week" | "already_owned" | "no_cards" | "insufficient_xp"; message: string } | null;
+  buyBlocker: { code: "purchased_this_week" | "already_owned" | "grade_locked" | "no_cards" | "insufficient_xp"; message: string } | null;
 }
 
 export interface ShopInventoryEntry extends ShopCosmeticView {
@@ -106,9 +107,11 @@ function describeOffer(offer: ShopOfferPreview, cards: ReadonlyMap<string, CardV
   return cosmetic && { ...base, typeLabel: cosmetic.typeLabel, name: cosmetic.name, description: cosmetic.description, cosmetic, owned: ownedIds.has(itemId) };
 }
 
-function buyBlocker(offer: ShopPreviewOffer, purchased: number, limit: number, xpBalance: number, cardsAvailable: boolean): ShopCurrentOffer["buyBlocker"] {
+function buyBlocker(offer: ShopPreviewOffer, purchased: number, limit: number, xpBalance: number, cardsAvailable: boolean, xpLifetime: number): ShopCurrentOffer["buyBlocker"] {
   if (purchased >= limit) return { code: "purchased_this_week", message: limit > 1 ? `Limite atteinte : ${limit} par semaine.` : "Déjà acheté cette semaine." };
   if (offer.owned) return { code: "already_owned", message: "Tu possèdes déjà cet article." };
+  const shelf = offer.kind === "COSMETIC" ? closedShelfForItem(offer.itemId, xpLifetime) : null;
+  if (shelf) return { code: "grade_locked", message: shelfOpensAt(shelf) };
   if (offer.kind === "BOOSTER" && !cardsAvailable) return { code: "no_cards", message: `${CARDS_SOON}.` };
   if (xpBalance < offer.priceXp) return { code: "insufficient_xp", message: `Il te manque ${offer.priceXp - xpBalance} XP.` };
   return null;
@@ -123,7 +126,7 @@ export async function readWeeklyShop({ userId, communityId }: SessionMember, now
   const scopedDb = await scopedPrismaForCommunityId(communityId);
   const cardIds = [...current.offers, ...next.offers].filter((offer) => offer.kind === "WEEKLY_CARD").map((offer) => offer.itemId);
   const [stats, purchases, inventory, equipment, cardRows, cardsAvailable] = await Promise.all([
-    scopedDb.communityMemberStats.findUnique({ where: { communityId_userId: { communityId, userId } }, select: { xpBalance: true } }),
+    scopedDb.communityMemberStats.findUnique({ where: { communityId_userId: { communityId, userId } }, select: { xpBalance: true, xpLifetime: true } }),
     scopedDb.shopPurchase.findMany({ where: { communityId, userId, weekKey: current.weekKey }, select: { itemId: true, quantity: true } }),
     getShopInventory(userId, communityId, now),
     getEquippedCosmetics(userId, communityId),
@@ -149,7 +152,7 @@ export async function readWeeklyShop({ userId, communityId }: SessionMember, now
         if (!offer) return [];
         const purchased = quantities.get(row.itemId) ?? 0;
         const limit = weeklyPurchaseLimit(row.kind);
-        return [{ ...offer, id: row.id, purchased, limit, affordable: xpBalance >= row.priceXp, buyBlocker: buyBlocker(offer, purchased, limit, xpBalance, cardsAvailable) }];
+        return [{ ...offer, id: row.id, purchased, limit, affordable: xpBalance >= row.priceXp, buyBlocker: buyBlocker(offer, purchased, limit, xpBalance, cardsAvailable, stats?.xpLifetime ?? 0) }];
       }),
     },
     next: {

@@ -672,6 +672,17 @@ La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditio
 
 Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). La ligne `WHATS_NEW_WINDOW_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
 
+## Variable ajoutée le 24/12/2026 (rien n’est allumé)
+
+**Rayons par grade (V08)** : `GRADE_SHELVES_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Voir `isGradeShelvesEnabled` dans `src/lib/shop/grade-shelves.ts`.
+
+- Éteinte : boutique inchangée. Allumée : titres et couleurs dès Bronze, auras Argent, polices et effets Or, thèmes Platine ; l’achat d’un rayon fermé est refusé avant tout débit, ce qui est déjà acquis reste portable. Sans migration.
+- Répartition choisie par Maxime (25/12) : [RAYONS_PAR_GRADE.md](RAYONS_PAR_GRADE.md).
+- À vérifier : cadenas sur les rayons au-dessus de son grade, aucun bouton « Acheter » dedans.
+- Retour arrière : supprimer la variable et redéployer. Aucune donnée à défaire.
+
+La ligne `GRADE_SHELVES_ENABLED=` reste à ajouter dans `.env.example`.
+
 ## Variables ajoutées le 30/11/2026
 
 **Synchro du grade Irregular depuis Discord (C008)** : `TOWER_IRREGULAR_DISCORD_ROLE_ID` (vide par défaut, identifiant non secret du rôle « Irregular » de The Tower : Paramètres du serveur → Rôles → clic droit sur Irregular → Copier l'identifiant). Le cron `/api/cron/booster-sync` (toutes les 30 minutes, déjà actif) lit les rôles de chaque membre actif et tient le grade à jour : rôle présent = grade Irregular (source Discord), rôle retiré = grade Discord retiré ; les attributions de `/admin/tower-irregular` restent prioritaires et ne sont jamais retirées. **Vide** : repli sur le seul rôle non géré nommé exactement « Irregular » (aucun ou plusieurs homonymes = aucune synchro). Exige aussi `TOWER_CHALLENGES_ENABLED`, `TOWER_IRREGULAR_GRANTS_ENABLED`, `DISCORD_BOOSTERS_ENABLED` et le jeton du bot (déjà en place). Aucune écriture Discord, sans migration. Ne pas publier la valeur dans `.env.example`.
