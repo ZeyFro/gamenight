@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { V6CardsPage } from "@/components/v6/V6CardsPage";
 import { getCurrentUser } from "@/lib/current-user";
 import { pageMetadata } from "@/lib/page-title";
+import { isBoosterSpectacleEnabled } from "@/lib/spectacle-flags";
 import { isV6Enabled } from "@/lib/v6";
 import { getBoosterScreen } from "./reads";
 
@@ -16,7 +17,7 @@ export default async function BoostersPage() {
   if (screen.state !== "ok") redirect("/");
   const user = await getCurrentUser();
 
-  const room = <BoosterRoom screen={screen} renderedAt={new Date()} soundEnabled={user?.soundEnabled ?? true} />;
+  const room = <BoosterRoom screen={screen} renderedAt={new Date()} soundEnabled={user?.soundEnabled ?? true} spectacle={isBoosterSpectacleEnabled()} />;
   if (isV6Enabled()) return <V6CardsPage title="Boosters" active="/cartes">{room}</V6CardsPage>;
 
   return (

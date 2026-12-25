@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenedCard } from "@/lib/tcg/booster-service";
 import { RARITY_ORDER, rarityLabel } from "@/lib/tcg/rarity-display";
 import BoosterOpening, { type BoosterOpeningProps } from "./BoosterOpening";
-import { OPENING_TOTAL_MS, suspenseMs } from "./timeline";
+import { OPENING_TOTAL_MS, SUMMIT_ACT_MS, suspenseMs } from "./timeline";
 
 const card = (i: number, rarity: OpenedCard["rarity"] = "COMMON"): OpenedCard => ({
   cardId: `id-secret-${i}`, code: `zz-00${i}`, name: `Nom secret ${i}`, rarity, setCode: "zz", game: "Jeu secret", number: i,
@@ -210,5 +210,50 @@ describe("passer, fermer, quitter", () => {
     expect(document.body.style.overflow).toBe("");
     expect(listeners.added).toBe(2);
     expect(listeners.removed).toBe(2);
+  });
+});
+
+describe("spectacle (BOOSTER_SPECTACLE_ENABLED)", () => {
+  const rank = RARITY_ORDER.indexOf("SUMMIT");
+
+  it("Sommet : un acte à part, toujours sans carte, puis la révélation", () => {
+    show(booster("SUMMIT"), { spectacle: true });
+    play(suspenseMs(rank) + 40);
+    expect(phase()).toBe("summit");
+    expect(dialog().outerHTML).not.toMatch(/secret|secrète|<img|webp/);
+    expect(dialog().textContent).toContain("Une carte Sommet arrive.");
+    play(SUMMIT_ACT_MS);
+    expect(phase()).toBe("reveal");
+    play(OPENING_TOTAL_MS[rank] + SUMMIT_ACT_MS - clock - 40);
+    expect(phase()).toBe("reveal");
+    play(60);
+    expect(phase()).toBe("ready");
+  });
+
+  it("l'acte du Sommet se passe d'un clic", () => {
+    show(booster("SUMMIT"), { spectacle: true });
+    play(suspenseMs(rank) + 40);
+    fireEvent.click(screen.getByRole("button", { name: /Passer/ }));
+    expect(phase()).toBe("ready");
+  });
+
+  it.each(RARITY_ORDER.slice(0, -1).map((rarity, i) => [rarity, i] as const))("%s : aucun acte ajouté, durée inchangée", (rarity, i) => {
+    show(booster(rarity), { spectacle: true });
+    play(suspenseMs(i) + 40);
+    expect(phase()).toBe("reveal");
+    play(OPENING_TOTAL_MS[i] - clock + 40);
+    expect(phase()).toBe("ready");
+  });
+
+  it("interrupteur éteint : le Sommet se révèle comme avant", () => {
+    show(booster("SUMMIT"));
+    play(suspenseMs(rank) + 40);
+    expect(phase()).toBe("reveal");
+  });
+
+  it("animation coupée par le joueur : éventail posé tout de suite, sans bouton « Passer »", () => {
+    show(booster("SUMMIT"), { spectacle: true, still: true });
+    expect(phase()).toBe("ready");
+    expect(screen.queryByRole("button", { name: /Passer/ })).toBeNull();
   });
 });

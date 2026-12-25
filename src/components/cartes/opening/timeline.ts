@@ -4,6 +4,9 @@
 export const OPENING_TOTAL_MS = [4000, 5000, 6500, 8000, 11000, 14000] as const;
 /** Séquence de révélation, propre à chaque rareté. */
 export const REVEAL_MS = [760, 980, 1230, 1490, 1770, 2120] as const;
+/** Acte réservé à une carte Sommet, entre le suspense et la révélation (`BOOSTER_SPECTACLE_ENABLED`). */
+export const SUMMIT_ACT_MS = 3600;
+export const SUMMIT_RANK = OPENING_TOTAL_MS.length - 1;
 /** Déploiement final de l'éventail. */
 export const SPREAD_MS = 540;
 
