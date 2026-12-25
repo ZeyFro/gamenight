@@ -222,7 +222,11 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
     <div className="v6-page" aria-busy={pending}>
       {weekEndsAt !== null && <RefreshAtReset resetsAt={weekEndsAt} />}
       <header className="v6-title">
-        <div><h1>Boutique</h1><p>Clique sur un objet pour l’essayer. Rien n’est payé avant que tu confirmes.</p></div>
+        <div>
+          <h1>Boutique</h1><p>Clique sur un objet pour l’essayer. Rien n’est payé avant que tu confirmes.</p>
+          {/* Hors du rayon : sur téléphone, l’essayage collé en haut recouvre tout ce qui défile sous lui. */}
+          {weekEndsAt !== null && <p>Nouvelle sélection dans <ResetCountdown resetsAt={weekEndsAt} renderedAt={renderedAt} /></p>}
+        </div>
         <p className="v6-balance"><b>{number.format(balance)}</b> XP à dépenser</p>
       </header>
       <div className="v6-studio">
@@ -237,7 +241,6 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
           {tabs.length > 0 && <div className="v6-tabs" role="group" aria-label="Type d’objet">{tabs.map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => setTab(t.id)}>{t.label}{t.locked && <><LockIcon className="v6-shop-lock" /><span className="sr-only"> (fermé)</span></>}</button>)}</div>}
           <div className="v6-filters" role="group" aria-label="Filtrer">
             {filters.map((f) => <button key={f.id} type="button" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.label}</button>)}
-            {weekEndsAt !== null && <span>Nouvelle sélection dans <ResetCountdown resetsAt={weekEndsAt} renderedAt={renderedAt} /></span>}
           </div>
           {locked && <p className="v6-hint v6-shop-locked"><b>Rayon fermé.</b> {locked} Tu es {level}. Ce que tu as déjà reste à toi.</p>}
           {shown.length === 0

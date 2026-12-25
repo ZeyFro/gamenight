@@ -181,6 +181,14 @@ describe("boutique V6", () => {
     expect(screen.getByText(/Ta bannière importée passe devant/)).toBeTruthy();
   });
 
+  // Téléphone : sous l’essayage collé en haut, tout ce qui est dans le rayon finit caché. Le compte à rebours est au-dessus.
+  it("« Nouvelle sélection dans… » est dans l’en-tête, hors de portée de l’aperçu collé", () => {
+    show();
+    const countdown = screen.getByText(/Nouvelle sélection dans/);
+    expect(countdown.closest("header.v6-title")).toBeTruthy();
+    expect(countdown.closest(".v6-studio")).toBeNull();
+  });
+
   // Le rendu réel (halo entier, six onglets visibles) se vérifie au navigateur ; ici, on garde les surcharges de v6.css.
   it("la case ne confine pas sa peinture, l'image si ; onglets en rangées de trois quand le rayon est étroit", () => {
     const css = readFileSync("src/components/v6/v6-boutique.css", "utf8");
