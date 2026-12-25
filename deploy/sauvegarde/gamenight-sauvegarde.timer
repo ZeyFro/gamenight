@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : sauvegarde de la base chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 04:20:00 Europe/Paris
+Persistent=true
+
+[Install]
+WantedBy=timers.target
