@@ -9,6 +9,7 @@ Interrupteur `MINI_GAMES_ENABLED` (`true` exactement), éteint par défaut. Éte
 
 ## Duel de cartes (`/mini-jeux/duel`)
 - 3 cartes différentes tirées au hasard, côté serveur, dans la collection de chacun (cartes actives). Il faut 3 cartes différentes de chaque côté.
+- Annuler ou refuser puis relancer ne change pas les mains : la paire garde les mêmes jusqu'à minuit (heure de Paris), ou jusqu'à un duel fini.
 - Chacun choisit l'ordre de ses cartes en secret. À chaque manche, la carte la plus rare gagne ; à rareté égale, manche nulle.
 - Rien n'est mis en jeu : les collections sont seulement lues. Ni XP ni monnaie.
 - La main adverse n'est envoyée au navigateur qu'une fois le duel fini ; une carte que le lecteur ne possède pas n'apparaît que par sa rareté.

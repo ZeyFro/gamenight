@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cancelDuelAction, createDuelAction, playDuelAction } from "@/app/mini-jeux/actions";
 import { TcgCard } from "@/components/cartes/TcgCard";
 import { useCardAction } from "@/components/cartes/use-card-action";
+import { useDuelAnnouncer } from "@/components/mini-jeux/DuelAnnouncer";
 import { rarityLabel } from "@/lib/tcg/rarity-display";
 import type { CardView } from "@/lib/tcg/card-view";
 
@@ -18,8 +19,12 @@ function Failure({ error }: { error: string | null }) {
 export function NewDuelForm({ opponents }: { opponents: { id: string; name: string }[] }) {
   const { busy, error, run } = useCardAction();
   const [opponentId, setOpponentId] = useState("");
+  const { say } = useDuelAnnouncer();
+  async function launch() {
+    if (await run(() => createDuelAction(opponentId))) say("Duel lancé. Choisis l'ordre de tes cartes.", "duels-en-cours");
+  }
   return (
-    <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); if (opponentId) void run(() => createDuelAction(opponentId)); }}>
+    <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); if (opponentId) void launch(); }}>
       <label htmlFor="duel-pote" className="text-sm font-medium text-foreground">Ton adversaire</label>
       <div className="flex flex-col gap-3 sm:flex-row">
         <select id="duel-pote" required value={opponentId} onChange={(event) => setOpponentId(event.target.value)} className={`min-h-11 min-w-0 flex-1 rounded-xl border-2 border-border bg-surface px-3 text-sm text-foreground ${focus}`}>
@@ -37,6 +42,11 @@ export function NewDuelForm({ opponents }: { opponents: { id: string; name: stri
 export function DuelHand({ duelId, hand, played, cancelLabel }: { duelId: string; hand: CardView[]; played: boolean; cancelLabel: string }) {
   const { busy, error, run } = useCardAction();
   const [order, setOrder] = useState<number[]>([]);
+  const { watch } = useDuelAnnouncer();
+  async function send(action: Parameters<typeof run>[0]) {
+    watch(duelId);
+    if (!(await run(action))) document.getElementById(`duel-${duelId}`)?.focus();
+  }
   const toggle = (slot: number) => setOrder((current) => (current.includes(slot) ? current.filter((s) => s !== slot) : [...current, slot]));
   return (
     <div className="flex flex-col gap-3">
@@ -59,8 +69,8 @@ export function DuelHand({ duelId, hand, played, cancelLabel }: { duelId: string
         })}
       </ul>
       <div className="flex flex-wrap gap-3">
-        {!played && <button type="button" disabled={busy || order.length !== hand.length} onClick={() => run(() => playDuelAction(duelId, order))} className={primary}>Valider mon ordre</button>}
-        <button type="button" disabled={busy} onClick={() => run(() => cancelDuelAction(duelId))} className={secondary}>{cancelLabel}</button>
+        {!played && <button type="button" disabled={busy || order.length !== hand.length} onClick={() => send(() => playDuelAction(duelId, order))} className={primary}>Valider mon ordre</button>}
+        <button type="button" disabled={busy} onClick={() => send(() => cancelDuelAction(duelId))} className={secondary}>{cancelLabel}</button>
       </div>
       <Failure error={error} />
     </div>

@@ -197,6 +197,77 @@ describe.skipIf(!TEST_DATABASE_URL)("mini-jeux (Postgres local)", () => {
       expect(await db.gameDuel.count()).toBe(0);
     });
 
+    describe("les mains ne se retirent pas", () => {
+      const morning = new Date("2030-03-10T08:00:00Z");
+      const later = (minutes: number) => new Date(morning.getTime() + minutes * 60_000);
+      // 12 cartes chacun : 220 mains possibles, un nouveau tirage identique par hasard est très improbable sur plusieurs essais.
+      beforeEach(async () => {
+        const codes = (p: string) => Array.from({ length: 9 }, (_, i) => `${p}x${i}`);
+        await give(alice, codes("a"));
+        await give(bob, codes("b"));
+      });
+      const handsOf = async () => {
+        const rows = await db.gameDuel.findMany({ orderBy: { createdAt: "asc" } });
+        return rows.map((d) => ({ [d.challengerId]: d.challengerHand, [d.opponentId]: d.opponentHand }));
+      };
+      const openId = async () => (await db.gameDuel.findFirstOrThrow({ where: { status: "PENDING" } })).id;
+
+      it("annuler ou refuser puis relancer, dans les deux sens, rend la même main le même jour", async () => {
+        for (let i = 0; i < 4; i++) {
+          const [from, to] = i % 2 ? [bob, alice] : [alice, bob];
+          expect((await duel.createDuel(from, to.userId, later(i))).ok).toBe(true);
+          await duel.cancelDuel(i < 2 ? from : to, await openId(), later(i));
+        }
+        const hands = await handsOf();
+        expect(hands).toHaveLength(4);
+        for (const hand of hands) expect(hand).toEqual(hands[0]);
+      });
+
+      it("même en concurrence (annulation et relances simultanées)", async () => {
+        await duel.createDuel(alice, bob.userId, morning);
+        for (let i = 1; i <= 3; i++) {
+          const id = await openId().catch(() => null);
+          await Promise.all([
+            ...(id ? [duel.cancelDuel(bob, id, later(i))] : []),
+            duel.createDuel(alice, bob.userId, later(i)),
+            duel.createDuel(bob, alice.userId, later(i)),
+          ]);
+        }
+        const hands = await handsOf();
+        for (const hand of hands) expect(hand).toEqual(hands[0]);
+      });
+
+      it("un duel fini, ou le lendemain à Paris, redonne un tirage", async () => {
+        const hands: string[] = [];
+        const draw = async (at: Date) => {
+          expect((await duel.createDuel(alice, bob.userId, at)).ok).toBe(true);
+          const d = await db.gameDuel.findUniqueOrThrow({ where: { id: await openId() } });
+          hands.push([...d.challengerHand, ...d.opponentHand].join());
+          return d.id;
+        };
+        for (let i = 0; i < 3; i++) {
+          const id = await draw(later(i * 10));
+          await duel.playDuel(alice, id, [0, 1, 2], later(i * 10 + 1));
+          await duel.playDuel(bob, id, [0, 1, 2], later(i * 10 + 2));
+        }
+        expect(new Set(hands).size).toBeGreaterThan(1);
+        hands.length = 0;
+        // 23:30 UTC = 00:30 à Paris le lendemain.
+        for (const at of [later(60), new Date("2030-03-10T23:30:00Z"), new Date("2030-03-11T23:30:00Z"), new Date("2030-03-12T23:30:00Z")]) {
+          await duel.cancelDuel(alice, await draw(at), at);
+        }
+        expect(new Set(hands).size).toBeGreaterThan(1);
+      });
+    });
+
+    it("TCG éteint : on ne joue plus un duel ouvert", async () => {
+      await duel.createDuel(alice, bob.userId);
+      const { id } = await only();
+      vi.stubEnv("TCG_ENABLED", "");
+      expect(await duel.playDuel(alice, id, [0, 1, 2], now)).toEqual({ ok: false, error: "Les cartes arrivent bientôt" });
+      expect((await only()).challengerOrder).toEqual([]);
+    });
+
     it("plafonne à 10 duels lancés par jour", async () => {
       for (let i = 0; i < 10; i++) {
         expect((await duel.createDuel(alice, bob.userId)).ok).toBe(true);

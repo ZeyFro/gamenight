@@ -1,12 +1,15 @@
 import { notFound, redirect } from "next/navigation";
 import { MiniGamesFrame } from "@/components/mini-jeux/MiniGamesFrame";
-import { QuizQuestionForm } from "@/components/mini-jeux/QuizQuestionForm";
-import { Card } from "@/components/ui/Card";
+import { QuizPlay } from "@/components/mini-jeux/QuizPlay";
 import { pageMetadata } from "@/lib/page-title";
 import { plural } from "@/lib/plural";
+import type { AnsweredQuestion } from "@/lib/mini-games/quiz-service";
 import { getQuizScreen } from "../reads";
 
 export const metadata = pageMetadata("Quiz du jour");
+
+const correction = (a: AnsweredQuestion) =>
+  a.choice === a.correctChoice ? `Bonne réponse : ${a.options[a.choice]}` : `Raté : tu as dit « ${a.options[a.choice]} », c'était « ${a.options[a.correctChoice]} ».`;
 
 export default async function QuizPage() {
   const screen = await getQuizScreen();
@@ -17,14 +20,7 @@ export default async function QuizPage() {
 
   return (
     <MiniGamesFrame title="Quiz du jour" back>
-      {current ? (
-        <QuizQuestionForm key={`${day}:${current.position}`} day={day} total={total} {...current} />
-      ) : (
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground">Fini : {score} sur {total}</h2>
-          <p className="mt-1 text-sm text-muted">Un nouveau quiz arrive à minuit (heure de Paris).</p>
-        </Card>
-      )}
+      <QuizPlay key={day} day={day} total={total} answeredCount={answered.length} score={score} last={answered.length ? correction(answered[answered.length - 1]) : null} current={current} />
 
       {answered.length > 0 && (
         <section aria-labelledby="quiz-reponses" className="flex flex-col gap-3">
@@ -35,7 +31,7 @@ export default async function QuizPage() {
                 <p className="font-medium text-foreground">{a.text}</p>
                 <p className="mt-1 text-muted">
                   <span aria-hidden="true">{a.choice === a.correctChoice ? "✓ " : "✗ "}</span>
-                  {a.choice === a.correctChoice ? `Bonne réponse : ${a.options[a.choice]}` : `Raté : tu as dit « ${a.options[a.choice]} », c'était « ${a.options[a.correctChoice]} ».`}
+                  {correction(a)}
                 </p>
               </li>
             ))}

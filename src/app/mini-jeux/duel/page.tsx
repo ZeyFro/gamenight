@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { TcgCard } from "@/components/cartes/TcgCard";
+import { DuelAnnouncer } from "@/components/mini-jeux/DuelAnnouncer";
 import { DuelHand, NewDuelForm } from "@/components/mini-jeux/DuelControls";
 import { MiniGamesFrame } from "@/components/mini-jeux/MiniGamesFrame";
 import { ButtonLink } from "@/components/ui/Button";
@@ -49,6 +50,7 @@ export default async function DuelPage() {
 
   return (
     <MiniGamesFrame title="Duel de cartes" back>
+      <DuelAnnouncer>
       <p className="text-sm text-muted">3 manches, la carte la plus rare gagne. Rien n&apos;est mis en jeu : tu gardes toutes tes cartes.</p>
 
       {!enoughCards ? (
@@ -63,11 +65,11 @@ export default async function DuelPage() {
       )}
 
       <section aria-labelledby="duels-en-cours" className="flex flex-col gap-3">
-        <h2 id="duels-en-cours" className="font-semibold text-foreground">En cours</h2>
+        <h2 id="duels-en-cours" tabIndex={-1} className="font-semibold text-foreground">En cours</h2>
         {pending.length === 0 && <p className="text-sm text-muted">Aucun duel en cours.</p>}
         {pending.map((duel) => (
           <Card key={duel.id} className="flex flex-col gap-3">
-            <h3 className="font-semibold text-foreground">{duel.mine ? `Ton duel contre ${duel.other.name}` : `${duel.other.name} te défie`}</h3>
+            <h3 id={`duel-${duel.id}`} tabIndex={-1} data-state={duel.played ? "waiting" : "choose"} data-announce={`Ordre validé. En attente de ${duel.other.name}.`} className="font-semibold text-foreground">{duel.mine ? `Ton duel contre ${duel.other.name}` : `${duel.other.name} te défie`}</h3>
             <p className="text-sm text-muted">
               {duel.played ? `Ton ordre est validé. En attente de ${duel.other.name}.` : "Touche tes cartes dans l'ordre où tu veux les jouer."}
               {!duel.played && duel.otherPlayed ? ` ${duel.other.name} a déjà choisi.` : ""}
@@ -82,13 +84,14 @@ export default async function DuelPage() {
         {finished.length === 0 && <p className="text-sm text-muted">Aucun duel terminé.</p>}
         {finished.map((duel) => (
           <Card key={duel.id} className="flex flex-col gap-3">
-            <h3 className="font-semibold text-foreground">{RESULT[duel.result]} contre {duel.other.name}</h3>
+            <h3 id={`duel-${duel.id}`} tabIndex={-1} data-state="done" data-announce={`Duel terminé : ${RESULT[duel.result]} contre ${duel.other.name}.`} className="font-semibold text-foreground">{RESULT[duel.result]} contre {duel.other.name}</h3>
             <ol className="grid gap-4 sm:grid-cols-3">
               {duel.rounds.map((round, i) => <Round key={i} round={round} index={i} name={duel.other.name} />)}
             </ol>
           </Card>
         ))}
       </section>
+      </DuelAnnouncer>
     </MiniGamesFrame>
   );
 }

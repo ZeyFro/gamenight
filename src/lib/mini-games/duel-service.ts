@@ -6,6 +6,7 @@ import { friendPairKey, isFriendsEnabled } from "@/lib/friends-rules";
 import { prisma } from "@/lib/prisma";
 import type { SessionMember } from "@/lib/session-member";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
+import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
 import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view";
 import { CARDS_SOON } from "@/lib/tcg/booster-rules";
 import { isTcgEnabled } from "@/lib/tcg/config";
@@ -45,6 +46,24 @@ function drawHand(owned: { cardId: string; card: { rarity: CardRarity } }[]) {
   return Array.from({ length: DUEL_HAND_SIZE }, () => pool.splice(randomInt(pool.length), 1)[0]);
 }
 
+/**
+ * Une main ne se retire pas en annulant : si le dernier duel de la paire a été annulé ou refusé aujourd'hui (heure de Paris), chacun
+ * reprend la même. À appeler sous le verrou de la paire.
+ */
+async function handsToKeep(tx: Prisma.TransactionClient, { userId, communityId }: SessionMember, opponentId: string, now: Date) {
+  const scopedDb = scoped(tx, communityId);
+  const last = await scopedDb.gameDuel.findFirst({
+    where: { communityId, OR: [{ challengerId: userId, opponentId }, { challengerId: opponentId, opponentId: userId }] },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  if (last?.status !== "CANCELLED" || getTowerParisDayKey(last.createdAt) !== getTowerParisDayKey(now)) return null;
+  const challenger = { hand: last.challengerHand, rarities: last.challengerRarities };
+  const opponent = { hand: last.opponentHand, rarities: last.opponentRarities };
+  return last.challengerId === userId ? { mine: challenger, theirs: opponent } : { mine: opponent, theirs: challenger };
+}
+
+const asHand = (cards: ReturnType<typeof drawHand>) => ({ hand: cards.map((c) => c.cardId), rarities: cards.map((c) => c.card.rarity as string) });
+
 /** Avec les amitiés ouvertes, on ne défie que ses amis. */
 async function friendIds(userId: string): Promise<Set<string> | null> {
   if (!isFriendsEnabled()) return null;
@@ -55,7 +74,8 @@ async function friendIds(userId: string): Promise<Set<string> | null> {
   return new Set(rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)));
 }
 
-export async function createDuel({ userId, communityId }: SessionMember, opponentId: string): Promise<Outcome> {
+export async function createDuel(member: SessionMember, opponentId: string, now = new Date()): Promise<Outcome> {
+  const { userId, communityId } = member;
   if (!isMiniGamesEnabled()) return refused(CLOSED);
   if (!(await duelAvailable())) return refused(CARDS_SOON);
   const friends = await friendIds(userId);
@@ -67,6 +87,8 @@ export async function createDuel({ userId, communityId }: SessionMember, opponen
   try {
     return await prisma.$transaction(async (tx) => {
       const scopedDb = scoped(tx, communityId);
+      // Verrou de la paire : une relance attend la fin d'une autre avant de lire le dernier duel, sinon elle tirerait une nouvelle main.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mini-duel:${openKey}`}, 0))`;
       if (await scopedDb.gameDuel.count({ where: { communityId, openKey } })) return refused(alreadyOpen);
       const mine = await ownedCardIds(tx, communityId, userId);
       if (mine.length < DUEL_HAND_SIZE) return refused(`Il te faut ${DUEL_HAND_SIZE} cartes différentes pour jouer un duel.`);
@@ -74,12 +96,12 @@ export async function createDuel({ userId, communityId }: SessionMember, opponen
       if (theirs.length < DUEL_HAND_SIZE) return refused(`Ce pote n'a pas encore ${DUEL_HAND_SIZE} cartes différentes.`);
       const allowed = await checkSharedRateLimit(userId, "dailyGameDuel", { limit: DUEL_DAILY_LIMIT, windowMs: DAILY_CREATION_WINDOW_MS }, Date.now(), tx);
       if (!allowed) return refused(`Tu as lancé ${DUEL_DAILY_LIMIT} duels aujourd'hui : reviens demain.`);
-      const [challengerHand, opponentHand] = [drawHand(mine), drawHand(theirs)];
+      const hands = (await handsToKeep(tx, member, opponentId, now)) ?? { mine: asHand(drawHand(mine)), theirs: asHand(drawHand(theirs)) };
       await scopedDb.gameDuel.create({
         data: {
-          communityId, challengerId: userId, opponentId, openKey,
-          challengerHand: challengerHand.map((c) => c.cardId), challengerRarities: challengerHand.map((c) => c.card.rarity), challengerOrder: [],
-          opponentHand: opponentHand.map((c) => c.cardId), opponentRarities: opponentHand.map((c) => c.card.rarity), opponentOrder: [],
+          communityId, challengerId: userId, opponentId, openKey, createdAt: now,
+          challengerHand: hands.mine.hand, challengerRarities: hands.mine.rarities, challengerOrder: [],
+          opponentHand: hands.theirs.hand, opponentRarities: hands.theirs.rarities, opponentOrder: [],
         },
       });
       return { ok: true as const };
@@ -102,13 +124,14 @@ async function lockDuel(tx: Prisma.TransactionClient, { userId, communityId }: S
 /** Choisit (une seule fois) l'ordre dans lequel jouer sa main. Quand les deux ont choisi, le duel est fini. */
 export async function playDuel(member: SessionMember, duelId: string, order: number[], now = new Date()): Promise<Outcome> {
   if (!isMiniGamesEnabled()) return refused(CLOSED);
+  if (!(await duelAvailable())) return refused(CARDS_SOON);
   const { userId, communityId } = member;
   return prisma.$transaction(async (tx) => {
     const duel = await lockDuel(tx, member, duelId);
     if (!duel) return refused(GONE);
     const challenger = duel.challengerId === userId;
     const otherId = challenger ? duel.opponentId : duel.challengerId;
-    if (!(await visiblePlayers(communityId, [otherId])).has(otherId)) return refused(GONE);
+    if (!(await visiblePlayers(communityId, [otherId], tx)).has(otherId)) return refused(GONE);
     if ((challenger ? duel.challengerOrder : duel.opponentOrder).length > 0) return refused("Tu as déjà choisi ton ordre.");
     const done = (challenger ? duel.opponentOrder : duel.challengerOrder).length > 0;
     await scoped(tx, communityId).gameDuel.update({
