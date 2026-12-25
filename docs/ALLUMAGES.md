@@ -752,3 +752,7 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ### Le spectacle — 25 décembre 2026 (T07, V06)
 
 `BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
+
+## 25/12 : salle des trophées et statut du moment (V05)
+
+`PROFILE_HIGHLIGHTS_ENABLED` (éteint ; rôle web ; exige `V6_ENABLED` ; migration `20261224140000_profile_status`). Détail : [SALLE_TROPHEES_STATUT.md](SALLE_TROPHEES_STATUT.md).
