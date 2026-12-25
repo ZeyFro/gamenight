@@ -44,3 +44,5 @@ html.gn-v5 .v6-topbar .v6-icon { flex-shrink: 0; }
 html.gn-v5:has(.v6-main) { scroll-padding: 84px 0 calc(76px + env(safe-area-inset-bottom)); }
 html.gn-v5 .v6-main [id] { scroll-margin-top: 0; }
 @media (min-width: 1024px) { html.gn-v5:has(.v6-main) { scroll-padding-bottom: 16px; } }
+/* Écran bas : la liste seule défile (barre fine visible), « Plus » et la carte du membre restent à l'écran. Marge et retrait : le halo de la page courante n'est pas rogné. */
+html.gn-v5 .v6-sidebar .v6-nav { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; margin: 0 -15px; padding: 0 15px; }
