@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { enqueueRankRoleErasures, readRankRoleTraces, forgetRankRoleErasure, loadRankRoleTargets, rankRoleGuild, RANK_ROLE_TRACE_ACTION, readRankRoleErasure, reservedRoleIds, type RankRoleIntent, type RankRoleTarget } from "@/lib/discord-rank-roles";
-import { inspectRankRoles, isOwned, readRankRolesConfig, planMember, planRollback, rankRolesMode, type RankRolesConfig, type RoleTrace } from "@/lib/discord-rank-roles-rules";
+import { inspectRankRoles, isOwned, isPersonalRole, readRankRolesConfig, planMember, planRollback, rankRolesMode, type RankRolesConfig, type RoleTrace } from "@/lib/discord-rank-roles-rules";
 import { addGuildMemberRole, getGuildMemberRoles, listGuildRoles, removeGuildMemberRole, type DiscordRestFailure, type DiscordRestResult, type GuildRole } from "@/lib/discord-rest";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 
@@ -23,6 +23,19 @@ export const createRankRoleApi = (deadline: Date): RankRoleApi => ({
   addRole: (guildId, userId, roleId) => addGuildMemberRole({ guildId, userId, roleId, deadline }),
   removeRole: (guildId, userId, roleId) => removeGuildMemberRole({ guildId, userId, roleId, deadline }),
 });
+
+/**
+ * Toute pose ou retrait passe ici (synchro, retour arrière, compte supprimé) : le rôle personnel (`isPersonalRole`) n'est jamais écrit.
+ * Rôles illisibles = rien n'est écrit.
+ */
+function sparePersonalRoles(api: RankRoleApi): RankRoleApi {
+  const write = (run: RankRoleApi["addRole"]): RankRoleApi["addRole"] => async (guildId, discordId, roleId) => {
+    const listed = await api.listRoles(guildId);
+    if (!listed.ok) return listed;
+    return listed.data.roles.some((role) => role.id === roleId && isPersonalRole(role.name)) ? done : run(guildId, discordId, roleId);
+  };
+  return { ...api, addRole: write(api.addRole), removeRole: write(api.removeRole) };
+}
 
 const failure = (message: string, retryable = false): DiscordRestFailure => ({ ok: false, kind: retryable ? "server_error" : "invalid_request", message, retryable });
 const done = { ok: true, data: {} } as const;
@@ -133,6 +146,7 @@ export async function runRankRoleAction(
   api: RankRoleApi = createRankRoleApi(deadline),
 ): Promise<DiscordRestResult<Record<string, never>>> {
   try {
+    api = sparePersonalRoles(api);
     const { intent } = input;
     if (intent === "erase" || intent === "forget") return await runErasure({ ...input, intent }, api);
     if (rankRolesMode() !== (intent === "sync" ? "execute" : "rollback")) return failure("Rôles de rang et de grade en essai : rien n’est écrit.");

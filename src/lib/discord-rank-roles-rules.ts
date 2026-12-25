@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { botGuildPermissions } from "@/lib/discord-bot-permissions";
+import { normalizeRoleKey } from "@/lib/discord-guild-roles";
 import { plural } from "@/lib/plural";
 import type { GuildRole } from "@/lib/discord-rest";
 import { GUILD_ROLE_LIMIT } from "@/lib/discord-team-spaces";
@@ -15,9 +16,15 @@ import type { TowerPersonalRank } from "@/lib/tower-ranks";
 export type RoleFamily = "rangs" | "grades";
 export type GradeName = "Bronze" | "Argent" | "Or" | "Platine" | "Diamant" | "Légende";
 
+/** Le rang le plus haut du site (« King of the Tower ») porte sur Discord ce nom-ci : « King of the Tower » est le rôle personnel de Maxime. */
+export type RankRoleKey = Exclude<TowerPersonalRank, "King of the Tower"> | "Souverain";
+export const rankRoleKey = (rank: TowerPersonalRank | null): RankRoleKey | null => (rank === "King of the Tower" ? "Souverain" : rank);
+/** Rôle personnel : GameNight ne le pose, ne le retire et n'agit sur lui dans AUCUN cas, même s'il est déclaré par erreur. */
+export const isPersonalRole = (name: string): boolean => normalizeRoleKey(name) === "king of the tower";
+
 /** Rôles à créer par Maxime, du plus haut au plus bas. `v6` : couleur du grade sur le site ; `color` : la même, foncée pour rester lisible sur Discord clair. */
-export const RANK_ROLE_BLUEPRINT: ReadonlyArray<{ key: TowerPersonalRank; name: string }> = [
-  { key: "King of the Tower", name: "King of the Tower" },
+export const RANK_ROLE_BLUEPRINT: ReadonlyArray<{ key: RankRoleKey; name: string }> = [
+  { key: "Souverain", name: "Tour · Souverain" },
   { key: "Grande Famille", name: "Tour · Grande Famille" },
   { key: "Gardien", name: "Tour · Gardien" },
   { key: "Examinateur", name: "Tour · Examinateur" },
@@ -223,6 +230,7 @@ export function inspectRankRoles(input: {
         problems.push(`${key} : le rôle ${id} n’existe pas sur ce serveur.`);
         continue;
       }
+      if (isPersonalRole(role.name)) problems.push(`${key} : « ${role.name} » est un rôle personnel, GameNight n’y touche jamais. Retire son identifiant de la correspondance.`);
       if (id === input.guildId || role.managed) problems.push(`${key} : « ${role.name} » est géré par Discord ou par une intégration.`);
       if (role.permissions !== "0") problems.push(`${key} : « ${role.name} » donne des permissions. Il doit n’en avoir aucune.`);
       if (input.reserved.has(id)) problems.push(`${key} : « ${role.name} » sert déjà à une autre fonction de GameNight.`);
