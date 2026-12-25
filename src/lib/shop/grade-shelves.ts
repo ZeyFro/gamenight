@@ -13,14 +13,15 @@ export function isGradeShelvesEnabled(env: Record<string, string | undefined> = 
 
 export type ShelfKind = ProfileCosmeticKind | CosmeticKind;
 
-/** Le SEUL endroit qui dit quel grade ouvre quoi. Les types d'un même onglet de la boutique ont le même grade (test). */
+/**
+ * Le SEUL endroit qui dit quel grade ouvre quoi (décision de Maxime, 25/12). Les types d'un même onglet de la boutique ont le même
+ * grade (test). Diamant et Légende n'ouvrent aucun rayon de plus.
+ */
 export const SHELF_GRADES: Record<ShelfKind, string> = {
-  PROFILE_TITLE: "Bronze", TITLE: "Bronze",
-  NAME_STYLE: "Argent", COLOR: "Argent",
-  FRAME_FX: "Or", FRAME: "Or",
-  NAME_FONT: "Platine",
-  EFFECT: "Diamant", ENTRANCE: "Diamant",
-  CARD_THEME: "Légende", BANNER_FX: "Légende",
+  PROFILE_TITLE: "Bronze", TITLE: "Bronze", NAME_STYLE: "Bronze", COLOR: "Bronze",
+  FRAME_FX: "Argent", FRAME: "Argent",
+  NAME_FONT: "Or", EFFECT: "Or", ENTRANCE: "Or",
+  CARD_THEME: "Platine", BANNER_FX: "Platine",
 };
 
 export type ClosedShelf = { grade: string; level: number };

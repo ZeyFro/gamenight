@@ -676,8 +676,8 @@ Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). La ligne `
 
 **Rayons par grade (V08)** : `GRADE_SHELVES_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Voir `isGradeShelvesEnabled` dans `src/lib/shop/grade-shelves.ts`.
 
-- Éteinte : boutique inchangée. Allumée : chaque grade ouvre un rayon de plus ; l’achat d’un rayon fermé est refusé avant tout débit, ce qui est déjà acquis reste portable. Sans migration.
-- Avant d’allumer : faire valider l’ordre des rayons par Maxime ([RAYONS_PAR_GRADE.md](RAYONS_PAR_GRADE.md)).
+- Éteinte : boutique inchangée. Allumée : titres et couleurs dès Bronze, auras Argent, polices et effets Or, thèmes Platine ; l’achat d’un rayon fermé est refusé avant tout débit, ce qui est déjà acquis reste portable. Sans migration.
+- Répartition choisie par Maxime (25/12) : [RAYONS_PAR_GRADE.md](RAYONS_PAR_GRADE.md).
 - À vérifier : cadenas sur les rayons au-dessus de son grade, aucun bouton « Acheter » dedans.
 - Retour arrière : supprimer la variable et redéployer. Aucune donnée à défaire.
 
