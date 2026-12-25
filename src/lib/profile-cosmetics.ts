@@ -1,5 +1,5 @@
 import { FRIEND_TIERS } from "./friend-card-rules";
-import { AURA_SHOP_PRICES, AURAS, type AuraId } from "./auras";
+import { AURA_SHOP_PRICES, AURAS, type AuraId, type AuraRarity } from "./auras";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
@@ -93,6 +93,8 @@ export type ProfileCosmetic = {
    * Pour CARD_THEME : [fond de carte, texte].
    */
   preview?: readonly string[];
+  /** Rareté affichée choisie par Maxime, hors aura. Sans elle, elle se déduit du prix ou du mode d'obtention. */
+  rarity?: AuraRarity;
 };
 
 const shop = (price: number): Acquisition => ({ mode: "SHOP", price });
@@ -197,7 +199,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "fx-sparkles", kind: "EFFECT", name: "Particules", description: "Petites particules qui montent.", acquisition: shop(800) },
   { id: "fx-flames-ranker", kind: "EFFECT", name: "Flammes de Ranker", description: "Flammes dorées, gagnées avec 30 étages.", acquisition: earned({ type: "floors", min: 30 }, "Gagner 30 étages.") },
   { id: "fx-wind", kind: "EFFECT", name: "Vent d'altitude", description: "Rafales au-dessus d'une mer de nuages.", acquisition: towerReward(80) },
-  { id: "fx-confetti", kind: "EFFECT", name: "Confettis", description: "Papiers et serpentins qui retombent autour de toi.", acquisition: passReward(20) },
+  { id: "fx-confetti", kind: "EFFECT", name: "Confettis", description: "Papiers et serpentins qui retombent autour de toi.", acquisition: passReward(20), rarity: "LEGENDARY" },
 
   // Titres sous le pseudo.
   { id: "ptitle-climber", kind: "PROFILE_TITLE", name: "Grimpeur", description: "Titre gagné avec 10 étages.", acquisition: earned({ type: "floors", min: 10 }, "Gagner 10 étages.") },

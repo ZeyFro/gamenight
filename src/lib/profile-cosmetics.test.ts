@@ -18,6 +18,7 @@ import {
   type EarnProgress,
 } from "./profile-cosmetics";
 import { AURAS } from "./auras";
+import { cosmeticRarity } from "@/components/v6/cosmetic-rarity";
 import { getTowerPersonalRank } from "./tower-ranks";
 import { getPurchasableItem, XP_SHOP_ITEMS, xpShopItemsForSale } from "./xp-shop";
 
@@ -134,6 +135,15 @@ describe("catalogue", () => {
     expect(profileRotationItems().map((item) => item.id)).not.toContain(aura.id);
   });
 
+  it("raretés choisies : Comète et Dernière marche Mythiques, Confettis Légendaire, jamais vendus", () => {
+    for (const [id, rarity] of [["aura-comete", "MYTHIC"], ["aura-derniere-marche", "MYTHIC"], ["fx-confetti", "LEGENDARY"]] as const) {
+      const item = getProfileCosmetic(id)!;
+      expect(cosmeticRarity(item), id).toBe(rarity);
+      expect(item.acquisition.mode, id).toBe("EARNED");
+      expect(profileRotationItems().map((entry) => entry.id)).not.toContain(id);
+    }
+  });
+
   it("V07 : un cosmétique tous les 10 étages, au seuil exact ; ni cadre, ni bannière, ni vente", () => {
     vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
     const names = (floors: number) => earnedKeysFor({ ...none, floors, grade: getTowerPersonalRank(floors, 0) }).map((id) => getProfileCosmetic(id)!.name);
@@ -188,6 +198,13 @@ describe("accessibilité : contraste", () => {
       expect(contrastRatio(text, background), item.id).toBeGreaterThanOrEqual(4.5);
     }
   });
+  // Un effet ou la Salle des coffres passe derrière le texte de la carte : son fond doit suffire, même sur du blanc.
+  it("texte de la carte d'identité : son fond garde 4,5:1 sur le pire cas (blanc)", () => {
+    const [, r, g, b, a] = css.match(/:has\(> \.pc-layer\)\) > p \{[^}]*background: rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/)!.map(Number);
+    const worst = "#" + [r, g, b].map((v) => Math.round(v! * a! + 255 * (1 - a!)).toString(16).padStart(2, "0")).join("");
+    expect(contrastRatio("#e5eafa", worst)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("calcule le contraste WCAG (noir/blanc = 21:1)", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 0);
   });
