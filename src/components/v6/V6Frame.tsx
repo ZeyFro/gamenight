@@ -4,13 +4,16 @@ import { CommunitySwitcher } from "@/components/CommunitySwitcher";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { getAppUpdates } from "@/lib/app-updates";
+import { isAssistantEnabled } from "@/lib/assistant/config";
 import type { Appearance } from "@/lib/appearance";
 import { getChatMessages } from "@/lib/chat";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
 import { withCommunityReadContext } from "@/lib/community-read-context";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
+import { isFactionWarEnabled } from "@/lib/faction-war/config";
 import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
 import { isNavTowerEnabled } from "@/lib/launch-texts";
+import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import type { CommunityProgress } from "@/lib/member-stats";
 import { hasMissionChestReady } from "@/lib/missions/mission-service";
 import { isMissionsEnabled } from "@/lib/missions/config";
@@ -19,6 +22,7 @@ import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { SKIP_LINK_TARGET_ID, isSkipLinkEnabled } from "@/lib/skip-link";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { levelForXp } from "@/lib/xp";
+import { isYearRecapEnabled } from "@/lib/year-recap/config";
 import { V6Shell } from "./V6Shell";
 import { V6Updates } from "./V6Updates";
 
@@ -55,7 +59,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       identity={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime) }}
       balance={user.xpBalance}
       missionsReady={missionsReady}
-      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled() }}
+      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled(), recap: isYearRecapEnabled(), factions: isFactionWarEnabled(), assistant: isAssistantEnabled(), miniGames: isMiniGamesEnabled() }}
       appearance={appearance}
       whatsNewLatestAt={whatsNewLatestAt}
       switcher={pickerEnabled ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}
