@@ -12,7 +12,9 @@ const RACINE = path.resolve(__dirname, "../..");
 const LANCEUR = path.join(RACINE, "deploy/taches/appeler.sh");
 const MINUTEURS = path.join(RACINE, "deploy/taches/minuteurs");
 const SECRET = "secret-d-essai-9f2c";
-const MANUELS = ["igdb-coop", "seed-reconcile", "tournament-badges"];
+const MANUELS = ["igdb-coop", "seed-reconcile", "tournament-badges"]; // tournament-badges : route ajoutée par #1043
+// Minuteurs dont la route (GET) arrive par une autre PR : la garde reste verte quel que soit l'ordre de fusion.
+const ROUTES_D_AILLEURS = ["faction-war", "rank-roles-sync"]; // #1047 et #1041
 
 const planifiees = readdirSync(MINUTEURS).map((f) => f.replace(/^gamenight-tache@(.+)\.timer$/, "$1"));
 const routes = (dossier: string) =>
@@ -70,7 +72,7 @@ function lancer(tache: string, reglages = REGLAGES, env: Record<string, string> 
 describe("minuteurs", () => {
   it("chaque route planifiable a son minuteur, et aucun minuteur sans route", () => {
     const attendues = [...routes("cron"), ...routes("backfill")].filter((n) => !MANUELS.includes(n));
-    expect([...planifiees].sort()).toEqual(attendues.sort());
+    expect([...planifiees].sort()).toEqual([...new Set([...attendues, ...ROUTES_D_AILLEURS])].sort());
   });
 
   it("la méthode appelée existe dans la route, secret transmis en en-tête", async () => {
@@ -80,8 +82,12 @@ describe("minuteurs", () => {
       expect(code, sortie).toBe(0);
       const [{ methode, chemin, autorisation }] = appels();
       expect(autorisation).toBe(`Bearer ${SECRET}`);
-      const source = readFileSync(path.join(RACINE, "src/app", chemin, "route.ts"), "utf8");
-      expect(source, `${methode} ${chemin}`).toMatch(new RegExp(`export (async function|const) ${methode}\\b`));
+      const route = path.join(RACINE, "src/app", chemin, "route.ts");
+      if (ROUTES_D_AILLEURS.includes(tache)) {
+        expect([methode, chemin]).toEqual(["GET", `/api/cron/${tache}`]);
+        if (!existsSync(route)) continue; // route pas encore fusionnée ici
+      }
+      expect(readFileSync(route, "utf8"), `${methode} ${chemin}`).toMatch(new RegExp(`export (async function|const) ${methode}\\b`));
     }
   }, 30_000);
 
