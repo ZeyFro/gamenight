@@ -53,13 +53,30 @@ fi
 [ "$confirmation" = "$phrase" ] || refus "confirmation attendue : --confirmation=\"$phrase\""
 [ "$tables_cible" = 0 ] || [ "$remplacer" = oui ] || refus "la cible contient $tables_cible table(s) ; ajoute --remplacer pour l'effacer"
 
+# Remplacer efface la base du serveur : jamais tant qu'une application l'utilise (après la bascule, des membres y écrivent).
+if [ "$remplacer" = oui ] && [ "$existe" != 0 ]; then
+  for essai in 1 2 3 4 5; do # nos propres lectures mettent un instant à se fermer
+    ouvertes=$(admin CIB "select count(*) from pg_stat_activity where datname = '$CIB_BASE' and backend_type = 'client backend'")
+    [ "$ouvertes" != 0 ] || break
+    sleep 1
+  done
+  [ "$ouvertes" = 0 ] || refus "$ouvertes connexion(s) ouverte(s) sur $CIB_BASE : une application l'utilise. Rien n'a été écrit. Après la bascule, ne relance jamais la copie. Avant : arrête l'application (docker compose -f deploy/compose.yaml stop app)."
+fi
+
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
 mkdir -p "$dossier"
 fichier=$dossier/copie-$(date +%Y%m%d-%H%M%S).dump
 lecture SRC pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$fichier"
 echo "Copie de la source enregistrée : $fichier"
 
-[ "$remplacer" = non ] || admin CIB "drop database if exists \"$CIB_BASE\" with (force)"
+if [ "$remplacer" = oui ] && [ "$tables_cible" != 0 ]; then
+  ancienne=$dossier/avant-remplacement-$(date +%Y%m%d-%H%M%S-%N).dump
+  lecture CIB pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$ancienne"
+  pg_restore --list "$ancienne" >/dev/null
+  echo "Ancienne base du serveur enregistrée avant effacement : $ancienne"
+fi
+# Sans « with (force) » : si une connexion est apparue entre-temps, PostgreSQL refuse et la base reste.
+[ "$remplacer" = non ] || admin CIB "drop database if exists \"$CIB_BASE\""
 [ "$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")" != 0 ] || admin CIB "create database \"$CIB_BASE\""
 restaurer CIB "$fichier"
 sur CIB psql -X -q -v ON_ERROR_STOP=1 -c 'analyze'
