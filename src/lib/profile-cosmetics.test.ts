@@ -18,6 +18,7 @@ import {
   type EarnProgress,
 } from "./profile-cosmetics";
 import { AURAS } from "./auras";
+import { cosmeticRarity } from "@/components/v6/cosmetic-rarity";
 import { getTowerPersonalRank } from "./tower-ranks";
 import { getPurchasableItem, XP_SHOP_ITEMS, xpShopItemsForSale } from "./xp-shop";
 
@@ -132,6 +133,15 @@ describe("catalogue", () => {
     expect(getProfileCosmetic("ptitle-album")!.acquisition).toEqual(aura.acquisition);
     expect(AURAS.find((item) => item.id === aura.id)).toMatchObject({ rarity: "LEGENDARY", source: "COLLECTION" });
     expect(profileRotationItems().map((item) => item.id)).not.toContain(aura.id);
+  });
+
+  it("raretés choisies : Comète et Dernière marche Mythiques, Confettis Légendaire, jamais vendus", () => {
+    for (const [id, rarity] of [["aura-comete", "MYTHIC"], ["aura-derniere-marche", "MYTHIC"], ["fx-confetti", "LEGENDARY"]] as const) {
+      const item = getProfileCosmetic(id)!;
+      expect(cosmeticRarity(item), id).toBe(rarity);
+      expect(item.acquisition.mode, id).toBe("EARNED");
+      expect(profileRotationItems().map((entry) => entry.id)).not.toContain(id);
+    }
   });
 
   it("V07 : un cosmétique tous les 10 étages, au seuil exact ; ni cadre, ni bannière, ni vente", () => {
