@@ -745,3 +745,7 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ### Le spectacle — 25 décembre 2026 (T07, V06)
 
 `BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
+
+### Mini-jeux J01 — 24 décembre 2026
+
+`MINI_GAMES_ENABLED` (éteint) : pages `/mini-jeux`, quiz du jour et duel de cartes, lien sur `/tower`. Migration `20261224120000_mini_games` à appliquer (verte) avant d'allumer. Le duel exige aussi `TCG_ENABLED` et des cartes actives. Détail : [MINI_JEUX.md](MINI_JEUX.md).
