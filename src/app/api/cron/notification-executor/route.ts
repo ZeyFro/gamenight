@@ -6,7 +6,7 @@ import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { runExecutorBatch } from "@/lib/notification-executor";
 import { DISPATCH_RESOLVER } from "@/lib/notification-dispatch";
-import { isTowerCosmeticsEnabled } from "@/lib/reward-gates";
+import { isTowerCosmeticsEnabled } from "@/lib/tower-cosmetics-flag";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 
 /**

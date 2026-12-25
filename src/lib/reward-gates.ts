@@ -3,14 +3,7 @@ import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { SEASON_PASS_COSMETICS } from "@/lib/season-pass/rules";
 import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
-
-/**
- * Cosmétiques de la Tour (V07), ÉTEINT par défaut : `TOWER_COSMETICS_ENABLED=true` (exactement) l'allume, avec
- * `PROFILE_CUSTOMIZATION_ENABLED`. Éteint : les cinq nouvelles pièces ne sont ni attribuées, ni annoncées.
- */
-export function isTowerCosmeticsEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.TOWER_COSMETICS_ENABLED === "true";
-}
+import { isTowerCosmeticsEnabled } from "@/lib/tower-cosmetics-flag";
 
 /**
  * Récompense qui ne peut pas être gagnée en ce moment (interrupteur éteint, album fermé, saison du pass passée) : à ne pas annoncer
