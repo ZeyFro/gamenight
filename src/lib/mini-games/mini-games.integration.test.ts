@@ -168,6 +168,13 @@ describe.skipIf(!TEST_DATABASE_URL)("mini-jeux (Postgres local)", () => {
       expect((await duel.playDuel(alice, id, [0, 1, 2], now)).ok).toBe(false);
     });
 
+    it("profil masqué : on ne lance pas un duel que l'autre ne verrait jamais, et rien n'est compté", async () => {
+      await db.userProfileVisibility.create({ data: { userId: alice.userId, visibility: "HIDDEN" } });
+      expect(await duel.createDuel(alice, bob.userId)).toEqual({ ok: false, error: "Ton profil est masqué : rends-le visible pour défier un pote." });
+      expect(await db.gameDuel.count()).toBe(0);
+      expect(await db.rateLimitWindow.count({ where: { key: { startsWith: "dailyGameDuel:" } } })).toBe(0);
+    });
+
     it("avec les amitiés ouvertes, seuls les amis se défient", async () => {
       vi.stubEnv("POTES_FRIENDS_ENABLED", "true");
       expect((await duel.createDuel(alice, bob.userId)).ok).toBe(false);

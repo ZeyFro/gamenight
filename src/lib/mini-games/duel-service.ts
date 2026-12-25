@@ -81,7 +81,10 @@ export async function createDuel(member: SessionMember, opponentId: string, now 
   const friends = await friendIds(userId);
   const unreachable = "Ce pote n'est pas disponible pour un duel.";
   if (opponentId === userId || (friends && !friends.has(opponentId))) return refused(unreachable);
-  if (!(await visiblePlayers(communityId, [opponentId])).has(opponentId)) return refused(unreachable);
+  const visible = await visiblePlayers(communityId, [opponentId, userId]);
+  if (!visible.has(opponentId)) return refused(unreachable);
+  // L'adversaire ne verrait pas le duel d'un profil masqué : il resterait en cours sans que personne puisse le jouer.
+  if (!visible.has(userId)) return refused("Ton profil est masqué : rends-le visible pour défier un pote.");
   const openKey = `${communityId}:${friendPairKey(userId, opponentId)}`;
   const alreadyOpen = "Vous avez déjà un duel en cours.";
   try {

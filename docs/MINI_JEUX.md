@@ -13,7 +13,7 @@ Interrupteur `MINI_GAMES_ENABLED` (`true` exactement), éteint par défaut. Éte
 - Chacun choisit l'ordre de ses cartes en secret. À chaque manche, la carte la plus rare gagne ; à rareté égale, manche nulle.
 - Rien n'est mis en jeu : les collections sont seulement lues. Ni XP ni monnaie.
 - La main adverse n'est envoyée au navigateur qu'une fois le duel fini ; une carte que le lecteur ne possède pas n'apparaît que par sa rareté.
-- Un seul duel en cours par paire, 10 duels lancés par jour et par personne. Celui qui reçoit peut refuser.
+- Un seul duel en cours par paire, 10 duels lancés par jour et par personne. Celui qui reçoit peut refuser. Un profil masqué ne peut ni être défié ni défier.
 - Avec `POTES_FRIENDS_ENABLED`, on ne défie que ses amis.
 - Sans `TCG_ENABLED` ou sans carte active au catalogue : « Les cartes arrivent bientôt ».
 
