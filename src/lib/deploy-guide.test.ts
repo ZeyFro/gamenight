@@ -86,6 +86,14 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     expect(rang(retourB, "essai-restauration.sh --executer")).toBeGreaterThan(rang(retourB, "up -d app"));
   });
 
+  it("le cache de construction est limité après la construction et avant la sauvegarde", () => {
+    const maj = guide.slice(rang(guide, "## Plus tard"));
+    const limite = rang(maj, "docker builder prune -af --max-used-space 10GB");
+    expect(limite).toBeGreaterThan(rang(maj, "compose.yaml build app"));
+    expect(limite).toBeLessThan(rang(maj, "essai-restauration.sh"));
+    expect(guide).toContain("8 Go de RAM au moins");
+  });
+
   it("les commandes qui créent un fichier de réglages n'en écrasent jamais un", () => {
     expect(commandes.filter((c) => /\binstall\b.*\/opt\/gn\/[\w-]+\.env/.test(c))).toEqual([]);
     const creations = commandes.filter((c) => /^sudo sh -c '.*> \/opt\/gn\/[\w-]+\.env'$/.test(c));
