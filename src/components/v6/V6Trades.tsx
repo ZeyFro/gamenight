@@ -202,24 +202,36 @@ function ProposeDialog({ friend, screen, fallback, onClose }: DialogProps & { fr
   // Une rareté que je n'ai pas en double n'est pas proposée.
   const wishes = matchedFirst(friend).filter((wish) => mine.has(wish.rarity));
   const wanted = new Set(friend.wantedCardIds);
-  const [wish, setWish] = useState(wishes[0]);
-  const cards = screen.duplicates.filter((card) => card.rarity === wish.rarity).sort((a, b) => Number(wanted.has(b.cardId)) - Number(wanted.has(a.cardId)));
-  const [picked, setPicked] = useState(cards[0].cardId);
+  // La page se rafraîchit sous la fenêtre (refus, autre onglet) : le choix se relit, il peut ne plus rien rester.
+  const key = (option: (typeof wishes)[number]) => option.rarity + option.gameKey;
+  const [wishKey, setWishKey] = useState("");
+  const wish = wishes.find((option) => key(option) === wishKey) ?? wishes[0];
+  const cards = screen.duplicates.filter((card) => card.rarity === wish?.rarity).sort((a, b) => Number(wanted.has(b.cardId)) - Number(wanted.has(a.cardId)));
+  const [picked, setPicked] = useState("");
   const offered = cards.find((card) => card.cardId === picked) ?? cards[0];
+  const title = `Proposer un échange à ${friend.name}`;
+
+  if (!wish || !offered) return (
+    <Modal title={title} onClose={() => onClose()} fallback={fallback}>
+      <p role="alert" className="v6-trade-error">{error || "Plus aucun doublon libre à proposer pour cet échange."}</p>
+      <div className="v6-trade-end"><Button type="button" onClick={() => onClose()}>Retour</Button></div>
+    </Modal>
+  );
 
   async function send() {
+    if (!wish || !offered) return;
     const result = await run(() => proposeTradeAction({ friendId: friend.userId, gameKey: wish.gameKey, rarity: wish.rarity, offeredCardId: offered.cardId }));
     if (result) onClose(`Offre envoyée à ${friend.name}.`);
   }
 
   return (
-    <Modal title={`Proposer un échange à ${friend.name}`} locked={busy} wide onClose={() => onClose()} fallback={fallback}>
+    <Modal title={title} locked={busy} wide onClose={() => onClose()} fallback={fallback}>
       <fieldset className="v6-trade-field" disabled={busy}>
         <legend>Tu veux</legend>
         <div className="v6-trade-choices">
           {wishes.map((option) => (
-            <label key={option.rarity + option.gameKey} style={rarityStyle(option.rarity)}>
-              <input type="radio" name="wish" checked={option === wish} onChange={() => setWish(option)} />
+            <label key={key(option)} style={rarityStyle(option.rarity)}>
+              <input type="radio" name="wish" checked={option === wish} onChange={() => setWishKey(key(option))} />
               <span><b>{rarityLabel(option.rarity)}</b><small>{option.game} · {count(option.count, "carte possible", "cartes possibles")}</small></span>
             </label>
           ))}

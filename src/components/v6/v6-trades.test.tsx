@@ -26,10 +26,11 @@ const offer = (extra: Partial<TradeOffer> = {}): TradeOffer => ({
   id: "o1", mine: false, friend: { userId: "u-ami", name: "Léa", avatar: null }, give: { rarity: "RARE", game: "Jeu ZZ", card: card("a") }, receive: { rarity: "RARE", game: "Jeu ZZ", card: null },
   status: "PENDING", createdAt: new Date(), expiresAt: new Date(), reported: false, soleAdmin: false, ...extra,
 });
-const show = (extra: Partial<TradeScreen> = {}) => render(<V6Trades screen={{
+const view = (extra: Partial<TradeScreen> = {}) => <V6Trades screen={{
   dailyCap: 3, leftToday: 3, resetsAt: new Date(), pendingMax: 5, received: [], sent: [], history: [], friends: [friend()],
   duplicates: [{ ...card("a"), spare: 1 }, { ...card("b"), spare: 1 }, { ...card("c", { rarity: "EPIC" }), spare: 1 }], blocked: [], ...extra,
-}} />);
+}} />;
+const show = (extra: Partial<TradeScreen> = {}) => render(view(extra));
 const press = (name: string | RegExp, scope = screen as Pick<typeof screen, "getByRole">) => fireEvent.click(scope.getByRole("button", { name }));
 
 it("proposer : même rareté seulement, la carte qui manque à l'ami d'abord ; double clic = une seule offre", async () => {
@@ -44,6 +45,15 @@ it("proposer : même rareté seulement, la carte qui manque à l'ami d'abord ; d
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.proposeTradeAction.mock.calls).toEqual([[{ friendId: "u-ami", gameKey: "zz", rarity: "RARE", offeredCardId: "b" }]]);
   expect(screen.getByRole("status").textContent).toBe("Offre envoyée à Léa.");
+});
+
+it("proposer : le doublon disparaît pendant que la fenêtre est ouverte (autre onglet), la page tient", () => {
+  const page = show();
+  press("Proposer un échange à Léa");
+  page.rerender(view({ duplicates: [], friends: [friend({ rarities: [], pending: true })] }));
+  expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe("Plus aucun doublon libre à proposer pour cet échange.");
+  press("Retour", within(screen.getByRole("dialog")));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("accepter : la carte reçue reste une surprise jusqu'à la réponse du serveur ; un refus s'affiche", async () => {
