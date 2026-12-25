@@ -101,7 +101,8 @@ export async function saveFeaturedBadges(userId: string, ids: string[]): Promise
   return asMember(userId, async (scopedDb, communityId) => {
     const size = validateShowcaseSize(ids);
     if (size === "too_few" || size === "too_many") return size;
-    if (size === "duplicate") return "invalid" as const;
+    // Un caractère nul ferait échouer la requête (erreur 500) au lieu d'un refus.
+    if (size === "duplicate" || ids.some((id) => id.includes("\0"))) return "invalid" as const;
     const owned = await scopedDb.userBadge.count({ where: { communityId, userId, badgeId: { in: ids } } });
     if (owned !== ids.length) return "invalid" as const;
     await scopedDb.profileCustomization.upsert({
