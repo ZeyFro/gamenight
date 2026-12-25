@@ -74,6 +74,7 @@ export interface InteractionOutput {
   runPlayers?: () => Promise<void>;
   runReport?: () => Promise<void>;
   runNotifs?: () => Promise<void>;
+  runAssistant?: () => Promise<void>;
   runCards?: () => Promise<void>;
 }
 
@@ -143,6 +144,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     // /notifs : réglages de notifications existants du site, réponse privée.
     const { handleSignedNotifsCommand } = await import("@/lib/discord-notifs-command");
     return handleSignedNotifsCommand(json, input.timestamp);
+  }
+  if (interaction.type === 2 && interaction.data?.name === "assistant") {
+    // /assistant : lecture seule, réponse privée ; une soirée se confirme sur le site.
+    const { handleSignedAssistantCommand } = await import("@/lib/discord-assistant-command");
+    return handleSignedAssistantCommand(json, input.timestamp);
   }
   if (interaction.type === 2 && interaction.data?.name === "cartes") {
     // /cartes : album et boosters du joueur, réponse privée, lecture seule.
