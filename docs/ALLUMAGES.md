@@ -757,3 +757,6 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ## Variable ajoutée le 25/12/2026 (rien n'est allumé)
 
 **Carte d'amitié et titres en duo (R09)** : `FRIEND_CARD_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Exige `POTES_FRIENDS_ENABLED=true` ; les titres en duo demandent aussi `PROFILE_CUSTOMIZATION_ENABLED=true`. Sans migration ni message Discord. Détail : [CARTE_AMITIE.md](CARTE_AMITIE.md). La ligne `FRIEND_CARD_ENABLED=` reste à ajouter dans `.env.example`.
+
+### Partie détectée en vocal (R03) — 24 décembre 2026
+- `VOICE_PARTY_ENABLED` : exactement `true`, ÉTEINT par défaut ; demande aussi `VOICE_PRESENCE_ENABLED=true` et le worker vocal. Affichage seul (aucune collecte, écriture, XP ni migration en plus). Détail : [PARTIE_VOCALE.md](PARTIE_VOCALE.md).
