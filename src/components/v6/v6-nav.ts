@@ -1,12 +1,12 @@
-import { BagIcon, CalendarIcon, CardsIcon, HomeIcon, LibraryIcon, TargetIcon, TowerIcon, TrophyIcon, UserIcon } from "@/components/icons";
+import { BagIcon, CalendarIcon, CardsIcon, ChartIcon, DiceIcon, HomeIcon, LibraryIcon, SparkIcon, TargetIcon, TowerIcon, TrophyIcon, UserIcon, UsersIcon } from "@/components/icons";
 import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, pathMatches } from "@/components/nav-links";
 
 /** Ce que les interrupteurs ouvrent, lu côté serveur : une page fermée n'a pas d'entrée. */
-export interface V6Features { tower: boolean; cards: boolean; missions: boolean; pass: boolean; notifications: boolean; ideas: boolean }
+export interface V6Features { tower: boolean; cards: boolean; missions: boolean; pass: boolean; notifications: boolean; ideas: boolean; recap: boolean; factions: boolean; assistant: boolean; miniGames: boolean }
 export interface V6Link { href: string; label: string; icon: typeof HomeIcon; requires?: keyof V6Features }
 
-const PLAY: V6Link[] = [{ href: "/", label: "Accueil", icon: HomeIcon }, { href: "/sessions", label: "Soirées", icon: CalendarIcon }, { href: "/bibliotheque", label: "Jeux", icon: LibraryIcon }, { href: "/tower", label: "The Tower", icon: TowerIcon, requires: "tower" }];
-const MINE: V6Link[] = [{ href: "/cartes", label: "Cartes", icon: CardsIcon, requires: "cards" }, { href: "/missions", label: "Missions", icon: TargetIcon, requires: "missions" }, { href: "/pass", label: "Pass de saison", icon: TrophyIcon, requires: "pass" }, { href: "/profil/boutique", label: "Boutique", icon: BagIcon }, { href: "/profil", label: "Profil", icon: UserIcon }];
+const PLAY: V6Link[] = [{ href: "/", label: "Accueil", icon: HomeIcon }, { href: "/sessions", label: "Soirées", icon: CalendarIcon }, { href: "/bibliotheque", label: "Jeux", icon: LibraryIcon }, { href: "/tower", label: "The Tower", icon: TowerIcon, requires: "tower" }, { href: "/factions", label: "Factions", icon: UsersIcon, requires: "factions" }, { href: "/mini-jeux", label: "Mini-jeux", icon: DiceIcon, requires: "miniGames" }, { href: "/assistant", label: "Assistant", icon: SparkIcon, requires: "assistant" }];
+const MINE: V6Link[] = [{ href: "/cartes", label: "Cartes", icon: CardsIcon, requires: "cards" }, { href: "/missions", label: "Missions", icon: TargetIcon, requires: "missions" }, { href: "/pass", label: "Pass de saison", icon: TrophyIcon, requires: "pass" }, { href: "/bilan", label: "Bilan", icon: ChartIcon, requires: "recap" }, { href: "/profil/boutique", label: "Boutique", icon: BagIcon }, { href: "/profil", label: "Profil", icon: UserIcon }];
 /** Barre du téléphone, suivie du bouton « Plus ». Cartes éteintes : il reste Accueil, Soirées, Profil et Plus. */
 const MOBILE = ["/", "/sessions", "/cartes", "/profil"];
 
