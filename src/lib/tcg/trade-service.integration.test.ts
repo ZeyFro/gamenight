@@ -398,4 +398,28 @@ describe.skipIf(!TEST_DATABASE_URL)("offres d'échange (Postgres local)", () => 
     expect(JSON.stringify(tooMany)).not.toContain("échange");
     expect(await dup.recycleDuplicates(a.userId, communityId, ca.id)).toMatchObject({ ok: true });
   });
+
+  it.each(["a", "b"] as const)("acceptation pendant la suppression du compte (%s) : la suppression aboutit, sans interblocage", async (who) => {
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    const world = await setup();
+    const id = await world.offer();
+    const pause = () => new Promise((done) => setTimeout(done, 500));
+    let release!: () => void, held!: () => void;
+    const gate = new Promise<void>((done) => { release = done; });
+    const ready = new Promise<void>((done) => { held = done; });
+    // La ligne de l'offre retenue arrête la suppression APRÈS l'amitié et AVANT les appartenances : c'est là que l'acceptation arrivait.
+    const holder = db.$transaction(async (tx) => { await tx.$queryRaw`SELECT id FROM "CardTrade" WHERE id = ${id} FOR UPDATE`; held(); await gate; }, { timeout: 15_000 });
+    await ready;
+    const erased = deleteAccount(world[who].userId, { blobOps: { listPublicUrls: async () => [], deletePublic: async () => {}, deletePrivate: async () => {} } });
+    await pause();
+    const accepted = svc.acceptTrade(world.b, id);
+    await pause();
+    release();
+    await holder;
+    const [erasure, acceptance] = await Promise.all([erased, accepted]);
+    expect(erasure).toMatchObject({ status: "deleted" });
+    expect(acceptance.ok).toBe(false);
+    expect(await db.cardTrade.count()).toBe(0);
+    expect(await db.cardInventory.count({ where: { userId: world[who].userId } })).toBe(0);
+  }, 30_000);
 });
