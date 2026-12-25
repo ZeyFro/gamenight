@@ -15,8 +15,9 @@ export async function visiblePreferenceGames(viewerId: string) {
     select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }],
   });
 }
-export async function loadGameSuggestions(viewerId: string, requestedIds: unknown) {
-  const memberWhere = await gamePreferenceMemberWhere(viewerId);
+/** `memberWhere` : un autre périmètre que le serveur actif du site (commande Discord) ; `playerCount` : plus de joueurs que de participants connus. */
+export async function loadGameSuggestions(viewerId: string, requestedIds: unknown, options: { memberWhere?: Prisma.UserWhereInput; playerCount?: number } = {}) {
+  const memberWhere = options.memberWhere ?? await gamePreferenceMemberWhere(viewerId);
   const members = await prisma.user.findMany({ where: memberWhere, select: { id: true, discordName: true }, orderBy: [{ discordName: "asc" }, { id: "asc" }] });
   const parsed = gameParticipantsSchema.safeParse(requestedIds);
   const empty = { members, suggestions: [], unknownMetadataCount: 0, totalSuggestions: 0 };
@@ -32,7 +33,7 @@ export async function loadGameSuggestions(viewerId: string, requestedIds: unknow
     },
     select: { id: true, name: true, isCoop: true, playInfoManual: true, minPlayers: true, maxPlayers: true, igdbDetails: true },
   });
-  const ranked = rankGameSuggestions(games, users);
+  const ranked = rankGameSuggestions(games, users, options.playerCount);
   // Jamais de préférences ou de refus individuels dans la réponse.
   return { members, suggestions: ranked.suggestions.slice(0, 24), totalSuggestions: ranked.suggestions.length, unknownMetadataCount: ranked.unknownMetadataCount, error: null };
 }

@@ -7,8 +7,9 @@
 // Variables : DISCORD_CLIENT_ID, DISCORD_BOT_TOKEN.
 import { readFileSync } from "node:fs";
 import mergeManagedCommands from "./discord-command-merge.cjs";
+import { openCommands } from "./discord-command-registration.mjs";
 
-const commands = JSON.parse(readFileSync(new URL("./discord-commands.json", import.meta.url), "utf8"));
+const commands = openCommands(JSON.parse(readFileSync(new URL("./discord-commands.json", import.meta.url), "utf8")), process.env);
 
 if (!process.argv.includes("--execute")) {
   console.log("Simulation uniquement. En mode réel, les autres commandes globales sont conservées :");
