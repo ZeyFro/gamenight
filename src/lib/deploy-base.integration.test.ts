@@ -2,7 +2,8 @@
 // Copie de base et essai de restauration du serveur maison (H03), entre deux bases LOCALES jetables.
 // Il faut psql, pg_dump et pg_restore sur la machine qui lance le test.
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,14 +29,21 @@ describe("compose.yaml : PostgreSQL 18", () => {
 
 describe("app-env.modele", () => {
   // Posées par la machine, l'hébergeur ou les tests : rien à recopier sur le serveur.
-  const HORS_SUJET = /^(NODE_ENV|NEXT_RUNTIME|NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID|RECETTE_E2E|TEST_DATABASE_URL|VERCEL\w*|DISCORD_BOOSTER_ENABLED)$/;
+  const HORS_SUJET = /^(NODE_ENV|NEXT_RUNTIME|NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID|RECETTE_E2E|TEST_DATABASE_URL|VERCEL\w*)$/;
+
+  // Interrupteurs lus par du code qui arrive avec d'autres PR : la garde ci-dessous ne les verrait qu'après leur fusion.
+  it("cite les interrupteurs des autres PR du 1er janvier, éteints", () => {
+    const modele = readFileSync(path.join(DEPLOY, "app-env.modele"), "utf8");
+    const noms = "APP_THEMES APP_UPDATE_ANNOUNCE ASSISTANT BOOSTER_SPECTACLE CARD_EXTRAS CARD_PITY CARD_TRADES DISCORD_BOOSTER DISCORD_RANK_ROLES FACTION_WAR FRIEND_CARD GRADE_SHELVES MINI_GAMES PROFILE_HIGHLIGHTS TOWER_COSMETICS VOICE_PARTY";
+    expect(noms.split(" ").filter((nom) => !modele.includes(`\n# ${nom}_ENABLED=\n`))).toEqual([]);
+  });
 
   it("cite chaque variable que l'application lit, même par une constante", () => {
     const modele = readFileSync(path.join(DEPLOY, "app-env.modele"), "utf8");
     const src = path.resolve(__dirname, "..");
     const lues = (readdirSync(src, { recursive: true }) as string[])
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
-      .flatMap((f) => [...readFileSync(path.join(src, f), "utf8").matchAll(/process\.env\.([A-Z][A-Z0-9_]+)|(?:ENV_VAR|_FLAG)\s*=\s*"([A-Z0-9_]+)"/g)])
+      .flatMap((f) => [...readFileSync(path.join(src, f), "utf8").matchAll(/(?:process\.env|\benv)\.([A-Z][A-Z0-9_]+)|(?:ENV_VAR|_FLAG)\s*=\s*"([A-Z0-9_]+)"/g)])
       .map((m) => m[1] ?? m[2])
       .filter((nom) => !HORS_SUJET.test(nom));
     expect(lues).toContain("DISCORD_TOKEN_ENCRYPTION_KEY");
@@ -52,6 +60,7 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
   };
   let dossier: string;
   let outils: string | undefined; // GN_PG_BIN
+  let majeure: string;
   let faux: string;
 
   // Outils de la version du serveur. Si la machine n'en a pas (CI : client plus récent que le serveur 16),
@@ -72,7 +81,7 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
   function lancer(script: string, args: string[] = [], env: Record<string, string> = {}) {
     const r = spawnSync("bash", [path.join(DEPLOY, script), ...args], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH, GN_SAUVEGARDES: dossier, SOURCE_DATABASE_URL: url(SOURCE), CIBLE_DATABASE_URL: url(CIBLE), ...(outils && { GN_PG_BIN: outils }), ...env } as unknown as NodeJS.ProcessEnv,
+      env: { PATH: process.env.PATH, GN_SAUVEGARDES: dossier, SOURCE_DATABASE_URL: url(SOURCE), CIBLE_DATABASE_URL: url(CIBLE), GN_APPLI: "127.0.0.1:1", ...(outils && { GN_PG_BIN: outils }), ...env } as unknown as NodeJS.ProcessEnv,
     });
     return { code: r.status, sortie: r.stdout + r.stderr };
   }
@@ -85,7 +94,8 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     dossier = mkdtempSync(path.join(tmpdir(), "gn-base-"));
     faux = mkdtempSync(path.join(tmpdir(), "gn-faux-outils-"));
     for (const outil of ["pg_dump", "pg_restore"]) writeFileSync(path.join(faux, outil), `#!/bin/sh\necho "${outil} (PostgreSQL) 99.0"\n`, { mode: 0o755 });
-    outils = outilsDeLaVersion(String(Math.floor(Number(psql("postgres", "show server_version_num")) / 10_000)));
+    majeure = String(Math.floor(Number(psql("postgres", "show server_version_num")) / 10_000));
+    outils = outilsDeLaVersion(majeure);
     psql("postgres", `create database ${SOURCE}`);
     psql(SOURCE, `
       create table jeu (id serial primary key, nom text not null);
@@ -189,6 +199,40 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     }
   });
 
+  const rienEfface = (code: number | null, sortie: string, avant: number) => {
+    expect(code, sortie).toBe(2);
+    expect(sortie).toContain("l'application tourne");
+    expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
+    expect(fichiers("")).toHaveLength(avant);
+  };
+
+  it("--remplacer refuse si l'application tourne, même sans aucune connexion à la base", async () => {
+    expect(psql("postgres", `select count(*) from pg_stat_activity where datname='${CIBLE}' and backend_type='client backend'`)).toBe("0");
+    const avant = fichiers("").length;
+    const application = createServer();
+    await new Promise<void>((ok) => application.listen(0, "127.0.0.1", ok));
+    try {
+      const GN_APPLI = `127.0.0.1:${(application.address() as AddressInfo).port}`;
+      const { code, sortie } = lancer("copie-base.sh", ["--executer", "--remplacer", `--confirmation=EFFACER ET ECRIRE DANS ${CIBLE}`], { GN_APPLI });
+      rienEfface(code, sortie, avant);
+    } finally {
+      application.close();
+    }
+  });
+
+  // Sur le réseau de compose, le nom « app » n'existe que si son conteneur est en marche, même avant qu'il n'écoute.
+  it("--remplacer refuse par défaut si le nom « app » se résout, sans attendre qu'elle réponde", () => {
+    const reseau = mkdtempSync(path.join(faux, "reseau-")); // à part : « faux » contient aussi un pg_dump factice
+    writeFileSync(path.join(reseau, "getent"), '#!/bin/sh\n[ "$2" = app ]\n', { mode: 0o755 });
+    const avant = fichiers("").length;
+    try {
+      const { code, sortie } = lancer("copie-base.sh", ["--executer", "--remplacer", `--confirmation=EFFACER ET ECRIRE DANS ${CIBLE}`], { GN_APPLI: "", PATH: `${reseau}:${process.env.PATH}` });
+      rienEfface(code, sortie, avant);
+    } finally {
+      rmSync(reseau, { recursive: true });
+    }
+  });
+
   it("mot de passe contenant @ : refusé sans en afficher un morceau", () => {
     const { code, sortie } = lancer("copie-base.sh", [], { SOURCE_DATABASE_URL: ["postgresql:/", "/utilisateur:debut@milieu-secret@", new URL(BASE!).host, "/x"].join("") });
     expect(code).toBe(2);
@@ -206,6 +250,43 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     expect(sortie).toContain("RESTAURATION OK : 3 tables, 33 lignes, 1 migrations. Identique");
     expect(psql("postgres", "select count(*) from pg_database where datname='gamenight_essai_restauration'")).toBe("0");
     expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+  });
+
+  // Sauvegarde planifiée : sa purge efface des données personnelles, jamais avant qu'une nouvelle sauvegarde ait réussi.
+  const vieillir = (nom: string, jours: number) => {
+    const chemin = path.join(dossier, nom);
+    if (!existsSync(chemin)) writeFileSync(chemin, "x");
+    const date = new Date(Date.now() - jours * 86_400_000);
+    utimesSync(chemin, date, date);
+  };
+  const sauvegarder = (env: Record<string, string> = {}) => lancer("sauvegarde.sh", [], env);
+
+  it("sauvegarde : fichier restaurable, puis efface les .dump de plus de 30 jours seulement", () => {
+    for (const [nom, jours] of [["auto-vieux.dump", 31], ["copie-vieux.dump", 90], ["avant-remplacement-vieux.dump", 31], ["coupe.dump.partiel", 2], ["recent.dump", 29], ["notes.txt", 90]] as const) vieillir(nom, jours);
+    const { code, sortie } = sauvegarder();
+    expect(code, sortie).toBe(0);
+    const reste = fichiers("");
+    for (const nom of ["auto-vieux.dump", "copie-vieux.dump", "avant-remplacement-vieux.dump", "coupe.dump.partiel"]) expect(reste).not.toContain(nom);
+    expect(reste).toContain("recent.dump");
+    expect(reste).toContain("notes.txt");
+    const nouvelle = sortie.match(/Sauvegarde OK : (.+\.dump)/)![1];
+    const essai = lancer("essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION", `--fichier=${nouvelle}`]);
+    expect(essai.sortie).toContain("3 tables, 33 lignes");
+  });
+
+  it("sauvegarde ratée ou réglage trop court : rien n'est effacé, aucun fichier à moitié écrit", () => {
+    vieillir("dernier.dump", 200);
+    mkdirSync(path.join(faux, "coupe-bin"));
+    // pg_dump qui écrit un morceau puis échoue (disque plein, base coupée).
+    writeFileSync(path.join(faux, "coupe-bin", "pg_dump"), `#!/bin/sh\n[ "$1" = --version ] && { echo "pg_dump (PostgreSQL) ${majeure}.0"; exit; }\nfor a; do case "$a" in --file=*) echo debut > "\${a#--file=}";; esac; done\nexit 1\n`, { mode: 0o755 });
+    writeFileSync(path.join(faux, "coupe-bin", "pg_restore"), `#!/bin/sh\necho "pg_restore (PostgreSQL) ${majeure}.0"\n`, { mode: 0o755 });
+    const avant = fichiers("").sort();
+    const pannes: Record<string, string>[] = [{ GN_PG_BIN: path.join(faux, "coupe-bin") }, { GN_CONSERVATION_JOURS: "1" }, { CIBLE_DATABASE_URL: url("postgres") }];
+    for (const env of pannes) {
+      const { code, sortie } = sauvegarder(env);
+      expect(code, sortie).not.toBe(0);
+      expect(fichiers("").sort()).toEqual(avant);
+    }
   });
 
   it("un fichier abîmé fait échouer l'essai", () => {
