@@ -1,11 +1,12 @@
 import "server-only";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import type { Prisma, TowerChallengeMeasureKind } from "@prisma/client";
+import { Prisma, type TowerChallengeMeasureKind } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { towerTransactionBudget, setTowerStatementDeadline } from "@/lib/tower-deadline";
 import { logger } from "@/lib/logger";
+import { isReadOnlyMode } from "@/lib/read-only";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 import { towerRejectionAnnouncementJoin } from "@/lib/tower-rejection-notice";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
@@ -79,13 +80,16 @@ type ChallengeMeta = {
 };
 
 async function loadChallengeMeta(scopedDb: Prisma.TransactionClient, communityId: string, attemptId: string): Promise<ChallengeMeta> {
-  const [row] = await scopedDb.$queryRaw<ChallengeMeta[]>`
-    WITH generated AS (
+  // Pause : la page se lit ; un code de preuve manquant sera créé à la première lecture après la reprise.
+  const generated = isReadOnlyMode()
+    ? Prisma.sql`SELECT NULL::text AS id, NULL::text AS "proofCode" WHERE false`
+    : Prisma.sql`
       UPDATE "TowerChallengeAttempt" SET "proofCode" = COALESCE("proofCode", ${createTowerChallengeProofCode()})
       WHERE id = ${attemptId} AND "communityId" = ${communityId} AND status IN ('ASSIGNED', 'SUBMITTED')
         AND "proofCode" IS NULL
-      RETURNING id, "proofCode"
-    )
+      RETURNING id, "proofCode"`;
+  const [row] = await scopedDb.$queryRaw<ChallengeMeta[]>`
+    WITH generated AS (${generated})
     SELECT a.id, COALESCE(generated."proofCode", a."proofCode") AS "proofCode",
       a."rejectedAt", a."staffReportedAt", a."archivedAt", appeal.status AS "appealStatus",
       COALESCE(definition."allowsPastProof", false) AS "allowsPastProof", definition.category AS "category"
