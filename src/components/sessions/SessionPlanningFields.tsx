@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { NotifyRecipientsField, type NotifyRecipientCandidate, type NotifyTagOption } from "@/components/NotifyRecipientsField";
 import { suggestSessionSlotsAction } from "@/app/sessions/actions/suggest-slots";
 import type { SlotSuggestionsResult } from "@/lib/session-slot-data";
@@ -59,6 +59,14 @@ export function SessionPlanningFields({ teamTarget, potes, tags, minDate, initia
   const [pending, setPending] = useState(false);
   const sequence = useRef(0);
   const busy = useRef(false);
+  const dateInput = useRef<HTMLInputElement>(null);
+  const timeInput = useRef<HTMLInputElement>(null);
+
+  // Une saisie faite avant que React soit prêt n'existe que dans le DOM : la reprendre, sinon le prochain rendu l'efface.
+  useLayoutEffect(() => {
+    if (dateInput.current?.value) setDate(dateInput.current.value);
+    if (timeInput.current?.value) setTime(timeInput.current.value);
+  }, []);
 
   function changeGuests(ids: string[]) {
     sequence.current++; setGuestIds(ids); setResult(null);
@@ -80,8 +88,8 @@ export function SessionPlanningFields({ teamTarget, potes, tags, minDate, initia
 
   return <>
     <div className="grid grid-cols-2 gap-3">
-      <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-date">Date</label><input id="session-date" type="date" name="date" required min={minDate} value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></div>
-      <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-time">Heure</label><input id="session-time" type="time" name="time" required value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} /></div>
+      <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-date">Date</label><input ref={dateInput} id="session-date" type="date" name="date" required min={minDate} value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} /></div>
+      <div className="flex min-w-0 flex-col gap-1"><label className="text-xs text-muted" htmlFor="session-time">Heure</label><input ref={timeInput} id="session-time" type="time" name="time" required value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} /></div>
     </div>
     {showRecurrence && <SessionRecurrenceField />}
     <NotifyRecipientsField teamTarget={teamTarget} potes={potes} tags={tags} onSelectionChange={changeGuests} defaultCheckedIds={initialGuestIds} label="Invités et avis personnels" showScopes />
