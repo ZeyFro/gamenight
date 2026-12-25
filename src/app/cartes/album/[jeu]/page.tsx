@@ -59,7 +59,7 @@ export default async function AlbumGamePage({ params }: Props) {
         note={completed && `Jeu complété le ${formatDay(completed.completedAt)} : ta récompense est dans l'album.`}
       />
       {cards.length === 0 && (
-        <EmptyState icon="🃏" title="Tu n'as encore aucune carte de ce jeu." action={<ButtonLink href="/cartes" variant="primary">Voir mes boosters</ButtonLink>} />
+        <EmptyState icon="🃏" title="Tu n'as encore aucune carte de ce jeu." action={cardsAvailable ? <ButtonLink href="/cartes" variant="primary">Voir mes boosters</ButtonLink> : undefined} />
       )}
       <AlbumCards rarities={game.byRarity} cards={cards} />
     </div>

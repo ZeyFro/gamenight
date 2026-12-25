@@ -217,6 +217,15 @@ describe("écran", () => {
     expect(screen.getAllByText("Les cartes arrivent bientôt.")).toHaveLength(1);
   });
 
+  it("refus faute de solde : seul le refus reste, pas la raison grise en plus", async () => {
+    mocks.buy.mockResolvedValueOnce({ ok: false, reason: "refused", error: "Solde d'XP insuffisant." });
+    const view = room();
+    fireEvent.click(screen.getByRole("button", { name: /Acheter pour/ }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Solde d'XP insuffisant."));
+    view.rerender(<BoosterRoom screen={{ ...screenData, xpBalance: 110, buyBlocker: { code: "insufficient_xp", message: "Il te manque 40 XP." } }} renderedAt={new Date("2026-12-22T16:00:00Z")} soundEnabled />);
+    expect(screen.queryByText("Il te manque 40 XP.")).toBeNull();
+  });
+
   it("sons et secousses : mémorisés sur l'appareil ; son coupé = aucun contexte audio", async () => {
     room();
     fireEvent.click(screen.getByRole("checkbox", { name: "Sons" }));

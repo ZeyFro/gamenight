@@ -188,7 +188,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
           <Button type="button" variant="primary" fullWidthOnMobile disabled={buyBlocker !== null || busy !== null} onClick={() => void buy()}>
             {busy === "buy" ? "Achat…" : `Acheter pour ${number.format(screen.price)} XP`}
           </Button>
-          {buyBlocker && buyBlocker.message !== buyMessage?.text && <p className="text-sm text-muted">{buyBlocker.message}</p>}
+          {buyBlocker && !buyMessage?.failed && <p className="text-sm text-muted">{buyBlocker.message}</p>}
           <p role="status" className={buyMessage ? `text-sm ${buyMessage.failed ? "text-destructive-hover" : "text-foreground"}` : "sr-only"}>{buyMessage?.text}</p>
           <p className="border-t border-border pt-4 text-sm text-muted">
             <strong className="block text-foreground">Booster gratuit du jour : {screen.freeBoosterToday === "obtained" ? "reçu" : "pas encore"}</strong>

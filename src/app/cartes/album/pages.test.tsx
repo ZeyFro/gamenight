@@ -99,6 +99,16 @@ describe("V6", () => {
     expect(none).not.toContain("Voir mes boosters");
   });
 
+  it("éteinte, jeu sans carte possédée : « Voir mes boosters » seulement si une carte est tirable", async () => {
+    vi.stubEnv("V6_ENABLED", "");
+    const page = async (cardsAvailable: boolean) => {
+      mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [], cardsAvailable });
+      return renderToString(await gamePage("a"));
+    };
+    expect(await page(true)).toContain("Voir mes boosters");
+    expect(await page(false)).not.toContain("Voir mes boosters");
+  });
+
   it("éteinte : l'écran actuel", async () => {
     vi.stubEnv("V6_ENABLED", "");
     mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [], cardsAvailable: true });
