@@ -8,6 +8,7 @@ Rien n'est installé ni allumé par ces fichiers. Pas à pas : `GUIDE_JOUR_J.md`
 | `deploy/app-env.modele` | modèle de `/opt/gn/app.env`, sans valeur secrète |
 | `deploy/copie-base.sh` | copie Neon vers la base du serveur |
 | `deploy/essai-restauration.sh` | prouve qu'une sauvegarde se restaure |
+| `deploy/sauvegarde.sh`, `deploy/sauvegarde/` | sauvegarde de la base chaque nuit et effacement des anciennes |
 | `deploy/essai-charge.mjs` | mémoire et temps de réponse, adresse locale seulement |
 | `deploy/sonde/` | sonde et alerte Telegram |
 
@@ -16,14 +17,22 @@ Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/bas
 ## Copie de la base
 - Essai par défaut. L'écriture exige `--executer` et la phrase exacte (`ECRIRE DANS gamenight`, ou `EFFACER ET ECRIRE DANS gamenight` avec `--remplacer`).
 - La source est lue dans des transactions en lecture seule ; la base écrite doit être sur le serveur (`db` ou `127.0.0.1`).
-- Avec `--remplacer`, le script refuse si une connexion est ouverte sur la base du serveur, puis en garde une sauvegarde `avant-remplacement-*.dump` avant de l'effacer. La remettre en place se fait avec Claude.
+- Avec `--remplacer`, le script refuse si l'application tourne (conteneur `app` en marche, même sans visiteur) ou si une connexion est ouverte sur la base du serveur, puis en garde une sauvegarde `avant-remplacement-*.dump` avant de l'effacer. La remettre en place se fait avec Claude.
 - L'adresse source doit être l'adresse directe (sans `-pooler`).
 - Seul le schéma `public` est copié. Contrôles : lignes par table, séquences, nombre d'index et de contraintes. Si la source change pendant la copie, le script échoue.
 - Le contenu des lignes n'est pas comparé une à une.
-- Chaque copie et chaque essai laissent un fichier `.dump` dans `/opt/gn/sauvegardes` : il contient des données personnelles, et rien ne les supprime. À trier à la main.
+- Chaque copie et chaque essai laissent un fichier `.dump` dans `/opt/gn/sauvegardes` : il contient des données personnelles. La sauvegarde planifiée les efface après 30 jours (voir « Sauvegarde planifiée »).
 - Version : `compose.yaml` installe PostgreSQL **18**, comme Neon. Les sommes de contrôle des données sont actives par défaut depuis la 18 ; la copie par `pg_dump` n'y change rien.
 - Volume : monté sur `/var/lib/postgresql`, données dans `/var/lib/postgresql/18/docker` (emplacement officiel de l'image 18). Ne monte jamais le volume sur `…/data` : l'image 18 refuse de démarrer. `down -v` efface la base.
 - `pg_dump` et `pg_restore` doivent avoir la même version majeure que la base écrite (le conteneur `outils` la garantit). Sinon les scripts refusent avant d'écrire. Le test de la CI, dont le client est plus récent que le serveur, prend les outils dans l'image `postgres` de la version du serveur.
+
+## Sauvegarde planifiée
+Chaque nuit à 4 h 20 (heure de Paris), `gamenight-sauvegarde.timer` lance `sauvegarde.sh` dans le conteneur `outils`. Une nuit manquée (serveur éteint) est rattrapée au démarrage.
+- La base est seulement lue. Le fichier `auto-<date>.dump` est relu en entier avant d'être gardé ; une base sans aucune table est refusée.
+- **Conservation : 30 jours.** Ensuite, tout fichier `.dump` du dossier est effacé (sauvegardes, copies de Neon, essais, `avant-remplacement-*`). `GN_CONSERVATION_JOURS` change la durée, 7 jours au moins. Pour garder un fichier plus longtemps, sors-le de ce dossier.
+- Rien n'est effacé si la sauvegarde du jour échoue : la dernière réussie reste toujours. Les anciens fichiers restent alors au-delà de 30 jours tant que la panne dure ; la sonde signale l'échec (`gamenight-sauvegarde`).
+- Un compte supprimé reste donc présent au plus 30 jours dans ces fichiers, et aussi longtemps que la sauvegarde de la machine virtuelle garde ses propres copies.
+- Ces fichiers restent sur la VM : c'est la sauvegarde de la machine virtuelle qui les met ailleurs.
 
 ## Sonde
 Le service tourne sous l'utilisateur système `gamenight-sonde`, sans droits, à partir de la copie `/usr/local/lib/gamenight/sonde.sh` (à réinstaller après un changement du script).
@@ -54,6 +63,7 @@ Sans `GN_COOKIE`, seules les pages visibles sans connexion sont mesurées.
 
 ## Ce qui n'est pas couvert
 - La copie continue du serveur vers Neon (réplication).
-- La sauvegarde automatique de la base : la sauvegarde nocturne de la machine virtuelle existe, `essai-restauration.sh` se lance à la main.
+- L'essai de restauration automatique : `essai-restauration.sh` se lance à la main.
+- La sonde ne voit pas une sauvegarde qui ne se lancerait plus du tout (minuteur arrêté) : seulement une sauvegarde qui échoue.
 - `NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID` est figée à la construction et l'image ne la reçoit pas : l'Activité Discord ne marcherait pas sur le serveur en l'état.
 - La reconstruction automatique déjà en place dans `/opt/gn` n'utilise pas ce `compose.yaml` (elle est hors dépôt) : à raccorder, sans jamais lancer deux applications.

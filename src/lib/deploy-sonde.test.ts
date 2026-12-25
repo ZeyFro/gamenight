@@ -132,6 +132,18 @@ describe("sonde", { timeout: 30_000 }, () => {
     expect(messages[0].texte).toMatch(/disque rempli à \d+ %/);
   });
 
+  it("signale aussi une sauvegarde de la base en échec", async () => {
+    // Le faux systemctl ne la rend que si la sonde la demande, comme le vrai.
+    writeFileSync(path.join(dossier, "systemctl"), '#!/bin/sh\ncase "$*" in *gamenight-sauvegarde.service*) echo "gamenight-sauvegarde.service loaded failed failed x";; esac\n');
+    try {
+      await sonde(0);
+      await sonde(120);
+      expect(messages[0].texte).toContain("tâches en échec : gamenight-sauvegarde");
+    } finally {
+      writeFileSync(path.join(dossier, "systemctl"), `#!/bin/sh\ncat "${dossier}/echecs" 2>/dev/null\n`);
+    }
+  });
+
   it("systemctl en panne : la sonde continue et le signale", async () => {
     writeFileSync(path.join(dossier, "systemctl"), "#!/bin/sh\nexit 1\n");
     try {
