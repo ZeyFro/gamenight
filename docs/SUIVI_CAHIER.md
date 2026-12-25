@@ -221,3 +221,23 @@ Non réunie en plus de #1036 : #976 (dependabot, `@prisma/adapter-neon` 7 alors 
 | C125 | Exigences générales (testable, documenté, vérifiable, mobile, sans effet sur le… | ✅ (ETAT) | — | main 8e5ab561 | — |
 | C126 | Vérification sur le résultat réel (code ≠ fonction active, déploiement ≠ comman… | ✅ (ETAT) | — | main 8e5ab561 | — |
 | C127 | Développement communautaire (soirées hebdomadaires, créateurs, partenariats, ré… | hors périmètre | — | — | retiré (décision de Maxime) |
+
+## Point du 25/12, après-midi (remplace les états ci-dessus en cas d'écart)
+Rien n'est fusionné dans `main` (`054120d5`). Base Neon bloquée jusqu'au 1er janvier : aucune PR avec migration avant son retour. La répétition des fusions est dans #1069 (autre session, ne pas fusionner).
+
+| Ordre | PR | Sujet | Migration |
+|---|---|---|---|
+| 1 | #1056 | test instable du bilan | |
+| 2 | #1067, #1068, #1064 | #1065, mémoire Docker, soirées futures | |
+| 3 | #1045 → #1048 → #1052 → #1053 | lecture seule, serveur, PostgreSQL 18, guide | |
+| 4 | #1041 | rangs Discord | |
+| 5 | #1042 → #1044 | cartes, échanges | 20261224100000 |
+| 6 | #1047 | factions | 20261224110000 |
+| 7 | #1055 | mini-jeux | 20261224120000 |
+| 8 | #1061 | trophées et statut | 20261224140000 |
+| 9 | #1049 → #1054 → #1060 | cosmétiques, rayons, spectacle | |
+| 10 | #1062 | carte d'amitié (conflit avec #1049) | |
+| 11 | #1046, puis #1066 | assistant, menu | |
+| libre | #1034, #1037, #1043, #1050, #1057, #1058, #1059 | | |
+
+Reste à faire : lot 19 incomplet (pas deux passes de suite sans nouveau bug) ; deux défauts relevés dans « Récompenses » (badges « Légende »/« LÉGENDE », récompenses de soirée en double).
