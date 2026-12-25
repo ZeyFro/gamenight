@@ -30,7 +30,7 @@ exiger_nom_simple "$CIB_BASE"
 v_src=$(majeure SRC)
 v_cib=$(CIB_BASE=postgres; majeure CIB)
 [ "$v_cib" -ge "$v_src" ] \
-  || refus "la source est en PostgreSQL $v_src, plus récente que le serveur ($v_cib). Rien n'a été écrit. Il faut PG_VERSION=$v_src dans deploy/compose.yaml, avant de créer la base : arrête-toi et préviens Claude."
+  || refus "la source est en PostgreSQL $v_src, plus récente que le serveur ($v_cib). Rien n'a été écrit. Il faut changer l'image postgres de deploy/compose.yaml avant de créer la base : arrête-toi et préviens Claude."
 choisir_outils "$v_cib"
 
 existe=$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")

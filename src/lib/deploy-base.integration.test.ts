@@ -2,7 +2,7 @@
 // Copie de base et essai de restauration du serveur maison (H03), entre deux bases LOCALES jetables.
 // Il faut psql, pg_dump et pg_restore sur la machine qui lance le test.
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,6 +11,37 @@ const DEPLOY = path.resolve(__dirname, "../../deploy");
 const BASE = process.env.TEST_DATABASE_URL;
 const SOURCE = `gn_outils_source_${process.pid}`;
 const CIBLE = `gn_outils_cible_${process.pid}`;
+
+// Sans base : la version et le volume de compose.yaml. Un volume mal placé perd la base à la recréation du conteneur.
+describe("compose.yaml : PostgreSQL 18", () => {
+  const compose = readFileSync(path.join(DEPLOY, "compose.yaml"), "utf8");
+
+  it("base et outils sont en 18, comme Neon, sans variable qui changerait la version seule", () => {
+    expect(compose.match(/image: postgres:\S+/g)).toEqual(["image: postgres:18-bookworm", "image: postgres:18-bookworm"]);
+  });
+
+  it("le volume couvre le dossier des données (emplacement officiel de l'image 18)", () => {
+    expect(compose).toContain("- donnees:/var/lib/postgresql\n");
+    expect(compose).toContain("PGDATA: /var/lib/postgresql/18/docker\n");
+  });
+});
+
+describe("app-env.modele", () => {
+  // Posées par la machine, l'hébergeur ou les tests : rien à recopier sur le serveur.
+  const HORS_SUJET = /^(NODE_ENV|NEXT_RUNTIME|NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID|RECETTE_E2E|TEST_DATABASE_URL|VERCEL\w*|DISCORD_BOOSTER_ENABLED)$/;
+
+  it("cite chaque variable que l'application lit, même par une constante", () => {
+    const modele = readFileSync(path.join(DEPLOY, "app-env.modele"), "utf8");
+    const src = path.resolve(__dirname, "..");
+    const lues = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+      .flatMap((f) => [...readFileSync(path.join(src, f), "utf8").matchAll(/process\.env\.([A-Z][A-Z0-9_]+)|(?:ENV_VAR|_FLAG)\s*=\s*"([A-Z0-9_]+)"/g)])
+      .map((m) => m[1] ?? m[2])
+      .filter((nom) => !HORS_SUJET.test(nom));
+    expect(lues).toContain("DISCORD_TOKEN_ENCRYPTION_KEY");
+    expect([...new Set(lues)].filter((nom) => !modele.includes(`# ${nom}=`))).toEqual([]);
+  });
+});
 
 describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () => {
   const url = (base: string) => Object.assign(new URL(BASE!), { pathname: `/${base}`, search: "" }).toString();

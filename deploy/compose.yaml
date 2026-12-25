@@ -5,15 +5,15 @@ name: gamenight
 
 services:
   db:
-    image: postgres:${PG_VERSION:-17}-bookworm
+    image: postgres:18-bookworm # même version majeure que Neon
     restart: unless-stopped
     shm_size: 256mb
     env_file: ${GN_DIR:-/opt/gn}/base.env # POSTGRES_PASSWORD
     environment:
       POSTGRES_USER: gamenight
       POSTGRES_DB: gamenight
-      # Même chemin pour PostgreSQL 16, 17 et 18.
-      PGDATA: /var/lib/postgresql/gn
+      # Emplacement officiel de l'image 18 : le volume se monte sur /var/lib/postgresql, jamais sur …/data.
+      PGDATA: /var/lib/postgresql/18/docker
     volumes:
       - donnees:/var/lib/postgresql
     healthcheck:
@@ -46,7 +46,7 @@ services:
   # Copie et essai de restauration : docker compose -f deploy/compose.yaml run --rm outils /outils/copie-base.sh
   outils:
     profiles: [outils]
-    image: postgres:${PG_VERSION:-17}-bookworm
+    image: postgres:18-bookworm
     env_file:
       - path: ${GN_DIR:-/opt/gn}/base.env
       - path: ${GN_DIR:-/opt/gn}/copie.env # SOURCE_DATABASE_URL, seulement le temps de la copie

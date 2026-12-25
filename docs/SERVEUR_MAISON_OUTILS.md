@@ -21,7 +21,8 @@ Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/bas
 - Seul le schéma `public` est copié. Contrôles : lignes par table, séquences, nombre d'index et de contraintes. Si la source change pendant la copie, le script échoue.
 - Le contenu des lignes n'est pas comparé une à une.
 - Chaque copie et chaque essai laissent un fichier `.dump` dans `/opt/gn/sauvegardes` : il contient des données personnelles, et rien ne les supprime. À trier à la main.
-- Version : `compose.yaml` installe PostgreSQL **17** (`PG_VERSION`). Neon doit être en 17 ou moins ; au-delà, changer le numéro par défaut avant de créer la base.
+- Version : `compose.yaml` installe PostgreSQL **18**, comme Neon. Les sommes de contrôle des données sont actives par défaut depuis la 18 ; la copie par `pg_dump` n'y change rien.
+- Volume : monté sur `/var/lib/postgresql`, données dans `/var/lib/postgresql/18/docker` (emplacement officiel de l'image 18). Ne monte jamais le volume sur `…/data` : l'image 18 refuse de démarrer. `down -v` efface la base.
 - `pg_dump` et `pg_restore` doivent avoir la même version majeure que la base écrite (le conteneur `outils` la garantit). Sinon les scripts refusent avant d'écrire. Le test de la CI, dont le client est plus récent que le serveur, prend les outils dans l'image `postgres` de la version du serveur.
 
 ## Sonde
@@ -32,7 +33,7 @@ Toutes les 2 minutes : santé de l'application (`/api/health`, ou la page d'accu
 **Limite** : la sonde vit sur le serveur. Courant coupé ou internet perdu : elle ne peut rien dire. Il faut en plus un moniteur extérieur.
 
 ## Essai de charge du 24/12/2026
-Application et base dans les conteneurs de `compose.yaml` (build de production, PostgreSQL 17), 5 pages (`/`, `/sessions`, `/bibliotheque`, `/tower`, `/profil`) avec un compte de recette, sorties internet coupées. Générateur lancé dans le conteneur de l'application.
+Application et base dans les conteneurs de `compose.yaml` (build de production, PostgreSQL 17, avant le passage à la 18), 5 pages (`/`, `/sessions`, `/bibliotheque`, `/tower`, `/profil`) avec un compte de recette, sorties internet coupées. Générateur lancé dans le conteneur de l'application.
 
 | Visiteurs simultanés | Pages par seconde | Médiane | p99 |
 |---|---|---|---|
