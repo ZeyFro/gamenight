@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { listCronCommunityIds } from "@/lib/community-isolation";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { earnedKeysFor, isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
-import { isTowerCosmeticsEnabled } from "@/lib/reward-gates";
+import { isTowerCosmeticsEnabled } from "@/lib/tower-cosmetics-flag";
 import { getTowerPersonalRank } from "@/lib/tower-ranks";
 
 /** Premier étage récompensé : en dessous, rien à donner. */
