@@ -1,5 +1,7 @@
 // Le guide du jour J ne doit citer que des fichiers, services et options qui existent.
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -47,5 +49,58 @@ describe("guide du jour J : versions et droits", () => {
     const sonde = lire("deploy/sonde/gamenight-sonde.service");
     expect(guide).toContain(`--shell /usr/sbin/nologin ${sonde.match(/^User=(.+)$/m)![1]}`);
     expect(guide).toContain(sonde.match(/^ExecStart=\/usr\/bin\/bash (.+)$/m)![1]);
+  });
+});
+
+describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
+  const rang = (texte: string, motif: string) => {
+    const i = texte.indexOf(motif);
+    expect(i, motif).toBeGreaterThanOrEqual(0);
+    return i;
+  };
+  const jourJ = guide.slice(rang(guide, "## Partie 3"), rang(guide, "## Vérifications du lendemain"));
+  const retourA = guide.slice(rang(guide, "### A."), rang(guide, "### B."));
+  const retourB = guide.slice(rang(guide, "### B."), rang(guide, "## Plus tard"));
+
+  it("les étapes sont numérotées sans trou", () => {
+    const numeros = [...guide.matchAll(/^### (\d+)\. /gm)].map((m) => Number(m[1]));
+    expect(numeros).toEqual(numeros.map((_, i) => i + 1));
+  });
+
+  it("l'adresse de Neon est effacée après la vérification de la copie finale, avant toute écriture des membres", () => {
+    const effacer = rang(jourJ, "sudo rm /opt/gn/copie.env");
+    expect(effacer).toBeGreaterThan(rang(jourJ, "essai-restauration.sh"));
+    expect(effacer).toBeLessThan(rang(jourJ, "Passer en mode principal"));
+  });
+
+  it("retour A : Vercel est réouvert avant que Discord soit remis vers lui", () => {
+    expect(rang(retourA, "Réouvrir Vercel")).toBeLessThan(rang(retourA, "Remettre Discord comme avant"));
+  });
+
+  it("l'adresse de la page Webhooks est notée pour le retour", () => {
+    const etape = jourJ.slice(rang(jourJ, "Ajouter l'adresse de connexion Discord"), rang(jourJ, "Te connecter depuis ton téléphone"));
+    expect(etape).toContain("page **Webhooks**");
+  });
+
+  it("retour B : la base est sauvegardée après la pause", () => {
+    expect(rang(retourB, "essai-restauration.sh --executer")).toBeGreaterThan(rang(retourB, "up -d app"));
+  });
+
+  it("les commandes qui créent un fichier de réglages n'en écrasent jamais un", () => {
+    expect(commandes.filter((c) => /\binstall\b.*\/opt\/gn\/[\w-]+\.env/.test(c))).toEqual([]);
+    const creations = commandes.filter((c) => /^sudo sh -c '.*> \/opt\/gn\/[\w-]+\.env'$/.test(c));
+    const dossier = mkdtempSync(path.join(tmpdir(), "gn-guide-"));
+    const fichiers = creations.map((c) => c.match(/> \/opt\/gn\/([\w-]+\.env)'$/)![1]);
+    expect(fichiers.sort()).toEqual(["app.env", "base.env", "copie.env", "sonde.env", "tunnel.env"]);
+    for (const c of creations) {
+      const script = c.slice("sudo sh -c '".length, -1).replaceAll("/opt/gn/depot", racine).replaceAll("/opt/gn", dossier);
+      const cible = path.join(dossier, c.match(/> \/opt\/gn\/([\w-]+\.env)'$/)![1]);
+      expect(spawnSync("sh", ["-c", script]).status, c).toBe(0);
+      expect(statSync(cible).mode & 0o777, c).toBe(0o600);
+      writeFileSync(cible, "DEJA_REMPLI=1\n");
+      expect(spawnSync("sh", ["-c", script]).status, c).not.toBe(0);
+      expect(readFileSync(cible, "utf8"), c).toBe("DEJA_REMPLI=1\n");
+    }
+    rmSync(dossier, { recursive: true, force: true });
   });
 });
