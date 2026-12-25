@@ -90,6 +90,7 @@ describe.skipIf(!TEST_DATABASE_URL)("salle des trophées et statut du moment (Po
     expect(await svc.saveFeaturedBadges(me, [badges[0], badges[1], badges[3]])).toBe("invalid");
     expect(await svc.saveFeaturedBadges(me, [badges[0], badges[0], badges[1]])).toBe("invalid");
     expect(await svc.saveFeaturedBadges(friend, badges.slice(0, 3))).toBe("invalid");
+    expect(await svc.saveFeaturedBadges(me, [badges[0], badges[1], "a\u0000"])).toBe("invalid");
     expect(await db.profileCustomization.count()).toBe(0);
 
     const chosen = badges.slice(0, 3);
