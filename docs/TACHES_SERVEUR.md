@@ -37,7 +37,7 @@ Arrêter les tâches sur cron-job.org, et mettre la variable GitHub Actions `TOW
 Conteneur Debian 13 jetable avec systemd 257 et une fausse application : installation, utilisateur jetable (copie de `app.env` lisible et non modifiable, original illisible), tâche quotidienne manquée rattrapée pendant que les connexions sont fermées (un seul appel après attente), retrait. Il a fallu y rendre les montages partagés (`mount --make-rshared /`), ce qu'une vraie machine fait déjà. Jamais essayé sur la VM du serveur.
 
 ## Écarts relevés (CRONS_SERVEUR_MAISON.md, CRONS.md, routes)
-- Routes : 19 `cron` et 4 `backfill` au départ ; 21 et 5 une fois #1041, #1043 et #1047 fusionnées. Méthodes conformes (vérifié par `deploy-taches.test.ts`).
+- Routes : 19 `cron` et 4 `backfill` dans cette branche (21 des 23 minuteurs ont leur route ici) ; 21 `cron` et 5 `backfill` une fois #1041, #1043 et #1047 fusionnées. Méthodes conformes (vérifié par `deploy-taches.test.ts`).
 - `CRONS_SERVEUR_MAISON.md` parle d'un « Verrou » sur les backfills : il n'y en a aucun dans les routes (déjà noté dans l'audit, § 8).
 - Il demande un verrou couvrant le travail des routes en 202 : non ajouté (il faudrait modifier l'application). Les budgets internes suffisent aux cadences choisies.
 - Cadences différentes du tableau de `ALLUMAGES.md` (retenues ici : celles de `CRONS_SERVEUR_MAISON.md`) : `steam-library-full-sync` 6 h au lieu de 2 h ; `discord-thread-cleanup` 30 min au lieu de 15 ; `community-guild-sync` 1 h au lieu de 15 min ; décalage de quelques minutes sur les tâches quotidiennes.
