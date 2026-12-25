@@ -48,7 +48,9 @@ export async function buyBoosterAction(): Promise<ActionResult<{ boosters: numbe
     ({ userId, communityId }) => purchaseBooster(userId, communityId),
   );
   // Le solde d'XP est affiché sur ces pages (mêmes chemins qu'un achat en boutique).
-  if (result.ok) for (const path of ["/", "/profil", "/profil/boutique", "/cartes"]) revalidatePath(path);
+  if (result.ok) for (const path of ["/", "/profil", "/profil/boutique"]) revalidatePath(path);
+  // Même au refus : la page était périmée, son bouton se grise avec la raison.
+  revalidatePath("/cartes");
   return result;
 }
 
