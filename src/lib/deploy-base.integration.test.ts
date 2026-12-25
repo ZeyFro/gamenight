@@ -2,7 +2,7 @@
 // Copie de base et essai de restauration du serveur maison (H03), entre deux bases LOCALES jetables.
 // Il faut psql, pg_dump et pg_restore sur la machine qui lance le test.
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,6 +11,20 @@ const DEPLOY = path.resolve(__dirname, "../../deploy");
 const BASE = process.env.TEST_DATABASE_URL;
 const SOURCE = `gn_outils_source_${process.pid}`;
 const CIBLE = `gn_outils_cible_${process.pid}`;
+
+// Sans base : la version et le volume de compose.yaml. Un volume mal placé perd la base à la recréation du conteneur.
+describe("compose.yaml : PostgreSQL 18", () => {
+  const compose = readFileSync(path.join(DEPLOY, "compose.yaml"), "utf8");
+
+  it("base et outils sont en 18, comme Neon, sans variable qui changerait la version seule", () => {
+    expect(compose.match(/image: postgres:\S+/g)).toEqual(["image: postgres:18-bookworm", "image: postgres:18-bookworm"]);
+  });
+
+  it("le volume couvre le dossier des données (emplacement officiel de l'image 18)", () => {
+    expect(compose).toContain("- donnees:/var/lib/postgresql\n");
+    expect(compose).toContain("PGDATA: /var/lib/postgresql/18/docker\n");
+  });
+});
 
 describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () => {
   const url = (base: string) => Object.assign(new URL(BASE!), { pathname: `/${base}`, search: "" }).toString();
