@@ -77,6 +77,15 @@ describe.skipIf(!url)("Carte d'amitié (Postgres)", () => {
     expect((await db.profileEntitlement.findFirst({ where: { userId: id("me") } }))?.reason).toBe("carte d'amitié");
   });
 
+  it("pas d'interblocage quand les deux ouvrent la carte en même temps (premiers titres)", async () => {
+    await play(10);
+    for (let i = 0; i < 100; i++) {
+      await db.profileEntitlement.deleteMany({ where: { userId: users } });
+      await Promise.all([lib.loadFriendCard(id("me"), id("you")), lib.loadFriendCard(id("you"), id("me"))]);
+    }
+    for (const name of ["me", "you"]) expect(await keys(name)).toEqual(["ptitle-duo-binome", "ptitle-duo-compagnons"]);
+  }, 60_000);
+
   it.each([
     ["date future à la saisie", 0, (i: number) => new Date(Date.UTC(2026, 5, i + 1, 20)), () => new Date("2026-03-01T10:00:00Z")],
     ["saisies groupées le même jour", 1, (i: number) => new Date(Date.UTC(2026, 0, i + 1, 20)), () => new Date("2026-03-01T10:00:00Z")],
