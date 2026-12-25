@@ -275,6 +275,31 @@ describe.skipIf(!TEST_DATABASE_URL)("mini-jeux (Postgres local)", () => {
       expect((await only()).challengerOrder).toEqual([]);
     });
 
+    it("compte de l'adversaire supprimé pendant le lancement : aucun duel ne reste à son nom", async () => {
+      const { deleteAccount } = await import("@/lib/account-deletion");
+      const { rateLimitWindowStart } = await import("@/lib/shared-rate-limit");
+      const pause = () => new Promise((done) => setTimeout(done, 500));
+      let release!: () => void, held!: () => void;
+      const gate = new Promise<void>((done) => { release = done; });
+      const ready = new Promise<void>((done) => { held = done; });
+      // Le lancement s'arrête sur son quota du jour, juste avant d'écrire le duel.
+      const holder = db.$transaction(async (tx) => {
+        await tx.rateLimitWindow.create({ data: { key: `dailyGameDuel:${alice.userId}`, windowStart: rateLimitWindowStart(Date.now(), 86_400_000), count: 1 } });
+        held();
+        await gate;
+      }, { timeout: 15_000 });
+      await ready;
+      const created = duel.createDuel(alice, bob.userId);
+      await pause();
+      const erased = deleteAccount(bob.userId, { blobOps: { listPublicUrls: async () => [], deletePublic: async () => {}, deletePrivate: async () => {} } });
+      await pause();
+      release();
+      await holder;
+      await created;
+      expect(await erased).toMatchObject({ status: "deleted" });
+      expect(await db.gameDuel.count({ where: { opponentId: bob.userId } })).toBe(0);
+    }, 30_000);
+
     it("plafonne à 10 duels lancés par jour", async () => {
       for (let i = 0; i < 10; i++) {
         expect((await duel.createDuel(alice, bob.userId)).ok).toBe(true);

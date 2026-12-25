@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isMiniGamesEnabled } from "./config";
 import { QUIZ_BANK } from "./questions";
-import { dailyQuiz, duelOrderSchema, duelResult, quizAnswerSchema, QUIZ_QUESTIONS_PER_DAY } from "./rules";
+import { dailyQuiz, duelOrderSchema, duelResult, quizAnswerSchema, QUIZ_QUESTIONS_PER_DAY, duelCreateSchema, duelIdSchema } from "./rules";
 
 describe("mini-jeux, règles pures", () => {
   it("n'est allumé qu'avec la valeur exacte", () => {
@@ -50,5 +50,14 @@ describe("mini-jeux, règles pures", () => {
     for (const input of [{ day: "2030-01-01", position: 5, choice: 0 }, { day: "2030-01-01", position: 0, choice: 4 }, { day: "hier", position: 0, choice: 0 }]) {
       expect(quizAnswerSchema.safeParse(input).success).toBe(false);
     }
+  });
+});
+
+describe("identifiants des duels", () => {
+  it("refuse un caractère nul, que PostgreSQL ferait échouer en 500", () => {
+    expect(duelIdSchema.safeParse({ duelId: "a\u0000" }).success).toBe(false);
+    expect(duelCreateSchema.safeParse({ opponentId: "a\u0000" }).success).toBe(false);
+    expect(duelOrderSchema.safeParse({ duelId: "a\u0000", order: [0, 1, 2] }).success).toBe(false);
+    expect(duelIdSchema.safeParse({ duelId: "cm_ok-1" }).success).toBe(true);
   });
 });
