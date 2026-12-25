@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de tower-steam-autovalidate
+
+[Timer]
+OnCalendar=*-*-* *:06/10:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

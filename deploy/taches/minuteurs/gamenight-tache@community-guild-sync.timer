@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de community-guild-sync
+
+[Timer]
+OnCalendar=*-*-* *:41:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
