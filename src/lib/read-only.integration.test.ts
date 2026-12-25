@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { PrismaClient } from "@prisma/client";
@@ -178,6 +179,59 @@ describe.skipIf(!TEST_DATABASE_URL)("mode lecture seule (Postgres isolé)", () =
       } finally {
         await writable.instantSession.deleteMany({ where: { id: { in: [instant.id, ended.id] } } });
         await writable.roulette.delete({ where: { id: roulette.id } });
+        await writable.session.delete({ where: { id: session.id } });
+        await writable.game.delete({ where: { id: game.id } });
+      }
+    });
+
+    it("un défi Tower sans code de preuve s'affiche et n'en reçoit pas", async () => {
+      const community = await writable.community.update({ where: { slug: SLUG }, data: { towerChallengesEnabled: true } });
+      const user = await writable.user.findUniqueOrThrow({ where: { discordId: state.discordId } });
+      const assignedAt = new Date();
+      const content = { communityId: community.id, title: "Défi", instructions: "Joue", rewardFloors: 1 };
+      const definition = await writable.towerChallengeDefinition.create({ data: content });
+      const own = { ...content, userId: user.id, definitionId: definition.id, assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3_600_000) };
+      await writable.towerChallengeProgress.create({ data: { communityId: community.id, userId: user.id } });
+      await writable.towerChallengeAttempt.createMany({ data: [
+        { ...own, requestKey: "en-cours", status: "ASSIGNED" },
+        { ...own, requestKey: "refusee", status: "REJECTED", rejectedAt: new Date() },
+      ] });
+      try {
+        const { getTowerChallengeState } = await import("@/lib/tower-challenges");
+        const shown = await getTowerChallengeState({ communityId: community.id, userId: user.id });
+        expect(shown).toMatchObject({ status: "STATE", floor: "1" });
+        expect("attempts" in shown && shown.attempts.map((attempt) => [attempt.status, attempt.proofCode]).sort()).toEqual([["ASSIGNED", null], ["REJECTED", null]]);
+        expect(await writable.towerChallengeAttempt.count({ where: { communityId: community.id, proofCode: null } })).toBe(2);
+      } finally {
+        await writable.towerChallengeAttempt.deleteMany({ where: { communityId: community.id } });
+        await writable.towerChallengeDefinition.delete({ where: { id: definition.id } });
+        await writable.towerChallengeProgress.deleteMany({ where: { communityId: community.id } });
+      }
+    });
+
+    it("l'Activity affiche les votes de moins de 24 h et laisse les anciens en place", async () => {
+      const community = await writable.community.findUniqueOrThrow({ where: { slug: SLUG } });
+      const user = await writable.user.findUniqueOrThrow({ where: { discordId: state.discordId } });
+      const { wallClockNow } = await import("@/lib/wallclock");
+      const game = await writable.game.create({ data: { name: "H03 votes", source: "MANUAL", isCoop: true, addedById: user.id } });
+      const session = await writable.session.create({ data: { communityId: community.id, createdById: user.id, date: wallClockNow(), status: "SCHEDULED" } });
+      const instanceId = createHash("sha256").update(JSON.stringify([community.id, "h03", session.id])).digest("hex");
+      await writable.discordActivityGameVote.create({ data: { instanceId, communityId: community.id, userId: user.id, gameId: game.id, updatedAt: new Date(Date.now() - 25 * 3_600_000) } });
+      const headers = { authorization: "Bearer x", "x-discord-activity-instance": "h03" };
+      const read = async () => {
+        fetchMock.mockResolvedValueOnce(Response.json({ id: state.discordId }));
+        const { GET } = await import("@/app/api/discord/activity/votes/route");
+        const response = await GET(new Request("https://gamenight.test/api/discord/activity/votes", { headers }));
+        const body = await response.json();
+        return [response.status, body.todaySession?.id, body.selectedGameId, body.games.find((row: { id: string }) => row.id === game.id)?.votes];
+      };
+      try {
+        expect(await read()).toEqual([200, session.id, null, 0]);
+        expect(await writable.discordActivityGameVote.count({ where: { instanceId } })).toBe(1);
+        await writable.discordActivityGameVote.updateMany({ where: { instanceId }, data: { updatedAt: new Date() } });
+        expect(await read()).toEqual([200, session.id, game.id, 1]);
+      } finally {
+        await writable.discordActivityGameVote.deleteMany({ where: { instanceId } });
         await writable.session.delete({ where: { id: session.id } });
         await writable.game.delete({ where: { id: game.id } });
       }
