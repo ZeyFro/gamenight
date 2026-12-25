@@ -88,4 +88,4 @@ Trois protections : refus poli à l'entrée, tâches coupées, puis client Prism
 8. **Mode lecture côté Vercel** : `READ_ONLY_MODE=true` (voir « Mode lecture seule »), puis redéployer.
 
 ## Ordre proposé (le jour du GO)
-Guide pas à pas fourni par Claude au moment du GO.
+Guide pas à pas : [GUIDE_JOUR_J.md](GUIDE_JOUR_J.md), à suivre seulement après le GO.
