@@ -274,3 +274,7 @@
   .pc-name { background: none !important; -webkit-text-fill-color: currentColor; color: CanvasText; forced-color-adjust: auto; }
   .pc-frame, .pc-layer { display: none; }
 }
+
+/* Carte d'identité : un effet (rafales, confettis, particules) ou la Salle des coffres passe derrière le texte. Chaque ligne
+ * a son propre fond sombre, assez opaque pour garder 4,5:1 même sur du blanc (mesuré sur « Recrue » : 4,1 sans lui). */
+html .gn-identity:is(.pc-card-vault, :has(> .pc-layer)) > p { padding-inline: 8px; border-radius: 8px; background: rgb(9 10 25 / 0.7); }

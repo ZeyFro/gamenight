@@ -198,6 +198,13 @@ describe("accessibilité : contraste", () => {
       expect(contrastRatio(text, background), item.id).toBeGreaterThanOrEqual(4.5);
     }
   });
+  // Un effet ou la Salle des coffres passe derrière le texte de la carte : son fond doit suffire, même sur du blanc.
+  it("texte de la carte d'identité : son fond garde 4,5:1 sur le pire cas (blanc)", () => {
+    const [, r, g, b, a] = css.match(/:has\(> \.pc-layer\)\) > p \{[^}]*background: rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/)!.map(Number);
+    const worst = "#" + [r, g, b].map((v) => Math.round(v! * a! + 255 * (1 - a!)).toString(16).padStart(2, "0")).join("");
+    expect(contrastRatio("#e5eafa", worst)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("calcule le contraste WCAG (noir/blanc = 21:1)", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 0);
   });
