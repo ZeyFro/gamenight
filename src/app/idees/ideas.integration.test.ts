@@ -94,6 +94,8 @@ describe.skipIf(!TEST_DATABASE_URL)("boîte à idées : actions et lecture de l'
     as(author);
     expect(await actions.createIdeaAction("", "B")).toMatchObject({ ok: false });
     expect(await actions.createIdeaAction("T".repeat(81), "B")).toMatchObject({ ok: false });
+    // Caractère nul : refus en français, jamais une erreur 500 de PostgreSQL.
+    for (const refused of [actions.supportIdeaAction("a\u0000", true), actions.deleteIdeaAction("a\u0000"), actions.setIdeaHiddenAction("a\u0000", true)]) expect(await refused).toMatchObject({ ok: false, reason: "invalid" });
     for (let index = 0; index < 3; index++) expect(await actions.createIdeaAction(`T${index}`, "B")).toEqual({ ok: true });
     expect(await actions.createIdeaAction("T4", "B")).toMatchObject({ ok: false, error: expect.stringContaining("3 idées") });
     const [{ id }] = await ideas();

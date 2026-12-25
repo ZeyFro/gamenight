@@ -28,3 +28,11 @@ describe("boîte à idées : règles", () => {
     expect(ideaStatusMessage("Tournoi", "REFUSED", "Trop cher")).toBe("« Tournoi » est maintenant : refusée. Explication : Trop cher");
   });
 });
+
+describe("caractère nul", () => {
+  it("est retiré des textes et de l'explication : PostgreSQL le refuserait (erreur 500)", () => {
+    expect(parseIdea("a\u0000b", "c\u0000")).toEqual({ title: "ab", body: "c" });
+    expect(parseIdea("\u0000", "c")).toBeNull();
+    expect(parseStatusChange("REFUSED", "non\u0000")).toEqual({ status: "REFUSED", refusalReason: "non" });
+  });
+});

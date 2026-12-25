@@ -20,7 +20,7 @@ const REFUSALS = {
   forbidden: "Cette action est réservée aux admins.",
 } as const;
 
-const id = z.string().min(1).max(64);
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const text = z.string().max(5_000);
 
 async function run<I>(name: string, schema: z.ZodType<I>, input: unknown, work: (member: IdeaMember, input: I) => Promise<string | { id: string }>, refresh = true): Promise<ActionResult<object>> {
