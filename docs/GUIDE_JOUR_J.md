@@ -9,6 +9,7 @@ Sauf mention contraire, les commandes se tapent dans un terminal de la VM Debian
 - Jamais deux bases qui écrivent : Vercel passe en lecture seule **avant** la copie finale, et y reste.
 - Neon n'est pas mis à jour après la bascule : le secours Vercel montre les données du jour J.
 - Les parties 1 et 2 ne touchent pas à la production. La partie 3 se fait après le « GO » écrit de la session principale.
+- Tant que Neon bloque la base (quota dépassé, jusqu'au 1er janvier), la copie des parties 2 et 3 ne peut pas lire la source. La partie 1 peut se faire avant.
 - Prérequis : les PR du mode lecture seule et des lots 16 à 18 sont dans `main`, et Vercel a déployé la lecture seule.
 
 ## Partie 1 : préparer (quelques jours avant)
@@ -85,13 +86,15 @@ sudo install -d -m 700 /opt/gn/sauvegardes
 
 **Tu dois voir :** rien.
 
-### 10. Relever la version de la base Neon
+### 10. Vérifier qu'aucune ancienne base n'existe
 
-**Le serveur utilisera PostgreSQL 17.** Il n'y a rien à installer à la main : `deploy/compose.yaml` télécharge cette version, avec les outils de copie de la même version.
+**Le serveur utilise PostgreSQL 18, comme Neon.** Il n'y a rien à installer à la main : `deploy/compose.yaml` télécharge cette version, avec les outils de copie de la même version.
 
-Dans la console Neon, ouvre **SQL Editor** et lance `SHOW server_version;`. Note le résultat ici, sans le deviner : **version de Neon = ______**, et envoie-le à Claude.
+```sh
+sudo docker volume ls -q --filter name=gamenight_donnees
+```
 
-**Tu dois voir :** un numéro. S'il commence par `16` ou `17`, continue. S'il commence par `18` ou plus, **arrête-toi** : Claude doit changer la version dans `deploy/compose.yaml` avant que la base soit créée.
+**Tu dois voir :** rien. Une ligne `gamenight_donnees` veut dire qu'une base a déjà été créée (peut-être dans une autre version) : arrête-toi et envoie-la à Claude. Ne supprime jamais ce volume toi-même : c'est là que vit la base.
 
 ### 11. Créer le mot de passe de la base locale
 
@@ -151,7 +154,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d db
 ```
 
-**Tu dois voir :** `Container gamenight-db-1 Started`.
+**Tu dois voir :** `Container gamenight-db-1 Started`. La base est dans le volume `gamenight_donnees` : recréer le conteneur la garde, `down -v` l'efface.
 
 ### 18. Créer le fichier des alertes Telegram
 

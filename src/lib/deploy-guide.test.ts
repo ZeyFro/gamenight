@@ -44,7 +44,7 @@ describe("guide du jour J", () => {
 
 describe("guide du jour J : versions et droits", () => {
   it("annonce la version de PostgreSQL de compose.yaml et installe ce que les services attendent", () => {
-    const majeure = lire("deploy/compose.yaml").match(/postgres:\$\{PG_VERSION:-(\d+)\}/)![1];
+    const majeure = lire("deploy/compose.yaml").match(/image: postgres:(\d+)/)![1];
     expect(guide).toContain(`PostgreSQL ${majeure}`);
     const sonde = lire("deploy/sonde/gamenight-sonde.service");
     expect(guide).toContain(`--shell /usr/sbin/nologin ${sonde.match(/^User=(.+)$/m)![1]}`);
