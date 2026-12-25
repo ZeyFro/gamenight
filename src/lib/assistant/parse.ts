@@ -18,7 +18,7 @@ export interface SessionDraft {
   questions: DraftQuestion[];
   notes: string[];
 }
-export interface ParsedRequest { intent: AssistantIntent; draft: SessionDraft; playerCount: number | null; unknownNames: string[]; text: string }
+export interface ParsedRequest { intent: AssistantIntent; draft: SessionDraft; playerCount: number | null; unknownNames: string[]; excludedIds: string[]; excludedGameIds: string[]; text: string }
 
 const MAX_CHOICES = 6;
 /** Mots qui ne désignent jamais un jeu ni une personne. */
@@ -52,8 +52,8 @@ export function parseRequest(raw: string, now: Date, games: readonly AssistantGa
     return " | ";
   });
 
-  // 4. Personnes : seulement après « avec » ou « invite », ou mentionnées.
-  const people = findPeople(rest, members, mentionedDiscordIds(raw));
+  // 4. Personnes : seulement après « avec » ou « invite », ou mentionnées ; jamais celles qu'on refuse (« sans », « mais pas »).
+  const people = findPeople(rest, members, raw);
 
   const play = PLAY.test(text) && !/\bgratuits?\b/.test(text);
   const hasGame = exact.games.length > 0;
@@ -65,22 +65,29 @@ export function parseRequest(raw: string, now: Date, games: readonly AssistantGa
 
   // 5. Jeu approché : fautes, nom partiel, abréviation.
   const notes: string[] = [];
+  const toWords = (value: string) => value.split(/[^\p{L}\p{N}]+/u).filter((word) => word && !isStop(word));
+  const refusedWords = toWords(people.refusedText);
+  const refusedGames = new Map([...exact.refused, ...(refusedWords.length ? closeGames(refusedWords, games) : [])].map((game) => [game.id, game]));
+  if (refusedGames.size) notes.push(`Je ne choisis pas ${list([...refusedGames.values()].slice(0, MAX_CHOICES).map(({ name }) => name))}, comme demandé.`);
   let gameId: string | null = null;
   if (exact.games.length === 1) gameId = exact.games[0].id;
   else if (exact.games.length > 1) questions.push(gameQuestion("Tu parles de plusieurs jeux. Lequel ?", exact.games));
   else {
-    const query = people.gameText.split(/[^\p{L}\p{N}]+/u).filter((word) => word && !isStop(word));
-    const matches = query.length ? closeGames(query, games) : [];
+    const query = toWords(people.gameText);
+    const matches = query.length ? closeGames(query, games.filter(({ id }) => !refusedGames.has(id))) : [];
     if (matches.length === 1) gameId = matches[0].id;
     else if (matches.length > 1) questions.push(gameQuestion("Plusieurs jeux correspondent. Lequel ?", matches));
     else if (query.length) notes.push(`Je ne trouve pas de jeu qui ressemble à « ${query.join(" ").slice(0, 40)} » sur ton serveur.`);
   }
   questions.push(...people.questions);
+  if (people.refused.length) notes.push(`Je n’invite pas ${list(people.refused)}, comme demandé.`);
   if (people.unknown.length) notes.push(`Je ne trouve pas ${people.unknown.map((name) => `« ${name.slice(0, 32)} »`).join(", ")} parmi les joueurs de ton serveur.`);
   questions.push(...when.questions.map((question) => ({ kind: "when" as const, ...question })));
   notes.push(...when.notes);
-  return { intent, playerCount, unknownNames: people.unknown, text, draft: { gameId, date: when.date, time: when.time, guestIds: people.ids, questions, notes } };
+  return { intent, playerCount, unknownNames: people.unknown, excludedIds: people.excludedIds, excludedGameIds: [...refusedGames.keys()], text, draft: { gameId, date: when.date, time: when.time, guestIds: people.ids, questions, notes } };
 }
+
+const list = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names.at(-1)}` : names.join("");
 
 const gameQuestion = (text: string, games: AssistantGame[]): DraftQuestion => ({
   kind: "game", text, choices: games.slice(0, MAX_CHOICES).map((game) => ({ label: game.name, gameId: game.id })),
@@ -103,8 +110,7 @@ function findExactGames(text: string, games: readonly AssistantGame[], members: 
   const memberKeys = new Set(members.map((member) => words(member.name).join("")));
   const tokens = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((match) => ({ word: match[0], start: match.index, end: match.index + match[0].length }));
   const used = new Set<number>();
-  const found = new Map<string, AssistantGame>();
-  let rest = text;
+  const found: { game: AssistantGame; start: number; end: number }[] = [];
   for (const [from, to] of spans(tokens.length, Math.min(longest, 10))) {
     const range = tokens.slice(from, to);
     if (range.some((_, i) => used.has(from + i)) || text.slice(range[0].start, range[range.length - 1].end).includes(",")) continue;
@@ -112,14 +118,24 @@ function findExactGames(text: string, games: readonly AssistantGame[], members: 
     const game = byKey.get(key);
     if (!game || (to - from === 1 && (isStop(key) || key.length < 2))) continue;
     // « avec Rust » : si un joueur porte ce nom, c'est lui.
-    if (memberKeys.has(key) && /\b(avec|invite\w*|et)$|,$/.test(text.slice(0, range[0].start).trim())) continue;
-    found.set(game.id, game);
+    if (memberKeys.has(key) && /\b(avec|invite\w*|et|sans|sauf|pas|ni|hormis)$|,$/.test(text.slice(0, range[0].start).trim())) continue;
     for (let i = from; i < to; i++) used.add(i);
-    const { start } = range[0];
-    const { end } = range[range.length - 1];
-    rest = rest.slice(0, start) + "|".repeat(end - start) + rest.slice(end);
+    found.push({ game, start: range[0].start, end: range[range.length - 1].end });
   }
-  return { games: [...found.values()], rest: rest.replace(/\|+/g, " | ").replace(/\s+/g, " ").trim() };
+  // « sans Valheim ni Rust » : refusé si rien d'autre ne sépare le jeu du refus (« sans Paul sur Valheim » le garde).
+  const wanted = new Map<string, AssistantGame>();
+  const refused = new Map<string, AssistantGame>();
+  let rest = text;
+  let context = text;
+  for (const { game, start, end } of found.sort((a, b) => a.start - b.start)) {
+    const last = splitSides(context.slice(0, start)).at(-1)!;
+    const isRefused = last.side === "without" && !/[,|]/.test(last.text) && last.text.split(" ").every((word) => !word || isStop(word) || word === "encore");
+    (isRefused ? refused : wanted).set(game.id, game);
+    if (isRefused) context = context.slice(0, start) + " ".repeat(end - start) + context.slice(end);
+    rest = rest.slice(0, start) + (isRefused ? "§" : "|") + "|".repeat(end - start - 1) + rest.slice(end);
+  }
+  for (const id of refused.keys()) wanted.delete(id);
+  return { games: [...wanted.values()], refused: [...refused.values()], rest: rest.replace(/\|+/g, " | ").replace(/\s+/g, " ").trim() };
 }
 
 /** Jeux proches d'un reste de phrase : début ou mot du nom, puis fautes de frappe, sur la plus longue suite de mots possible. */
@@ -151,48 +167,105 @@ function shortest(games: AssistantGame[], variants: string[][]): AssistantGame[]
   return same.length ? [same[0]] : games.sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "fr"));
 }
 
-function findPeople(text: string, members: readonly AssistantMember[], mentions: string[]) {
-  const ids = new Set<string>();
-  const unknown: string[] = [];
-  const questions: DraftQuestion[] = [];
-  for (const mention of mentions) {
-    const member = members.find(({ discordId }) => discordId === mention);
-    if (member) ids.add(member.id); else unknown.push("une mention");
+type Side = "none" | "with" | "without";
+/** Tournures où « pas » ou « sans » ne refuse personne. */
+const NOT_A_REFUSAL = /\b(?:pourquoi pas|n est ce pas|pas (?:seulement|que|mal)|(?:sans|pas de) (?:faute|souci|probleme)s?)\b/g;
+const REFUSE = String.raw`(?:sans|sauf|hormis|excepte|a part|plutot que|a l exception de|ni|ne pas|(?:(?:ne |n )?(?:invit\w*|ajout\w*|prend\w*|veux|veut|met\w*) )?(?:surtout )?(?:pas|jamais)|n invit\w* plus)(?: (?:inviter|ajouter|prendre))?(?: avec)?`;
+const SIDES = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:(${REFUSE})|(avec|invite(?:r|s|z)?)|(mais))(?![\p{L}\p{N}])|([!§])`, "gu");
+/** « Paul ne vient pas », « Zoé et Paul ne sont pas dispo », « Paul pas là ». */
+const ABSENT = String.raw`(?:(?:ne |n )?(?:vien\w*|peu\w*|est|sont|ser\w*|joue\w*|particip\w*|veu\w*) (?:\w+ )?pas(?: (?:la|dispo\w*|libres?|present\w*|venir|jouer|etre la))?|pas (?:la|dispo\w*|libres?|present\w*))(?![\p{L}\p{N}])`;
+const ABSENT_AFTER = new RegExp(String.raw`([^,|!§]*?)(?<![\p{L}\p{N}])(${ABSENT})`, "gu");
+const LAST_MARK = /^.*(?<![\p{L}\p{N}])(?:avec|invite(?:r|s|z)?|mais|sans|sauf|que)(?![\p{L}\p{N}])/u;
+
+/** Découpe la phrase entre invités (« avec… »), refusés (« sans… », « mais pas… ») et le reste. */
+function splitSides(raw: string): { side: Side; text: string }[] {
+  const text = raw.replace(NOT_A_REFUSAL, " ").replace(ABSENT_AFTER, (_whole, before: string, absent: string) => {
+    // « on ne joue pas à Valheim », « je ne veux pas Paul » : le refus porte sur la suite.
+    if (/(?:^| )(?:je|j|on|tu|nous|vous) $/.test(before)) return `${before}sans `;
+    let head = LAST_MARK.exec(before)?.[0] ?? "";
+    // Au singulier, seul le dernier nommé est absent.
+    if (!/^(?:ne |n )?\w+nt /.test(absent)) head = /^.* et /.exec(before)?.[0] ?? head;
+    const names = before.slice(head.length);
+    return names.split(" ").some((word) => word && !isStop(word)) ? `${head} ! ${names} § ` : `${before} sans `;
+  }).replace(/ +/g, " ");
+  const parts: { side: Side; text: string }[] = [];
+  let side: Side = "none", before: Side = "none", from = 0;
+  for (const match of text.matchAll(SIDES)) {
+    parts.push({ side, text: text.slice(from, match.index) });
+    from = match.index + match[0].length;
+    if (match[4] === "!") { before = side; side = "without"; }
+    else if (match[4]) side = before;
+    else if (match[1]) { if (side !== "without") before = side; side = "without"; }
+    else if (match[2] || side === "without") side = "with";
   }
-  const start = text.search(/(?<![\p{L}\p{N}])(?:avec|invite(?:r|s|z)?)(?![\p{L}\p{N}])/u);
-  if (start < 0) return { ids: [...ids], unknown, questions, gameText: text };
+  return [...parts, { side, text: text.slice(from) }];
+}
+
+function findPeople(text: string, members: readonly AssistantMember[], raw: string) {
+  const ids = new Set<string>();
+  const excluded = new Set<string>();
+  const refused = new Set<string>();
+  const unknown: string[] = [];
+  const asked: { typed: string; found: AssistantMember[] }[] = [];
+  const refuse = (found: AssistantMember[], typed: string) => {
+    for (const { id } of found) excluded.add(id);
+    if (found.length) refused.add(found.length === 1 ? found[0].name : `« ${typed.slice(0, 32)} »`);
+  };
+  for (const mention of raw.matchAll(/<@!?(\d{16,20})>/g)) {
+    const member = members.find(({ discordId }) => discordId === mention[1]);
+    const after = normalizeText(raw.slice(mention.index + mention[0].length));
+    const without = splitSides(normalizeText(raw.slice(0, mention.index))).at(-1)!.side === "without" || new RegExp(`^${ABSENT}`, "u").test(after);
+    if (without) refuse(member ? [member] : [], "");
+    else if (member) ids.add(member.id);
+    else if (!unknown.includes("une mention")) unknown.push("une mention");
+  }
 
   const index = members.map((member) => ({ member, parts: words(member.name) }));
   const byName = (key: string) => index.filter(({ parts }) => parts.join("") === key).map(({ member }) => member);
-  let gameText = text.slice(0, start);
-  // « avec Paul sur Valheim », « avec Paul pour jouer à Valheim » : la suite parle du jeu.
-  const clause = text.slice(start).replace(/^(\S+)/, "").replace(/(?<![\p{L}\p{N}])(?:sur|(?:pour )?(?:jouer|joue|faire)(?: a| au| aux)?)(?![\p{L}\p{N}])([^,|]*)/gu, (_match, game) => { gameText += ` | ${game}`; return " , "; })
-    .replace(/(?<![\p{L}\p{N}])(?:avec|invite(?:r|s|z)?)(?![\p{L}\p{N}])/gu, ",");
+  let gameText = "";
+  let refusedText = "";
   const add = (found: AssistantMember[], typed: string) => {
     if (found.length === 1) ids.add(found[0].id);
-    else if (found.length > 1) {
-      questions.push({ kind: "guest", text: `Plusieurs joueurs correspondent à « ${typed.slice(0, 32)} ». Qui invites-tu ?`, choices: found.slice(0, MAX_CHOICES).map(({ id, name }) => ({ label: name, guestId: id })) });
-    } else if (!unknown.includes(typed)) unknown.push(typed);
+    else if (found.length > 1) asked.push({ typed, found });
+    else if (!unknown.includes(typed)) unknown.push(typed);
   };
-  for (const segment of clause.split(/[,|]/)) {
-    let left = segment.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    // Noms entiers d'abord (« Max et Lili » peut être un pseudo), puis mot à mot.
-    for (const [from, to] of spans(left.length, 6)) {
-      const range = left.slice(from, to);
-      if (range.includes("")) continue;
-      const key = range.join("");
-      if (range.length === 1 && isStop(key)) continue;
-      const found = byName(key);
-      if (!found.length) continue;
-      add(found, range.join(" "));
-      left = left.map((word, i) => (i >= from && i < to ? "" : word));
-    }
-    for (const word of left) {
-      if (!word || isStop(word)) continue;
-      const begins = index.filter(({ parts }) => word.length >= 2 && (parts.some((part) => part.startsWith(word)) || parts.join("").startsWith(word)));
-      const found = begins.length ? begins : index.filter(({ parts }) => [...parts, parts.join("")].some((part) => part.length >= 4 && isClose(part, word)));
-      add(found.map(({ member }) => member), word);
+  for (const part of splitSides(text)) {
+    if (part.side === "none") { gameText += ` | ${part.text}`; continue; }
+    const without = part.side === "without";
+    // « avec Paul sur Valheim », « avec Paul pour jouer à Valheim » : la suite parle du jeu.
+    const clause = part.text.replace(/(?<![\p{L}\p{N}])(?:sur|(?:pour )?(?:jouer|joue|faire)(?: a| au| aux)?)(?![\p{L}\p{N}])([^,|]*)/gu, (_match, game) => { gameText += ` | ${game}`; return " , "; });
+    for (const [position, segment] of clause.split(/[,|]/).entries()) {
+      let left = segment.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      // Noms entiers d'abord (« Max et Lili » peut être un pseudo), puis mot à mot.
+      for (const [from, to] of spans(left.length, 6)) {
+        const range = left.slice(from, to);
+        if (range.includes("")) continue;
+        const key = range.join("");
+        if (range.length === 1 && isStop(key)) continue;
+        const found = byName(key);
+        if (!found.length) continue;
+        (without ? refuse : add)(found, range.join(" "));
+        left = left.map((word, i) => (i >= from && i < to ? "" : word));
+      }
+      for (const word of left) {
+        if (!word || isStop(word)) continue;
+        const begins = index.filter(({ parts }) => word.length >= 2 && (parts.some((name) => name.startsWith(word)) || parts.join("").startsWith(word)));
+        const found = (begins.length ? begins : index.filter(({ parts }) => [...parts, parts.join("")].some((name) => name.length >= 4 && isClose(name, word)))).map(({ member }) => member);
+        if (!without) add(found, word);
+        else if (found.length) refuse(found, word);
+        // « sans Paul, valhiem » : passé la virgule, un mot qui n'est pas un joueur peut être le jeu.
+        else if (position) gameText += ` ${word}`;
+        else refusedText += ` ${word}`;
+      }
     }
   }
-  return { ids: [...ids], unknown, questions, gameText };
+
+  // Un refus l'emporte toujours : ni coché, ni proposé dans les choix.
+  const questions: DraftQuestion[] = [];
+  for (const { typed, found } of asked) {
+    const possible = found.filter(({ id }) => !excluded.has(id));
+    if (possible.length === 1) ids.add(possible[0].id);
+    else if (possible.length) questions.push({ kind: "guest", text: `Plusieurs joueurs correspondent à « ${typed.slice(0, 32)} ». Qui invites-tu ?`, choices: possible.slice(0, MAX_CHOICES).map(({ id, name }) => ({ label: name, guestId: id })) });
+  }
+  return { ids: [...ids].filter((id) => !excluded.has(id)), excludedIds: [...excluded], refused: [...refused], unknown, questions, gameText, refusedText };
 }

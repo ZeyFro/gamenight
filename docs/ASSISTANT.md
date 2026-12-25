@@ -12,6 +12,8 @@ Aucune IA, aucun appel externe : des règles et des mots-clés en français, cô
 | « à quoi on joue ce soir ? », « à quoi on joue à 4 avec Paul ? » | Les jeux que tout le groupe possède, au bon nombre de joueurs. Sans nom : les personnes disponibles ce soir |
 | « soirée Lethal Company vendredi 21h avec Paul et Zoé » | Un résumé modifiable ; la soirée n'est créée qu'au bouton « Créer la soirée » |
 
+Un nom refusé (« sans Paul », « mais pas Paul », « n'invite pas Paul », « sauf Paul », « Paul ne vient pas ») n'est jamais coché, et une note le dit. De même, un jeu refusé (« sans Valheim ») n'est jamais choisi ni proposé.
+
 En cas de doute (deux jeux, deux joueurs, date passée, « samedi prochain », 25 h, heure supprimée ou doublée au changement d'heure), il le dit et propose des choix.
 
 ## Règles
@@ -19,7 +21,7 @@ En cas de doute (deux jeux, deux joueurs, date passée, « samedi prochain », 2
 - **Lecture seule.** La création passe par `createSession` : mêmes droits, quotas, validation et protection contre le double clic.
 - **Vie privée.** Uniquement le serveur affiché. Un joueur masqué, parti ou d'un autre serveur donne la même réponse qu'un inconnu. Les jeux viennent des bibliothèques des membres visibles.
 - **Rien n'est gardé.** La phrase n'est ni enregistrée, ni journalisée, ni mise dans l'adresse. 300 caractères au maximum, 20 demandes par minute et par personne (limite en mémoire, par instance).
-- Heure de Paris. Le lien prérempli ne donne aucun droit : la page retire ce que la personne ne peut pas voir et l'indique.
+- Heure de Paris. Le lien prérempli ne donne aucun droit : la page retire ce que la personne ne peut pas voir et l'indique. Un lien fait pour un autre serveur n'ouvre aucun formulaire.
 
 ## Interrupteur
 

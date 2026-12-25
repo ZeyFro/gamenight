@@ -37,7 +37,9 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const minDate = toDateInputValue(todayDateOnly());
   const prefill = readAssistantPrefill(params);
   let draft: SessionDraft | null = null;
-  if (prefill) {
+  // Un lien fait pour un autre serveur n'ouvre aucun formulaire : la soirée serait créée au mauvais endroit.
+  const wrongServer = Boolean(prefill?.communityId && prefill.communityId !== communityId);
+  if (prefill && !wrongServer) {
     // Le lien ne donne aucun droit : ce qui n'est pas (ou plus) visible ici est retiré, et on le dit.
     const gameId = games.some(({ id }) => id === prefill.gameId) ? prefill.gameId : null;
     const guestIds = prefill.guestIds.filter((id) => potes.some((pote) => pote.id === id));
@@ -45,7 +47,6 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     draft = {
       gameId, guestIds, date, time: prefill.time, questions: [],
       notes: [
-        ...(prefill.communityId && prefill.communityId !== communityId ? ["Cette demande vient d’un autre serveur que celui affiché ici. Change de serveur avant de créer la soirée."] : []),
         ...(prefill.gameId && !gameId ? ["Le jeu demandé n’est pas dans les bibliothèques de ce serveur."] : []),
         ...(guestIds.length < prefill.guestIds.length ? ["Un ou plusieurs invités demandés ne sont pas dans ce serveur."] : []),
         ...(prefill.date && !date ? ["La date demandée est passée. Choisis-en une autre."] : []),
@@ -54,7 +55,9 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   }
 
   return <AssistantView
+    key={communityId}
     initialDraft={draft}
+    initialError={wrongServer ? "Cette demande vient d’un autre serveur que celui affiché ici. Change de serveur, puis rouvre le lien." : null}
     form={{ games, potes, teamOptions, minDate, visibilityEnabled: sessionVisibilityEnabled(), tagOptions: tags.map(({ id, name }) => ({ id, name, color: tagColor(name) })) }}
   />;
 }

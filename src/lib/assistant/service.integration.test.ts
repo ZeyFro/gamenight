@@ -103,6 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)("assistant : Postgres local", () => {
     expect(await names("à quoi on joue avec Paul et Zoé ?")).toEqual(["Lethal Company"]);
     expect(await names("à quoi on joue à 4 avec Paul ?")).toEqual(["Lethal Company"]);
     expect(await names("à quoi on joue à 5 avec Paul ?")).toEqual([]);
+    expect(await names("à quoi on joue avec Paul, sans Lethal Company ?")).toEqual(["It Takes Two"]);
   });
 
   it("sans nom, prend les personnes disponibles ce soir, jamais un joueur masqué", async () => {
@@ -113,6 +114,28 @@ describe.skipIf(!TEST_DATABASE_URL)("assistant : Postgres local", () => {
     expect(reply).toMatchObject({ kind: "play", text: expect.stringContaining("Dispos ce soir : Paul.") });
     expect(JSON.stringify(reply)).not.toContain("Fantôme");
     if (reply.kind === "play") expect(reply.games[0].prepareHref).toContain("date=2026-11-25");
+  });
+
+  it("« ce soir sans Paul » ne compte pas Paul, même disponible", async () => {
+    for (const name of ["paul", "zoé"]) await db.weeklyAvailability.create({ data: { userId: ids[name], dayOfWeek: 3, startTime: "20:00", endTime: "23:30" } });
+    const reply = await ask("à quoi on joue ce soir sans Paul ?");
+    expect(reply).toMatchObject({ kind: "play", text: expect.stringContaining("Dispos ce soir : Zoé.") });
+    expect(JSON.stringify(reply)).not.toContain(ids.paul);
+  });
+
+  it("un lien venu d'un autre serveur ne laisse rien créer ici", async () => {
+    currentUser.mockResolvedValue(await db.user.findUnique({ where: { id: ids.alice } }));
+    activeCommunity.mockResolvedValue(ids.on);
+    const { default: Page } = await import("@/app/assistant/page");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const html = async (serveur: string) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ soiree: "1", jeu: ids.lethal, avec: ids.paul, serveur }) }));
+    expect(await html(ids.on)).toContain("Créer la soirée</button>");
+    for (const serveur of [ids.off, "inconnu"]) {
+      const other = await html(serveur);
+      expect(other).toContain("autre serveur");
+      expect(other).not.toContain("Créer la soirée");
+      expect(other).not.toContain('name="gameId"');
+    }
   });
 
   it("borne le texte et le débit", async () => {
