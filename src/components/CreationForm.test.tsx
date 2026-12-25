@@ -38,3 +38,12 @@ it("un nouveau formulaire obtient une nouvelle clé pour une création volontair
   await waitFor(() => expect(keys).toHaveLength(2));
   expect(keys[1]).not.toBe(keys[0]);
 });
+
+it("refus renvoyé par le serveur : message affiché et saisie conservée", async () => {
+  const action = vi.fn(async () => ({ error: "Pas de salon d'annonce." }));
+  render(<CreationForm action={action}><input name="name" aria-label="Nom" defaultValue="" /><button type="submit">Créer</button></CreationForm>);
+  fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Ma soirée" } });
+  fireEvent.click(screen.getByText("Créer"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Pas de salon d'annonce."));
+  expect((screen.getByLabelText("Nom") as HTMLInputElement).value).toBe("Ma soirée");
+});
