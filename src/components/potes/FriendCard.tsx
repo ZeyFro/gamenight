@@ -65,7 +65,7 @@ export function FriendCard({ card, friendName }: { card: FriendCardData; friendN
         })}
       </ol>
       <p className="mt-2 text-xs text-muted">
-        Compte les jours où vos résultats ont été confirmés à la même soirée. Un palier atteint ne se perd pas en cas d’absence.
+        Compte les soirées passées où vos résultats ont été confirmés, au plus une par jour de saisie. Un palier atteint ne se perd pas en cas d’absence.
       </p>
       {card.titles && card.tierIndex > 0 && (
         <Link href="/profil/personnalisation" className="gn-touch-target relative mt-2 inline-block text-sm text-accent hover:underline">

@@ -12,6 +12,11 @@ Les jours (heure de Paris) où les deux ont un résultat confirmé (`SessionResu
 soirée, dans la communauté affichée. Une soirée effacée par le nettoyage reste reconnue par sa date et son jeu. Une
 soirée sans résultats saisis, annulée, ou d'un autre serveur ne compte pas. Plusieurs soirées le même jour : une seule.
 
+Contre la fabrication de soirées (choix prudent, à valider par Maxime) :
+- un résultat saisi avant la date de la soirée ne compte jamais (date comparée à l'heure de Paris de la saisie) ;
+- au plus un jour compté par jour de saisie : qui saisit dix vieilles soirées d'un coup n'en gagne qu'une. Des soirées
+  réellement jouées mais saisies en retard et groupées sont donc sous-comptées, sans rattrapage.
+
 ## Paliers (valeurs proposées, à valider)
 
 | Soirées | Palier | Titre gagné par les deux |

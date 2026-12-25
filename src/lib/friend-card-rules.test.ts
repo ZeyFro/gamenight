@@ -3,7 +3,12 @@ import { FRIEND_TIERS, friendTierIndex, isClosedDuoReward, isFriendCardEnabled, 
 import { earnedKeysFor, getProfileCosmetic, profileRotationItems } from "./profile-cosmetics";
 
 const on = { FRIEND_CARD_ENABLED: "true", POTES_FRIENDS_ENABLED: "true" } as unknown as NodeJS.ProcessEnv;
-const result = (sessionId: string | null, iso: string | null, gameId = "g"): PlayedResult => ({ sessionId, gameId, at: iso ? new Date(iso) : null });
+const DAY = 24 * 60 * 60 * 1000;
+/** Saisi le lendemain de la soirée, sauf date de saisie imposée. */
+const result = (sessionId: string | null, iso: string | null, gameId = "g", entered?: string): PlayedResult => {
+  const at = iso ? new Date(iso) : null;
+  return { sessionId, gameId, at, enteredAt: entered ? new Date(entered) : new Date((at?.getTime() ?? 0) + DAY) };
+};
 const titleIds = FRIEND_TIERS.flatMap((tier) => tier.titleId ?? []);
 
 describe("carte d'amitié (R09)", () => {
@@ -33,6 +38,25 @@ describe("carte d'amitié (R09)", () => {
       result(null, "2026-01-10T20:00:00Z", "valheim"), result(null, "2026-01-11T20:00:00Z", "rust"), result(null, null),
     ];
     expect(sharedEveningDays(mine, theirs)).toEqual(["2026-01-10", "2026-03-01", "2026-03-02"]);
+  });
+
+  it("date future à la saisie = 0, jugée à l'heure de Paris", () => {
+    const rows = (at: string, entered: string) => [result("s", at, "g", entered)];
+    const count = (at: string, entered: string) => sharedEveningDays(rows(at, entered), rows(at, entered)).length;
+    expect(count("2026-06-20T20:00:00Z", "2026-06-01T12:00:00Z")).toBe(0);
+    // 20 h à Paris en juin : saisi à 17 h 59 UTC (19 h 59 à Paris) c'est trop tôt, à 18 h 01 UTC c'est passé.
+    expect(count("2026-06-20T20:00:00Z", "2026-06-20T17:59:00Z")).toBe(0);
+    expect(count("2026-06-20T20:00:00Z", "2026-06-20T18:01:00Z")).toBe(1);
+  });
+
+  it("saisies groupées : un seul jour compté par jour de saisie, le même pour les deux", () => {
+    const batch = Array.from({ length: 36 }, (_, i) => result(`b${i}`, new Date(Date.UTC(2026, 0, i + 1, 20)).toISOString(), "g", "2026-03-01T10:00:00Z"));
+    expect(sharedEveningDays(batch, batch)).toEqual(["2026-02-05"]);
+    // Résultats du même enregistrement à cheval sur minuit (Paris) : la saisie la plus tardive fait foi, dans les deux sens.
+    const a = [result("x", "2026-01-01T20:00:00Z", "g", "2026-03-01T22:59:59Z"), result("y", "2026-01-02T20:00:00Z", "g", "2026-03-01T23:00:00Z")];
+    const b = [result("x", "2026-01-01T20:00:00Z", "g", "2026-03-01T23:00:00Z"), result("y", "2026-01-02T20:00:00Z", "g", "2026-03-01T23:00:00Z")];
+    expect(sharedEveningDays(a, b)).toEqual(sharedEveningDays(b, a));
+    expect(sharedEveningDays(a, b)).toEqual(["2026-01-02"]);
   });
 
   it("titres en duo : gagnés seulement, jamais en vente ni donnés par la synchronisation générale", () => {

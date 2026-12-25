@@ -39,8 +39,8 @@ export async function loadFriendCard(viewerId: string, friendId: string, now: Da
   const read = async (userId: string) =>
     (await scopedDb.sessionResult.findMany({
       where: { userId },
-      select: { sessionId: true, gameId: true, sessionDate: true, session: { select: { date: true } } },
-    })).map((row) => ({ sessionId: row.sessionId, gameId: row.gameId, at: row.sessionDate ?? row.session?.date ?? null }));
+      select: { sessionId: true, gameId: true, sessionDate: true, createdAt: true, session: { select: { date: true } } },
+    })).map((row) => ({ sessionId: row.sessionId, gameId: row.gameId, at: row.sessionDate ?? row.session?.date ?? null, enteredAt: row.createdAt }));
   const days = sharedEveningDays(await read(viewerId), await read(friendId));
 
   const tierIndex = friendTierIndex(days.length);

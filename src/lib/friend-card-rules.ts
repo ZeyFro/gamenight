@@ -1,4 +1,5 @@
 import { isFriendsEnabled } from "@/lib/friends-rules";
+import { toWallClock } from "@/lib/wallclock";
 import type { ProfileCosmetic } from "@/lib/profile-cosmetics";
 
 /**
@@ -21,21 +22,38 @@ export function friendTierIndex(evenings: number): number {
   return FRIEND_TIERS.reduce((best, tier, index) => (evenings >= tier.min ? index : best), 0);
 }
 
-/** Un résultat de soirée confirmé. `day` : jour à l'heure de Paris (`AAAA-MM-JJ`), la date de soirée étant une heure murale. */
-export type PlayedResult = { sessionId: string | null; gameId: string | null; at: Date | null };
+/** Un résultat de soirée confirmé : `at` = date de la soirée (heure murale de Paris), `enteredAt` = instant de la saisie. */
+export type PlayedResult = { sessionId: string | null; gameId: string | null; at: Date | null; enteredAt: Date };
+
+const dayOf = (wall: Date) => wall.toISOString().slice(0, 10);
 
 /**
- * Jours distincts où les deux ont un résultat à la MÊME soirée. Soirée effacée par le nettoyage (`sessionId` nul) :
- * reconnue par sa date et son jeu. Un jour compte une fois, pour que créer des soirées à la chaîne ne serve à rien.
+ * Jours (heure de Paris) où les deux ont un résultat à la MÊME soirée. Soirée effacée par le nettoyage (`sessionId` nul) :
+ * reconnue par sa date et son jeu. Contre la fabrication de soirées, choix prudent :
+ * - un résultat saisi avant la date de la soirée ne compte pas ;
+ * - au plus un jour compté par jour de saisie (le plus récent) ;
+ * - un jour de soirée compte une fois.
  */
 export function sharedEveningDays(mine: readonly PlayedResult[], theirs: readonly PlayedResult[]): string[] {
-  const key = (row: PlayedResult) => row.sessionId ?? (row.at ? `${row.at.getTime()}:${row.gameId}` : null);
-  const keys = new Set(theirs.flatMap((row) => key(row) ?? []));
-  const days = mine.flatMap((row) => {
-    const own = key(row);
-    return own && keys.has(own) && row.at ? [row.at.toISOString().slice(0, 10)] : [];
+  const played = (rows: readonly PlayedResult[]) => rows.flatMap((row) => {
+    const entered = toWallClock(row.enteredAt);
+    if (!row.at || row.at >= entered) return [];
+    return [{ key: row.sessionId ?? `${row.at.getTime()}:${row.gameId}`, day: dayOf(row.at), entryDay: dayOf(entered) }];
   });
-  return [...new Set(days)].sort();
+  const other = new Map(played(theirs).map((row) => [row.key, row.entryDay]));
+  const shared = played(mine).flatMap(({ key, day, entryDay }) => {
+    const theirDay = other.get(key);
+    // La plus tardive des deux saisies : les deux amis obtiennent ainsi le même compte.
+    return theirDay ? [{ day, entryDay: theirDay > entryDay ? theirDay : entryDay }] : [];
+  });
+  const days = new Set<string>();
+  const entries = new Set<string>();
+  for (const { day, entryDay } of shared.sort((a, b) => b.day.localeCompare(a.day) || a.entryDay.localeCompare(b.entryDay))) {
+    if (days.has(day) || entries.has(entryDay)) continue;
+    days.add(day);
+    entries.add(entryDay);
+  }
+  return [...days].sort();
 }
 
 /** Titre en duo alors que la carte est éteinte : à ne pas annoncer (un titre déjà gagné reste possédé). */

@@ -59,7 +59,7 @@ describe.skipIf(!url)("Carte d'amitié (Postgres)", () => {
 
   /** Soirées effacées (sessionId nul) jouées ensemble, une par jour de janvier. */
   async function play(days: number, communityId: string = community, withFriend = "you") {
-    const data = Array.from({ length: days }, (_, i) => ["me", withFriend].map((name) => ({ userId: id(name), communityId, gameId: "g", sessionDate: new Date(Date.UTC(2026, 0, i + 1, 20)) }))).flat();
+    const data = Array.from({ length: days }, (_, i) => ["me", withFriend].map((name) => ({ userId: id(name), communityId, gameId: "g", sessionDate: new Date(Date.UTC(2026, 0, i + 1, 20)), createdAt: new Date(Date.UTC(2026, 0, i + 2, 12)) }))).flat();
     await db.sessionResult.createMany({ data });
   }
   const keys = async (name: string) => (await db.profileEntitlement.findMany({ where: { userId: id(name) }, orderBy: { key: "asc" } })).map((row) => row.key);
@@ -75,6 +75,17 @@ describe.skipIf(!url)("Carte d'amitié (Postgres)", () => {
     for (const card of cards) expect(card).toMatchObject({ evenings: 10, tierIndex: 2, lastDay: "2026-01-10" });
     for (const name of ["me", "you"]) expect(await keys(name)).toEqual(["ptitle-duo-binome", "ptitle-duo-compagnons"]);
     expect((await db.profileEntitlement.findFirst({ where: { userId: id("me") } }))?.reason).toBe("carte d'amitié");
+  });
+
+  it.each([
+    ["date future à la saisie", 0, (i: number) => new Date(Date.UTC(2026, 5, i + 1, 20)), () => new Date("2026-03-01T10:00:00Z")],
+    ["saisies groupées le même jour", 1, (i: number) => new Date(Date.UTC(2026, 0, i + 1, 20)), () => new Date("2026-03-01T10:00:00Z")],
+  ])("%s : %i soirée comptée, aucun titre", async (_label, evenings, sessionDate, createdAt) => {
+    await db.sessionResult.createMany({
+      data: Array.from({ length: 36 }, (_, i) => ["me", "you"].map((name) => ({ userId: id(name), communityId: community, gameId: "g", sessionDate: sessionDate(i), createdAt: createdAt() }))).flat(),
+    });
+    expect(await lib.loadFriendCard(id("me"), id("you"))).toMatchObject({ evenings, tierIndex: 0 });
+    expect(await db.profileEntitlement.count({ where: { userId: users } })).toBe(0);
   });
 
   it("ne redonne pas un titre révoqué", async () => {
