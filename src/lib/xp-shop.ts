@@ -4,6 +4,7 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { isProfileCustomizationEnabled, profileShopPrice } from "@/lib/profile-cosmetics";
+import { closedShelfForItem } from "@/lib/shop/grade-shelves";
 
 // Défaut Prisma : 5 s, puis erreur 500 à l'expiration ; même marge que les autres transactions interactives.
 const SHOP_TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
@@ -69,6 +70,7 @@ export async function getShopState(userId: string, communityId: string) {
   ]);
   return {
     balance: stats?.xpBalance ?? 0,
+    xpLifetime: stats?.xpLifetime ?? 0,
     ownedIds: new Set(owned.map((item) => item.itemId)),
     equipped: {
       TITLE: stats?.equippedTitleId ?? null,
@@ -148,8 +150,10 @@ export async function buyShopItem(userId: string, communityId: string, itemId: s
 
     const stats = await tx.communityMemberStats.findUniqueOrThrow({
       where: { communityId_userId: { communityId, userId } },
-      select: { xpBalance: true },
+      select: { xpBalance: true, xpLifetime: true },
     });
+    // Rayon fermé par le grade (V08) : refusé avant tout débit.
+    if (closedShelfForItem(itemId, stats.xpLifetime)) return "locked" as const;
     if (stats.xpBalance < item.price) return "insufficient" as const;
 
     await tx.communityMemberStats.update({
