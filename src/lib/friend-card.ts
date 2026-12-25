@@ -28,7 +28,7 @@ export async function loadFriendCard(viewerId: string, friendId: string, now: Da
   if ((await getPoteAccess(viewerId, friendId)) !== "friend") return null;
   const communityId = await writeCommunityIdForUser(viewerId);
   if (!communityId) return null;
-  const pair = [viewerId, friendId];
+  const pair = [viewerId, friendId].sort(); // même ordre pour les deux : sinon interblocage à l'insertion des titres
   const [members, friendship] = await Promise.all([
     prisma.membership.count({ where: { communityId, userId: { in: pair }, status: "ACTIVE" } }),
     prisma.friendship.findUnique({ where: { pairKey: friendPairKey(viewerId, friendId) }, select: { status: true, respondedAt: true } }),
