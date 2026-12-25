@@ -9,9 +9,11 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
   redirect: (path: string) => { throw new Error(`REDIRECT ${path}`); },
 }));
+import type { ReactElement } from "react";
+import { V6CardsPage } from "@/components/v6/V6CardsPage";
 import BoostersPage from "./page";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 it("interrupteur éteint : la page n'existe pas", async () => {
   mocks.screen.mockResolvedValue({ state: "disabled" });
@@ -28,6 +30,15 @@ it("membre : la page s'affiche", async () => {
   mocks.screen.mockResolvedValue({ state: "ok", boosters: 0 });
   mocks.user.mockResolvedValue({ soundEnabled: false });
   await expect(BoostersPage()).resolves.toBeTruthy();
+});
+
+it("V6 : même cadre que l'Album ; éteinte, mise en page inchangée", async () => {
+  mocks.screen.mockResolvedValue({ state: "ok", boosters: 0 });
+  mocks.user.mockResolvedValue(null);
+  vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+  expect(((await BoostersPage()) as ReactElement<{ className: string }>).props.className).toContain("max-w-5xl");
+  vi.stubEnv("V6_ENABLED", "true");
+  expect(((await BoostersPage()) as ReactElement).type).toBe(V6CardsPage);
 });
 
 it("l'animation n'est jamais importée avec la page, seulement au moment d'ouvrir", () => {

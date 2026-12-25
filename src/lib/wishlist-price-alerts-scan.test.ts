@@ -66,6 +66,7 @@ describe("checkWishlistSteamPriceAlerts", () => {
 
   it("fetches the France quote and atomically notifies the proposer and interested voters", async () => {
     await expect(checkWishlistSteamPriceAlerts()).resolves.toMatchObject({ checked: 1, notified: 1, skipped: null });
+    expect(mocks.release).toHaveBeenCalledWith("lock", "wishlist-price-alerts");
     expect(mocks.fetch).toHaveBeenCalledWith(123, expect.objectContaining({ countryCode: "fr" }));
     expect(mocks.createNotifications).toHaveBeenCalledWith({
       data: [

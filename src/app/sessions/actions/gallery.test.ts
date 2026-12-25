@@ -129,6 +129,7 @@ describe("session gallery video uploads", () => {
 
     await expect(uploadSessionGalleryImageAction(form)).rejects.toThrow("REDIRECT:/sessions/session-1?gallery=ok");
     expect(mocks.put).toHaveBeenCalledWith(expect.stringMatching(/^sessions\/session-1\//), mp4, {
+      abortSignal: expect.any(AbortSignal),
       access: "private",
       token: "private-test-token",
       contentType: "video/mp4",
@@ -221,7 +222,7 @@ describe("session gallery video uploads", () => {
     form.set("consent", "on");
     await expect(uploadSessionGalleryImageAction(form)).rejects.toThrow("REDIRECT:/sessions/session-1?gallery=echec");
     expect(mocks.galleryCreate).not.toHaveBeenCalled();
-    expect(mocks.del).toHaveBeenCalledWith("sessions/session-1/clip", { token: "private-test-token" });
+    expect(mocks.del).toHaveBeenCalledWith("sessions/session-1/clip", { token: "private-test-token", abortSignal: expect.any(AbortSignal) });
   });
 
   it("refuses a creator whose community membership is revoked during upload, even with isolation off", async () => {
@@ -237,7 +238,7 @@ describe("session gallery video uploads", () => {
 
     await expect(uploadSessionGalleryImageAction(form)).rejects.toThrow("REDIRECT:/sessions/session-1?gallery=echec");
     expect(mocks.galleryCreate).not.toHaveBeenCalled();
-    expect(mocks.del).toHaveBeenCalledWith("sessions/session-1/clip", { token: "private-test-token" });
+    expect(mocks.del).toHaveBeenCalledWith("sessions/session-1/clip", { token: "private-test-token", abortSignal: expect.any(AbortSignal) });
   });
 
   it("rechecks the eight-media limit after upload before storing a ninth item", async () => {

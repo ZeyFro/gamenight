@@ -20,7 +20,14 @@
 - Fait : hors Vercel, les liens Discord reprennent `AUTH_URL` si elle est en HTTPS.
 - Fait : `GAMENIGHT_RUNTIME_MODE` dit si le serveur maison a le droit d'envoyer (voir « Mode isolé » ci-dessous).
 - Images (galerie, preuves, bannières) : elles restent dans Vercel Blob ; le serveur maison a besoin du jeton Blob. Pas d'équivalent local.
-- Restent les points « à adapter » de l'[audit](AUDIT_SERVEUR_MAISON_20261220.md).
+- Fait (24/12) : délais sur tous les appels sortants, bail des crons renouvelé, 10 connexions PostgreSQL, aucune adresse `localhost` envoyée. Détail et reste à prouver sur la machine : [audit, § 8](AUDIT_SERVEUR_MAISON_20261220.md#8-état-au-24122026-lot-h04).
+- Réglages propres au serveur, tous facultatifs :
+
+| Variable | Valeur | Effet |
+|---|---|---|
+| `GAMENIGHT_LISTEN_HOST` | `0.0.0.0` dans un conteneur, sinon rien | Interface d'écoute ; `127.0.0.1` par défaut |
+| `GAMENIGHT_MIGRATION_GATE` | `strict` | Refuse de démarrer si une migration manque dans la base |
+| `HOSTING_STORAGE_LIMIT_BYTES` | taille allouée à la base | Sans elle, aucune alerte de stockage en `native` |
 
 ## Mode isolé (`GAMENIGHT_RUNTIME_MODE`)
 Lu **hors Vercel seulement** ; Vercel garde son comportement. Règle unique : `src/lib/preview-safety.ts`.

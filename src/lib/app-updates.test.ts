@@ -1,0 +1,82 @@
+import { existsSync, readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { APP_UPDATES, getAppUpdates, isWhatsNewWindowEnabled, visibleAppUpdates, type AppUpdate } from "./app-updates";
+
+afterEach(() => vi.unstubAllEnvs());
+const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED", "SEASON_PASS_ENABLED", "IDEA_BOX_ENABLED"];
+const light = (...on: string[]) => { for (const name of FLAGS) vi.stubEnv(name, on.includes(name) ? "true" : ""); };
+const WINDOW = FLAGS.slice(0, 3);
+const OLD = new Date("2026-01-01T00:00:00Z");
+const hrefs = () => getAppUpdates(OLD)?.updates[0].cards.map(({ href }) => href);
+
+describe("interrupteur", () => {
+  it("exige exactement `true` et la V6 allumée", () => {
+    const on = { NEW_DESIGN_ENABLED: "true", V6_ENABLED: "true", WHATS_NEW_WINDOW_ENABLED: "true" };
+    expect(isWhatsNewWindowEnabled(on)).toBe(true);
+    for (const value of [undefined, "", "1", "TRUE", "false"]) expect(isWhatsNewWindowEnabled({ ...on, WHATS_NEW_WINDOW_ENABLED: value })).toBe(false);
+    expect(isWhatsNewWindowEnabled({ ...on, V6_ENABLED: undefined })).toBe(false);
+    expect(isWhatsNewWindowEnabled({ ...on, NEW_DESIGN_ENABLED: undefined })).toBe(false);
+  });
+  it("éteint : rien n'est transmis au cadre", () => {
+    light("NEW_DESIGN_ENABLED", "V6_ENABLED", "TCG_ENABLED");
+    expect(getAppUpdates(OLD)).toBeNull();
+  });
+});
+
+describe("cartes affichées", () => {
+  it("n'annonce jamais une fonction éteinte", () => {
+    light(...WINDOW);
+    expect(hrefs()).toEqual(["/apparence", "/profil"]);
+    light(...WINDOW, "MISSIONS_ENABLED");
+    expect(hrefs()).toEqual(["/apparence", "/missions", "/profil"]);
+    light(...WINDOW, "SEASON_PASS_ENABLED");
+    expect(hrefs()).toEqual(["/apparence", "/profil", "/pass"]);
+    light(...WINDOW, "IDEA_BOX_ENABLED");
+    expect(hrefs()).toEqual(["/apparence", "/profil", "/idees"]);
+    light(...FLAGS);
+    expect(hrefs()).toEqual(["/apparence", "/cartes", "/cartes/atelier", "/missions", "/profil/boutique", "/profil", "/pass", "/idees"]);
+  });
+  it("saute une mise à jour sans carte visible et n'envoie pas l'interrupteur au navigateur", () => {
+    const update = (id: string, requires?: "cards"): AppUpdate => ({ id, publishedAt: "2026-12-23T23:30:00.000Z", title: id, intro: "", cards: [{ title: "a", text: "b", href: "/", icon: "profil", requires }] });
+    const views = visibleAppUpdates([update("fermee", "cards"), update("ouverte")], () => false);
+    expect(views.map(({ id }) => id)).toEqual(["ouverte"]);
+    expect(views[0].cards[0]).not.toHaveProperty("requires");
+    // Heure de Paris : 23 h 30 UTC, c'est déjà le lendemain.
+    expect(views[0]).toMatchObject({ day: "2026-12-24", dateLabel: "24 décembre 2026" });
+  });
+});
+
+it("compte créé le jour de la mise à jour ou après : la fenêtre ne s'impose pas", () => {
+  light(...WINDOW);
+  const { publishedAt } = APP_UPDATES[0];
+  const day = 24 * 60 * 60 * 1000;
+  expect(getAppUpdates(new Date(Date.parse(publishedAt) - day))?.newcomer).toBe(false);
+  expect(getAppUpdates(new Date(publishedAt))?.newcomer).toBe(true);
+  expect(getAppUpdates(new Date(Date.parse(publishedAt) + day))?.newcomer).toBe(true);
+});
+
+it("liste : identifiants et dates uniques, de la plus récente à la plus ancienne, une page par carte", () => {
+  expect(new Set(APP_UPDATES.map(({ id }) => id)).size).toBe(APP_UPDATES.length);
+  const dates = APP_UPDATES.map(({ publishedAt }) => publishedAt);
+  expect(dates.map((date) => new Date(date).toISOString())).toEqual(dates);
+  expect([...new Set(dates)].sort().reverse()).toEqual(dates);
+  for (const { cards } of APP_UPDATES) expect(new Set(cards.map(({ href }) => href)).size).toBe(cards.length);
+});
+
+it("chaque carte mène à une page de l'app", () => {
+  // Pages livrées par #1032 et #1034, à fusionner avant cette PR.
+  const pending = ["/pass", "/idees"];
+  const missing = APP_UPDATES.flatMap(({ cards }) => cards.map(({ href }) => href)).filter((href) => !existsSync(`src/app${href}/page.tsx`));
+  expect(missing.filter((href) => !pending.includes(href))).toEqual([]);
+});
+
+it("aucun appel Discord ni lecture en base", () => {
+  for (const file of ["src/lib/app-updates.ts", "src/lib/app-updates-seen.ts", "src/components/v6/V6Updates.tsx"]) {
+    expect(readFileSync(file, "utf8")).not.toMatch(/from "[^"]*(discord|prisma|notification)[^"]*"/i);
+  }
+});
+
+it("la mise à jour V6 est datée du 24 décembre 2026, heure de Paris", () => {
+  light(...WINDOW);
+  expect(getAppUpdates(OLD)?.updates.find(({ id }) => id === "2026-12-v6")).toMatchObject({ day: "2026-12-24", dateLabel: "24 décembre 2026" });
+});

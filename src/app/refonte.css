@@ -109,6 +109,13 @@ doigt, sans la barre de défilement native qui mangeait une ligne. */
 .gn-xp-inner h2 { font-size:28px; letter-spacing:-.035em; margin:9px 0; }
 .gn-xp-inner p { font-size:13px; color:var(--muted); }
 .gn-profile-cover { border:2px solid var(--border); border-radius:12px; box-shadow:var(--gn-shadow); }
+/* Téléphone : les boutons passent sur trois lignes. La bannière grandit avec eux au lieu de les couper, et garde 64 px libres pour l'avatar qui remonte dessus. */
+@media(max-width:639px) {
+  .gn-profile-cover { display:grid; }
+  .gn-profile-cover > :is(.banner-ken-burns,.pc-root,.gn-profile-cover-actions) { grid-area:1/1; }
+  .gn-profile-cover > .banner-ken-burns,.gn-profile-cover .pc-banner-tall { height:100%; min-height:10rem; margin-top:0; }
+  .gn-profile-cover > .gn-profile-cover-actions { position:relative; inset:auto; max-width:none; align-content:flex-start; padding:1rem 1rem 4rem; }
+}
 .gn-profile-shell { padding-top:32px; }
 .gn-stat-card { padding:22px 14px; box-shadow:var(--gn-shadow); }
 .gn-stat-card>span:first-child { font-size:28px; }

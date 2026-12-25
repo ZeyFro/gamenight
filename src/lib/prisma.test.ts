@@ -60,7 +60,7 @@ describe("destination Prisma de recette locale", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("DATABASE_DRIVER", "native");
     await import("./prisma");
-    expect(mocks.client).toHaveBeenCalledWith({});
+    expect(mocks.client).toHaveBeenCalledWith({ datasourceUrl: "postgresql://unused.invalid/app?connection_limit=10" });
     expect(mocks.neon).not.toHaveBeenCalled();
   });
 
