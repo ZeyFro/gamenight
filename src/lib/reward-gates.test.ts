@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 import { getProfileCosmetic } from "./profile-cosmetics";
-import { isClosedReward, isTowerCosmeticsEnabled } from "./reward-gates";
+import { isClosedReward } from "./reward-gates";
+import { isTowerCosmeticsEnabled } from "./tower-cosmetics-flag";
 
 const closed = (id: string, day = "2027-01-10T12:00:00Z") => isClosedReward(getProfileCosmetic(id)!, new Date(day));
 beforeEach(() => { vi.stubEnv("TOWER_COSMETICS_ENABLED", ""); vi.stubEnv("SEASON_PASS_ENABLED", ""); });
