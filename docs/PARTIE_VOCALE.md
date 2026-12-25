@@ -4,6 +4,8 @@ Interrupteur `VOICE_PARTY_ENABLED` : exactement `true`, **éteint par défaut**.
 
 ## Règle
 Pendant une soirée, au moins 2 membres ayant donné leur accord vocal, dans le même salon, forment une partie.
+- Tous les joueurs d'une partie se sont croisés deux à deux : A avec B puis B avec C font deux parties.
+- Une partie n'apparaît qu'une fois terminée (le vocal n'est enregistré qu'au départ du salon).
 - Chaque joueur compté a passé au moins 15 minutes avec un autre joueur compté.
 - Une coupure de 5 minutes au plus ne coupe pas la partie ; la coupure n'est pas comptée.
 - La durée affichée est un minimum (mesures partielles et lacunes non estimées).
@@ -19,7 +21,8 @@ Comptent seulement les membres actifs du serveur de la soirée. Un profil masqu�
 
 ## Qui voit quoi
 Sur la page de la soirée, dans « Présence vocale Discord ». Le créateur et les admins invités voient les noms ; un autre invité ne
-voit que les parties où il était, avec le nombre d'autres membres.
+voit que les parties où il était, avec le début, la durée et le nombre de membres de son seul temps de présence.
+Allumé, le texte d'accord précise que les mesures servent aussi à savoir qui était avec qui.
 
 ## XP
 **Aucune.** La collecte n'existe que pendant une soirée, qui donne déjà son XP : aucun gain en plus, donc aucun doublon possible

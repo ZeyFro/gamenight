@@ -103,6 +103,14 @@ describe.skipIf(!TEST_DATABASE_URL)("partie détectée en vocal (Postgres)", () 
     expect(await presence.readSessionVoicePresence(SESSION, id("outsider"))).toBeNull();
   });
 
+  it("arrivée tardive : l'invité ne lit rien d'avant son arrivée", async () => {
+    await consent("chloe");
+    await evening();
+    expect(await visit("chloe", 35, 15)).toBe(true);
+    expect(await parties("chloe")).toEqual([{ startedAt: new Date(now - 35 * MIN), seconds: 1200, players: 3, names: [] }]);
+    expect(await parties("alice")).toMatchObject([{ startedAt: new Date(now - 50 * MIN), seconds: 2100, players: 3 }]);
+  });
+
   it("retrait de l'accord : la partie disparaît pour tout le monde", async () => {
     await evening();
     expect(await presence.withdrawSessionVoiceConsent(SESSION, id("bob"))).toBe(true);

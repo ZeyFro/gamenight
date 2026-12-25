@@ -36,39 +36,62 @@ function sharedSegments(spans: readonly Span[]): Segment[] {
   return segments;
 }
 
-function partiesOfChannel(spans: readonly Span[]): VoiceParty[] {
-  const groups: Segment[][] = [];
-  for (const segment of sharedSegments(spans)) {
-    const last = groups.at(-1);
-    if (last && segment.from - last[last.length - 1].to <= VOICE_PARTY_MAX_BREAK_MINUTES * 60_000) last.push(segment);
-    else groups.push([segment]);
+const pairs = (users: readonly string[]) => users.flatMap((a, i) => users.slice(i + 1).map(b => JSON.stringify([a, b].sort())));
+
+/**
+ * Une tranche rejoint une partie seulement après une coupure courte ET si tous ses joueurs, anciens et nouveaux, se sont
+ * croisés deux à deux : personne n'est listé avec quelqu'un qu'il n'a jamais rencontré (A avec B, puis B avec C : deux parties).
+ */
+function groupSegments(segments: readonly Segment[]): Segment[][] {
+  const groups: { segments: Segment[]; users: Set<string>; met: Set<string> }[] = [];
+  for (const segment of segments) {
+    const met = pairs(segment.users);
+    const group = groups.find(g => {
+      if (segment.from - g.segments[g.segments.length - 1].to > VOICE_PARTY_MAX_BREAK_MINUTES * 60_000) return false;
+      const known = new Set([...g.met, ...met]);
+      return pairs([...new Set([...g.users, ...segment.users])]).every(pair => known.has(pair));
+    });
+    if (group) {
+      group.segments.push(segment);
+      for (const userId of segment.users) group.users.add(userId);
+      for (const pair of met) group.met.add(pair);
+    } else {
+      groups.push({ segments: [segment], users: new Set(segment.users), met: new Set(met) });
+    }
   }
-  return groups.flatMap(group => {
+  return groups.map(g => g.segments);
+}
+
+/** `viewerId` : début, durée et joueurs sont alors bornés aux tranches où cette personne était présente. */
+function partiesOf(segments: readonly Segment[], viewerId?: string): VoiceParty[] {
+  return groupSegments(segments).flatMap(group => {
     const totals = new Map<string, number>();
     for (const segment of group) {
       for (const userId of segment.users) totals.set(userId, (totals.get(userId) ?? 0) + segment.to - segment.from);
     }
-    const kept = [...totals].filter(([, ms]) => ms >= VOICE_PARTY_MIN_MINUTES * 60_000).map(([userId]) => userId);
-    if (kept.length < 2) return [];
-    const from = group[0].from;
-    const to = group[group.length - 1].to;
+    const kept = new Set([...totals].filter(([, ms]) => ms >= VOICE_PARTY_MIN_MINUTES * 60_000).map(([userId]) => userId));
+    if (kept.size < 2) return [];
     // Un passage trop court est écarté, puis on recompte sans lui : ses tranches ne doivent pas gonfler la partie des autres.
-    if (kept.length < totals.size) {
-      return partiesOfChannel(spans
-        .filter(s => kept.includes(s.userId) && s.to > from && s.from < to)
-        .map(s => ({ userId: s.userId, from: Math.max(s.from, from), to: Math.min(s.to, to) })));
+    if (kept.size < totals.size) {
+      return partiesOf(group.map(s => ({ ...s, users: s.users.filter(u => kept.has(u)) })).filter(s => s.users.length >= 2), viewerId);
     }
-    const seconds = Math.floor(group.reduce((sum, s) => sum + s.to - s.from, 0) / 1_000);
-    return [{ startedAt: new Date(from), endedAt: new Date(to), seconds, userIds: kept.sort() }];
+    const seen = viewerId ? group.filter(s => s.users.includes(viewerId)) : group;
+    if (!seen.length) return [];
+    return [{
+      startedAt: new Date(seen[0].from),
+      endedAt: new Date(seen[seen.length - 1].to),
+      seconds: Math.floor(seen.reduce((sum, s) => sum + s.to - s.from, 0) / 1_000),
+      userIds: [...new Set(seen.flatMap(s => s.users))].sort(),
+    }];
   });
 }
 
-export function detectVoiceParties(intervals: readonly VoicePartyInterval[]): VoiceParty[] {
+export function detectVoiceParties(intervals: readonly VoicePartyInterval[], viewerId?: string): VoiceParty[] {
   const channels = new Map<string, Span[]>();
   for (const i of intervals) {
     const spans = channels.get(i.channelId) ?? [];
     spans.push({ userId: i.userId, from: i.startedAt.getTime(), to: i.endedAt.getTime() });
     channels.set(i.channelId, spans);
   }
-  return [...channels.values()].flatMap(partiesOfChannel).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  return [...channels.values()].flatMap(spans => partiesOf(sharedSegments(spans), viewerId)).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
 }

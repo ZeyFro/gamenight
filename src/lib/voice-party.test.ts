@@ -33,6 +33,23 @@ describe("partie détectée en vocal", () => {
     expect(short([iv("a", 0, 60), iv("b", 0, 10), iv("c", 10, 20)])).toEqual([]);
   });
 
+  it("ne réunit jamais des personnes qui ne se sont pas croisées", () => {
+    expect(short([iv("a", 0, 20), iv("b", 0, 40), iv("c", 20, 40)])).toEqual([["a+b", 20], ["b+c", 20]]);
+    expect(short([iv("a", 0, 20), iv("b", 0, 20), iv("c", 23, 43), iv("d", 23, 43)])).toEqual([["a+b", 20], ["c+d", 20]]);
+    // Tous se sont croisés pendant la tranche à trois : une seule partie.
+    expect(short([iv("a", 0, 30), iv("b", 0, 60), iv("c", 20, 60)])).toEqual([["a+b+c", 60]]);
+    // Un bref relais par un troisième ne coupe pas la partie des deux autres.
+    expect(short([iv("a", 0, 10), iv("a", 11, 21), iv("b", 0, 21), iv("c", 10, 11)])).toEqual([["a+b", 20]]);
+  });
+
+  it("arrivée tardive : début, durée et effectif bornés au temps de présence du lecteur", () => {
+    const evening = [iv("a", 0, 170), iv("b", 0, 120), iv("c", 100, 150)];
+    expect(detectVoiceParties(evening, "c")).toEqual([
+      { startedAt: new Date(T0 + 100 * 60_000), endedAt: new Date(T0 + 150 * 60_000), seconds: 3000, userIds: ["a", "b", "c"] },
+    ]);
+    expect(detectVoiceParties(evening, "d")).toEqual([]);
+  });
+
   it("sépare deux salons et compte chaque joueur une seule fois", () => {
     expect(short([iv("a", 0, 30), iv("a", 10, 40), iv("b", 0, 40), iv("c", 0, 20, "c2"), iv("d", 0, 20, "c2")]))
       .toEqual([["a+b", 40], ["c+d", 20]]);

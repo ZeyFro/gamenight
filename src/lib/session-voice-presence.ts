@@ -341,7 +341,7 @@ export async function readSessionVoicePresence(sessionId: string, viewerId: stri
 /**
  * R03 : parties détectées (au moins 2 accords dans le même salon). Seuls comptent les membres ACTIFS du serveur dont l'accord
  * existe encore et, pour les autres que soi, dont le profil n'est pas masqué. Même visibilité que les durées : sans droit de
- * tout lire, on ne voit que ses propres parties et le NOMBRE d'autres joueurs, jamais leurs noms. Lecture seule, aucune XP.
+ * tout lire, on ne voit que ses propres parties, bornées à son temps de présence (début, durée, NOMBRE d'autres), jamais les noms. Lecture seule, aucune XP.
  */
 async function readVoiceParties(sessionId: string, viewerId: string, communityId: string, canReadAll: boolean, now: Date) {
   const intervals = await prisma.sessionVoicePresenceInterval.findMany({
@@ -356,7 +356,7 @@ async function readVoiceParties(sessionId: string, viewerId: string, communityId
     },
     select: { userId: true, channelId: true, startedAt: true, endedAt: true },
   });
-  const found = detectVoiceParties(intervals).filter(party => canReadAll || party.userIds.includes(viewerId));
+  const found = detectVoiceParties(intervals, canReadAll ? undefined : viewerId);
   const users = canReadAll && found.length ? await prisma.user.findMany({
     where: { id: { in: found.flatMap(party => party.userIds) } },
     select: { id: true, discordName: true },
