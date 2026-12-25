@@ -12,8 +12,8 @@ tache=${1:-}
 
 methode=GET
 case "$tache" in
-  booster-sync|close-sessions|community-guild-sync|discord-thread-cleanup|free-game-discord|game-rank-import|hosting-usage|\
-  monthly-tasks|notification-executor|refresh-discord-profiles|reminders|retention-cleanup|steam-library-full-sync|\
+  booster-sync|close-sessions|community-guild-sync|discord-thread-cleanup|faction-war|free-game-discord|game-rank-import|hosting-usage|\
+  monthly-tasks|notification-executor|rank-roles-sync|refresh-discord-profiles|reminders|retention-cleanup|steam-library-full-sync|\
   steam-library-sync|team-applications|team-captain-handover|tournament-teams|tower-steam-autovalidate|tower-team-daily)
     chemin=/api/cron/$tache ;;
   game-news|steam-store) chemin=/api/backfill/$tache; methode=POST ;;
