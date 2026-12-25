@@ -42,6 +42,7 @@ describe("boutique de la semaine", () => {
     const booster: ShopCurrentOffer = { ...offer, id: "o2", kind: "BOOSTER", itemId: "tcg-booster", typeLabel: "Booster", name: "Booster de cartes", priceXp: 150, cosmetic: null, purchased: 1, limit: 3 };
     expect(render([booster])).toContain('aria-label="Booster de cartes, Booster, 150 XP · 1/3"');
     expect(render([{ ...booster, purchased: 3 }])).toContain('aria-label="Booster de cartes, Booster, Acheté"');
+    expect(render([{ ...booster, buyBlocker: { code: "no_cards", message: "Les cartes arrivent bientôt." } }])).toContain('aria-label="Booster de cartes, Booster, Bientôt"');
   });
 
   it("semaine sans offre : message, pas de grille vide", () => {

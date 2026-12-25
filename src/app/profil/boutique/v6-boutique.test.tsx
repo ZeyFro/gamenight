@@ -21,7 +21,7 @@ vi.mock("@/components/v6/V6Boutique", () => ({ V6Boutique: ({ status, view }: { 
 vi.mock("./rotation-reads", () => ({ getWeeklyShopScreen: async () => ({ state: "disabled" }) }));
 vi.mock("./rotation-actions", () => ({ buyShopOfferAction: vi.fn(), equipShopCosmeticAction: vi.fn(), unequipShopCosmeticAction: vi.fn() }));
 
-import { V6ProfileFrame } from "@/components/v6/V6ProfileFrame";
+import { V6ProfilFrame } from "@/components/v6/V6ProfilFrame";
 import { saveCustomizationAction, setEffectsPreferenceAction } from "../personnalisation/actions";
 import ProfileCustomizationPage from "../personnalisation/page";
 import XpShopPage from "./page";
@@ -85,10 +85,10 @@ describe("boutique et personnalisation, V6 allumée ou éteinte", () => {
   });
 
   it("seule la boutique quitte le cadre du profil", () => {
-    const frame = () => renderToStaticMarkup(<V6ProfileFrame page="seule">dans le profil</V6ProfileFrame>);
+    const frame = () => renderToStaticMarkup(<V6ProfilFrame name="Joueuse" rank={{ name: "Or", colorClass: "" }} showAccount={false}>la page</V6ProfilFrame>);
     mocks.pathname = "/profil/boutique";
-    expect(frame()).toBe("seule");
+    expect(frame()).toBe("la page");
     mocks.pathname = "/profil/succes";
-    expect(frame()).toBe("dans le profil");
+    expect(frame()).toContain("← Aperçu du profil");
   });
 });

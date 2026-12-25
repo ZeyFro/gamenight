@@ -1,3 +1,4 @@
+import { EXTERNAL_TIMEOUT_MS } from "@/lib/external-timeout";
 import { sendNotification } from "web-push";
 import { isVercelPreview } from "@/lib/preview-safety";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,7 @@ export async function sendUserWebPush(userId: string, payload: WebPushPayload): 
       await sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
         JSON.stringify(payload),
-        { vapidDetails: config, TTL: 60, urgency: "normal" }
+        { vapidDetails: config, TTL: 60, urgency: "normal", timeout: EXTERNAL_TIMEOUT_MS }
       );
     } catch (error) {
       const statusCode = typeof error === "object" && error !== null && "statusCode" in error

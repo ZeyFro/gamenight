@@ -238,6 +238,8 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : boosters (Postgres local)", () => {
   });
 
   describe("achat avec le solde d'XP", () => {
+    beforeEach(async () => { await makeCard("COMMON"); }); // sans carte tirable, aucun achat (no-cards.integration.test.ts)
+
     it("débite le solde (jamais xpLifetime), journalise et crédite un booster", async () => {
       const u = await makeUser();
       await giveXp(u.id, BOOSTER_XP_PRICE + 40);

@@ -36,6 +36,24 @@ describe("ProfilTabs : 5 onglets", () => {
     expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
+  it("centre l'onglet ouvert en faisant défiler la barre, jamais la page (A48)", () => {
+    nav.path = "/profil/parametres";
+    const page = vi.fn();
+    vi.stubGlobal("scrollTo", page);
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return (this.getAttribute("aria-current") === "page" ? { left: 400, width: 100 } : { left: 0, width: 300 }) as DOMRect;
+    });
+    render(<ProfilTabs />);
+    expect(screen.getByRole("navigation", { name: "Onglets du profil" }).firstElementChild!.scrollLeft).toBe(300);
+    expect(page).not.toHaveBeenCalled();
+    expect(into).not.toHaveBeenCalled();
+    rects.mockRestore();
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it("liste les pages de l'onglet actif et marque la page ouverte", () => {
     nav.path = "/profil/badges";
     render(<ProfilTabs showCustomization />);

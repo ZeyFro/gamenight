@@ -9,6 +9,7 @@ import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
+import { hasDrawableCard } from "@/lib/tcg/drawable-cards";
 import { EMPTY_MISSION_CONTEXT, getMissionType, missionLabel, type MissionContext, type MissionScopeName } from "./catalog";
 import { isMissionsEnabled } from "./config";
 import { deriveTcgFacts } from "./context-rules";
@@ -98,10 +99,11 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
     ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames,
   };
   if (!tcgUsable) return ctx;
-  const [inventory, balances, catalogue] = await Promise.all([
+  const [inventory, balances, catalogue, cardsAvailable] = await Promise.all([
     scopedDb.cardInventory.findMany({ where: { communityId, userId, quantity: { gt: 1 } }, select: { quantity: true, card: { select: { rarity: true, metadata: true } } } }),
     scopedDb.fragmentBalance.findMany({ where: { communityId, userId, amount: { gt: 0 } }, select: { rarity: true, amount: true } }),
     countCatalogue(prisma, { userId, communityId }),
+    hasDrawableCard(prisma),
   ]);
   const fragments: Partial<Record<(typeof balances)[number]["rarity"], number>> = {};
   for (const row of balances) fragments[row.rarity] = row.amount;
@@ -117,7 +119,16 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
       hasFriend = (await prisma.membership.count({ where: { communityId, userId: { in: friendIds }, status: "ACTIVE" } })) > 0;
     }
   }
-  return { ...ctx, recyclableCopies: facts.recyclableCopies, canCraft: facts.canCraft, canTrade: hasFriend && facts.hasTradableSpare };
+  return { ...ctx, cardsAvailable, recyclableCopies: facts.recyclableCopies, canCraft: facts.canCraft, canTrade: hasFriend && facts.hasTradableSpare };
+}
+
+/**
+ * Missions qui comptent maintenant, à l'écran comme pour les coffres. « Ouvrir un booster » tirée avant qu'il n'y ait plus aucune carte
+ * tirable est impossible : mise de côté, jamais effacée ni remplacée, elle revient avec les cartes. Terminée, elle compte toujours.
+ */
+async function playableMissions<T extends { missionType: string; status: MissionStatus }>(db: Pick<Prisma.TransactionClient, "$queryRaw">, missions: T[]): Promise<T[]> {
+  const blocked = (mission: T) => mission.missionType === "BOOSTER_OPENED" && mission.status !== "COMPLETED";
+  return !missions.some(blocked) || (await hasDrawableCard(db)) ? missions : missions.filter((mission) => !blocked(mission));
 }
 
 /** Crée, si elles n'existent pas encore, les missions du jour et de la semaine courants. `created` = lignes insérées par CET appel. */
@@ -218,10 +229,12 @@ const readMissionsOnce = cache(readMissionPeriods);
 
 async function readMissionPeriods(userId: string, communityId: string, dailyPeriodKey: string, weeklyPeriodKey: string, tcgUsable: boolean): Promise<CurrentMissions> {
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
-  const rows = await scopedDb.missionAssignment.findMany({
+  const assigned = await scopedDb.missionAssignment.findMany({
     where: { communityId, userId, OR: [{ scope: "DAILY", periodKey: dailyPeriodKey }, { scope: "WEEKLY", periodKey: weeklyPeriodKey }] },
     orderBy: [{ scope: "asc" }, { slot: "asc" }],
   });
+  // Jeu de cartes éteint : affichage inchangé, aucun coffre n'est ouvrable.
+  const rows = tcgUsable ? await playableMissions(prisma, assigned) : assigned;
   const daily = rows.filter(r => r.scope === "DAILY");
   const claimed = (await scopedDb.boosterLedger.count({
     where: { communityId, userId, source: "MISSION_CHEST", sourceId: dailyChestSourceId(dailyPeriodKey) },
@@ -258,7 +271,7 @@ export async function claimDailyChest(
     if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`missions:${communityId}:${userId}`}, 0))`;
     const scopedDb = scoped(tx, communityId);
-    const missions = await scopedDb.missionAssignment.findMany({ where: { communityId, userId, scope: "DAILY", periodKey: dayKey } });
+    const missions = await playableMissions(tx, await scopedDb.missionAssignment.findMany({ where: { communityId, userId, scope: "DAILY", periodKey: dayKey } }));
     if (!allMissionsCompleted(missions)) return { ok: false as const, error: CHEST_LOCKED };
     const credited = await creditBoosterInTx(tx, communityId, userId, "MISSION_CHEST", dailyChestSourceId(dayKey), now);
     if (!credited) return { ok: false as const, error: CHEST_ALREADY };
@@ -285,7 +298,7 @@ export async function claimWeeklyChest(
     if (!(await lockCommunityProgress(tx, communityId, userId))) return { ok: false as const, error: NOT_MEMBER };
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`missions:${communityId}:${userId}`}, 0))`;
     const scopedDb = scoped(tx, communityId);
-    const missions = await scopedDb.missionAssignment.findMany({ where: { communityId, userId, scope: "WEEKLY", periodKey: weekKey } });
+    const missions = await playableMissions(tx, await scopedDb.missionAssignment.findMany({ where: { communityId, userId, scope: "WEEKLY", periodKey: weekKey } }));
     const rules = weeklyTierRules(missions.length);
     if (rules.length === 0) return { ok: false as const, error: WEEKLY_NONE };
     const completed = missions.filter(m => m.status === "COMPLETED").length;

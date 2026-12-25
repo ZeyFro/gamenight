@@ -25,7 +25,7 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 | `STEAM_PLAY_MINUTES` Jouer N minutes sur Steam | 4 · 30 à 120 (pas 30) | 4 · 180 à 600 (pas 60) | `STEAM_PLAY_XP_ENABLED` allumé ET Steam lié ET partage activé |
 | `STEAM_PARTY` Lancer N parties avec des potes | — | 3 · 2 à 4 | idem Steam |
 | `SESSION_VALIDATED` Faire N soirées validées | — | 3 · 1 à 2 | toujours |
-| `BOOSTER_OPENED` Ouvrir N boosters | 4 · 1 | 4 · 2 à 5 | TCG utilisable |
+| `BOOSTER_OPENED` Ouvrir N boosters | 4 · 1 | 4 · 2 à 5 | TCG utilisable et au moins une carte tirable ([BOOSTERS_SANS_CARTE.md](BOOSTERS_SANS_CARTE.md)) |
 | `CARD_RECYCLED` Recycler N cartes | 2 · 2 à 6 (pas 2) | 3 · 6 à 20 (pas 2) | TCG utilisable ET au moins autant de doublons recyclables que la cible MINIMALE de la portée (2 / 6) ; compte les exemplaires en trop, la dernière copie est gardée |
 | `CARD_CRAFTED` Fabriquer N carte | — | 2 · 1 | TCG utilisable ET, dans au moins un jeu, une carte fabricable MANQUE (active, non exclusive) dans une rareté dont le joueur a le coût (10 / 50 / 200 / 1 000) |
 | `CARD_TRADED` Réaliser N échange | — | 2 · 1 | TCG utilisable ET au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif) |
@@ -38,7 +38,7 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 - `steamShared` (`MissionContext`) = `isSteamPlayXpEnabled()` ET `sharesSteamActivity(user)`.
 
 ### Nombre de missions du jour par profil
-TCG allumé : tout le monde a « ouvrir un booster ». « Jeux à voter » = au moins 2 jeux de la wishlist sans vote du joueur au moment du tirage.
+TCG allumé, avec au moins une carte tirable : tout le monde a « ouvrir un booster ». « Jeux à voter » = au moins 2 jeux de la wishlist sans vote du joueur au moment du tirage.
 
 | Steam partagé | ≥ 2 doublons | Jeux à voter | Types du jour éligibles | Missions du jour |
 |---|---|---|---|---|

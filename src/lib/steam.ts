@@ -1,3 +1,4 @@
+import { externalSignal } from "@/lib/external-timeout";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -131,7 +132,7 @@ export async function getOwnedGames(
   url.searchParams.set("include_played_free_games", "true");
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
   if (!res.ok) {
     throw new Error(`Steam GetOwnedGames a répondu ${res.status}`);
   }
@@ -190,7 +191,7 @@ export async function getRecentlyPlayedGames(
   url.searchParams.set("steamid", steamId64);
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
   if (!res.ok) {
     throw new Error(`Steam GetRecentlyPlayedGames a répondu ${res.status}`);
   }
@@ -228,7 +229,7 @@ export async function getGamePlaytimeMinutes(
   url.searchParams.set("appids_filter[0]", String(appid));
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
   if (!res.ok) throw new Error(`Steam GetOwnedGames a répondu ${res.status}`);
   const data = (await res.json()) as {
     response?: { game_count?: number; games?: Array<{ appid: number; playtime_forever?: number }> };
@@ -269,7 +270,7 @@ export async function getPlayerAchievements(
   url.searchParams.set("appid", String(appid));
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
   if (res.status === 403) return { ok: false, reason: "private" };
   if (res.status === 400) return { ok: false, reason: "no_achievements" };
   if (!res.ok) throw new Error(`Steam GetPlayerAchievements a répondu ${res.status}`);
@@ -309,7 +310,7 @@ export async function getSteamAchievementSchema(appid: number, options?: SteamCa
   url.searchParams.set("l", "french");
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
   if (!res.ok) throw new Error(`Steam GetSchemaForGame a répondu ${res.status}`);
   const data = (await res.json()) as {
     game?: { availableGameStats?: { achievements?: Array<{ name: string; displayName?: string; description?: string }> } };
@@ -339,7 +340,7 @@ export async function getGlobalAchievementPercentages(appid: number, options?: S
   url.searchParams.set("gameid", String(appid));
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url, { cache: "no-store", signal: options?.signal });
+  const res = await fetch(url, { cache: "no-store", signal: externalSignal(options?.signal) });
   if (!res.ok) throw new Error(`Steam GetGlobalAchievementPercentagesForApp a répondu ${res.status}`);
   const data = (await res.json()) as {
     achievementpercentages?: { achievements?: Array<{ name: string; percent: number }> };

@@ -21,9 +21,24 @@
 
 interface RateLimitBucket {
   timestamps: number[];
+  /** Au-delà, le compteur est vide : il peut être oublié. */
+  expiresAt: number;
 }
 
 const buckets = new Map<string, RateLimitBucket>();
+
+// Un serveur qui tourne des semaines garderait sinon une entrée par personne et par action, pour toujours.
+const PURGE_INTERVAL_MS = 60_000;
+let nextPurgeAt = 0;
+
+function purgeExpiredBuckets(now: number): void {
+  if (now < nextPurgeAt) return;
+  nextPurgeAt = now + PURGE_INTERVAL_MS;
+  for (const [key, bucket] of buckets) if (bucket.expiresAt <= now) buckets.delete(key);
+}
+
+/** Nombre de compteurs en mémoire (tests et diagnostic). */
+export const rateLimitBucketCount = () => buckets.size;
 
 export interface RateLimitOptions {
   /** Nombre de requêtes autorisées par fenêtre. */
@@ -51,10 +66,11 @@ export function checkRateLimit(
   const key = `${action}:${userId}`;
   const now = Date.now();
   const cutoff = now - windowMs;
+  purgeExpiredBuckets(now);
 
   let bucket = buckets.get(key);
   if (!bucket) {
-    bucket = { timestamps: [] };
+    bucket = { timestamps: [], expiresAt: now + windowMs };
     buckets.set(key, bucket);
   }
 
@@ -65,6 +81,7 @@ export function checkRateLimit(
   }
 
   bucket.timestamps.push(now);
+  bucket.expiresAt = Math.max(bucket.expiresAt, now + windowMs);
   return true;
 }
 

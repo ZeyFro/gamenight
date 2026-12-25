@@ -8,14 +8,15 @@ import { lockCommunityProgress } from "@/lib/member-stats";
 import { spendXpBalance } from "@/lib/xp-shop";
 import { plural } from "@/lib/plural";
 import { CREATE_SESSION_XP_WINDOW_MS, SESSION_VALIDATED_BONUS_DAILY_CAP } from "@/lib/xp";
-import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
-import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view";
+import { hasDrawableCard, listDrawableCards } from "@/lib/tcg/drawable-cards";
+import { toCardView, type CardView } from "@/lib/tcg/card-view";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
 import { trackMissionProgress } from "@/lib/missions/hooks";
 import {
   BOOSTER_DAILY_PURCHASE_CAP,
   BOOSTER_XP_PRICE,
+  CARDS_SOON,
   boosterDayKey,
   drawBooster,
   sessionPlayedInstant,
@@ -186,6 +187,7 @@ export async function getBoosterState(userId: string, communityId: string | null
 
 /**
  * Achat d'un booster avec le SOLDE d'XP (`xpBalance`, jamais `xpLifetime` : dépenser ne ralentit jamais la progression, E01).
+ * Sans aucune carte tirable, refus avant tout débit : le booster ne pourrait pas s'ouvrir.
  * Atomique : ligne de stats verrouillée, solde vérifié puis débité, ledger XP, registre et stock de boosters dans la même transaction.
  */
 export async function purchaseBooster(
@@ -195,6 +197,7 @@ export async function purchaseBooster(
   const id = await statsCommunityIdForSession(communityId);
   return prisma.$transaction(async (tx) => {
     if (!(await lockCommunityProgress(tx, id, userId))) return { ok: false as const, error: NOT_MEMBER };
+    if (!(await hasDrawableCard(tx))) return { ok: false as const, error: `${CARDS_SOON}.` };
     const scopedDb = scoped(tx, id);
     await scopedDb.communityMemberStats.createMany({ data: [{ communityId: id, userId }], skipDuplicates: true });
     await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${id} AND "userId" = ${userId} FOR UPDATE`;
@@ -237,10 +240,8 @@ export async function openBooster(
     // Même verrou que l'achat : les opérations d'un membre sont sérialisées, deux ouvertures simultanées ne lisent pas le même stock.
     await scopedDb.communityMemberStats.createMany({ data: [{ communityId: id, userId }], skipDuplicates: true });
     await tx.$queryRaw`SELECT "userId" FROM "CommunityMemberStats" WHERE "communityId" = ${id} AND "userId" = ${userId} FOR UPDATE`;
-    // Les cartes exclusives (`metadata.exclusive === true`) ne sortent jamais d'un booster : filtre en mémoire, la convention
-    // JSON n'ayant pas de colonne dédiée (même lecture que `isExclusiveCard`).
-    const pool = (await tx.card.findMany({ where: { active: true }, select: CARD_VIEW_SELECT })).filter((card) => !isExclusiveCard(card.metadata));
-    if (pool.length === 0) return { ok: false as const, error: "Aucune carte n'est disponible pour le moment : ton booster est conservé." };
+    const pool = await listDrawableCards(tx);
+    if (pool.length === 0) return { ok: false as const, error: `${CARDS_SOON} : ton booster est conservé.` };
     const debited = await scopedDb.boosterBalance.updateMany({ where: { communityId: id, userId, count: { gte: 1 } }, data: { count: { decrement: 1 } } });
     if (debited.count === 0) return { ok: false as const, error: "Tu n'as aucun booster à ouvrir." };
 

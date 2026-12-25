@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bannerUrlForDiscord, bannerUrlForDisplay, DISCORD_BANNER_LINK_TTL_MS, verifyDiscordBannerLink } from "./banner-animation";
+import { bannerUrlForDiscord, bannerUrlForDisplay, DISCORD_BANNER_LINK_TTL_MS, stillBannerUrl, verifyDiscordBannerLink } from "./banner-animation";
 import { xpForLevel } from "./xp";
 
 const GIF = "https://static.klipy.com/anime.gif";
@@ -88,4 +88,13 @@ describe("lien signé pour Discord", () => {
     vi.stubEnv("AUTH_URL", origin);
     expect(link()).toBeNull();
   });
+});
+
+it("image fixe pour « réduire les animations » : à tout niveau, interrupteur allumé ou non, jamais l'original animé", () => {
+  vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+  for (const on of ["", "true"]) {
+    vi.stubEnv("BANNER_ANIMATION_LEVEL_ENABLED", on);
+    expect(stillBannerUrl({ userId: "moi", bannerUrl: GIF })).toMatch(/^\/api\/profile-banner\/moi\?v=[\w-]{22}$/);
+    for (const bannerUrl of [null, "https://ancien.example/a.gif", "pas une adresse"]) expect(stillBannerUrl({ userId: "moi", bannerUrl })).toBeNull();
+  }
 });

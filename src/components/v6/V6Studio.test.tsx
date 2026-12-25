@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildIdentity } from "@/lib/identity";
 
 const mocks = vi.hoisted(() => ({
-  reduced: false,
   buyItem: vi.fn(), equipItem: vi.fn(), buyOffer: vi.fn(), equip: vi.fn(), unequip: vi.fn(), save: vi.fn(), success: vi.fn(), error: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
@@ -38,8 +37,7 @@ const sent = (mock: ReturnType<typeof vi.fn>) => Object.fromEntries(mock.mock.ca
 describe("boutique V6", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.reduced = false;
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: mocks.reduced && query.includes("reduced-motion"), addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -111,6 +109,17 @@ describe("boutique V6", () => {
     expect(screen.queryByRole("button", { name: /^Acheter/ })).toBeNull();
   });
 
+  it("booster sans aucune carte tirable : le bouton est là, inactif, avec la raison", async () => {
+    const user = userEvent.setup();
+    const booster = { ...offer, kind: "BOOSTER" as const, itemId: "tcg-booster", typeLabel: "Booster", name: "Booster de cartes", priceXp: 150, cosmetic: null, limit: 3, buyBlocker: { code: "no_cards" as const, message: "Les cartes arrivent bientôt." } };
+    show({ week: { current: { weekKey: "w", endsAt: "", msRemaining: 0, offers: [booster] } } }, { initialFilter: "week" });
+    await user.click(tile(/Booster de cartes/));
+    expect(screen.getByText("Les cartes arrivent bientôt.")).toBeTruthy();
+    expect(tile(/^Acheter Booster de cartes/)).toHaveProperty("disabled", true);
+    await user.click(tile(/^Acheter Booster de cartes/));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("rotation éteinte : ni compte à rebours ni filtre, et porter n'envoie que le choix concerné", async () => {
     mocks.save.mockImplementation(redirected);
     const user = userEvent.setup();
@@ -150,15 +159,14 @@ describe("boutique V6", () => {
     show({}, { identity: { ...identity, avatar: discord } });
     expect(photos().length).toBeGreaterThan(5);
     expect(photos().every((src) => src.includes("a_abc.gif"))).toBe(true);
-    cleanup();
-    mocks.reduced = true;
-    show({}, { identity: { ...identity, avatar: discord } });
-    expect(photos().every((src) => src.includes("a_abc.png"))).toBe(true);
+    const stills = [...document.querySelectorAll<HTMLSourceElement>("picture:has(> img.aura-portrait-photo) > source")];
+    expect(stills).toHaveLength(photos().length);
+    expect(stills.every((source) => source.media === "(prefers-reduced-motion: reduce)" && decodeURIComponent(source.srcset).includes("a_abc.png"))).toBe(true);
   });
 
   it("photo injoignable : les initiales la remplacent partout ; sans photo, aucune image", () => {
     show({}, { identity: { ...identity, avatar: discord } });
-    fireEvent.error(document.querySelector("img.aura-portrait-photo")!);
+    document.querySelectorAll("img.aura-portrait-photo").forEach((image) => fireEvent.error(image));
     expect(photos()).toEqual([]);
     expect(document.querySelectorAll(".aura-portrait-photo").length).toBeGreaterThan(5);
   });

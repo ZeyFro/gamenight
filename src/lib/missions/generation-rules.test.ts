@@ -3,7 +3,7 @@ import { EMPTY_MISSION_CONTEXT, MISSION_TYPES, eligibleMissionTypes, getMissionT
 import { drawMissions, drawTarget, missionCountForScope, pickWeighted } from "./generation-rules";
 import { missionPeriodKey } from "./rules";
 
-const ALL = { steamShared: true, tcgUsable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5 };
+const ALL = { steamShared: true, tcgUsable: true, cardsAvailable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5 };
 const NONE = EMPTY_MISSION_CONTEXT;
 
 /** Générateur déterministe (LCG) : mêmes graines → mêmes suites. */
@@ -70,7 +70,7 @@ describe("missions : tirage pondéré pur", () => {
   });
 
   it("simulation : sur 5 000 tirages du jour, jamais « soirée validée », « partie avec des potes » ni « proposer un jeu », quel que soit le profil", () => {
-    const profiles = [NONE, { ...NONE, steamShared: true }, { ...NONE, tcgUsable: true, recyclableCopies: 9 }, ALL];
+    const profiles = [NONE, { ...NONE, steamShared: true }, { ...NONE, tcgUsable: true, cardsAvailable: true, recyclableCopies: 9 }, ALL];
     for (const ctx of profiles) {
       for (let seed = 1; seed <= 1250; seed++) {
         for (const d of drawMissions("DAILY", ctx, seeded(seed))) expect(["SESSION_VALIDATED", "STEAM_PARTY", "WISHLIST_PROPOSED"]).not.toContain(d.missionType);
@@ -114,7 +114,7 @@ describe("missions : tirage pondéré pur", () => {
       { steam: true, copies: 2, games: 2, missions: 3 },
     ];
     for (const row of table) {
-      const ctx = { ...NONE, tcgUsable: true, steamShared: row.steam, recyclableCopies: row.copies, unvotedWishlistGames: row.games };
+      const ctx = { ...NONE, tcgUsable: true, cardsAvailable: true, steamShared: row.steam, recyclableCopies: row.copies, unvotedWishlistGames: row.games };
       for (let seed = 1; seed <= 100; seed++) {
         const daily = drawMissions("DAILY", ctx, seeded(seed));
         expect(daily).toHaveLength(row.missions);

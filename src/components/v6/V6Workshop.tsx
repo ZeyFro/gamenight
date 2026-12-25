@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CraftSection } from "@/components/cartes/CraftSection";
 import { ProfileCardsEditor } from "@/components/cartes/ProfileCardsEditor";
 import { RecycleSection } from "@/components/cartes/RecycleSection";
@@ -23,8 +23,12 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
 export function V6Workshop({ screen, boost, profile, member, renderedAt }: {
   screen: WorkshopScreen; boost: XpBoostScreen | null; profile: ProfileCardsScreen | null; member: { name: string; discordAvatar: string | null }; renderedAt: Date;
 }) {
-  const [tool, setTool] = useState<Tool>("fabriquer");
   const tools = TOOLS.filter(({ id }) => (id !== "boost" || boost) && (id !== "vitrine" || profile));
+  // L'adresse retient l'outil (`?outil=`) : un lien l'ouvre, « Précédent » y revient. Inconnu ou éteint : « Fabriquer ».
+  const asked = useSearchParams().get("outil");
+  const tool: Tool = tools.find(({ id }) => id === asked)?.id ?? "fabriquer";
+  // Remplace l'adresse sans relire la page : « Précédent » quitte l'atelier, comme avant.
+  const setTool = (id: Tool) => window.history.replaceState(null, "", id === "fabriquer" ? "/cartes/atelier" : `/cartes/atelier?outil=${id}`);
   return (
     <div className="v6-workshop">
       <dl className="v6-fragments" aria-label="Tes fragments">
