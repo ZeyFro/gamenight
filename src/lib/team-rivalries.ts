@@ -16,6 +16,7 @@ import {
   teamRivalriesEnabled,
   type ChallengeOutcome,
 } from "@/lib/team-rivalries-rules";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Rivalités entre équipes (flag `TEAM_RIVALRIES_ENABLED`). Seuls les capitaines agissent : le capitaine d'une
@@ -194,7 +195,7 @@ export async function getTeamRivalries(userId: string, communityId: string, team
   const team = await loadTeam(scopedDb, communityId, teamId);
   if (!team) return null;
   // Propositions échues : fermées à la lecture (aucun cron dédié).
-  await scopedDb.teamChallenge.updateMany({
+  if (!isReadOnlyMode()) await scopedDb.teamChallenge.updateMany({
     where: { communityId, status: "PROPOSED", expiresAt: { lte: now }, OR: [{ challengerTeamId: teamId }, { opponentTeamId: teamId }] },
     data: { status: "EXPIRED" },
   });

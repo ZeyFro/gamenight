@@ -42,6 +42,7 @@ import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { isWithinDoneSessionHistoryWindow, isWithinHistoryWindow } from "@/lib/history-visibility";
 import type { PostToDiscordResult } from "@/lib/discord";
 import type { GroupAchievement, Prisma, Session, SessionStatus } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Bug remonté (production, après activation de `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`)
@@ -645,6 +646,7 @@ export async function chooseSessionGame(
  * `postToDiscord`.
  */
 export async function closeSessionIfDue(sessionId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // pause : la page se lit, l’échéance attend la reprise
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
     select: { status: true, date: true, votingDeadline: true },
