@@ -58,7 +58,7 @@ export interface StudioInput {
   ownedIds: ReadonlySet<string>;
   /** Choix ENREGISTRÉS (bruts : un choix en pause y figure). */
   equipped: Partial<Record<StudioKind, string | null>>;
-  /** Récompense d'un album de cartes encore fermé (`isClosedAlbumReward`, qui lit les interrupteurs côté serveur). */
+  /** Récompense encore fermée (album de cartes, titre en duo) : `isClosedAlbumReward` et `isClosedDuoReward` lisent les interrupteurs côté serveur. */
   isClosedReward: (item: ProfileCosmetic) => boolean;
 }
 

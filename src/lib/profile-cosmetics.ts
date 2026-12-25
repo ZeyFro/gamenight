@@ -1,3 +1,4 @@
+import { FRIEND_TIERS } from "./friend-card-rules";
 import { AURA_SHOP_PRICES, AURAS, type AuraId } from "./auras";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
@@ -64,6 +65,7 @@ export type EarnRule =
   | { type: "tournamentWins"; min: number } // tournois remportés
   | { type: "challenges"; min: number } // défis validés
   | { type: "completedAlbums"; min: number } // jeux dont l'album a été complété à 100 % (attribué par tcg/album-reward-service.ts)
+  | { type: "duoEvenings"; min: number } // soirées jouées avec un même ami (attribué aux deux par friend-card.ts)
   | { type: "manual" }; // jamais automatique : seule une attribution explicite (`grantProfileEntitlement`) la donne
 
 export type Acquisition =
@@ -208,6 +210,13 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "ptitle-memory", kind: "PROFILE_TITLE", name: "Mémoire de la Tour", description: "Titre gagné avec 4 saisons terminées.", acquisition: earned({ type: "seasons", min: 4 }, "Terminer 4 saisons Tower.") },
   { id: "ptitle-unbeaten", kind: "PROFILE_TITLE", name: "Invaincu", description: "Titre gagné avec 5 tournois remportés.", acquisition: earned({ type: "tournamentWins", min: 5 }, "Remporter 5 tournois.") },
 
+  // Titres en duo (R09) : gagnés à deux, jamais en vente.
+  ...FRIEND_TIERS.flatMap((tier): ProfileCosmetic[] => (tier.titleId === null ? [] : [{
+    id: tier.titleId, kind: "PROFILE_TITLE", name: { "ptitle-duo-compagnons": "Bon compagnon", "ptitle-duo-binome": "Binôme de choc", "ptitle-duo-inseparables": "Inséparable" }[tier.titleId],
+    description: `Titre en duo : ${tier.min} soirées avec un même ami.`,
+    acquisition: earned({ type: "duoEvenings", min: tier.min }, `Jouer ${tier.min} soirées avec un même ami.`),
+  }])),
+
   // Effets d'entrée (une seule animation à l'ouverture de la carte).
   { id: "entrance-fade", kind: "ENTRANCE", name: "Fondu", description: "La carte apparaît en fondu.", acquisition: shop(300) },
   { id: "entrance-rise", kind: "ENTRANCE", name: "Montée", description: "La carte monte doucement.", acquisition: shop(350) },
@@ -265,6 +274,8 @@ export type EarnProgress = {
   challengesValidated: number;
   /** Absent hors de tcg/album-reward-service.ts : la synchronisation générale n'attribue jamais une récompense d'album. */
   completedAlbums?: number;
+  /** Jamais fourni par la synchronisation générale : un titre en duo ne vient que de la carte d'amitié. */
+  duoEvenings?: number;
 };
 
 
@@ -282,6 +293,8 @@ export function ruleSatisfied(rule: EarnRule, progress: EarnProgress): boolean {
       return progress.challengesValidated >= rule.min;
     case "completedAlbums":
       return (progress.completedAlbums ?? 0) >= rule.min;
+    case "duoEvenings":
+      return (progress.duoEvenings ?? 0) >= rule.min;
     case "manual":
       return false;
   }

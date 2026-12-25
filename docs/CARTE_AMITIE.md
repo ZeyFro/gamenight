@@ -1,0 +1,30 @@
+# Carte d'amitié et titres en duo (R09)
+
+Sur la fiche d'un ami (`/potes/[id]`), une carte évolue avec le nombre de soirées jouées ensemble.
+
+## Interrupteur
+`FRIEND_CARD_ENABLED`, **éteint par défaut** (valeur exacte `true`). Exige `POTES_FRIENDS_ENABLED=true` : sans la notion
+d'ami, la carte reste éteinte. Les titres demandent aussi `PROFILE_CUSTOMIZATION_ENABLED=true` (sinon la carte évolue
+sans les annoncer). Indépendant de `POTE_AFFINITY_ENABLED`. Sans migration.
+
+## Ce qui est compté
+Les jours (heure de Paris) où les deux ont un résultat confirmé (`SessionResult`, saisi par l'organisateur) à la même
+soirée, dans la communauté affichée. Une soirée effacée par le nettoyage reste reconnue par sa date et son jeu. Une
+soirée sans résultats saisis, annulée, ou d'un autre serveur ne compte pas. Plusieurs soirées le même jour : une seule.
+
+## Paliers (valeurs proposées, à valider)
+
+| Soirées | Palier | Titre gagné par les deux |
+|---|---|---|
+| 0 | Nouvelle rencontre | aucun |
+| 3 | Compagnons de jeu | Bon compagnon |
+| 10 | Binôme | Binôme de choc |
+| 25 | Inséparables | Inséparable |
+
+## Titres en duo
+Titres sous le pseudo, jamais en vente, à équiper depuis la personnalisation. Attribués aux deux membres à la première
+ouverture de la carte par l'un d'eux ; la clé primaire de `ProfileEntitlement` rend l'attribution unique. Ils restent
+acquis si l'amitié s'arrête. Ils ne nomment pas le partenaire. Ils entrent déjà dans l'export et l'effacement du compte.
+
+## Confidentialité
+Rien n'est lu ni affiché sans amitié acceptée, pour un profil masqué, ou hors de la communauté affichée.

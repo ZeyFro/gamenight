@@ -5,6 +5,7 @@ import type { CommunityProgress } from "@/lib/member-stats";
 import { isProfileCustomizationEnabled, PROFILE_COSMETIC_KINDS, PROFILE_KIND_FIELD, SHOWCASE_MAX, SHOWCASE_MIN } from "@/lib/profile-cosmetics";
 import { getCustomizationState } from "@/lib/profile-customization";
 import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
+import { isClosedDuoReward } from "@/lib/friend-card-rules";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 import { nowMs } from "@/lib/wallclock";
@@ -49,7 +50,7 @@ export async function V6Boutique({ user, communityId, status, view }: { user: Us
   for (const kind of PROFILE_COSMETIC_KINDS) equipped[kind] = state?.customization?.[PROFILE_KIND_FIELD[kind]] ?? null;
   // Un achat brut suffit pour un ancien article ; pour le reste, `state.owned` est la règle unique de possession.
   const ownedIds = new Set([...shop.ownedIds].filter((id) => !state || getShopItem(id)).concat(...(state?.owned ?? [])));
-  const items = buildStudioItems({ customizationOpen, week, ownedIds, equipped, isClosedReward: isClosedAlbumReward });
+  const items = buildStudioItems({ customizationOpen, week, ownedIds, equipped, isClosedReward: (item) => isClosedAlbumReward(item) || isClosedDuoReward(item) });
   const renderedAt = nowMs();
 
   return (
