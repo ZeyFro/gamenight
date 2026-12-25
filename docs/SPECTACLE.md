@@ -16,9 +16,10 @@ Les chances de tirage ne changent pas : l'animation ne fait que montrer des cart
 
 Une carte « Thèmes et célébrations » sur `/apparence`. Tout est gratuit, gardé sur l'appareil (cookie `gn_style`), jamais en base.
 
-- Packs : Océan, Braise, Forêt (fonds, bordures, textes, couleur proposée), en clair et en sombre. La couleur libre reste modifiable.
-- Barre d'XP : Aurore, Rayures, Paliers. Visible seulement avec la V6 (barre de niveau du profil) ; l'ancienne jauge ronde ne prend que la teinte Aurore.
+- Packs : Océan, Grenat, Sapin (fonds, bordures, textes, couleur proposée), en clair et en sombre. La couleur libre reste modifiable.
+- Barre d'XP : Zénith, Rayures, Paliers. Visible seulement avec la V6 (barre de niveau du profil) ; l'ancienne jauge ronde ne prend que la teinte Zénith.
 - Victoire : Confettis, Feux d'artifice, Pluie d'étoiles, Aucune, avec « Essayer ». Animations réduites : rien ne bouge. Sons : réglage existant.
+  Le choix vaut aussi pour la pluie du podium de `/classement` (« Confettis » garde la pluie d'origine).
 
 Contrastes mesurés par `src/lib/app-style.test.ts` à partir de `src/app/app-themes.css` : texte à 4,5:1 au moins sur les trois fonds.
 

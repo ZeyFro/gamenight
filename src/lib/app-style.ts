@@ -6,13 +6,13 @@
 export const PACKS = [
   { id: "classique", label: "Classique", color: "#8b5cf6" },
   { id: "ocean", label: "Océan", color: "#589aff" },
-  { id: "braise", label: "Braise", color: "#fa6e73" },
-  { id: "foret", label: "Forêt", color: "#49ddb6" },
+  { id: "braise", label: "Grenat", color: "#fa6e73" },
+  { id: "foret", label: "Sapin", color: "#49ddb6" },
 ] as const;
 
 export const XP_SKINS = [
   { id: "classique", label: "Classique" },
-  { id: "aurore", label: "Aurore" },
+  { id: "aurore", label: "Zénith" },
   { id: "rayures", label: "Rayures" },
   { id: "paliers", label: "Paliers" },
 ] as const;

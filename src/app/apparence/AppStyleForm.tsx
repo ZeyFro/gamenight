@@ -37,7 +37,10 @@ export function AppStyleForm({ initial, soundEnabled, xpBar }: { initial: AppSty
 
   /** Un pack apporte sa couleur ; la couleur libre reste modifiable ensuite. */
   function pickPack(id: AppStyle["pack"]) {
+    if (id === style.pack) return;
     update({ pack: id });
+    // « Classique » n'a pas de couleur à lui : la couleur libre reste.
+    if (id === "classique") return;
     const current = parseAppearance(document.documentElement.dataset.gnAppearance);
     setAppearance({ ...current, color: PACKS.find((pack) => pack.id === id)!.color });
   }

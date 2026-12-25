@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { appearanceVariables, contrastRatio } from "@/lib/appearance";
 import { DEFAULT_APP_STYLE, PACKS, XP_SKINS, parseAppStyle, serializeAppStyle } from "@/lib/app-style";
+import { AURAS } from "@/lib/auras";
+import { PROFILE_COSMETICS } from "@/lib/profile-cosmetics";
+import { XP_SHOP_ITEMS } from "@/lib/xp-shop";
 import { isAppThemesEnabled, isBoosterSpectacleEnabled } from "@/lib/spectacle-flags";
 
 const css = readFileSync("src/app/app-themes.css", "utf8");
@@ -53,7 +56,7 @@ describe("contrastes des packs", () => {
     }
   });
 
-  it.each(packs)("%s %s : le skin Aurore se détache du fond (3:1)", (_, mode) => {
+  it.each(packs)("%s %s : le skin Zénith se détache du fond (3:1)", (_, mode) => {
     const stops = /data-gn-xp="aurore"\] :is[^{]+\{ background: linear-gradient\(90deg, ([^)]+)\)/.exec(css)![1].split(", ");
     for (const { id } of PACKS) for (const stop of stops) expect(contrastRatio(stop, theme(id, mode)["--surface"])).toBeGreaterThanOrEqual(3);
   });
@@ -72,6 +75,11 @@ describe("réglage gardé sur l'appareil", () => {
     expect(selectors.length).toBeGreaterThan(0);
     for (const line of selectors) expect(line).toMatch(/^html\.gn-v5\[data-gn-(pack|xp)=/);
   });
+});
+
+it("aucun pack ni skin gratuit ne porte le nom d'un objet du catalogue", () => {
+  const sold = new Set([...PROFILE_COSMETICS, ...AURAS, ...XP_SHOP_ITEMS].map((item) => item.name));
+  for (const { id, label } of [...PACKS, ...XP_SKINS]) if (id !== "classique") expect(sold, label).not.toContain(label);
 });
 
 describe("interrupteurs", () => {
