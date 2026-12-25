@@ -1,7 +1,7 @@
 "use client";
 
 import "./v6-trophees.css";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveFeaturedAction, saveStatusAction, type HighlightResult } from "@/app/profil/highlights-actions";
 import { Button } from "@/components/ui/Button";
 import { plural } from "@/lib/plural";
@@ -26,12 +26,18 @@ export function V6StatusLine({ status }: { status: Status }) {
 
 export function V6StatusEditor({ status }: { status: Status }) {
   const [result, action, pending] = useActionState(saveStatusAction, null);
+  const saved = status?.text ?? "";
+  // Champ contrôlé : il ne suit la valeur enregistrée que lorsqu'elle change ; un refus laisse la saisie en place.
+  const [field, setField] = useState({ saved, text: saved });
+  if (field.saved !== saved) setField({ saved, text: saved });
+  const input = useRef<HTMLInputElement>(null);
+  // Le bouton cliqué est désactivé pendant l'envoi (« Effacer » disparaît même) : le focus revient au champ.
+  useEffect(() => { if (result && document.activeElement === document.body) input.current?.focus(); }, [result]);
   return (
     <Panel title="Statut du moment">
       <form action={action} onReset={(e) => e.preventDefault()} className="v6-status-form">
-        {/* La clé reprend la valeur enregistrée : le champ suit un effacement fait ici ou ailleurs. */}
         <label><span>Ton statut ({STATUS_MAX} caractères, sans lien ni mention)</span>
-          <input key={result?.ok === false ? "refus" : status?.text ?? ""} name="text" maxLength={STATUS_MAX} defaultValue={result?.ok === false ? result.text : status?.text ?? ""} placeholder="Chaud pour une partie ce soir" autoComplete="off" />
+          <input ref={input} name="text" maxLength={STATUS_MAX} value={field.text} onChange={(e) => setField({ saved, text: e.target.value })} placeholder="Chaud pour une partie ce soir" autoComplete="off" />
         </label>
         <label><span>Visible pendant</span>
           <select name="duration" defaultValue="1j">{STATUS_DURATIONS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select>
@@ -41,7 +47,7 @@ export function V6StatusEditor({ status }: { status: Status }) {
           {status && <Button type="submit" name="intent" value="clear" disabled={pending}>Effacer</Button>}
         </div>
       </form>
-      <p className="v6-muted">{status ? `Visible jusqu’au ${formatInstantFr(status.expiresAt)}, par les membres de ce serveur.` : "Aucun statut affiché. Seuls les membres de ce serveur le verront."}</p>
+      <p className="v6-muted">{status ? `Visible jusqu’au ${formatInstantFr(status.expiresAt)}, par ceux qui peuvent voir ta fiche.` : "Aucun statut affiché. Seuls ceux qui peuvent voir ta fiche le verront."}</p>
       <Feedback result={result} />
     </Panel>
   );

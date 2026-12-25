@@ -7,7 +7,7 @@ import { clearProfileStatus, saveFeaturedBadges, saveProfileStatus } from "@/lib
 import { STATUS_MAX } from "@/lib/profile-highlights-rules";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-export type HighlightResult = { ok: boolean; message: string; text?: string };
+export type HighlightResult = { ok: boolean; message: string };
 
 const MESSAGES = {
   saved: "Enregistré.",
@@ -38,10 +38,8 @@ async function run(action: string, write: (userId: string) => Promise<keyof type
 }
 
 export async function saveStatusAction(_: HighlightResult | null, formData: FormData): Promise<HighlightResult> {
-  // Le texte saisi repart avec la réponse : un refus ne vide pas le champ.
-  const text = String(formData.get("text") ?? "");
   if (formData.get("intent") === "clear") return run("profileStatus", clearProfileStatus);
-  return { ...(await run("profileStatus", (userId) => saveProfileStatus(userId, text, formData.get("duration")))), text };
+  return run("profileStatus", (userId) => saveProfileStatus(userId, formData.get("text"), formData.get("duration")));
 }
 
 export async function saveFeaturedAction(_: HighlightResult | null, formData: FormData): Promise<HighlightResult> {

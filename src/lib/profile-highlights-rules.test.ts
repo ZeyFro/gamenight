@@ -13,6 +13,13 @@ describe("statut du moment : règles", () => {
   it("garde émojis composés, points de fin et heures", () => {
     for (const text of ["👨‍👩‍👧 à table...", "Dispo vers 21 h. Qui vient ?", "Je joue à #salon", "Version 2.5"]) expect(parse(text)).toMatchObject({ text });
   });
+  it("un statut fait seulement d'invisibles est vide, et ils ne cachent ni lien ni mention", () => {
+    for (const text of ["\u034F", "\uFE0F", "\u3164", "\u2800", " \u2800\u034F \uFE0F "]) expect(parse(text), JSON.stringify(text)).toBe("empty");
+    for (const text of ["ex\u034Femple.com", "ex\uFE0Femple.com", "ex\u2800emple.com"]) expect(parse(text), JSON.stringify(text)).toBe("link");
+  });
+  it("laisse intacts les émojis à sélecteur, à liant et les drapeaux", () => {
+    for (const text of ["❤️", "#️⃣", "🏳️‍🌈", "🇫🇷", "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"]) expect(parse(text), text).toMatchObject({ text });
+  });
   it("compte les caractères, pas les demi-caractères", () => {
     expect(parse("🎮".repeat(80))).toMatchObject({ text: "🎮".repeat(80) });
     expect(parse("a".repeat(81))).toBe("too_long");

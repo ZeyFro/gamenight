@@ -11,15 +11,16 @@ export const STATUS_DURATIONS = [
 export type StatusError = "empty" | "too_long" | "link" | "mention" | "duration";
 
 /**
- * Nettoie puis contrôle un statut. NFKC ramène les « ＠ » et « ． » pleine largeur à leur forme simple ; les caractères invisibles sont
- * retirés (sauf le liant des émojis, ignoré pour la détection) afin qu'ils ne coupent pas une adresse en deux.
+ * Nettoie puis contrôle un statut. NFKC ramène les « ＠ » et « ． » pleine largeur à leur forme simple. Les contrôles retirent les caractères
+ * invisibles, sauf ceux qui composent un émoji affiché (liant, étiquettes des drapeaux). Vide et détection se jugent sur ce qui se VOIT :
+ * sans les caractères ignorables ni le braille blanc, pour qu'ils ne fassent ni un statut vide ni une adresse coupée en deux.
  */
 export function parseStatus(text: unknown, duration: unknown, now: Date): { text: string; expiresAt: Date } | StatusError {
   const hours = STATUS_DURATIONS.find((d) => d.id === duration)?.hours;
   if (!hours) return "duration";
   if (typeof text !== "string") return "empty";
-  const clean = text.normalize("NFKC").replace(/\s+/g, " ").replace(/(?!\u200D)[\p{Cc}\p{Cf}]/gu, "").trim();
-  const visible = clean.replace(/\u200D/g, "");
+  const clean = text.normalize("NFKC").replace(/\s+/g, " ").replace(/(?![\u200D\u{E0020}-\u{E007F}])[\p{Cc}\p{Cf}]/gu, "").trim();
+  const visible = clean.replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, "").trim();
   if (!visible) return "empty";
   if ([...clean].length > STATUS_MAX) return "too_long";
   if (/@|<[#:]/.test(visible)) return "mention";

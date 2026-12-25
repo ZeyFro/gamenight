@@ -61,8 +61,8 @@ export default async function PoteDisposPage({
   ]);
 
   return <>
-    {trophies && <div className="mb-6"><V6TrophyRoom room={trophies} /></div>}
     <AvailabilityView weeklySlots={weeklySlots} overrides={overrides} />
+    {trophies && <div className="mt-6"><V6TrophyRoom room={trophies} /></div>}
     {gameLevels.length > 0 && <section aria-labelledby="game-levels-title" className="mt-6 grid gap-2">
       <h2 id="game-levels-title" className="font-semibold text-foreground">Niveaux de jeu</h2>
       <ul className="grid gap-1 text-sm">
