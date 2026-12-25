@@ -4,18 +4,19 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { V6YearRecap } from "@/components/v6/V6YearRecap";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const queries = vi.hoisted(() => ({ count: 0 }));
+const queries = vi.hoisted(() => ({ seen: [] as string[] }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");
   if (!TEST_DATABASE_URL) return { prisma: {} };
   const client = new PrismaClient({ datasourceUrl: TEST_DATABASE_URL, log: [{ emit: "event", level: "query" }] });
-  client.$on("query", () => { queries.count += 1; });
+  client.$on("query", (event) => { queries.seen.push(event.query); });
   return { prisma: client };
 });
 
 if (!TEST_DATABASE_URL) console.warn("[bilan-annuel] Postgres local absent : intégrations SKIPPÉES.");
 
 const NOW = new Date("2026-12-20T12:00:00Z");
+const WITNESS = "SELECT 'témoin'";
 
 describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => {
   let db: import("@prisma/client").PrismaClient;
@@ -66,6 +67,24 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     return data.recap;
   }
 
+  /**
+   * Requêtes SQL de `read`. Prisma annonce chaque requête après coup, dans l'ordre, parfois une fois la réponse rendue : une requête témoin,
+   * attendue avant ET après, garantit que rien n'est en route. `SELECT 1` est la vérification par Prisma d'une connexion restée inactive :
+   * leur nombre dépend de la charge de la machine, jamais du bilan.
+   */
+  async function queriesOf(read: () => Promise<unknown>) {
+    await drain();
+    queries.seen.length = 0;
+    await read();
+    await drain();
+    return queries.seen.filter((sql) => sql !== "SELECT 1" && sql !== WITNESS).length;
+  }
+  async function drain() {
+    const before = queries.seen.filter((sql) => sql === WITNESS).length;
+    await db.$queryRawUnsafe(WITNESS);
+    await vi.waitFor(() => expect(queries.seen.filter((sql) => sql === WITNESS).length).toBeGreaterThan(before), { timeout: 5_000, interval: 5 });
+  }
+
   it("éteint, ancien membre, autre serveur, année hors liste : rien", async () => {
     await night("2026-05-01T21:00:00Z", [me]);
     const ask = (userId = me, year?: number, cid = communityId) => svc.getYearRecap({ userId, communityId: cid }, "serveur", year, NOW);
@@ -75,9 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     expect(await ask(me, 2025)).toBeNull();
     expect(await ask()).toMatchObject({ year: 2026, years: [2026], community: "Les Potes" });
     vi.stubEnv("YEAR_RECAP_ENABLED", "");
-    queries.count = 0;
-    expect(await ask()).toBeNull();
-    expect(queries.count).toBe(0);
+    expect(await queriesOf(async () => expect(await ask()).toBeNull())).toBe(0);
   });
 
   it("nouveau membre : bilan vide, l'année en cours seule", async () => {
@@ -213,13 +230,10 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
 
   it("le nombre de requêtes ne grandit ni avec les soirées ni avec les joueurs", async () => {
     await night("2026-04-01T21:00:00Z", [me, pal]);
-    const cost = async () => {
-      const counts = [];
-      for (const read of [mine, server]) { queries.count = 0; await read(); counts.push(queries.count); }
-      return counts;
-    };
+    const cost = async () => [await queriesOf(mine), await queriesOf(server)];
     await cost(); // Première lecture : identifiant de la communauté par défaut mis en cache.
     const small = await cost();
+    expect(Math.min(...small)).toBeGreaterThan(5); // Le compteur compte bien.
     const crowd = await Promise.all(Array.from({ length: 12 }, (_, index) => member(`joueur-${index}`)));
     for (let day = 1; day <= 20; day++) await night(`2026-04-${String(day).padStart(2, "0")}T21:00:00Z`, [me, pal, ...crowd]);
     expect(await cost()).toEqual(small);
