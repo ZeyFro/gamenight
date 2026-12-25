@@ -719,3 +719,7 @@ S07 : comparaison sans divulgation de l'URL de test du diff du commit 9952f525 :
 Cause (logs Vercel, ChatGPT) : un formulaire resté ouvert dans le navigateur avant un redeploy référence un identifiant de Server Action devenu obsolète ; le rejeu manuel a réussi juste après. Comportement documenté de Next.js App Router (chaque déploiement change l'identifiant de ses Server Actions, au plus tard tous les 14 jours même sans changement de code) : `src/components/DeleteAccountForm.tsx` affiche désormais un message dédié et ne retente jamais la suppression automatiquement (`src/lib/server-action-skew.ts`).
 
 Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection serveur) : d'après la documentation Vercel, elle est liée aux « Rolling Releases », qui exigent un plan **Pro ou Enterprise** (CLAUDE.md et ce document situent ce projet sur Vercel **Hobby**, notamment pour la rétention des journaux à 1 h). Elle n'est donc pas disponible gratuitement ici : le correctif applicatif (message clair + pas de nouvelle tentative automatique) est le filet de sécurité réel, pas une activation d'interrupteur.
+
+### Le spectacle — 25 décembre 2026 (T07, V06)
+
+`BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
