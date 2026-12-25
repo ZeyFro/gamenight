@@ -26,6 +26,23 @@ describe("compose.yaml : PostgreSQL 18", () => {
   });
 });
 
+describe("app-env.modele", () => {
+  // Posées par la machine, l'hébergeur ou les tests : rien à recopier sur le serveur.
+  const HORS_SUJET = /^(NODE_ENV|NEXT_RUNTIME|NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID|RECETTE_E2E|TEST_DATABASE_URL|VERCEL\w*|DISCORD_BOOSTER_ENABLED)$/;
+
+  it("cite chaque variable que l'application lit, même par une constante", () => {
+    const modele = readFileSync(path.join(DEPLOY, "app-env.modele"), "utf8");
+    const src = path.resolve(__dirname, "..");
+    const lues = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+      .flatMap((f) => [...readFileSync(path.join(src, f), "utf8").matchAll(/process\.env\.([A-Z][A-Z0-9_]+)|(?:ENV_VAR|_FLAG)\s*=\s*"([A-Z0-9_]+)"/g)])
+      .map((m) => m[1] ?? m[2])
+      .filter((nom) => !HORS_SUJET.test(nom));
+    expect(lues).toContain("DISCORD_TOKEN_ENCRYPTION_KEY");
+    expect([...new Set(lues)].filter((nom) => !modele.includes(`# ${nom}=`))).toEqual([]);
+  });
+});
+
 describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () => {
   const url = (base: string) => Object.assign(new URL(BASE!), { pathname: `/${base}`, search: "" }).toString();
   const psql = (base: string, requete: string) => {

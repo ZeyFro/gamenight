@@ -34,6 +34,8 @@
 # CRON_SECRET=
 # La sonde du serveur le lit ici.
 # HEALTH_CHECK_SECRET=
+# Le même que sur Vercel, sinon les jetons Discord déjà enregistrés deviennent illisibles.
+# DISCORD_TOKEN_ENCRYPTION_KEY=
 # FORCE_RELOGIN_SECRET=
 # DISCORD_COMMAND_REGISTRATION_SECRET=
 # Images : avec ce jeton, supprimer une image la supprime vraiment (aussi pendant les essais).
