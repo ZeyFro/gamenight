@@ -236,6 +236,7 @@ export const NON_FK_PLAN: Record<string, NonFkRule> = {
   "Community.activatedById": { action: "KEEP", reason: "identifiant opaque du compte qui a activé la communauté" },
   "BoosterSupport.discordId": { action: "COVERED", reason: "ligne supprimée avec le soutien (BoosterSupport.userId)" },
   "SensitiveOperationLog.actorId": { action: "KEEP", reason: "journal des opérations sensibles : identifiant opaque de l'administrateur, sans texte saisi" },
+  "SensitiveOperationLog.target": { action: "KEEP", reason: "identifiant opaque ; seules les lignes discord.rank_role_member de la personne sont supprimées, une fois ses rôles Discord retirés" },
   "AccountDeletionLog.userId": { action: "KEEP", reason: "journal de suppression sans donnée personnelle (identifiant opaque + compteurs)" },
 };
 

@@ -220,6 +220,7 @@ Source de vérité : `src/lib/account-deletion-plan.ts`. Le test `src/lib/accoun
 | `Community.installedByDiscordId` | Neutralisé | mis à NULL : identifiant Discord de la personne qui a installé le bot |
 | `Community.activatedById` | Conservé | identifiant opaque du compte qui a activé la communauté |
 | `BoosterSupport.discordId` | Supprimé (voir clé étrangère) | ligne supprimée avec le soutien (BoosterSupport.userId) |
+| `SensitiveOperationLog.target` | Conservé, sauf `discord.rank_role_member` | identifiant opaque ; les lignes des rôles Discord de rang et de grade sont supprimées une fois ces rôles retirés (docs/ROLES_DISCORD_E04.md) |
 | `AccountDeletionLog.userId` | Conservé | journal de suppression sans donnée personnelle (identifiant opaque + compteurs) |
 
 Textes libres neutralisés (pseudo et identifiant Discord remplacés par « Ancien membre », dans les lignes d'autres membres) : `Notification.title/message`, `Debt.reason/gage`, `NotificationDelivery.lastError`, `ModerationReport.excerpt`, et les JSON `NotificationEvent.payload`, `MonthlyRecap.data` (chaînes uniquement, jamais les clés). Les livraisons Discord vers la personne (`recipientKey = user:<id>`) sont supprimées : rien n'est envoyé au compte anonymisé.
