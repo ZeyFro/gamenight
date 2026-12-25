@@ -2,6 +2,8 @@
 
 Rien ici ne se vend : ni boutique permanente, ni boutique de la semaine, et le serveur refuse un achat ou un équipement forcé. Aucun cadre, aucune bannière, aucun avantage de jeu.
 
+Raretés choisies par Maxime (25/12) : **Comète** et **Dernière marche** sont Mythiques, **Confettis** est Légendaire. Elles ne changent que la couleur et le libellé affichés : rien ne devient achetable.
+
 ## La Tour, un objet tous les 10 étages
 
 | Étage | Objet | Type | État |

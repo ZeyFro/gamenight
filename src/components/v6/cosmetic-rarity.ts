@@ -5,6 +5,7 @@ import type { ProfileCosmetic, ProfileCosmeticKind } from "@/lib/profile-cosmeti
 export function cosmeticRarity(item: ProfileCosmetic): AuraRarity {
   const aura = getAura(item.id);
   if (aura) return aura.rarity;
+  if (item.rarity) return item.rarity;
   if (item.acquisition.mode !== "SHOP") return "MYTHIC";
   const { price } = item.acquisition;
   return price < 350 ? "COMMON" : price < 500 ? "RARE" : price < 750 ? "EPIC" : "LEGENDARY";

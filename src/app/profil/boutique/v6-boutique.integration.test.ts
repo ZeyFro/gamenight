@@ -104,21 +104,21 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique V6 : achats et choix (Postgres loc
       expect((await stats()).xpBalance).toBe(1_000);
       expect(await spent()).toBe(0);
     };
-    // Bronze (niveau 1) : couleur (Argent), ancienne couleur, police (Platine) et aura de la semaine (Or) sont fermées.
-    expect(await Promise.all([buy("name-lagoon"), buy("color-mint"), buy("font-comic")])).toEqual(["locked", "locked", "locked"]);
+    // Bronze (niveau 1) : police (Or), thème (Platine), effet (Or) et aura de la semaine (Argent) sont fermés.
+    expect(await Promise.all([buy("card-forest"), buy("fx-shine"), buy("font-comic")])).toEqual(["locked", "locked", "locked"]);
     expect(await rotation.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })).toMatchObject({ ok: false, error: expect.stringContaining("grade") });
     await untouched();
     expect(await db.communityMemberCosmetic.count({ where: { userId } })).toBe(0);
 
     // Déjà acheté avant l'allumage : « possédé » (jamais « fermé »), et il se porte.
-    await own("name-aurora");
-    expect(await buy("name-aurora")).toBe("owned");
-    expect(await save(["only", "nameStyleId"], ["nameStyleId", "name-aurora"])).toBe("saved");
+    await own("font-arcade");
+    expect(await buy("font-arcade")).toBe("owned");
+    expect(await save(["only", "nameFontId"], ["nameFontId", "font-arcade"])).toBe("saved");
 
-    // Le niveau à vie du serveur ouvre le rayon (niveau 4 = 450 XP) ; les dépenses ne le referment pas.
-    await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpLifetime: 450 } });
-    expect(await buy("name-lagoon")).toBe("purchased");
-    expect(await buy("font-comic")).toBe("locked");
+    // Le niveau à vie du serveur ouvre le rayon (niveau 10 = 4 050 XP) ; les dépenses ne le referment pas.
+    await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpLifetime: 4_050 } });
+    expect(await buy("font-comic")).toBe("purchased");
+    expect(await buy("card-forest")).toBe("locked");
     expect((await stats()).xpBalance).toBe(600);
   });
 

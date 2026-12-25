@@ -9,6 +9,7 @@ import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { EffectArt } from "@/components/cosmetic-art";
 import { BoosterPackArt } from "@/components/cartes/TowerArt";
 import { Button } from "@/components/ui/Button";
+import { cosmeticRarity } from "@/components/v6/cosmetic-rarity";
 import { plural } from "@/lib/plural";
 import { getProfileCosmetic, PROFILE_KIND_LABELS } from "@/lib/profile-cosmetics";
 import { SEASON_PASS_POINTS, SEASON_PASS_TIERS, type SeasonPassReward, type SeasonPassTierView } from "@/lib/season-pass/rules";
@@ -97,7 +98,7 @@ function Tier({ view: { tier, pointsRequired, reward, state }, isNext, pending, 
   view: SeasonPassTierView; isNext: boolean; pending: number | "all" | null; onClaim: (tier: number) => void;
 }) {
   return (
-    <li className="v6-pass-tile" data-state={state} data-next={isNext || undefined} style={rarityStyle(reward.kind === "FRAGMENTS" ? reward.rarity : reward.kind === "COSMETIC" ? "LEGENDARY" : reward.kind === "BOOSTER" ? "EPIC" : "COMMON")}>
+    <li className="v6-pass-tile" data-state={state} data-next={isNext || undefined} style={rarityStyle(reward.kind === "FRAGMENTS" ? reward.rarity : reward.kind === "COSMETIC" ? cosmeticTileRarity(reward.itemId) : reward.kind === "BOOSTER" ? "EPIC" : "COMMON")}>
       <small>Palier {tier}</small>
       <RewardArt reward={reward} />
       <b>{rewardLabel(reward)}</b>
@@ -106,6 +107,12 @@ function Tier({ view: { tier, pointsRequired, reward, state }, isNext, pending, 
         : <span>{state === "CLAIMED" ? <><Check />Récupéré</> : state === "BLOCKED" ? "Bientôt" : `${pointsRequired} points`}</span>}
     </li>
   );
+}
+
+/** La vignette prend la rareté de l’objet, la même qu’à la boutique ; place encore vide : Légendaire. */
+function cosmeticTileRarity(id?: string) {
+  const item = getProfileCosmetic(id);
+  return item ? cosmeticRarity(item) : "LEGENDARY";
 }
 
 function RewardArt({ reward }: { reward: SeasonPassReward }) {
