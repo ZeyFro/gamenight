@@ -21,6 +21,7 @@
 
 - [Sondages de disponibilités](SONDAGES_DISPONIBILITES.md) — organisation par sondage.
 - [Jeux communs des participants](JEUX_COMMUNS_PARTICIPANTS.md) et [préférences de suggestions](PREFERENCES_SUGGESTIONS_JEUX.md).
+- [Guerre des factions (S02)](FACTIONS.md) — barème, simulation, clôture, allumage.
 - [Boîte à idées (V02)](BOITE_A_IDEES.md) — règles, droits, notification, ce qu'il reste à faire.
 - [Annulation des séries](ANNULATION_SERIES.md) et [places de session](SESSION_PLACES.md).
 - [Boutique tournante (V03)](BOUTIQUE_ROTATION.md) — rotation hebdomadaire : décisions, remplissage automatique, saisir une semaine à la main, changer un prix.
