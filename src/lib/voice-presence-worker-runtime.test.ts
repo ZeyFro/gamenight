@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toWallClock } from "./wallclock";
 
 const mocks = vi.hoisted(() => ({
   sessionFindMany: vi.fn(),
@@ -266,13 +267,34 @@ describe("voice presence worker runtime (synthetic Prisma and Gateway only)", ()
       "session-active",
       expect.any(String),
       1,
-      new Date(1_800_000_000_000),
+      toWallClock(new Date(1_800_000_000_000)),
     );
     expect(collector.start).toHaveBeenCalledOnce();
 
     await runtime.stop();
     expect(collector.stop).toHaveBeenCalledOnce();
     expect(processLike.once).toHaveBeenCalledWith("SIGTERM", expect.any(Function));
+  });
+
+  it.each([
+    ["hiver", "2031-01-15T20:00:00.000Z", "2031-01-15T21:00:00.000Z"],
+    ["été", "2031-07-15T20:00:00.000Z", "2031-07-15T22:00:00.000Z"],
+  ])("enregistre la reprise à l'heure murale de Paris, comme le début de la lacune (%s)", async (_saison, instant, murale) => {
+    mocks.sessionFindMany.mockResolvedValue([{
+      id: "session-heure",
+      voicePresenceConsents: [{ id: "consent-1" }],
+      community: { slug: "community-a", discordGuildId: "123456789012345678", channelConfigs: [{ discordChannelId: "456789012345678901" }] },
+    }]);
+    mocks.markGapRecovered.mockReset().mockResolvedValue([]);
+    mocks.createSessionVoiceCollector.mockReturnValue({ start: vi.fn(), stop: vi.fn() });
+    const runtime = await startVoicePresenceWorkerRuntime(
+      { token: "synthetic-token", pollIntervalMs: 15_000 },
+      { processLike: { once: vi.fn(), removeListener: vi.fn() }, onFatal: vi.fn() },
+    );
+    mocks.createSessionVoiceCollector.mock.calls[0][1].onGapRecovered(Date.parse(instant));
+    await vi.waitFor(() => expect(mocks.markGapRecovered).toHaveBeenCalledOnce());
+    expect(mocks.markGapRecovered.mock.calls[0][3]).toEqual(new Date(murale));
+    await runtime.stop();
   });
 
   it("uses the configured default guild only for the default community", async () => {
