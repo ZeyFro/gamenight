@@ -44,7 +44,7 @@ describe("guide du jour J", () => {
 
 describe("guide du jour J : versions et droits", () => {
   it("annonce la version de PostgreSQL de compose.yaml et installe ce que les services attendent", () => {
-    const majeure = lire("deploy/compose.yaml").match(/postgres:\$\{PG_VERSION:-(\d+)\}/)![1];
+    const majeure = lire("deploy/compose.yaml").match(/image: postgres:(\d+)/)![1];
     expect(guide).toContain(`PostgreSQL ${majeure}`);
     const sonde = lire("deploy/sonde/gamenight-sonde.service");
     expect(guide).toContain(`--shell /usr/sbin/nologin ${sonde.match(/^User=(.+)$/m)![1]}`);
@@ -84,6 +84,14 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
 
   it("retour B : la base est sauvegardée après la pause", () => {
     expect(rang(retourB, "essai-restauration.sh --executer")).toBeGreaterThan(rang(retourB, "up -d app"));
+  });
+
+  it("le cache de construction est limité après la construction et avant la sauvegarde", () => {
+    const maj = guide.slice(rang(guide, "## Plus tard"));
+    const limite = rang(maj, "docker builder prune -af --max-used-space 10GB");
+    expect(limite).toBeGreaterThan(rang(maj, "compose.yaml build app"));
+    expect(limite).toBeLessThan(rang(maj, "essai-restauration.sh"));
+    expect(guide).toContain("8 Go de RAM au moins");
   });
 
   it("les commandes qui créent un fichier de réglages n'en écrasent jamais un", () => {

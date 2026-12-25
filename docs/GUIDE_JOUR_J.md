@@ -8,7 +8,10 @@ Sauf mention contraire, les commandes se tapent dans un terminal de la VM Debian
 - **Ne crée pas `/opt/gn/GO`.** L'ancien démarrage automatique lancerait une deuxième application. Ce guide utilise `deploy/compose.yaml`.
 - Jamais deux bases qui écrivent : Vercel passe en lecture seule **avant** la copie finale, et y reste.
 - Neon n'est pas mis à jour après la bascule : le secours Vercel montre les données du jour J.
+- La VM : **8 Go de RAM au moins** pour construire l'application (elle en a 18). La construction fixe elle-même la mémoire de Node à 4 Go.
+- Le cache de construction Docker grossit à chaque mise à jour : il a atteint 86 Go, rempli le disque et fait échouer la sauvegarde. L'étape 73 le limite à 10 Go.
 - Les parties 1 et 2 ne touchent pas à la production. La partie 3 se fait après le « GO » écrit de la session principale.
+- Tant que Neon bloque la base (quota dépassé, jusqu'au 1er janvier), la copie des parties 2 et 3 ne peut pas lire la source. La partie 1 peut se faire avant.
 - Prérequis : les PR du mode lecture seule et des lots 16 à 18 sont dans `main`, et Vercel a déployé la lecture seule.
 
 ## Partie 1 : préparer (quelques jours avant)
@@ -85,13 +88,15 @@ sudo install -d -m 700 /opt/gn/sauvegardes
 
 **Tu dois voir :** rien.
 
-### 10. Relever la version de la base Neon
+### 10. Vérifier qu'aucune ancienne base n'existe
 
-**Le serveur utilisera PostgreSQL 17.** Il n'y a rien à installer à la main : `deploy/compose.yaml` télécharge cette version, avec les outils de copie de la même version.
+**Le serveur utilise PostgreSQL 18, comme Neon.** Il n'y a rien à installer à la main : `deploy/compose.yaml` télécharge cette version, avec les outils de copie de la même version.
 
-Dans la console Neon, ouvre **SQL Editor** et lance `SHOW server_version;`. Note le résultat ici, sans le deviner : **version de Neon = ______**, et envoie-le à Claude.
+```sh
+sudo docker volume ls -q --filter name=gamenight_donnees
+```
 
-**Tu dois voir :** un numéro. S'il commence par `16` ou `17`, continue. S'il commence par `18` ou plus, **arrête-toi** : Claude doit changer la version dans `deploy/compose.yaml` avant que la base soit créée.
+**Tu dois voir :** rien. Une ligne `gamenight_donnees` veut dire qu'une base a déjà été créée (peut-être dans une autre version) : arrête-toi et envoie-la à Claude. Ne supprime jamais ce volume toi-même : c'est là que vit la base.
 
 ### 11. Créer le mot de passe de la base locale
 
@@ -143,7 +148,7 @@ sudo grep -oE '^[A-Z0-9_]+=' /opt/gn/app.env
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 ```
 
-**Tu dois voir :** après plusieurs minutes, `Built`, sans `ERROR`.
+**Tu dois voir :** après plusieurs minutes, `Built`, sans `ERROR`. `heap out of memory` ou `no space left on device` : arrête-toi et envoie le message à Claude.
 
 ### 17. Démarrer la base
 
@@ -151,7 +156,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d db
 ```
 
-**Tu dois voir :** `Container gamenight-db-1 Started`.
+**Tu dois voir :** `Container gamenight-db-1 Started`. La base est dans le volume `gamenight_donnees` : recréer le conteneur la garde, `down -v` l'efface.
 
 ### 18. Créer le fichier des alertes Telegram
 
@@ -602,7 +607,15 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 
 **Tu dois voir :** `Built`.
 
-### 73. Sauvegarder avant de toucher à la base
+### 73. Limiter le cache de construction
+
+```sh
+sudo docker builder prune -af --max-used-space 10GB
+```
+
+**Tu dois voir :** une ligne `Total:` avec la place libérée (`0B` s'il n'y avait rien à retirer). `unknown flag` : envoie le message à Claude. La mise à jour automatique du serveur (`/opt/gn/maj.sh`, hors du dépôt) limite aussi ce cache à 10 Go. La base et ses sauvegardes ne sont pas touchées.
+
+### 74. Sauvegarder avant de toucher à la base
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/essai-restauration.sh --executer --confirmation="TESTER LA RESTAURATION"
@@ -610,7 +623,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `RESTAURATION OK`.
 
-### 74. Appliquer les migrations
+### 75. Appliquer les migrations
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma migrate deploy
@@ -618,7 +631,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma
 
 **Tu dois voir :** `All migrations have been successfully applied.` ou `No pending migrations to apply.` (des lignes `npm notice` peuvent suivre).
 
-### 75. Redémarrer
+### 76. Redémarrer
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
@@ -626,7 +639,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 
 **Tu dois voir :** `Started` (ou `Running` si rien n'a changé).
 
-### 76. Réinstaller les tâches planifiées
+### 77. Réinstaller les tâches planifiées
 
 ```sh
 sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh installer
@@ -634,7 +647,7 @@ sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh installer
 
 **Tu dois voir :** `Minuteurs installés.`
 
-### 77. Réinstaller la sonde
+### 78. Réinstaller la sonde
 
 ```sh
 sudo install -m 755 /opt/gn/depot/deploy/sonde/sonde.sh /usr/local/lib/gamenight/sonde.sh
