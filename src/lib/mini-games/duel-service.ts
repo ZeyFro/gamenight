@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { DAILY_CREATION_WINDOW_MS } from "@/lib/creation-quota";
 import { friendPairKey, isFriendsEnabled } from "@/lib/friends-rules";
+import { lockCommunityProgress } from "@/lib/member-stats";
 import { prisma } from "@/lib/prisma";
 import type { SessionMember } from "@/lib/session-member";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
@@ -89,6 +90,8 @@ export async function createDuel(member: SessionMember, opponentId: string, now 
   const alreadyOpen = "Vous avez déjà un duel en cours.";
   try {
     return await prisma.$transaction(async (tx) => {
+      // Les deux appartenances sont tenues jusqu'à l'écriture : un compte supprimé au même instant ne laisse pas de duel derrière lui.
+      if (!(await lockCommunityProgress(tx, communityId, userId)) || !(await lockCommunityProgress(tx, communityId, opponentId))) return refused(unreachable);
       const scopedDb = scoped(tx, communityId);
       // Verrou de la paire : une relance attend la fin d'une autre avant de lire le dernier duel, sinon elle tirerait une nouvelle main.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mini-duel:${openKey}`}, 0))`;

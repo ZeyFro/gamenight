@@ -13,13 +13,15 @@ export const quizAnswerSchema = z.object({
   position: z.number().int().min(0).max(QUIZ_QUESTIONS_PER_DAY - 1),
   choice: z.number().int().min(0).max(3),
 });
-export const duelCreateSchema = z.object({ opponentId: z.string().min(1).max(64) });
+/** Alphabet des identifiants de la base : un caractère nul ou de contrôle est refusé ici, pas par PostgreSQL (erreur 500). */
+const duelId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+export const duelCreateSchema = z.object({ opponentId: duelId });
 /** Ordre de jeu : une permutation des positions de la main. */
 export const duelOrderSchema = z.object({
-  duelId: z.string().min(1).max(64),
+  duelId,
   order: z.array(z.number().int().min(0).max(DUEL_HAND_SIZE - 1)).length(DUEL_HAND_SIZE).refine((order) => new Set(order).size === DUEL_HAND_SIZE),
 });
-export const duelIdSchema = z.object({ duelId: z.string().min(1).max(64) });
+export const duelIdSchema = z.object({ duelId });
 
 const rank = (seed: string) => createHash("sha256").update(seed).digest("hex");
 
