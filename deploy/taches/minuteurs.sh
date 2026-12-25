@@ -28,6 +28,8 @@ case "${1:-}" in
     systemctl stop 'gamenight-tache@*.service'
     rm -f "$UNITES/gamenight-tache@.service" "$LIB/appeler.sh"
     systemctl daemon-reload
+    # La tâche arrêtée ci-dessus resterait sinon « failed » (la sonde la signalerait). Sans échec à effacer : sans effet.
+    systemctl reset-failed 'gamenight-tache@*' 2>/dev/null || true
     echo "Minuteurs retirés." ;;
   etat) systemctl list-timers --all 'gamenight-tache@*' ;;
   *) echo "usage : minuteurs.sh installer | retirer | etat" >&2; exit 2 ;;
