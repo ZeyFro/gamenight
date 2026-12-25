@@ -44,7 +44,7 @@ export async function computeFactionWar(tx: Prisma.TransactionClient, communityI
     scopedDb.factionWarDeparture.findMany({ where: { communityId, ...active, leftAt: { gt: period.countsFrom } }, select: { userId: true, teamId: true, joinedAt: true, leftAt: true } }),
   ]);
   const stints = [...departures, ...members.map((member) => ({ ...member, leftAt: null }))];
-  const contributions = countContributions(events, stints, until);
+  const contributions = countContributions(events, stints);
   const factions = await scopedDb.communityTeam.findMany({
     where: { communityId, id: { in: [...livingFactions(stints, until)] } }, select: { id: true, name: true, color: true, emblem: true },
   });
