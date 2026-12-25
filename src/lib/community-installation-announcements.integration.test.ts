@@ -212,6 +212,15 @@ describe.skipIf(!TEST_DATABASE_URL)("installation → choix → création → an
     expect((await db.roulette.findUniqueOrThrow({ where: { id: roulette.id } })).status).toBe("DONE");
     expect(await db.session.count({ where: { communityId: ids[1] } })).toBe(1);
   });
+  it.each(["salon absent", "annonces par le bot éteintes"])("/soiree creer sur le serveur B, %s : même refus que le site, rien créé", async (cas) => {
+    const { ids, creator, game } = await fixture();
+    if (cas === "salon absent") await db.communityChannelConfig.deleteMany({ where: { communityId: ids[1] } });
+    else vi.stubEnv("DISCORD_BOT_SESSION_ANNOUNCE_ENABLED", "false");
+    const { createSessionFromDiscord } = await import("./discord-session-commands");
+    const input = { userId: creator.id, communityId: ids[1], gameQuery: game.name, dateStr: future(), timeStr: "20:00", places: null };
+    await expect(createSessionFromDiscord(input)).resolves.toEqual({ status: "NO_CHANNEL" });
+    await expectNothingCreated();
+  });
   it("créneau de sondage sans salon : refus expliqué, sondage intact", async () => {
     const { ids, creator, b } = await fixture();
     const poll = await db.sessionAvailabilityPoll.create({ data: {
