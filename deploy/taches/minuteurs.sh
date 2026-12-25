@@ -24,6 +24,8 @@ case "${1:-}" in
       systemctl disable --now "gamenight-tache@$n.timer" 2>/dev/null || true
       rm -f "$UNITES/gamenight-tache@$n.timer"
     done
+    # Une tâche déjà lancée (en attente de l'application) appellerait encore après le retrait de son horaire.
+    systemctl stop 'gamenight-tache@*.service'
     rm -f "$UNITES/gamenight-tache@.service" "$LIB/appeler.sh"
     systemctl daemon-reload
     echo "Minuteurs retirés." ;;
