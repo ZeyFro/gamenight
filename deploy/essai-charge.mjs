@@ -5,13 +5,24 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
+const options = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const texte = a.replace(/^--/, "");
+    const egal = texte.indexOf("="); // le premier seulement : un chemin peut contenir « ?tab=history »
+    return [texte.slice(0, egal), texte.slice(egal + 1)];
+  }),
+);
 const url = new URL(options.url ?? "http://127.0.0.1:3000");
 if (!["127.0.0.1", "localhost"].includes(url.hostname)) {
   console.error("REFUS : essai de charge sur une adresse locale seulement.");
   process.exit(2);
 }
 const chemins = (options.chemins ?? "/").split(",");
+// « //autre-hôte/x » ou « /\\autre-hôte » changent d'hôte : le cookie ne doit partir que vers l'adresse vérifiée.
+if (chemins.some((c) => !c.startsWith("/") || new URL(c, url).origin !== url.origin)) {
+  console.error("REFUS : chaque chemin commence par une seule « / » et reste sur l'adresse de --url.");
+  process.exit(2);
+}
 const paralleles = Number(options.paralleles ?? 10);
 const duree = Number(options.duree ?? 30) * 1000;
 const entetes = process.env.GN_COOKIE ? { cookie: process.env.GN_COOKIE } : {};

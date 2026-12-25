@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Copie de base et essai de restauration du serveur maison (H03), entre deux bases LOCALES jetables.
 // Il faut psql, pg_dump et pg_restore sur la machine qui lance le test.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -127,7 +127,46 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
   });
 
+  const remplacer = () => copier("--executer", "--remplacer", `--confirmation=EFFACER ET ECRIRE DANS ${CIBLE}`);
+  const fichiers = (debut: string) => readdirSync(dossier).filter((f) => f.startsWith(debut));
+
+  it("--remplacer sauvegarde la cible avant de l'effacer : ce qui a été écrit après la bascule reste récupérable", () => {
+    psql(CIBLE, "insert into jeu (nom) select 'après bascule ' || g from generate_series(1, 10) g");
+    const { code, sortie } = remplacer();
+    expect(code, sortie).toBe(0);
+    expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+    const sauvegarde = fichiers("avant-remplacement-").sort().at(-1)!;
+    expect(sortie).toContain(sauvegarde);
+    const essai = lancer("essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION", `--fichier=${path.join(dossier, sauvegarde)}`]);
+    expect(essai.sortie).toContain("3 tables, 43 lignes");
+  });
+
+  it("--remplacer refuse une base qu'une application utilise, sans rien effacer", async () => {
+    psql(CIBLE, "insert into jeu (nom) values ('écrit par un membre')");
+    const avant = fichiers("").length;
+    const application = spawn("psql", ["-X", "-q", "-d", url(CIBLE), "-c", "select pg_sleep(30)"], { stdio: "ignore" });
+    try {
+      for (let i = 0; i < 50 && psql("postgres", `select count(*) from pg_stat_activity where datname='${CIBLE}'`) === "0"; i++) await new Promise((ok) => setTimeout(ok, 100));
+      const { code, sortie } = remplacer();
+      expect(code, sortie).toBe(2);
+      expect(sortie).toContain("connexion");
+      expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
+      expect(fichiers("")).toHaveLength(avant);
+    } finally {
+      application.kill();
+      psql("postgres", `select pg_terminate_backend(pid) from pg_stat_activity where datname='${CIBLE}'`);
+    }
+  });
+
+  it("mot de passe contenant @ : refusé sans en afficher un morceau", () => {
+    const { code, sortie } = lancer("copie-base.sh", [], { SOURCE_DATABASE_URL: ["postgresql:/", "/utilisateur:debut@milieu-secret@", new URL(BASE!).host, "/x"].join("") });
+    expect(code).toBe(2);
+    expect(sortie).not.toContain("milieu-secret");
+    expect(sortie).toContain("%40");
+  });
+
   it("essai de restauration : essai, refus, puis restauration identique et base jetable supprimée", () => {
+    expect(remplacer().code).toBe(0);
     const essai = lancer("essai-restauration.sh");
     expect(essai.sortie).toContain("ESSAI : rien n'a été écrit");
     expect(lancer("essai-restauration.sh", ["--executer"]).code).toBe(2);
