@@ -1,5 +1,7 @@
 import { Button } from "@/components/ui/Button";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatDateTimeFr, formatInstantFr } from "@/lib/wallclock";
+import { plural } from "@/lib/plural";
+import { VOICE_PARTY_MIN_MINUTES } from "@/lib/voice-party";
 import {
   grantVoicePresenceConsentAction,
   withdrawVoicePresenceConsentAction,
@@ -87,6 +89,27 @@ export function SessionVoicePresencePanel({
           ))}
         </ul>
       ) : <p className="mt-3 text-sm text-muted">Aucune durée enregistrée.</p>}
+
+      {presence.enabled && presence.parties && (
+        <div className="mt-4 border-t border-border pt-3 text-sm">
+          <h3 className="font-semibold">Parties détectées en vocal</h3>
+          <p className="mt-1 text-muted">
+            Au moins 2 membres d&apos;accord dans le même salon pendant {VOICE_PARTY_MIN_MINUTES} minutes. Aucune XP en plus : la soirée donne déjà la sienne.
+          </p>
+          {presence.parties.length ? (
+            <ul className="mt-2 space-y-1">
+              {presence.parties.map((party, index) => (
+                <li key={`${party.startedAt.toISOString()}-${index}`}>
+                  {formatInstantFr(party.startedAt)} : au moins {Math.floor(party.seconds / 60)} min{" "}
+                  {party.names.length
+                    ? `avec ${party.names.join(", ")}`
+                    : `avec toi et ${party.players - 1} ${plural(party.players - 1, "autre membre", "autres membres")}`}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-muted">Aucune partie détectée pour le moment.</p>}
+        </div>
+      )}
     </section>
   );
 }
