@@ -115,6 +115,13 @@ describe.skipIf(!url)("Carte d'amitié (Postgres)", () => {
     expect(await db.profileEntitlement.count({ where: { userId: users } })).toBe(0);
   });
 
+  it("lecture seule : la carte se lit, aucun titre n'est écrit", async () => {
+    await play(10);
+    vi.stubEnv("READ_ONLY_MODE", "true");
+    expect(await lib.loadFriendCard(id("me"), id("you"))).toMatchObject({ tierIndex: 2 });
+    expect(await db.profileEntitlement.count({ where: { userId: users } })).toBe(0);
+  });
+
   it("personnalisation éteinte : la carte évolue mais aucun titre n'est donné", async () => {
     vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "false");
     await play(10);

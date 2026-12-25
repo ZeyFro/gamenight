@@ -12,7 +12,7 @@ const RACINE = path.resolve(__dirname, "../..");
 const LANCEUR = path.join(RACINE, "deploy/taches/appeler.sh");
 const MINUTEURS = path.join(RACINE, "deploy/taches/minuteurs");
 const SECRET = "secret-d-essai-9f2c";
-const MANUELS = ["igdb-coop", "seed-reconcile"];
+const MANUELS = ["igdb-coop", "seed-reconcile", "tournament-badges"];
 
 const planifiees = readdirSync(MINUTEURS).map((f) => f.replace(/^gamenight-tache@(.+)\.timer$/, "$1"));
 const routes = (dossier: string) =>

@@ -5,6 +5,7 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { friendPairKey } from "@/lib/friends-rules";
 import { FRIEND_TIERS, friendTierIndex, isFriendCardEnabled, sharedEveningDays } from "@/lib/friend-card-rules";
 import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 export type FriendCardData = {
   evenings: number;
@@ -46,7 +47,7 @@ export async function loadFriendCard(viewerId: string, friendId: string, now: Da
   const tierIndex = friendTierIndex(days.length);
   const titles = isProfileCustomizationEnabled();
   const keys = titles ? FRIEND_TIERS.slice(0, tierIndex + 1).flatMap((tier) => tier.titleId ?? []) : [];
-  if (keys.length > 0) {
+  if (keys.length > 0 && !isReadOnlyMode()) { // pause : la carte se lit, les titres attendront
     await scopedDb.profileEntitlement.createMany({
       data: pair.flatMap((userId) => keys.map((key) => ({ communityId, userId, key, source: "EARNED" as const, reason: "carte d'amitié", startsAt: now }))),
       skipDuplicates: true,
