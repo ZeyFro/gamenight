@@ -5,6 +5,7 @@ Interrupteur `VOICE_PARTY_ENABLED` : exactement `true`, **éteint par défaut**.
 ## Règle
 Pendant une soirée, au moins 2 membres ayant donné leur accord vocal, dans le même salon, forment une partie.
 - Tous les joueurs d'une partie se sont croisés deux à deux : A avec B puis B avec C font deux parties.
+  Le temps partagé par ceux qui restent est conservé : deux lignes peuvent donc se chevaucher (A, B, C puis A, B, D).
 - Une partie n'apparaît qu'une fois terminée (le vocal n'est enregistré qu'au départ du salon).
 - Chaque joueur compté a passé au moins 15 minutes avec un autre joueur compté.
 - Une coupure de 5 minutes au plus ne coupe pas la partie ; la coupure n'est pas comptée.

@@ -39,31 +39,38 @@ function sharedSegments(spans: readonly Span[]): Segment[] {
 const pairs = (users: readonly string[]) => users.flatMap((a, i) => users.slice(i + 1).map(b => JSON.stringify([a, b].sort())));
 
 /**
- * Une tranche rejoint une partie seulement après une coupure courte ET si tous ses joueurs, anciens et nouveaux, se sont
- * croisés deux à deux : personne n'est listé avec quelqu'un qu'il n'a jamais rencontré (A avec B, puis B avec C : deux parties).
+ * Dans un groupe, tous les joueurs se sont croisés deux à deux : personne n'est listé avec quelqu'un qu'il n'a jamais rencontré
+ * (A avec B, puis B avec C : deux parties). Une tranche rejoint, après une coupure courte, chaque groupe qui reste ainsi ; sinon
+ * elle en ouvre un, amorcé avec les tranches précédentes réduites à ses propres joueurs, pour ne pas perdre leur temps partagé.
  */
 function groupSegments(segments: readonly Segment[]): Segment[][] {
+  const maxBreak = VOICE_PARTY_MAX_BREAK_MINUTES * 60_000;
   const groups: { segments: Segment[]; users: Set<string>; met: Set<string> }[] = [];
-  for (const segment of segments) {
+  segments.forEach((segment, index) => {
     const met = pairs(segment.users);
-    const group = groups.find(g => {
-      if (segment.from - g.segments[g.segments.length - 1].to > VOICE_PARTY_MAX_BREAK_MINUTES * 60_000) return false;
+    const accepting = groups.filter(g => {
+      if (segment.from - g.segments[g.segments.length - 1].to > maxBreak) return false;
       const known = new Set([...g.met, ...met]);
       return pairs([...new Set([...g.users, ...segment.users])]).every(pair => known.has(pair));
     });
-    if (group) {
+    for (const group of accepting) {
       group.segments.push(segment);
       for (const userId of segment.users) group.users.add(userId);
       for (const pair of met) group.met.add(pair);
-    } else {
-      groups.push({ segments: [segment], users: new Set(segment.users), met: new Set(met) });
     }
-  }
+    if (accepting.length) return;
+    const seeded = [segment];
+    for (let i = index - 1; i >= 0 && seeded[0].from - segments[i].to <= maxBreak; i--) {
+      const users = segments[i].users.filter(u => segment.users.includes(u));
+      if (users.length >= 2) seeded.unshift({ ...segments[i], users });
+    }
+    groups.push({ segments: seeded, users: new Set(segment.users), met: new Set(met) });
+  });
   return groups.map(g => g.segments);
 }
 
-/** `viewerId` : début, durée et joueurs sont alors bornés aux tranches où cette personne était présente. */
-function partiesOf(segments: readonly Segment[], viewerId?: string): VoiceParty[] {
+/** Tranches de chaque partie d'un salon. */
+function partiesOf(segments: readonly Segment[]): Segment[][] {
   return groupSegments(segments).flatMap(group => {
     const totals = new Map<string, number>();
     for (const segment of group) {
@@ -73,17 +80,29 @@ function partiesOf(segments: readonly Segment[], viewerId?: string): VoiceParty[
     if (kept.size < 2) return [];
     // Un passage trop court est écarté, puis on recompte sans lui : ses tranches ne doivent pas gonfler la partie des autres.
     if (kept.size < totals.size) {
-      return partiesOf(group.map(s => ({ ...s, users: s.users.filter(u => kept.has(u)) })).filter(s => s.users.length >= 2), viewerId);
+      return partiesOf(group.map(s => ({ ...s, users: s.users.filter(u => kept.has(u)) })).filter(s => s.users.length >= 2));
     }
-    const seen = viewerId ? group.filter(s => s.users.includes(viewerId)) : group;
-    if (!seen.length) return [];
-    return [{
-      startedAt: new Date(seen[0].from),
-      endedAt: new Date(seen[seen.length - 1].to),
-      seconds: Math.floor(seen.reduce((sum, s) => sum + s.to - s.from, 0) / 1_000),
-      userIds: [...new Set(seen.flatMap(s => s.users))].sort(),
-    }];
+    return [group];
   });
+}
+
+/** `viewerId` : début, durée et joueurs sont alors bornés aux tranches où cette personne était présente. */
+function partiesOfChannel(spans: readonly Span[], viewerId?: string): VoiceParty[] {
+  const views = partiesOf(sharedSegments(spans))
+    .map(group => (viewerId ? group.filter(s => s.users.includes(viewerId)) : group))
+    .filter(group => group.length)
+    .map(group => ({ group, users: new Set(group.flatMap(s => s.users)), froms: new Set(group.map(s => s.from)) }));
+  // Une partie entièrement contenue dans une autre (mêmes moments, mêmes personnes) n'est pas répétée.
+  const inside = (a: (typeof views)[number], b: (typeof views)[number]) =>
+    [...a.users].every(u => b.users.has(u)) && [...a.froms].every(f => b.froms.has(f));
+  return views
+    .filter((view, i) => !views.some((other, j) => i !== j && inside(view, other) && (j < i || !inside(other, view))))
+    .map(({ group, users }) => ({
+      startedAt: new Date(group[0].from),
+      endedAt: new Date(group[group.length - 1].to),
+      seconds: Math.floor(group.reduce((sum, s) => sum + s.to - s.from, 0) / 1_000),
+      userIds: [...users].sort(),
+    }));
 }
 
 export function detectVoiceParties(intervals: readonly VoicePartyInterval[], viewerId?: string): VoiceParty[] {
@@ -93,5 +112,5 @@ export function detectVoiceParties(intervals: readonly VoicePartyInterval[], vie
     spans.push({ userId: i.userId, from: i.startedAt.getTime(), to: i.endedAt.getTime() });
     channels.set(i.channelId, spans);
   }
-  return [...channels.values()].flatMap(spans => partiesOf(sharedSegments(spans), viewerId)).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  return [...channels.values()].flatMap(spans => partiesOfChannel(spans, viewerId)).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
 }

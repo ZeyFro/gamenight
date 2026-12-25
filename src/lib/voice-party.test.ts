@@ -42,6 +42,13 @@ describe("partie détectée en vocal", () => {
     expect(short([iv("a", 0, 10), iv("a", 11, 21), iv("b", 0, 21), iv("c", 10, 11)])).toEqual([["a+b", 20]]);
   });
 
+  it("garde le temps réellement partagé quand d'autres ne se sont pas croisés", () => {
+    expect(short([iv("b", 0, 20), iv("c", 0, 20), iv("a", 0, 10), iv("d", 10, 20)])).toEqual([["b+c", 20]]);
+    expect(short([iv("a", 0, 28), iv("b", 0, 28), iv("c", 0, 14), iv("d", 14, 28)])).toEqual([["a+b", 28]]);
+    expect(short([iv("a", 0, 60), iv("b", 0, 60), iv("c", 0, 10), iv("d", 20, 60)])).toEqual([["a+b+d", 60]]);
+    expect(short([iv("a", 0, 60), iv("b", 0, 60), iv("c", 0, 10), iv("d", 20, 40)])).toEqual([["a+b+d", 60]]);
+  });
+
   it("arrivée tardive : début, durée et effectif bornés au temps de présence du lecteur", () => {
     const evening = [iv("a", 0, 170), iv("b", 0, 120), iv("c", 100, 150)];
     expect(detectVoiceParties(evening, "c")).toEqual([
