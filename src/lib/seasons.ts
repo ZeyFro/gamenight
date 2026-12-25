@@ -10,6 +10,7 @@ import { ACCENT_COLOR } from "@/lib/discord";
 import { postToCommunity } from "@/lib/community-announce";
 import { isUniqueConstraintViolation } from "@/lib/xp-actions";
 import { logger } from "@/lib/logger";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Sprint 4 (FEATURE 3, Saisons mensuelles) — reset mensuel du classement
@@ -94,6 +95,7 @@ class NoUsersToCloseSeasonError extends Error {}
  * proprement au lieu de rester bloqué.
  */
 export async function ensureActiveSeasonExists(communityId?: string): Promise<void> {
+  if (isReadOnlyMode()) return; // appelée pendant l’affichage : la saison sera créée à la reprise
   const id = communityId ?? await getDefaultCommunityId();
   const scopedDb = await scopedPrismaForCommunityId(id);
   const active = await getActiveSeason(id);
@@ -185,6 +187,7 @@ export async function getSeasonProgress(): Promise<{
 }
 
 export async function ensureActiveSeasonExistsForViewer(viewerId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // appelée pendant l’affichage : la saison sera créée à la reprise
   const communityId = await writeCommunityIdForUser(viewerId);
   if (communityId !== null) await ensureActiveSeasonExists(communityId);
 }

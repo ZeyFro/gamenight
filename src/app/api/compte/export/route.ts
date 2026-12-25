@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
 import { buildAccountExport, serializeAccountExport } from "@/lib/account-export";
+import { pauseResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
  * donnée d'autrui. Flag éteint : 404 côté serveur.
  */
 export async function GET() {
+  const paused = pauseResponse();
+  if (paused) return paused;
   if (!isAccountDeletionEnabled()) return new Response(null, { status: 404, headers: NO_STORE });
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) return new Response(null, { status: 401, headers: NO_STORE });

@@ -11,10 +11,13 @@ import {
 import { awardXp } from "@/lib/xp-actions";
 import { XP_AMOUNTS } from "@/lib/xp";
 import { logger } from "@/lib/logger";
+import { pauseRedirect } from "@/lib/read-only";
 
 const STEAM_STATE_COOKIE = "steam_link_state";
 
 export async function GET(request: NextRequest) {
+  const paused = pauseRedirect("/profil/parametres");
+  if (paused) return paused;
   const session = await getValidSession();
   if (!session?.user?.discordId) {
     return NextResponse.redirect(new URL("/", request.url));

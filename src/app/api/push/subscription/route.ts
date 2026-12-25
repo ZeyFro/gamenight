@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { checkRateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { webPushConfigIssue, webPushIssueMessage } from "@/lib/web-push-config";
 import { isAllowedPushEndpoint, parseWebPushSubscription } from "@/lib/web-push-subscription";
+import { pauseResponse } from "@/lib/read-only";
 
 async function requestBody(request: Request): Promise<unknown | null> {
   const length = Number(request.headers.get("content-length") ?? 0);
@@ -31,6 +32,8 @@ async function userIdFromRequest() {
 }
 
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   const userId = await userIdFromRequest();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!checkRateLimit(userId, "push-subscription", { limit: PUSH_LIMIT_PER_MINUTE })) return tooManyRequests();
@@ -73,6 +76,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   const userId = await userIdFromRequest();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!checkRateLimit(userId, "push-subscription", { limit: PUSH_LIMIT_PER_MINUTE })) return tooManyRequests();

@@ -11,7 +11,7 @@ describe("suggestion de créneaux : action en lecture seule", () => {
   it("session absente ou invalidée : aucune lecture de disponibilités", async () => {
     mocks.current.mockResolvedValue(null);
     expect(await suggestSessionSlotsAction({ guestIds: [], durationMinutes: 120 })).toEqual({ ok: false, error: "authentication" });
-    expect(mocks.current).toHaveBeenCalledWith({ recordActivity: false });
+    expect(mocks.current).toHaveBeenCalledWith({ recordActivity: false, readOnlyAction: true });
     expect(mocks.load).not.toHaveBeenCalled();
   });
   it.each([{}, { guestIds: [42], durationMinutes: 120 }, { guestIds: ["a"], durationMinutes: 999 }, { guestIds: Array(1001).fill("a"), durationMinutes: 120 }])("refuse une entrée manipulée avant toute recherche : %j", async (input) => {

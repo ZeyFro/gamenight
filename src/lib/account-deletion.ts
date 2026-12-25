@@ -20,6 +20,7 @@ import {
   tombstoneDiscordId,
   tombstoneUserData,
 } from "@/lib/account-deletion-plan";
+import { assertWritable } from "@/lib/read-only";
 
 /**
  * Suppression de compte (ACCOUNT_DELETION_ENABLED, docs/SUPPRESSION_COMPTE.md) : exécuteur du classement
@@ -70,12 +71,14 @@ export const defaultAccountBlobOps: AccountBlobOps = {
     return urls;
   },
   async deletePublic(urls) {
+    assertWritable("fichier");
     if (urls.length > 0) await del(urls, { abortSignal: externalSignal() });
   },
   async deletePrivate(pathnames) {
     if (pathnames.length === 0) return;
     const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
     if (!token) throw new AccountBlobUnavailableError("SESSION_MEDIA_BLOB_TOKEN absent : les médias de galerie ne peuvent pas être supprimés.");
+    assertWritable("fichier");
     await del(pathnames, { token, abortSignal: externalSignal() });
   },
 };
