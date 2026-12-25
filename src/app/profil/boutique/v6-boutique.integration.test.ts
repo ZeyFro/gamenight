@@ -44,6 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique V6 : achats et choix (Postgres loc
     for (const name of ["NEW_DESIGN_ENABLED", "V6_ENABLED", "COMMUNITY_ISOLATION_ENABLED", "SHOP_ROTATION_ENABLED", "PROFILE_CUSTOMIZATION_ENABLED"]) vi.stubEnv(name, "true");
     vi.stubEnv("COMMUNITY_PICKER_ENABLED", "");
     vi.stubEnv("DISCORD_BOOSTERS_ENABLED", "");
+    vi.stubEnv("GRADE_SHELVES_ENABLED", "");
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
     const discordId = `v6-boutique-${++serial}`;
@@ -92,6 +93,37 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique V6 : achats et choix (Postgres loc
     expect(await buy(old.id)).toMatchObject({ ok: false });
     expect((await stats()).xpBalance).toBe(250);
     expect((await db.communityMemberCosmetic.findMany({ where: { userId } })).map(({ itemId }) => itemId)).toEqual(["aura-prisme"]);
+  });
+
+  it("rayons par grade : achat forcé d'un rayon fermé refusé sans débit, objet déjà acheté toujours portable", async () => {
+    vi.stubEnv("GRADE_SHELVES_ENABLED", "true");
+    const { weekKey } = getShopWeek(new Date());
+    const offer = await db.shopOffer.create({ data: { weekKey, kind: "COSMETIC", itemId: "aura-petales", priceXp: 550, position: 0 } });
+    const buy = (itemId: string) => status(permanent.buyShopItemAction(form(["itemId", itemId])));
+    const untouched = async () => {
+      expect((await stats()).xpBalance).toBe(1_000);
+      expect(await spent()).toBe(0);
+    };
+    // Bronze (niveau 1) : couleur (Argent), ancienne couleur, police (Platine) et aura de la semaine (Or) sont fermées.
+    expect(await Promise.all([buy("name-lagoon"), buy("color-mint"), buy("font-comic")])).toEqual(["locked", "locked", "locked"]);
+    expect(await rotation.buyShopOfferAction({ offerId: offer.id, alreadyPurchased: 0 })).toMatchObject({ ok: false, error: expect.stringContaining("grade") });
+    await untouched();
+    expect(await db.communityMemberCosmetic.count({ where: { userId } })).toBe(0);
+
+    // Déjà acheté avant l'allumage : « possédé » (jamais « fermé »), et il se porte.
+    await own("name-aurora");
+    expect(await buy("name-aurora")).toBe("owned");
+    expect(await save(["only", "nameStyleId"], ["nameStyleId", "name-aurora"])).toBe("saved");
+
+    // Le niveau à vie du serveur ouvre le rayon (niveau 4 = 450 XP) ; les dépenses ne le referment pas.
+    await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpLifetime: 450 } });
+    expect(await buy("name-lagoon")).toBe("purchased");
+    expect(await buy("font-comic")).toBe("locked");
+    expect((await stats()).xpBalance).toBe(600);
+  });
+
+  it("rayons par grade éteints : un débutant achète comme avant", async () => {
+    expect(await status(permanent.buyShopItemAction(form(["itemId", "font-comic"])))).toBe("purchased");
   });
 
   it.each(["allumée", "éteinte"])("porter puis retirer un objet garde tous les autres choix et la vitrine (rotation %s)", async (mode) => {

@@ -124,6 +124,14 @@ export function TargetIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function LockIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3" />
+    </Icon>
+  );
+}
+
 export function BagIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
