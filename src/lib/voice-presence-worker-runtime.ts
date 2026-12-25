@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { wallClockNow } from "@/lib/wallclock";
+import { toWallClock, wallClockNow } from "@/lib/wallclock";
 import { createSessionVoiceCollector } from "./session-voice-collector";
 import {
   claimSessionVoicePresenceLease,
@@ -183,7 +183,8 @@ export async function startVoicePresenceWorkerRuntime(
       enqueueGapWrite(
         target,
         value => markSessionVoicePresenceGapRecovered(target.sessionId, target.leaseOwner!, target.generation!, value),
-        new Date(at),
+        // Le Gateway donne un instant réel ; lacunes et bail sont en heure murale.
+        toWallClock(new Date(at)),
       );
     },
     releaseLease: async target => {
