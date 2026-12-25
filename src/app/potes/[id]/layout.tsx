@@ -32,6 +32,8 @@ import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadMemberBoosterState } from "@/lib/booster-profile";
 import { isPoteAffinityEnabled, loadPoteAffinity } from "@/lib/pote-affinity";
 import { PoteAffinityCard } from "@/components/potes/PoteAffinityCard";
+import { loadFriendCard } from "@/lib/friend-card";
+import { FriendCard } from "@/components/potes/FriendCard";
 
 /**
  * En-tête + onglets partagés par les 5 sous-routes de `/potes/[id]`
@@ -96,6 +98,8 @@ export default async function PoteLayout({
     : ({ kind: "DISABLED" } as const);
   // Affinité entre potes (R09, POTE_AFFINITY_ENABLED) : lue seulement après le contrôle d'accès ci-dessus.
   const affinity = isPoteAffinityEnabled() ? await loadPoteAffinity(user.id, id) : null;
+  // Carte d'amitié (R09, FRIEND_CARD_ENABLED) : `null` si éteinte ; l'amitié est revérifiée dans le chargeur.
+  const friendCard = await loadFriendCard(user.id, id);
   // Config PC facultative (point 8) : lue seulement après le contrôle d'accès ci-dessus (`getPoteAccess`
   // applique déjà `profileVisibilityWhere`), donc jamais pour un profil masqué.
   const pcConfig = await prisma.userPcConfig.findUnique({ where: { userId: id } });
@@ -154,6 +158,7 @@ export default async function PoteLayout({
       <PcConfig config={pcConfig} />
       {isPlayerMatchingEnabled() && <PlayerMatchingProfile user={pote} />}
       {affinity && <PoteAffinityCard affinity={affinity} />}
+      {friendCard && <FriendCard card={friendCard} friendName={pote.discordName} />}
       <GamingIdentifiers user={pote} />
       </PoteHero>
 
