@@ -1,4 +1,5 @@
 import type { ProfileCosmetic } from "@/lib/profile-cosmetics";
+import { isClosedDuoReward } from "@/lib/friend-card-rules";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { SEASON_PASS_COSMETICS } from "@/lib/season-pass/rules";
 import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
@@ -17,7 +18,7 @@ export function isTowerCosmeticsEnabled(env: Record<string, string | undefined> 
  * à qui ne l'a pas. Qui la possède déjà la garde, la porte et la montre.
  */
 export function isClosedReward(item: Pick<ProfileCosmetic, "id" | "acquisition">, now: Date = new Date()): boolean {
-  if (isClosedAlbumReward(item)) return true;
+  if (isClosedAlbumReward(item) || isClosedDuoReward(item)) return true;
   const gate = item.acquisition.mode === "EARNED" ? item.acquisition.gate : undefined;
   if (gate === "towerCosmetics") return !isTowerCosmeticsEnabled();
   if (gate === "seasonPass") return !isSeasonPassEnabled() || !Object.values(SEASON_PASS_COSMETICS[getTowerSchoolSeason(now).name] ?? {}).includes(item.id);
