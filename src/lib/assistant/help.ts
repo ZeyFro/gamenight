@@ -1,11 +1,13 @@
 import type { Community } from "@prisma/client";
 import { isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
+import { isFriendsEnabled } from "@/lib/friends-rules";
 import { isNewDesignEnabled } from "@/lib/appearance";
 import { isCommunityPickerEnabled } from "@/lib/community-picker";
 import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
 import { isMissionsEnabled } from "@/lib/missions/config";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { isTonightEnabled } from "@/lib/tonight-rules";
+import { isV6Enabled } from "@/lib/v6";
 import { isClose, normalizeText } from "./text";
 
 export type HelpCommunity = Pick<Community, "communityTeamsEnabled" | "playerClassifiedsEnabled" | "freeGamesEnabled" | "towerChallengesEnabled">;
@@ -15,6 +17,11 @@ interface HelpTopic extends HelpAnswer {
   keys: string[];
   /** Fonction éteinte = sujet inconnu : l'assistant n'en parle pas. */
   open?: (community: HelpCommunity) => boolean;
+}
+
+/** Les échanges sont un onglet des cartes, en V6 seulement : sans lui, l’aide n’en parle pas. */
+function cardTradesOpen(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_TRADES_ENABLED === "true" && isTcgEnabled() && isFriendsEnabled(env) && isV6Enabled(env);
 }
 
 const TOPICS: HelpTopic[] = [
@@ -48,6 +55,9 @@ const TOPICS: HelpTopic[] = [
     answer: "Les jeux offerts en ce moment par les boutiques, avec leur date de fin." },
   { title: "Cartes et boosters", keys: ["carte", "booster", "album", "collection", "atelier", "doublon"], href: "/cartes", link: "Ouvrir les cartes", open: isTcgEnabled,
     answer: "Ouvre tes boosters, range tes cartes dans l’album et utilise tes doublons à l’atelier." },
+  // Le lien mène aux cartes, pas à `/cartes/echanges` : la page des échanges arrive avec une autre PR (#1042).
+  { title: "Échanger des cartes", keys: ["echang", "troc", "echanger des", "echanger mes", "echanger une", "echange de carte", "echange des carte"], href: "/cartes", link: "Ouvrir les cartes", open: () => cardTradesOpen(),
+    answer: "Dans Cartes, ouvre l’onglet Échanges : avec un ami, tu échanges un de tes doublons contre une de ses cartes de même rareté." },
   { title: "Missions", keys: ["mission", "coffre", "objectif"], href: "/missions", link: "Voir les missions", open: isMissionsEnabled,
     answer: "Des petits objectifs qui se remplissent en jouant. Une mission terminée se récupère sur sa page." },
   { title: "Boutique", keys: ["boutique", "depenser", "cosmetique", "banniere", "titre", "aura", "effet"], href: "/profil/boutique", link: "Ouvrir la boutique",
