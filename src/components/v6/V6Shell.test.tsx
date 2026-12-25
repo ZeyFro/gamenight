@@ -8,7 +8,7 @@ import { V6Shell, type V6ShellProps } from "./V6Shell";
 
 const props: V6ShellProps = {
   identity: { name: "Joueuse", avatar: null, level: 4 }, balance: 1234, missionsReady: false,
-  features: { tower: true, cards: true, missions: true, pass: true, notifications: true, ideas: true }, appearance: { mode: "dark", color: "#8b5cf6" }, whatsNewLatestAt: null,
+  features: { tower: true, cards: true, missions: true, pass: true, notifications: true, ideas: true, recap: true, factions: true, assistant: true, miniGames: true }, appearance: { mode: "dark", color: "#8b5cf6" }, whatsNewLatestAt: null,
   tools: <button type="button">Outils</button>, children: <p>Page</p>,
 };
 const render = (over: Partial<V6ShellProps> = {}) => renderToStaticMarkup(<V6Shell {...props} {...over} />);
@@ -35,7 +35,7 @@ describe("V6Shell", () => {
   });
 
   it("n'affiche ni page fermée, ni choix de serveur, ni pied de page absents", () => {
-    const html = render({ features: { tower: false, cards: false, missions: false, pass: false, notifications: false, ideas: false } });
+    const html = render({ features: { tower: false, cards: false, missions: false, pass: false, notifications: false, ideas: false, recap: false, factions: false, assistant: false, miniGames: false } });
     for (const text of ['href="/cartes"', 'href="/missions"', 'href="/tower"', "v6-server", "v6-foot"]) expect(html).not.toContain(text);
   });
 
