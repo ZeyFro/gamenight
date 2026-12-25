@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Tâches planifiées du serveur maison (H02) : les minuteurs couvrent les routes du code, et le lanceur
 // ne laisse jamais sortir CRON_SECRET. Essais réels contre un faux serveur local.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -175,5 +175,22 @@ describe("lanceur", () => {
     expect(code).toBe(1);
     expect(sortie).toContain("n'a pas répondu");
     expect(appels()).toHaveLength(0);
+  });
+});
+
+describe("retrait des minuteurs", () => {
+  it("arrête les horaires ET une tâche en cours d'attente", () => {
+    const faux = mkdtempSync(path.join(tmpdir(), "gn-retrait-"));
+    const journal = path.join(faux, "appels");
+    writeFileSync(path.join(faux, "systemctl"), `#!/bin/sh\necho "$*" >> "${journal}"\n`, { mode: 0o755 });
+    const r = spawnSync("bash", [path.join(RACINE, "deploy/taches/minuteurs.sh"), "retirer"], {
+      encoding: "utf8",
+      env: { PATH: `${faux}:${process.env.PATH}`, GN_SYSTEMD: faux, GN_LIB: faux } as unknown as NodeJS.ProcessEnv,
+    });
+    expect(r.status, r.stderr).toBe(0);
+    const ordres = readFileSync(journal, "utf8").split("\n");
+    const arret = ordres.indexOf("stop gamenight-tache@*.service");
+    expect(arret).toBeGreaterThan(ordres.findIndex((o) => o.startsWith("disable --now gamenight-tache@reminders.timer")));
+    rmSync(faux, { recursive: true, force: true });
   });
 });
