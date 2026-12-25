@@ -18,7 +18,11 @@ html.gn-v5 .v6-trophies small { font-size: 12.5px; color: var(--muted); }
 html.gn-v5 .v6-trophy-icon { font-size: 32px; line-height: 1.2; }
 html.gn-v5 .v6-trophy-sub { margin-block: 18px 10px; font-size: 14px; font-weight: 700; color: var(--muted); }
 html.gn-v5 .v6-trophy-pick { margin-top: 16px; }
-html.gn-v5 .v6-trophy-pick summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; }
+html.gn-v5 .v6-trophy-pick summary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); color: var(--foreground); cursor: pointer; font-size: 14px; font-weight: 650; list-style: none; }
+html.gn-v5 .v6-trophy-pick summary::-webkit-details-marker { display: none; }
+html.gn-v5 .v6-trophy-pick summary:hover { border-color: var(--accent); }
+html.gn-v5 .v6-trophy-pick summary::after { content: "▾"; content: "▾" / ""; }
+html.gn-v5 .v6-trophy-pick[open] summary::after { content: "▴"; content: "▴" / ""; }
 html.gn-v5 .v6-trophy-pick ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; margin-block: 8px 12px; }
 html.gn-v5 .v6-trophy-pick label { display: flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
 html.gn-v5 .v6-trophy-pick input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }

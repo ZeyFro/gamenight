@@ -1,6 +1,7 @@
 "use client";
 
 import "./v6-trophees.css";
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { saveFeaturedAction, saveStatusAction, type HighlightResult } from "@/app/profil/highlights-actions";
 import { Button } from "@/components/ui/Button";
@@ -60,7 +61,7 @@ function FeaturedForm({ badges }: { badges: TrophyRoom["badges"] }) {
   const toggle = (id: string, on: boolean) => setChosen((previous) => { const next = new Set(previous); if (on) next.add(id); else next.delete(id); return next; });
   return (
     <details className="v6-trophy-pick">
-      <summary>Choisir les badges en vedette</summary>
+      <summary className="gn-button gn-button-secondary">Choisir les badges en vedette</summary>
       {/* React vide le formulaire après une action : on le refuse, le choix reste tel que saisi. */}
       <form action={action} onReset={(e) => e.preventDefault()}>
         <p className="v6-muted">Choisis {SHOWCASE_MIN} à {SHOWCASE_MAX} badges, ou aucun. {chosen.size} {plural(chosen.size, "choisi")}.</p>
@@ -92,6 +93,10 @@ export function V6TrophyRoom({ room, own = false }: { room: TrophyRoom; own?: bo
         <ul className="v6-trophies">{room.awards.map((a) => <li key={a.id}><span className="v6-trophy-icon" aria-hidden="true">{a.icon}</span><b>{a.name}</b><small>{a.count} fois</small></li>)}</ul>
       </>}
       {own && room.badges.length > 0 && <FeaturedForm badges={room.badges} />}
+      {own && <p className="v6-row">
+        <Link className="v6-link" href="/profil/superlatifs">Récompenses de soirée en détail</Link>
+        <Link className="v6-link" href="/profil/badges">Badges : raretés, catégories et dates</Link>
+      </p>}
     </Panel>
   );
 }
