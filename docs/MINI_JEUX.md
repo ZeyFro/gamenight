@@ -20,5 +20,5 @@ Interrupteur `MINI_GAMES_ENABLED` (`true` exactement), éteint par défaut. Éte
 
 ## À savoir
 - Aucune notification (ni Discord ni cloche) : le pote voit le défi en ouvrant la page.
-- L'application n'a pas de blocage entre joueurs. S'il arrive, le filtre unique est `visiblePlayers` (`src/lib/mini-games/players.ts`).
+- Pas de blocage général entre joueurs. Le seul blocage existant (échanges de cartes, #1042) est limité aux échanges : il ne s’applique ni au duel ni au quiz. Si un blocage général arrive, le filtre unique est `visiblePlayers` (`src/lib/mini-games/players.ts`).
 - Migration `20261224120000_mini_games` (additive), retour arrière dans `prisma/rollbacks/`.
