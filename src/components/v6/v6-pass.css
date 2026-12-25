@@ -22,6 +22,9 @@ html.gn-v5 .v6-pass-tile { position: relative; display: grid; grid-template-rows
 html.gn-v5 .v6-pass-tile > small { padding: 7px 4px 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
 html.gn-v5 .v6-pass-tile > .v6-object { height: 78px; }
 html.gn-v5 .v6-pass-tile > .v6-object svg { height: 66px; width: auto; }
+html.gn-v5 .v6-pass-tile .aura-portrait svg { width: 100%; height: 100%; }
+html.gn-v5 .v6-pass-effect { width: min(104px, calc(100% - 12px)); height: 66px; overflow: hidden; border-radius: 9px; background: #ffffff0d; }
+html.gn-v5 .v6-pass-tile .v6-pass-effect svg { width: 100%; }
 html.gn-v5 .v6-pass-tile > .v6-object strong { font-size: 25px; font-weight: 800; letter-spacing: -.03em; color: var(--rarity-light); }
 html.gn-v5 .v6-pass-tile > b { align-self: center; padding: 8px 6px 2px; font-size: 13px; line-height: 1.25; text-wrap: balance; }
 html.gn-v5 .v6-pass-tile > :is(span:last-child, button) { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }

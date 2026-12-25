@@ -3,6 +3,7 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { canViewPote } from "@/lib/community-isolation";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
+import { isClosedReward } from "@/lib/reward-gates";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import {
   BOOSTER_ELIGIBILITY_KEY,
@@ -285,7 +286,7 @@ export async function loadEarnProgress(userId: string, communityId: string, now:
  */
 export async function syncEarnedEntitlements(userId: string, communityId: string, now: Date = new Date()): Promise<string[]> {
   if (!isProfileCustomizationEnabled()) return [];
-  const keys = earnedKeysFor(await loadEarnProgress(userId, communityId, now));
+  const keys = earnedKeysFor(await loadEarnProgress(userId, communityId, now)).filter((key) => !isClosedReward(getProfileCosmetic(key)!, now));
   if (keys.length === 0 || isReadOnlyMode()) return [];
   const scopedDb = await scopedPrismaForCommunityId(communityId);
   await scopedDb.profileEntitlement.createMany({
