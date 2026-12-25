@@ -741,3 +741,7 @@ Deux interrupteurs, **éteints par défaut**, allumés seulement si la valeur va
 - Retour arrière : supprimer la variable et redéployer.
 
 Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRAS_ENABLED=` et `CARD_PITY_ENABLED=` restent à ajouter dans `.env.example`.
+
+### Le spectacle — 25 décembre 2026 (T07, V06)
+
+`BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
