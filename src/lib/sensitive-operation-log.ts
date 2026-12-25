@@ -18,6 +18,7 @@ export const SENSITIVE_OPERATIONS = [
   "discord.commands_execute",
   "discord.commands_bulk",
   "discord.welcome_panel_publish",
+  "discord.app_update_announce", "discord.app_update_retry",
   "discord.team_space_delete",
   // E04 : `rank_roles_*` = clic d'un administrateur ; `rank_role_member` = une ligne par rôle posé ou retiré (« membre:rôle »), qui
   // sert de preuve pour le retour arrière (docs/ROLES_DISCORD_E04.md) : ne jamais purger ces lignes.
