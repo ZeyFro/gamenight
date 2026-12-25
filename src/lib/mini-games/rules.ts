@@ -26,18 +26,20 @@ export const duelIdSchema = z.object({ duelId });
 const rank = (seed: string) => createHash("sha256").update(seed).digest("hex");
 
 /**
- * Quiz d'un serveur pour un jour de Paris : les mêmes questions, dans le même ordre, pour tous ses membres. `choices[i]` est l'index
- * dans `options` de la i-ème réponse affichée, pour que la bonne réponse ne soit pas toujours à la même place.
+ * Quiz d'un serveur pour un jour de Paris : les mêmes questions, dans le même ordre, pour tous ses membres. La banque, dans un ordre propre
+ * au serveur, défile de 5 questions par jour et reboucle : tant qu'elle ne change pas, une question ne revient pas avant
+ * `Math.floor(banque / 5)` jours, sans rien lire en base. `choices[i]` est l'index dans `options` de la i-ème réponse affichée,
+ * pour que la bonne réponse ne soit pas toujours à la même place.
  */
 export function dailyQuiz<Q extends { id: string; options: readonly string[] }>(bank: readonly Q[], communityId: string, dayKey: string): { question: Q; choices: number[] }[] {
   const seed = `${communityId}:${dayKey}`;
-  return [...bank]
-    .sort((a, b) => rank(`${seed}:${a.id}`).localeCompare(rank(`${seed}:${b.id}`)))
-    .slice(0, QUIZ_QUESTIONS_PER_DAY)
-    .map((question) => ({
-      question,
-      choices: question.options.map((_, i) => i).sort((a, b) => rank(`${seed}:${question.id}:${a}`).localeCompare(rank(`${seed}:${question.id}:${b}`))),
-    }));
+  const order = [...bank].sort((a, b) => rank(`${communityId}:${a.id}`).localeCompare(rank(`${communityId}:${b.id}`)));
+  // `dayKey` est déjà le jour de Paris : lu en UTC, il donne un numéro de jour sans trou ni doublon aux changements d'heure.
+  const start = (Date.parse(`${dayKey}T00:00:00Z`) / 86_400_000) * QUIZ_QUESTIONS_PER_DAY;
+  return Array.from({ length: Math.min(QUIZ_QUESTIONS_PER_DAY, order.length) }, (_, i) => order[(start + i) % order.length]).map((question) => ({
+    question,
+    choices: question.options.map((_, i) => i).sort((a, b) => rank(`${seed}:${question.id}:${a}`).localeCompare(rank(`${seed}:${question.id}:${b}`))),
+  }));
 }
 
 /** Du plus faible au plus fort. */

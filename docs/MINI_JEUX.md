@@ -4,6 +4,7 @@ Interrupteur `MINI_GAMES_ENABLED` (`true` exactement), éteint par défaut. Éte
 
 ## Quiz du jour (`/mini-jeux/quiz`)
 - 5 questions, identiques pour tout le serveur, renouvelées à minuit (heure de Paris). Banque : `src/lib/mini-games/questions.ts` (côté serveur seulement).
+- Pas de répétition avant plusieurs jours : la banque défile de 5 questions par jour (ordre propre au serveur) puis reboucle. Avec 90 questions, une question ne revient pas avant 18 jours, pour chaque joueur, sans rien lire en base. Limites : une mise en ligne qui change la banque rebat l'ordre (une question récente peut alors revenir une fois) ; deux serveurs ont chacun leur ordre.
 - Une seule réponse par question (clé primaire `GameQuizAnswer`). La bonne réponse n'est envoyée qu'après avoir répondu.
 - Scores du jour : joueurs du serveur ayant fini, profils masqués exclus, pseudos filtrés.
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
 import { isMiniGamesEnabled } from "./config";
 import { QUIZ_BANK } from "./questions";
 import { dailyQuiz, duelOrderSchema, duelResult, quizAnswerSchema, QUIZ_QUESTIONS_PER_DAY, duelCreateSchema, duelIdSchema } from "./rules";
@@ -27,6 +28,22 @@ describe("mini-jeux, règles pures", () => {
     expect(ids("serveur-a", "2030-01-01")).toEqual(today);
     expect(ids("serveur-a", "2030-01-02")).not.toEqual(today);
     expect(ids("serveur-b", "2030-01-01")).not.toEqual(today);
+  });
+
+  it("une question ne revient pas avant plusieurs jours, changements d'heure de Paris compris", () => {
+    const gap = Math.floor(QUIZ_BANK.length / QUIZ_QUESTIONS_PER_DAY);
+    expect(gap).toBeGreaterThanOrEqual(14);
+    // Un an de jours de Paris consécutifs, pris à 23 h 30 UTC (déjà le lendemain à Paris), passages à l'heure d'été et d'hiver compris.
+    const days = Array.from({ length: 400 }, (_, i) => getTowerParisDayKey(new Date(Date.UTC(2030, 0, 1, 23, 30) + i * 86_400_000)));
+    const lastSeen = new Map<string, number>();
+    days.forEach((day, i) => {
+      for (const { question } of dailyQuiz(QUIZ_BANK, "serveur", day)) {
+        const previous = lastSeen.get(question.id);
+        if (previous !== undefined) expect(i - previous, `${question.id} le ${day}`).toBeGreaterThanOrEqual(gap);
+        lastSeen.set(question.id, i);
+      }
+    });
+    expect(lastSeen.size).toBe(QUIZ_BANK.length);
   });
 
   it("la bonne réponse n'est pas toujours à la même place", () => {
