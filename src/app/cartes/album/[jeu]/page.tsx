@@ -40,12 +40,12 @@ export default async function AlbumGamePage({ params }: Props) {
   const album = await readGame((await params).jeu);
   if (!album || album.state === "disabled") notFound();
   if (album.state !== "ok") redirect("/");
-  const { game, cards } = album;
+  const { game, cards, cardsAvailable } = album;
   if (!game) notFound();
   const rewards = await getAlbumRewardsScreen();
   if (isV6Enabled()) {
     const album = await getAlbumGamesScreen();
-    return <V6AlbumPage game={game} games={album.state === "ok" ? album.games : [game]} cards={cards} rewards={rewards.state === "ok" ? rewards : null} />;
+    return <V6AlbumPage game={game} games={album.state === "ok" ? album.games : [game]} cards={cards} cardsAvailable={cardsAvailable} rewards={rewards.state === "ok" ? rewards : null} />;
   }
   const completed = rewards.state === "ok" ? rewards.completedGames.find((row) => row.key === game.key) : undefined;
 

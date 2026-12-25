@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes allumées sans aucune carte tirable 
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
   }, 30_000);
 
-  const makeCard = (data: { active?: boolean; metadata?: object } = {}) =>
+  const makeCard = (data: { active?: boolean; metadata?: object; setCode?: string } = {}) =>
     db.card.create({ data: { code: `nc-${++serial}`, name: `Carte ${serial}`, rarity: "COMMON", ...data } });
   const member = () => ({ userId, communityId });
   const written = async () => ({
@@ -112,6 +112,25 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes allumées sans aucune carte tirable 
     await db.card.deleteMany();
     await makeCard({ active: false });
     expect(await hasDrawableCard(db)).toBe(false);
+  });
+
+  it("album : une exclusive possédée n'invite pas à ouvrir un booster, et la réponse est propre à chaque jeu", async () => {
+    const album = async (key: string) => (await screens.readAlbumGame(member(), key)).cardsAvailable;
+    const owned = await makeCard({ metadata: { exclusive: true }, setCode: "jeu-a" });
+    await db.cardInventory.create({ data: { communityId, userId, cardId: owned.id, quantity: 1 } });
+    expect((await screens.readAlbumGames(member())).cardsAvailable).toBe(false);
+    expect(await album("jeu-a")).toBe(false);
+    await makeCard({ setCode: "jeu-b" });
+    expect((await screens.readAlbumGames(member())).cardsAvailable).toBe(true);
+    expect([await album("jeu-a"), await album("jeu-b")]).toEqual([false, true]);
+  });
+
+  it("recyclage : la cible tirée ne dépasse jamais les doublons, même au tirage le plus haut", async () => {
+    const card = await makeCard({ active: false });
+    await db.cardInventory.create({ data: { communityId, userId, cardId: card.id, quantity: 8 } }); // 7 doublons
+    expect((await missions.ensureMissionsForUser(userId, communityId, NOW, { tcgUsable: true, rng: () => 0.999999 })).ok).toBe(true);
+    const targets = await db.missionAssignment.findMany({ where: { missionType: "CARD_RECYCLED" }, orderBy: { scope: "asc" }, select: { scope: true, target: true } });
+    expect(targets).toEqual([{ scope: "DAILY", target: 6 }, { scope: "WEEKLY", target: 6 }]);
   });
 
   it("« Ouvrir un booster » n'est jamais tirée, puis redevient tirable", async () => {

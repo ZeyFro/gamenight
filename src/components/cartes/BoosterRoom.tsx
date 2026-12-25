@@ -164,7 +164,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
         <div className={styles.console}>
           <p className={styles.tag}>The Tower <span aria-hidden="true">✦</span> Collection</p>
           <h2 id="booster-titre" ref={title} tabIndex={-1}>Booster de la Tour</h2>
-          <p className={styles.stock}>{screen.cardsPerBooster} cartes · <strong>{screen.boosters === 0 ? "Aucun booster" : `${plural(screen.boosters, "booster")} à ouvrir`}</strong></p>
+          <p className={styles.stock}>{screen.cardsPerBooster} cartes · <strong>{screen.boosters === 0 ? "Aucun booster" : `${plural(screen.boosters, "booster")} ${screen.cardsAvailable ? "à ouvrir" : "en réserve"}`}</strong></p>
           <button ref={openButton} type="button" className={styles.ignite} disabled={cannotOpen} onClick={() => void open(false)}>
             {waiting ? "Ouverture…" : "Ouvrir un booster"} <span aria-hidden="true">→</span>
           </button>
@@ -188,7 +188,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
           <Button type="button" variant="primary" fullWidthOnMobile disabled={buyBlocker !== null || busy !== null} onClick={() => void buy()}>
             {busy === "buy" ? "Achat…" : `Acheter pour ${number.format(screen.price)} XP`}
           </Button>
-          {buyBlocker && <p className="text-sm text-muted">{buyBlocker.message}</p>}
+          {buyBlocker && buyBlocker.message !== buyMessage?.text && <p className="text-sm text-muted">{buyBlocker.message}</p>}
           <p role="status" className={buyMessage ? `text-sm ${buyMessage.failed ? "text-destructive-hover" : "text-foreground"}` : "sr-only"}>{buyMessage?.text}</p>
           <p className="border-t border-border pt-4 text-sm text-muted">
             <strong className="block text-foreground">Booster gratuit du jour : {screen.freeBoosterToday === "obtained" ? "reçu" : "pas encore"}</strong>
