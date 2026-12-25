@@ -201,6 +201,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "UserPcConfig.userId": del("config PC facultative du profil"),
   "ProfileEntitlement.userId": del("droits cosmétiques du profil"),
   "ProfileCustomization.userId": del("personnalisation du profil"),
+  "ProfileStatus.userId": del("statut du moment"),
 };
 
 export type NonFkAction = "DELETE" | "KEEP" | "SCRUB" | "COVERED";
