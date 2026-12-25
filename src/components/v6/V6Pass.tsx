@@ -5,9 +5,13 @@ import { useRef, useState } from "react";
 import "./v6-pass.css";
 import { claimSeasonPassAction } from "@/app/pass/actions";
 import type { PassScreen } from "@/app/pass/reads";
+import { AuraPortrait } from "@/components/auras/AuraPortrait";
+import { EffectArt } from "@/components/cosmetic-art";
 import { BoosterPackArt } from "@/components/cartes/TowerArt";
 import { Button } from "@/components/ui/Button";
+import { cosmeticRarity } from "@/components/v6/cosmetic-rarity";
 import { plural } from "@/lib/plural";
+import { getProfileCosmetic, PROFILE_KIND_LABELS } from "@/lib/profile-cosmetics";
 import { SEASON_PASS_POINTS, SEASON_PASS_TIERS, type SeasonPassReward, type SeasonPassTierView } from "@/lib/season-pass/rules";
 import type { CraftableRarity } from "@/lib/tcg/duplicate-rules";
 import { rarityStyle } from "@/lib/tcg/rarity-display";
@@ -94,7 +98,7 @@ function Tier({ view: { tier, pointsRequired, reward, state }, isNext, pending, 
   view: SeasonPassTierView; isNext: boolean; pending: number | "all" | null; onClaim: (tier: number) => void;
 }) {
   return (
-    <li className="v6-pass-tile" data-state={state} data-next={isNext || undefined} style={rarityStyle(reward.kind === "FRAGMENTS" ? reward.rarity : reward.kind === "COSMETIC" ? "LEGENDARY" : reward.kind === "BOOSTER" ? "EPIC" : "COMMON")}>
+    <li className="v6-pass-tile" data-state={state} data-next={isNext || undefined} style={rarityStyle(reward.kind === "FRAGMENTS" ? reward.rarity : reward.kind === "COSMETIC" ? cosmeticTileRarity(reward.itemId) : reward.kind === "BOOSTER" ? "EPIC" : "COMMON")}>
       <small>Palier {tier}</small>
       <RewardArt reward={reward} />
       <b>{rewardLabel(reward)}</b>
@@ -105,13 +109,21 @@ function Tier({ view: { tier, pointsRequired, reward, state }, isNext, pending, 
   );
 }
 
+/** La vignette prend la rareté de l’objet, la même qu’à la boutique ; place encore vide : Légendaire. */
+function cosmeticTileRarity(id?: string) {
+  const item = getProfileCosmetic(id);
+  return item ? cosmeticRarity(item) : "LEGENDARY";
+}
+
 function RewardArt({ reward }: { reward: SeasonPassReward }) {
   return (
     <span className="v6-object" aria-hidden="true">
       {reward.kind === "BOOSTER" && <BoosterPackArt />}
       {reward.kind === "FRAGMENTS" && <span className="v6-pass-shards"><i /><i /><i /></span>}
       {reward.kind === "XP" && <strong>XP</strong>}
-      {reward.kind === "COSMETIC" && <strong>?</strong>}
+      {reward.kind === "COSMETIC" && (!reward.itemId ? <strong>?</strong>
+        : reward.itemId.startsWith("aura-") ? <AuraPortrait src={null} name="" size={36} auraId={reward.itemId} photo={<span className="aura-portrait-photo" />} decorative />
+        : <span className="v6-pass-effect"><EffectArt id={reward.itemId} /></span>)}
     </span>
   );
 }
@@ -120,10 +132,15 @@ const Check = () => <svg viewBox="0 0 16 16" width="13" height="13" fill="none" 
 
 const FRAGMENTS: Record<CraftableRarity, string> = { COMMON: "communs", RARE: "rares", EPIC: "épiques", LEGENDARY: "légendaires" };
 
+function cosmeticName(id?: string): string | null {
+  const item = getProfileCosmetic(id);
+  return item && `${item.name} (${PROFILE_KIND_LABELS[item.kind].toLowerCase()})`;
+}
+
 function rewardLabel(reward: SeasonPassReward): string {
   if (reward.kind === "BOOSTER") return "1 booster";
   if (reward.kind === "XP") return `${reward.amount} XP`;
-  if (reward.kind === "COSMETIC") return "Cosmétique";
+  if (reward.kind === "COSMETIC") return cosmeticName(reward.itemId) ?? "Cosmétique";
   return `${reward.amount} fragments ${FRAGMENTS[reward.rarity]}`;
 }
 
@@ -142,5 +159,6 @@ function rewardList(rewards: SeasonPassReward[]): string {
       return [rewardLabel({ ...reward, amount })];
     }),
     ...(xp > 0 ? [`${xp} XP`] : []),
+    ...rewards.flatMap((reward) => (reward.kind === "COSMETIC" ? [rewardLabel(reward)] : [])),
   ].join(", ");
 }

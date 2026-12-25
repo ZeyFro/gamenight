@@ -20,8 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { pageMetadata } from "@/lib/page-title";
 import { badgeLabel } from "@/lib/visible-labels";
-import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
-import { isClosedDuoReward } from "@/lib/friend-card-rules";
+import { isClosedReward } from "@/lib/reward-gates";
 import { saveCustomizationAction, setEffectsPreferenceAction } from "./actions";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
@@ -123,9 +122,9 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           // et le prochain enregistrement effaçait le choix.
           const paused = locked.find((item) => item.id === current) ?? null;
           // À qui ne le possède pas, on ne propose que ce qui peut s'obtenir : ni article retiré, ni aura dont la boutique de la
-          // semaine est éteinte, ni récompense encore sans condition, ni récompense d'un album de cartes encore fermé.
+          // semaine est éteinte, ni récompense encore sans condition, ni récompense fermée (album de cartes, Tour, pass de saison).
           const obtainable = locked.filter(
-            (item) => !isRetiredFromShop(item) && !isClosedAlbumReward(item) && !isClosedDuoReward(item) && !isAwaitingRule(item) && (!isRotationOnly(item) || isShopRotationEnabled()),
+            (item) => !isRetiredFromShop(item) && !isClosedReward(item) && !isAwaitingRule(item) && (!isRotationOnly(item) || isShopRotationEnabled()),
           );
           const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (

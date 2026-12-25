@@ -13,6 +13,7 @@ import { IdentityCard } from "@/components/app/IdentityCard";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { CardsIcon } from "@/components/icons";
 import { RefreshAtReset, ResetCountdown } from "@/components/missions/ResetCountdown";
+import { LiftDoors } from "@/components/cosmetic-art";
 import { ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
 import { Button } from "@/components/ui/Button";
 import { AURA_RARITY_LABELS } from "@/lib/auras";
@@ -248,7 +249,7 @@ function priceText(item: StudioItem): string {
     case "worn": return "Porté";
     case "paused": return "Choisi, en pause";
     case "owned": return "À toi";
-    case "earn": return "À gagner";
+    case "earn": return item.milestone ?? "À gagner";
     case "later": return "Reviendra";
     case "unavailable": return "Pas disponible";
     case "sold": return "Acheté";
@@ -273,7 +274,7 @@ function ObjectView({ item, identity }: { item: StudioItem; identity: Identity }
     case "TITLE": case "PROFILE_TITLE": return <span className="v6-object-title">{item.name}</span>;
     case "BANNER_FX": return <i className={`pc-banner pc-${item.id} v6-shop-banner`} />;
     case "WEEKLY_EXTRA": return item.image ? <Image src={item.image} alt="" width={96} height={134} className="rounded-lg object-cover" /> : <CardsIcon className="h-16 w-16" />;
-    default: return <ProfileCosmeticsRoot view={view && { ...view, entrance: null }} className={`v6-object-card ${item.kind === "ENTRANCE" && view?.effectsEnabled ? `v6-loop-${item.id}` : ""}`}><IdentityBanner url={identity.bannerUrl} still={identity.stillBannerUrl} />{identity.avatar ? portrait(38) : <i />}<b><StyledName name={identity.name} view={view} /></b></ProfileCosmeticsRoot>;
+    default: return <ProfileCosmeticsRoot view={view && { ...view, entrance: null }} className={`v6-object-card ${item.kind === "ENTRANCE" && view?.effectsEnabled ? `v6-loop-${item.id}` : ""}`}><IdentityBanner url={identity.bannerUrl} still={identity.stillBannerUrl} />{identity.avatar ? portrait(38) : <i />}<b><StyledName name={identity.name} view={view} /></b>{item.id === "entrance-lift" && <LiftDoors />}</ProfileCosmeticsRoot>;
   }
 }
 

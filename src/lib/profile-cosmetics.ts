@@ -1,5 +1,5 @@
 import { FRIEND_TIERS } from "./friend-card-rules";
-import { AURA_SHOP_PRICES, AURAS, type AuraId } from "./auras";
+import { AURA_SHOP_PRICES, AURAS, type AuraId, type AuraRarity } from "./auras";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
@@ -65,8 +65,11 @@ export type EarnRule =
   | { type: "tournamentWins"; min: number } // tournois remportés
   | { type: "challenges"; min: number } // défis validés
   | { type: "completedAlbums"; min: number } // jeux dont l'album a été complété à 100 % (attribué par tcg/album-reward-service.ts)
+  | { type: "seasonPass" } // palier du pass de saison (attribué par season-pass/service.ts)
   | { type: "duoEvenings"; min: number } // soirées jouées avec un même ami (attribué aux deux par friend-card.ts)
   | { type: "manual" }; // jamais automatique : seule une attribution explicite (`grantProfileEntitlement`) la donne
+
+export type RewardGate = "towerCosmetics" | "seasonPass";
 
 export type Acquisition =
   /**
@@ -74,7 +77,8 @@ export type Acquisition =
    * `rotationOnly` : vendu par la boutique de la semaine seulement, jamais par la boutique permanente.
    */
   | { mode: "SHOP"; price: number; retired?: true; rotationOnly?: true }
-  | { mode: "EARNED"; rule: EarnRule; hint: string }
+  /** `gate` : récompense derrière un interrupteur, ni attribuée ni annoncée tant qu'il est éteint (`isClosedReward`, reward-gates.ts). */
+  | { mode: "EARNED"; rule: EarnRule; hint: string; gate?: RewardGate }
   | { mode: "BOOSTER"; hint: string };
 
 export type ProfileCosmetic = {
@@ -89,11 +93,18 @@ export type ProfileCosmetic = {
    * Pour CARD_THEME : [fond de carte, texte].
    */
   preview?: readonly string[];
+  /** Rareté affichée choisie par Maxime, hors aura. Sans elle, elle se déduit du prix ou du mode d'obtention. */
+  rarity?: AuraRarity;
 };
 
 const shop = (price: number): Acquisition => ({ mode: "SHOP", price });
 const retiredShop = (price: number): Acquisition => ({ mode: "SHOP", price, retired: true });
 const earned = (rule: EarnRule, hint: string): Acquisition => ({ mode: "EARNED", rule, hint });
+
+/** V07 : pièce de la Tour, à un étage précis. Étages gagnés depuis toujours sur ce serveur : une nouvelle saison n'y change rien. */
+const towerReward = (floor: number): Acquisition => ({ mode: "EARNED", rule: { type: "floors", min: floor }, hint: `Étage ${floor} de la Tour`, gate: "towerCosmetics" });
+/** S01 : cosmétique d'un palier du pass de la saison 1 (`SEASON_PASS_COSMETICS`, season-pass/rules.ts). */
+const passReward = (tier: number): Acquisition => ({ mode: "EARNED", rule: { type: "seasonPass" }, hint: `Palier ${tier} du pass, saison\u00a01`, gate: "seasonPass" });
 
 /** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
 const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
@@ -106,9 +117,12 @@ const AURA_REWARDS: Partial<Record<AuraId, Acquisition>> = {
   "aura-eclipse": earned({ type: "seasons", min: 3 }, "Terminer 3 saisons Tower."),
   "aura-singularite": earned({ type: "grade", grade: "Grande Famille" }, "Atteindre le rang Grande Famille."),
   "aura-poussiere-cosmique": albumReward,
+  "aura-derniere-marche": towerReward(90),
+  "aura-compagnon": passReward(10),
+  "aura-comete": passReward(30),
 };
 
-/** Les 24 auras (`src/lib/auras.ts`) : boutique de la semaine au prix de la rareté, ou à gagner et jamais vendues. */
+/** Les 27 auras (`src/lib/auras.ts`) : boutique de la semaine au prix de la rareté, ou à gagner et jamais vendues. */
 const AURA_COSMETICS: readonly ProfileCosmetic[] = AURAS.map((aura) => ({
   id: aura.id, kind: "FRAME_FX", name: aura.name, description: aura.description,
   acquisition: aura.source === "SHOP"
@@ -142,6 +156,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "name-fire", kind: "NAME_STYLE", name: "Feu", description: "Lettres incandescentes surmontées de flammes.", acquisition: earned({ type: "tournamentWins", min: 2 }, "Remporter 2 tournois."), preview: ["#ffe3a2", "#ff8a28"] },
   { id: "name-sparks", kind: "NAME_STYLE", name: "Étincelles", description: "Or encadré de deux étoiles qui scintillent.", acquisition: earned({ type: "floors", min: 50 }, "Gagner 50 étages."), preview: ["#fff3c4", "#ffe27c"] },
   { id: "name-summit", kind: "NAME_STYLE", name: "Lueur du Sommet", description: "Blanc nacré et rose, pour ceux qui ont fini 5 saisons.", acquisition: earned({ type: "seasons", min: 5 }, "Terminer 5 saisons Tower."), preview: ["#ffffff", "#ffb6ff"] },
+  { id: "name-engraved", kind: "NAME_STYLE", name: "Pierre gravée", description: "Ton pseudo taillé dans la pierre de la Tour.", acquisition: towerReward(40), preview: ["#efe9db", "#a79f8d"] },
 
   // Polices du pseudo (src/app/pseudo-fonts.ts) : cumulables avec une couleur.
   { id: "font-comic", kind: "NAME_FONT", name: "Bande dessinée", description: "Lettres de couverture de comics.", acquisition: shop(400) },
@@ -162,6 +177,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "card-forest", kind: "CARD_THEME", name: "Forêt", description: "Vert sombre.", acquisition: shop(400), preview: ["#10201a", "#f4f2f8"] },
   { id: "card-ember", kind: "CARD_THEME", name: "Braise", description: "Brun rouge sombre.", acquisition: shop(400), preview: ["#25140f", "#f4f2f8"] },
   { id: "card-tower", kind: "CARD_THEME", name: "Étages de la Tour", description: "Pierre violette, gagnée avec 10 étages.", acquisition: earned({ type: "floors", min: 10 }, "Gagner 10 étages."), preview: ["#1d1a2b", "#f4f2f8"] },
+  { id: "card-vault", kind: "CARD_THEME", name: "Salle des coffres", description: "Un mur de coffres et sa porte blindée entrouverte sur l'or.", acquisition: towerReward(60), preview: ["#262a35", "#f4f2f8"] },
 
   // Anciens cadres animés. Plus aucun en vente (décision de Maxime, décembre 2026) : les acheteurs gardent les leurs, les cadres
   // gagnés ou de soutien restent acquis. Les auras les remplacent.
@@ -182,6 +198,8 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "fx-flames", kind: "EFFECT", name: "Flammes", description: "Lueur de flammes sous la carte.", acquisition: shop(800) },
   { id: "fx-sparkles", kind: "EFFECT", name: "Particules", description: "Petites particules qui montent.", acquisition: shop(800) },
   { id: "fx-flames-ranker", kind: "EFFECT", name: "Flammes de Ranker", description: "Flammes dorées, gagnées avec 30 étages.", acquisition: earned({ type: "floors", min: 30 }, "Gagner 30 étages.") },
+  { id: "fx-wind", kind: "EFFECT", name: "Vent d'altitude", description: "Rafales au-dessus d'une mer de nuages.", acquisition: towerReward(80) },
+  { id: "fx-confetti", kind: "EFFECT", name: "Confettis", description: "Papiers et serpentins qui retombent autour de toi.", acquisition: passReward(20), rarity: "LEGENDARY" },
 
   // Titres sous le pseudo.
   { id: "ptitle-climber", kind: "PROFILE_TITLE", name: "Grimpeur", description: "Titre gagné avec 10 étages.", acquisition: earned({ type: "floors", min: 10 }, "Gagner 10 étages.") },
@@ -221,6 +239,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "entrance-fade", kind: "ENTRANCE", name: "Fondu", description: "La carte apparaît en fondu.", acquisition: shop(300) },
   { id: "entrance-rise", kind: "ENTRANCE", name: "Montée", description: "La carte monte doucement.", acquisition: shop(350) },
   { id: "entrance-glow", kind: "ENTRANCE", name: "Halo", description: "Un halo accompagne l'apparition.", acquisition: shop(400) },
+  { id: "entrance-lift", kind: "ENTRANCE", name: "Ascenseur", description: "La carte arrive à l'étage et ses portes s'ouvrent.", acquisition: towerReward(70) },
 ];
 
 const BY_ID = new Map(PROFILE_COSMETICS.map((item) => [item.id, item]));
@@ -295,6 +314,7 @@ export function ruleSatisfied(rule: EarnRule, progress: EarnProgress): boolean {
       return (progress.completedAlbums ?? 0) >= rule.min;
     case "duoEvenings":
       return (progress.duoEvenings ?? 0) >= rule.min;
+    case "seasonPass":
     case "manual":
       return false;
   }
