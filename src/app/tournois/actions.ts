@@ -25,7 +25,7 @@ import {
 } from "@/lib/tournament-announce";
 import { postToDiscord, ACCENT_COLOR } from "@/lib/discord";
 import { neutralizeEveryoneText } from "@/lib/notification-policy";
-import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
+import { announcementRefusal, requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { resolveAbsoluteUrl } from "@/lib/app-url";
 import { pickCreationCommunityId, resolveTournamentAnnounceConfig } from "@/lib/community-channels";
 import { communityMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/community-isolation";
@@ -139,7 +139,11 @@ export async function createTournamentAction(formData: FormData) {
   const tournamentAnnounceConfig = await resolveTournamentAnnounceConfig(communityId);
   const announceViaBot =
     !isPrivate && process.env.DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED === "true" && tournamentAnnounceConfig !== null;
-  await requireCommunityBotAnnouncement(communityId, announceViaBot);
+  try {
+    await requireCommunityBotAnnouncement(communityId, announceViaBot);
+  } catch (error) {
+    return announcementRefusal(error);
+  }
 
   const { result: tournament, replayed } = await createOnce(user.id, "TOURNAMENT", creationKey(formData.get("creationKey"), true), async (tx) => {
     // Plafond du jour (audit 1.14) consommé DANS la transaction : un rejeu de la même intention n'y passe jamais, un
