@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { filterLocalGames } from "@/lib/game-search";
 import Link from "next/link";
 import Image from "next/image";
@@ -33,14 +33,30 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const PAGE_SIZE = 30;
 
+/**
+ * Filtre et nombre affiché, gardés dans l'entrée d'historique : le retour arrière depuis une fiche les retrouve (donc la
+ * position), une nouvelle visite repart de 30. `useSyncExternalStore` : rien au rendu serveur, la valeur ensuite.
+ */
+const noSubscribe = () => () => {};
+const useHistoryValue = <T,>(key: string) =>
+  useSyncExternalStore(noSubscribe, () => window.history.state?.[key] as T | undefined, () => undefined);
+
 export function BibliothequeGrid({ games }: { games: BibliothequeGame[] }) {
-  const [filter, setFilter] = useState("");
+  const savedFilter = useHistoryValue<string>("gnFilter");
+  const savedShown = useHistoryValue<number>("gnShown");
+  const [view, setView] = useState<{ filter: string; shown: number } | null>(null);
+  if (!view && savedShown !== undefined) setView({ filter: savedFilter ?? "", shown: savedShown });
+  const filter = view?.filter ?? "";
+  const shown = view?.shown ?? PAGE_SIZE;
+  // Sans liste de dépendances : Next réécrit l'état de l'entrée après un rafraîchissement, on le repose.
+  useEffect(() => {
+    if (view) window.history.replaceState({ ...window.history.state, gnFilter: view.filter, gnShown: view.shown }, "");
+  });
 
   const filtered = useMemo(() => {
     return filterLocalGames(games, filter);
   }, [games, filter]);
   // Le filtre lit tous les jeux ; seul l'affichage est découpé.
-  const [shown, setShown] = useState(PAGE_SIZE);
   const remaining = filtered.length - shown;
   const grid = useRef<HTMLDivElement>(null);
   // Au dernier « Voir plus », le bouton disparaît : le focus passe au premier jeu ajouté au lieu de retomber sur la page.
@@ -68,7 +84,7 @@ export function BibliothequeGrid({ games }: { games: BibliothequeGame[] }) {
       <input
         type="search"
         value={filter}
-        onChange={(e) => { setFilter(e.target.value); setShown(PAGE_SIZE); }}
+        onChange={(e) => setView({ filter: e.target.value, shown: PAGE_SIZE })}
         placeholder="Filtrer par nom…"
         aria-label="Filtrer la bibliothèque par nom"
         className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -96,7 +112,7 @@ export function BibliothequeGrid({ games }: { games: BibliothequeGame[] }) {
               fullWidthOnMobile
               onClick={() => {
                 if (remaining <= PAGE_SIZE) focusAt.current = shown;
-                setShown(shown + PAGE_SIZE);
+                setView({ filter, shown: shown + PAGE_SIZE });
               }}
             >
               Voir plus ({remaining} {plural(remaining, "restant")})

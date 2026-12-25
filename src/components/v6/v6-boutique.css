@@ -46,7 +46,9 @@ html.gn-v5 .v6-object-card > :is(.aura-portrait, b) { position: relative; z-inde
 }
 /* Téléphone, essayage collé en haut et dépassé (data-compact posé par V6Studio) : une seule ligne, photo, pseudo, bouton. */
 @media (max-width: 860px) {
-  html.gn-v5 .v6-try.v6-card[data-compact] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; overflow-anchor: none; }
+  html.gn-v5 .v6-try.v6-card[data-compact] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+  /* L'ancrage de défilement retirait les pixels libérés : l'essayage se redépliait et la page revenait en boucle. */
+  html.gn-v5 .v6-studio { overflow-anchor: none; }
   html.gn-v5 .v6-try[data-compact] ~ .v6-shelf { margin-top: var(--v6-try-freed); }
   html.gn-v5 .v6-try[data-compact] .v6-try-card { float: none; width: auto; margin: 0; }
   html.gn-v5 .v6-try[data-compact] .gn-identity { flex-direction: row; justify-content: flex-start; gap: 8px; height: 56px; padding: 0 6px; }

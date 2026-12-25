@@ -12,7 +12,7 @@ const games = Array.from({ length: 75 }, (_, i) => ({ id: `g${i}`, name: i === 7
 const cards = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
 const more = () => screen.queryByRole("button", { name: /^Voir plus/ });
 const search = (value: string) => fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.history.replaceState(null, ""); });
 
 describe("/bibliotheque : 30 jeux puis « Voir plus »", () => {
   it("ajoute 30 jeux à chaque clic, puis retire le bouton et place le focus sur le premier jeu ajouté", () => {
@@ -35,6 +35,28 @@ describe("/bibliotheque : 30 jeux puis « Voir plus »", () => {
     expect(cards()).toHaveLength(30);
     fireEvent.click(more()!);
     search("");
+    expect(cards()).toHaveLength(30);
+  });
+
+  it("au retour arrière (même entrée d'historique), garde le filtre et le nombre affiché", () => {
+    window.history.replaceState({ __NA: true }, "");
+    const first = render(<BibliothequeGrid games={games} />);
+    search("Jeu");
+    fireEvent.click(more()!);
+    first.unmount();
+    render(<BibliothequeGrid games={games} />);
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("Jeu");
+    expect(cards()).toHaveLength(60);
+    // L'état de Next, dans la même entrée, n'est pas écrasé.
+    expect(window.history.state.__NA).toBe(true);
+  });
+
+  it("une nouvelle visite (nouvelle entrée d'historique) repart de 30, sans filtre", () => {
+    const first = render(<BibliothequeGrid games={games} />);
+    fireEvent.click(more()!);
+    first.unmount();
+    window.history.pushState(null, "");
+    render(<BibliothequeGrid games={games} />);
     expect(cards()).toHaveLength(30);
   });
 

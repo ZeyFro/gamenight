@@ -218,3 +218,8 @@ describe("aperçu de la boutique sur téléphone", () => {
     expect(aside.parentElement!.style.getPropertyValue("--v6-try-freed")).toBe("0px");
   });
 });
+
+it("téléphone : pas d'ancrage de défilement dans la boutique, sinon la page revient en boucle quand l'essayage se réduit", () => {
+  // jsdom ne fait pas défiler : la règle est gardée ici, le comportement a été essayé dans Chromium (molette et doigt).
+  expect(readFileSync("src/components/v6/v6-boutique.css", "utf8")).toContain("html.gn-v5 .v6-studio { overflow-anchor: none; }");
+});
