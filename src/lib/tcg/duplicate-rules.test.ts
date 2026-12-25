@@ -63,7 +63,7 @@ describe("TCG : règles des doublons", () => {
   });
 
   it("on garde toujours une copie", () => {
-    expect([0, 1, 2, 5].map(spareCopies)).toEqual([0, 0, 1, 4]);
+    expect([0, 1, 2, 5].map((quantity) => spareCopies(quantity))).toEqual([0, 0, 1, 4]);
   });
 
   it("carte exclusive : metadata.exclusive === true seulement", () => {

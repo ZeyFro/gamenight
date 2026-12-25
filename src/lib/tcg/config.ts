@@ -1,4 +1,5 @@
 import type { CardRarity } from "@prisma/client";
+import { isFriendsEnabled } from "@/lib/friends-rules";
 
 /**
  * Interrupteur d'environnement du TCG (T04/T05), ÉTEINT par défaut : `TCG_ENABLED=true` l'allume (allumage dans Vercel par
@@ -22,6 +23,14 @@ export function isTcgUsagesEnabled(): boolean {
 /** Vrai seulement si le TCG (`TCG_ENABLED`) ET ses usages (`TCG_USAGES_ENABLED`) sont allumés : le test à utiliser dans tout service T06. */
 export function isTcgUsagesActive(): boolean {
   return isTcgEnabled() && isTcgUsagesEnabled();
+}
+
+/**
+ * Échanges de cartes entre amis (T04 / T05), ÉTEINTS par défaut : `CARD_TRADES_ENABLED=true` (exactement) les ouvre, si `TCG_ENABLED` et
+ * les amis (`POTES_FRIENDS_ENABLED`) sont allumés aussi. Éteint : aucune page, aucune offre lue ni écrite, aucun doublon engagé.
+ */
+export function isCardTradesActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_TRADES_ENABLED === "true" && isTcgEnabled() && isFriendsEnabled();
 }
 
 /**
