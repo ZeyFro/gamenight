@@ -252,7 +252,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     });
 
     it("clé de jeu invalide : jeu inconnu, pas d'erreur", async () => {
-      for (const key of ["", "a\u0000b", "x".repeat(81), "inconnu"]) expect(await reads.getAlbumGameScreen(key)).toEqual({ state: "ok", game: null, cards: [] });
+      for (const key of ["", "a\u0000b", "x".repeat(81), "inconnu"]) expect(await reads.getAlbumGameScreen(key)).toEqual({ state: "ok", game: null, cards: [], cardsAvailable: false });
     });
 
     it("limite de débit : 20 ouvertures par minute, puis refus sans écriture", async () => {
@@ -288,6 +288,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     it("achète jusqu'au plafond du jour, débite le solde et revalide", async () => {
       await giveXp(BOOSTER_XP_PRICE * 10);
       expect(await actions.buyBoosterAction()).toMatchObject({ ok: false, reason: "refused", error: "Les cartes arrivent bientôt." });
+      expect(mocks.revalidate.mock.calls).toEqual([["/cartes"]]); // page périmée : son bouton se grise
+      mocks.revalidate.mockClear();
       await makeCard("COMMON");
       const before = ok(await reads.getBoosterScreen());
       expect(before.buyBlocker).toBeNull();
@@ -399,7 +401,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     });
 
     it("rien au catalogue, ou rien de possédé : « ok » et vide, distinct des refus", async () => {
-      expect(await reads.getAlbumGamesScreen()).toEqual({ state: "ok", overall: { owned: 0, total: 0, missing: 0, percent: 0 }, missingExclusive: 0, games: [] });
+      expect(await reads.getAlbumGamesScreen()).toEqual({ state: "ok", overall: { owned: 0, total: 0, missing: 0, percent: 0 }, missingExclusive: 0, games: [], cardsAvailable: false });
       await makeCard("COMMON");
       expect(ok(await reads.getAlbumGameScreen("jeu-a"))).toMatchObject({ game: { completion: { owned: 0, missing: 1 } }, cards: [] });
     });
