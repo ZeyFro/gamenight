@@ -29,7 +29,7 @@ it.each([
   const markup = renderToStaticMarkup(<V6Factions screen={{
     teamsOpen: true, closing: false, sources: ["validatedSession"], family: { teamId: "a", name: LONG, color: null, emblem: null },
     war: { name: "Guerre de janvier 2027", endAt: new Date("2027-01-31T23:00:00Z"), daysLeft: 8, standings: [...rows] },
-    me: { points: 210, today: 35, campPoints: 100, rank: 1, countsAt: null },
+    me: { points: 210, today: 35, campPoints: 100, rank: 1 },
     camp: [{ userId: "u", name: LONG, avatar: null, points: 210, rank: 1, isMe: true }],
     last: { name: "Guerre de décembre 2026", standings: [...standings], reward: { points: 510, tier: 3, won: true } },
   }} />);

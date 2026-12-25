@@ -4,7 +4,7 @@ import "./v6-factions.css";
 import { TeamBadge } from "@/app/equipes/TeamBadge";
 import { Avatar } from "@/components/ui/Avatar";
 import {
-  FACTION_COUNTING_POINTS, FACTION_DAILY_CAP, FACTION_MIN_COUNTING_MEMBERS, FACTION_POINTS, FACTION_TENURE_DAYS, FACTION_TIERS, FACTION_WINNER_TITLE,
+  FACTION_COUNTING_POINTS, FACTION_DAILY_CAP, FACTION_MIN_COUNTING_MEMBERS, FACTION_POINTS, FACTION_TIERS, FACTION_WINNER_TITLE,
   factionScore, factionTier, ropePosition, winningFactions, type FactionSource, type FactionStanding,
 } from "@/lib/faction-war/rules";
 import type { CampMember, FactionLast, FactionWarScreen } from "@/lib/faction-war/service";
@@ -13,7 +13,6 @@ import { safeTeamColor } from "@/lib/team-identity";
 
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const score = (row: FactionStanding) => number.format(factionScore(row));
-const day = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const points = (count: number) => `${number.format(count)} ${plural(count, "point")}`;
 const place = (rank: number, first = "1re") => (rank === 1 ? first : `${rank}e`);
 
@@ -104,7 +103,7 @@ function Rope({ left, right, mine }: { left: FactionStanding; right: FactionStan
   );
 }
 
-function Mine({ screen: { me, family, war } }: { screen: FactionWarScreen }) {
+function Mine({ screen: { me, family } }: { screen: FactionWarScreen }) {
   const tier = factionTier(me.points);
   const next = FACTION_TIERS[tier];
   return (
@@ -114,13 +113,8 @@ function Mine({ screen: { me, family, war } }: { screen: FactionWarScreen }) {
       <span className="v6-bar" role="progressbar" aria-label="Points du jour" aria-valuemin={0} aria-valuemax={FACTION_DAILY_CAP} aria-valuenow={me.today}><i style={{ width: `${(100 * me.today) / FACTION_DAILY_CAP}%` }} /></span>
       <p className="v6-muted">
         {me.today >= FACTION_DAILY_CAP ? "Maximum du jour atteint, reprise à minuit. " : ""}
-        {points(me.points)} depuis le début{me.campPoints !== me.points && family && !me.countsAt ? `, dont ${number.format(me.campPoints)} pour ${family.name}` : ""}.
+        {points(me.points)} depuis le début{me.campPoints !== me.points && family ? `, dont ${number.format(me.campPoints)} pour ${family.name}` : ""}.
       </p>
-      {me.countsAt && family && <p className="v6-muted">
-        {me.countsAt < war!.endAt
-          ? `Tes points entreront dans le score de ${family.name} le ${day.format(me.countsAt)}, après ${FACTION_TENURE_DAYS} jours dans la famille.`
-          : `Tu es dans ${family.name} depuis moins de ${FACTION_TENURE_DAYS} jours : tes points n’entreront pas dans son score ce mois-ci. Tu gardes tes paliers.`}
-      </p>}
       <ol className="v6-faction-tiers">
         {FACTION_TIERS.map((row, index) => (
           <li key={row.title} data-done={index < tier || undefined}><b>{row.title}</b><small>{row.points} points</small><span>{index < tier ? "Atteint" : index === tier ? "Prochain" : "À venir"}</span></li>
@@ -148,7 +142,7 @@ function Sources({ sources }: { sources: FactionSource[] }) {
     <section className="gn-card v6-card">
       <div className="v6-head"><h2>Gagner des points</h2></div>
       <ul className="v6-faction-list">{sources.map((source) => <li key={source}><b>{SOURCES[source]}</b><em>+{FACTION_POINTS[source]}</em></li>)}</ul>
-      <p className="v6-hint">Une absence ne retire rien. Un membre compte pour sa famille après {FACTION_TENURE_DAYS} jours dedans. S’il en change, ses points restent à celle où il les a gagnés.</p>
+      <p className="v6-hint">Une absence ne retire rien. Un nouveau membre compte dès son arrivée. S’il change de famille, ses points restent à celle où il les a gagnés.</p>
     </section>
   );
 }

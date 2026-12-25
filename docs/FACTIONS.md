@@ -26,7 +26,9 @@ La toute première compte **à partir de son ouverture** (premier passage de la 
 
 **Score = moyenne des points des membres qui comptent.** Un membre compte à partir de 50 points : en dessous, il ne pèse ni en bien ni en mal, un inactif ne coûte rien.
 
-**7 jours dans la famille** (`FACTION_TENURE_DAYS`, décision à confirmer par Maxime) : avant, un membre ne compte ni dans les points, ni dans la moyenne, ni dans le minimum de 2. Au bout de 7 jours, ses points gagnés depuis son arrivée entrent d'un coup ; s'il part avant, il n'aura jamais pesé. Cela empêche d'entrer chez une rivale, de marquer peu, puis de repartir. Ses paliers personnels, eux, avancent dès le premier jour. L'écran donne la date.
+**Un nouveau membre compte tout de suite** (décision de Maxime) : ce qu'il gagne dès son arrivée entre dans le score. Ce qu'il a gagné avant d'entrer ne compte pas pour la famille.
+
+**Départ** : ses points restent à la famille où il les a gagnés, dans le total ET dans le diviseur (et il compte toujours dans le minimum de 2). Un aller-retour ne le compte qu'une fois. Exclu du serveur ou compte supprimé : il sort des deux.
 
 | Cas | Règle |
 |---|---|
@@ -35,10 +37,12 @@ La toute première compte **à partir de son ouverture** (premier passage de la 
 | Une seule famille en lice | Pas de vainqueur |
 | Égalité exacte | Victoire partagée |
 | Membre sans famille | Ses actions ne comptent pas. Dès qu'il entre dans une famille, les suivantes comptent |
-| Changement de famille | Chaque action reste au camp où elle a été gagnée, s'il y est resté 7 jours. Le plafond du jour suit le joueur : aucun double compte |
+| Changement de famille | Chaque action reste au camp où elle a été gagnée. Le plafond du jour suit le joueur : aucun double compte |
 | Famille dissoute ou vide avant la fin du mois | Retirée du classement. Ses anciens membres gardent leurs paliers |
 | Famille dissoute entre la fin du mois et la clôture | Elle garde sa place et sa victoire |
 | Membre parti ou exclu du serveur | Ne compte plus, même pour les points déjà gagnés |
+
+**Limites sans délai d'entrée** : un compte neuf, ou un membre qui passe chez une rivale, marque 50 points en une journée et fait baisser sa moyenne pour le reste du mois, même reparti ; un ami peut de la même façon faire atteindre le minimum de 2 à un membre seul. Seuls freins existants : être membre du serveur Discord, 7 jours d'attente après un départ de famille avant d'en rejoindre une autre, et le recrutement fermé ou sur candidature (rien ne permet d'expulser un membre).
 
 **Limite connue** : dans une moyenne, un membre à 60 points baisse le score d'une famille à 300. L'éviter en ne retenant que les meilleurs rendrait l'avantage au nombre. Les récompenses de chacun ne dépendent donc que de ses propres points.
 

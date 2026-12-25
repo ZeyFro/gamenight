@@ -44,7 +44,7 @@ describe("durée", () => {
 describe("contributions", () => {
   it("plafond du jour, remis à zéro à minuit de Paris et non à minuit UTC", () => {
     const events = [event("a", "2027-01-05T20:00:00Z", "floor", 12), event("a", "2027-01-05T22:30:00Z"), event("a", "2027-01-05T23:30:00Z")];
-    const result = countContributions(events, [stint("a", "x")], END);
+    const result = countContributions(events, [stint("a", "x")]);
     expect(result.onDay("a", "2027-01-05")).toBe(FACTION_DAILY_CAP);
     expect(result.onDay("a", "2027-01-06")).toBe(25);
     expect(result.byMember.get("a")).toBe(FACTION_DAILY_CAP + 25);
@@ -53,7 +53,7 @@ describe("contributions", () => {
   it("changement de famille : chaque action reste au camp du moment, sans double compte ni second plafond", () => {
     const moved = at("2027-01-05T12:00:00Z");
     const events = [event("a", "2027-01-05T10:00:00Z", "floor", 3), event("a", "2027-01-05T14:00:00Z", "floor", 4), event("a", "2027-01-06T14:00:00Z")];
-    const result = countContributions(events, [stint("a", "x", START, moved), stint("a", "y", moved)], END);
+    const result = countContributions(events, [stint("a", "x", START, moved), stint("a", "y", moved)]);
     expect(result.byTeam.get("x")?.get("a")).toBe(30);
     expect(result.byTeam.get("y")?.get("a")).toBe(20 + 25);
     expect(result.byMember.get("a")).toBe(75);
@@ -65,7 +65,7 @@ describe("contributions", () => {
   });
 
   it("sans famille, avant d'y entrer ou entre deux familles : rien", () => {
-    const result = countContributions([event("a", "2027-01-05T10:00:00Z"), event("b", "2027-01-05T10:00:00Z")], [stint("a", "x", at("2027-01-06T00:00:00Z"))], END);
+    const result = countContributions([event("a", "2027-01-05T10:00:00Z"), event("b", "2027-01-05T10:00:00Z")], [stint("a", "x", at("2027-01-06T00:00:00Z"))]);
     expect(result.byMember.size).toBe(0);
   });
 });
@@ -139,7 +139,7 @@ describe("une famille de 10 ne bat pas d'office une famille de 3", () => {
     seed = 2_027;
     for (let i = 0; i < runs; i++) {
       const [ten, three] = [family("ten", 10, big, active), family("three", 3, small, active)];
-      const contributions = countContributions([...ten.events, ...three.events], [...ten.stints, ...three.stints], END);
+      const contributions = countContributions([...ten.events, ...three.events], [...ten.stints, ...three.stints]);
       const winners = winningFactions(rankFactions([team("ten"), team("three")], contributions));
       if (winners.length === 0) won.none += 1;
       else if (winners.includes("ten")) won.big += 1;
