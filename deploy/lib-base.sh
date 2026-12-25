@@ -8,8 +8,8 @@ decoder() { local v=${1//\\/\\\\}; printf '%b' "${v//%/\\x}"; }
 # lire_url <préfixe> <url> : remplit <préfixe>_HOTE, _PORT, _USER, _PASS, _BASE, _SSL, _LIAISON.
 lire_url() {
   local p=$1 url=$2 q
-  [[ $url =~ ^postgres(ql)?://([^:@/]+)(:([^@/]*))?@([^:/?]+)(:([0-9]+))?/([^?]+)(\?(.*))?$ ]] \
-    || refus "adresse de base illisible pour $p (attendu postgresql://utilisateur:motdepasse@hote:5432/base)"
+  [[ $url =~ ^postgres(ql)?://([^:@/]+)(:([^@/]*))?@([^:/?@]+)(:([0-9]+))?/([^?]+)(\?(.*))?$ ]] \
+    || refus "adresse de base illisible pour $p (attendu postgresql://utilisateur:motdepasse@hote:5432/base ; dans le mot de passe, @ s'écrit %40)"
   printf -v "${p}_USER" '%s' "$(decoder "${BASH_REMATCH[2]}")"
   printf -v "${p}_PASS" '%s' "$(decoder "${BASH_REMATCH[4]}")"
   printf -v "${p}_HOTE" '%s' "${BASH_REMATCH[5]}"
