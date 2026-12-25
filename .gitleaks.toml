@@ -40,3 +40,10 @@ targetRules = ["discord-client-secret"]
 condition = "AND"
 paths = ['^src/lib/booster-support\.ts$', '^src/app/profil/discord-connections-actions\.ts$', '^src/auth\.ts$']
 regexes = ['^(?:towerIrregularDiscordSyncEnabled|isDiscordConnectionsScopeEnabled|DISCORD_PROFILE_SYNC_INTERVAL_MS)$']
+
+[[allowlists]]
+description = "Clés d'idempotence du test de lecture seule (#1045), pas des secrets"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['^src/lib/read-only\.integration\.test\.ts$']
+regexes = ['^h03-lecture-(en-cours|refusee)$']
