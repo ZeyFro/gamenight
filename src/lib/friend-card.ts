@@ -6,6 +6,8 @@ import { friendPairKey } from "@/lib/friends-rules";
 import { FRIEND_TIERS, friendTierIndex, isFriendCardEnabled, sharedEveningDays } from "@/lib/friend-card-rules";
 import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 
+const isPaused = (env: Record<string, string | undefined> = process.env) => env.READ_ONLY_MODE === "true";
+
 export type FriendCardData = {
   evenings: number;
   /** Jour (heure de Paris) de la dernière soirée ensemble. */
@@ -46,7 +48,8 @@ export async function loadFriendCard(viewerId: string, friendId: string, now: Da
   const tierIndex = friendTierIndex(days.length);
   const titles = isProfileCustomizationEnabled();
   const keys = titles ? FRIEND_TIERS.slice(0, tierIndex + 1).flatMap((tier) => tier.titleId ?? []) : [];
-  if (keys.length > 0) {
+  // Pause (READ_ONLY_MODE, #1045) : la carte se lit, les titres attendront. Lu ici sans import : src/lib/read-only.ts vient de #1045.
+  if (keys.length > 0 && !isPaused()) {
     await scopedDb.profileEntitlement.createMany({
       data: pair.flatMap((userId) => keys.map((key) => ({ communityId, userId, key, source: "EARNED" as const, reason: "carte d'amitié", startsAt: now }))),
       skipDuplicates: true,
