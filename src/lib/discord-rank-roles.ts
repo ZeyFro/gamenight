@@ -6,7 +6,7 @@ import { persistServerError } from "@/lib/error-log";
 import { scopedPrisma } from "@/lib/community-scoped-client";
 import { normalizeRoleKey } from "@/lib/discord-guild-roles";
 import {
-  adoptionCandidates, dailyLot, inspectRankRoles, isOwned, needsSync, parisDayNumber, readRankRolesConfig, planMember, planRollback, rankRolesEnabled, rankRolesMode,
+  adoptionCandidates, dailyLot, inspectRankRoles, isOwned, needsSync, parisDayNumber, readRankRolesConfig, planMember, planRollback, rankRoleKey, rankRolesEnabled, rankRolesMode,
   type GuildInspection, type MemberStanding, type RankRolesConfig, type RoleTrace,
 } from "@/lib/discord-rank-roles-rules";
 import { getGuildMemberRoles, getSetupBot, listGuildRoles, listSetupChannels, type GuildRole } from "@/lib/discord-rest";
@@ -63,7 +63,7 @@ export async function loadRankRoleTargets(communityId: string): Promise<{ target
     prisma.community.findUnique({ where: { id: communityId }, select: { towerChallengesEnabled: true } }),
   ]);
   // Tour éteinte pour ce serveur : rang inconnu, jamais « Régulier » par défaut.
-  const standings = new Map(board.map((entry) => [entry.userId, { rang: community?.towerChallengesEnabled ? entry.towerRank : null, grade: entry.rank.name }]));
+  const standings = new Map(board.map((entry) => [entry.userId, { rang: community?.towerChallengesEnabled ? rankRoleKey(entry.towerRank) : null, grade: entry.rank.name }]));
   const former = [...traces].filter(([userId, roles]) => !standings.has(userId) && [...roles.values()].some(isOwned)).map(([userId]) => userId);
   const users = await prisma.user.findMany({
     where: { id: { in: [...standings.keys(), ...former] } }, orderBy: { id: "asc" }, select: { id: true, discordId: true, discordName: true, profileVisibility: { select: { visibility: true } } },

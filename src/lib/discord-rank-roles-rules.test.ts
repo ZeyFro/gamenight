@@ -188,7 +188,7 @@ describe("contrôle des rôles du serveur", () => {
 
 describe("rôles à créer", () => {
   it("couvre exactement les rangs et les grades du site, dans l'ordre", () => {
-    expect(RANK_ROLE_BLUEPRINT.map((role) => role.key).reverse()).toEqual([...TOWER_STEPS.map((step) => step.rank), "King of the Tower"]);
+    expect(RANK_ROLE_BLUEPRINT.map((role) => role.key).reverse()).toEqual([...TOWER_STEPS.map((step) => step.rank), "Souverain"]);
     expect(GRADE_ROLE_BLUEPRINT.map((role) => role.key).reverse()).toEqual(RANKS.map((rank) => rank.name));
   });
 

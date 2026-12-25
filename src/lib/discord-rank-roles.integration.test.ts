@@ -16,6 +16,9 @@ const OTHER_GUILD = "100000000000000002";
 const BOT = "300000000000000001";
 const BOT_ROLE = "300000000000000002";
 const HAND = "900000000000000001";
+const PERSONAL = "900000000000000002";
+/** Compte du propriétaire de la Tour (`isTowerOwner`). */
+const TOWER_OWNER_DISCORD_ID = "699223334046531636";
 const roleId = (n: number) => `2000000000000000${String(n).padStart(2, "0")}`;
 const rangs = Object.fromEntries(RANK_ROLE_BLUEPRINT.map((role, index) => [role.key, roleId(index + 1)]));
 const grades = Object.fromEntries(GRADE_ROLE_BLUEPRINT.map((role, index) => [role.key, roleId(index + 21)]));
@@ -55,6 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     if (path.endsWith("/roles")) return json([
       { id: BOT_ROLE, name: "GameNight", position: 50, permissions: botPermissions, managed: true },
       { id: HAND, name: "Vétéran du serveur", position: 1, permissions: "0" },
+      { id: PERSONAL, name: "👑 King of the Tower", position: 45, permissions: "0", hoist: true, color: 5 },
       ...RANK_ROLE_BLUEPRINT.map((role, index) => ({ id: rangs[role.key], name: role.name, position: 40 - index, permissions: "0", hoist: true, color: 0 })),
       ...GRADE_ROLE_BLUEPRINT.map((role, index) => ({ id: grades[role.key], name: role.name, position: 20 - index, permissions: "0", hoist: false, color: 1 })),
     ]);
@@ -102,6 +106,44 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
   const later = (minutes: number) => new Date(Date.now() + minutes * 60_000);
   const setXp = (userId: string, xpLifetime: number) => db.communityMemberStats.upsert({ where: { communityId_userId: { communityId, userId } }, update: { xpLifetime }, create: { communityId, userId, xpLifetime } });
   const trace = async (userId: string) => Object.fromEntries((await lib.readRankRoleTraces(communityId)).get(userId) ?? []);
+
+  it("« King of the Tower » : jamais posé, retiré ni adopté, ni en synchro, ni au retour arrière, ni à la suppression du compte", async () => {
+    const owner = await db.user.create({ data: { discordId: TOWER_OWNER_DISCORD_ID, discordName: "Propriétaire" } });
+    await db.membership.create({ data: { userId: owner.id, communityId, status: "ACTIVE" } });
+    guildMembers.set(TOWER_OWNER_DISCORD_ID, new Set([PERSONAL]));
+    // Essai puis réel : le propriétaire reçoit le rôle « Souverain » et garde le sien.
+    vi.stubEnv("DISCORD_RANK_ROLES_MODE", "");
+    expect(await sync()).toEqual({ status: "essai" });
+    const preview = await lib.previewRankRoles({ communityId, guildId: GUILD, config: null, intent: "rollback", after: null });
+    expect(preview.members).toEqual([]);
+    vi.stubEnv("DISCORD_RANK_ROLES_MODE", "execute");
+    await sync();
+    await drain();
+    expect([...guildMembers.get(TOWER_OWNER_DISCORD_ID)!].sort()).toEqual([rangs.Souverain, grades.Bronze, PERSONAL].sort());
+
+    // Déclaré par erreur, même « adopté » : toute la synchro est bloquée.
+    for (const map of [{ rangs: { ...rangs, Souverain: PERSONAL }, grades }, { rangs: { ...rangs, Souverain: PERSONAL }, grades, adoptes: [PERSONAL] }]) {
+      vi.stubEnv("DISCORD_RANK_ROLES_MAP", JSON.stringify({ [GUILD]: map }));
+      expect(await sync()).toEqual({ status: "blocked" });
+    }
+    vi.stubEnv("DISCORD_RANK_ROLES_MAP", JSON.stringify({ [GUILD]: { rangs: { ...rangs, "King of the Tower": PERSONAL }, grades } }));
+    expect(await sync()).toEqual({ status: "config" });
+
+    // Même si le journal affirme que GameNight l'a posé, ni le retour arrière ni la suppression du compte ne le retirent.
+    const claim = () => db.sensitiveOperationLog.create({ data: { action: lib.RANK_ROLE_TRACE_ACTION, communityRef: communityId, target: `${owner.id}:${PERSONAL}`, outcome: "added" } });
+    await claim();
+    vi.stubEnv("DISCORD_RANK_ROLES_MODE", "rollback");
+    expect(await lib.queueRankRoleRollback(communityId)).toMatchObject({ status: "queued" });
+    await drain();
+    expect([...guildMembers.get(TOWER_OWNER_DISCORD_ID)!]).toEqual([PERSONAL]);
+    await claim();
+    const erasures = await lib.readRankRoleErasures(owner.id);
+    await lib.enqueueRankRoleErasures({ id: owner.id, discordId: TOWER_OWNER_DISCORD_ID }, erasures);
+    await drain();
+    expect(erasures).toHaveLength(1);
+    expect([...guildMembers.get(TOWER_OWNER_DISCORD_ID)!]).toEqual([PERSONAL]);
+    expect(writes.filter((write) => write.includes(PERSONAL))).toEqual([]);
+  });
 
   it("éteint ou en essai : rien en file, rien d'écrit, même si une livraison attend déjà", async () => {
     expect(await sync()).toMatchObject({ status: "queued", count: 2 });

@@ -8,7 +8,7 @@ Pour tous : **aucune permission** (tout décocher), **non mentionnable**, aucun 
 
 | Position | Nom | Couleur | Afficher séparément |
 | --- | --- | --- | --- |
-| 1 | King of the Tower | aucune | oui |
+| 1 | Tour · Souverain | aucune | oui |
 | 2 | Tour · Grande Famille | aucune | oui |
 | 3 | Tour · Gardien | aucune | oui |
 | 4 | Tour · Examinateur | aucune | oui |
@@ -22,6 +22,8 @@ Pour tous : **aucune permission** (tout décocher), **non mentionnable**, aucun 
 | 12 | Grade · Or | `#b08323` | non |
 | 13 | Grade · Argent | `#828b9d` | non |
 | 14 | Grade · Bronze | `#b5703c` | non |
+
+**« King of the Tower » n'est pas géré.** C'est le rôle personnel de Maxime : GameNight ne le crée pas, ne le pose pas, ne le retire pas et ne change ni sa couleur ni sa position. Déclaré par erreur, il bloque toute la synchro ; le retour arrière et la suppression de compte le laissent aussi en place. Sur le site, le rang garde son nom ; sur Discord, il s'appelle « Tour · Souverain » (clé « Souverain »). Autres noms possibles : « Tour · Zénith », « Tour · Monarque », « Tour · Couronne ».
 
 **Place dans la liste.** Discord montre un membre dans le groupe de son rôle « affiché séparément » le plus haut, et prend la couleur de son rôle coloré le plus haut. Un rôle du staff placé plus haut garde donc la priorité. Les autres rôles colorés (Régulars, Ranker, Irregular…) doivent être **sous** les grades, ou perdre leur couleur.
 
@@ -56,7 +58,7 @@ Il faut aussi `NOTIFICATION_EXECUTOR_ENABLED=true` et le jeton du bot pour écri
 
 ```json
 {"IDENTIFIANT_DU_SERVEUR":{
-  "rangs":{"Régulier":"…","Ranker":"…","High Ranker":"…","Irrégulier":"…","Examinateur":"…","Gardien":"…","Grande Famille":"…","King of the Tower":"…"},
+  "rangs":{"Régulier":"…","Ranker":"…","High Ranker":"…","Irrégulier":"…","Examinateur":"…","Gardien":"…","Grande Famille":"…","Souverain":"…"},
   "grades":{"Bronze":"…","Argent":"…","Or":"…","Platine":"…","Diamant":"…","Légende":"…"},
   "adoptes":[]
 }}
