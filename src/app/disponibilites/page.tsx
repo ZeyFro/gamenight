@@ -153,7 +153,7 @@ export default async function DisponibilitesPage() {
                   <input type="hidden" name="endTime" value="00:00" />
                   <button
                     type="submit"
-                    className="text-sm text-muted underline underline-offset-2 hover:text-foreground"
+                    className="text-sm text-muted underline underline-offset-2 hover:text-foreground disabled:opacity-50"
                   >
                     + Dispo en soirée (20h–00h) en un clic
                   </button>

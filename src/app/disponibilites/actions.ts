@@ -53,8 +53,13 @@ export async function addWeeklySlot(formData: FormData): Promise<DispoActionResu
   const hadSlotsBefore =
     (await prisma.weeklyAvailability.count({ where: { userId: user.id } })) > 0;
 
-  await prisma.weeklyAvailability.create({
-    data: { userId: user.id, dayOfWeek, startTime, endTime },
+  // Double envoi : le même créneau n'est écrit qu'une fois (#1218). Le verrou sur la ligne du joueur sérialise les deux.
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+    const data = { userId: user.id, dayOfWeek, startTime, endTime };
+    if (!(await tx.weeklyAvailability.findFirst({ where: data, select: { id: true } }))) {
+      await tx.weeklyAvailability.create({ data });
+    }
   });
 
   const progressCommunityId = await writeCommunityIdForUser(user.id);

@@ -93,6 +93,12 @@ export function Button({
   );
 }
 
+/** `<button>` nu d'un `<form action={…}>` : même garde que `Button` contre le double envoi (#1218), sans son style. */
+export function SubmitButton({ className = "", disabled, ...rest }: ComponentProps<"button">) {
+  const sending = useFormStatus().pending;
+  return <button {...rest} type="submit" className={`${className} disabled:opacity-50`} disabled={disabled || sending} aria-busy={sending || undefined} />;
+}
+
 type ButtonLinkProps = SharedProps &
   Omit<
     ComponentProps<typeof Link>,
