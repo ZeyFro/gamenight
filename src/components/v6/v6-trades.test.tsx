@@ -27,7 +27,7 @@ const offer = (extra: Partial<TradeOffer> = {}): TradeOffer => ({
   status: "PENDING", createdAt: new Date(), expiresAt: new Date(), reported: false, soleAdmin: false, ...extra,
 });
 const view = (extra: Partial<TradeScreen> = {}) => <V6Trades screen={{
-  dailyCap: 3, leftToday: 3, resetsAt: new Date(), pendingMax: 5, received: [], sent: [], history: [], friends: [friend()],
+  cardsAvailable: true, dailyCap: 3, leftToday: 3, resetsAt: new Date(), pendingMax: 5, received: [], sent: [], history: [], friends: [friend()],
   duplicates: [{ ...card("a"), spare: 1 }, { ...card("b"), spare: 1 }, { ...card("c", { rarity: "EPIC" }), spare: 1 }], blocked: [], ...extra,
 }} />;
 const show = (extra: Partial<TradeScreen> = {}) => render(view(extra));
@@ -115,4 +115,16 @@ it("signaler la seule personne admin : la fenêtre dit que personne ne peut enco
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText(/Léa est la seule personne admin/)).toBeTruthy();
   expect(dialog.queryByText(/Seuls les admins le lisent/)).toBeNull();
+});
+
+it("sans doublon : inviter à ouvrir un booster seulement s'il existe une carte à tirer", () => {
+  const invite = () => screen.queryByRole("link", { name: "Ouvrir un booster" });
+  const empty = { duplicates: [], friends: [friend({ rarities: [] })] };
+  const page = show(empty);
+  expect(invite()).not.toBeNull();
+  page.rerender(view({ ...empty, cardsAvailable: false }));
+  expect(invite()).toBeNull();
+  expect(screen.getByText("Il te faut au moins un doublon libre pour échanger.")).toBeTruthy();
+  page.rerender(view({ cardsAvailable: false, friends: [friend({ rarities: [] })] }));
+  expect(screen.queryByText(/prochains boosters/)).toBeNull();
 });
