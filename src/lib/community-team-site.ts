@@ -5,7 +5,6 @@ import { TeamRecruitmentMode } from "@prisma/client";
 import { setTeamMemberTitle, type TeamTitleResult } from "@/lib/community-team-invitations";
 import { inviteDiscordMemberToTeam, type TeamInviteFlowResult } from "@/lib/community-team-invite-flow";
 import {
-  TEAM_COMMAND_DEFAULT_DESCRIPTION,
   TEAM_COMMAND_DEFAULT_PLATFORM,
   TEAM_COMMAND_MAX_MEMBERS,
   parseTeamName,
@@ -78,13 +77,16 @@ export async function listTeamInviteCandidates(userId: string, communityId: stri
   });
 }
 
-/** Création par le NOM seul, comme `/equipe creer` : pas de jeu, mêmes valeurs par défaut (description, plateforme, 50 joueurs). */
+/** Description d'une famille créée par le nom seul depuis le site (celle de `/equipe creer` parle de Discord). */
+const SITE_DEFAULT_DESCRIPTION = "Famille créée depuis le site.";
+
+/** Création par le NOM seul, comme `/equipe creer` : pas de jeu, mêmes plateforme et taille (50 joueurs). */
 export async function createTeamByNameFromSite(userId: string, communityId: string, rawName: string, recruitmentMode: TeamRecruitmentMode = TeamRecruitmentMode.OPEN) {
   const name = parseTeamName(rawName);
   if (!name.ok) return "invalid" as const;
   return createCommunityTeam({
     userId, communityId, gameId: null, name: name.value,
-    description: TEAM_COMMAND_DEFAULT_DESCRIPTION, platform: TEAM_COMMAND_DEFAULT_PLATFORM, maxMembers: TEAM_COMMAND_MAX_MEMBERS,
+    description: SITE_DEFAULT_DESCRIPTION, platform: TEAM_COMMAND_DEFAULT_PLATFORM, maxMembers: TEAM_COMMAND_MAX_MEMBERS,
     recruitmentMode,
   });
 }

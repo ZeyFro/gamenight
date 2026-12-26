@@ -32,7 +32,7 @@ export default async function CommunityGameGraveyardPage({ searchParams }: { sea
     <div className="flex flex-col gap-4">
       <Link href="/profil/lore" className="min-h-11 self-start text-sm text-accent hover:underline">← Retour au Lore du groupe</Link>
       <header>
-        <h2 className="text-lg font-semibold text-foreground">Cimetière des jeux</h2>
+        <h1 className="text-lg font-semibold text-foreground">Cimetière des jeux</h1>
         {collection && <p className="mt-1 text-sm text-muted">Serveur : {collection.community.name}</p>}
         <p className="mt-2 text-sm text-muted">Un souvenir des jeux que le serveur ne lance plus. Écrire ou retirer une épitaphe ne modifie aucune bibliothèque.</p>
       </header>
@@ -42,7 +42,7 @@ export default async function CommunityGameGraveyardPage({ searchParams }: { sea
       ) : (
         <>
           {canManage && <Card className="flex flex-col gap-3">
-            <h3 className="font-semibold">Écrire une épitaphe</h3>
+            <h2 className="font-semibold">Écrire une épitaphe</h2>
             <form method="get" className="flex flex-col gap-2">
               <label htmlFor="graveyard-search" className="text-sm font-medium">Chercher un jeu du serveur</label>
               <input id="graveyard-search" type="search" name="q" maxLength={100} defaultValue={query} className="rounded-lg border border-border bg-background p-3 text-sm" />
@@ -69,7 +69,7 @@ export default async function CommunityGameGraveyardPage({ searchParams }: { sea
               return (
                 <li key={entry.id}>
                   <Card className="flex flex-col gap-3">
-                    <h3 className="font-semibold"><Link href={`/jeux/${entry.game.id}`} className="text-accent hover:underline">{entry.game.name}</Link></h3>
+                    <h2 className="font-semibold"><Link href={`/jeux/${entry.game.id}`} className="text-accent hover:underline">{entry.game.name}</Link></h2>
                     <p className="whitespace-pre-wrap break-words text-sm text-muted">{entry.epitaph}</p>
                     {canManage && (
                       <details>
