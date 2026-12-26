@@ -221,6 +221,23 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : génération paresseuse (Postgre
     expect((await weeklyTypes()).has("CARD_TRADED")).toBe(false); // plus de doublon
   }, 60_000);
 
+  it("mission d'échange tirée avant la fermeture des échanges : mise de côté, les coffres restent ouvrables", async () => {
+    const weekKey = "2026-W52";
+    const rows = ["SESSION_VALIDATED", "WISHLIST_PROPOSED", "CARD_TRADED"].map((missionType, slot) => ({
+      communityId, userId, scope: "WEEKLY" as const, periodKey: weekKey, slot, missionType, target: 1,
+      ...(missionType === "CARD_TRADED" ? {} : { progress: 1, status: "COMPLETED" as const, completedAt: MONDAY }),
+    }));
+    await db.missionAssignment.createMany({ data: rows });
+    for (const name of ["CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED"]) vi.stubEnv(name, "true");
+    const open = await svc.getCurrentMissions(userId, communityId, MONDAY, opts());
+    expect(open.ok && open.weekly.map(m => m.missionType)).toContain("CARD_TRADED"); // échanges ouverts : affichée
+    vi.stubEnv("CARD_TRADES_ENABLED", "");
+    const closed = await svc.getCurrentMissions(userId, communityId, MONDAY, opts());
+    expect(closed.ok && closed.weekly.map(m => m.missionType)).toEqual(["SESSION_VALIDATED", "WISHLIST_PROPOSED"]);
+    expect(await svc.claimWeeklyChest(userId, communityId, MONDAY, opts())).toMatchObject({ ok: true, credited: 2 });
+    expect(await db.missionAssignment.count({ where: { scope: "WEEKLY" } })).toBe(3); // jamais effacée
+  }, 60_000);
+
   it("interrupteur MISSIONS_ENABLED éteint : ensure et getCurrentMissions refusent en français, sans aucune écriture", async () => {
     vi.stubEnv("MISSIONS_ENABLED", "");
     expect(await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts())).toEqual({ ok: false, error: "Les missions ne sont pas encore ouvertes." });
