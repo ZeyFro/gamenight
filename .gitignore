@@ -54,3 +54,6 @@ tower-discord-backup-*.json
 recette/
 test-results/
 playwright-report/
+
+# Dossiers de cartes à préparer (images sources lourdes), docs/AJOUTER_DES_CARTES.md
+/a-importer/

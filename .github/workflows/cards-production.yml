@@ -1,0 +1,84 @@
+name: Cartes Production
+
+# Lancement manuel uniquement, depuis main. « essai » (par défaut) n'écrit rien.
+# Import et activation sont deux lancements séparés, chacun avec sa phrase. Mode d'emploi : docs/IMPORT_CARTES.md.
+on:
+  workflow_dispatch:
+    inputs:
+      jeu:
+        description: "Jeu (un seul par lancement ; attendre sa fin avant le suivant)"
+        type: choice
+        default: minecraft
+        options: [minecraft, gta-5, cs2, valorant, league-of-legends, fortnite, apex, call-of-duty, forza, overwatch, rainbow-six, elden-ring, valheim, rust, sea-of-thieves, lethal-company, phasmophobia, among-us, fall-guys, dead-by-daylight, les-sims, stardew-valley, satisfactory, deadlock, portal, garrys-mod, sommet]
+      action:
+        description: "essai : aucune écriture"
+        type: choice
+        default: essai
+        options: [essai, importer, activer, desactiver]
+      confirm_database:
+        description: "Identifiant de la base affiché par l'essai (vide pour un essai)"
+        type: string
+        default: ""
+      confirm_action:
+        description: "IMPORTER, ACTIVER ou DESACTIVER suivi du jeu, ex. IMPORTER GTA 5 (vide pour un essai)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Même file que les migrations : jamais les deux en même temps. `queue: max` : un lancement en attente (une migration) n'est
+# jamais remplacé par le suivant.
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  cards:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production-migrations
+    # Le secret n'est exposé qu'à l'étape qui parle à la base : jamais à npm ci ni à ses scripts d'installation.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Point de restauration Neon
+        shell: bash
+        run: |
+          {
+            echo "## Point de restauration Neon"
+            echo
+            echo "Heure UTC avant l'action : $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Cartes
+        shell: bash
+        env:
+          CARDS_PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_MIGRATION_DATABASE_URL }}
+          # Saisies passées par variables, jamais recopiées dans le script : aucune injection possible.
+          CARDS_GAME: ${{ inputs.jeu }}
+          CARDS_ACTION: ${{ inputs.action }}
+          CARDS_CONFIRM_DATABASE: ${{ inputs.confirm_database }}
+          CARDS_CONFIRM_ACTION: ${{ inputs.confirm_action }}
+        run: |
+          set +e
+          output="$(node scripts/cards-production.mjs 2>&1)"
+          code=$?
+          set -e
+          {
+            echo "## Cartes"
+            echo
+            echo '```'
+            echo "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$output"
+          exit "$code"
