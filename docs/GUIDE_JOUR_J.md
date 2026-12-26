@@ -68,7 +68,7 @@ sudo git -C /opt/gn/depot pull --ff-only
 ls /opt/gn/depot/deploy
 ```
 
-**Tu dois voir :** `app-env.modele compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh restaurer.sh sauvegarde sauvegarde.sh sonde taches`.
+**Tu dois voir :** `app-env.modele cloudflare compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh restaurer.sh sauvegarde sauvegarde.sh sonde taches`.
 
 **Si ça échoue :** un nom manque ou `No such file or directory` : le dossier n'est pas le bon ou pas à jour. Arrête-toi, ne continue pas.
 
@@ -1050,3 +1050,127 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 **Tu dois voir :** `Started`. Ce qui a été écrit après la sauvegarde choisie est perdu : préviens le groupe.
 
 **Si ça échoue :** le site ne répond pas après 2 minutes : lis le journal (étape 32) et envoie-le à Claude.
+
+## Plus tard : la bascule automatique vers Vercel
+
+Seulement quand le serveur maison tourne bien depuis quelques jours. Ce qu'elle fait et ses limites : [BASCULE_CLOUDFLARE.md](BASCULE_CLOUDFLARE.md). Pour l'éteindre à tout moment : supprime la route, ou mets `BASCULE_ENABLED` à `false`.
+
+### 103. Vérifier la pause de Vercel
+
+```sh
+curl -sI https://ADRESSE.vercel.app/favicon.ico
+```
+
+**Tu dois voir :** une ligne `x-gn-lecture-seule: 1`. Remplace `ADRESSE.vercel.app` par l'adresse Vercel du site.
+
+**Si ça échoue :** pas cette ligne : `READ_ONLY_MODE=true` manque sur Vercel, ou Vercel n'a pas été redéployé depuis. Arrête-toi : la bascule n'enverrait rien à Vercel.
+
+### 104. Créer le Worker
+
+Dans Cloudflare, **Workers & Pages > Create**, choisis le Worker de départ, nomme-le `gamenight-bascule` et clique sur **Deploy**.
+
+**Tu dois voir :** le Worker dans la liste.
+
+**Si ça échoue :** le menu a changé de nom : décris à Claude ce que tu vois.
+
+### 105. Afficher le code à coller
+
+```sh
+cat /opt/gn/depot/deploy/cloudflare/bascule.js
+```
+
+**Tu dois voir :** le code, qui commence par `// Bascule automatique`. Copie-le en entier.
+
+**Si ça échoue :** `No such file` : mets le code à jour (étape 4).
+
+### 106. Coller le code
+
+Dans le Worker, **Edit code** : remplace tout par le code copié, puis **Deploy**.
+
+**Tu dois voir :** le déploiement réussi, sans erreur rouge.
+
+**Si ça échoue :** une erreur s'affiche : copie-la à Claude, n'ajoute aucune route.
+
+### 107. Donner l'adresse de secours
+
+Dans le Worker, **Settings > Variables**, ajoute `SECOURS_URL` avec l'adresse `https://….vercel.app`.
+
+**Tu dois voir :** la variable dans la liste.
+
+**Si ça échoue :** tu ne connais pas l'adresse : elle est dans Vercel, onglet **Domains**.
+
+### 108. Allumer la bascule
+
+Au même endroit, ajoute `BASCULE_ENABLED` = `true`, puis enregistre.
+
+**Tu dois voir :** les deux variables dans la liste.
+
+**Si ça échoue :** la valeur doit être exactement `true`, en minuscules.
+
+### 109. Brancher le Worker sur le domaine
+
+Dans le Worker, **Settings > Domains & Routes**, ajoute la route `TON_DOMAINE/*` et choisis **Fail open**.
+
+**Tu dois voir :** la route dans la liste.
+
+**Si ça échoue :** le site ne répond plus : supprime la route, il revient comme avant.
+
+### 110. Vérifier que rien n'a changé
+
+```sh
+curl -sI https://TON_DOMAINE/
+```
+
+**Tu dois voir :** `HTTP/2 200`, sans ligne `x-gn-secours`.
+
+**Si ça échoue :** une ligne `x-gn-secours` : le serveur maison n'est pas joint. Supprime la route et préviens Claude.
+
+### 111. Simuler une panne
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop app
+```
+
+**Tu dois voir :** `Stopped`.
+
+**Si ça échoue :** le conteneur ne s'arrête pas : attends une minute et relance.
+
+### 112. Vérifier le secours
+
+```sh
+curl -sI https://TON_DOMAINE/
+```
+
+**Tu dois voir :** `x-gn-secours: vercel`.
+
+**Si ça échoue :** une erreur `502` ou `530` sans cette ligne : vérifie les variables et la route, puis redémarre l'application (étape suivante).
+
+### 113. Vérifier que la surveillance voit la panne
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://TON_DOMAINE/api/health
+```
+
+**Tu dois voir :** `502`, `503` ou `530` : surtout pas `200`.
+
+**Si ça échoue :** `200` : supprime la route et préviens Claude.
+
+### 114. Rallumer le serveur
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
+```
+
+**Tu dois voir :** `Started`.
+
+**Si ça échoue :** `error` : lis le journal (étape 32).
+
+### 115. Vérifier le retour
+
+```sh
+curl -sI https://TON_DOMAINE/
+```
+
+**Tu dois voir :** après une minute, `HTTP/2 200` sans ligne `x-gn-secours`.
+
+**Si ça échoue :** toujours `x-gn-secours` après 3 minutes : supprime la route (le site revient sur le serveur maison) et préviens Claude.
