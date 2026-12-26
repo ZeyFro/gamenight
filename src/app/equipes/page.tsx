@@ -64,7 +64,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <h1 className="text-2xl font-semibold text-foreground">🧭 Familles et aventures</h1>
-        <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et jouez à votre rythme. Aucun ping ni message Discord n’est envoyé.</p>
+        <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et joue à ton rythme. Aucun ping ni message Discord n’est envoyé.</p>
         {isTeamApplicationsEnabled() && <p className="mt-2 text-sm"><Link href="/equipes/candidatures" className="text-accent underline-offset-4 hover:underline">Candidatures de famille →</Link></p>}
         {isFactionWarEnabled() && isV6Enabled() && <p className="mt-2 text-sm"><Link href="/factions" className="text-accent underline-offset-4 hover:underline">Guerre des factions →</Link></p>}
       </header>

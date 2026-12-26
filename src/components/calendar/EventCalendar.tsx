@@ -86,7 +86,7 @@ export function EventCalendar({ days, selectedDate, today, mode, pote, potes, vi
               <button type="submit" className="mt-2 text-xs text-muted underline">Retirer du calendrier</button>
             </form>}
           </div>)}
-        {!selectedDay?.sessions.length && !selectedDay?.roulettes?.length && !selectedDay?.communityDates.length && <div className="gn-agenda-empty"><span className="mb-3 block text-3xl" aria-hidden="true">☾</span>Une journée libre.<br />À vous de jouer !</div>}
+        {!selectedDay?.sessions.length && !selectedDay?.roulettes?.length && !selectedDay?.communityDates.length && <div className="gn-agenda-empty"><span className="mb-3 block text-3xl" aria-hidden="true">☾</span>Une journée libre.<br />À toi de jouer !</div>}
         <ButtonLink href={`/sessions?date=${toDateInputValue(selectedDate)}#nouvelle-soiree`} variant="primary" size="sm" className="w-full">+ Proposer une soirée</ButtonLink>
         <Link prefetch={false} href="/tournois" className="mt-4 block text-xs text-muted">Voir les tournois du serveur →</Link>
       </aside>

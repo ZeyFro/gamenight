@@ -56,7 +56,7 @@ export function PronosticForm({
       if (!result.ok) {
         setSubmitted(false);
         toast.error(
-          result.error === RATE_LIMIT_ERROR_KEY ? RATE_LIMIT_MESSAGE : "Une erreur est survenue."
+          result.error === RATE_LIMIT_ERROR_KEY ? RATE_LIMIT_MESSAGE : "Ça n’a pas marché. Recharge la page puis réessaie."
         );
       }
     });
