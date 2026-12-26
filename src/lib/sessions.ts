@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { getProposalAvailability } from "@/lib/proposal-availability";
 import { wallClockNow } from "@/lib/wallclock";
+import { latestFinishableDate } from "@/lib/session-finish";
 import { getWeekStart } from "@/lib/calendar-dates";
 import { announceSessionResult } from "@/lib/discord-announce";
 import {
@@ -779,7 +780,8 @@ export async function markSessionDone(
   const defaultCommunityId = await getDefaultCommunityId();
   const decided = await prisma.$transaction(async (tx) => {
     const result = await tx.session.updateMany({
-      where: { id: sessionId, status: "SCHEDULED" },
+      // Jamais une soirée prévue plus de 2 h plus tard : aucune récompense avant qu'elle ait pu avoir lieu.
+      where: { id: sessionId, status: "SCHEDULED", date: { lte: latestFinishableDate() } },
       data: { status: "DONE" },
     });
     if (result.count === 0) return null;

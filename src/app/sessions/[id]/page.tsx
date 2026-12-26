@@ -29,6 +29,7 @@ import { DiscoverableSessionCard } from "@/components/sessions/DiscoverableSessi
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { formatDateTimeFr, toDateInputValue, toTimeInputValue } from "@/lib/wallclock";
 import { SESSION_SCHEDULE_ERROR_MESSAGES } from "@/lib/session-schedule";
+import { isSessionTooEarly, SESSION_TOO_EARLY_MESSAGE } from "@/lib/session-finish";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { getMemberStats } from "@/lib/member-stats";
 import { VotingCountdown } from "@/components/VotingCountdown";
@@ -120,7 +121,9 @@ export default async function SessionDetailPage({
   const { discord, deadline, error, chronicle, gallery, voice } = await searchParams;
   const discordMessage = discord ? DISCORD_MESSAGES[discord] : null;
   const deadlineAdjusted = deadline === "ajustee";
-  const errorMessage = error ? SESSION_SCHEDULE_ERROR_MESSAGES[error] : null;
+  const errorMessage = error === "soiree_a_venir"
+    ? SESSION_TOO_EARLY_MESSAGE
+    : error ? SESSION_SCHEDULE_ERROR_MESSAGES[error] : null;
 
   await closeSessionIfDue(id);
   await finalizeSuperlativeVotingIfDue(id);
@@ -362,6 +365,7 @@ export default async function SessionDetailPage({
   // Modifier n'a de sens que pour une soirée pas encore figée — pas pour
   // une session DONE (déjà jouée) ou CANCELLED (rien à reprogrammer).
   const canEdit = session.status === "VOTING" || session.status === "SCHEDULED";
+  const tooEarlyToFinish = isSessionTooEarly(session.date);
 
   // V2 — remplace le lien "🎰 Roulette" cassé (renvoyait vers le
   // formulaire générique de création d'une roulette, obligeant à
@@ -733,16 +737,20 @@ export default async function SessionDetailPage({
               deadlineTimeValue={toTimeInputValue(votingClosesAt(session))}
             />
           )}
-          <form action={markSessionDoneAction}>
-            <input type="hidden" name="sessionId" value={session.id} />
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-xs text-muted">
-                Durée jouée (minutes, facultatif)
-                <input name="playedMinutes" type="number" min={1} max={1440} step={1} inputMode="numeric" className="w-40 rounded-lg border border-border bg-background p-2 text-sm text-foreground" />
-              </label>
-              <Button type="submit" size="sm">Marquer comme terminée</Button>
-            </div>
-          </form>
+          {tooEarlyToFinish ? (
+            <p className="w-full text-sm text-muted">{SESSION_TOO_EARLY_MESSAGE}</p>
+          ) : (
+            <form action={markSessionDoneAction}>
+              <input type="hidden" name="sessionId" value={session.id} />
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-1 text-xs text-muted">
+                  Durée jouée (minutes, facultatif)
+                  <input name="playedMinutes" type="number" min={1} max={1440} step={1} inputMode="numeric" className="w-40 rounded-lg border border-border bg-background p-2 text-sm text-foreground" />
+                </label>
+                <Button type="submit" size="sm">Marquer comme terminée</Button>
+              </div>
+            </form>
+          )}
           <form action={cancelSessionAction}>
             <input type="hidden" name="sessionId" value={session.id} />
             <Button type="submit" variant="destructive" size="sm">
@@ -752,7 +760,11 @@ export default async function SessionDetailPage({
         </div>
       )}
 
-      {session.status === "DONE" && isCreator && (
+      {session.status === "DONE" && isCreator && tooEarlyToFinish && session.results.length === 0 && (
+        <p className="text-sm text-muted">{SESSION_TOO_EARLY_MESSAGE}</p>
+      )}
+
+      {session.status === "DONE" && isCreator && (!tooEarlyToFinish || session.results.length > 0) && (
         <div className="flex flex-wrap gap-3">
           <ButtonLink
             href={`/sessions/${session.id}/resultats`}
