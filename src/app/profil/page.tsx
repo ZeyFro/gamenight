@@ -260,7 +260,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
           <Link href={`/sessions/${nextSession.id}`}>
             <Card className="card-glow flex items-center justify-between gap-3">
               <div>
-                <p className="font-medium text-foreground capitalize">
+                <p className="font-medium text-foreground first-letter:uppercase">
                   {formatDateTimeFr(nextSession.date)}
                 </p>
                 <p className="text-sm text-muted">

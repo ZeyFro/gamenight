@@ -48,7 +48,7 @@ export function HomeTonightBlock({ next }: { next: HomeNextSession | null }) {
     <Block id="home-tonight" title="Ce soir">
       <Link href={`/sessions/${next.id}`} className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-foreground capitalize">{formatDateTimeFr(next.date)}</p>
+          <p className="font-semibold text-foreground first-letter:uppercase">{formatDateTimeFr(next.date)}</p>
           <p className="mt-1 truncate text-sm text-muted">
             {next.gameName ?? `${next.proposalCount} ${plural(next.proposalCount, "proposition")}`}
           </p>
@@ -67,7 +67,7 @@ export function HomeUpcomingSessionBlock({ next }: { next: HomeNextSession | nul
     <Block id="home-upcoming-session" title="Prochaine soirée">
       <Link href={`/sessions/${next.id}`} className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-foreground capitalize">{formatDateTimeFr(next.date)}</p>
+          <p className="font-semibold text-foreground first-letter:uppercase">{formatDateTimeFr(next.date)}</p>
           <p className="mt-1 truncate text-sm text-muted">
             {next.gameName ?? `${next.proposalCount} ${plural(next.proposalCount, "proposition")}`}
           </p>

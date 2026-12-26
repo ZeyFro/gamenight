@@ -157,10 +157,10 @@ export default async function SessionDetailPage({
           <Link href="/sessions" className="text-sm text-muted hover:text-foreground hover:underline">
             ← Soirées
           </Link>
-          <h1 className={`mt-2 text-xl font-semibold text-foreground sm:text-2xl ${session.name ? "" : "capitalize"}`}>
+          <h1 className={`mt-2 text-xl font-semibold text-foreground sm:text-2xl ${session.name ? "" : "first-letter:uppercase"}`}>
             {session.name ?? formatDateTimeFr(session.date)}
           </h1>
-          {session.name && <p className="mt-1 text-sm capitalize text-muted">{formatDateTimeFr(session.date)}</p>}
+          {session.name && <p className="mt-1 text-sm first-letter:uppercase text-muted">{formatDateTimeFr(session.date)}</p>}
           <p className="mt-3 text-sm text-muted">
             {preview.visibility === "PUBLIC"
               ? "Soirée publique — rejoins-la pour accéder à son contenu."
@@ -396,7 +396,7 @@ export default async function SessionDetailPage({
           ← Soirées
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className={`text-xl font-semibold text-foreground sm:text-2xl ${session.name ? "" : "capitalize"}`}>
+          <h1 className={`text-xl font-semibold text-foreground sm:text-2xl ${session.name ? "" : "first-letter:uppercase"}`}>
             {session.name ?? formatDateTimeFr(session.date)}
           </h1>
           <span
@@ -413,7 +413,7 @@ export default async function SessionDetailPage({
               : status.label}
           </span>
         </div>
-        {session.name && <p className="mt-1 text-sm capitalize text-muted">{formatDateTimeFr(session.date)}</p>}
+        {session.name && <p className="mt-1 text-sm first-letter:uppercase text-muted">{formatDateTimeFr(session.date)}</p>}
         {voiceChannelUrl && (
           <a className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 font-medium text-background hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={voiceChannelUrl} target="_blank" rel="noopener noreferrer">
             Rejoindre le vocal (ouvre Discord)

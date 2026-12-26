@@ -97,7 +97,7 @@ export function SessionPlanningFields({ teamTarget, potes, tags, minDate, initia
       {result && !result.ok && <p role="alert" className="text-xs text-destructive">{errors[result.error]}</p>}
       {result?.ok && <div aria-live="polite" className="flex flex-col gap-2">
         {result.suggestions.length === 0 ? <p className="text-xs text-muted">Aucun créneau trouvé pour cette durée. Essaie une durée plus courte ou complète les disponibilités.</p> : result.suggestions.map((slot) => <button key={`${slot.date}-${slot.time}`} type="button" aria-pressed={date === slot.date && time === slot.time} onClick={() => { setDate(slot.date); setTime(slot.time); }} className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3 text-left text-xs transition-colors hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent/10">
-          <span className="font-semibold capitalize">{formatDateTimeFr(parseDateAndTime(slot.date, slot.time))}</span>
+          <span className="font-semibold first-letter:uppercase">{formatDateTimeFr(parseDateAndTime(slot.date, slot.time))}</span>
           <span className="text-accent">{slot.availableCount}/{slot.totalParticipants} disponibles jusqu’à {slot.endTime}{slot.endDate !== slot.date ? " le lendemain" : ""}</span>
           {slot.unknownCount > 0 && <span className="text-muted">{slot.unknownCount} {plural(slot.unknownCount, "personne")} sans disponibilité renseignée{!slot.creatorAvailable ? " · toi aussi, à confirmer" : ""}</span>}
         </button>)}

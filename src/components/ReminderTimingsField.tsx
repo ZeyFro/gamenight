@@ -53,7 +53,7 @@ export function ReminderTimingsField() {
         Rappels ({total}/{MAX_REMINDERS_PER_SESSION})
       </span>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
         {REMINDER_PRESETS.map((preset) => {
           const isChecked = checked.includes(preset.minutes);
           const disabled = !isChecked && atMax;
