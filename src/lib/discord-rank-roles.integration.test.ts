@@ -330,12 +330,17 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     expect([...guildMembers.get(ANNA)!]).toEqual([HAND]);
   });
 
-  /** Journal illisible : table absente le temps de `action`. */
+  /**
+   * Journal illisible le temps de `action` : toute lecture ou écriture de ses actions échoue. La table reste déclarée avec toutes ses
+   * colonnes (une vue) : une table ABSENTE est une base en retard sur le code, que la suppression de compte refuse exprès (#1144).
+   */
   const withoutJournal = async <T>(action: () => Promise<T>): Promise<T> => {
     await db.$executeRawUnsafe('ALTER TABLE "SensitiveOperationLog" RENAME TO "SensitiveOperationLog_absent"');
+    await db.$executeRawUnsafe('CREATE VIEW "SensitiveOperationLog" AS SELECT "id", "actorId", "action" || (1/0)::text AS "action", "communityRef", "target", "outcome", "createdAt" FROM "SensitiveOperationLog_absent"');
     try {
       return await action();
     } finally {
+      await db.$executeRawUnsafe('DROP VIEW "SensitiveOperationLog"');
       await db.$executeRawUnsafe('ALTER TABLE "SensitiveOperationLog_absent" RENAME TO "SensitiveOperationLog"');
     }
   };
