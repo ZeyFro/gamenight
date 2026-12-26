@@ -32,7 +32,7 @@ Le build Vercel ne migre jamais (`npm run build` = `prisma generate` + `next bui
 
 ### Ce que le workflow garantit
 - Seul un push sur `main` ou un lancement manuel **depuis `main`** atteint le secret : le job est gardé par `github.ref == 'refs/heads/main'`.
-- Une seule exécution à la fois (`concurrency: migrate-production`, sans annulation) : deux fusions rapprochées sont sérialisées, jamais simultanées.
+- Une seule exécution à la fois (`concurrency: migrate-production`, sans annulation) : deux fusions rapprochées sont sérialisées, jamais simultanées. Tout workflow de cette file porte `queue: max` : sans lui, GitHub ne garde qu’un run en attente par groupe et un nouveau lancement annulerait la migration qui attend (#1091).
 - L'environnement `production-migrations` n'exige aucun relecteur (décision du propriétaire, constatée le 23/11/2026 sur les runs de #525 à #527 : aucune approbation, environ 1 minute) : la migration s'applique automatiquement à la fusion dans `main`. Le contrôle humain reste la revue de la PR et la CI.
 - Refus si le secret est absent ou si l'URL contient `-pooler`.
 
