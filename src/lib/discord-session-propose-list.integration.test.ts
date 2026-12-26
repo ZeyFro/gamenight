@@ -44,4 +44,15 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree creer puis /soiree liste : le jeu p
     expect(text).toContain("Deadlock (proposé)");
     expect(text).not.toContain("jeu à définir");
   });
+
+  it("depuis /assistant (R10) : jeu déjà reconnu ou absent, et invités avec accès à la soirée", async () => {
+    const { createSessionFromDiscord } = await import("./discord-session-commands");
+    const guest = (await db.user.create({ data: { discordId: "paul", discordName: "Paul" } })).id;
+    await db.membership.create({ data: { userId: guest, communityId: ids.community, status: "ACTIVE" } });
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const created = await createSessionFromDiscord({ userId: ids.me, communityId: ids.community, gameQuery: "", gameId: null, guestIds: [guest], dateStr: day, timeStr: "21:00", places: null });
+    expect(created).toMatchObject({ status: "CREATED", game: null });
+    expect(await db.proposal.count()).toBe(0);
+    expect(await db.sessionInvite.count({ where: { userId: guest } })).toBe(1);
+  });
 });

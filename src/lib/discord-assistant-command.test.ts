@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { verify, edit, context, ask } = vi.hoisted(() => ({ verify: vi.fn(), edit: vi.fn(), context: vi.fn(), ask: vi.fn() }));
+const { verify, edit, context, ask, create } = vi.hoisted(() => ({ verify: vi.fn(), edit: vi.fn(), context: vi.fn(), ask: vi.fn(), create: vi.fn() }));
 vi.mock("@/lib/discord-signature", () => ({ verifyDiscordSignature: verify }));
 vi.mock("@/lib/discord-rest", () => ({ editSetupResponse: edit }));
-vi.mock("@/lib/discord-session-commands", () => ({ resolveSessionContext: context }));
+vi.mock("@/lib/discord-session-commands", async (original) => ({
+  ...(await original<typeof import("@/lib/discord-session-commands")>()),
+  resolveSessionContext: context, createSessionFromDiscord: create,
+}));
 vi.mock("@/lib/assistant/service", () => ({ askAssistant: ask }));
 
 import manifest from "../../scripts/discord-commands.json";
@@ -106,5 +109,48 @@ describe("enregistrement de /assistant", () => {
     expect(names({})).toHaveLength(manifest.length - 1);
     expect(buildHelpContent({} as NodeJS.ProcessEnv)).not.toContain("/assistant");
     expect(buildHelpContent({ ASSISTANT_ENABLED: "true" } as unknown as NodeJS.ProcessEnv)).toContain("/assistant");
+  });
+});
+
+describe("/assistant creer: Oui (R10 : créer une soirée depuis Discord)", () => {
+  const draft = { gameId: "g1", date: "2027-02-05", time: "21:00", guestIds: ["u2"], questions: [], notes: [] };
+  const reply = (over: Record<string, unknown> = {}) => ({ kind: "session", draft: { ...draft, ...over }, game: "Valheim", guests: ["Paul"] });
+  const withCreate = (value = true) => ({ data: { name: "assistant", options: [{ name: "demande", type: 3, value: "soirée Valheim vendredi 21h avec Paul" }, { name: "creer", type: 5, value }] } });
+  const run = async (over = withCreate()) => { await (await send(over)).runAssistant!(); return edit.mock.calls.at(-1)![0].content as string; };
+  beforeEach(() => {
+    vi.stubEnv("DISCORD_SESSION_WRITE_ENABLED", "true");
+    ask.mockResolvedValue(reply());
+    create.mockReset().mockResolvedValue({ status: "CREATED", sessionId: "s1", date: new Date("2027-02-05T21:00:00Z"), game: "Valheim" });
+  });
+
+  it("crée la soirée comprise, avec le jeu et les invités", async () => {
+    const content = await run();
+    expect(create).toHaveBeenCalledWith({ userId: "u1", communityId: "c1", gameQuery: "", gameId: "g1", guestIds: ["u2"], dateStr: "2027-02-05", timeStr: "21:00", places: null });
+    expect(content).toContain("Soirée créée");
+    expect(content).toContain("Paul");
+  });
+
+  it.each([
+    ["sans date", { date: null }],
+    ["sans heure", { time: null }],
+    ["une question reste", { questions: [{ kind: "guest", text: "Quel Paul ?", choices: [] }] }],
+    ["une remarque reste", { notes: ["Je ne trouve pas « Paul » parmi les joueurs de ton serveur."] }],
+  ])("au moindre doute (%s) rien n’est créé", async (_name, over) => {
+    ask.mockResolvedValue(reply(over));
+    expect(await run()).toContain("je n’ai rien créé");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("sans l’option, ou avec « Non », reste en lecture seule", async () => {
+    expect(await run(withCreate(false))).toContain("rien n’est encore créé");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("écriture Discord fermée : rien n’est créé, le lien reste donné", async () => {
+    vi.stubEnv("DISCORD_SESSION_WRITE_ENABLED", "");
+    const content = await run();
+    expect(content).toContain("pas encore ouvert");
+    expect(content).toContain("/assistant?");
+    expect(create).not.toHaveBeenCalled();
   });
 });
