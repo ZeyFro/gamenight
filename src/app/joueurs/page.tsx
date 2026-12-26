@@ -78,12 +78,12 @@ export default async function PlayerClassifiedsPage({
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-foreground sm:text-2xl">🔎 Chercher un joueur</h1>
           <p className="mt-1 text-sm text-muted">Annonces visibles par les membres actifs de ta communauté. Elles expirent après 24 h. Les profils masqués n’apparaissent jamais.</p>
         </div>
-        <div className="flex flex-col items-end gap-1">
+        <div className="flex shrink-0 flex-col gap-1 sm:items-end">
           {isTonightEnabled() && <Link href="/ce-soir" className="text-sm font-medium text-accent">Qui joue ce soir ? →</Link>}
           <Link href="/jouer-maintenant" className="text-sm font-medium text-accent">Jouer maintenant →</Link>
         </div>

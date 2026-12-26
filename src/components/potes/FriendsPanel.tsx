@@ -124,7 +124,7 @@ export function FriendsPanel({
                         <Button type="submit" size="sm">Ajouter</Button>
                       </form>
                     ) : (
-                      <Button type="button" size="sm" disabled title={FRIEND_RELATION_LABELS[hit.relation]}>Ajouter</Button>
+                      <Button type="button" size="sm" disabled title={FRIEND_RELATION_LABELS[hit.relation]}>{hit.relation === "friend" || hit.relation === "pending_sent" ? FRIEND_RELATION_LABELS[hit.relation] : "Ajouter"}</Button>
                     )}
                     {favoritesEnabled && !hit.favorite && (
                       <form action={addPoteFavoriteAction}>
