@@ -38,6 +38,8 @@ const A_DAY = `(?:(?:ce |le )?(?:${DAYS.join("|")})|apres demain|demain|ce soir)
 const NEGATION = "(?<!(?:pourquoi|est ce|vien[a-z]*|est|sera|peut|peux|dispo) )(?:pas|sauf)";
 const NOT_THAT_DAY = new RegExp(`(?<![a-z])${NEGATION} ${A_DAY},? mais(?= ${A_DAY})`, "g");
 const THAT_DAY_NOT = new RegExp(`(?<![a-z])(${A_DAY}(?: [0-9h: ]+)?),? (?:mais |et )?${NEGATION} ${A_DAY}`, "g");
+/** Jour refusé sans autre jour à la place (« sauf vendredi ») : il faut demander. */
+const REFUSED_DAY = new RegExp(`(?<![a-z])${NEGATION} (${A_DAY})`, "g");
 const REPEATED = new RegExp(`(?<![a-z])(?:(?:tous les|toutes les|chaque) (?:(${DAYS.join("|")})s?|soirs?|jours?|semaines?|week ?ends?|mois)|hebdo(?:madaire)?)(?![a-z])`, "g");
 const REPEAT_NOTE = "Je ne gère pas la répétition : je prépare une seule soirée. Pour la répéter, passe par « Nouvelle soirée ».";
 /** « dans 1h30 », « dans 2 heures et quart » : seulement après des heures. */
@@ -88,6 +90,13 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
   text = text.replace(/(?<![a-z0-9])cet? (?=(?:aprem|apres midi|midi|matin)(?![a-z]))/g, "aujourd hui ");
   // « pas vendredi mais samedi », « samedi, pas vendredi » : le jour refusé disparaît. « Paul ne vient pas vendredi » garde le sien.
   text = text.replace(NOT_THAT_DAY, " | ").replace(THAT_DAY_NOT, "$1 | ");
+  const refusedDays: ((date: Date) => boolean)[] = [];
+  text = text.replace(REFUSED_DAY, (_match, refused: string) => {
+    const weekday = DAYS.findIndex((name) => refused.endsWith(name));
+    const offset = refused === "apres demain" ? 2 : refused === "demain" ? 1 : 0;
+    refusedDays.push(weekday >= 0 ? (date) => date.getUTCDay() === weekday : (date) => sameUtcDate(date, addDays(today, offset)));
+    return " | ";
+  });
   let repeated = false;
   text = text.replace(REPEATED, (_match, weekdayName: string | undefined) => { repeated = true; return weekdayName ? ` ${weekdayName} ` : " | "; });
   const found: DayFound[] = [];
@@ -152,6 +161,20 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
     if (protectedWords.has("noel") && !/(?:^| )(?:a|pour|de) noel$/.test(phrase)) return null;
     return dated(which === "veille" || which === "reveillon" ? 24 : 25, 11, undefined, name);
   });
+  // Fêtes de fin d'année. « Réveillon » seul et « nouvel an » désignent deux soirs : on demande lequel.
+  const feast = (dates: Date[], why: string): DayFound => ({ days: dates.filter((date) => date >= today), why });
+  const year = today.getUTCFullYear();
+  const newYearsDay = today.getUTCMonth() === 0 && today.getUTCDate() === 1;
+  const eve = new Date(Date.UTC(year, 11, 31));
+  take(`(?:${W} )?(?:le |la |au |a |pour (?:le |la )?)?(?:(reveillon|veille|soir|jour) (?:de |du |d )?(?:la |le )?)?(saint sylvestre|nouvel an|jour de l an)`, ([, name, which, feastName]) => {
+    if (feastName === "saint sylvestre" || which === "reveillon" || which === "veille") return dated(31, 11, undefined, name);
+    if (which === "jour" || feastName === "jour de l an") return dated(1, 0, undefined, name);
+    return newYearsDay ? { days: [today] } : feast([eve, new Date(Date.UTC(year + 1, 0, 1))], "Nouvel an : le soir du 31 ou le 1er janvier ?");
+  });
+  take(`(?:${W} )?(?:le |au |pour (?:le )?)?reveillon`, () => {
+    const days = feast([new Date(Date.UTC(year, 11, 24)), eve], "Quel réveillon : Noël ou le nouvel an ?");
+    return days.days.length > 1 ? days : { days: days.days };
+  });
   take(`${W} en huit`, ([, name]) => ({ days: [addDays(nextWeekday(addDays(today, 1), DAYS.indexOf(name)), 7)] }));
   const monday = addDays(today, 7 - ((today.getUTCDay() + 6) % 7));
   take(`(?:${W} )?(?:de )?(?:la )?semaine prochaine(?: ${W})?`, ([, before, after]) => {
@@ -208,7 +231,7 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
 
   const uniqueDays = [...new Map(found.flatMap((item) => item.days).map((date) => [date.getTime(), date])).values()].sort((a, b) => a.getTime() - b.getTime());
   const uniqueTimes = [...new Set(times)];
-  const base = { rest: text.replace(/\s+/g, " ").trim(), found: found.length > 0 || times.length > 0 || invalid.length > 0 };
+  const base = { rest: text.replace(/\s+/g, " ").trim(), found: found.length > 0 || times.length > 0 || invalid.length > 0 || refusedDays.length > 0 };
   const questions: WhenQuestion[] = [];
   const notes: string[] = repeated ? [REPEAT_NOTE] : [];
   const ask = (question: string, choices: WhenChoice[]): WhenResult => ({ ...base, date: null, time: null, notes, questions: [{ text: question, choices }] });
@@ -249,7 +272,13 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
     return { ...base, notes, questions, date: date ? toDateInputValue(date) : null, time: minutes === null ? null : onlyTime(minutes).time! };
   }
 
-  if (!found.length && minutes !== null) {
+  if (!found.length && refusedDays.length) {
+    const choices = dayChoices(today, now).filter((choice) => {
+      const value = new Date(`${choice.date}T00:00:00Z`);
+      return !refusedDays.some((refused) => refused(value)) && (minutes === null || at(value, minutes).getTime() - now.getTime() >= LEAD_MS);
+    });
+    questions.push({ text: "Quel jour ?", choices });
+  } else if (!found.length && minutes !== null) {
     const next = at(minutes < 5 * 60 && at(today, minutes) <= now ? addDays(today, 1) : today, minutes);
     if (next.getTime() - now.getTime() < LEAD_MS) return ask(next <= now ? `${hourLabel(minutes)} est déjà passé aujourd’hui. Quel jour ?` : tooClose, [1, 2].map((offset) => full(addDays(next, offset))));
     date = day(next);
