@@ -1,3 +1,4 @@
+import { announcementRefusal } from "@/lib/community-announcement-required";
 import { scopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { cronCommunityScope, communityMemberUserWhere } from "@/lib/community-isolation";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +11,7 @@ import { announceRouletteCancelled, announceRouletteReminder, announceRouletteRe
 import { enqueueRouletteDirectMessageEdits } from "@/lib/roulette-dm";
 import { createRouletteResultSession } from "@/lib/sessions";
 import { logger } from "@/lib/logger";
+import { rouletteCancelReceipt } from "@/lib/roulette-cancel";
 import { isRoulettePlayerFilterEnabled, pickWeightedRouletteCandidate } from "@/lib/roulette-draw";
 import type { Prisma, Roulette } from "@prisma/client";
 import { isReadOnlyMode } from "@/lib/read-only";
@@ -40,7 +42,7 @@ export function isRouletteProposalOpen(roulette: Pick<Roulette, "status" | "dead
 export async function spinRoulette(
   rouletteId: string,
   rng: () => number = Math.random
-): Promise<{ playerFilterFallback: boolean } | null> {
+): Promise<{ playerFilterFallback: boolean; blocked?: string } | null> {
   const scope = await cronCommunityScope();
   const outcome = await prisma.$transaction(async (tx) => {
     const scopedDb = scopedTransactionPrisma(tx, scope);
@@ -50,7 +52,8 @@ export async function spinRoulette(
     const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, include: { entries: { include: { game: { select: { minPlayers: true, maxPlayers: true } } } } } });
     if (!roulette || roulette.status !== "OPEN") return null;
     const { entries, participantIds } = await eligibleRouletteEntries(tx, roulette);
-    if (participantIds.length < 2) {
+    // Date prévue passée (salon réglé trop tard, tâche en panne) : annulée, jamais une soirée dans le passé (#1108).
+    if (participantIds.length < 2 || roulette.scheduledAt <= wallClockNow()) {
       await scopedDb.roulette.update({ where: { id: rouletteId }, data: { status: "DONE" } });
       await enqueueRouletteDirectMessageEdits(rouletteId, tx);
       return { roulette, result: null, participantIds, fallback: false };
@@ -70,8 +73,15 @@ export async function spinRoulette(
     await scopedDb.roulette.update({ where: { id: rouletteId }, data: { status: "DONE", resultGameId: result.session.decidedGameId, resultSessionId: result.session.id } });
     await enqueueRouletteDirectMessageEdits(rouletteId, tx);
     return { roulette, result, participantIds, fallback };
-  }, { timeout: 15_000 });
+  }, { timeout: 15_000 }).catch((error: unknown) => {
+    // Sans salon d'annonce, rien n'est créé : la roulette reste ouverte et sera tirée après `/gamenight setup`.
+    // Ne pas lever : le cron traite les autres roulettes et la page reste lisible.
+    const { error: blocked } = announcementRefusal(error);
+    logger.warn("roulette", "Tirage en attente : salon d'annonce non configuré.", { rouletteId });
+    return { blocked };
+  });
   if (!outcome) return null;
+  if ("blocked" in outcome) return { playerFilterFallback: false, blocked: outcome.blocked };
   const { roulette, result, participantIds, fallback } = outcome;
   if (!result) { await announceRouletteCancelled(roulette); return { playerFilterFallback: false }; }
   await awardXp(roulette.createdById, roulette.communityId, "CREATE_SESSION", result.session.id, XP_AMOUNTS.CREATE_SESSION);
@@ -82,6 +92,20 @@ export async function spinRoulette(
   }
   logger.info("roulette", "Roulette tirée.", { rouletteId, announceViaBot: result.announceViaBot, playerFilterFallback: fallback });
   return { playerFilterFallback: fallback };
+}
+
+/** Annulation par le créateur d'une roulette encore ouverte (#1113). Même verrou que le tirage : jamais les deux. */
+export async function cancelRoulette(rouletteId: string): Promise<void> {
+  const scope = await cronCommunityScope();
+  await prisma.$transaction(async (tx) => {
+    const scopedDb = scopedTransactionPrisma(tx, scope);
+    await tx.$queryRaw`SELECT id FROM "Roulette" WHERE id = ${rouletteId} FOR UPDATE`;
+    const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, select: { status: true, createdById: true } });
+    if (roulette?.status !== "OPEN") return;
+    await scopedDb.roulette.update({ where: { id: rouletteId }, data: { status: "DONE" } });
+    await tx.creationIntent.create({ data: { ...rouletteCancelReceipt(roulette.createdById, rouletteId), resourceId: rouletteId } });
+    await enqueueRouletteDirectMessageEdits(rouletteId, tx);
+  });
 }
 
 /** Ajoute aux segments le poids moyen des tierlists participantes et l'historique récent de la communauté. */
@@ -129,7 +153,7 @@ export async function eligibleRouletteEntries<E extends { userId: string }>(
 }
 
 /** Déclenchement paresseux (chargement de page) — même contrat que `closeSessionIfDue`. */
-export async function spinRouletteIfDue(rouletteId: string): Promise<void> {
+export async function spinRouletteIfDue(rouletteId: string): Promise<{ blocked?: string } | null | void> {
   if (isReadOnlyMode()) return; // pause : la page se lit, l’échéance attend la reprise
   const scopedDb = scopedPrisma(await cronCommunityScope());
   const roulette = await scopedDb.roulette.findUnique({
@@ -138,7 +162,7 @@ export async function spinRouletteIfDue(rouletteId: string): Promise<void> {
   });
   if (!roulette || roulette.status !== "OPEN") return;
   if (roulette.deadline > wallClockNow()) return;
-  await spinRoulette(rouletteId);
+  return spinRoulette(rouletteId);
 }
 
 /**

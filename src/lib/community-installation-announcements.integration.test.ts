@@ -153,23 +153,86 @@ describe.skipIf(!TEST_DATABASE_URL)("installation → choix → création → an
     expect(requests.some((r) => r.path.includes("webhooks") || r.path.includes("historical"))).toBe(false);
     expect(requests.filter((r) => r.method === "PUT").some((r) => r.path.endsWith("/126"))).toBe(false);
   });
-  it("configuration du serveur B absente ou flags bot OFF : refuse les créations avant toute annonce historique", async () => {
-    const { ids, game } = await fixture();
-    const { changeCommunityAction } = await import("@/app/serveurs/actions");
-    await changeCommunityAction(ids[1]);
-    await db.communityChannelConfig.deleteMany({ where: { communityId: ids[1] } });
-    const { createTournamentAction } = await import("@/app/tournois/actions");
+  const MESSAGE = "Ce serveur n'a pas encore de salon d'annonce. Un admin du serveur doit lancer /gamenight setup sur Discord, puis tu pourras réessayer.";
+  const future = () => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  function formOf(fields: Record<string, string>) {
     const form = new FormData();
     form.set("creationKey", crypto.randomUUID());
-    form.set("name", "Refusé"); form.set("gameId", game.id); form.set("maxPlayers", "4");
-    await expect(createTournamentAction(form)).rejects.toThrow("ne sont pas configurées");
-    vi.stubEnv("DISCORD_BOT_SESSION_ANNOUNCE_ENABLED", "false");
-    const { createSession } = await import("@/app/sessions/actions/session-lifecycle");
-    const sessionForm = new FormData();
-    sessionForm.set("creationKey", crypto.randomUUID());
-    sessionForm.set("date", new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)); sessionForm.set("time", "20:00");
-    await expect(createSession(sessionForm)).rejects.toThrow("ne sont pas configurées");
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    return form;
+  }
+  /** Rien n'est créé, rien n'est annoncé, aucun plafond du jour consommé. */
+  async function expectNothingCreated() {
     expect(await db.session.count()).toBe(0); expect(await db.tournament.count()).toBe(0);
+    expect(await db.notificationEvent.count()).toBe(0); expect(await db.notification.count()).toBe(0);
+    expect(await db.creationIntent.count({ where: { actorId: { in: (await db.user.findMany({ select: { id: true } })).map((u) => u.id) } } })).toBe(0);
+    expect(await db.rateLimitWindow.count({ where: { key: { startsWith: "dailyCreate" } } })).toBe(0);
     expect(requests).toHaveLength(0);
+  }
+  it.each(["salon absent", "salon désactivé", "annonces par le bot éteintes"])(
+    "serveur B, %s : soirée, tournoi et roulette refusés avec un message, sans 500 ni création", async (cas) => {
+    const { ids, creator, game, b } = await fixture();
+    const { changeCommunityAction } = await import("@/app/serveurs/actions");
+    await changeCommunityAction(ids[1]);
+    if (cas === "salon absent") await db.communityChannelConfig.deleteMany({ where: { communityId: ids[1] } });
+    if (cas === "salon désactivé") await db.communityChannelConfig.updateMany({ where: { communityId: ids[1] }, data: { enabled: false } });
+    if (cas === "annonces par le bot éteintes") {
+      vi.stubEnv("DISCORD_BOT_SESSION_ANNOUNCE_ENABLED", "false");
+      vi.stubEnv("DISCORD_BOT_TOURNAMENT_ANNOUNCE_ENABLED", "false");
+    }
+    const { createSession } = await import("@/app/sessions/actions/session-lifecycle");
+    const { createTournamentAction } = await import("@/app/tournois/actions");
+    const { createRouletteAction, createSessionFromRouletteAction } = await import("@/app/roulette/actions");
+    const slot = { date: future(), time: "20:00" };
+    await expect(createSession(formOf(slot))).resolves.toEqual({ error: MESSAGE });
+    await expect(createTournamentAction(formOf({ name: "Refusé", gameId: game.id, maxPlayers: "4" }))).resolves.toEqual({ error: MESSAGE });
+    const instant = formOf({ ...slot, gameId: game.id }); instant.append("participantId", creator.id); instant.append("participantId", b.id);
+    await expect(createSessionFromRouletteAction(instant)).resolves.toEqual({ error: MESSAGE });
+    const later = formOf({ ...slot, deadlineOffset: "1" }); later.append("participantId", b.id);
+    await expect(createRouletteAction(later)).resolves.toEqual({ error: MESSAGE });
+    expect(await db.roulette.count()).toBe(0);
+    await expectNothingCreated();
+  });
+  it("roulette différée ouverte avant la perte du salon : le cron ne plante pas, elle reste ouverte puis se tire", async () => {
+    const { ids, creator, b, game } = await fixture();
+    const roulette = await db.roulette.create({ data: {
+      createdById: creator.id, communityId: ids[1], notifiedUserIds: [creator.id, b.id],
+      scheduledAt: new Date(Date.now() + 7 * 86400000), deadline: new Date(Date.now() - 86400000),
+    } });
+    await db.rouletteEntry.createMany({ data: [creator.id, b.id].map((userId) => ({ rouletteId: roulette.id, userId, gameId: game.id })) });
+    const config = await db.communityChannelConfig.findMany({ where: { communityId: ids[1] } });
+    await db.communityChannelConfig.deleteMany({ where: { communityId: ids[1] } });
+    const { processOpenRoulettes, spinRoulette } = await import("./roulette");
+    await expect(processOpenRoulettes()).resolves.toMatchObject({ checked: 1 });
+    await expect(spinRoulette(roulette.id)).resolves.toMatchObject({ blocked: MESSAGE });
+    expect((await db.roulette.findUniqueOrThrow({ where: { id: roulette.id } })).status).toBe("OPEN");
+    await expectNothingCreated();
+    await db.communityChannelConfig.createMany({ data: config });
+    await processOpenRoulettes();
+    expect((await db.roulette.findUniqueOrThrow({ where: { id: roulette.id } })).status).toBe("DONE");
+    expect(await db.session.count({ where: { communityId: ids[1] } })).toBe(1);
+  });
+  it.each(["salon absent", "annonces par le bot éteintes"])("/soiree creer sur le serveur B, %s : même refus que le site, rien créé", async (cas) => {
+    const { ids, creator, game } = await fixture();
+    if (cas === "salon absent") await db.communityChannelConfig.deleteMany({ where: { communityId: ids[1] } });
+    else vi.stubEnv("DISCORD_BOT_SESSION_ANNOUNCE_ENABLED", "false");
+    const { createSessionFromDiscord } = await import("./discord-session-commands");
+    const input = { userId: creator.id, communityId: ids[1], gameQuery: game.name, dateStr: future(), timeStr: "20:00", places: null };
+    await expect(createSessionFromDiscord(input)).resolves.toEqual({ status: "NO_CHANNEL" });
+    await expectNothingCreated();
+  });
+  it("créneau de sondage sans salon : refus expliqué, sondage intact", async () => {
+    const { ids, creator, b } = await fixture();
+    const poll = await db.sessionAvailabilityPoll.create({ data: {
+      title: "Sondage", createdById: creator.id, communityId: ids[1],
+      participants: { create: [{ userId: creator.id }, { userId: b.id }] },
+      slots: { create: [{ start: new Date(Date.now() + 7 * 86400000), end: new Date(Date.now() + 7 * 86400000 + 3600000) }] },
+    }, include: { slots: true } });
+    await db.communityChannelConfig.deleteMany({ where: { communityId: ids[1] } });
+    const { chooseAvailabilityPollSlotAction } = await import("@/app/sessions/actions/availability-polls");
+    await expect(chooseAvailabilityPollSlotAction(formOf({ pollId: poll.id, slotId: poll.slots[0].id })))
+      .rejects.toThrow(`REDIRECT:/sessions/sondages/${poll.id}?error=sans_salon`);
+    expect((await db.sessionAvailabilityPoll.findUniqueOrThrow({ where: { id: poll.id } })).status).toBe("OPEN");
+    await expectNothingCreated();
   });
 });
