@@ -1662,6 +1662,8 @@ const guildRoleSchema = z.object({
   position: z.number().int().nonnegative(),
   permissions: permissionBits,
   managed: z.boolean().optional(),
+  color: z.number().int().optional(),
+  hoist: z.boolean().optional(),
 });
 
 export interface GuildRole {
@@ -1670,6 +1672,8 @@ export interface GuildRole {
   position: number;
   permissions: string;
   managed: boolean;
+  color?: number;
+  hoist?: boolean;
 }
 
 export async function listGuildRoles(input: {
@@ -1692,6 +1696,8 @@ export async function listGuildRoles(input: {
           position: role.position,
           permissions: role.permissions,
           managed: role.managed === true,
+          ...(role.color === undefined ? {} : { color: role.color }),
+          ...(role.hoist === undefined ? {} : { hoist: role.hoist }),
         })),
       };
     },

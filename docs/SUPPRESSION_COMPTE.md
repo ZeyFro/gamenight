@@ -220,6 +220,7 @@ Source de vérité : `src/lib/account-deletion-plan.ts`. Le test `src/lib/accoun
 | `Community.installedByDiscordId` | Neutralisé | mis à NULL : identifiant Discord de la personne qui a installé le bot |
 | `Community.activatedById` | Conservé | identifiant opaque du compte qui a activé la communauté |
 | `BoosterSupport.discordId` | Supprimé (voir clé étrangère) | ligne supprimée avec le soutien (BoosterSupport.userId) |
+| `SensitiveOperationLog.target` | Conservé, sauf `discord.rank_role_member` | identifiant opaque ; les lignes des rôles Discord de rang et de grade sont supprimées une fois ces rôles retirés (docs/ROLES_DISCORD_E04.md) |
 | `AccountDeletionLog.userId` | Conservé | journal de suppression sans donnée personnelle (identifiant opaque + compteurs) |
 
 Avant de toucher au moindre fichier, la suppression vérifie que la base a toutes les tables et colonnes attendues par le code (`assertSchemaUpToDate`) : pendant une migration ou après un retour arrière SQL, elle est refusée et rien n’est effacé.
