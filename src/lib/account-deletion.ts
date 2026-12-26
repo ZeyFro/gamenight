@@ -1,6 +1,6 @@
 import { externalSignal } from "@/lib/external-timeout";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
-import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
+import { dissolveEmptiedTeams, handOverDeletedCaptaincies, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
@@ -179,6 +179,7 @@ export async function deleteAccount(
       const emptied = await dissolveEmptiedTeams(tx, user.id, lastMemberTeams);
       dissolvedTeams = emptied.dissolved;
       add("CommunityTeamMember.dissolved", emptied.removed);
+      add("CommunityTeam.captainId", await handOverDeletedCaptaincies(tx, user.id, now));
 
       // Livraisons Discord en file ou passées vers la personne (identifiants de MP), jamais envoyées au compte anonymisé.
       add("NotificationDelivery.recipientKey", (await tx.notificationDelivery.deleteMany({ where: { recipientKey: `user:${user.id}` } })).count);
