@@ -25,7 +25,7 @@ export default async function SensitiveOperationsPage() {
       </header>
       <Card>
         {rows.length === 0 ? <p className="text-sm text-muted">Aucune opération enregistrée.</p> : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Tableau des opérations" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Opérations sensibles, de la plus récente à la plus ancienne</caption>
               <thead>

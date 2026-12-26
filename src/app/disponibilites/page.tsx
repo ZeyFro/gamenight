@@ -83,7 +83,7 @@ export default async function DisponibilitesPage() {
           return (
             <StaggerItem key={dayOfWeek}>
               <Card className="flex flex-col gap-3 p-4 sm:p-4">
-                <h3 className="font-semibold text-foreground">{label}</h3>
+                <h2 className="font-semibold text-foreground">{label}</h2>
 
                 <div className="flex flex-wrap gap-2">
                   {slotsForDay.length === 0 && (
