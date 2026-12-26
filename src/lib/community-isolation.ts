@@ -197,13 +197,10 @@ export async function listCronCommunityIds(): Promise<string[]> {
 
 /** Relu à la livraison : un départ/suspension coupe aussi les MP déjà en attente. */
 export async function isMemberOfCommunity(userId: string, communityId: string | null): Promise<boolean> {
-  let id = communityId;
-  if (id === null) {
-    id = await findExistingDefaultCommunityId();
-    if (!id) return false;
-  }
-  return (await prisma.membership.findFirst({
+  const id = communityId ?? (await findExistingDefaultCommunityId());
+  if (!id) return false;
+  return communityRead(`isMemberOfCommunity:${userId}:${id}`, async () => (await prisma.membership.findFirst({
     where: { userId, communityId: id, status: "ACTIVE", community: { status: "ACTIVE" } },
     select: { id: true },
-  })) !== null;
+  })) !== null);
 }

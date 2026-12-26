@@ -7,7 +7,7 @@ import type { NotifyRecipientCandidate, NotifyTagOption } from "@/components/Not
 import { ReminderTimingsField } from "@/components/ReminderTimingsField";
 import { SessionPlanningFields, SessionRecurrenceField } from "@/components/sessions/SessionPlanningFields";
 import { AdvancedOptions } from "@/components/sessions/AdvancedOptions";
-import { MAX_MESSAGE_TEXT_LENGTH } from "@/lib/message-templates";
+import { MAX_MESSAGE_TEXT_LENGTH } from "@/lib/message-template-rules";
 import { VALIDATION_ERROR_KEY } from "@/lib/validations";
 
 /** Erreurs de redirection (`/sessions?error=…`) qui portent sur une option avancée : la section s'ouvre. */
