@@ -45,7 +45,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
   } : null] as const)));
   const criteriaByTeam = await listTeamRecruitmentCriteria(user.id, communityId, captained.map(team => team.id));
 
-  return <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
+  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
     <h1 className="text-2xl font-semibold">Gérer mes familles</h1>
     {result && RESULTS[result] && <p role="status">{RESULTS[result]}</p>}
     <p className="text-sm text-muted">La passation conserve le créateur historique. Une dissolution libère les membres, mais conserve les preuves et bloque une nouvelle adhésion pendant sept jours.</p>
@@ -96,7 +96,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
       </form>}
     </section>)}
     <Link href="/equipes" className="text-accent underline">Retour aux familles</Link>
-  </main>;
+  </div>;
 }
 
 type Extra = {
