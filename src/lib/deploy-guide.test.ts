@@ -73,6 +73,13 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     expect(effacer).toBeLessThan(rang(jourJ, "Passer en mode principal"));
   });
 
+  it("la sauvegarde est essayée à la main avant d'être planifiée, et coupée au retour A", () => {
+    expect(rang(jourJ, "systemctl start gamenight-sauvegarde.service")).toBeLessThan(rang(jourJ, "enable --now gamenight-sauvegarde.timer"));
+    expect(retourA).toContain("disable --now gamenight-sauvegarde.timer");
+    expect(guide).toContain("30 jours");
+    expect(lire("deploy/sauvegarde.sh")).toContain("GN_CONSERVATION_JOURS:-30");
+  });
+
   it("retour A : Vercel est réouvert avant que Discord soit remis vers lui", () => {
     expect(rang(retourA, "Réouvrir Vercel")).toBeLessThan(rang(retourA, "Remettre Discord comme avant"));
   });
