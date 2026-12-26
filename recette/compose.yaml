@@ -1,0 +1,202 @@
+# Recette de GameNight : se lance avec recette/lancer.sh, jamais directement.
+# `interne` n'a aucune sortie vers Internet : les vrais noms (discord.com…) y désignent le service `faux`.
+# Toutes les valeurs ci-dessous sont fictives.
+name: gn-recette
+
+x-temps: &temps
+  LD_PRELOAD: /usr/local/lib/gn-temps.so
+  GN_TEMPS_FICHIER: /temps/decalage
+
+x-hotes: &hotes >-
+  discord.com discordapp.com cdn.discordapp.com media.discordapp.net gateway.discord.gg
+  api.steampowered.com store.steampowered.com steamcommunity.com cdn.akamai.steamstatic.com shared.akamai.steamstatic.com
+  api.telegram.org api.igdb.com images.igdb.com id.twitch.tv api-free.deepl.com
+  www.gamerpower.com gamerpower.com store.epicgames.com
+  europe.api.riotgames.com euw1.api.riotgames.com open.faceit.com api.minecraftservices.com api.hypixel.net
+  vercel.com blob.vercel-storage.com recette.public.blob.vercel-storage.com recette.private.blob.vercel-storage.com
+  fcm.googleapis.com updates.push.services.mozilla.com web.push.apple.com
+
+services:
+  preparation:
+    image: gn-recette-base:local
+    user: root
+    entrypoint: ["bash", "/faux/preparer.sh"]
+    environment:
+      HOTES: *hotes
+    volumes: [./faux:/faux:ro, secrets:/secrets, temps:/temps]
+    networks: [interne]
+
+  base:
+    image: gn-recette-base:local
+    # Base jetable : les réglages de durabilité sont coupés pour la vitesse (jamais sur une base à garder).
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200 -c timezone=UTC
+    environment:
+      <<: *temps
+      POSTGRES_USER: recette
+      POSTGRES_PASSWORD: recette
+      POSTGRES_DB: gamenight_recette
+      PGDATA: /var/lib/postgresql/18/docker
+    shm_size: 256mb
+    volumes: [base:/var/lib/postgresql, temps:/temps:ro]
+    networks: [interne]
+    depends_on: { preparation: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "recette", "-d", "gamenight_recette"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+
+  faux:
+    image: gn-recette-faux:local
+    init: true
+    command: node /faux/serveur.mjs
+    environment:
+      <<: *temps
+      HOTES: *hotes
+      APPLI_URL: http://appli:${GN_PORT:-3400}
+    volumes: [./faux:/faux:ro, ./donnees:/donnees:ro, secrets:/secrets, temps:/temps]
+    networks:
+      interne:
+        aliases:
+          - discord.com
+          - discordapp.com
+          - cdn.discordapp.com
+          - media.discordapp.net
+          - gateway.discord.gg
+          - api.steampowered.com
+          - store.steampowered.com
+          - steamcommunity.com
+          - cdn.akamai.steamstatic.com
+          - shared.akamai.steamstatic.com
+          - api.telegram.org
+          - api.igdb.com
+          - images.igdb.com
+          - id.twitch.tv
+          - api-free.deepl.com
+          - www.gamerpower.com
+          - gamerpower.com
+          - store.epicgames.com
+          - europe.api.riotgames.com
+          - euw1.api.riotgames.com
+          - open.faceit.com
+          - api.minecraftservices.com
+          - api.hypixel.net
+          - vercel.com
+          - blob.vercel-storage.com
+          - recette.public.blob.vercel-storage.com
+          - recette.private.blob.vercel-storage.com
+          - fcm.googleapis.com
+          - updates.push.services.mozilla.com
+          - web.push.apple.com
+    depends_on: { preparation: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3490/__sante').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  appli:
+    image: gn-recette-appli:local
+    init: true
+    env_file: [.etat/interrupteurs.txt]
+    environment:
+      <<: *temps
+      NODE_EXTRA_CA_CERTS: /secrets/ca.crt
+      NODE_ENV: production
+      TZ: UTC
+      # Comme sur Vercel en Production ; l'adresse publique est fictive (domaine .test, réservé).
+      VERCEL_ENV: production
+      VERCEL_PROJECT_PRODUCTION_URL: gamenight.recette.test
+      PORT: ${GN_PORT:-3400}
+      AUTH_URL: http://localhost:${GN_PORT:-3400}
+      AUTH_SECRET: recette-secret-de-session-sans-valeur
+      AUTH_TRUST_HOST: "true"
+      DATABASE_URL: postgresql://recette:recette@base:5432/gamenight_recette
+      DATABASE_DRIVER: native
+      ADMIN_DISCORD_IDS: ${GN_ADMINS:-200000000000000001}
+      CRON_SECRET: recette-cron
+      HEALTH_CHECK_SECRET: recette-sante
+      FORCE_RELOGIN_SECRET: recette-reconnexion
+      DISCORD_COMMAND_REGISTRATION_SECRET: recette-commandes
+      DISCORD_CLIENT_ID: "900000000000000100"
+      DISCORD_CLIENT_SECRET: recette-client
+      DISCORD_BOT_TOKEN: recette-bot
+      DISCORD_WEBHOOK_URL: https://discord.com/api/webhooks/900000000000000300/recette-webhook
+      DISCORD_ACTIVITY_REDIRECT_URI: https://gamenight.recette.test/discord/activity
+      DISCORD_INVITE_URL: https://discord.gg/recette
+      DISCORD_BOT_GUILD_ID: "900000000000000001"
+      DISCORD_BOT_SESSION_CHANNEL_ID: "900000000000000201"
+      DISCORD_BOT_TOURNAMENT_CHANNEL_ID: "900000000000000202"
+      DISCORD_PHOTOS_CHANNEL_ID: "900000000000000203"
+      DISCORD_REPORT_STAFF_CHANNEL_ID: "900000000000000204"
+      DISCORD_TEAM_SPACES_CATEGORY_ID: "900000000000000210"
+      TOWER_DISCORD_GUILD_ID: "900000000000000001"
+      TOWER_DISCORD_CHANNEL_ID: "900000000000000205"
+      TOWER_DISCORD_GENERAL_CHANNEL_ID: "900000000000000206"
+      TOWER_DISCORD_WELCOME_CHANNEL_ID: "900000000000000207"
+      TOWER_DISCORD_COMMANDS_CHANNEL_ID: "900000000000000208"
+      TOWER_DISCORD_HALL_OF_FAME_CHANNEL_ID: "900000000000000209"
+      TOWER_IRREGULAR_DISCORD_ROLE_ID: "900000000000000401"
+      TOWER_SEASON_CHAMPION_ROLE_ID: "900000000000000402"
+      TOWER_SEASON_AWARDS_APPROVER_DISCORD_ID: "200000000000000001"
+      STEAM_API_KEY: recette-steam
+      IGDB_CLIENT_ID: recette-igdb
+      IGDB_CLIENT_SECRET: recette-igdb-secret
+      DEEPL_API_KEY: "recette-deepl:fx"
+      FACEIT_API_KEY: recette-faceit
+      HYPIXEL_API_KEY: recette-hypixel
+      RIOT_LOL_API_KEY: recette-lol
+      RIOT_TFT_API_KEY: recette-tft
+      BLOB_READ_WRITE_TOKEN: vercel_blob_rw_recette_jetonfictif
+      SESSION_MEDIA_BLOB_TOKEN: vercel_blob_rw_recette_jetonfictif
+      WEB_PUSH_VAPID_SUBJECT: mailto:recette@recette.test
+      LEGAL_PUBLISHER: Éditeur de recette
+      LEGAL_PUBLICATION_DIRECTOR: Directeur de recette
+      LEGAL_CONTACT_EMAIL: contact@recette.test
+      LEGAL_MIN_AGE: "15"
+    volumes:
+      - ./appli:/recette:ro
+      - ./donnees:/app/recette/donnees:ro
+      - secrets:/secrets:ro
+      - temps:/temps:ro
+    networks: [interne]
+    depends_on:
+      base: { condition: service_healthy }
+      faux: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health',{headers:{authorization:'Bearer recette-sante'}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 8s
+      retries: 60
+
+  # Seul conteneur relié à la machine : il transporte les connexions entrantes, il n'ouvre aucune sortie à l'appli.
+  relais:
+    image: gn-recette-faux:local
+    init: true
+    command: ["node", "/recette/relais.mjs", "0.0.0.0:3400>appli:${GN_PORT:-3400}", "0.0.0.0:55600>base:5432", "0.0.0.0:3490>faux:3490", "0.0.0.0:3491>faux:443"]
+    volumes: [./appli:/recette:ro]
+    networks: [interne, dehors]
+    ports:
+      - "127.0.0.1:${GN_PORT:-3400}:3400"
+      - "127.0.0.1:${GN_PORT_BASE:-55600}:55600"
+      - "127.0.0.1:${GN_PORT_FAUX:-3490}:3490"
+      - "127.0.0.1:${GN_PORT_FAUX_TLS:-3491}:3491"
+    depends_on: { faux: { condition: service_healthy } }
+
+networks:
+  interne:
+    internal: true
+    driver_opts:
+      # Docker récent : la machine hôte n'a pas non plus d'adresse sur ce réseau. Ignoré par les versions plus anciennes.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        # Plage volontairement « publique » : l'optimiseur d'images de Next refuse les adresses privées. Réseau
+        # `internal` : ces adresses ne sortent jamais de Docker.
+        - subnet: ${GN_SOUS_RESEAU:-11.77.0.0/24}
+  dehors:
+
+volumes:
+  base:
+  secrets:
+  temps:
