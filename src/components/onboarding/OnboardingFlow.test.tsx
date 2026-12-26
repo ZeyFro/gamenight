@@ -135,6 +135,11 @@ describe("popup de connexion", () => {
     render(<OnboardingPrompt userId="b" progress={empty} />);
     expect(screen.getByRole("button", { name: "Compléter mon profil" })).toBeTruthy();
   });
+  it("bouton flottant : fond plein, le contenu ne se lit pas à travers (#1196)", () => {
+    mocks.path = "/equipes";
+    render(<OnboardingPrompt userId="b" progress={empty} />);
+    expect(screen.getByRole("button", { name: "Compléter mon profil" }).className).toContain("bg-surface!");
+  });
   it("profil complet : plus d'écran, même sans clic « Plus tard » ni stockage", () => {
     render(<OnboardingPrompt userId="b" progress={{ ...empty, steamSkipped: true, planningReady: true, guideCompleted: true }} />);
     expect(screen.queryByRole("dialog")).toBeNull();
