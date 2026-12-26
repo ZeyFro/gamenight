@@ -492,6 +492,38 @@ describe.skipIf(!TEST_DATABASE_URL)("notification-executor (intégration Postgre
     });
   });
 
+  // #1175 : coupure pendant la réponse de Discord, le même message repartait en double.
+  describe("renvoi après coupure", () => {
+    const actions = {
+      "salon": { kind: "send_channel_message", channelId: "chan-1" },
+      "fil": { kind: "send_thread_message", threadId: "chan-1" },
+      "MP": { kind: "send_direct_message", userId: "user-1" },
+    } as const;
+    it.each(Object.entries(actions))("%s : le second envoi porte le même « nonce », Discord ne recrée rien", async (_nom, action) => {
+      const event = await makeEvent();
+      await makeDelivery(event.id);
+      const corps: { nonce?: string; enforce_nonce?: boolean }[] = [];
+      let coupure = true;
+      fetchMock.mockImplementation(async (url: string | URL, init: RequestInit) => {
+        if (String(url).endsWith("/users/@me/channels")) return jsonResponse(200, { id: "chan-1" });
+        corps.push(JSON.parse(String(init.body)));
+        if (coupure) throw new Error("coupure");
+        return jsonResponse(200, { id: "msg-1", channel_id: "chan-1" });
+      });
+      const resolver: DeliveryResolver = {
+        async resolve() {
+          return { eligible: true, action: { ...action, message: { content: "Coucou", allowedMentions: { parse: [] } } } };
+        },
+      };
+      await executorLib.processNextDelivery({ resolver, owner: "avant" });
+      coupure = false;
+      await executorLib.processNextDelivery({ resolver, owner: "apres", now: new Date(Date.now() + 60_000) });
+      expect(corps).toHaveLength(2);
+      expect(corps[0].nonce).toMatch(/^.{1,25}$/);
+      expect(corps[1]).toMatchObject({ nonce: corps[0].nonce, enforce_nonce: true });
+    });
+  });
+
   describe("erreurs Discord classifiées", () => {
     it("rate limit (429) : nextAttemptAt respecte exactement le Retry-After indiqué par Discord", async () => {
       const event = await makeEvent();
