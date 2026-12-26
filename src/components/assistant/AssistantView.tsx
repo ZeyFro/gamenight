@@ -44,7 +44,8 @@ export function AssistantView({ initialDraft, initialError, form }: { initialDra
       } catch {
         reply = OFFLINE;
       }
-      setAnswer(({ id }) => ({ id: id + 1, reply }));
+      // Identifiant unique : il suit le lien « Préparer une soirée », qui doit changer l'adresse même après un premier clic.
+      setAnswer({ id: Date.now(), reply });
     });
   }
   function submit(event: FormEvent) {
@@ -74,7 +75,7 @@ export function AssistantView({ initialDraft, initialError, form }: { initialDra
       <p role="status" className="sr-only">{pending ? "Je regarde…" : ""}</p>
       {reply && (
         <section ref={result} tabIndex={-1} className="v6-answer mt-6" aria-label="Réponse" aria-busy={pending} key={answer.id}>
-          {reply.kind === "session" ? <AssistantDraft draft={reply.draft} form={form} /> : <div className="gn-card v6-card"><Reply reply={reply} disabled={pending} onPick={ask} /></div>}
+          {reply.kind === "session" ? <AssistantDraft draft={reply.draft} form={form} /> : <div className="gn-card v6-card"><Reply reply={reply} id={answer.id} disabled={pending} onPick={ask} /></div>}
         </section>
       )}
     </div>
@@ -86,7 +87,7 @@ function Ideas({ ideas, disabled, onPick }: { ideas: string[]; disabled: boolean
   return <ul className="v6-ideas mt-3 flex flex-wrap gap-2">{ideas.map((idea) => <li key={idea}><button type="button" className="min-h-11 rounded-lg border border-border px-3 text-left" disabled={disabled} onClick={() => onPick(idea)}>{idea}</button></li>)}</ul>;
 }
 
-function Reply({ reply, disabled, onPick }: { reply: Exclude<AssistantReply, { kind: "session" }>; disabled: boolean; onPick: (idea: string) => void }) {
+function Reply({ reply, id: answerId, disabled, onPick }: { id: number; reply: Exclude<AssistantReply, { kind: "session" }>; disabled: boolean; onPick: (idea: string) => void }) {
   if (reply.kind === "error") return <p role="alert">{reply.message}</p>;
   if (reply.kind === "unknown") return <>
     <p>Je n’ai pas compris. Je sais proposer un jeu, préparer une soirée et expliquer GameNight. Essaie une de ces phrases :</p>
@@ -101,7 +102,7 @@ function Reply({ reply, disabled, onPick }: { reply: Exclude<AssistantReply, { k
       <li key={id}>
         <div><b>{name}</b>{hint && <small>{hint}</small>}</div>
         <div>
-          <ButtonLink href={prepareHref} prefetch={false} variant="primary" size="sm" aria-label={`Préparer une soirée ${name}`}>Préparer une soirée</ButtonLink>
+          <ButtonLink href={`${prepareHref}&n=${answerId}`} prefetch={false} variant="primary" size="sm" aria-label={`Préparer une soirée ${name}`}>Préparer une soirée</ButtonLink>
           <ButtonLink href={nowHref} prefetch={false} size="sm" aria-label={`Jouer maintenant à ${name}`}>Jouer maintenant</ButtonLink>
         </div>
       </li>

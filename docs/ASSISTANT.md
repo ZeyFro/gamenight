@@ -16,6 +16,8 @@ Un nom refusé (« sans Paul », « mais pas Paul », « n'invite pas Paul », �
 
 En cas de doute (deux jeux, deux joueurs, date passée, « samedi prochain », 25 h, heure supprimée ou doublée au changement d'heure), il le dit et propose des choix.
 
+La répétition (« tous les vendredis ») n’est pas gérée : une seule soirée est préparée, et une note le dit.
+
 ## Règles
 
 - **Lecture seule.** La création passe par `createSession` : mêmes droits, quotas, validation et protection contre le double clic.
