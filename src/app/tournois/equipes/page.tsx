@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { pageMetadata } from "@/lib/page-title";
 import { TOURNAMENT_QUOTA_ERROR_KEY, TOURNAMENT_QUOTA_MESSAGE } from "@/lib/creation-quota";
 import { createTeamTournamentAction } from "./actions";
+import { CreationForm } from "@/components/CreationForm";
 
 export const metadata = pageMetadata("Tournois de familles");
 
@@ -41,7 +42,7 @@ export default async function TeamTournamentsPage({ searchParams }: { searchPara
       {result && RESULT_MESSAGES[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULT_MESSAGES[result]}</p>}
 
       <Card>
-        <form action={createTeamTournamentAction} className="flex flex-col gap-3">
+        <CreationForm action={createTeamTournamentAction} className="flex flex-col gap-3">
           <h2 className="font-semibold text-foreground">Organiser un tournoi de familles</h2>
           <label htmlFor="tt-name" className="text-sm font-medium">Nom</label>
           <input id="tt-name" name="name" required minLength={3} maxLength={80} className={inputClass} />
@@ -60,7 +61,7 @@ export default async function TeamTournamentsPage({ searchParams }: { searchPara
             <p className="text-xs text-muted">À l’échéance, le tournoi est lancé avec les familles inscrites (au moins 2) ; les inscriptions sont alors verrouillées.</p>
           </fieldset>
           <Button type="submit" variant="primary">Créer</Button>
-        </form>
+        </CreationForm>
       </Card>
 
       <section aria-labelledby="tt-list" className="grid gap-3">

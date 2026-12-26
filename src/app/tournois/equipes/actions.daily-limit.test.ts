@@ -34,6 +34,7 @@ function form(): FormData {
   fd.set("name", "Coupe d'équipes");
   fd.set("gameId", "game-1");
   fd.set("maxTeams", "4");
+  fd.set("creationKey", "tentative-de-test-0001");
   return fd;
 }
 
