@@ -1,0 +1,55 @@
+/* Boîte à idées V6. La maquette n'a pas cet écran : il reprend ses briques (carte, onglets, votes de l'accueil). */
+html.gn-v5 .v6-ideas { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--v6-gap); align-items: start; }
+html.gn-v5 .v6-idea-main { grid-area: 1 / 1; }
+html.gn-v5 .v6-idea-main:focus { outline: none; }
+html.gn-v5 .v6-idea-pitch { grid-area: 1 / 2; position: sticky; top: 86px; display: grid; gap: 12px; }
+html.gn-v5 .v6-idea-pitch h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-idea-pitch small { text-align: center; font-size: 13px; color: var(--muted); }
+html.gn-v5 .v6-idea-focus { display: grid; gap: 10px; margin-bottom: var(--v6-gap); }
+html.gn-v5 .v6-idea-focus h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+html.gn-v5 .v6-idea-focus .v6-idea { border-color: var(--gn-brand); }
+html.gn-v5 .v6-idea-sort { align-self: flex-start; display: flex; gap: 4px; max-width: 100%; padding: 5px; border-radius: 15px; background: var(--gn-panel); border: 1px solid var(--gn-edge); }
+html.gn-v5 .v6-idea-sort a { min-height: 44px; display: grid; place-items: center; padding: 0 17px; border-radius: 11px; text-align: center; font-size: 14px; font-weight: 650; color: var(--muted); }
+html.gn-v5 .v6-idea-sort a:hover { color: var(--foreground); }
+html.gn-v5 .v6-idea-sort a[aria-current] { background: var(--gn-brand); color: var(--gn-on-brand); }
+html.gn-v5 .v6-idea-notice { font-size: 14px; font-weight: 650; color: var(--accent); }
+html.gn-v5 .v6-idea-notice:empty { display: none; }
+html.gn-v5 .v6-idea-list { display: grid; gap: 12px; }
+html.gn-v5 .v6-idea { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 18px; padding: 18px; }
+html.gn-v5 .v6-idea[data-hidden] { border-style: dashed; }
+html.gn-v5 .v6-idea h3 { font-size: 17px; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
+html.gn-v5 .v6-idea-body { margin-top: 5px; font-size: 14.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: color-mix(in srgb, var(--foreground) 82%, transparent); }
+html.gn-v5 .v6-idea-reason { margin-top: 10px; padding: 10px 12px; border-radius: 11px; background: var(--v6-fill); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+html.gn-v5 .v6-idea footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+html.gn-v5 .v6-idea-status { padding: 3px 9px; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: var(--foreground); background: var(--v6-fill); }
+html.gn-v5 .v6-idea-status:is([data-status="ACCEPTED"], [data-status="DONE"]) { color: var(--accent); background: var(--gn-soft); }
+html.gn-v5 .v6-idea-author { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow-wrap: anywhere; }
+html.gn-v5 .v6-idea-author > :first-child { flex: none; }
+html.gn-v5 .v6-idea-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+html.gn-v5 .v6-idea-tools button { min-height: 44px; padding: 0 9px; border-radius: 10px; font-weight: 650; color: var(--accent); }
+html.gn-v5 .v6-idea-tools button:hover { background: var(--v6-fill); }
+html.gn-v5 .v6-idea-support { width: 100%; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 13px; border: 1.5px solid transparent; background: var(--v6-fill); }
+html.gn-v5 .v6-idea-support b { font-size: 21px; line-height: 1.15; letter-spacing: -.03em; }
+html.gn-v5 .v6-idea-support small { font-size: 12px; font-weight: 600; color: var(--muted); }
+html.gn-v5 div.v6-idea-support { align-self: start; background: none; border-color: var(--v6-line); }
+html.gn-v5 button.v6-idea-support:hover { border-color: var(--gn-brand); }
+html.gn-v5 .v6-idea-support[aria-pressed="true"] { border-color: var(--gn-brand); background: color-mix(in srgb, var(--gn-brand) 17%, transparent); }
+html.gn-v5 .v6-idea-support[aria-pressed="true"] :is(svg, small) { color: var(--accent); }
+html.gn-v5 .v6-idea-error { font-size: 13.5px; font-weight: 600; color: var(--destructive); }
+html.gn-v5 .v6-idea-error:empty { display: none; }
+html.gn-v5 .v6-idea-form { display: grid; gap: 14px; }
+html.gn-v5 .v6-idea-form label { display: grid; gap: 7px; font-size: 14px; font-weight: 650; }
+html.gn-v5 .v6-idea-form label > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+html.gn-v5 .v6-idea-form label small { white-space: nowrap; font-weight: 500; color: var(--muted); }
+/* 16 px : en dessous, l'iPhone zoome sur le champ. */
+html.gn-v5 .v6-idea-form :is(input, textarea, select) { width: 100%; min-height: 48px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border-hover); background: var(--background); color: var(--foreground); font-size: 16px; font-weight: 500; }
+html.gn-v5 .v6-idea-form textarea { resize: vertical; }
+@media (max-width: 1100px) {
+  html.gn-v5 .v6-ideas { grid-template-columns: minmax(0, 1fr); }
+  html.gn-v5 :is(.v6-idea-pitch, .v6-idea-main) { grid-area: auto; position: static; }
+}
+@media (max-width: 560px) {
+  html.gn-v5 .v6-idea { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; padding: 14px; }
+  html.gn-v5 .v6-idea-sort { align-self: stretch; }
+  html.gn-v5 .v6-idea-sort a { flex: 1; padding: 0 8px; }
+}
