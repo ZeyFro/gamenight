@@ -5,10 +5,11 @@ import { getTowerParisDayKey, isTowerTeamDailyDue } from "@/lib/tower-challenge-
 import { towerTransactionBudget, setTowerStatementDeadline } from "@/lib/tower-deadline";
 import { logger } from "@/lib/logger";
 
-export type TowerTeamDailySummary = { checked: number; failed: number; complete: boolean };
+/** `noChallenge` : familles sans aucun défi possible (aucun jeu éligible). Ce n'est pas une panne (docs/ALLUMAGES.md). */
+export type TowerTeamDailySummary = { checked: number; failed: number; complete: boolean; noChallenge?: number };
 
 export async function assignDailyTowerTeamChallenges(deadline: Date): Promise<TowerTeamDailySummary> {
-  const summary = { checked: 0, failed: 0, complete: false };
+  const summary: TowerTeamDailySummary = { checked: 0, failed: 0, complete: false };
   const guildId = process.env.TOWER_DISCORD_GUILD_ID;
   if (process.env.TOWER_CHALLENGES_ENABLED !== "true") return summary;
   // Interrupteur d'attribution quotidienne (28/11/2026) : éteint = AUCUNE nouvelle attribution d'équipe, quel que soit l'appelant
@@ -80,7 +81,11 @@ export async function assignDailyTowerTeamChallenges(deadline: Date): Promise<To
         teamId: team.id,
       }, deadline);
       if (result.status === "TEAM_CHALLENGE") summary.checked += 1;
-      else summary.failed += 1;
+      else if (result.status === "NO_CHALLENGE") summary.noChallenge = (summary.noChallenge ?? 0) + 1;
+      else {
+        summary.failed += 1;
+        logger.error("tower:team-daily", `Attribution refusée : ${result.status}`, { communityId: team.communityId, teamId: team.id });
+      }
     } catch (error) {
       summary.failed += 1;
       logger.error("tower:team-daily", error, { communityId: team.communityId, teamId: team.id });
