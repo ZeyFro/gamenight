@@ -168,8 +168,8 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
 
     {remplacement && replacementResult[remplacement] ? <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{replacementResult[remplacement]}</p> : null}
 
-    <section className="grid gap-4 lg:grid-cols-2" aria-label="Défis en cours">
-      <Card className="flex flex-col gap-3">
+    <section className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Défis en cours">
+      <Card className="flex min-w-0 flex-col gap-3">
         <p className="text-sm font-medium text-accent">Défi solo</p>
         {currentChallenge ? <TowerChallengeCard
           title={currentChallenge.title}
@@ -216,7 +216,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           <TowerChallengeAppealForm attemptId={attempt.id} />
         </div>)}
       </Card>}
-      <Card className="flex flex-col gap-3">
+      <Card className="flex min-w-0 flex-col gap-3">
         <p className="text-sm font-medium text-accent">Défis de famille · aujourd’hui</p>
         {teamStates.status === "TEAM_STATES" && teamStates.teams.length ? teamStates.teams.map(team => <div key={team.id} className="min-w-0 border-t border-border pt-3 first:border-0 first:pt-0">
           <h2 className="min-w-0 break-words font-semibold text-foreground">{team.name}</h2>
