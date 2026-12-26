@@ -64,6 +64,23 @@ nb_tables() { sql "$1" "select count(*) from pg_class c join pg_namespace s on s
 
 majeure() { sql "$1" "select current_setting('server_version_num')::int / 10000"; }
 
+# exporter <préfixe> <fichier> : sous un nom provisoire, relu en entier, puis renommé. Un arrêt en route (disque plein, base
+# coupée) ne laisse jamais de fichier à moitié écrit sous le nom d'une vraie sauvegarde.
+exporter() {
+  partiel=$2.partiel
+  trap 'rm -f "$partiel"' EXIT
+  lecture "$1" pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$partiel"
+  pg_restore --file=/dev/null "$partiel"
+  mv "$partiel" "$2"
+  trap - EXIT
+}
+
+# version_base <préfixe> : version majeure du serveur, avec un message clair s'il ne répond pas.
+version_base() {
+  local h=${1}_HOTE b=${1}_BASE
+  majeure "$1" || refus "la base ${!b} (${!h}) ne répond pas : elle est arrêtée, ou l'adresse ou le mot de passe est faux. Rien n'a été écrit."
+}
+
 # pg_dump et pg_restore doivent avoir la MÊME version majeure que la base écrite : une version plus récente produit des
 # ordres que le serveur ne connaît pas (« transaction_timeout »), une plus ancienne ne sait pas lire la source.
 # Cherche GN_PG_BIN, puis /usr/lib/postgresql/<version>/bin, puis le PATH ; refuse avant toute écriture.

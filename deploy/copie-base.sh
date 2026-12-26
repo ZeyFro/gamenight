@@ -27,8 +27,8 @@ exiger_nom_simple "$CIB_BASE"
 [ "$CIB_BASE" != postgres ] || refus "la cible ne peut pas être la base « postgres »"
 [ "$SRC_HOTE:$SRC_PORT/$SRC_BASE" != "$CIB_HOTE:$CIB_PORT/$CIB_BASE" ] || refus "la source et la cible sont la même base"
 
-v_src=$(majeure SRC)
-v_cib=$(CIB_BASE=postgres; majeure CIB)
+v_src=$(version_base SRC) || exit 2
+v_cib=$(CIB_BASE=postgres; version_base CIB) || exit 2
 [ "$v_cib" -ge "$v_src" ] \
   || refus "la source est en PostgreSQL $v_src, plus récente que le serveur ($v_cib). Rien n'a été écrit. Il faut changer l'image postgres de deploy/compose.yaml avant de créer la base : arrête-toi et préviens Claude."
 choisir_outils "$v_cib"
@@ -79,13 +79,12 @@ fi
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
 mkdir -p "$dossier"
 fichier=$dossier/copie-$(date +%Y%m%d-%H%M%S).dump
-lecture SRC pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$fichier"
+exporter SRC "$fichier"
 echo "Copie de la source enregistrée : $fichier"
 
 if [ "$remplacer" = oui ] && [ "$tables_cible" != 0 ]; then
   ancienne=$dossier/avant-remplacement-$(date +%Y%m%d-%H%M%S-%N).dump
-  lecture CIB pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$ancienne"
-  pg_restore --list "$ancienne" >/dev/null
+  exporter CIB "$ancienne"
   echo "Ancienne base du serveur enregistrée avant effacement : $ancienne"
 fi
 # Sans « with (force) » : si une connexion est apparue entre-temps, PostgreSQL refuse et la base reste.

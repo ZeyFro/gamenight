@@ -21,6 +21,12 @@ describe("compose.yaml : PostgreSQL 18", () => {
     expect(compose.match(/image: postgres:\S+/g)).toEqual(["image: postgres:18-bookworm", "image: postgres:18-bookworm"]);
   });
 
+  // #1119 : sans limite, les journaux de Docker remplissent le disque.
+  it("chaque service limite la taille de ses journaux", () => {
+    expect(compose).toContain('options: { max-size: "10m", max-file: "3" }');
+    expect(compose.match(/^    logging: \*journaux$/gm)).toHaveLength(compose.split("\nservices:\n")[1].split("\nvolumes:\n")[0].match(/^  \w+:$/gm)!.length);
+  });
+
   it("le volume couvre le dossier des données (emplacement officiel de l'image 18)", () => {
     expect(compose).toContain("- donnees:/var/lib/postgresql\n");
     expect(compose).toContain("PGDATA: /var/lib/postgresql/18/docker\n");
@@ -287,6 +293,29 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
       expect(code, sortie).not.toBe(0);
       expect(fichiers("").sort()).toEqual(avant);
     }
+  });
+
+  // #1115 : un disque plein laissait un fichier tronqué sous le nom d'une vraie sauvegarde.
+  it.each([
+    ["essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION"]],
+    ["copie-base.sh", ["--executer", "--remplacer", `--confirmation=EFFACER ET ECRIRE DANS ${CIBLE}`]],
+  ])("%s : une copie coupée ne laisse aucun fichier", (script, args) => {
+    const coupe = mkdtempSync(path.join(faux, "plein-"));
+    writeFileSync(path.join(coupe, "pg_dump"), `#!/bin/sh\n[ "$1" = --version ] && { echo "pg_dump (PostgreSQL) ${majeure}.0"; exit; }\nfor a; do case "$a" in --file=*) echo debut > "\${a#--file=}";; esac; done\nexit 1\n`, { mode: 0o755 });
+    writeFileSync(path.join(coupe, "pg_restore"), `#!/bin/sh\necho "pg_restore (PostgreSQL) ${majeure}.0"\n`, { mode: 0o755 });
+    const avant = fichiers("").sort();
+    const { code, sortie } = lancer(script, args, { GN_PG_BIN: coupe });
+    expect(code, sortie).not.toBe(0);
+    expect(fichiers("").sort()).toEqual(avant);
+  });
+
+  // #1116 : base arrêtée, le message accusait la version de PostgreSQL.
+  it.each(["sauvegarde.sh", "essai-restauration.sh", "copie-base.sh"])("%s : base injoignable annoncée comme telle", (script) => {
+    const eteinte = Object.assign(new URL(url(CIBLE)), { port: "1" }).toString();
+    const { code, sortie } = lancer(script, [], { CIBLE_DATABASE_URL: eteinte });
+    expect(code, sortie).toBe(2);
+    expect(sortie).toContain("ne répond pas");
+    expect(sortie).not.toContain("pg_dump est en");
   });
 
   it("un fichier abîmé fait échouer l'essai", () => {

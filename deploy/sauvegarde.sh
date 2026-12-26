@@ -11,17 +11,15 @@ jours=${GN_CONSERVATION_JOURS:-30}
 url=${CIBLE_DATABASE_URL:-postgresql://gamenight:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manque}@db:5432/gamenight}
 lire_url SRC "$url"
 exiger_locale SRC
-choisir_outils "$(majeure SRC)"
+version=$(version_base SRC) || exit 2
+choisir_outils "$version"
 # Une base vide n'est pas une réussite : elle ferait effacer les bonnes sauvegardes un mois plus tard.
 [ "$(nb_tables SRC)" -gt 0 ] || refus "la base $SRC_BASE ne contient aucune table : rien n'est sauvegardé ni effacé"
 
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
 mkdir -p "$dossier"
 fichier=$dossier/auto-$(date +%Y%m%d-%H%M%S-%N).dump
-trap 'rm -f "$fichier.partiel"' EXIT
-lecture SRC pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$fichier.partiel"
-pg_restore --file=/dev/null "$fichier.partiel" # relit tout le fichier : une sauvegarde tronquée échoue ici
-mv "$fichier.partiel" "$fichier"
+exporter SRC "$fichier"
 echo "Sauvegarde OK : $fichier"
 
 # Tous les .dump du dossier (copies et essais compris), sauf celui qui vient d'être fait ; et les restes d'un arrêt brutal.
