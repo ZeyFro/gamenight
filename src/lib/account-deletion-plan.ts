@@ -191,6 +191,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "UserPcConfig.userId": del("config PC facultative du profil"),
   "ProfileEntitlement.userId": del("droits cosmétiques du profil"),
   "ProfileCustomization.userId": del("personnalisation du profil"),
+  "ProfileStatus.userId": del("statut du moment"),
 };
 
 export type NonFkAction = "DELETE" | "KEEP" | "SCRUB" | "COVERED";
@@ -240,11 +241,13 @@ export const NON_FK_PLAN: Record<string, NonFkRule> = {
 };
 
 /** Textes libres où le pseudo ou l'identifiant d'une personne peut figurer dans les lignes d'AUTRES membres. */
-export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[] }> = [
+export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[]; max?: Record<string, number> }> = [
   { model: "Notification", table: "Notification", columns: ["title", "message"] },
   { model: "Debt", table: "Debt", columns: ["reason", "gage"] },
   { model: "NotificationDelivery", table: "NotificationDelivery", columns: ["lastError"] },
   { model: "ModerationReport", table: "ModerationReport", columns: ["excerpt"] },
+  // Colonne VarChar : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe à la longueur de la colonne.
+  { model: "ProfileStatus", table: "ProfileStatus", columns: ["text"], max: { text: 80 } },
 ];
 
 /** Colonnes JSON libres où les chaînes sont réécrites (jamais les clés). */
