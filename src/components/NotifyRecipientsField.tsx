@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { ColorDot } from "@/components/ColorDot";
 import { Stagger, StaggerItem } from "@/components/motion";
@@ -135,12 +135,12 @@ export function NotifyRecipientsField({
               key={tag.id}
               type="button"
               onClick={() => toggleTag(tag.id)}
-              className="rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
+              className="gn-tag rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
               style={{
                 backgroundColor: `color-mix(in srgb, ${tag.color} 15%, transparent)`,
                 borderColor: `color-mix(in srgb, ${tag.color} 50%, transparent)`,
-                color: tag.color,
-              }}
+                "--tag": tag.color,
+              } as CSSProperties}
             >
               🏷️ {tag.name}
             </button>

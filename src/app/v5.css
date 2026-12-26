@@ -185,6 +185,8 @@ html.gn-v5 .gn-product:not(:hover, :focus-visible, [aria-pressed="true"]) :is(*,
 /* Carte d'identité : thème de carte à la place de la Tour quand le joueur n'a pas de bannière */
 html.gn-v5 .gn-identity.pc-card:not(.gn-identity-own) { background: var(--pc-card-bg); border-color: var(--pc-card-border); }
 /* Les pseudos colorés sont pensés pour un fond sombre : assombris sur fond clair, sauf dans une carte sombre. */
+/* Étiquettes de jeu : les 8 couleurs de src/lib/tags.ts, foncées pour 4,5:1 au moins (src/lib/tags.test.ts). */
+html.gn-v5[data-gn-mode="light"] .gn-tag { color: color-mix(in srgb, var(--tag) 52%, #000); }
 html.gn-v5[data-gn-mode="light"] .pc-name { filter: brightness(.52) saturate(1.5); }
 html.gn-v5[data-gn-mode="light"] :is(.gn-identity, .pc-card) .pc-name { filter: none; }
 /* Profil : jauge d'XP à la couleur du joueur ; grades pâles lisibles sur fond clair. */
