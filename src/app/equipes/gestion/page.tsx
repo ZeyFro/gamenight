@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/Button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
@@ -124,7 +125,7 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
             {candidates.map(member => <option key={member.userId} value={member.userId}>{member.user.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Nommer</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Nommer</SubmitButton>
       </form>}
     </div>
     <div className="mt-4 grid gap-3 border-b border-border pb-4">
@@ -149,7 +150,7 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
             {extra.options.players.map(player => <option key={player.id} value={player.id}>{player.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Inviter</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Inviter</SubmitButton>
       </form> : <p className="text-sm text-muted">Aucun tournoi ouvert aux inscriptions.</p>}
     </div>
   </>;
