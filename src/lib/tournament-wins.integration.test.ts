@@ -169,13 +169,59 @@ describe.skipIf(!TEST_DATABASE_URL)("victoires de tournoi, seul et en équipe (P
     expect(effects.notify).not.toHaveBeenCalled();
   });
 
-  it("rattrapage et déblocage normal simultanés : un seul badge, une seule récompense ; membre parti ignoré", async () => {
+  /** Situation de production : une victoire en équipe qui n'avait rien débloqué. */
+  async function forgotten() {
+    const { winners } = await play("TEAMS");
+    await db.userBadge.deleteMany();
+    await db.xpEvent.deleteMany({ where: { reason: "BADGE_UNLOCKED" } });
+    await db.communityMemberStats.updateMany({ data: { xpTotal: 0, xpBalance: 0, xpLifetime: 0 } });
+    await db.levelUpEvent.deleteMany();
+    effects.announceBadge.mockReset();
+    effects.notify.mockReset();
+    return winners;
+  }
+
+  it.each(["membre parti puis revenu", "serveur suspendu puis réactivé"])("%s : son ancien badge est rattrapé sans annonce, ni au rattrapage ni au retour", async (absence) => {
+    const [me, mate] = await forgotten();
+    const away = (gone: boolean) => absence.startsWith("membre")
+      ? db.membership.updateMany({ where: { userId: mate }, data: { status: gone ? "REMOVED" : "ACTIVE" } })
+      : db.community.updateMany({ where: { id: communityId }, data: { status: gone ? "SUSPENDED" : "ACTIVE" } });
+    await away(true);
+    await backfill.backfillTournamentBadges({ execute: true });
+    expect(await owners()).toEqual([me, mate].sort());
+    // Aucun XP tant que la personne ne peut pas progresser.
+    expect(await db.xpEvent.count({ where: { userId: mate, reason: "BADGE_UNLOCKED" } })).toBe(0);
+    await away(false);
+    await badges.checkTournamentBadges(mate, null);
+    expect(effects.announceBadge).not.toHaveBeenCalled();
+    expect(await db.xpEvent.count({ where: { userId: mate, reason: "BADGE_UNLOCKED" } })).toBe(1);
+  });
+
+  it("rattrapage : même XP et même niveau franchi que le déblocage normal, sans annonce", async () => {
+    const [me, mate] = await forgotten();
+    await db.communityMemberStats.updateMany({ data: { streakCount: 30 } });
+    await badges.checkTournamentBadges(me, null);
+    effects.notify.mockReset();
+    effects.announceBadge.mockReset();
+    await backfill.backfillTournamentBadges({ execute: true });
+    const gained = async (userId: string) => ({
+      xp: (await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).xpLifetime,
+      levels: (await db.levelUpEvent.findMany({ where: { userId } })).map((event) => event.level),
+    });
+    expect((await gained(me)).levels).toHaveLength(1);
+    expect(await gained(mate)).toEqual(await gained(me));
+    expect(effects.announceBadge).not.toHaveBeenCalled();
+    expect(effects.notify).not.toHaveBeenCalled();
+  });
+
+  it("rattrapage et déblocage normal simultanés : un seul badge, une seule récompense ; membre parti sans XP", async () => {
     const { winners } = await play("TEAMS");
     await db.userBadge.deleteMany();
     await db.xpEvent.deleteMany({ where: { reason: "BADGE_UNLOCKED" } });
     await db.membership.updateMany({ where: { userId: winners[1] }, data: { status: "REMOVED" } });
     await Promise.all([backfill.backfillTournamentBadges({ execute: true }), badges.checkTournamentBadges(winners[0], null), badges.checkTournamentBadges(winners[0], null)]);
-    expect(await owners()).toEqual([winners[0]]);
+    // Le membre parti garde son badge, en silence, sans XP.
+    expect(await owners()).toEqual([...winners].sort());
     expect(await db.xpEvent.count({ where: { reason: "BADGE_UNLOCKED" } })).toBe(1);
   });
 });

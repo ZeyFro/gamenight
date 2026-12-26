@@ -125,7 +125,8 @@ async function unlockMatchingBadges(userId: string, communityId: string | null, 
     : [];
   const rewardedIds = new Set(rewarded.map((event) => event.sourceId));
   for (const row of earned) {
-    if (row.badge.xpReward && !rewardedIds.has(row.badgeId)) await awardXp(userId, id, "BADGE_UNLOCKED", row.badgeId, row.badge.xpReward);
+    // Réparation tardive (crash, ou badge rattrapé pendant une absence) : sans message Discord pour un gain ancien.
+    if (row.badge.xpReward && !rewardedIds.has(row.badgeId)) await awardXp(userId, id, "BADGE_UNLOCKED", row.badgeId, row.badge.xpReward, { announceOnDiscord: false });
   }
   const earnedIds = new Set(earned.map((row) => row.badgeId));
   const badges = await prisma.badge.findMany({ where: { active: true } });
