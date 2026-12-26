@@ -69,7 +69,7 @@ export function renderAssistantReply(reply: AssistantReply, communityId: string)
  * R10 « crée une soirée en parlant, sur Discord » : seulement avec `creer: Oui`, et seulement si la phrase ne laisse aucun doute
  * (date, heure, aucune question, aucune remarque). Mêmes droits, quota et interrupteur d’écriture que `/soiree creer`.
  */
-async function createFromReply(reply: Extract<AssistantReply, { kind: "session" }>, userId: string, communityId: string): Promise<string> {
+async function createFromReply(reply: Extract<AssistantReply, { kind: "session" }>, userId: string, communityId: string, interactionId: string): Promise<string> {
   const { draft, guests } = reply;
   const draftText = () => renderAssistantReply(reply, communityId);
   if (!sessionWriteEnabled()) return `Créer une soirée depuis Discord n’est pas encore ouvert.\n${draftText()}`;
@@ -77,7 +77,7 @@ async function createFromReply(reply: Extract<AssistantReply, { kind: "session" 
     return `Il me manque une précision, donc je n’ai rien créé. Corrige ta phrase ou utilise le lien.\n${draftText()}`;
   }
   const created = await createSessionFromDiscord({
-    userId, communityId, gameQuery: "", gameId: draft.gameId, guestIds: draft.guestIds, dateStr: draft.date, timeStr: draft.time, places: null,
+    userId, communityId, gameQuery: "", gameId: draft.gameId, guestIds: draft.guestIds, dateStr: draft.date, timeStr: draft.time, places: null, interactionId,
   });
   const invited = created.status === "CREATED" && guests.length
     ? `\nInvités : ${guests.map(plain).join(", ")} (ils la voient dans GameNight, aucun message Discord n’est envoyé).` : "";
@@ -97,7 +97,7 @@ export function handleSignedAssistantCommand(body: unknown, timestamp: string | 
   const parsed = inputSchema.safeParse(body);
   const seconds = Number(timestamp);
   if (!parsed.success || !timestamp || !Number.isFinite(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300 || parsed.data.application_id !== process.env.DISCORD_CLIENT_ID) return { status: 400 };
-  const { guild_id: guildId, member, token, application_id: applicationId, data } = parsed.data;
+  const { id: interactionId, guild_id: guildId, member, token, application_id: applicationId, data } = parsed.data;
   if (!isAssistantEnabled()) return quiet("La commande /assistant n’est pas encore ouverte sur ce serveur.");
   if (!guildId || !member) return quiet("Utilise cette commande dans le serveur de la communauté.");
   const demande = data.options?.find((option) => option.name === "demande");
@@ -117,7 +117,7 @@ export function handleSignedAssistantCommand(body: unknown, timestamp: string | 
         } else {
           const reply = await askAssistant({ userId: context.userId, communityId: context.communityId, text });
           content = create && reply.kind === "session"
-            ? await createFromReply(reply, context.userId, context.communityId)
+            ? await createFromReply(reply, context.userId, context.communityId, interactionId)
             : renderAssistantReply(reply, context.communityId);
         }
       } catch (error) {

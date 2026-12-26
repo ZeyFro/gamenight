@@ -202,7 +202,6 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   ...AURA_COSMETICS,
   ...SEASON_THEME_COSMETICS,
-  ...TOWER_FLOOR_TITLES,
 
   // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
   // les joueurs importent la leur ; les acheteurs gardent celles-ci.

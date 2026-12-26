@@ -6,6 +6,7 @@ import { editSetupResponse } from "@/lib/discord-rest";
 import { gameLabel } from "@/lib/discord-session-game-label";
 import { accessibleSessionWhereFor, getSessionAccessRole } from "@/lib/session-access";
 import { applyToSession, decideSessionApplicationForDiscordMember, getDiscoverableSessionPreview, listDiscoverableSessions, requestSessionParticipation, withdrawSessionParticipation, type DiscoverableSession } from "@/lib/session-applications";
+import { createOnce } from "@/lib/creation-intent";
 import { createVotingSessionInTransaction } from "@/lib/session-creation";
 import { isSessionAnnounceViaBotEnabledFor } from "@/lib/community-channels";
 import { AnnouncementRequiredError, ANNOUNCEMENT_REQUIRED_MESSAGE, requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
@@ -361,6 +362,8 @@ export async function createSessionFromDiscord(input: {
   timeStr: string;
   places: number | null;
   now?: Date;
+  /** Identifiant de l'interaction : Discord peut la livrer deux fois, une seule soirée en naît. */
+  interactionId?: string;
 }): Promise<
   | { status: "CREATED"; sessionId: string; date: Date; game: string | null }
   | { status: "GAME_NOT_FOUND" }
@@ -397,7 +400,7 @@ export async function createSessionFromDiscord(input: {
   try {
     // Même garde que le site, avant toute écriture : sans salon d'annonce, ni soirée ni plafond du jour consommé.
     await requireCommunityBotAnnouncement(input.communityId, await isSessionAnnounceViaBotEnabledFor(input.communityId));
-    const created = await prisma.$transaction(async (tx) => {
+    const { result: created } = await createOnce(input.userId, "DISCORD_SESSION", input.interactionId, async (tx) => {
       const scopedDb = scopedTransactionPrisma(tx, { communityIds: [input.communityId], includesDefault: false });
       // Plafond de soirées par jour (audit 1.14), le même compteur que le formulaire du site ; refus avant toute écriture.
       await assertDailyCreationQuota("SESSION", input.userId, tx);
@@ -420,7 +423,7 @@ export async function createSessionFromDiscord(input: {
         data: { attendanceCapacity: input.places },
       });
       return session;
-    });
+    }, ({ id }) => id, (tx, id) => tx.session.findUniqueOrThrow({ where: { id } }));
     return { status: "CREATED", sessionId: created.id, date: created.date, game: game?.name ?? null };
   } catch (error) {
     if (error instanceof DailyCreationLimitError) return { status: "DAILY_LIMIT" };
@@ -495,6 +498,7 @@ export function handleSignedSessionInteraction(body: unknown, timestamp: string 
             dateStr: text("date"),
             timeStr: text("heure"),
             places: typeof rawPlaces === "number" ? Math.trunc(rawPlaces) : null,
+            interactionId: interaction.id,
           });
           content = describeCreation(created);
         } else if (subName === "postuler") {

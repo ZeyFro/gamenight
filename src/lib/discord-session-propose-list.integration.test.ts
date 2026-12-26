@@ -55,4 +55,19 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree creer puis /soiree liste : le jeu p
     expect(await db.proposal.count()).toBe(0);
     expect(await db.sessionInvite.count({ where: { userId: guest } })).toBe(1);
   });
+
+  it("la même interaction Discord reçue deux fois ne crée qu'une soirée (#1159)", async () => {
+    const { createSessionFromDiscord } = await import("./discord-session-commands");
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const input = { userId: ids.me, communityId: ids.community, gameQuery: "Deadlock", dateStr: day, timeStr: "21:00", places: null, interactionId: "123456789012345678" };
+    const [first, second] = await Promise.all([createSessionFromDiscord(input), createSessionFromDiscord(input)]);
+    expect([first.status, second.status]).toEqual(["CREATED", "CREATED"]);
+    expect(second).toEqual(first);
+    expect(await db.session.count()).toBe(1);
+    expect(await db.proposal.count()).toBe(1);
+    expect((await db.rateLimitWindow.findMany({ where: { key: { contains: ids.me } } })).map(({ count }) => count)).toEqual([1]);
+    // Une autre commande reste une autre soirée.
+    await createSessionFromDiscord({ ...input, interactionId: "123456789012345679" });
+    expect(await db.session.count()).toBe(2);
+  });
 });
