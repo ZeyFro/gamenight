@@ -33,7 +33,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const min = toDateInputValue(todayDateOnly());
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <h1 className="text-2xl font-semibold text-foreground">🗂️ Projets</h1>
         <p className="mt-2 text-sm text-muted">Un organisateur valide chaque entrée. Chaque projet a une date de fin, un fil public et un espace privé pour les participants validés.</p>
@@ -71,6 +71,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <Button type="submit" variant="primary" fullWidthOnMobile>Créer le projet</Button>
         </form>
       </Card>
-    </main>
+    </div>
   );
 }

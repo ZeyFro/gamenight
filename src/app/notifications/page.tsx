@@ -64,7 +64,7 @@ export default async function NotificationCenterPage({
   const candidates = ownedGames.filter((entry) => !optedIds.has(entry.gameId));
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <div>
         <h1 className="text-xl font-semibold text-foreground sm:text-2xl">🔔 Centre de notifications</h1>
         <p className="mt-1 text-sm text-muted">
@@ -147,6 +147,6 @@ export default async function NotificationCenterPage({
           </ul>
         )}
       </Card>
-    </main>
+    </div>
   );
 }

@@ -45,7 +45,7 @@ export default async function TeamRivalriesPage({ params, searchParams }: { para
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <Link href="/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Familles</Link>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">⚔️ Rivalités — {view.team.name}</h1>
@@ -125,6 +125,6 @@ export default async function TeamRivalriesPage({ params, searchParams }: { para
           </Card>
         ))}
       </section>
-    </main>
+    </div>
   );
 }

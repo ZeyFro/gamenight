@@ -53,7 +53,7 @@ const DISCORD_COMMANDS: readonly { command: string; text: string }[] = [
 
 export default function BienDemarrerPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <p className="gn-eyebrow text-sm font-medium text-accent">Nouveau sur GameNight ?</p>
         <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">Bien démarrer</h1>
@@ -101,6 +101,6 @@ export default function BienDemarrerPage() {
           ))}
         </ul>
       </Card>
-    </main>
+    </div>
   );
 }
