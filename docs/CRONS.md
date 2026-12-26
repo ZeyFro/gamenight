@@ -35,6 +35,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/backfill/igdb-coop` | GET, POST | Backfill des données coop IGDB |
 | `/api/backfill/seed-reconcile` | GET, POST | Réconciliation des données seed ; le backfill d'XP ne traite que les soirées créées avant le 23/11/2026 (`XP_CAPS_START`), jamais un gain refusé par un plafond |
 | `/api/backfill/steam-store` | POST | Backfill des données Steam Store |
+| `/api/backfill/tournament-badges` | POST | Rattrapage des badges « tournois remportés » (victoires en équipe comprises, sans celles qui n’ont pas rapporté d’XP), à la demande, jamais planifié. **Essai par défaut** : répond `{execute, communities, missing, awarded}` sans rien écrire ; `?execute=true` attribue. Rejouable, sans notification ni message Discord. Membres partis et serveurs suspendus compris : leur badge est inscrit sans XP, versé au premier contrôle après leur retour. **Juste après le déploiement de #1043 : essai, puis exécution** ; sinon le prochain tournoi terminé annonce sur Discord les anciens badges de ses participants |
 
 ## Réponse 202 et `after()` (limite cron-job.org de 30 s)
 

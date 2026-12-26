@@ -46,11 +46,12 @@ async function sessionVoteCapReached(scopedDb: ScopedTx, communityId: string, us
  * jamais été retirée de xpLifetime). xpTotal et xpBalance reçoivent le paiement complet ; xpLifetime seulement le gain net
  * (montant − déduction, jamais négatif), et le niveau se calcule sur ce xpLifetime effectivement crédité.
  * `announceOnDiscord: false` : pas de message Discord de montée de niveau (attribution en masse) ; la notification de l'app reste.
+ * `notify: false` : pas de notification de l'app non plus (rattrapage) ; le niveau franchi reste tracé.
  */
 export async function awardXp(
   userId: string, communityId: string | null, reason: XpReason,
   sourceId: string, baseAmount: number,
-  { applyStreak = true, rewardNotice, voteSession, lifetimeDeduction = 0, announceOnDiscord = true }: { applyStreak?: boolean; announceOnDiscord?: boolean; rewardNotice?: RewardNotice; voteSession?: { id: string; createdAt: Date }; lifetimeDeduction?: number } = {},
+  { applyStreak = true, rewardNotice, voteSession, lifetimeDeduction = 0, announceOnDiscord = true, notify = true }: { applyStreak?: boolean; announceOnDiscord?: boolean; notify?: boolean; rewardNotice?: RewardNotice; voteSession?: { id: string; createdAt: Date }; lifetimeDeduction?: number } = {},
 ): Promise<{ leveledUp: boolean; awarded: boolean }> {
   const id = await statsCommunityIdForSession(communityId);
   const defaultId = await getDefaultCommunityId();
@@ -134,7 +135,7 @@ export async function awardXp(
       } catch (error) {
         logger.error("xp-actions", error, { userId, communityId: id, reason, sourceId, effect: "discord" });
       }
-      await createNotification({
+      if (notify) await createNotification({
         userId, communityId: id, type: "LEVEL_UP", title: "🎉 Niveau d’XP supérieur !",
         message: levelTierLabel(result.beforeLevel) + " → " + levelTierLabel(result.afterLevel) + " · " + titleForLevel(result.afterLevel),
       });
