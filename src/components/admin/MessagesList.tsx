@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Stagger, StaggerItem } from "@/components/motion";
 import { MessageTemplateForm } from "@/components/MessageTemplateForm";
 import { AuditLine } from "@/components/AuditLine";
-import { ALL_MESSAGE_CATEGORIES, CATEGORY_LABELS } from "@/lib/message-templates";
+import { ALL_MESSAGE_CATEGORIES, CATEGORY_LABELS } from "@/lib/message-template-rules";
 
 export interface MessageListItem {
   id: string;
