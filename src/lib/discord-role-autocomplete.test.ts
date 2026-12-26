@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({ list: vi.fn(), games: vi.fn() }));
 
 vi.mock("@/lib/discord-rest", () => ({ listGuildRoles: mocks.list }));
 vi.mock("@/lib/prisma", () => ({ prisma: { game: { findMany: mocks.games } } }));
+// Périmètre des rôles de jeu : vérifié dans discord-role-reserved.test.ts.
+vi.mock("@/lib/discord-role-scope", () => ({ gameRoleFilter: async () => () => true }));
 
 import { buildRoleAutocompleteResponse, creationChoice, filterRoleChoices } from "./discord-role-autocomplete";
 

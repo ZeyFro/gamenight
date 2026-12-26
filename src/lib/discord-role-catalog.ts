@@ -32,3 +32,9 @@ export async function findCatalogGameName(query: string): Promise<string | null>
   }
   return found;
 }
+
+/** Clés de tous les titres du catalogue : un rôle qui porte l'une d'elles est un rôle de jeu. */
+export async function listCatalogGameKeys(): Promise<Set<string>> {
+  const games = await prisma.game.findMany({ select: { name: true } });
+  return new Set(games.map((game) => catalogNameKey(game.name)).filter(Boolean));
+}
