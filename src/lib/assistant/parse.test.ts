@@ -134,7 +134,8 @@ describe("assistant — dates en heure de Paris", () => {
 
   it("signale l'heure sautée et l'heure rejouée du changement d'heure", () => {
     const march = draft("soirée demain à 2h30 du matin", at(2027, 3, 27, 15));
-    expect(march.questions[0].text).toContain("quelle nuit");
+    // « demain » désigne la nuit sautée : on le dit au lieu de demander « quelle nuit » (#1111).
+    expect(march.questions[0].text).toContain("n’existe pas");
     const skipped = draft("soirée ce soir à 2h30", at(2027, 3, 27, 22));
     expect(skipped).toMatchObject({ date: null, questions: [{ text: expect.stringContaining("n’existe pas"), choices: [{ time: "01:30" }, { time: "03:30" }] }] });
     const twice = draft("soirée ce soir à 2h30", at(2026, 10, 24, 22));
@@ -270,5 +271,56 @@ describe("assistant — entrées hostiles", () => {
     const started = performance.now();
     for (const text of ["a ".repeat(5000), "avec ".repeat(2000), "21h ".repeat(2500), "vendredi ".repeat(1000), "1".repeat(10_000), "-".repeat(10_000), "é".repeat(10_000)]) parse(text.slice(0, 300));
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("assistant — recette", () => {
+  it.each([
+    ["soirée dans 1h30", "2026-12-24 16:30"],
+    ["soirée dans 2h15", "2026-12-24 17:15"],
+    ["soirée dans 1 h 30", "2026-12-24 16:30"],
+    ["soirée dans 1h30min", "2026-12-24 16:30"],
+    ["soirée dans 1 heure et demie", "2026-12-24 16:30"],
+    ["soirée dans 2 heures et quart", "2026-12-24 17:15"],
+  ])("garde les minutes (#1107) : %s", (text, expected) => expect(when(text)).toBe(expected));
+
+  it("avertit au changement d'heure même pour un jour nommé (#1111)", () => {
+    const march = draft("soirée le 28 mars 2027 à 2h30", at(2027, 3, 1, 15));
+    expect(march).toMatchObject({ date: null, questions: [{ text: expect.stringContaining("n’existe pas") }] });
+    expect(draft("soirée le 31 octobre 2027 à 2h30", at(2027, 10, 1, 15))).toMatchObject({ date: null, questions: [{ text: expect.stringContaining("deux fois") }] });
+    // La nuit sautée n'est pas proposée non plus comme « la nuit d'après ».
+    expect(choices("soirée le 27 mars 2027 à 2h30", at(2027, 3, 1, 15))).toEqual([["2027-03-27 02:30"]]);
+  });
+
+  it("« hier » est une date passée, pas un jeu (#1112)", () => {
+    for (const text of ["soirée hier 21h", "soirée avant-hier 21h", "soirée hier"]) {
+      expect(draft(text), text).toMatchObject({ date: null, notes: [], questions: [{ text: expect.stringContaining("passé") }] });
+    }
+  });
+
+  it.each([
+    ["soirée noël 21h", "2026-12-25 21:00"],
+    ["soirée à Noël 21h", "2026-12-25 21:00"],
+    ["soirée le soir de Noël 21h", "2026-12-25 21:00"],
+    ["soirée veille de Noël 21h", "2026-12-24 21:00"],
+    ["soirée réveillon de Noël 21h", "2026-12-24 21:00"],
+  ])("comprend Noël (#1112) : %s", (text, expected) => {
+    expect(when(text)).toBe(expected);
+    expect(draft(text).notes).toEqual([]);
+  });
+
+  it.each(["soirée tous les vendredis 21h", "soirée chaque vendredi 21h", "soirée toutes les semaines vendredi 21h"])("dit que la répétition n'est pas gérée (#1112) : %s", (text) => {
+    expect(draft(text)).toMatchObject({ date: "2026-12-25", time: "21:00", questions: [], notes: [expect.stringContaining("répétition")] });
+  });
+
+  it.each([
+    ["soirée pas vendredi mais samedi 21h", "2026-12-26 21:00"],
+    ["soirée samedi, pas vendredi, 21h", "2026-12-26 21:00"],
+    ["soirée pas ce soir mais demain 21h", "2026-12-25 21:00"],
+  ])("écarte le jour refusé (#1112) : %s", (text, expected) => expect(when(text)).toBe(expected));
+
+  it("« pourquoi pas vendredi » et « Paul ne vient pas vendredi » gardent le jour", () => {
+    expect(when("soirée pourquoi pas vendredi 21h")).toBe("2026-12-25 21:00");
+    expect(draft("soirée Paul ne vient pas vendredi 21h")).toMatchObject({ date: "2026-12-25", guestIds: [] });
   });
 });

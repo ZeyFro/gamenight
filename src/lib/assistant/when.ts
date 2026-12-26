@@ -34,6 +34,14 @@ const M = "(janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|a
 const N = `(\\d{1,4}|${Object.keys(NUMBERS).join("|")})`;
 const HOUR = "(\\d{1,4})(?: ?(?:h|heures?)(?: ?([0-9]{2})(?!\\d)| (et demie?|et quart))?|:(\\d{2}))(?![a-z0-9])";
 
+const A_DAY = `(?:(?:ce |le )?(?:${DAYS.join("|")})|apres demain|demain|ce soir)(?![a-z])`;
+const NEGATION = "(?<!(?:pourquoi|est ce|vien[a-z]*|est|sera|peut|peux|dispo) )(?:pas|sauf)";
+const NOT_THAT_DAY = new RegExp(`(?<![a-z])${NEGATION} ${A_DAY},? mais(?= ${A_DAY})`, "g");
+const THAT_DAY_NOT = new RegExp(`(?<![a-z])(${A_DAY}(?: [0-9h: ]+)?),? (?:mais |et )?${NEGATION} ${A_DAY}`, "g");
+const REPEATED = new RegExp(`(?<![a-z])(?:(?:tous les|toutes les|chaque) (?:(${DAYS.join("|")})s?|soirs?|jours?|semaines?|week ?ends?|mois)|hebdo(?:madaire)?)(?![a-z])`, "g");
+const REPEAT_NOTE = "Je ne gère pas la répétition : je prépare une seule soirée. Pour la répéter, passe par « Nouvelle soirée ».";
+/** « dans 1h30 », « dans 2 heures et quart » : seulement après des heures. */
+const EXTRA_MINUTES = "(?:(?<=h|heure|heures)(?: ?([0-5][0-9])(?! ?(?:h|:|[0-9]|joueurs?|personnes?))(?: ?(?:minutes?|mins?|mn))?| (et demie?|et quart)))?";
 const day = (date: Date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 const addDays = (date: Date, count: number) => new Date(date.getTime() + count * DAY_MS);
 const at = (date: Date, minutes: number) => new Date(day(date).getTime() + minutes * MINUTE_MS);
@@ -78,6 +86,10 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
   let text = ` ${fixTypos(input, protectedWords)} `;
   for (const [spoken, digits] of SPOKEN_HOURS) text = text.replace(spoken, digits);
   text = text.replace(/(?<![a-z0-9])cet? (?=(?:aprem|apres midi|midi|matin)(?![a-z]))/g, "aujourd hui ");
+  // « pas vendredi mais samedi », « samedi, pas vendredi » : le jour refusé disparaît. « Paul ne vient pas vendredi » garde le sien.
+  text = text.replace(NOT_THAT_DAY, " | ").replace(THAT_DAY_NOT, "$1 | ");
+  let repeated = false;
+  text = text.replace(REPEATED, (_match, weekdayName: string | undefined) => { repeated = true; return weekdayName ? ` ${weekdayName} ` : " | "; });
   const found: DayFound[] = [];
   const invalid: string[] = [];
   const take = (pattern: string, read: (match: RegExpMatchArray) => DayFound | string | null) => {
@@ -108,11 +120,12 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
   };
   const monthIndex = (name: string) => MONTHS.findIndex((month) => month.startsWith(name.slice(0, name.startsWith("jui") ? 4 : 3)));
 
-  take(`dans ${N} ?(minutes?|mins?|h|heures?|jours?|j|semaines?|mois)`, ([, raw, unit]) => {
+  take(`dans ${N} ?(minutes?|mins?|h|heures?|jours?|j|semaines?|mois)${EXTRA_MINUTES}`, ([, raw, unit, digits, spoken]) => {
     const amount = count(raw);
+    const extra = digits ? Number(digits) : spoken ? (spoken.includes("quart") ? 15 : 30) : 0;
     if (/^(m(?!ois)|h)/.test(unit)) {
       // Une durée se compte en temps réel : juste même pendant la nuit du changement d'heure.
-      const exact = toWallClock(new Date(wallClockToInstant(now).getTime() + amount * (unit[0] === "h" ? 60 : 1) * MINUTE_MS));
+      const exact = toWallClock(new Date(wallClockToInstant(now).getTime() + (amount * (unit[0] === "h" ? 60 : 1) + extra) * MINUTE_MS));
       return { days: [day(exact)], exact };
     }
     if (unit === "mois") {
@@ -134,6 +147,11 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
     if (name && next.getUTCDay() !== DAYS.indexOf(name)) return { days: [next, nextWeekday(today, DAYS.indexOf(name))], why: `Le ${wanted} ne tombe pas un ${name}.` };
     return { days: [next] };
   });
+  take(`(?:${W} )?(?:le |a |pour )?(?:(veille|reveillon|soir|jour) de )?noel`, ([phrase, name, which]) => {
+    // Un joueur nommé Noël : seul « à Noël », « le jour de Noël »… désigne alors la fête.
+    if (protectedWords.has("noel") && !/(?:^| )(?:a|pour|de) noel$/.test(phrase)) return null;
+    return dated(which === "veille" || which === "reveillon" ? 24 : 25, 11, undefined, name);
+  });
   take(`${W} en huit`, ([, name]) => ({ days: [addDays(nextWeekday(addDays(today, 1), DAYS.indexOf(name)), 7)] }));
   const monday = addDays(today, 7 - ((today.getUTCDay() + 6) % 7));
   take(`(?:${W} )?(?:de )?(?:la )?semaine prochaine(?: ${W})?`, ([, before, after]) => {
@@ -153,6 +171,7 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
     const isToday = sameUtcDate(next, today) && article !== "ce ";
     return { days: isToday ? [next, addDays(next, 7)] : [next], why: isToday ? `On est déjà ${name}. Aujourd’hui ou dans une semaine ?` : undefined, weekday: true };
   });
+  take("(avant )?hier", ([, before]) => ({ days: [addDays(today, before ? -2 : -1)] }));
   const smallHours = now.getUTCHours() < TONIGHT_END_HOUR;
   take("(?:apres|apre) demain", () => ({ days: [addDays(today, 2)] }));
   take("demain", () => ({
@@ -191,7 +210,7 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
   const uniqueTimes = [...new Set(times)];
   const base = { rest: text.replace(/\s+/g, " ").trim(), found: found.length > 0 || times.length > 0 || invalid.length > 0 };
   const questions: WhenQuestion[] = [];
-  const notes: string[] = [];
+  const notes: string[] = repeated ? [REPEAT_NOTE] : [];
   const ask = (question: string, choices: WhenChoice[]): WhenResult => ({ ...base, date: null, time: null, notes, questions: [{ text: question, choices }] });
   const usual = (morning ? [9, 10, 11] : afternoon ? [14, 15, 16, 17] : [19, 20, 21, 22]).map((hour) => hour * 60);
   const timeChoices = (date: Date | null) => usual.filter((minutes) => !date || at(date, minutes).getTime() - now.getTime() >= LEAD_MS).map(onlyTime);
@@ -267,14 +286,14 @@ export function parseWhen(input: string, now: Date, protectedWords: ReadonlySet<
       return ask(tooClose, [full(soon), full(new Date(soon.getTime() + 60 * MINUTE_MS)), full(addDays(chosen, 1))]);
     }
     if (left > 366 * DAY_MS) return ask("C’est dans plus d’un an. Choisis une date plus proche.", dayChoices(today, now));
+    const jump = clockChange(chosen);
+    if (jump) return ask(jump, [full(new Date(chosen.getTime() - 60 * MINUTE_MS)), full(new Date(chosen.getTime() + 60 * MINUTE_MS))]);
     // Petite heure d'un jour nommé : la nuit d'avant ou celle d'après ?
     if (!exact && found.length && !first.tonight && minutes < 5 * 60 && !(evening && qualified && !morning)) {
-      return ask(`${minutes === 0 ? "Minuit" : hourLabel(minutes)}, c’est quelle nuit ?`, [chosen, addDays(chosen, 1)].map((value) => ({
+      return ask(`${minutes === 0 ? "Minuit" : hourLabel(minutes)}, c’est quelle nuit ?`, [chosen, addDays(chosen, 1)].filter((value) => !clockChange(value)).map((value) => ({
         ...full(value), label: `Nuit de ${DAYS[addDays(value, -1).getUTCDay()]} à ${DAYS[value.getUTCDay()]} : ${formatDateTimeFr(value)}`,
       })));
     }
-    const jump = clockChange(chosen);
-    if (jump) return ask(jump, [full(new Date(chosen.getTime() - 60 * MINUTE_MS)), full(new Date(chosen.getTime() + 60 * MINUTE_MS))]);
   } else if (date && date < today) {
     return ask("Cette date est déjà passée. Quel jour ?", dayChoices(today, now));
   } else if (date && date.getTime() - today.getTime() > 366 * DAY_MS) {
