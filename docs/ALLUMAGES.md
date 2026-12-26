@@ -746,3 +746,7 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ### Le spectacle — 25 décembre 2026 (T07, V06)
 
 `BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
+
+## Variable ajoutée le 25/12/2026 (rien n'est allumé)
+
+**Carte d'amitié et titres en duo (R09)** : `FRIEND_CARD_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Exige `POTES_FRIENDS_ENABLED=true` ; les titres en duo demandent aussi `PROFILE_CUSTOMIZATION_ENABLED=true`. Sans migration ni message Discord. Détail : [CARTE_AMITIE.md](CARTE_AMITIE.md). La ligne `FRIEND_CARD_ENABLED=` reste à ajouter dans `.env.example`.
