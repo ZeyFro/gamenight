@@ -12,6 +12,19 @@ export function shutdownTimeoutMs(env = process.env) {
   return Number.isSafeInteger(value) && value >= 1_000 && value <= 600_000 ? value : DEFAULT_SHUTDOWN_TIMEOUT_MS;
 }
 
+/**
+ * Interface d'écoute : 127.0.0.1 par défaut (cloudflared sur le même hôte). `GAMENIGHT_LISTEN_HOST=0.0.0.0` est réservé au
+ * conteneur, joint par son réseau interne : ne jamais publier le port sur l'hôte sans le lier à 127.0.0.1.
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function listenHost(env = process.env) {
+  const host = env.GAMENIGHT_LISTEN_HOST?.trim() || "127.0.0.1";
+  if (host !== "127.0.0.1" && host !== "0.0.0.0") {
+    throw Object.assign(new Error("GAMENIGHT_LISTEN_HOST doit valoir 127.0.0.1 ou 0.0.0.0"), { code: "GAMENIGHT_LISTEN_HOST_INVALIDE" });
+  }
+  return host;
+}
+
 // Même règle que src/lib/preview-safety.ts : hors Vercel, un mode présent et différent de « primary » isole l'instance,
 // et le worker vocal ne s'enregistre pas. Le serveur doit alors démarrer quand même.
 /** @param {Record<string, string | undefined>} [env] */
@@ -23,7 +36,7 @@ export function voiceWorkerExpected(env = process.env) {
 // SIGBREAK = Ctrl+Break Windows ; SIGHUP = fermeture de la console Windows / du terminal.
 const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"];
 
-export async function startGameNightServer(app, port = 3000) {
+export async function startGameNightServer(app, port = 3000, host = "127.0.0.1") {
   const workerState = globalThis.__gamenightVoicePresenceWorkerState ??= { sessionStopper: null };
   workerState.hostOwnsSignals = true;
   const server = createServer(app.getRequestHandler());
@@ -74,7 +87,7 @@ export async function startGameNightServer(app, port = 3000) {
   if (!stopping) {
     await new Promise((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, "127.0.0.1", resolve);
+      server.listen(port, host, resolve);
     });
   }
   return server;
@@ -82,11 +95,18 @@ export async function startGameNightServer(app, port = 3000) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
+    const host = listenHost();
+    // Même garde qu'au build : avec GAMENIGHT_MIGRATION_GATE=strict, une base en retard sur le code empêche le démarrage.
+    if (process.env.GAMENIGHT_MIGRATION_GATE !== undefined) {
+      const { run } = await import("./assert-migrations-applied.mjs");
+      if ((await run()) !== 0) process.exit(1);
+    }
     const { default: next } = await import("next");
     const app = next({ dev: false, hostname: "127.0.0.1", port: 3000 });
-    await startGameNightServer(app);
-  } catch {
-    console.error("[gamenight] server failed to start");
+    await startGameNightServer(app, 3000, host);
+  } catch (error) {
+    // Code ou nom seulement : un message peut citer une adresse de base ou un secret.
+    console.error(`[gamenight] server failed to start (${error?.code ?? error?.name ?? "unknown"})`);
     process.exit(1);
   }
 }

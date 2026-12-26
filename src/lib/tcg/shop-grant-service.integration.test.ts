@@ -109,6 +109,7 @@ describe.skipIf(!TEST_DATABASE_URL)("TCG : octrois de la boutique tournante (Pos
       await giveXp(BOOSTER_XP_PRICE * (BOOSTER_DAILY_PURCHASE_CAP + 1));
       for (let i = 0; i <= BOOSTER_DAILY_PURCHASE_CAP; i += 1) await grantBooster(`avant-${i}`);
       expect((await boosterSvc.getBoosterState(userId, communityId)).purchasedToday).toBe(0);
+      await makeCard(); // l'octroi ci-dessus n'en a pas besoin, l'achat payant si (no-cards.integration.test.ts)
       const now = new Date();
       for (let i = 0; i < BOOSTER_DAILY_PURCHASE_CAP; i += 1) expect(await boosterSvc.purchaseBooster(userId, communityId, now)).toMatchObject({ ok: true });
       expect(await boosterSvc.purchaseBooster(userId, communityId, now)).toMatchObject({ ok: false });

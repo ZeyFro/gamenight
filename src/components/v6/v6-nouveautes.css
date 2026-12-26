@@ -1,0 +1,81 @@
+/*
+ * Fenêtre « Les nouveautés » (V01). Ajout de l'app : v6.css reste la copie exacte de la maquette. Tout part de html.gn-v5, et rien n'est
+ * dans la page tant que WHATS_NEW_WINDOW_ENABLED est éteint.
+ */
+html.gn-v5 .v6-updates { position: fixed; z-index: 60; inset: auto 0 0; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--gn-edge); border-radius: 20px 20px 0 0; background: var(--surface); box-shadow: 0 -16px 50px #0008; }
+html.gn-v5 .v6-updates:focus { outline: none; }
+
+/* L'image de la Tour reste sombre dans les deux modes et prend la couleur du joueur, comme la bannière de l'accueil. */
+html.gn-v5 .v6-updates-head { position: relative; isolation: isolate; flex: none; padding: 20px 68px 20px 18px; color: #fff; background: url("/design/tour-accueil.webp") 72% 42% / cover #090a1c; }
+html.gn-v5 .v6-updates-head::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--gn-brand); mix-blend-mode: color; opacity: .5; }
+html.gn-v5 .v6-updates-head::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #090a1cf2 20%, #090a1cb8 62%, #090a1c60); }
+html.gn-v5 .v6-updates-head h3 { margin: 8px 0 4px; font-size: clamp(24px, 3.4vw, 34px); font-weight: 780; letter-spacing: -.045em; line-height: 1.15; text-wrap: balance; }
+html.gn-v5 .v6-updates-head p { font-size: 15px; line-height: 1.45; color: #eeeafc; }
+html.gn-v5 .v6-updates-head .v6-updates-date { margin-top: 14px; color: #fff; background: #ffffff24; }
+html.gn-v5 .v6-updates-head .v6-icon { position: absolute; top: 12px; right: 12px; color: #fff; background: #090a1c99; }
+html.gn-v5 .v6-updates-head .v6-icon:hover { background: #090a1ce6; }
+html.gn-v5 .v6-updates-head .v6-icon:focus-visible { outline-color: #fff; outline-offset: -3px; }
+html.gn-v5 .v6-updates-date { display: inline-block; padding: 6px 12px; border-radius: 16px; font-size: 14px; font-weight: 700; white-space: nowrap; color: var(--accent); background: var(--gn-soft); }
+
+html.gn-v5 .v6-updates-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; }
+html.gn-v5 .v6-updates-cards { display: grid; gap: 8px; }
+html.gn-v5 .v6-updates-cards li { display: grid; }
+html.gn-v5 .v6-updates-cards a { display: flex; align-items: center; gap: 14px; min-height: 78px; padding: 12px 14px; border: 1px solid var(--gn-edge); border-radius: 15px; background: var(--gn-fill); }
+html.gn-v5 .v6-updates-cards a:hover { border-color: var(--gn-brand); }
+html.gn-v5 .v6-updates-cards a:focus-visible { outline-offset: -2px; }
+html.gn-v5 .v6-updates-cards a > span:nth-child(2) { min-width: 0; }
+html.gn-v5 .v6-updates-cards b { display: block; font-size: 16px; letter-spacing: -.02em; line-height: 1.3; }
+html.gn-v5 .v6-updates-cards small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.45; text-wrap: pretty; color: var(--muted); }
+html.gn-v5 .v6-updates-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; color: var(--accent); background: var(--gn-soft); }
+html.gn-v5 .v6-updates-body section { margin-top: 24px; }
+html.gn-v5 .v6-updates-earlier { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 4px 12px; }
+html.gn-v5 .v6-updates-earlier h3 { font-size: 19px; }
+
+html.gn-v5 .v6-updates-foot { flex: none; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--gn-edge); }
+html.gn-v5 .v6-updates-foot p { display: none; font-size: 14px; color: var(--muted); }
+html.gn-v5 .v6-updates-foot .gn-button { width: 100%; min-height: 46px; }
+
+/* Fenêtre ouverte : la barre de défilement disparaît, la barre du haut garde sa place (Radix ne compense que la page). */
+html.gn-v5 body[data-scroll-locked]:has(.v6-updates) :is(.v6-topbar, .v6-bottom) { right: var(--removed-body-scroll-bar-size, 0px); }
+
+/* Entrées : « Plus » et le bloc d'activité de l'accueil. */
+html.gn-v5 .v6-updates-entry { width: 100%; margin-top: 8px; }
+html.gn-v5 .v6-updates-link { flex: none; max-width: 50%; margin: -12px 0; text-align: right; text-wrap: balance; }
+
+@media (min-width: 720px) {
+  html.gn-v5 .v6-updates { inset: 0; width: min(900px, calc(100vw - 48px)); height: fit-content; max-height: calc(100dvh - 48px); margin: auto; border-radius: 20px; box-shadow: 0 30px 90px #000a; }
+  html.gn-v5 .v6-updates-head { padding: 30px 84px 30px 30px; }
+  html.gn-v5 .v6-updates-body { padding: 22px 22px 24px; }
+  html.gn-v5 .v6-updates-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+  html.gn-v5 .v6-updates-cards a { position: relative; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
+  html.gn-v5 .v6-updates-cards .v6-go { position: absolute; top: 24px; right: 18px; }
+  html.gn-v5 .v6-updates-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 22px; }
+  html.gn-v5 .v6-updates-foot p { display: block; }
+  html.gn-v5 .v6-updates-foot .gn-button { width: auto; }
+}
+/* Deux cartes par rangée, puis trois. La dernière rangée se partage toute la largeur ; une carte seule s'y pose à l'horizontale. */
+@media (min-width: 720px) and (max-width: 867px) {
+  html.gn-v5 .v6-updates-cards li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (min-width: 868px) {
+  html.gn-v5 .v6-updates-cards { grid-template-columns: repeat(6, 1fr); }
+  html.gn-v5 .v6-updates-cards li { grid-column: span 2; }
+  html.gn-v5 .v6-updates-cards li:is(:nth-last-child(2):nth-child(3n + 1), :last-child:nth-child(3n + 2)) { grid-column: span 3; }
+  html.gn-v5 .v6-updates-cards li:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  html.gn-v5 .v6-updates-cards li:last-child:nth-child(3n + 1) a { flex-direction: row; align-items: center; gap: 14px; }
+  html.gn-v5 .v6-updates-cards li:last-child:nth-child(3n + 1) .v6-go { position: static; }
+}
+/* Écran peu haut (téléphone couché, zoom) : l'en-tête laisse la place aux cartes. */
+@media (max-height: 560px) {
+  html.gn-v5 .v6-updates-head { padding-block: 12px; }
+  html.gn-v5 .v6-updates-head p { display: none; }
+  html.gn-v5 .v6-updates-head h3 { margin: 2px 0 0; font-size: 21px; }
+  html.gn-v5 .v6-updates-head .v6-updates-date { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.gn-v5:not([data-ambient-motion="off"]) .v6-updates-veil { animation: v6-updates-veil .2s ease-out; }
+  html.gn-v5:not([data-ambient-motion="off"]) .v6-updates { animation: v6-updates-in .28s cubic-bezier(.2, .8, .2, 1); }
+  html.gn-v5:not([data-ambient-motion="off"]) .v6-updates-cards a { transition: border-color .15s; }
+}
+@keyframes v6-updates-veil { from { opacity: 0; } }
+@keyframes v6-updates-in { from { opacity: 0; transform: translateY(18px); } }

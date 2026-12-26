@@ -1,3 +1,4 @@
+import { publicLink } from "@/lib/app-url";
 import { prisma } from "@/lib/prisma";
 import { postToDiscord, ACCENT_COLOR, type DiscordEmbed, type PostToDiscordResult } from "@/lib/discord";
 import { logger } from "@/lib/logger";
@@ -27,10 +28,6 @@ export function shouldForceRelogin(
   if (!forceReloginAt) return false;
   if (!sessionCreatedAt) return true;
   return forceReloginAt.getTime() >= sessionCreatedAt;
-}
-
-function absoluteAppUrl(): string {
-  return (process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
 /**
@@ -66,12 +63,12 @@ export async function triggerGlobalRelogin(): Promise<ForceReloginResult> {
     title: "🔄 Mise à jour de l'app",
     description: "Reconnectez-vous pour profiter des dernières features !",
     color: ACCENT_COLOR,
-    fields: [{ name: "Lien", value: absoluteAppUrl() }],
+    fields: [{ name: "Lien", value: publicLink("") }],
   };
 
   const discord = await postToDiscord(
     embed,
-    `🔄 Mise à jour de l'app — reconnectez-vous pour profiter des dernières features ! 👉 ${absoluteAppUrl()}`
+    `🔄 Mise à jour de l'app — reconnectez-vous pour profiter des dernières features ! 👉 ${publicLink("")}`
   );
 
   return { usersAffected: count, discord };

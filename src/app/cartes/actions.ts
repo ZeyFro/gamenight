@@ -2,12 +2,14 @@
 
 import type { CardRarity } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { runMemberAction, type ActionResult } from "@/lib/session-member";
 import { openBooster, purchaseBooster, type OpenedCard } from "@/lib/tcg/booster-service";
 import type { CardView } from "@/lib/tcg/card-view";
 import { isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
 import type { RecyclableRarity } from "@/lib/tcg/duplicate-rules";
 import { craftMissingCard, recycleDuplicates } from "@/lib/tcg/duplicate-service";
+import { announceRarePull, rarePullToAnnounce } from "@/lib/tcg/rare-pull-announce";
 import { NOT_OWNED_CARD, ownsCard } from "@/lib/tcg/owned-card";
 import { clearAvatarCard, setAvatarCard, setShowcase } from "@/lib/tcg/profile-service";
 import { consumeCardForXpBoost } from "@/lib/tcg/xp-boost-service";
@@ -54,7 +56,12 @@ export async function buyBoosterAction(): Promise<ActionResult<{ boosters: numbe
 export async function openBoosterAction(): Promise<ActionResult<{ cards: OpenedCard[]; boostersLeft: number }>> {
   const result = await runMemberAction(
     { name: "tcgOpenBooster", enabled: isTcgEnabled(), schema: noInputSchema, input: undefined, rateLimit: BURST_LIMIT },
-    ({ userId, communityId }) => openBooster(userId, communityId),
+    async ({ userId, communityId }) => {
+      const opened = await openBooster(userId, communityId);
+      const pull = opened.ok ? rarePullToAnnounce(opened.cards) : [];
+      if (pull.length > 0) after(() => announceRarePull(userId, communityId, pull));
+      return opened;
+    },
   );
   if (result.ok) refreshCardPages();
   refreshMissions(result);

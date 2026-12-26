@@ -10,6 +10,7 @@ import type { HomePerson, HomeSessionDetails } from "@/lib/home-v5";
 import type { Identity } from "@/lib/identity";
 import { plural } from "@/lib/plural";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
+import { CARDS_SOON } from "@/lib/tcg/booster-rules";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
 import { formatDateFr } from "@/lib/wallclock";
 
@@ -108,12 +109,14 @@ export interface HomeV5Props {
   identity: Identity;
   /** Boosters possédés ; `null` quand les cartes sont éteintes. */
   boosters: number | null;
+  /** `false` : aucun booster ne peut s'ouvrir pour l'instant. */
+  cardsAvailable: boolean;
   /** Blocs existants gardés sous les panneaux de la V5.2 : défi, votes, nouveautés. */
   children?: ReactNode;
 }
 
 /** Accueil V5.2. Le bloc « En ligne » de la maquette n'existe pas : aucune donnée fiable ne dit qui est connecté. */
-export function HomeV5({ viewerId, tonight, upcoming, details, availability, people, identity, boosters, children }: HomeV5Props) {
+export function HomeV5({ viewerId, tonight, upcoming, details, availability, people, identity, boosters, cardsAvailable, children }: HomeV5Props) {
   const available = availability.mode === "tonight" ? people.length : availability.availableCount;
   const iAmAvailable = availability.mode === "tonight" && availability.iAmAvailable;
   return (
@@ -148,9 +151,9 @@ export function HomeV5({ viewerId, tonight, upcoming, details, availability, peo
               <Card className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 id="v5-booster" className="text-xl font-bold">Booster de la Tour</h2>
-                  <p className="text-sm text-muted">{boosters === 0 ? "Aucun booster en réserve" : `${boosters} ${plural(boosters, "booster")} à ouvrir`}</p>
+                  <p className="text-sm text-muted">{boosters === 0 ? "Aucun booster en réserve" : `${boosters} ${plural(boosters, "booster")} ${cardsAvailable ? "à ouvrir" : "en réserve"}`}{!cardsAvailable && `. ${CARDS_SOON}.`}</p>
                 </div>
-                <ButtonLink href="/cartes" prefetch={false} variant="primary">{boosters === 0 ? "Mes cartes →" : "Ouvrir →"}</ButtonLink>
+                <ButtonLink href="/cartes" prefetch={false} variant="primary">{boosters === 0 || !cardsAvailable ? "Mes cartes →" : "Ouvrir →"}</ButtonLink>
               </Card>
             </section>
           )}

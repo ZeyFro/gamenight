@@ -41,6 +41,7 @@ export function parseSessionGalleryRange(value: string, size: number): { start: 
 export function isSessionGalleryConsent(value: unknown): boolean {
   return value === "on";
 }
+import { externalSignal } from "@/lib/external-timeout";
 import { del } from "@vercel/blob";
 import { logger } from "@/lib/logger";
 
@@ -52,7 +53,7 @@ export async function deleteSessionGalleryBlobs(pathnames: string[]): Promise<vo
     logger.warn("session-gallery", "Private Blob cleanup skipped because its token is unavailable.", { count: pathnames.length });
     return;
   }
-  const results = await Promise.allSettled(pathnames.map((pathname) => del(pathname, { token })));
+  const results = await Promise.allSettled(pathnames.map((pathname) => del(pathname, { token, abortSignal: externalSignal() })));
   const failed = results.filter((result) => result.status === "rejected").length;
   if (failed) logger.warn("session-gallery", "Private Blob cleanup left orphaned files.", { failed, total: pathnames.length });
 }

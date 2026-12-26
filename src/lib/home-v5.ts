@@ -1,11 +1,13 @@
 import "server-only";
 import type { User } from "@prisma/client";
 import type { HomeAvailability } from "@/components/app/HomeBlocks";
+import { bannerUrlForDisplay, stillBannerUrl } from "@/lib/banner-animation";
 import { getScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { buildIdentity, type Identity } from "@/lib/identity";
 import { loadProfilePresentation } from "@/lib/profile-customization";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
+import { isV6Enabled } from "@/lib/v6";
 import { getEquippedShopItems } from "@/lib/xp-shop";
 
 /** Données propres à l'accueil V5.2 (`NEW_DESIGN_ENABLED`), en plus de celles déjà lues par la page. Lecture seule. */
@@ -55,5 +57,8 @@ export async function loadOwnIdentity(user: Pick<User, "id" | "discordName" | "d
     loadProfilePresentation(user.id, user.id),
     communityId ? getEquippedShopItems(user.id, communityId) : null,
   ]);
-  return buildIdentity({ user, presentation, equipped });
+  // Sous le niveau requis, l'adresse d'une bannière animée ne doit pas sortir du serveur.
+  const owner = { userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime };
+  const identity = buildIdentity({ user: { ...user, bannerUrl: bannerUrlForDisplay(owner) }, presentation, equipped });
+  return isV6Enabled() ? { ...identity, stillBannerUrl: stillBannerUrl(owner) } : identity;
 }
