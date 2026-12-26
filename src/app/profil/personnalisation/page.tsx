@@ -5,6 +5,7 @@ import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { getCustomizationState } from "@/lib/profile-customization";
 import {
   PROFILE_COSMETICS,
+  farFloorTitleIds,
   PROFILE_KIND_FIELD,
   PROFILE_KIND_LABELS,
   PROFILE_COSMETIC_KINDS,
@@ -124,7 +125,7 @@ export default async function ProfileCustomizationPage({ searchParams }: { searc
           // À qui ne le possède pas, on ne propose que ce qui peut s'obtenir : ni article retiré, ni aura dont la boutique de la
           // semaine est éteinte, ni récompense encore sans condition, ni récompense fermée (album de cartes, Tour, pass de saison).
           const obtainable = locked.filter(
-            (item) => !isRetiredFromShop(item) && !isClosedReward(item) && !isAwaitingRule(item) && (!isRotationOnly(item) || isShopRotationEnabled()),
+            (item) => !farFloorTitleIds(state.owned).has(item.id) && !isRetiredFromShop(item) && !isClosedReward(item) && !isAwaitingRule(item) && (!isRotationOnly(item) || isShopRotationEnabled()),
           );
           const selected = current && (state.owned.has(current) || paused) ? current : "";
           return (

@@ -1,6 +1,6 @@
 import type { AuraRarity } from "@/lib/auras";
 import {
-  isAwaitingRule, isRetiredFromShop, isRotationOnly, PROFILE_COSMETICS, PROFILE_KIND_LABELS,
+  farFloorTitleIds, isAwaitingRule, isRetiredFromShop, isRotationOnly, PROFILE_COSMETICS, PROFILE_KIND_LABELS,
   type ProfileCosmetic, type ProfileCosmeticKind,
 } from "@/lib/profile-cosmetics";
 import type { ShopCurrentOffer, WeeklyShopScreen } from "@/lib/shop/screen-reads";
@@ -89,13 +89,14 @@ export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, 
     return offer ? { price: offer.priceXp, offer: { id: offer.id, purchased: offer.purchased, limit: offer.limit } } : null;
   };
   const items: StudioItem[] = [];
+  const farTitles = farFloorTitleIds(ownedIds);
 
   // L'ordre est celui du catalogue, comme dans la maquette ; les anciens cadres et les bannières ferment leur rayon.
   const last = (item: ProfileCosmetic) => Number(item.kind === "BANNER_FX" || (item.kind === "FRAME_FX" && !item.id.startsWith("aura-")));
   for (const item of [...PROFILE_COSMETICS].sort((a, b) => last(a) - last(b))) {
     const owned = ownedIds.has(item.id);
     const chosen = equipped[item.kind] === item.id;
-    if (!customizationOpen && !owned) continue;
+    if ((!customizationOpen && !owned) || (!chosen && farTitles.has(item.id))) continue;
     const base = {
       id: item.id, kind: item.kind, tab: tabOf(item.kind), typeLabel: PROFILE_KIND_LABELS[item.kind], name: item.name, description: item.description,
       value: null, rarity: cosmeticRarity(item), price: null, hint: null, inWeek: offers.has(item.id), offer: null, image: null, canEquip: customizationOpen,

@@ -114,6 +114,11 @@ const SEASON_THEME_COSMETICS: readonly ProfileCosmetic[] = THEMED_SEASONS.flatMa
   }));
 });
 
+/** V07 « tous les 10 étages » après le centième : un titre par dizaine jusqu'au dernier rang (Grande Famille, étage 400). Jamais en vente. */
+const TOWER_FLOOR_TITLES: readonly ProfileCosmetic[] = Array.from({ length: 30 }, (_, index) => 110 + index * 10).map((floor) => ({
+  id: `ptitle-etage-${floor}`, kind: "PROFILE_TITLE", name: `Étage ${floor}`, description: `Titre gagné à l'étage ${floor} de la Tour.`, acquisition: towerReward(floor),
+}));
+
 /** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
 const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
 
@@ -242,7 +247,15 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "entrance-rise", kind: "ENTRANCE", name: "Montée", description: "La carte monte doucement.", acquisition: shop(350) },
   { id: "entrance-glow", kind: "ENTRANCE", name: "Halo", description: "Un halo accompagne l'apparition.", acquisition: shop(400) },
   { id: "entrance-lift", kind: "ENTRANCE", name: "Ascenseur", description: "La carte arrive à l'étage et ses portes s'ouvrent.", acquisition: towerReward(70) },
+
+  // Les 30 titres d'étage ferment la liste : les titres en vente ou proches passent devant (#1158).
+  ...TOWER_FLOOR_TITLES,
 ];
+
+/** Titres d'étage à taire : parmi ceux qui restent à gagner, seul le prochain est annoncé (#1158). */
+export function farFloorTitleIds(owned: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set(TOWER_FLOOR_TITLES.filter(({ id }) => !owned.has(id)).slice(1).map(({ id }) => id));
+}
 
 const BY_ID = new Map(PROFILE_COSMETICS.map((item) => [item.id, item]));
 
