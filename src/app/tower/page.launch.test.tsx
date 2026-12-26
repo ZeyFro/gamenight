@@ -22,6 +22,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 vi.mock("@/lib/tower-challenges", () => ({
   getTowerChallengeAppealableAttempts: vi.fn().mockResolvedValue({ status: "DISABLED" }),
+  getTowerChallengeStaffQueue: vi.fn().mockResolvedValue({ status: "FORBIDDEN" }),
   getTowerChallengeState: vi.fn().mockResolvedValue({ status: "DISABLED" }),
   getTowerSeasonLeaderboard: vi.fn().mockResolvedValue({ status: "DISABLED" }),
   getTowerTeamDailyStates: vi.fn().mockResolvedValue({ status: "DISABLED" }),
