@@ -55,7 +55,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   }
 
   return <AssistantView
-    key={communityId}
+    // « Préparer une soirée » reste sur la même page : sans clé liée à l'adresse, la vue garde l'ancienne réponse (#1106).
+    key={`${communityId}:${JSON.stringify(params)}`}
     initialDraft={draft}
     initialError={wrongServer ? "Cette demande vient d’un autre serveur que celui affiché ici. Change de serveur, puis rouvre le lien." : null}
     form={{ games, potes, teamOptions, minDate, visibilityEnabled: sessionVisibilityEnabled(), tagOptions: tags.map(({ id, name }) => ({ id, name, color: tagColor(name) })) }}
