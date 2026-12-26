@@ -193,6 +193,11 @@
 .pc-banner-aurora { background-image: linear-gradient(120deg, #064e3b, #0e7490, #1e3a8a, #064e3b); }
 .pc-banner-nebula { background-image: linear-gradient(120deg, #3b0764, #831843, #1e1b4b, #3b0764); }
 .pc-banner-season { background-image: linear-gradient(120deg, #78350f, #b45309, #713f12, #78350f); }
+/* S01 : bannières de thème (une par saison et par année, couleurs du thème). */
+.pc-banner[class*="pc-theme-banniere-givre-"] { background-image: linear-gradient(120deg, #0c4a6e, #1e3a8a, #155e75, #0c4a6e); }
+.pc-banner[class*="pc-theme-banniere-floraison-"] { background-image: linear-gradient(120deg, #831843, #14532d, #9d174d, #831843); }
+.pc-banner[class*="pc-theme-banniere-solstice-"] { background-image: linear-gradient(120deg, #9a3412, #a16207, #7c2d12, #9a3412); }
+.pc-banner[class*="pc-theme-banniere-braise-"] { background-image: linear-gradient(120deg, #7f1d1d, #9a3412, #450a0a, #7f1d1d); }
 @keyframes pc-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* ── Effets décoratifs : flammes et particules (couches non interactives) ──── */
