@@ -362,3 +362,22 @@ describe("assistant — jour refusé seul et fêtes (#1167)", () => {
     expect(when("réveillon 21h", at(2026, 12, 26, 15))).toBe("2026-12-31 21:00");
   });
 });
+
+describe("assistant — groupe entier et demande de ne pas créer (#1160)", () => {
+  it.each(["avec tout le monde", "avec toute l'équipe", "avec les potes", "avec mes amis", "avec tous", "et invite tout le monde"])("dit qu'il n'invite personne : %s", (text) => {
+    const result = draft(`soirée le 05/01/2027 à 21h ${text}`);
+    expect(result.guestIds).toEqual([]);
+    expect(result.notes).toEqual([expect.stringContaining("une à une")]);
+  });
+
+  it.each([
+    "ne crée pas de soirée le 05/01/2027 à 21h", "ne pas créer la soirée du 05/01/2027 à 21h", "n'organise rien le 05/01/2027 à 21h",
+    "pas de soirée le 05/01/2027 à 21h", "surtout ne prépare aucune soirée le 05/01/2027 à 21h",
+  ])("ne laisse rien créer : %s", (text) => {
+    expect(draft(text).notes).toContainEqual(expect.stringContaining("ne pas créer"));
+  });
+
+  it.each(["soirée avec Paul le 05/01/2027 à 21h", "n'oublie pas de créer la soirée le 05/01/2027 à 21h", "soirée le 05/01/2027 à 21h avec Paul, pas de stress"])("ne doute pas sans raison : %s", (text) => {
+    expect(draft(text).notes).toEqual([]);
+  });
+});
