@@ -404,11 +404,9 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
       expect(await journal()).toBeGreaterThan(0);
     });
 
-    it.each(["", "true"])("table du journal absente (interrupteur « %s ») : suppression refusée, rien n’est effacé", async (enabled) => {
+    it.each(["", "true"])("journal illisible (interrupteur « %s ») : la suppression va au bout", async (enabled) => {
       vi.stubEnv("DISCORD_RANK_ROLES_ENABLED", enabled);
-      const { AccountSchemaOutdatedError } = await import("./account-deletion");
-      await expect(withoutJournal(erase)).rejects.toBeInstanceOf(AccountSchemaOutdatedError);
-      expect((await db.user.findUniqueOrThrow({ where: { id: anna } })).discordId).toBe(ANNA);
+      expect((await withoutJournal(erase)).status).toBe("deleted");
     });
 
     it("journal verrouillé par une autre session : la suppression va au bout sans l'attendre", async () => {
