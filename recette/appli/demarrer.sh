@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Dans le conteneur `appli` : migrations, puis `next start`. `demarrer.sh migrer` et `demarrer.sh semer` s'arrêtent avant.
 set -euo pipefail
+case "${1:-}" in "" | migrer | semer) ;; *) echo "Argument inconnu : $1" >&2; exit 2 ;; esac
 cd /app
 DISCORD_APP_PUBLIC_KEY=$(cat /secrets/discord.pub)
 WEB_PUSH_VAPID_PUBLIC_KEY=$(cat /secrets/vapid.pub)

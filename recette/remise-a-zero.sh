@@ -18,7 +18,7 @@ elif [ "${GN_SEMEUR:-}" = hote ]; then
   URL=postgresql://recette:recette@127.0.0.1:$GN_PORT_BASE/gamenight_recette
   DATABASE_URL=$URL TEST_DATABASE_URL=$URL FAUX_URL=$FAUX node "$RECETTE/donnees/semer.mjs"
 else
-  dc run --rm -T --no-deps appli bash /recette/demarrer.sh semer5
+  dc run --rm -T --no-deps appli bash /recette/demarrer.sh semer
 fi
 curl -fsS -X DELETE "$FAUX/__journal" >/dev/null
 [ -z "$APPLI_ALLUMEE" ] || dc up -d --wait appli
