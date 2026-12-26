@@ -268,7 +268,7 @@ Code lu : `claude/tout-reuni` à 2191cac2. « Fait » = le code existe et a ses 
 | T02 | Fait ; effets par #1128 | `src/components/tcg/TcgCard.module.css` | Effets à valider à l'œil |
 | T03 | Hors lot | — | Design |
 | T04 | Fait ; cartes d'exploit par #1105 | `src/lib/tcg/exclusive-unlocks.ts` | Remplir `data/cartes/exclusives.json` |
-| T05 | Fait | `src/lib/tcg/duplicate-rules.ts:13`, `tcg/friends.ts` ; blocage/signalement #1042 | — |
+| T05 | Fait | `src/lib/tcg/duplicate-rules.ts:13`, `src/lib/friends.ts` ; blocage/signalement #1042 | — |
 | T06 | Fait | `src/lib/tcg/profile-rules.ts:12` | — |
 | T07 | Fait (#1060) | case « animation » | Animation à valider |
 | T08 | Fait | `src/lib/discord-cards-command.ts:34`, `tcg/rare-pull-announce.ts:18` | — |
