@@ -42,6 +42,9 @@ export function factionWarPeriod(now: Date): FactionWarPeriod {
   return { name: `Guerre ${/^[ao]/.test(label) ? "d’" : "de "}${label}`, startAt: firstOf(month - 1), endAt: firstOf(month) };
 }
 
+/** Jours de Paris restants, aujourd'hui compris (`endAt` = le 1er à minuit). Pas de division par 24 h : octobre compte une heure de plus. */
+export const factionDaysLeft = (endAt: Date, now: Date): number => (Date.parse(getTowerParisDayKey(endAt)) - Date.parse(getTowerParisDayKey(now))) / 86_400_000;
+
 export interface FactionEvent { userId: string; source: FactionSource; units: number; at: Date }
 /** Passage d'un membre dans une famille ; `leftAt` nul = il y est encore. */
 export interface FactionStint { userId: string; teamId: string; joinedAt: Date; leftAt: Date | null }
