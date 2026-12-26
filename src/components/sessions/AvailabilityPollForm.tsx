@@ -74,6 +74,6 @@ export function AvailabilityPollForm({ participants, minDate }: { participants: 
       </fieldset>)}
       {options.length < 28 && <button type="button" onClick={() => setOptions(rows => [...rows, { id: Math.max(...rows.map(row => row.id)) + 1, date: "", time: "20:00", duration: "120" }])} className="self-start rounded-lg border border-border px-3 py-2 text-sm font-medium hover:border-accent">Ajouter un créneau</button>}
     </section>
-    <button type="submit" className="rounded-lg bg-accent px-4 py-3 font-semibold text-white hover:opacity-90">Créer le sondage privé</button>
+    <button type="submit" className="rounded-lg bg-accent px-4 py-3 font-semibold text-accent-foreground hover:opacity-90">Créer le sondage privé</button>
   </CreationForm>;
 }
