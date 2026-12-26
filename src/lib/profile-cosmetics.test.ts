@@ -61,7 +61,10 @@ describe("catalogue", () => {
 
   it("définit une classe CSS pour chaque identifiant (rendu par classe, jamais par valeur libre)", () => {
     // Les titres sont du texte et les auras un dessin SVG (`AURA_ART`, un par identifiant imposé par le type) : aucune classe.
-    for (const item of PROFILE_COSMETICS.filter((entry) => entry.kind !== "PROFILE_TITLE" && !entry.id.startsWith("aura-"))) expect(css, item.id).toContain(`.pc-${item.id}`);
+    for (const item of PROFILE_COSMETICS.filter((entry) => entry.kind !== "PROFILE_TITLE" && !entry.id.startsWith("aura-"))) {
+      // Bannières de thème (S01) : une règle par thème, l'année ne change pas le dessin.
+      expect(css, item.id).toContain(item.id.startsWith("theme-banniere-") ? `[class*="pc-${item.id.replace(/\d{4}$/, "")}"]` : `.pc-${item.id}`);
+    }
   });
 
   it("garde l'obtention gagnée et boosters hors de la boutique (jamais achetable)", () => {
@@ -152,7 +155,7 @@ describe("catalogue", () => {
       expect(names(floor), name).toContain(name);
       expect(names(floor - 1), name).not.toContain(name);
     }
-    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate);
+    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate && !item.id.startsWith("theme-"));
     expect(gated).toHaveLength(8);
     for (const item of gated) {
       expect(item.id).not.toMatch(/^(frame|banner)-/);

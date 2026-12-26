@@ -1,3 +1,4 @@
+import { isSeasonThemeEnabled, MANUAL_PIECES, seasonTheme, THEMED_SEASONS } from "@/lib/season-pass/theme";
 import type { CraftableRarity } from "@/lib/tcg/duplicate-rules";
 import type { TowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 
@@ -66,9 +67,15 @@ export const SEASON_PASS_COSMETICS: Readonly<Record<string, Readonly<Record<numb
   "S1 · 2026-2027": { 10: "aura-compagnon", 20: "fx-confetti", 30: "aura-comete" },
 };
 
+/** Pièce d'un palier à cosmétique : choisie à la main (`data/pass-saisons.json`), sinon celle du code, sinon celle du thème allumé. */
+function passCosmetic(season: string, tier: number): string | undefined {
+  return MANUAL_PIECES[season]?.[tier] ?? SEASON_PASS_COSMETICS[season]?.[tier]
+    ?? (isSeasonThemeEnabled() && THEMED_SEASONS.includes(season) ? seasonTheme(season)?.pieces[tier]?.id : undefined);
+}
+
 /** Les 30 récompenses d'une saison : les mêmes partout, sauf les cosmétiques. */
 export function seasonPassRewards({ name }: Pick<TowerSchoolSeason, "name">): readonly SeasonPassReward[] {
-  return SEASON_PASS_REWARDS.map((reward, index) => (reward.kind === "COSMETIC" ? { ...reward, itemId: SEASON_PASS_COSMETICS[name]?.[index + 1] } : reward));
+  return SEASON_PASS_REWARDS.map((reward, index) => (reward.kind === "COSMETIC" ? { ...reward, itemId: passCosmetic(name, index + 1) } : reward));
 }
 
 /** Récompense d'un palier, `null` s'il n'existe pas. */
