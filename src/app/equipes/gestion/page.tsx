@@ -70,7 +70,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
             </select>
           </label>
         </div>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Enregistrer</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Enregistrer</SubmitButton>
       </form>
       {isTeamRecruitmentCriteriaEnabled() && <TeamCriteriaForm teamId={team.id} action={saveTeamRecruitmentCriteriaAction} criteria={criteriaByTeam.get(team.id)} />}
       <form action={transferCommunityTeamCaptainAction} className="mt-4 grid gap-3">
@@ -82,7 +82,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
               <option key={member.userId} value={member.userId}>{member.user.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Transmettre</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Transmettre</SubmitButton>
       </form>
       {team.createdById === user.id && <form action={dissolveCommunityTeamAction} className="mt-6 grid gap-3 border-t border-border pt-4">
         <input type="hidden" name="teamId" value={team.id} />
@@ -93,7 +93,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
             <option value="DISSOLVE">Dissoudre la famille</option>
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Confirmer la dissolution</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Confirmer la dissolution</SubmitButton>
       </form>}
     </section>)}
     <Link href="/equipes" className="text-accent underline">Retour aux familles</Link>
@@ -115,7 +115,7 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
       <p className="text-sm text-muted">Un recruteur accepte ou refuse les candidatures et reçoit, comme toi, les messages privés de candidature. Il n’a aucun autre pouvoir.</p>
       {extra.recruiters.map(recruiter => <form key={recruiter.userId} action={removeTeamRecruiterAction} className="flex items-center gap-3">
         <input type="hidden" name="teamId" value={teamId} /><input type="hidden" name="userId" value={recruiter.userId} />
-        <span>{recruiter.user.discordName}</span><button type="submit" className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</button>
+        <span>{recruiter.user.discordName}</span><SubmitButton className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</SubmitButton>
       </form>)}
       {extra.recruiters.length < MAX_TEAM_RECRUITERS && candidates.length > 0 && <form action={addTeamRecruiterAction} className="grid gap-2">
         <input type="hidden" name="teamId" value={teamId} />
@@ -134,7 +134,7 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
       {extra.guests.map(guest => <form key={guest.id} action={revokeTeamGuestAction} className="flex flex-wrap items-center gap-3">
         <input type="hidden" name="guestId" value={guest.id} />
         <span>{guest.user.discordName} → {guest.tournament.name} ({guest.status === "ACCEPTED" ? "accepté" : "en attente"})</span>
-        <button type="submit" className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</button>
+        <SubmitButton className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</SubmitButton>
       </form>)}
       {extra.options.tournaments.length > 0 ? <form action={inviteTeamGuestAction} className="grid gap-2">
         <input type="hidden" name="teamId" value={teamId} />
