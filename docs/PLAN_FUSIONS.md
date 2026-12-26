@@ -9,7 +9,7 @@
 3. Maxime a noté l'heure de restauration possible dans la console Neon, et vérifié que l'environnement GitHub `production-migrations` n'accepte que `main`.
 4. Aucun interrupteur n'est allumé pendant les fusions.
 
-**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 74 PR demandent donc environ 43 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
+**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 77 PR demandent donc environ 45 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
 
 ## Pour chaque PR
 
@@ -196,7 +196,7 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 
 ### Vague 13 : Corrections trouvées pendant la recette
 
-« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour.
+« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour, liaison Steam, retrait d'un pote.
 
 | Ordre | PR | Base avant fusion | Attention |
 |---|---|---|---|
@@ -204,6 +204,9 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 | 13.2 | [#1207](https://github.com/ZeyFro/gamenight/pull/1207) fix(cartes): avatar et vitrine visibles sur la fiche et le profil | `main` | conflit |
 | 13.3 | [#1204](https://github.com/ZeyFro/gamenight/pull/1204) fix(formulaires): pas de doublon au second clic (#1197, #1201) | `main` | — |
 | 13.4 | [#1203](https://github.com/ZeyFro/gamenight/pull/1203) fix(tour): le défi de famille n'est plus le défi solo du responsable | `main` | — |
+| 13.5 | [#1209](https://github.com/ZeyFro/gamenight/pull/1209) fix(tour): pas de débordement sur téléphone avec un défi en cours | `main` | — |
+| 13.6 | [#1210](https://github.com/ZeyFro/gamenight/pull/1210) fix(steam): liaison du compte Steam en un seul appel (#1198) | `main` | — |
+| 13.7 | [#1211](https://github.com/ZeyFro/gamenight/pull/1211) fix(potes): pouvoir retirer un ami | `main` | — |
 
 ### Vague 14 : Documents et recette Docker
 
