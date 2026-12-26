@@ -1,7 +1,7 @@
 // Rejoue les parcours : node recette/parcours/lancer.mjs [filtre] [--largeur=320,390,768,1440] [--theme=sombre,clair] [--lent] [--continuer] [--liste]
 // Le filtre est une expression sur le nom du scénario. Sortie 1 au premier échec (ou à la fin avec --continuer).
 import { readdirSync } from "node:fs";
-import { Arret, Atelier, BASE, db, ecarts, egal, lancerNavigateur, redemarrer, semer } from "./commun.mjs";
+import { allume, Arret, Atelier, BASE, db, ecarts, egal, lancerNavigateur, redemarrer, semer } from "./commun.mjs";
 
 const args = process.argv.slice(2);
 const option = (nom, defaut) => args.find((a) => a.startsWith(`--${nom}=`))?.split("=")[1] ?? defaut;
@@ -20,21 +20,25 @@ if (!choisis.length) { console.error("Aucun scénario ne correspond au filtre.")
 
 await fetch(`${BASE}/`).catch(() => { console.error(`Appli injoignable : ${BASE}`); process.exit(2); });
 const navigateur = await lancerNavigateur();
-let ok = 0;
+let ok = 0, sans = 0;
 const ko = [];
 try {
   for (const largeur of largeurs) for (const theme of themes) {
     console.log(`── ${largeur} px, ${theme}${args.includes("--lent") ? ", connexion lente et processeur ralenti" : ""} ──`);
     redemarrer();
-    for (const { nom, jouer } of choisis) {
+    for (const { nom, jouer, besoin = [], besoins = {}, ...scenario } of choisis) {
+      const eteints = besoin.filter((b) => !allume(b));
+      if (eteints.length || scenario.si?.() === false) { sans++; console.log(`··  ${nom} : sans objet (${eteints.length ? `${eteints.join(", ")} éteint` : "tout est allumé"})`); continue; }
       semer();
       const atelier = new Atelier(navigateur, { largeur, theme, lent: args.includes("--lent"), continuer: args.includes("--continuer") });
-      atelier.scenario = nom;
-      try { await jouer(atelier); await atelier.etape("les comptes tombent juste en base", async () => egal(await ecarts(), [], "invariants")); } finally { await atelier.fermer(); ok += atelier.bilan.ok; ko.push(...atelier.bilan.ko.map((t) => `${largeur} ${theme} : ${t}`)); }
+      Object.assign(atelier, { scenario: nom, besoins });
+      const inconnues = Object.keys(besoins).filter((e) => !String(jouer).includes(`"${e}"`));
+      if (inconnues.length) throw new Error(`besoins de « ${nom} » : étapes inconnues ${inconnues.join(", ")}`);
+      try { await jouer(atelier); await atelier.etape("les comptes tombent juste en base", async () => egal(await ecarts(), [], "invariants")); } finally { await atelier.fermer(); ok += atelier.bilan.ok; sans += atelier.bilan.sans; ko.push(...atelier.bilan.ko.map((t) => `${largeur} ${theme} : ${t}`)); }
     }
   }
 } catch (erreur) {
   if (!(erreur instanceof Arret)) { console.error("Panne du lanceur :", erreur); process.exitCode = 2; }
 } finally { await navigateur.close(); await db.$disconnect(); }
-console.log(`Bilan : ${ok} étape(s) OK, ${ko.length} KO.${ko.length ? `\n${ko.map((t) => `  - ${t}`).join("\n")}` : ""}`);
+console.log(`Bilan : ${ok} étape(s) OK, ${ko.length} KO, ${sans} sans objet.${ko.length ? `\n${ko.map((t) => `  - ${t}`).join("\n")}` : ""}`);
 if (ko.length) process.exitCode = 1;

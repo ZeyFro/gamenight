@@ -1,4 +1,5 @@
-import { dansParis, db, egal, id, jusqua, messages, texte, verifier } from "../commun.mjs";
+import { allume, dansParis, db, egal, id, jusqua, messages, texte, verifier } from "../commun.mjs";
+import { ouvertes } from "../pages.mjs";
 
 export default [
   { nom: "tournoi individuel", async jouer(a) {
@@ -27,7 +28,7 @@ export default [
     });
   } },
 
-  { nom: "tournoi de familles", async jouer(a) {
+  { nom: "tournoi de familles", besoin: ["TOURNAMENT_TEAMS_ENABLED"], async jouer(a) {
     await a.etape("deux capitaines inscrivent leur famille", async () => {
       const p = await a.aller("zephyr", "/tournois/equipes/r-tournoi-familles");
       await p.getByRole("button", { name: "Inscrire la famille" }).click();
@@ -61,7 +62,7 @@ export default [
     });
   } },
 
-  { nom: "défi de la Tour", async jouer(a) {
+  { nom: "défi de la Tour", besoin: ["TOWER_CHALLENGES_ENABLED"], async jouer(a) {
     await a.etape("tirer un défi", async () => {
       const p = await a.aller("cobalt", "/tower");
       await p.getByRole("button", { name: "Tirer mon défi" }).click();
@@ -85,10 +86,12 @@ export default [
       egal(Number(etages), t.status === "APPROVED" ? t.rewardFloors : 0, "étages crédités");
       return `statut ${t.status}, ${await db.towerChallengeVote.count({ where: { attemptId: "r-essai-vote" } })} votes`;
     });
-    await a.etape("le palmarès et l'ascension s'affichent", async () => { for (const adresse of ["/tower/palmares", "/tower/hall-of-fame", "/ascension", "/classement", "/saisons"]) await a.aller("zephyr", adresse); });
+    await a.etape("le palmarès et l'ascension s'affichent", async () => { for (const adresse of ouvertes(["/tower/palmares", "/tower/hall-of-fame", "/ascension", "/classement", "/saisons"])) await a.aller("zephyr", adresse); });
   } },
 
-  { nom: "familles et factions", async jouer(a) {
+  { nom: "familles et factions", besoins: {
+    "la guerre des factions classe les trois familles": ["FACTION_WAR_ENABLED", "V6_ENABLED"],
+  }, async jouer(a) {
     await a.etape("rejoindre une famille ouverte", async () => {
       const p = await a.aller("gaspard", "/equipes");
       await p.getByRole("button", { name: /^Rejoindre/ }).first().click();
@@ -104,7 +107,7 @@ export default [
       const f = p.locator("form").filter({ has: p.getByRole("button", { name: "Quitter la famille" }) }).first();
       await f.getByRole("button", { name: "Quitter la famille" }).click();
       await jusqua(async () => !(await db.communityTeamMember.findFirst({ where: { userId: id("perle") } })), "plus membre");
-      egal(await db.factionWarDeparture.count({ where: { userId: id("perle"), teamId: "r-renards" } }), 1, "départ gardé pour la guerre");
+      egal(await db.factionWarDeparture.count({ where: { userId: id("perle"), teamId: "r-renards" } }), allume("FACTION_WAR_ENABLED") ? 1 : 0, "départ gardé pour la guerre");
     });
     await a.etape("la guerre des factions classe les trois familles", async () => {
       const t = await texte(await a.aller("zephyr", "/factions"));

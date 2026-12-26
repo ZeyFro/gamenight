@@ -1,36 +1,10 @@
 // Le temps qui passe : node recette/parcours/temps.mjs [--continuer]
 // Avance l'heure simulée (recette/temps.sh), lance les tâches planifiées (recette/tache.sh), contrôle la base et le journal du faux Discord.
 // Repart d'une base semée à l'heure réelle et remet l'heure réelle à la fin.
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { cleSemaine } from "../donnees/base.mjs";
 import { Arret, Atelier, db, ecarts, egal, horloge, id, jusqua, lancerNavigateur, semer, serveur, texte, verifier } from "./commun.mjs";
+import { annee, dernier, finTour, jour, journal, lancer, premier, regler, tache, versLundi } from "./outils-temps.mjs";
 
-const script = (nom) => fileURLToPath(new URL(`../${nom}`, import.meta.url));
-if (!existsSync(script("temps.sh"))) { console.log("Ignoré : recette/temps.sh absent (l'environnement Docker est nécessaire)."); await db.$disconnect(); process.exit(0); }
-const lancer = (nom, ...args) => execFileSync("bash", [script(nom), ...args], { encoding: "utf8" }).trim();
-const tache = (nom) => lancer("tache.sh", nom);
-const FAUX = process.env.FAUX_URL || "http://127.0.0.1:3490";
-const journal = async (motif, depuis = 0) => (await (await fetch(`${FAUX}/__journal?hote=discord.com&depuis=${depuis}`)).json()).filter((l) => l.n > depuis && ["POST", "PATCH"].includes(l.methode) && motif.test(JSON.stringify(l.corps ?? "")));
-const dernier = async () => Math.max(0, ...(await (await fetch(`${FAUX}/__journal`)).json()).map((l) => l.n));
-
-/** « AAAA-MM-JJ HH:MM » à Paris pour un jour civil décalé. */
-const paris = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }).format(ms);
-const jour = (n) => paris(Date.UTC(...aujourdhui.map((v, i) => v + (i === 1 ? -1 : i === 2 ? n : 0)), 12)).slice(0, 10);
-const aujourdhui = paris(Date.now()).slice(0, 10).split("-").map(Number);
-const [annee, mois] = aujourdhui;
-const premier = (n) => new Date(Date.UTC(annee, mois - 1 + n, 1)).toISOString().slice(0, 10);
-const versLundi = ((8 - new Date(Date.UTC(annee, mois - 1, aujourdhui[2])).getUTCDay()) % 7) || 7;
-const finTour = [[annee, 4], [annee, 7], [annee, 9], [annee, 12], [annee + 1, 4]].map(([a, m]) => `${a}-${String(m).padStart(2, "0")}-01`).find((d) => d > premier(1));
-
-async function regler(quand) {
-  if (quand.endsWith("maintenant")) return;
-  lancer("temps.sh", quand);
-  const [{ t }] = await db.$queryRaw`SELECT now() AS t`;
-  horloge.avance = t.getTime() - Date.now();
-  egal(paris(t).slice(0, 13), quand.slice(0, 13), "heure de la base");
-}
 const missions = (cle, periodKey) => db.missionAssignment.findMany({ where: { userId: id(cle), periodKey } });
 
 let soiree;

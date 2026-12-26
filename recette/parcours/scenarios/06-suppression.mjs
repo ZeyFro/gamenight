@@ -1,7 +1,8 @@
 import { db, egal, id, jusqua, messages, texte, verifier } from "../commun.mjs";
+import { ouvertes } from "../pages.mjs";
 
 export default [
-  { nom: "suppression de compte", async jouer(a) {
+  { nom: "suppression de compte", besoin: ["ACCOUNT_DELETION_ENABLED"], async jouer(a) {
     await a.etape("la suppression efface les données personnelles", async () => {
       const u = id("kenan");
       const p = await a.aller("kenan", "/profil/compte");
@@ -20,7 +21,7 @@ export default [
       egal(new URL(p.url()).pathname, "/", "arrivée après suppression");
       return (await messages(p)).slice(0, 80);
     });
-    await a.etape("les pages des autres tiennent sans lui", async () => { for (const adresse of ["/", "/classement", "/equipes", "/factions", "/sessions/r-candidature", "/mini-jeux/duel", "/tournois/r-tournoi-fini"]) await a.aller("zephyr", adresse, { statut: adresse.includes("candidature") ? null : 200 }); });
+    await a.etape("les pages des autres tiennent sans lui", async () => { for (const adresse of ouvertes(["/", "/classement", "/equipes", "/factions", "/sessions/r-candidature", "/mini-jeux/duel", "/tournois/r-tournoi-fini"])) await a.aller("zephyr", adresse, { statut: adresse.includes("candidature") ? null : 200 }); });
     await a.etape("sa famille a un responsable encore présent", async () => {
       const t = await texte(await a.aller("nox", "/equipes"));
       verifier(!/Responsable : Ancien membre/.test(t), "la famille reste au nom de « Ancien membre »");

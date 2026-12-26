@@ -1,39 +1,10 @@
 // Plusieurs joueurs en même temps : node recette/parcours/simultane.mjs [filtre] [--continuer]
 // Chaque clic est préparé dans le navigateur, sa vraie requête est retenue, puis rejouée N fois en parallèle contre l'appli.
-import { Arret, Atelier, attendre, BASE, boosters, cartes, db, ecarts, egal, id, jusqua, lancerNavigateur, quantite, redemarrer, semer, solde, verifier } from "./commun.mjs";
+import { Arret, Atelier, attendre, BASE, boosters, cartes, db, ecarts, egal, id, jusqua, lancerNavigateur, preparer, quantite, redemarrer, semer, solde, tirer, verifier } from "./commun.mjs";
 
 const args = process.argv.slice(2);
 const filtre = new RegExp(args.find((a) => !a.startsWith("--")) ?? ".", "i");
 
-/** Fait le geste sans l'envoyer : rend la requête prête à partir. */
-async function preparer(a, cle, adresse, geste) {
-  const page = await a.aller(cle, adresse);
-  let prise;
-  const retenir = async (route) => {
-    const r = route.request();
-    if (r.method() !== "POST" || !(r.headers()["next-action"] || r.headers()["content-type"]?.startsWith("multipart/form-data"))) return route.fallback();
-    const entetes = await r.allHeaders();
-    prise ??= { url: r.url(), corps: r.postDataBuffer(), entetes: Object.fromEntries(Object.entries(entetes).filter(([n]) => !n.startsWith(":") && !["host", "content-length", "connection", "accept-encoding"].includes(n))) };
-    return route.abort("aborted");
-  };
-  await page.route("**/*", retenir);
-  await geste(page);
-  await jusqua(() => prise, `requête de ${cle} sur ${adresse}`);
-  await page.unroute("**/*", retenir);
-  return prise;
-}
-/** Envoie toutes les requêtes au même instant ; aucune ne doit tomber en 5xx. */
-async function tirer(...requetes) {
-  const statuts = await Promise.all(requetes.flat().map(async ({ url, corps, entetes }) => {
-    const r = await fetch(url, { method: "POST", headers: entetes, body: corps, redirect: "manual" });
-    await r.arrayBuffer();
-    return r.status;
-  }));
-  await attendre(700); // le travail différé (after) se termine
-  egal(statuts.filter((s) => s >= 500), [], "réponses 5xx");
-  verifier(statuts.some((s) => s < 400), `aucune requête acceptée (${statuts.join(", ")})`);
-  return statuts.length;
-}
 const fois = (n, r) => Array.from({ length: n }, () => r);
 const dansFenetre = (page, nom) => page.getByRole("dialog").getByRole("button", { name: nom }).last().click();
 const accepter = async (p) => { await p.getByRole("button", { name: "Accepter", exact: true }).first().click(); await dansFenetre(p, "Échanger"); };

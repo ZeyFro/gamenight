@@ -3,7 +3,7 @@ import { attendre, boosters, cartes, db, egal, id, jusqua, messages, quantite, s
 const fragments = async (cle, rarity) => (await db.fragmentBalance.findFirst({ where: { userId: id(cle), rarity } }))?.amount ?? 0;
 
 export default [
-  { nom: "missions et coffre", async jouer(a) {
+  { nom: "missions et coffre", besoin: ["MISSIONS_ENABLED", "TCG_ENABLED"], async jouer(a) {
     await a.etape("ouvrir un booster termine la dernière mission du jour", async () => {
       const p = await a.aller("zephyr", "/missions");
       verifier(/mission/i.test(await texte(p)), "écran des missions vide");
@@ -32,7 +32,7 @@ export default [
     });
   } },
 
-  { nom: "pass de saison", async jouer(a) {
+  { nom: "pass de saison", besoin: ["SEASON_PASS_ENABLED", "V6_ENABLED"], async jouer(a) {
     await a.etape("récupérer un palier, puis tous les autres", async () => {
       const p = await a.aller("zephyr", "/pass");
       await p.getByRole("button", { name: /^Récupérer le palier 1 / }).click();
@@ -48,7 +48,7 @@ export default [
     });
   } },
 
-  { nom: "boutique et essayage", async jouer(a) {
+  { nom: "boutique et essayage", besoin: ["PROFILE_CUSTOMIZATION_ENABLED", "V6_ENABLED"], async jouer(a) {
     await a.etape("essayer ne débite rien", async () => {
       const avant = await solde("zephyr"), p = await a.aller("zephyr", "/profil/boutique");
       const t = p.locator(".v6-tile");
@@ -90,7 +90,7 @@ export default [
     });
   } },
 
-  { nom: "booster acheté", async jouer(a) {
+  { nom: "booster acheté", besoin: ["TCG_ENABLED"], async jouer(a) {
     await a.etape("acheter un booster avec exactement 150 XP", async () => {
       const avant = await boosters("cobalt"), p = await a.aller("cobalt", "/cartes");
       await p.getByRole("button", { name: /^Acheter/ }).first().click();
@@ -111,7 +111,7 @@ export default [
     });
   } },
 
-  { nom: "album", async jouer(a) {
+  { nom: "album", besoin: ["TCG_ENABLED"], async jouer(a) {
     await a.etape("l'album compte les cartes possédées", async () => {
       const t = await texte(await a.aller("zephyr", "/cartes/album"));
       const uniques = await db.cardInventory.count({ where: { userId: id("zephyr"), quantity: { gt: 0 } } });
@@ -130,7 +130,7 @@ export default [
     });
   } },
 
-  { nom: "atelier", async jouer(a) {
+  { nom: "atelier", besoin: ["TCG_ENABLED", "TCG_USAGES_ENABLED"], async jouer(a) {
     const outil = async (nom) => { const p = await a.aller("zephyr", "/cartes/atelier"); await p.getByRole("button", { name: new RegExp(`^${nom}`) }).first().click(); return p; };
     await a.etape("fabriquer une carte commune", async () => {
       const avant = [await cartes("zephyr"), await fragments("zephyr", "COMMON")], p = await outil("Fabriquer");
@@ -157,7 +157,7 @@ export default [
     });
   } },
 
-  { nom: "échange à deux comptes", async jouer(a) {
+  { nom: "échange à deux comptes", besoin: ["TCG_ENABLED", "CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED", "V6_ENABLED", "NEW_DESIGN_ENABLED"], async jouer(a) {
     await a.etape("accepter une offre : les deux cartes changent de main", async () => {
       const lire = async () => [await quantite("zephyr", "r-carte-01"), await quantite("zephyr", "r-carte-03"), await quantite("slime", "r-carte-01"), await quantite("slime", "r-carte-03")];
       const v = await lire(), p = await a.aller("zephyr", "/cartes/echanges");

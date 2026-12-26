@@ -1,10 +1,5 @@
-import { attendre, db, egal, id, jusqua, messages, texte, verifier } from "../commun.mjs";
-
-/** Ferme la fenêtre de bienvenue d'un nouveau membre si elle est ouverte. */
-async function sansAccueil(page) {
-  const plusTard = page.getByRole("button", { name: /^Plus tard/ });
-  if (await plusTard.waitFor({ timeout: 2_500 }).then(() => true, () => false)) { await plusTard.click(); await plusTard.waitFor({ state: "hidden" }); }
-}
+import { attendre, db, egal, id, jusqua, messages, sansAccueil, texte, verifier } from "../commun.mjs";
+import { ouvertes } from "../pages.mjs";
 
 export default [
   { nom: "visiteur", async jouer(a) {
@@ -13,7 +8,7 @@ export default [
       verifier(await p.getByRole("button", { name: /Discord/ }).isVisible(), "bouton de connexion absent");
     });
     await a.etape("les pages protégées renvoient à l'accueil", async () => {
-      for (const adresse of ["/cartes", "/sessions/r-vote-publique", "/potes/r-zephyr", "/pass", "/profil/compte"]) {
+      for (const adresse of ouvertes(["/cartes", "/sessions/r-vote-publique", "/potes/r-zephyr", "/pass", "/profil/compte"])) {
         const p = await a.aller(null, adresse);
         egal(new URL(p.url()).pathname, "/", `arrivée depuis ${adresse}`);
         verifier(!/Zéphyr|Mélodie/.test(await texte(p, "body")), `donnée d'un joueur visible depuis ${adresse}`);
@@ -24,16 +19,18 @@ export default [
       const p = await a.aller(null, "/admin", { statut: null });
       verifier(!/Zéphyr|Joueurs|Journal/.test(await texte(p, "body")), "contenu d'administration visible");
     });
-    await a.etape("les pages légales restent ouvertes", async () => { for (const adresse of ["/mentions-legales", "/confidentialite", "/conditions"]) await a.aller(null, adresse); });
+    await a.etape("les pages légales restent ouvertes", async () => { for (const adresse of ouvertes(["/mentions-legales", "/confidentialite", "/conditions"])) await a.aller(null, adresse); });
     await a.etape("un compte sans serveur ne voit rien du groupe", async () => {
       const p = await a.aller("seul", "/sessions", { statut: null });
       verifier(!/Forage de demain|On joue à quoi/.test(await texte(p, "body")), "soirée visible sans serveur");
     });
   } },
 
-  { nom: "nouveau membre", async jouer(a) {
+  { nom: "nouveau membre", besoins: {
+    "il rejoint la soirée publique": ["SESSION_VISIBILITY_ENABLED"],
+  }, async jouer(a) {
     await a.etape("l'accueil et chaque écran vide s'affichent", async () => {
-      for (const adresse of ["/", "/bienvenue", "/cartes", "/cartes/album", "/cartes/atelier", "/cartes/echanges", "/missions", "/pass", "/factions", "/profil", "/profil/badges", "/bilan", "/mini-jeux/duel", "/notifications", "/tower"]) await a.aller("neuf", adresse);
+      for (const adresse of ouvertes(["/", "/bienvenue", "/cartes", "/cartes/album", "/cartes/atelier", "/cartes/echanges", "/missions", "/pass", "/factions", "/profil", "/profil/badges", "/bilan", "/mini-jeux/duel", "/notifications", "/tower"])) await a.aller("neuf", adresse);
     });
     await a.etape("il reporte la fenêtre de bienvenue", async () => { await sansAccueil(await a.aller("neuf", "/")); });
     await a.etape("il passe l'étape Steam", async () => {
@@ -55,7 +52,12 @@ export default [
     });
   } },
 
-  { nom: "potes et carte d'amitié", async jouer(a) {
+  { nom: "potes et carte d'amitié", besoin: ["POTES_FRIENDS_ENABLED"], besoins: {
+    "la carte d'amitié compte les soirées communes": ["FRIEND_CARD_ENABLED"],
+    "profil masqué et profil d'un autre serveur : introuvables": ["PROFILE_VISIBILITY_ENABLED"],
+    "masquer son profil": ["PROFILE_VISIBILITY_ENABLED"],
+    "constat : profil masqué dans la liste « inviter » (#1173, comportement à décider)": ["PROFILE_VISIBILITY_ENABLED"],
+  }, async jouer(a) {
     await a.etape("accepter une demande", async () => {
       const p = await a.aller("zephyr", "/potes");
       await p.getByRole("button", { name: "Accepter", exact: true }).first().click();
@@ -89,9 +91,15 @@ export default [
       await p.getByRole("button", { name: "Masquer mon profil" }).click();
       await jusqua(async () => (await db.userProfileVisibility.findUnique({ where: { userId: id("nox") } }))?.visibility === "HIDDEN", "profil masqué");
     });
+    await a.etape("constat : profil masqué dans la liste « inviter » (#1173, comportement à décider)", async () => {
+      const p = await a.aller("melodie", "/sessions/r-vote-privee/invites");
+      return /Masqu/.test(await p.locator("main").innerHTML()) ? "encore proposé" : "plus proposé";
+    });
   } },
 
-  { nom: "notifications", async jouer(a) {
+  { nom: "notifications", besoins: {
+    "tout marquer comme lu": ["NOTIFICATION_CENTER_ENABLED"],
+  }, async jouer(a) {
     await a.etape("tout marquer comme lu", async () => {
       const p = await a.aller("zephyr", "/notifications");
       await p.getByRole("button", { name: "Tout marquer comme lu" }).click();
@@ -104,7 +112,11 @@ export default [
     });
   } },
 
-  { nom: "réglages et apparence", async jouer(a) {
+  { nom: "réglages et apparence", besoins: {
+    "passer en clair puis revenir en sombre": ["NEW_DESIGN_ENABLED"],
+    "statut du moment visible par un ami": ["PROFILE_HIGHLIGHTS_ENABLED", "V6_ENABLED"],
+    "exporter ses données, sans celles des autres": ["ACCOUNT_DELETION_ENABLED"],
+  }, async jouer(a) {
     await a.etape("changer sa couleur", async () => {
       const p = await a.aller("melodie", "/profil/parametres");
       const avant = (await db.user.findUnique({ where: { id: id("melodie") } })).color;

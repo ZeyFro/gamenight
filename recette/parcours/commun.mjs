@@ -1,6 +1,6 @@
 // Outils communs des parcours : navigateur, session forgée, étapes, contrôles de page.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,12 +43,13 @@ export async function jeton(cle) {
 export async function lancerNavigateur() {
   const { chromium } = exiger("playwright");
   const dispo = "/opt/pw-browsers/chromium";
-  const args = ["--disable-background-networking", "--disable-component-update"];
+  // Les noms extérieurs mènent aux faux services ; `page` coupe malgré tout ces hôtes, sauf demande contraire.
+  const args = ["--disable-background-networking", "--disable-component-update", "--no-proxy-server", `--host-resolver-rules=MAP * ${process.env.FAUX_TLS || "127.0.0.1:3491"}, EXCLUDE localhost, EXCLUDE 127.0.0.1`];
   return chromium.launch({ args, ...(existsSync(dispo) && { executablePath: dispo }) });
 }
 
 /** Bruits connus qui ne viennent pas de l'appli : préchargement interrompu, catalogue IGDB extérieur sans clé (502 prévu). */
-const BRUIT = [/502.*\/api\/igdb\/search/, /ERR_ABORTED/, /net::ERR_NETWORK_CHANGED/, /was preloaded using link preload but not used/];
+const BRUIT = [/https:\/\/(discord|steamcommunity)\.com\/favicon/, /502.*\/api\/igdb\/search/, /ERR_ABORTED/, /net::ERR_NETWORK_CHANGED/, /was preloaded using link preload but not used/];
 export class Atelier {
   /** @param {{largeur?: number, theme?: "sombre"|"clair", lent?: boolean, continuer?: boolean}} options */
   constructor(navigateur, options = {}) {
@@ -56,21 +57,22 @@ export class Atelier {
     this.pages = new Map();
     this.incidents = [];
     this.attendus = [];
-    this.bilan = { ok: 0, ko: [] };
+    this.besoins = {};
+    this.bilan = { ok: 0, sans: 0, ko: [] };
     this.scenario = "";
   }
 
-  /** Page connectée d'un joueur (`null` = visiteur), créée une fois par scénario. */
-  async page(cle) {
+  /** Page connectée d'un joueur (`null` = visiteur), créée une fois par scénario. `fauxServices` : laisse sortir vers le faux Discord et le faux Steam. */
+  async page(cle, { fauxServices = false } = {}) {
     if (this.pages.has(cle)) return (this.active = this.pages.get(cle));
     const mobile = this.largeur < 700;
-    const contexte = await this.navigateur.newContext({ viewport: { width: this.largeur, height: mobile ? 844 : 900 }, isMobile: mobile, hasTouch: mobile, locale: "fr-FR", timezoneId: "Europe/Paris" });
+    const contexte = await this.navigateur.newContext({ viewport: { width: this.largeur, height: mobile ? 844 : 900 }, isMobile: mobile, hasTouch: mobile, locale: "fr-FR", timezoneId: "Europe/Paris", ignoreHTTPSErrors: fauxServices });
     await contexte.addCookies([
       { name: "gn_apparence", value: `${this.theme === "clair" ? "light" : "dark"}.8b5cf6`, url: BASE },
       ...(cle ? [{ name: "authjs.session-token", value: await jeton(cle), url: BASE, httpOnly: true, sameSite: "Lax" }] : []),
     ]);
     // Aucun appel hors de la machine : tout hôte extérieur est coupé.
-    await contexte.route((url) => !["127.0.0.1", "localhost", new URL(BASE).hostname].includes(url.hostname) && /^https?:/.test(url.protocol), (route) => route.abort("aborted"));
+    if (!fauxServices) await contexte.route((url) => !["127.0.0.1", "localhost", new URL(BASE).hostname].includes(url.hostname) && /^https?:/.test(url.protocol), (route) => route.abort("aborted"));
     await contexte.addInitScript(() => {
       try { for (const cle of ["gn:whats-new-seen-at", "gn:app-update-seen-at"]) localStorage.setItem(cle, "2099-01-01T00:00:00.000Z"); } catch { /* stockage refusé : la fenêtre s'affichera */ }
     });
@@ -98,6 +100,8 @@ export class Atelier {
     const reponse = await page.goto(BASE + adresse);
     await page.waitForLoadState("networkidle", { timeout: this.lent ? 30_000 : 6_000 }).catch(() => {});
     if (statut !== null) egal(reponse?.status(), statut, `statut de ${adresse}`);
+    // Une page « introuvable » peut répondre 200 : son écran d'attente est déjà parti.
+    if (statut === 200) verifier(!/a rage quit/.test(await page.locator("body").innerText()), `${adresse} : page introuvable`);
     return page;
   }
 
@@ -122,9 +126,14 @@ export class Atelier {
     return restants;
   }
 
-  /** Une étape = une ligne OK/KO. L'étape rend ce qu'elle a constaté (texte court). */
+  /**
+   * Une étape = une ligne OK/KO. L'étape rend ce qu'elle a constaté (texte court).
+   * `besoins` du scénario : interrupteurs sans lesquels une étape n'a pas d'objet. Éteints, elle est comptée « sans objet », jamais OK ;
+   * c'est 09-eteint.mjs qui vérifie alors que rien ne se voit, ne s'écrit ni ne part.
+   */
   async etape(nom, faire) {
-    const titre = `${this.scenario} › ${nom}`;
+    const titre = `${this.scenario} › ${nom}`, eteints = (this.besoins[nom] ?? []).filter((b) => !allume(b));
+    if (eteints.length) { this.bilan.sans++; console.log(`··  ${titre} : sans objet (${eteints.join(", ")} éteint)`); return; }
     let constat, erreur;
     try { constat = await faire(); } catch (e) { erreur = e.message.replace(/\u001b\[\d+m/g, "").split("\n").filter(Boolean).slice(0, 5).join(" | ").slice(0, 600); }
     const incidents = await this.#controler();
@@ -145,10 +154,24 @@ export class Atelier {
 }
 export class Arret extends Error {}
 
+/** Ferme la fenêtre de bienvenue d'un nouveau membre si elle est ouverte. */
+export async function sansAccueil(page) {
+  const plusTard = page.getByRole("button", { name: /^Plus tard/ });
+  if (await plusTard.waitFor({ timeout: 2_500 }).then(() => true, () => false)) { await plusTard.click(); await plusTard.waitFor({ state: "hidden" }); }
+}
 /** Texte lisible du contenu principal. */
 export const texte = async (page, zone = "main") => (await page.locator(zone).last().innerText()).replace(/\s+/g, " ");
 /** Messages d'état affichés (succès ou refus). */
 export const messages = async (page) => (await page.locator("[role=status],[role=alert]").allInnerTexts()).join(" / ").replace(/\s+/g, " ").trim();
+
+const INTERRUPTEURS = fileURLToPath(new URL("../.etat/interrupteurs.txt", import.meta.url));
+/** Réglages de l'appli en marche (écrits par recette/lancer.sh) ; `null` sans environnement Docker : tout est supposé allumé. */
+export const reglages = existsSync(INTERRUPTEURS) ? new Map(readFileSync(INTERRUPTEURS, "utf8").split("\n").filter(Boolean).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])) : null;
+export const allume = (...noms) => noms.every((nom) => !reglages || reglages.get(nom) === "true");
+/** Écritures vers le faux Discord depuis la ligne `depuis` du journal. */
+export const FAUX = process.env.FAUX_URL || "http://127.0.0.1:3490";
+export const journalFaux = async (depuis = 0, hote = "") => (await (await fetch(`${FAUX}/__journal?depuis=${depuis}${hote ? `&hote=${hote}` : ""}`)).json());
+export const finJournal = async () => Math.max(0, ...(await journalFaux()).map((l) => l.n));
 
 /** Identifiant du serveur principal, conservé d'un semis à l'autre. */
 export const serveur = async () => (await db.community.findUniqueOrThrow({ where: { slug: "default" }, select: { id: true } })).id;
@@ -164,6 +187,35 @@ export function redemarrer() {
   const commun = fileURLToPath(new URL("../commun.sh", import.meta.url));
   if (!existsSync(commun)) return;
   try { execFileSync("bash", ["-c", 'c=$1; set --; . "$c"; en_marche appli && dc restart appli && dc up -d --wait appli', "bash", commun], { stdio: "ignore" }); } catch { console.log("(appli non redémarrée : les limites par jour en mémoire sont conservées)"); }
+}
+/** Fait le geste sans l'envoyer : rend la requête prête à partir. */
+export async function preparer(a, cle, adresse, geste) {
+  const page = await a.aller(cle, adresse);
+  let prise;
+  const retenir = async (route) => {
+    const r = route.request();
+    if (r.method() !== "POST" || !(r.headers()["next-action"] || r.headers()["content-type"]?.startsWith("multipart/form-data"))) return route.fallback();
+    const entetes = await r.allHeaders();
+    prise ??= { url: r.url(), corps: r.postDataBuffer(), entetes: Object.fromEntries(Object.entries(entetes).filter(([n]) => !n.startsWith(":") && !["host", "content-length", "connection", "accept-encoding"].includes(n))) };
+    return route.abort("aborted");
+  };
+  await page.route("**/*", retenir);
+  await geste(page);
+  await jusqua(() => prise, `requête de ${cle} sur ${adresse}`);
+  await page.unroute("**/*", retenir);
+  return prise;
+}
+/** Envoie toutes les requêtes au même instant ; aucune ne doit tomber en 5xx. */
+export async function tirer(...requetes) {
+  const statuts = await Promise.all(requetes.flat().map(async ({ url, corps, entetes }) => {
+    const r = await fetch(url, { method: "POST", headers: entetes, body: corps, redirect: "manual" });
+    await r.arrayBuffer();
+    return r.status;
+  }));
+  await attendre(700); // le travail différé (after) se termine
+  egal(statuts.filter((s) => s >= 500), [], "réponses 5xx");
+  verifier(statuts.some((s) => s < 400), `aucune requête acceptée (${statuts.join(", ")})`);
+  return statuts.length;
 }
 /** Dates et heures d'un formulaire, à l'heure de Paris. */
 export function dansParis(ms) {

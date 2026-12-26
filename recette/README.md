@@ -126,6 +126,24 @@ node recette/faux/interaction.mjs ping --mauvaise-signature
 
 `remise-a-zero.sh` recrée la base, applique les migrations, puis lance `recette/donnees/semer.mjs` s'il existe. Il tourne dans l'image de l'application, donc avec le client Prisma du code testé et l'heure simulée, et reçoit `DATABASE_URL` (`127.0.0.1:55600`, base `gamenight_recette`) et `FAUX_URL`. `GN_SEMEUR=hote` le lance avec le Node de la machine. `recette/donnees/discord.json`, facultatif, complète l'état de départ du faux Discord (même forme que `discord` dans `/__etat`).
 
+## Parcours automatiques
+
+De vrais clics dans Chromium, puis un contrôle en base et au journal des faux services. L'appli doit tourner ; chaque scénario repart du jeu de données. Un seul script à la fois.
+
+| Commande | Contenu | Durée |
+| --- | --- | --- |
+| `node recette/parcours/lancer.mjs --continuer` | tous les écrans et parcours, 1440 px sombre | environ 12 min |
+| `node recette/parcours/lancer.mjs "nom" --largeur=320,390,768 --theme=clair,sombre --lent` | un choix de scénarios (`--liste` donne les noms), d'écrans et de thèmes, connexion lente | selon le choix |
+| `node recette/parcours/simultane.mjs --continuer` | les mêmes requêtes envoyées plusieurs fois ensemble, à deux ou trois comptes | environ 2 min |
+| `node recette/parcours/temps.mjs --continuer` | jours, semaines, mois et saison qui passent, avec les tâches planifiées | environ 1 min |
+| `node recette/parcours/steam.mjs --continuer` | XP en jouant sur Steam, partage allumé puis éteint | environ 1 min |
+
+- Rien à régler : les adresses et secrets factices de l'environnement sont pris par défaut. `GN_CAPTURES` choisit le dossier des captures d'échec.
+- Chaque ligne est `OK`, `KO` ou `··` (sans objet : interrupteur éteint). Une ligne « sans objet » n'est pas une réussite.
+- Interrupteurs éteints : `recette/lancer.sh tout`, puis `lancer.mjs garder` (retient les vraies requêtes des boutons), puis `recette/lancer.sh rien` ou `prod`, puis `lancer.mjs`. Les pages éteintes doivent répondre « introuvable », sans lien vers elles, sans écriture ni envoi, même en rejouant ces requêtes. Refaire « garder » après chaque reconstruction.
+- `simultane`, `temps` et `steam` se jouent tout allumé.
+- Ce qui manque : l'import des cartes, les fichiers envoyés, la présence vocale et tout ce que liste « Ce que ça ne prouve pas ».
+
 ## Vérifier l'environnement
 
 ```bash
