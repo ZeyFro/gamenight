@@ -189,7 +189,6 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "frame-champion", kind: "FRAME_FX", name: "Champion", description: "Anneau doré, gagné en remportant un tournoi.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."), },
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   ...AURA_COSMETICS,
-  ...TOWER_FLOOR_TITLES,
 
   // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
   // les joueurs importent la leur ; les acheteurs gardent celles-ci.
@@ -237,7 +236,15 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "entrance-rise", kind: "ENTRANCE", name: "Montée", description: "La carte monte doucement.", acquisition: shop(350) },
   { id: "entrance-glow", kind: "ENTRANCE", name: "Halo", description: "Un halo accompagne l'apparition.", acquisition: shop(400) },
   { id: "entrance-lift", kind: "ENTRANCE", name: "Ascenseur", description: "La carte arrive à l'étage et ses portes s'ouvrent.", acquisition: towerReward(70) },
+
+  // Les 30 titres d'étage ferment la liste : les titres en vente ou proches passent devant (#1158).
+  ...TOWER_FLOOR_TITLES,
 ];
+
+/** Titres d'étage à taire : parmi ceux qui restent à gagner, seul le prochain est annoncé (#1158). */
+export function farFloorTitleIds(owned: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set(TOWER_FLOOR_TITLES.filter(({ id }) => !owned.has(id)).slice(1).map(({ id }) => id));
+}
 
 const BY_ID = new Map(PROFILE_COSMETICS.map((item) => [item.id, item]));
 
