@@ -884,7 +884,7 @@ export default async function SessionDetailPage({
                     </p>
                   )}
 
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <VoteButton
                       proposalId={proposal.id}
                       initialVoted={voted}
