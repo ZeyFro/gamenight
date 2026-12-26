@@ -34,6 +34,9 @@ import { isPoteAffinityEnabled, loadPoteAffinity } from "@/lib/pote-affinity";
 import { PoteAffinityCard } from "@/components/potes/PoteAffinityCard";
 import { loadFriendCard } from "@/lib/friend-card";
 import { FriendCard } from "@/components/potes/FriendCard";
+import { isTcgUsagesActive } from "@/lib/tcg/config";
+import { readProfileCards } from "@/lib/tcg/screen-reads";
+import { CardShowcase } from "@/components/cartes/CardShowcase";
 
 /**
  * En-tête + onglets partagés par les 5 sous-routes de `/potes/[id]`
@@ -104,6 +107,9 @@ export default async function PoteLayout({
   // applique déjà `profileVisibilityWhere`), donc jamais pour un profil masqué.
   const pcConfig = await prisma.userPcConfig.findUnique({ where: { userId: id } });
 
+  // Avatar et vitrine de cartes (docs/CARTES_MISSIONS_ECRANS.md) : après le contrôle d'accès ; rien tant que c'est éteint.
+  const cards = isTcgUsagesActive() && communityId ? await readProfileCards({ userId: user.id, communityId }, id) : null;
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <PoteHero
@@ -152,6 +158,7 @@ export default async function PoteLayout({
         <V6StatusLine status={status} />
         <TowerSeasonBadges honours={towerHonours} />
         <BadgeShowcase view={presentation} />
+        {cards && <CardShowcase cards={cards} className="mt-3" />}
       </ProfileCosmeticsRoot>
 
       <PlayerEquipment user={pote} />

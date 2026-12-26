@@ -65,6 +65,7 @@ async function load(user: ProfileMember, communityId: string | null) {
   return {
     identity,
     showcase: cards && cards.showcase,
+    avatarCard: cards?.avatar ?? null,
     booster,
     honours,
     tower: tower?.status === "PROGRESS" ? tower : null,

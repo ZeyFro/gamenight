@@ -154,3 +154,10 @@ it("jaquette : l'image réelle, les initiales seulement après un échec", () =>
   expect(host.querySelector("img.v6-cover")).toBeNull();
   expect(host.querySelector("span.v6-cover")?.textContent).toBe("DR");
 });
+
+it("#1193 : la carte d'avatar choisie se voit sur son propre profil", () => {
+  const avatarCard = { cardId: "a", code: "A-1", name: "Carte avatar", rarity: "COMMON", setCode: null, game: null, number: null, image: null, imageAlt: "Carte avatar", quote: null, exclusive: false };
+  const html = render(0, { avatarCard: avatarCard as unknown as V6ProfileProps["avatarCard"] });
+  expect(html).toContain("Cartes mises en avant");
+  expect(html).toContain("Carte avatar");
+});
