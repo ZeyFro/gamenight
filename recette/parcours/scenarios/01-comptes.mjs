@@ -92,7 +92,7 @@ export default [
       await jusqua(async () => (await db.userProfileVisibility.findUnique({ where: { userId: id("nox") } }))?.visibility === "HIDDEN", "profil masqué");
     });
     await a.etape("constat : profil masqué dans la liste « inviter » (#1173, comportement à décider)", async () => {
-      const p = await a.aller("zephyr", "/sessions/r-vote-privee/invites");
+      const p = await a.aller("melodie", "/sessions/r-vote-privee/invites");
       return /Masqu/.test(await p.locator("main").innerHTML()) ? "encore proposé" : "plus proposé";
     });
   } },
