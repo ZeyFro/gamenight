@@ -368,6 +368,55 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
       expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
       rmSync(tronque);
     });
+
+    // Outils qui marchent, sauf ce que le test ajoute à « pg_dump » au moment de la copie de la base actuelle.
+    function outilsAvec(avantCopie: string) {
+      const vrai = (outil: string) => {
+        if (outils) return path.join(outils, outil);
+        const versionne = `/usr/lib/postgresql/${majeure}/bin/${outil}`;
+        return existsSync(versionne) ? versionne : spawnSync("sh", ["-c", `command -v ${outil}`], { encoding: "utf8" }).stdout.trim();
+      };
+      const bin = mkdtempSync(path.join(faux, "essai-"));
+      writeFileSync(path.join(bin, "pg_dump"), `#!/bin/sh\n[ "$1" = --version ] && exec ${vrai("pg_dump")} --version\n${avantCopie}\nexec ${vrai("pg_dump")} "$@"\n`, { mode: 0o755 });
+      writeFileSync(path.join(bin, "pg_restore"), `#!/bin/sh\nexec ${vrai("pg_restore")} "$@"\n`, { mode: 0o755 });
+      return bin;
+    }
+    const intacte = () => expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
+    const basesDeTravail = () => psql("postgres", `select count(*) from pg_database where datname like '${CIBLE}\\_%'`);
+
+    // #1155 : la copie de la base actuelle échouait et la base était quand même effacée.
+    it("copie de la base actuelle impossible : elle n'est pas touchée", () => {
+      const avant = fichiers("avant-restauration-");
+      const GN_PG_BIN = outilsAvec(`for a; do case "$a" in --file=*) echo debut > "${"$"}{a#--file=}";; esac; done\necho "No space left on device" >&2; exit 1`);
+      const { code, sortie } = restaurer([`--fichier=${bonne}`, "--executer", phrase], { GN_PG_BIN });
+      expect(code, sortie).toBe(2);
+      expect(sortie).toContain("n'a pas été touchée");
+      expect(sortie).not.toContain("BASE RESTAURÉE");
+      intacte();
+      expect(fichiers("avant-restauration-")).toEqual(avant);
+      expect(basesDeTravail()).toBe("0");
+    });
+
+    // #1156 : deux lancements en même temps pouvaient laisser une base vide.
+    it("un second lancement pendant une restauration est refusé", () => {
+      const r = spawnSync("flock", [dossier, "bash", path.join(DEPLOY, "restaurer.sh"), `--fichier=${bonne}`, "--executer", phrase], {
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, GN_SAUVEGARDES: dossier, CIBLE_DATABASE_URL: url(CIBLE), GN_APPLI: "127.0.0.1:1", ...(outils && { GN_PG_BIN: outils }) } as unknown as NodeJS.ProcessEnv,
+      });
+      expect(r.status, r.stdout + r.stderr).toBe(2);
+      expect(r.stderr).toContain("déjà en cours");
+      intacte();
+    });
+
+    // #1156 : une connexion sur la base restaurée au moment de l'échange faisait tout perdre.
+    it("la base restaurée ne peut pas prendre la place : la base actuelle reste", () => {
+      const GN_PG_BIN = outilsAvec(`psql -X -d '${url(`${CIBLE}_restauration`)}' -c 'select pg_sleep(30)' >/dev/null 2>&1 &\nsleep 1`);
+      const { code, sortie } = restaurer([`--fichier=${bonne}`, "--executer", phrase], { GN_PG_BIN });
+      expect(code, sortie).toBe(2);
+      expect(sortie).toContain("a été remise");
+      intacte();
+      expect(basesDeTravail()).toBe("0");
+    });
   });
 
   it("un fichier abîmé fait échouer l'essai", () => {
