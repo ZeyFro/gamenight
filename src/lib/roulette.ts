@@ -11,6 +11,7 @@ import { announceRouletteCancelled, announceRouletteReminder, announceRouletteRe
 import { enqueueRouletteDirectMessageEdits } from "@/lib/roulette-dm";
 import { createRouletteResultSession } from "@/lib/sessions";
 import { logger } from "@/lib/logger";
+import { rouletteCancelReceipt } from "@/lib/roulette-cancel";
 import { isRoulettePlayerFilterEnabled, pickWeightedRouletteCandidate } from "@/lib/roulette-draw";
 import type { Prisma, Roulette } from "@prisma/client";
 import { isReadOnlyMode } from "@/lib/read-only";
@@ -99,9 +100,10 @@ export async function cancelRoulette(rouletteId: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const scopedDb = scopedTransactionPrisma(tx, scope);
     await tx.$queryRaw`SELECT id FROM "Roulette" WHERE id = ${rouletteId} FOR UPDATE`;
-    const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, select: { status: true } });
+    const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, select: { status: true, createdById: true } });
     if (roulette?.status !== "OPEN") return;
     await scopedDb.roulette.update({ where: { id: rouletteId }, data: { status: "DONE" } });
+    await tx.creationIntent.create({ data: { ...rouletteCancelReceipt(roulette.createdById, rouletteId), resourceId: rouletteId } });
     await enqueueRouletteDirectMessageEdits(rouletteId, tx);
   });
 }

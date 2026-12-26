@@ -115,6 +115,21 @@ describe.skipIf(!TEST_DATABASE_URL)("roulette async (intégration Postgres)", { 
     expect(await resultGameOf(drawn.id)).toBe(game.id);
   });
 
+  it("annulée par son créateur : le motif reste après la date prévue (#1166)", async () => {
+    const { loadRouletteCancelReason } = await import("./roulette-cancel");
+    const [u1, u2] = [await makeUser(), await makeUser()];
+    const game = await makeGame(u1.id, 2, 4);
+    const proposals = [{ userId: u1.id, gameIds: [game.id] }, { userId: u2.id, gameIds: [game.id] }];
+    const past = new Date(Date.now() - 9 * 86_400_000);
+    const [cancelled, expired] = [await makeRoulette(proposals), await makeRoulette(proposals)];
+    await roulette.cancelRoulette(cancelled.id);
+    await db.roulette.updateMany({ data: { scheduledAt: past, deadline: past } });
+    await roulette.spinRoulette(expired.id);
+    const reason = async (id: string) => loadRouletteCancelReason(await db.roulette.findUniqueOrThrow({ where: { id } }), 2);
+    expect(await reason(cancelled.id)).toBe("annulée par son créateur");
+    expect(await reason(expired.id)).toBe("la date prévue est passée");
+  });
+
   describe("filtre nombre de joueurs", () => {
     /** 3 participants ; seul `any` (sans min/max) accepte 3 joueurs. */
     async function scenario() {

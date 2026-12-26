@@ -18,7 +18,7 @@ import { rouletteVetoRefusal } from "@/lib/roulette-veto";
 import { wallClockNow } from "@/lib/wallclock";
 import { cancelRouletteAction, forceSpinRouletteAction } from "@/app/roulette/actions";
 import { ConfirmSubmitButton } from "@/components/sessions/ConfirmSubmitButton";
-import { rouletteCancelReason } from "@/lib/roulette-draw";
+import { loadRouletteCancelReason } from "@/lib/roulette-cancel";
 import { pageMetadata } from "@/lib/page-title";
 import { ANNOUNCEMENT_REQUIRED_MESSAGE } from "@/lib/community-announcement-required";
 import { accessibleSessionWhere } from "@/lib/session-access";
@@ -114,7 +114,7 @@ export default async function RouletteDetailPage({
   let cancelReason = "";
   if (roulette.status === "DONE" && !roulette.resultGameId) {
     const entrants = await prisma.rouletteEntry.groupBy({ by: ["userId"], where: { rouletteId: id } });
-    cancelReason = rouletteCancelReason(entrants.length, roulette.scheduledAt <= wallClockNow());
+    cancelReason = await loadRouletteCancelReason(roulette, entrants.length);
   }
 
   let fullEntries: { userId: string; game: { id: string; name: string } }[] = [];
