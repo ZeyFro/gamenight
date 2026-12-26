@@ -7,6 +7,7 @@ import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { scopedPrismaForCommunity } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
 import { wallClockNow } from "@/lib/wallclock";
+import { isReadOnlyMode, pauseResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,11 +43,11 @@ export async function GET(request: Request) {
   if (!session) return json({ games: [], selectedGameId: null, todaySession: null });
   const voteInstanceId = sessionVoteInstanceId(actor.communityId, instanceId, session.id);
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  await scopedDb.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
+  if (!isReadOnlyMode()) await scopedDb.discordActivityGameVote.deleteMany({ where: { updatedAt: { lt: since } } });
   const games = await prisma.game.findMany({ where: { isCoop: true }, select: { id: true, name: true, coverUrl: true }, orderBy: { name: "asc" }, take: 40 });
   const votes = await scopedDb.discordActivityGameVote.groupBy({ by: ["gameId"], where: { instanceId: voteInstanceId, updatedAt: { gte: since } }, _count: { _all: true } });
   const counts = new Map(votes.map((vote) => [vote.gameId, vote._count._all]));
-  const own = await scopedDb.discordActivityGameVote.findUnique({ where: { instanceId_userId: { instanceId: voteInstanceId, userId: actor.userId } }, select: { gameId: true } });
+  const own = await scopedDb.discordActivityGameVote.findFirst({ where: { instanceId: voteInstanceId, userId: actor.userId, updatedAt: { gte: since } }, select: { gameId: true } });
   return json({ games: games.map((game) => ({ ...game, votes: counts.get(game.id) ?? 0 })), selectedGameId: own?.gameId ?? null, todaySession: session });
 }
 
@@ -92,6 +93,8 @@ async function todaySession(scopedDb: ReturnType<typeof scopedPrismaForCommunity
 }
 
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   const actor = await context(request);
   if (!actor) return json({ error: "unavailable" }, disabled() ? 404 : 401);
   let body: unknown;
