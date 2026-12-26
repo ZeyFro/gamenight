@@ -754,3 +754,7 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ### Mini-jeux J01 — 24 décembre 2026
 
 `MINI_GAMES_ENABLED` (éteint) : pages `/mini-jeux`, quiz du jour et duel de cartes, lien sur `/tower`. Migration `20261224120000_mini_games` à appliquer (verte) avant d'allumer. Le duel exige aussi `TCG_ENABLED` et des cartes actives. Détail : [MINI_JEUX.md](MINI_JEUX.md).
+
+## 25/12 : salle des trophées et statut du moment (V05)
+
+`PROFILE_HIGHLIGHTS_ENABLED` (éteint ; rôle web ; exige `V6_ENABLED` ; migration `20261224140000_profile_status`). Détail : [SALLE_TROPHEES_STATUT.md](SALLE_TROPHEES_STATUT.md).

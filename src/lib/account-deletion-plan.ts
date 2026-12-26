@@ -201,6 +201,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "UserPcConfig.userId": del("config PC facultative du profil"),
   "ProfileEntitlement.userId": del("droits cosmétiques du profil"),
   "ProfileCustomization.userId": del("personnalisation du profil"),
+  "ProfileStatus.userId": del("statut du moment"),
 };
 
 export type NonFkAction = "DELETE" | "KEEP" | "SCRUB" | "COVERED";
@@ -260,6 +261,8 @@ export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; c
   { model: "Idea", table: "Idea", columns: ["title", "body", "refusalReason"], max: { title: 80, body: 500, refusalReason: 300 } },
   // Note libre d'un signalement d'échange (VarChar 300) : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe.
   { model: "CardTradeReport", table: "CardTradeReport", columns: ["note"], max: { note: 300 } },
+  // Colonne VarChar : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe à la longueur de la colonne.
+  { model: "ProfileStatus", table: "ProfileStatus", columns: ["text"], max: { text: 80 } },
 ];
 
 /** Colonnes JSON libres où les chaînes sont réécrites (jamais les clés). */

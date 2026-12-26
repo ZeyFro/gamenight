@@ -314,6 +314,15 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
     }
   });
 
+  it("efface le pseudo du statut du moment des autres, même à sa longueur maximale", async () => {
+    const text = `${ALICE.discordName} me doit une revanche `.padEnd(80, "!");
+    await db.profileStatus.create({ data: { communityId: ids.A, userId: ids.bob, text, expiresAt: new Date(Date.now() + 86_400_000) } });
+    expect(await api.deleteAccount(ids.alice, { blobOps })).toMatchObject({ status: "deleted" });
+    const after = await db.profileStatus.findUniqueOrThrow({ where: { communityId_userId: { communityId: ids.A, userId: ids.bob } } });
+    expect(after.text).toMatch(/^Ancien membre me doit une revanche /);
+    expect(after.text).toHaveLength(80);
+  });
+
   it("conserve les contenus collectifs sans lien identifiant et efface le pseudo de leurs textes", async () => {
     await api.deleteAccount(ids.alice, { blobOps });
     expect(await db.session.findUnique({ where: { id: ids.s1 } })).toMatchObject({ createdById: ids.alice });

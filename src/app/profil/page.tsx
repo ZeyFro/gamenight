@@ -19,6 +19,8 @@ import { attendanceRatePercent } from "@/lib/session-attendance";
 import { plural } from "@/lib/plural";
 import { profilHrefForOnglet } from "@/lib/profil-onglets";
 import { V6Profile } from "@/components/v6/V6Profile";
+import { V6StatusEditor, V6StatusLine, V6TrophyRoom } from "@/components/v6/V6Highlights";
+import { isProfileHighlightsEnabled, loadTrophyRoom, readProfileStatus } from "@/lib/profile-highlights";
 import { V6ProfileAwards, V6ProfileOverview } from "@/components/v6/V6ProfileDetails";
 import { loadProfileV6 } from "@/lib/profile-v6";
 import { profileRewards, topGamesPlayed } from "@/lib/profile-v6-rules";
@@ -211,8 +213,10 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
   if (v6) {
     const played = topGamesPlayed(sessionResults);
     const covers = played.length > 0 ? await prisma.game.findMany({ where: { id: { in: played.map((game) => game.id) } }, select: { id: true, coverUrl: true } }) : [];
+    const [status, room] = isProfileHighlightsEnabled() ? await Promise.all([readProfileStatus(user.id, user.id), loadTrophyRoom(user.id, user.id)]) : [null, null];
     return (
       <V6Profile
+        highlights={room ? { status: <V6StatusLine status={status} />, editor: <V6StatusEditor status={status} />, trophies: <V6TrophyRoom room={room} own /> } : undefined}
         identity={v6.identity}
         xpLifetime={user.xpLifetime}
         showcase={v6.showcase}

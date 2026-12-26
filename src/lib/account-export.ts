@@ -26,6 +26,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "UserProfileEffectsPreference.userId",
   "UserPcConfig.userId",
   "ProfileCustomization.userId",
+  "ProfileStatus.userId",
   "ProfileEntitlement.userId",
   "UserNotificationPreference.userId",
   "UserNotificationChannelPreference.userId",

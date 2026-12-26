@@ -23,6 +23,7 @@ describe("profileRewards", () => {
     );
     expect(rewards).toHaveLength(5);
     expect(rewards.every(({ progress, unlocked }) => progress === null && !unlocked)).toBe(true);
+    expect(rewards.filter(({ open }) => !open).map(({ id }) => id)).toEqual(["off"]);
   });
 });
 

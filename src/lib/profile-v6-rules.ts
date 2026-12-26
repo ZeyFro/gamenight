@@ -9,6 +9,8 @@ export interface ProfileReward {
   name: string;
   how: string;
   unlocked: boolean;
+  /** `false` : badge désactivé, qui ne se gagne plus. */
+  open: boolean;
   /** Progression réelle, bornée au seuil ; `null` quand l'app ne la mesure pas : on dit seulement « obtenu » ou non. */
   progress: { done: number; total: number } | null;
 }
@@ -30,6 +32,7 @@ export function profileRewards(badges: readonly BadgeRow[], unlocked: ReadonlySe
       name: badgeLabel(badge.name),
       how: badge.description,
       unlocked: unlocked.has(badge.id),
+      open: badge.active,
       progress: measured ? { done: Math.min(total, Math.max(0, value)), total } : null,
     };
   });

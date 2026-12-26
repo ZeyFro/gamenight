@@ -3,6 +3,8 @@ import { canViewPote } from "@/lib/community-isolation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { todayDateOnly } from "@/lib/wallclock";
+import { V6TrophyRoom } from "@/components/v6/V6Highlights";
+import { loadTrophyRoom } from "@/lib/profile-highlights";
 import { AvailabilityView } from "@/components/AvailabilityView";
 import { listVisibleGameLevels } from "@/lib/game-levels";
 import { GAME_LEVEL_LABELS } from "@/lib/game-levels-rules";
@@ -40,6 +42,7 @@ export default async function PoteDisposPage({
   // Multi-communautés (PR4) : contrôle répété dans chaque page (voir tierlist).
   if (!(await canViewPote(user.id, id))) notFound();
 
+  const trophies = await loadTrophyRoom(user.id, id);
   const today = todayDateOnly();
   const [gameLevels, importedRanks, weeklySlots, overrides] = await Promise.all([
     listVisibleGameLevels(user.id, id),
@@ -59,6 +62,7 @@ export default async function PoteDisposPage({
 
   return <>
     <AvailabilityView weeklySlots={weeklySlots} overrides={overrides} />
+    {trophies && <div className="mt-6"><V6TrophyRoom room={trophies} /></div>}
     {gameLevels.length > 0 && <section aria-labelledby="game-levels-title" className="mt-6 grid gap-2">
       <h2 id="game-levels-title" className="font-semibold text-foreground">Niveaux de jeu</h2>
       <ul className="grid gap-1 text-sm">
