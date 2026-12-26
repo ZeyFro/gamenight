@@ -25,10 +25,12 @@ export function AssistantView({ initialDraft, initialError, form }: { initialDra
   useEffect(() => {
     const saved = sessionStorage.getItem(ASSISTANT_PREFILL_KEY);
     if (!saved) return;
-    sessionStorage.removeItem(ASSISTANT_PREFILL_KEY);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- `sessionStorage` n'existe pas au rendu serveur.
     setText(saved.slice(0, ASSISTANT_MAX_LENGTH));
     input.current?.focus();
+    // Effacée après coup seulement : le fondu entre deux pages monte la nouvelle page deux fois, et la seconde doit encore la lire.
+    const forget = setTimeout(() => sessionStorage.removeItem(ASSISTANT_PREFILL_KEY), 1000);
+    return () => clearTimeout(forget);
   }, []);
 
   // Une nouvelle réponse reçoit le focus : le clavier et le lecteur d'écran continuent là où il se passe quelque chose.
