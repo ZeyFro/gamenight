@@ -30,7 +30,7 @@ export default function AuditClient(){
   }catch(e){setProblem(e instanceof Error?e.message:"Erreur d'export");}
   finally{setBusy(false);}
  }
- return <main style={{maxWidth:980,margin:"2rem auto",padding:24}}>
+ return <div style={{maxWidth:980,margin:"2rem auto",padding:24}}>
   <h1>🔎 The Tower — Audit réel des salons</h1>
   <p>Lecture seule. Analyse les thèmes des messages récents et les épinglés, sans exporter les noms des membres ni le texte des conversations. Les salons protégés, NSFW et ceux à permissions particulières, y compris dans leur catégorie, sont inventoriés sans lire leur contenu. Cette précaution peut aussi exclure des salons publics.</p>
   <p>{summary?.totalGuildChannels??"—"} salons et catégories inventoriés, dont {summary?.totalTextChannels??"—"} salons texte • {summary?.pageCount??"—"} pages d’analyse</p>
@@ -47,5 +47,5 @@ export default function AuditClient(){
   <ul>{(summary?.channels||[]).map(c=><li key={c.id}><strong>{c.category} / {c.name}</strong> — {c.sampleSkipped ? "contenu sensible non lu (métadonnées uniquement)" : `${c.sampledMessages} messages échantillonnés, ${c.pinnedCount} épinglés`}. Services détectés : {(c.serviceEvidence||[]).join(", ")||"—"} • Bots : {(c.botNames||[]).join(", ")||"—"} • Thèmes : {c.recentContentPatterns.slice(0,6).map(x=>x.word).join(", ")}</li>)}</ul>
   <p>Les indices proviennent des derniers messages accessibles, pas de la configuration interne des bots. Les salons protégés et les permissions individuelles sont signalés pour éviter de casser les tickets, sanctions et historiques.</p>
   <p>Transmets ensuite le fichier JSON téléchargé dans cette conversation pour identifier les doublons et préserver les salons utiles.</p>
- </main>;
+ </div>;
 }

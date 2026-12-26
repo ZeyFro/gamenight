@@ -37,7 +37,7 @@ export default async function TowerSeasonPodiumPage() {
   const teams = communityId ? await getTowerTeamStandings({ userId: user.id, communityId }) : null;
   const weekly = communityId ? await getTowerWeeklyRecap({ userId: user.id, communityId }) : null;
   const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
-  return <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <Link href="/tower" className="text-sm text-accent underline-offset-4 hover:underline">← The Tower</Link>
     <header>
       <h1 className="text-3xl font-bold text-foreground">Palmarès de la dernière saison</h1>
@@ -89,7 +89,7 @@ export default async function TowerSeasonPodiumPage() {
       <TeamStandingList title={teams.season.name} teams={teams.seasonTeams} />
       <TeamStandingList title="Depuis toujours" teams={teams.allTimeTeams} />
     </Card> : null}
-  </main>;
+  </div>;
 }
 
 function TeamStandingList({ title, teams }: { title: string; teams: readonly TowerTeamStanding[] }) {

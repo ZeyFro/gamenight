@@ -24,7 +24,7 @@ export default async function SupportWallPage() {
   const wall = await loadSupportWall(communityId);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <div>
         <h1 className="text-xl font-semibold text-foreground sm:text-2xl">💜 Mur des soutiens</h1>
         <p className="mt-1 text-sm text-muted">
@@ -54,6 +54,6 @@ export default async function SupportWallPage() {
           {BOOSTER_FORBIDDEN.map((item) => <li key={item}>{item}</li>)}
         </ul>
       </Card>
-    </main>
+    </div>
   );
 }

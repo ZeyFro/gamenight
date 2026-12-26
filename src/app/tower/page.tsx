@@ -53,10 +53,10 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
 
   const communityId = await resolveActiveCommunityId(user.id);
   if (!communityId) {
-    return <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    return <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-semibold text-foreground">The Tower</h1>
       <Card><p className="text-muted">Choisis une communauté active pour voir tes défis et ton classement.</p></Card>
-    </main>;
+    </div>;
   }
 
   const [community, membership, stats, challenges, leaderboard, teamStates, appealable, replacementOffer, towerProgress] = await Promise.all([
@@ -100,7 +100,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   const discordChannel = community?.discordGuildId && process.env.TOWER_DISCORD_CHANNEL_ID
     ? `https://discord.com/channels/${community.discordGuildId}/${process.env.TOWER_DISCORD_CHANNEL_ID}` : null;
 
-  return <main className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-8 sm:px-6 sm:py-12">
     <header className="rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/15 via-surface to-surface p-6 sm:p-9">
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">GameNight · {community?.name ?? "Communauté"}</p>
       <h1 className="mt-2 text-4xl font-bold text-foreground">The Tower</h1>
@@ -267,5 +267,5 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       </Card>
     </section>
     </>}
-  </main>;
+  </div>;
 }

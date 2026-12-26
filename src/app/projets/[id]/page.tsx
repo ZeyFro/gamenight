@@ -37,7 +37,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const attachable = project.isOrganizer ? await listAttachablePolls(user.id, communityId) : [];
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <Link href="/projets" className="text-sm text-accent underline-offset-4 hover:underline">← Projets</Link>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">{project.name}</h1>
@@ -178,6 +178,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </form>
         </>
       )}
-    </main>
+    </div>
   );
 }

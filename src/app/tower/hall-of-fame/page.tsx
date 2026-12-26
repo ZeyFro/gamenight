@@ -19,7 +19,7 @@ export default async function TowerHallOfFamePage() {
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
   const result = communityId ? await getTowerHallOfFame({ userId: user.id, communityId }) : null;
-  return <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <Link href="/tower/palmares" className="text-sm text-accent underline-offset-4 hover:underline">← Palmarès de la dernière saison</Link>
     <header>
       <h1 className="text-3xl font-bold text-foreground">Panthéon</h1>
@@ -39,5 +39,5 @@ export default async function TowerHallOfFamePage() {
       </li>)}
     </ol> : <Card><p className="text-muted">Aucun podium n’a encore été attribué. Le premier sera celui de la saison S1 · 2026-2027, à sa clôture le 1er avril 2027.</p></Card>)
       : <Card><p className="text-muted">Le Panthéon n’est pas disponible pour la communauté sélectionnée.</p></Card>}
-  </main>;
+  </div>;
 }

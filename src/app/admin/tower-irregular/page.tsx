@@ -30,7 +30,7 @@ export default async function TowerIrregularAdminPage({ searchParams }: { search
   if (!communityId) notFound();
   const [{ result }, data] = await Promise.all([searchParams, listTowerIrregularForStaff(user.id, communityId)]);
   if (data.status !== "LISTED") notFound();
-  return <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <Link href="/tower" className="text-sm text-accent underline-offset-4 hover:underline">← The Tower</Link>
     <header>
       <h1 className="text-2xl font-semibold text-foreground">Irregular · attribution manuelle</h1>
@@ -55,5 +55,5 @@ export default async function TowerIrregularAdminPage({ searchParams }: { search
         {data.log.map(entry => <li key={entry.id}>{moment.format(entry.createdAt)} · {entry.action === "GRANTED" ? "attribué à" : "retiré à"} {entry.displayName}{entry.actorName ? ` par ${entry.actorName}` : ""}</li>)}
       </ul> : <p className="mt-3 text-sm text-muted">Aucun mouvement pour l’instant.</p>}
     </Card>
-  </main>;
+  </div>;
 }

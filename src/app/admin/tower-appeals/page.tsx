@@ -18,20 +18,20 @@ export default async function TowerAppealsPage() {
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
-  if (!communityId) return <main className="mx-auto max-w-4xl px-4 py-8"><Card>Choisis une communauté active pour consulter la modération Tower.</Card></main>;
+  if (!communityId) return <div className="mx-auto max-w-4xl px-4 py-8"><Card>Choisis une communauté active pour consulter la modération Tower.</Card></div>;
 
   const [queue, community] = await Promise.all([
     getTowerChallengeStaffQueue({ communityId, userId: user.id }),
     prisma.community.findUnique({ where: { id: communityId }, select: { name: true, discordGuildId: true } }),
   ]);
   if (queue.status === "FORBIDDEN" || queue.status === "INVALID") notFound();
-  if (queue.status !== "STAFF_QUEUE") return <main className="mx-auto max-w-4xl px-4 py-8"><Card>La modération des défis Tower n’est pas accessible dans cette communauté.</Card></main>;
+  if (queue.status !== "STAFF_QUEUE") return <div className="mx-auto max-w-4xl px-4 py-8"><Card>La modération des défis Tower n’est pas accessible dans cette communauté.</Card></div>;
 
   const configuration = queue.viewerRole === "OWNER" ? await getTowerChallengeArbiterConfiguration({communityId,userId:user.id}) : null;
   const proofUrl = (channelId: string | null, messageId: string | null) => community?.discordGuildId && channelId && messageId && messageId !== "0"
     ? `https://discord.com/channels/${community.discordGuildId}/${channelId}/${messageId}` : null;
 
-  return <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <header>
       <p className="text-sm font-medium uppercase tracking-wide text-accent">{community?.name ?? "Communauté active"}</p>
       <h1 className="mt-1 text-3xl font-bold text-foreground">Modération des défis Tower</h1>
@@ -88,5 +88,5 @@ export default async function TowerAppealsPage() {
         </Card>;
       }) : <Card><p className="text-sm text-muted">Aucune contestation ouverte à traiter pour ton rôle.</p></Card>}
     </section>
-  </main>;
+  </div>;
 }
