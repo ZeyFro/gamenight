@@ -150,8 +150,15 @@ describe("attribution quotidienne des défis équipe", () => {
     expect(mocks.daily).toHaveBeenCalledTimes(100);
   });
 
-  it("ne compte pas une absence de défi comme une attribution réussie", async () => {
-    mocks.daily.mockResolvedValue({ status: "NO_CHALLENGE" });
+  it("une famille sans défi possible n'est pas une panne, et n'est pas comptée comme attribuée", async () => {
+    mocks.daily.mockResolvedValueOnce({ status: "NO_CHALLENGE" }).mockResolvedValueOnce({ status: "TEAM_CHALLENGE" });
+    expect(await assignDailyTowerTeamChallenges(new Date(Date.now() + 5000))).toEqual({ checked: 1, failed: 0, complete: true, noChallenge: 1 });
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it("un autre refus reste un échec, journalisé avec sa raison", async () => {
+    mocks.daily.mockResolvedValue({ status: "UNAVAILABLE" });
     expect(await assignDailyTowerTeamChallenges(new Date(Date.now() + 5000))).toEqual({ checked: 0, failed: 2, complete: false });
+    expect(mocks.error).toHaveBeenCalledWith("tower:team-daily", "Attribution refusée : UNAVAILABLE", expect.anything());
   });
 });
