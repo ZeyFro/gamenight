@@ -26,6 +26,13 @@ export function profileVisibilityWhere(): Prisma.UserWhereInput {
   return { NOT: { profileVisibility: { is: { visibility: "HIDDEN" } } } };
 }
 
+/** Texte du réglage (/potes). Le masquage ne cache que la découverte : les listes « inviter » gardent le nom, et le réglage le dit (#1173). */
+export function profileVisibilityText(visibility: ProfileVisibilityValue): string {
+  return visibility === "HIDDEN"
+    ? "Ton profil est masqué : les autres membres ne le trouvent pas dans Potes et ne peuvent pas ouvrir ta fiche. Ils peuvent quand même t’inviter à une soirée ou dans une famille : ton nom reste dans ces listes."
+    : "Ton profil est visible par les membres de ta communauté. Le masquer te retire de Potes, mais ton nom reste dans les listes d’invitation (soirées, familles).";
+}
+
 export async function getProfileVisibility(userId: string): Promise<ProfileVisibilityValue> {
   const row = await prisma.userProfileVisibility.findUnique({ where: { userId }, select: { visibility: true } });
   return row?.visibility ?? "COMMUNITY";
