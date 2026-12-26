@@ -146,7 +146,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "TeamChallenge.respondedById": keep(DECISION),
   "TeamChallenge.reportedById": keep(DECISION),
   "CommunityTeam.createdById": keep("famille avec d'autres membres : conservée, la relève du capitaine inactif s'applique"),
-  "CommunityTeam.captainId": keep("capitaine : la maintenance des capitaines inactifs reprend la main"),
+  "CommunityTeam.captainId": keep("capitaine : la main passe à la suppression (handOverDeletedCaptaincies)"),
   "CommunityTeamMember.userId": del("appartenance de la personne aux familles"),
   "TeamApplication.applicantId": del("candidatures de la personne"),
   "TeamApplication.decidedById": keep(DECISION),

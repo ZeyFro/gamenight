@@ -1,7 +1,7 @@
 import { enqueueLateRankRoleErasures, enqueueRankRoleErasures, readRankRoleErasures } from "@/lib/discord-rank-roles";
 import { externalSignal } from "@/lib/external-timeout";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
-import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
+import { dissolveEmptiedTeams, handOverDeletedCaptaincies, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
@@ -206,6 +206,7 @@ export async function deleteAccount(
       const emptied = await dissolveEmptiedTeams(tx, user.id, lastMemberTeams);
       dissolvedTeams = emptied.dissolved;
       add("CommunityTeamMember.dissolved", emptied.removed);
+      add("CommunityTeam.captainId", await handOverDeletedCaptaincies(tx, user.id, now));
 
       // Verrou des appartenances AVANT toute suppression : sans lui, un échange de cartes accepté au même instant s'interbloquait avec
       // l'effacement (et c'est parfois la suppression du compte qui échouait). L'autre écriture finit d'abord, les suivantes ne voient plus la personne.
