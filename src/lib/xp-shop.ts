@@ -151,7 +151,7 @@ export async function buyShopItem(userId: string, communityId: string, itemId: s
       where: { communityId, userId, key: itemId },
       select: { key: true, source: true, startsAt: true, expiresAt: true, revokedAt: true },
     });
-    if (resolveOwnedIds({ entitlements, now: new Date() }).has(itemId)) return "owned" as const;
+    if (resolveOwnedIds({ purchasedIds: [], entitlements, now: new Date() }).has(itemId)) return "owned" as const;
 
     const stats = await tx.communityMemberStats.findUniqueOrThrow({
       where: { communityId_userId: { communityId, userId } },
