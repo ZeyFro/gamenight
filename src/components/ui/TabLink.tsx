@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { LinkPending } from "@/components/ui/LinkPending";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /**
  * Lien d'onglet avec soulignement animé (polish visuel) — remplace le
@@ -27,8 +27,18 @@ export function TabLink({
   children: ReactNode;
   className?: string;
 }) {
+  const link = useRef<HTMLAnchorElement>(null);
+  // Sur téléphone la barre défile : l'onglet actif doit être visible sans geste (#1206). Seule la barre défile, jamais la page.
+  useEffect(() => {
+    const tab = link.current;
+    const bar = tab?.parentElement;
+    if (!active || !tab || !bar) return;
+    const [box, target] = [bar.getBoundingClientRect(), tab.getBoundingClientRect()];
+    bar.scrollLeft += target.left + target.width / 2 - (box.left + box.width / 2);
+  }, [active]);
   return (
     <Link
+      ref={link}
       href={href}
       aria-current={active ? "page" : undefined}
       className={`gn-tab relative shrink-0 px-3 py-3 text-sm font-medium transition-colors ${
