@@ -40,16 +40,29 @@ describe("carte d'amitié (R09)", () => {
     expect(sharedEveningDays(mine, theirs)).toEqual(["2026-01-10", "2026-03-01", "2026-03-02"]);
   });
 
+  it("#1075 : les soirées saisies le soir même comptent toutes, même à cheval sur minuit", () => {
+    // Vendredi 21 h saisie samedi 0 h 30, samedi 21 h saisie samedi 23 h 50, vendredi suivant saisi le soir même (heure d'hiver, Paris).
+    const rows = [
+      result("v1", "2026-01-09T21:00:00Z", "g", "2026-01-09T23:30:00Z"),
+      result("s1", "2026-01-10T21:00:00Z", "g", "2026-01-10T22:50:00Z"),
+      result("v2", "2026-01-16T21:00:00Z", "g", "2026-01-16T22:00:00Z"),
+    ];
+    expect(sharedEveningDays(rows, rows)).toEqual(["2026-01-09", "2026-01-10", "2026-01-16"]);
+    // Jouée en avance : prévue 23 h, saisie 22 h (heure de Paris).
+    const early = [result("e", "2026-01-09T23:00:00Z", "g", "2026-01-09T21:00:00Z")];
+    expect(sharedEveningDays(early, early)).toEqual(["2026-01-09"]);
+  });
+
   it("date future à la saisie = 0, jugée à l'heure de Paris", () => {
     const rows = (at: string, entered: string) => [result("s", at, "g", entered)];
     const count = (at: string, entered: string) => sharedEveningDays(rows(at, entered), rows(at, entered)).length;
     expect(count("2026-06-20T20:00:00Z", "2026-06-01T12:00:00Z")).toBe(0);
-    // 20 h à Paris en juin : saisi à 17 h 59 UTC (19 h 59 à Paris) c'est trop tôt, à 18 h 01 UTC c'est passé.
-    expect(count("2026-06-20T20:00:00Z", "2026-06-20T17:59:00Z")).toBe(0);
-    expect(count("2026-06-20T20:00:00Z", "2026-06-20T18:01:00Z")).toBe(1);
+    // 20 h à Paris en juin : la saisie ouvre 2 h avant, soit 18 h à Paris (16 h UTC).
+    expect(count("2026-06-20T20:00:00Z", "2026-06-20T15:59:00Z")).toBe(0);
+    expect(count("2026-06-20T20:00:00Z", "2026-06-20T16:00:00Z")).toBe(1);
   });
 
-  it("saisies groupées : un seul jour compté par jour de saisie, le même pour les deux", () => {
+  it("saisies en retard groupées : un seul jour compté par jour de saisie, le même pour les deux", () => {
     const batch = Array.from({ length: 36 }, (_, i) => result(`b${i}`, new Date(Date.UTC(2026, 0, i + 1, 20)).toISOString(), "g", "2026-03-01T10:00:00Z"));
     expect(sharedEveningDays(batch, batch)).toEqual(["2026-02-05"]);
     // Résultats du même enregistrement à cheval sur minuit (Paris) : la saisie la plus tardive fait foi, dans les deux sens.

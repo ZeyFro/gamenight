@@ -26,32 +26,41 @@ export function friendTierIndex(evenings: number): number {
 export type PlayedResult = { sessionId: string | null; gameId: string | null; at: Date | null; enteredAt: Date };
 
 const dayOf = (wall: Date) => wall.toISOString().slice(0, 10);
+const HOUR = 60 * 60 * 1000;
+/** Une soirée jouée en avance : résultats acceptés jusqu'à ce délai avant l'heure prévue. */
+const EARLY_ENTRY_MS = 2 * HOUR;
+/** Saisie « à temps » : le soir même ou le lendemain, au plus ce délai après l'heure prévue. */
+const ON_TIME_MS = 24 * HOUR;
 
 /**
  * Jours (heure de Paris) où les deux ont un résultat à la MÊME soirée. Soirée effacée par le nettoyage (`sessionId` nul) :
  * reconnue par sa date et son jeu. Contre la fabrication de soirées, choix prudent :
- * - un résultat saisi avant la date de la soirée ne compte pas ;
- * - au plus un jour compté par jour de saisie (le plus récent) ;
+ * - un résultat saisi plus de 2 h avant l'heure prévue ne compte pas ;
+ * - saisies en retard (plus de 24 h après) : au plus un jour compté par jour de saisie (le plus récent) ;
  * - un jour de soirée compte une fois.
  */
 export function sharedEveningDays(mine: readonly PlayedResult[], theirs: readonly PlayedResult[]): string[] {
   const played = (rows: readonly PlayedResult[]) => rows.flatMap((row) => {
     const entered = toWallClock(row.enteredAt);
-    if (!row.at || row.at >= entered) return [];
-    return [{ key: row.sessionId ?? `${row.at.getTime()}:${row.gameId}`, day: dayOf(row.at), entryDay: dayOf(entered) }];
+    if (!row.at || row.at.getTime() - entered.getTime() > EARLY_ENTRY_MS) return [];
+    return [{ key: row.sessionId ?? `${row.at.getTime()}:${row.gameId}`, at: row.at, entered }];
   });
-  const other = new Map(played(theirs).map((row) => [row.key, row.entryDay]));
-  const shared = played(mine).flatMap(({ key, day, entryDay }) => {
-    const theirDay = other.get(key);
+  const other = new Map(played(theirs).map((row) => [row.key, row.entered]));
+  const shared = played(mine).flatMap(({ key, at, entered }) => {
+    const theirEntry = other.get(key);
+    if (!theirEntry) return [];
     // La plus tardive des deux saisies : les deux amis obtiennent ainsi le même compte.
-    return theirDay ? [{ day, entryDay: theirDay > entryDay ? theirDay : entryDay }] : [];
+    const last = theirEntry > entered ? theirEntry : entered;
+    return [{ day: dayOf(at), lateEntryDay: last.getTime() - at.getTime() > ON_TIME_MS ? dayOf(last) : "" }];
   });
   const days = new Set<string>();
-  const entries = new Set<string>();
-  for (const { day, entryDay } of shared.sort((a, b) => b.day.localeCompare(a.day) || a.entryDay.localeCompare(b.entryDay))) {
-    if (days.has(day) || entries.has(entryDay)) continue;
+  const lateEntries = new Set<string>();
+  // Les saisies à temps ("") d'abord : elles ne consomment pas le quota des saisies en retard.
+  shared.sort((a, b) => Number(a.lateEntryDay !== "") - Number(b.lateEntryDay !== "") || b.day.localeCompare(a.day) || a.lateEntryDay.localeCompare(b.lateEntryDay));
+  for (const { day, lateEntryDay } of shared) {
+    if (days.has(day) || lateEntries.has(lateEntryDay)) continue;
     days.add(day);
-    entries.add(entryDay);
+    if (lateEntryDay) lateEntries.add(lateEntryDay);
   }
   return [...days].sort();
 }
