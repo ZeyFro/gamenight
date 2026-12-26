@@ -324,3 +324,60 @@ describe("assistant — recette", () => {
     expect(draft("soirée Paul ne vient pas vendredi 21h")).toMatchObject({ date: "2026-12-25", guestIds: [] });
   });
 });
+
+describe("assistant — jour refusé seul et fêtes (#1167)", () => {
+  const days = (text: string, now = THURSDAY) => choices(text, now).map((list) => list.map((choice) => choice.slice(0, 10)));
+
+  it.each(["soirée sauf vendredi 21h", "soirée pas vendredi 21h", "soirée sauf le vendredi"])("demande un autre jour : %s", (text) => {
+    expect(draft(text)).toMatchObject({ date: null, gameId: null, notes: [] });
+    const [first] = draft(text).questions;
+    expect(first).toMatchObject({ kind: "when", text: "Quel jour ?" });
+    expect(first.choices.map((c) => c.date)).not.toContain("2026-12-25");
+    expect(first.choices.length).toBeGreaterThan(0);
+  });
+
+  it("« pas ce soir » ne prépare pas ce soir", () => {
+    expect(draft("soirée pas ce soir 21h").date).toBeNull();
+    expect(draft("soirée pas ce soir 21h").questions[0].choices.map((c) => c.date)).not.toContain("2026-12-24");
+  });
+
+  it("demande quel réveillon, puis quel soir du nouvel an", () => {
+    expect(draft("réveillon 21h")).toMatchObject({ date: null, gameId: null, notes: [] });
+    expect(days("réveillon 21h")).toEqual([["2026-12-24", "2026-12-31"]]);
+    expect(draft("nouvel an 21h")).toMatchObject({ date: null, gameId: null, notes: [] });
+    expect(days("nouvel an 21h")).toEqual([["2026-12-31", "2027-01-01"]]);
+  });
+
+  it.each([
+    ["soirée réveillon du nouvel an 21h", "2026-12-31 21:00"],
+    ["soirée de la Saint-Sylvestre 21h", "2026-12-31 21:00"],
+    ["soirée veille du jour de l'an 21h", "2026-12-31 21:00"],
+    ["soirée le jour de l'an 21h", "2027-01-01 21:00"],
+  ])("comprend la fête précisée : %s", (text, expected) => {
+    expect(when(text)).toBe(expected);
+    expect(draft(text).notes).toEqual([]);
+  });
+
+  it("après Noël, « réveillon » est celui du 31", () => {
+    expect(when("réveillon 21h", at(2026, 12, 26, 15))).toBe("2026-12-31 21:00");
+  });
+});
+
+describe("assistant — groupe entier et demande de ne pas créer (#1160)", () => {
+  it.each(["avec tout le monde", "avec toute l'équipe", "avec les potes", "avec mes amis", "avec tous", "et invite tout le monde"])("dit qu'il n'invite personne : %s", (text) => {
+    const result = draft(`soirée le 05/01/2027 à 21h ${text}`);
+    expect(result.guestIds).toEqual([]);
+    expect(result.notes).toEqual([expect.stringContaining("une à une")]);
+  });
+
+  it.each([
+    "ne crée pas de soirée le 05/01/2027 à 21h", "ne pas créer la soirée du 05/01/2027 à 21h", "n'organise rien le 05/01/2027 à 21h",
+    "pas de soirée le 05/01/2027 à 21h", "surtout ne prépare aucune soirée le 05/01/2027 à 21h",
+  ])("ne laisse rien créer : %s", (text) => {
+    expect(draft(text).notes).toContainEqual(expect.stringContaining("ne pas créer"));
+  });
+
+  it.each(["soirée avec Paul le 05/01/2027 à 21h", "n'oublie pas de créer la soirée le 05/01/2027 à 21h", "soirée le 05/01/2027 à 21h avec Paul, pas de stress"])("ne doute pas sans raison : %s", (text) => {
+    expect(draft(text).notes.join(" ")).not.toMatch(/ne pas créer|tout un groupe/);
+  });
+});
