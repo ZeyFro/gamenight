@@ -94,14 +94,16 @@ async function main() {
   return EXIT.OK;
 }
 
+// `process.exitCode` et non `process.exit` : sous Linux, un tube est asynchrone et `exit` couperait la fin de la sortie.
 main().then(
-  (code) => process.exit(code),
+  (code) => { process.exitCode = code; },
   (error) => {
     if (error instanceof RefusalError) {
       console.error(redact(`REFUSÉ : ${error.message}`, secrets));
-      process.exit(error.exitCode);
+      process.exitCode = error.exitCode;
+      return;
     }
     console.error(redact(`ERREUR INATTENDUE : ${error?.message ?? error}`, secrets));
-    process.exit(EXIT.UNEXPECTED);
+    process.exitCode = EXIT.UNEXPECTED;
   },
 );
