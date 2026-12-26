@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { APP_UPDATES, getAppUpdates, isWhatsNewWindowEnabled, visibleAppUpdates, type AppUpdate } from "./app-updates";
 
 afterEach(() => vi.unstubAllEnvs());
-const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED", "SEASON_PASS_ENABLED", "IDEA_BOX_ENABLED"];
+const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED", "SEASON_PASS_ENABLED", "IDEA_BOX_ENABLED",
+  "POTES_FRIENDS_ENABLED", "CARD_TRADES_ENABLED", "MINI_GAMES_ENABLED", "FACTION_WAR_ENABLED", "ASSISTANT_ENABLED", "PROFILE_HIGHLIGHTS_ENABLED", "FRIEND_CARD_ENABLED", "APP_THEMES_ENABLED", "YEAR_RECAP_ENABLED"];
 const light = (...on: string[]) => { for (const name of FLAGS) vi.stubEnv(name, on.includes(name) ? "true" : ""); };
 const WINDOW = FLAGS.slice(0, 3);
 const OLD = new Date("2026-01-01T00:00:00Z");
-const hrefs = () => getAppUpdates(OLD)?.updates[0].cards.map(({ href }) => href);
+const hrefs = (familiesOpen = true) => getAppUpdates(OLD, familiesOpen)?.updates[0].cards.map(({ href }) => href);
 
 describe("interrupteur", () => {
   it("exige exactement `true` et la V6 allumée", () => {
@@ -34,7 +35,20 @@ describe("cartes affichées", () => {
     light(...WINDOW, "IDEA_BOX_ENABLED");
     expect(hrefs()).toEqual(["/apparence", "/profil", "/idees"]);
     light(...FLAGS);
-    expect(hrefs()).toEqual(["/apparence", "/cartes", "/cartes/atelier", "/missions", "/profil/boutique", "/profil", "/pass", "/idees"]);
+    expect(hrefs()).toEqual(["/apparence", "/cartes", "/cartes/atelier", "/missions", "/profil/boutique", "/profil", "/pass", "/idees",
+      "/cartes/echanges", "/mini-jeux", "/factions", "/assistant", "/profil#trophees", "/potes", "/apparence#themes", "/bilan"]);
+  });
+  it("« guerre des factions » : jamais sur un serveur aux familles fermées (#1165)", () => {
+    light(...WINDOW, "FACTION_WAR_ENABLED");
+    expect(hrefs()).toContain("/factions");
+    expect(hrefs(false)).not.toContain("/factions");
+    expect(getAppUpdates(OLD)?.updates[0].cards.map(({ href }) => href)).not.toContain("/factions");
+  });
+  it("une carte qui en exige deux reste cachée s'il en manque une", () => {
+    light(...WINDOW, "CARD_TRADES_ENABLED", "TCG_ENABLED");
+    expect(hrefs()).not.toContain("/cartes/echanges");
+    light(...WINDOW, "FRIEND_CARD_ENABLED");
+    expect(hrefs()).not.toContain("/potes");
   });
   it("saute une mise à jour sans carte visible et n'envoie pas l'interrupteur au navigateur", () => {
     const update = (id: string, requires?: "cards"): AppUpdate => ({ id, publishedAt: "2026-12-23T23:30:00.000Z", title: id, intro: "", cards: [{ title: "a", text: "b", href: "/", icon: "profil", requires }] });
@@ -64,9 +78,9 @@ it("liste : identifiants et dates uniques, de la plus récente à la plus ancien
 });
 
 it("chaque carte mène à une page de l'app", () => {
-  // Pages livrées par #1032 et #1034, à fusionner avant cette PR.
-  const pending = ["/pass", "/idees"];
-  const missing = APP_UPDATES.flatMap(({ cards }) => cards.map(({ href }) => href)).filter((href) => !existsSync(`src/app${href}/page.tsx`));
+  // Pages livrées par #1034, #1042, #1046, #1047 et #1055, à fusionner avant d'allumer leurs interrupteurs.
+  const pending = ["/idees", "/cartes/echanges", "/assistant", "/factions", "/mini-jeux"];
+  const missing = APP_UPDATES.flatMap(({ cards }) => cards.map(({ href }) => href.split("#")[0])).filter((href) => !existsSync(`src/app${href}/page.tsx`));
   expect(missing.filter((href) => !pending.includes(href))).toEqual([]);
 });
 
@@ -76,7 +90,7 @@ it("aucun appel Discord ni lecture en base", () => {
   }
 });
 
-it("la mise à jour V6 est datée du 24 décembre 2026, heure de Paris", () => {
+it("la mise à jour V6 est datée du 1er janvier 2027, jour du lancement", () => {
   light(...WINDOW);
-  expect(getAppUpdates(OLD)?.updates.find(({ id }) => id === "2026-12-v6")).toMatchObject({ day: "2026-12-24", dateLabel: "24 décembre 2026" });
+  expect(getAppUpdates(OLD)?.updates.find(({ id }) => id === "2026-12-v6")).toMatchObject({ day: "2027-01-01", dateLabel: "1er janvier 2027" });
 });
