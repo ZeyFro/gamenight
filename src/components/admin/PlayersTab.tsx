@@ -12,7 +12,7 @@ import {
   type AdminPlayerDetail,
 } from "@/lib/admin-xp";
 import { XP_REASON_LABELS } from "@/lib/xp-reason-labels";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatInstantFr } from "@/lib/wallclock";
 import type { XpReason } from "@prisma/client";
 import { plural } from "@/lib/plural";
 
@@ -154,7 +154,7 @@ function PlayerCard({ detail, communityId, communityName }: { detail: AdminPlaye
                       </Badge>
                     )}
                   </p>
-                  <p className="text-xs text-muted">{formatDateTimeFr(event.createdAt)}</p>
+                  <p className="text-xs text-muted">{formatInstantFr(event.createdAt)}</p>
                 </div>
                 <span className={`shrink-0 font-medium ${event.amount < 0 ? "text-destructive" : "text-foreground"}`}>
                   {signed(event.amount)}
@@ -178,7 +178,7 @@ function PlayerCard({ detail, communityId, communityName }: { detail: AdminPlaye
                   {adjustment.adminName}
                 </p>
                 <p className="text-xs text-muted">
-                  {formatDateTimeFr(adjustment.createdAt)}
+                  {formatInstantFr(adjustment.createdAt)}
                   {adjustment.reason ? ` · ${adjustment.reason}` : ""}
                 </p>
               </li>

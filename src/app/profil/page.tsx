@@ -7,7 +7,7 @@ import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { prisma } from "@/lib/prisma";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
-import { formatDateTimeFr, nowMs, wallClockNow } from "@/lib/wallclock";
+import { formatDateTimeFr, formatInstantFr, nowMs, wallClockNow } from "@/lib/wallclock";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -360,7 +360,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
         <Card>
           {lastActivity ? (
             <p className="text-sm text-foreground">
-              {XP_REASON_LABELS[lastActivity.reason]} · {formatDateTimeFr(lastActivity.createdAt)}{" "}
+              {XP_REASON_LABELS[lastActivity.reason]} · {formatInstantFr(lastActivity.createdAt)}{" "}
               <span className="text-muted">({lastActivity.amount > 0 ? `+${lastActivity.amount}` : lastActivity.amount} XP)</span>
             </p>
           ) : (

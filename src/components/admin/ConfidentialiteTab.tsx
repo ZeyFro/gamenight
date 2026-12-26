@@ -1,5 +1,5 @@
 import { listLegacyPublicSessionAnnounces } from "@/lib/legacy-discord-announces";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatDateTimeFr, formatInstantFr } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { plural } from "@/lib/plural";
@@ -88,7 +88,7 @@ export async function ConfidentialiteTab({ userId }: { userId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">{roleLabel(entry.role)}</Badge>
                 <span className="text-muted">{operationLabel(entry.operation)}</span>
-                {entry.sentAt && <span className="text-muted">{formatDateTimeFr(entry.sentAt)}</span>}
+                {entry.sentAt && <span className="text-muted">{formatInstantFr(entry.sentAt)}</span>}
               </div>
               <p className="text-foreground">
                 Soirée {entry.sessionId}
