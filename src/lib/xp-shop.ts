@@ -4,6 +4,7 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { isProfileCustomizationEnabled, profileShopPrice } from "@/lib/profile-cosmetics";
+import { resolveOwnedIds } from "@/lib/profile-customization";
 
 // Défaut Prisma : 5 s, puis erreur 500 à l'expiration ; même marge que les autres transactions interactives.
 const SHOP_TX_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
@@ -145,6 +146,12 @@ export async function buyShopItem(userId: string, communityId: string, itemId: s
       where: { communityId_userId_itemId: { communityId, userId, itemId } },
     });
     if (owned) return "owned" as const;
+    // Gagné ou attribué (droit actif) : déjà possédé, comme à la boutique de la semaine. Jamais de paiement.
+    const entitlements = await tx.profileEntitlement.findMany({
+      where: { communityId, userId, key: itemId },
+      select: { key: true, source: true, startsAt: true, expiresAt: true, revokedAt: true },
+    });
+    if (resolveOwnedIds({ purchasedIds: [], entitlements, now: new Date() }).has(itemId)) return "owned" as const;
 
     const stats = await tx.communityMemberStats.findUniqueOrThrow({
       where: { communityId_userId: { communityId, userId } },
