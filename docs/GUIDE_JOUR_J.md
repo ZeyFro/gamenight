@@ -1011,7 +1011,17 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Si ça échoue :** `abîmée ou incomplète` : prends la sauvegarde précédente dans la liste.
 
-### 99. Restaurer pour de vrai
+### 99. Vérifier la place libre
+
+```sh
+df -h /
+```
+
+**Tu dois voir :** la colonne `Avail` (place libre) au moins égale au double de la `Taille de la base actuelle` annoncée à l'étape 98.
+
+**Si ça échoue :** il manque de la place : ne lance pas l'étape suivante, envoie les deux chiffres à Claude.
+
+### 100. Restaurer pour de vrai
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/restaurer.sh --fichier=FICHIER_CHOISI --executer --confirmation="REMPLACER gamenight"
@@ -1019,9 +1029,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `BASE RESTAURÉE`. La base d'avant est gardée dans un fichier `avant-restauration-…`.
 
-**Si ça échoue :** `REFUS` : rien n'a été changé. Lis la phrase et envoie-la à Claude.
+**Si ça échoue :** `REFUS` ou `ÉCHEC` : la base actuelle n'a pas été touchée. Pour toute autre erreur, ne relance rien. Dans les deux cas, envoie tout le message à Claude.
 
-### 100. Mettre la base à la version du code
+### 101. Mettre la base à la version du code
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma migrate deploy
@@ -1031,7 +1041,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma
 
 **Si ça échoue :** `error` : ne redémarre pas l'application, envoie le message à Claude.
 
-### 101. Redémarrer l'application
+### 102. Redémarrer l'application
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
