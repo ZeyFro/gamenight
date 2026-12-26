@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.hoisted(() => vi.fn());
@@ -15,6 +16,16 @@ const form = { games: [], potes: [], teamOptions: [], minDate: "2026-12-26", vis
 
 describe("barre « Que veux-tu faire ? »", () => {
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it("avant le chargement du JavaScript : ni envoi possible, ni phrase dans l'adresse (#1129)", () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<V6AskBar />);
+    // Bouton inactif : ni clic ni touche Entrée n'envoient le formulaire. Sans `name`, rien ne peut entrer dans l'adresse.
+    expect(page.querySelector("button[type=submit]")).toHaveProperty("disabled", true);
+    expect(page.querySelector("[name]")).toBeNull();
+    render(<V6AskBar />);
+    expect(screen.getByRole("button")).toHaveProperty("disabled", false);
+  });
 
   it("ouvre /assistant avec le texte rempli, sans rien envoyer ni le mettre dans l'adresse", () => {
     render(<V6AskBar />);
