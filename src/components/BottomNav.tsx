@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { PLUS_ICON, PLUS_LINKS, featureLinks, isNavLinkActive, pathMatches, visibleNavLinks, type NavFeatures } from "@/components/nav-links";
+import { PLUS_ICON, featureLinks, isNavLinkActive, pathMatches, plusLinks, visibleNavLinks, type NavFeatures } from "@/components/nav-links";
 import { LinkPending } from "@/components/ui/LinkPending";
 import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
 
@@ -16,10 +16,10 @@ import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
 export function BottomNav({ towerLink = false, features = {}, whatsNewLatestAt = null }: { towerLink?: boolean; features?: NavFeatures; whatsNewLatestAt?: string | null }) {
   const pathname = usePathname();
   const links = visibleNavLinks(towerLink);
-  const plusLinks = [...featureLinks(features), ...PLUS_LINKS];
+  const moreLinks = [...featureLinks(features), ...plusLinks(features.boosters)];
   const sectionActive = links.some((link) => isNavLinkActive(pathname, link));
   // « Plus » n'est actif que sur ses propres pages (Guide, Soutiens, Classement des jeux), jamais sur celles d'une section.
-  const plusActive = !sectionActive && plusLinks.some(({ href }) => pathMatches(pathname, href));
+  const plusActive = !sectionActive && moreLinks.some(({ href }) => pathMatches(pathname, href));
   const cell = "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] leading-tight font-medium transition-colors";
   const bar = <span aria-hidden="true" className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent" />;
   const PlusIcon = PLUS_ICON;
@@ -71,7 +71,7 @@ export function BottomNav({ towerLink = false, features = {}, whatsNewLatestAt =
               <Dialog.Title className="mb-2 text-sm font-semibold">Plus</Dialog.Title>
               <Dialog.Description className="sr-only">Autres pages de GameNight.</Dialog.Description>
               <nav aria-label="Plus de pages">
-                {plusLinks.map(({ href, label, icon: Icon }) => (
+                {moreLinks.map(({ href, label, icon: Icon }) => (
                   <Dialog.Close asChild key={href}>
                     <Link
                       href={href}
