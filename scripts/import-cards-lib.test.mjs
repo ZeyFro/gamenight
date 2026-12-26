@@ -160,7 +160,7 @@ describe("import-cards : validation", () => {
     const { problems, warnings } = validate();
     expect(problems).toEqual([]);
     expect(warnings).toHaveLength(4);
-    expect(warnings.join("\n")).toMatch(/répartition 13\/8\/4\/3\/1\/1 différente de 14\/8\/4\/3\/1\/0/);
+    expect(warnings.join("\n")).toMatch(/répartition 13\/8\/4\/3\/1 différente de 14\/8\/4\/3\/1 /);
   });
 
   it("refuse un JSON illisible, vide ou non tabulaire, une entrée qui n'est pas un objet ; tolère la marque de Windows", () => {

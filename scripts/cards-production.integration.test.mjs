@@ -1,9 +1,14 @@
 import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { assertLocalTestDatabase } from "../src/lib/test-local-database";
 import { targetLabel } from "./cards-production-lib.mjs";
 import { parseTarget } from "./db-migrate-lib.mjs";
+import { fakeGame } from "./preparer-cartes-fixtures.mjs";
+import { prepare } from "./preparer-cartes-lib.mjs";
 
 // Le vrai script, avec le vrai fichier Minecraft et ses vraies images, sur le PostgreSQL de test.
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -25,8 +30,9 @@ describe.skipIf(!TEST_DATABASE_URL)("cards-production : script réel (Postgres l
     await db.card.createMany({ data: [{ code: "zz-001", name: "Autre", rarity: "COMMON", setCode: "autre", active: true }, { code: "zz-002", name: "Autre 2", rarity: "RARE", setCode: "autre", active: false }] });
   }, 30_000);
 
-  const run = (env = {}) => {
-    const result = spawnSync(process.execPath, ["scripts/cards-production.mjs"], {
+  const run = (env = {}, cwd = process.cwd()) => {
+    const result = spawnSync(process.execPath, [resolve("scripts/cards-production.mjs")], {
+      cwd,
       env: { PATH: process.env.PATH, CARDS_PRODUCTION_DATABASE_URL: TEST_DATABASE_URL, ...env }, encoding: "utf8",
     });
     return { status: result.status, output: result.stdout + result.stderr };
@@ -142,5 +148,89 @@ describe.skipIf(!TEST_DATABASE_URL)("cards-production : script réel (Postgres l
     const result = run({ CARDS_PRODUCTION_DATABASE_URL: `${"postgresql:"}//role-fictif:secret-fictif@127.0.0.1:1/gamenight_x` });
     expect(result.status).toBe(1);
     expect(result.output).not.toMatch(/role-fictif|secret-fictif|postgresql:|127\.0\.0\.1/);
+  }, 60_000);
+
+  it("plusieurs jeux à la suite, dont des Sommet à part : chaque lancement ne touche qu'au sien", async () => {
+    // Un faux dépôt : deux jeux préparés par le vrai script de préparation.
+    const root = mkdtempSync(join(tmpdir(), "cartes-prod-"));
+    try {
+      for (const [name, distribution] of [["gta-5", undefined], ["sommet", { Sommet: 2 }]]) {
+        mkdirSync(join(root, name));
+        await fakeGame(join(root, name), distribution);
+        await prepare({ folder: join(root, name), gameName: name, root });
+      }
+      const game = (jeu, action, phrase) => run({ CARDS_GAME: jeu, CARDS_ACTION: action, CARDS_CONFIRM_DATABASE: label, CARDS_CONFIRM_ACTION: phrase }, root);
+      expect(load().status).toBe(0);
+      const minecraft = await versions("minecraft");
+
+      expect(game("gta-5", "essai", "").output).toContain("À créer : 30");
+      // La phrase d'un autre jeu ne vaut rien.
+      expect(game("gta-5", "importer", "IMPORTER MINECRAFT").status).toBe(2);
+      for (const [action, verb] of [["importer", "IMPORTER"], ["activer", "ACTIVER"]]) {
+        const result = game("gta-5", action, `${verb} GTA 5`);
+        expect(result.status, result.output).toBe(0);
+      }
+      expect(await db.card.count({ where: { setCode: "gta-5", active: true } })).toBe(30);
+      expect(await versions("minecraft")).toEqual(minecraft);
+
+      expect(game("sommet", "importer", "IMPORTER SOMMET").status).toBe(0);
+      expect(game("sommet", "activer", "ACTIVER SOMMET").output).toContain("2 cartes activées");
+      expect(await db.card.count({ where: { rarity: "SUMMIT", active: true } })).toBe(2);
+
+      // Désactiver ne demande pas le fichier : le retour arrière reste possible même s'il est cassé ou absent.
+      rmSync(join(root, "data"), { recursive: true, force: true });
+      expect(game("gta-5", "activer", "ACTIVER GTA 5").output).toContain("data/cartes/gta-5.json est absent");
+      expect(game("gta-5", "desactiver", "DESACTIVER GTA 5").output).toContain("30 cartes désactivées");
+      expect(await db.card.count({ where: { setCode: "sommet", active: true } })).toBe(2);
+      expect(await versions("minecraft")).toEqual(minecraft);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("un code déjà pris par un autre jeu : refus, la carte d'origine n'est pas déplacée", async () => {
+    await db.card.create({ data: { code: "mc-001", name: "Ancienne", rarity: "COMMON", setCode: "autre" } });
+    const result = load();
+    expect(result.status, result.output).toBe(2);
+    expect(result.output).toContain("code déjà utilisé par une carte du jeu « autre »");
+    expect(await db.card.findUnique({ where: { code: "mc-001" }, select: { setCode: true } })).toEqual({ setCode: "autre" });
+  }, 60_000);
+
+  /** Copie du vrai fichier Minecraft et de ses images, à abîmer. */
+  const withFile = async (change, work) => {
+    const root = mkdtempSync(join(tmpdir(), "cartes-prod-"));
+    try {
+      cpSync("data/cartes", join(root, "data/cartes"), { recursive: true });
+      cpSync("public/cartes/minecraft", join(root, "public/cartes/minecraft"), { recursive: true });
+      const file = join(root, "data/cartes/minecraft.json");
+      const cards = JSON.parse(readFileSync(file, "utf8"));
+      change(cards);
+      writeFileSync(file, JSON.stringify(cards));
+      await work(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it("code changé après l'import : l'essai annonce le refus, comme l'import (#1088)", async () => {
+    expect(load().status).toBe(0);
+    await withFile((cards) => Object.assign(cards[29], { code: "mc-031", number: 31 }), async (root) => {
+      const before = await versions("minecraft");
+      for (const env of [{}, { CARDS_ACTION: "importer", CARDS_CONFIRM_DATABASE: label, CARDS_CONFIRM_ACTION: "IMPORTER MINECRAFT" }]) {
+        const result = run(env, root);
+        expect(result.status, result.output).toBe(2);
+        expect(result.output).toContain("mc-030 : en base mais absente du fichier");
+      }
+      expect(await versions("minecraft")).toEqual(before);
+    });
+  }, 60_000);
+
+  it("les avertissements du fichier sont affichés (#1089)", async () => {
+    await withFile((cards) => Object.assign(cards[1], { image: cards[0].image, number: 77 }), async (root) => {
+      const result = run({}, root);
+      expect(result.status, result.output).toBe(0);
+      expect(result.output).toContain("AVERTISSEMENT : mc-002 : même image que mc-001");
+      expect(result.output).toContain("AVERTISSEMENT : mc-002 : numéro 77 différent de celui du code");
+    });
   }, 60_000);
 });
