@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROFILE_COSMETICS, isAwaitingRule, isRotationOnly } from "@/lib/profile-cosmetics";
+import { PROFILE_COSMETICS, farFloorTitleIds, isAwaitingRule, isRotationOnly } from "@/lib/profile-cosmetics";
 import type { ShopCurrentOffer } from "@/lib/shop/screen-reads";
 import { buildStudioItems, studioTabs, UNAVAILABLE_HINT, type StudioInput } from "./studio-items";
 
@@ -49,7 +49,7 @@ describe("rayons de la boutique V6", () => {
   it("règle pas encore décidée : rien n'est promis ; avec une règle, la vraie condition s'affiche", () => {
     const { get } = build();
     for (const item of PROFILE_COSMETICS) {
-      if (item.acquisition.mode === "SHOP") continue;
+      if (item.acquisition.mode === "SHOP" || farFloorTitleIds(new Set()).has(item.id)) continue;
       expect(get(item.id), item.id).toMatchObject(isAwaitingRule(item) ? { status: "unavailable", hint: UNAVAILABLE_HINT, price: null } : { status: "earn", hint: item.acquisition.hint, price: null });
     }
   });
@@ -57,6 +57,15 @@ describe("rayons de la boutique V6", () => {
   it("pièces de la Tour : l'étage est écrit tant qu'elles ne sont pas gagnées, puis plus rien", () => {
     expect(build().get("name-engraved")).toMatchObject({ status: "earn", milestone: "Étage 40 de la Tour", price: null });
     expect(build({ ownedIds: new Set(["name-engraved"]) }).get("name-engraved")).toMatchObject({ status: "owned", hint: null });
+  });
+
+  it("titres d'étage : après les autres titres, et seul le prochain à gagner est annoncé (#1158)", () => {
+    const titles = (owned: string[] = []) => build({ ownedIds: new Set(owned) }).items.filter((item) => item.kind === "PROFILE_TITLE");
+    const floors = (owned?: string[]) => titles(owned).filter((item) => item.id.startsWith("ptitle-etage-")).map((item) => [item.name, item.status]);
+    expect(floors()).toEqual([["Étage 110", "earn"]]);
+    expect(floors(["ptitle-etage-110", "ptitle-etage-120"])).toEqual([["Étage 110", "owned"], ["Étage 120", "owned"], ["Étage 130", "earn"]]);
+    expect(titles().at(-1)?.id).toBe("ptitle-etage-110");
+    expect(titles()[0].id).toBe("ptitle-climber");
   });
 
   it("album fermé : la récompense est tue, sauf pour qui l'a déjà", () => {
