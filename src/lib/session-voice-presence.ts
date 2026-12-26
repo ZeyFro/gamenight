@@ -13,6 +13,8 @@ import {
   voiceCollectionEarliestSessionDate,
 } from "./voice-presence-policy";
 import { fenceSessionVoicePresenceLeasePreservingGap } from "./voice-presence-coordination";
+import { isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
+import { detectVoiceParties, isVoicePartyEnabled } from "./voice-party";
 import { isVoicePresenceEnabled, type SessionVoiceConfig } from "./session-voice-config";
 
 export { sessionVoiceConfig } from "./session-voice-config";
@@ -312,7 +314,11 @@ export async function readSessionVoicePresence(sessionId: string, viewerId: stri
     select: { startedAt: true, resumedAt: true },
   });
   const gapPeriods = gapRows.map(gap => ({ startedAt: gap.startedAt, resumedAt: gap.resumedAt }));
+  const parties = isVoicePartyEnabled()
+    ? await readVoiceParties(sessionId, viewerId, await statsCommunityIdForSession(session.communityId), canReadAll, now)
+    : undefined;
   return {
+    ...(parties ? { parties } : {}),
     enabled: process.env.VOICE_PRESENCE_ENABLED === "true",
     consented,
     canWithdraw: !!ownConsent,
@@ -329,4 +335,36 @@ export async function readSessionVoicePresence(sessionId: string, viewerId: stri
       }))
       .sort((a, b) => b.durationSeconds - a.durationSeconds),
   };
+}
+
+/**
+ * R03 : parties détectées (au moins 2 accords dans le même salon). Seuls comptent les membres ACTIFS du serveur dont l'accord
+ * existe encore et, pour les autres que soi, dont le profil n'est pas masqué. Même visibilité que les durées : sans droit de
+ * tout lire, on ne voit que ses propres parties, bornées à son temps de présence (début, durée, NOMBRE d'autres), jamais les noms. Lecture seule, aucune XP.
+ */
+async function readVoiceParties(sessionId: string, viewerId: string, communityId: string, canReadAll: boolean, now: Date) {
+  const intervals = await prisma.sessionVoicePresenceInterval.findMany({
+    where: {
+      sessionId,
+      consentId: { not: null },
+      expiresAt: { gt: now },
+      user: { is: {
+        memberships: { some: { communityId, status: "ACTIVE" } },
+        ...(isProfileVisibilityEnabled() ? { OR: [{ id: viewerId }, profileVisibilityWhere()] } : {}),
+      } },
+    },
+    select: { userId: true, channelId: true, startedAt: true, endedAt: true },
+  });
+  const found = detectVoiceParties(intervals, canReadAll ? undefined : viewerId);
+  const users = canReadAll && found.length ? await prisma.user.findMany({
+    where: { id: { in: found.flatMap(party => party.userIds) } },
+    select: { id: true, discordName: true },
+  }) : [];
+  const names = new Map(users.map(user => [user.id, user.discordName]));
+  return found.map(({ startedAt, seconds, userIds }) => ({
+    startedAt,
+    seconds,
+    players: userIds.length,
+    names: canReadAll ? userIds.map(id => names.get(id) ?? "Membre").sort((a, b) => a.localeCompare(b, "fr")) : [],
+  }));
 }

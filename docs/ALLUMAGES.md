@@ -758,3 +758,6 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ## 25/12 : salle des trophées et statut du moment (V05)
 
 `PROFILE_HIGHLIGHTS_ENABLED` (éteint ; rôle web ; exige `V6_ENABLED` ; migration `20261224140000_profile_status`). Détail : [SALLE_TROPHEES_STATUT.md](SALLE_TROPHEES_STATUT.md).
+
+### Partie détectée en vocal (R03) — 24 décembre 2026
+- `VOICE_PARTY_ENABLED` : exactement `true`, ÉTEINT par défaut ; demande aussi `VOICE_PRESENCE_ENABLED=true` et le worker vocal. Affichage seul (aucune collecte, écriture, XP ni migration en plus). Détail : [PARTIE_VOCALE.md](PARTIE_VOCALE.md).
