@@ -22,6 +22,9 @@ it.each([
   ["/profil/tierlist", "Mon classement de jeux"],
   ["/profil/superlatifs", "Mes récompenses"],
   ["/profil/defis", "Mes défis"],
+  ["/profil/lore", "Lore du groupe"],
+  ["/profil/lore/devine-jeu", "Devine le jeu"],
+  ["/profil/lore/sondages", "Sondages éclair"],
 ])("%s a un seul titre principal", (path, title) => {
   pathname.mockReturnValue(path);
   frame();
