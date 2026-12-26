@@ -12,7 +12,15 @@ const isDev = process.env.NODE_ENV !== "production";
 const csp = buildCsp({ isDev, reportEnabled: isCspReportEnabled() });
 const discordActivityCsp = buildCsp({ isDev, reportEnabled: isCspReportEnabled(), frameAncestors: DISCORD_ACTIVITY_FRAME_ANCESTORS });
 
+// Lus par la bascule vers le secours (deploy/cloudflare/bascule.js). Sur Vercel, un réglage changé demande un
+// redéploiement : la valeur à la construction est donc celle qui tourne.
+const signature = () => [
+  { key: "x-gn-app", value: "1" },
+  ...(process.env.READ_ONLY_MODE === "true" ? [{ key: "x-gn-lecture-seule", value: "1" }] : []),
+];
+
 const securityHeaders = [
+  ...signature(),
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   // Isole le document des fenêtres cross-origin, en complément de
