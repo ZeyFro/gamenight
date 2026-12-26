@@ -318,13 +318,14 @@ export async function ParametresView({ params, group }: { params: ParametresPara
                 Lie ton compte Steam pour importer automatiquement les jeux
                 que tu possèdes.
               </p>
-              <ButtonLink
+              {/* `<a>` et pas un lien Next : il appellerait la route deux fois (préchargement puis clic), et chaque
+                  appel remplace le cookie `state` (#1198). */}
+              <a
                 href="/api/steam/link"
-                fullWidthOnMobile
-                className="bg-[#1b2838] text-white hover:bg-[#2a3f5a]"
+                className="gn-button gn-button-secondary inline-flex w-full items-center justify-center rounded-lg border-2 border-border bg-[#1b2838] px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-[#2a3f5a] sm:w-auto sm:py-2.5 sm:text-sm"
               >
                 Lier mon compte Steam
-              </ButtonLink>
+              </a>
             </>
           )}
 
