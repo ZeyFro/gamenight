@@ -1,7 +1,7 @@
 # Fonctions communes à copie-base.sh et essai-restauration.sh. À lire avec `source`.
 # Les mots de passe passent par les variables PG* d'un sous-shell : jamais en argument, jamais affichés.
 
-refus() { echo "REFUS : $*" >&2; exit 2; }
+refus() { REFUS_DIT=oui; echo "REFUS : $*" >&2; exit 2; }
 
 decoder() { local v=${1//\\/\\\\}; printf '%b' "${v//%/\\x}"; }
 

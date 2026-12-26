@@ -32,6 +32,8 @@ const FEATURES = {
   themes: () => process.env["APP_THEMES_ENABLED"] === "true" && isV6Enabled(),
 };
 export type AppUpdateFeature = keyof typeof FEATURES;
+/** La carte « Factions » est-elle possible ? Sinon le cadre n’a pas à lire le réglage des familles. */
+export const isFactionCardPossible = () => FEATURES.factions();
 
 export interface AppUpdate {
   /** Stable et unique. */

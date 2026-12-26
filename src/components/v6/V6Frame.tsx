@@ -3,7 +3,7 @@ import type { User } from "@prisma/client";
 import { CommunitySwitcher } from "@/components/CommunitySwitcher";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { getAppUpdates } from "@/lib/app-updates";
+import { getAppUpdates, isFactionCardPossible } from "@/lib/app-updates";
 import type { Appearance } from "@/lib/appearance";
 import { getChatMessages } from "@/lib/chat";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
@@ -83,7 +83,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
 
 /** Familles ouvertes sur le serveur affiché : lu seulement si la guerre des factions est allumée. */
 async function familiesOpen(userId: string): Promise<boolean> {
-  if (process.env["FACTION_WAR_ENABLED"] !== "true") return false;
+  if (!isFactionCardPossible()) return false;
   const communityId = await writeCommunityIdForUser(userId);
   if (communityId === null) return false;
   const community = await prisma.community.findUnique({ where: { id: communityId }, select: { communityTeamsEnabled: true } });

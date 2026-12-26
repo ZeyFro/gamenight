@@ -1017,7 +1017,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 df -h /
 ```
 
-**Tu dois voir :** la colonne `Avail` (place libre) au moins égale au double de la `Taille de la base actuelle` annoncée à l'étape 98.
+**Tu dois voir :** la colonne `Avail` (place libre) au moins égale à la `Place libre nécessaire` annoncée à l'étape 98.
 
 **Si ça échoue :** il manque de la place : ne lance pas l'étape suivante, envoie les deux chiffres à Claude.
 
