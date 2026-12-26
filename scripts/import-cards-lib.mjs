@@ -7,7 +7,7 @@ import { RefusalError, parseTarget } from "./db-migrate-lib.mjs";
 export const DEFAULT_FILE = "data/cartes/minecraft.json";
 /** Même ordre que l'enum Prisma `CardRarity`. */
 export const RARITIES = ["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "SUMMIT"];
-/** Répartition d'un jeu de 30 cartes (cahier T01) : un écart est un avertissement, jamais une erreur. */
+/** Répartition d'un jeu de 30 cartes (cahier T01) : un écart est un avertissement, jamais une erreur. Les Sommet sont en plus. */
 export const EXPECTED_DISTRIBUTION = { COMMON: 14, RARE: 8, EPIC: 4, LEGENDARY: 3, MYTHIC: 1, SUMMIT: 0 };
 export const IMAGE_WIDTH = 800;
 export const IMAGE_HEIGHT = 1120;
@@ -51,7 +51,7 @@ export function readArgs(argv) {
 export function assertImportTarget(databaseUrl, { execute, confirm }) {
   const target = parseTarget(databaseUrl);
   if (target.host !== "127.0.0.1" && target.host !== "localhost") {
-    throw new RefusalError("Hôte refusé : cet import est réservé à une base locale (127.0.0.1 ou localhost). L'import en production est une décision séparée.");
+    throw new RefusalError("Hôte refusé : cet import est réservé à une base locale (127.0.0.1 ou localhost). En production, passer par le workflow « Cartes Production ».");
   }
   if (execute && confirm !== target.database) {
     throw new RefusalError("--confirm-database=<nom exact de la base> absent ou différent de la cible");
@@ -204,10 +204,12 @@ export function validateCards(cards, { publicDir }) {
     if (errors.length) problems.push({ label, errors });
   });
 
-  const counts = RARITIES.map((rarity) => cards.filter((card) => card?.rarity === rarity).length);
-  const expected = RARITIES.map((rarity) => EXPECTED_DISTRIBUTION[rarity]);
-  if (counts.join() !== expected.join()) {
-    warnings.push(`répartition ${counts.join("/")} différente de ${expected.join("/")} (${RARITIES.join("/")})`);
+  // Les Sommet (T02) sont acceptées à part : hors des 30, en nombre libre, et un fichier peut n'en contenir que ça.
+  const base = RARITIES.filter((rarity) => rarity !== "SUMMIT");
+  const counts = base.map((rarity) => cards.filter((card) => card?.rarity === rarity).length);
+  const expected = base.map((rarity) => EXPECTED_DISTRIBUTION[rarity]);
+  if (counts.join() !== expected.join() && cards.some((card) => card?.rarity !== "SUMMIT")) {
+    warnings.push(`répartition ${counts.join("/")} différente de ${expected.join("/")} (${base.join("/")})`);
   }
   return { problems, warnings };
 }
@@ -241,9 +243,14 @@ export function buildPlan(cards, existing, ownedIds) {
       continue;
     }
     const errors = [];
+    // Deux jeux ne partagent jamais un code : sinon l'un prendrait la carte (et les exemplaires des joueurs) de l'autre.
+    if (current.setCode !== row.setCode) errors.push(`code déjà utilisé par une carte du jeu « ${current.setCode} »`);
     if (ownedIds.has(current.id)) {
       if (current.rarity !== row.rarity) errors.push(`rareté ${current.rarity} → ${row.rarity} refusée : des joueurs possèdent déjà cette carte`);
       if ((before.exclusive === true) !== (row.metadata.exclusive === true)) errors.push("changement d'exclusivité refusé : des joueurs possèdent déjà cette carte");
+      // Un nom qui passe d'une carte à une autre = numéros échangés ou décalés : le joueur changerait de carte sans le savoir.
+      const source = current.name !== row.name && existing.find((other) => other.code !== row.code && other.name === row.name);
+      if (source) errors.push(`des joueurs possèdent cette carte et « ${row.name} » est le nom de ${source.code} : ne pas renuméroter ni échanger les cartes`);
     }
     if (errors.length) {
       plan.problems.push({ label: row.code, errors });
@@ -260,6 +267,8 @@ export function buildPlan(cards, existing, ownedIds) {
     const kept = Object.fromEntries(Object.entries(before).filter(([key]) => !MANAGED_METADATA.includes(key)));
     plan.update.push({
       id: current.id, code: row.code, changed,
+      owned: ownedIds.has(current.id),
+      renamed: current.name === row.name ? null : [current.name, row.name],
       data: { name: row.name, rarity: row.rarity, setCode: row.setCode, metadata: { ...kept, ...row.metadata } },
     });
   }
@@ -271,9 +280,11 @@ export function buildPlan(cards, existing, ownedIds) {
 /**
  * Lit la base, calcule le plan et, avec `execute`, l'applique : le tout dans UNE transaction. Un problème = aucune écriture.
  * Les cartes concernées sont verrouillées avant le calcul (une première obtention, qui référence `Card`, attend la fin).
+ * `verify`, facultatif, relit la base après les écritures : s'il lève, tout est annulé. `exact` (production) : une carte du jeu en base
+ * mais absente du fichier est une erreur, annoncée dès l'essai.
  * @param {import("@prisma/client").PrismaClient} client
  */
-export function runImport(client, cards, { execute }) {
+export function runImport(client, cards, { execute, verify, exact = false }) {
   const codes = cards.map((card) => card.code);
   return client.$transaction(async (tx) => {
     if (execute) await tx.$queryRaw`SELECT "id" FROM "Card" WHERE "code" = ANY(${codes}) ORDER BY "code" FOR UPDATE`;
@@ -286,9 +297,13 @@ export function runImport(client, cards, { execute }) {
       select: { cardId: true }, distinct: ["cardId"],
     });
     const plan = buildPlan(cards, existing, new Set(owned.map((row) => row.cardId)));
+    if (exact) {
+      plan.problems.push(...plan.absent.map((code) => ({ label: code, errors: ["en base mais absente du fichier : remettre ce code dans le fichier, sinon l'import est refusé"] })));
+    }
     if (!execute || plan.problems.length) return plan;
     for (const data of plan.create) await tx.card.create({ data });
     for (const { id, data } of plan.update) await tx.card.update({ where: { id }, data });
+    await verify?.(tx);
     return plan;
   }, { timeout: 60_000 });
 }
@@ -308,7 +323,8 @@ export function formatPlan(plan, { execute }) {
   const lines = [`${done ? "Créées" : "À créer"} : ${plan.create.length}${plan.create.length ? ` (${plural(plan.create.length, "inactive")})` : ""}`];
   lines.push(...plan.create.map((card) => `  + ${card.code} (${card.rarity}) ${card.name}`));
   lines.push(`${done ? "Mises à jour" : "À mettre à jour"} : ${plan.update.length}`);
-  lines.push(...plan.update.map((card) => `  ~ ${card.code} : ${card.changed.join(", ")}`));
+  lines.push(...plan.update.map(({ code, changed, renamed, owned }) =>
+    `  ~ ${code} : ${changed.join(", ")}${renamed ? ` (« ${renamed[0]} » → « ${renamed[1]} »)` : ""}${owned ? " — ATTENTION : des joueurs possèdent cette carte" : ""}`));
   lines.push(`Inchangées : ${plan.unchanged.length}`);
   if (plan.absent.length) {
     lines.push(`En base mais ${plural(plan.absent.length, "absente")} du fichier (${plural(plan.absent.length, "conservée")}, rien n'est supprimé) : ${plan.absent.join(", ")}`);

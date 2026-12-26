@@ -7,7 +7,8 @@
 - [README](../README.md) — présentation, fonctions et stack.
 - [Développement local](DEVELOPPEMENT_LOCAL.md) — PostgreSQL local, migrations, OAuth et tests.
 - [Migrations Prisma](MIGRATIONS.md) — méthode standard : PR, CI, fusion, application automatique.
-- [Importer des cartes du TCG](IMPORT_CARTES.md) — remplir le modèle Minecraft, format des images, essai sans écriture, base locale uniquement.
+- [Ajouter les cartes d’un jeu](AJOUTER_DES_CARTES.md) — guide d’une page : dossier d’images et tableau, préparation, planche, mise en ligne.
+- [Importer des cartes du TCG](IMPORT_CARTES.md) — format du fichier JSON et des images, garanties de l’import, workflow « Cartes Production ».
 - [Octrois de la boutique tournante](CARTES_OCTROI_BOUTIQUE.md) — créditer un booster ou donner une carte dans la transaction d'achat : signatures, statuts, contrat de l'appelant.
 - [Cartes et missions : contrat pour les écrans](CARTES_MISSIONS_ECRANS.md) — lectures et actions serveur prêtes à brancher : entrées, sorties, états, refus et interrupteurs.
 - [Activation de la Tour](ACTIVATION_TOUR.md) — les 4 interrupteurs en une soirée, plan de la soirée et retour arrière.
