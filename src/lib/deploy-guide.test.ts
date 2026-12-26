@@ -113,6 +113,22 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     expect(rang(retourB, "essai-restauration.sh --executer")).toBeGreaterThan(rang(retourB, "up -d app"));
   });
 
+  // #1117 : en pleine panne, les commandes exactes pour remettre une sauvegarde.
+  it("la restauration : application arrêtée, essai avant écriture, migrations avant de redémarrer", () => {
+    const s = guide.slice(rang(guide, "## Remettre une sauvegarde"));
+    expect(rang(s, "compose.yaml stop app")).toBeLessThan(rang(s, "restaurer.sh"));
+    expect(rang(s, "--fichier=FICHIER_CHOISI\n")).toBeLessThan(rang(s, "--executer --confirmation=\"REMPLACER gamenight\""));
+    expect(rang(s, "prisma migrate deploy")).toBeGreaterThan(rang(s, "--executer"));
+    expect(rang(s, "up -d app")).toBeGreaterThan(rang(s, "prisma migrate deploy"));
+  });
+
+  // #1118 : les notifications en attente existent aussi dans Neon.
+  it("retour A : prévient des messages Discord en double, avant de réouvrir Vercel", () => {
+    expect(rang(retourA, "deux fois")).toBeLessThan(rang(retourA, "Réouvrir Vercel"));
+    const passage = retourA.match(/ont pu partir du serveur \(étape (\d+)\)/)![1];
+    expect(guide).toMatch(new RegExp(`^### ${passage}\\. Démarrer l'application$`, "m"));
+  });
+
   it("le cache de construction est limité après la construction et avant la sauvegarde", () => {
     const maj = guide.slice(rang(guide, "## Plus tard"));
     const limite = rang(maj, "docker builder prune -af --max-used-space 10GB");

@@ -68,7 +68,7 @@ sudo git -C /opt/gn/depot pull --ff-only
 ls /opt/gn/depot/deploy
 ```
 
-**Tu dois voir :** `app-env.modele compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh sauvegarde sauvegarde.sh sonde taches`.
+**Tu dois voir :** `app-env.modele compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh restaurer.sh sauvegarde sauvegarde.sh sonde taches`.
 
 **Si ça échoue :** un nom manque ou `No such file or directory` : le dossier n'est pas le bon ou pas à jour. Arrête-toi, ne continue pas.
 
@@ -737,6 +737,8 @@ df -h /
 
 ### A. Avant que les membres n'utilisent le serveur (rien n'est perdu)
 
+**Des messages Discord peuvent arriver deux fois.** Les notifications qui attendaient au moment de la copie ont pu partir du serveur (étape 44) ; elles attendent toujours dans Neon et repartiront de Vercel. Préviens le groupe avant de réouvrir Vercel.
+
 ### 72. Retirer les tâches
 
 ```sh
@@ -964,3 +966,77 @@ sudo systemctl daemon-reload
 **Tu dois voir :** rien.
 
 **Si ça échoue :** une erreur s'affiche : envoie-la à Claude.
+
+## Remettre une sauvegarde (base perdue ou abîmée)
+
+Seulement si les données sont perdues ou abîmées. Les sauvegardes sont dans `/opt/gn/sauvegardes`, une par nuit, gardées 30 jours. Des notifications Discord déjà parties après la sauvegarde choisie peuvent repartir une deuxième fois.
+
+### 95. Arrêter l'application
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop app
+```
+
+**Tu dois voir :** `Stopped`. Le site est en panne le temps de la restauration.
+
+**Si ça échoue :** le conteneur ne s'arrête pas : attends une minute et relance.
+
+### 96. Vérifier que la base tourne
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d db
+```
+
+**Tu dois voir :** `Started` ou `Running`.
+
+**Si ça échoue :** `error` : envoie le message à Claude. Ne supprime aucun volume.
+
+### 97. Voir les sauvegardes
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/restaurer.sh
+```
+
+**Tu dois voir :** une liste datée, la plus récente en dernier. Note le nom complet de celle d'avant le problème.
+
+**Si ça échoue :** la liste est vide : il n'y a rien à restaurer ici, appelle la session principale (la copie de la machine virtuelle en contient peut-être).
+
+### 98. Essayer la restauration (n'écrit rien)
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/restaurer.sh --fichier=FICHIER_CHOISI
+```
+
+**Tu dois voir :** `ESSAI : rien n'a été écrit`. Remplace `FICHIER_CHOISI` par le nom noté, qui commence par `/sauvegardes/`.
+
+**Si ça échoue :** `abîmée ou incomplète` : prends la sauvegarde précédente dans la liste.
+
+### 99. Restaurer pour de vrai
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/restaurer.sh --fichier=FICHIER_CHOISI --executer --confirmation="REMPLACER gamenight"
+```
+
+**Tu dois voir :** `BASE RESTAURÉE`. La base d'avant est gardée dans un fichier `avant-restauration-…`.
+
+**Si ça échoue :** `REFUS` : rien n'a été changé. Lis la phrase et envoie-la à Claude.
+
+### 100. Mettre la base à la version du code
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma migrate deploy
+```
+
+**Tu dois voir :** `All migrations have been successfully applied.` ou `No pending migrations to apply.`
+
+**Si ça échoue :** `error` : ne redémarre pas l'application, envoie le message à Claude.
+
+### 101. Redémarrer l'application
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
+```
+
+**Tu dois voir :** `Started`. Ce qui a été écrit après la sauvegarde choisie est perdu : préviens le groupe.
+
+**Si ça échoue :** le site ne répond pas après 2 minutes : lis le journal (étape 32) et envoie-le à Claude.
