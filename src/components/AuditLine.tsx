@@ -1,5 +1,5 @@
 import { Avatar } from "@/components/ui/Avatar";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatInstantFr } from "@/lib/wallclock";
 
 /**
  * Ligne d'audit discrète "Modifié par {avatar} {pseudo} le {date}" —
@@ -23,10 +23,10 @@ export function AuditLine({
     return (
       <span
         className="flex items-center gap-1 text-[11px] text-faint"
-        title={`Modifié par ${discordName} le ${formatDateTimeFr(date)}`}
+        title={`Modifié par ${discordName} le ${formatInstantFr(date)}`}
       >
         <Avatar src={discordAvatar} alt={discordName} size={16} />
-        {formatDateTimeFr(date)}
+        {formatInstantFr(date)}
       </span>
     );
   }
@@ -34,7 +34,7 @@ export function AuditLine({
   return (
     <span className="flex items-center gap-1.5 text-xs text-faint">
       <Avatar src={discordAvatar} alt={discordName} size={18} />
-      Modifié par {discordName} le {formatDateTimeFr(date)}
+      Modifié par {discordName} le {formatInstantFr(date)}
     </span>
   );
 }
