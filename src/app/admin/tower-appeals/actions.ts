@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { configureTowerChallengeArbiter, appointTowerChallengeArbiter, decideTowerChallengeAppeal } from "@/lib/tower-challenges";
@@ -30,6 +31,8 @@ export async function decideTowerChallengeAppealAction(
   revalidatePath("/admin/tower-appeals");
   revalidatePath("/tower");
   await recordSensitiveOperation({ actorId: actor.userId, action: "tower.appeal_decide", communityId: actor.communityId, target: String(formData.get("appealId") ?? ""), outcome: result.status });
+  // La carte du dossier disparaît avec la décision : la confirmation s'affiche sur la page (#1217).
+  if (result.status === "APPEAL_UPHELD" || result.status === "APPEAL_OVERTURNED") redirect(`/admin/tower-appeals?resultat=${result.status}`);
   return { status: result.status };
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-vi.mock("@/lib/admin", () => ({ hasAdminAccess: vi.fn(async () => false) }));
+vi.mock("@/lib/admin", () => ({ hasAdminAccess: vi.fn(async () => false), hasTowerModerationAccess: vi.fn(async () => false) }));
 import { proxy } from "./proxy";
 
 describe("proxy : lancement d'une Activity Discord sur « / »", () => {
