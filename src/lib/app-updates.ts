@@ -102,8 +102,13 @@ export interface AppUpdatesProps {
 }
 
 /** `null` : interrupteur éteint ou rien à annoncer, le cadre reste alors exactement le même. */
-export function getAppUpdates(joinedAt: Date): AppUpdatesProps | null {
+export function getAppUpdates(joinedAt: Date, familiesOpen = false): AppUpdatesProps | null {
   if (!isWhatsNewWindowEnabled()) return null;
+<<<<<<< HEAD
   const updates = openAppUpdates();
+=======
+  // « Factions » mène à une page vide tant que les familles sont fermées sur le serveur affiché : même règle que le menu (#1165).
+  const updates = visibleAppUpdates(APP_UPDATES, (feature) => (feature !== "factions" || familiesOpen) && FEATURES[feature]());
+>>>>>>> 4574dcb3271fd15d04958b11c5602b517b626777
   return updates.length === 0 ? null : { updates, newcomer: DAY.format(joinedAt) >= updates[0].day };
 }
