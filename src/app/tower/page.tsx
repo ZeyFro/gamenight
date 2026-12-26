@@ -23,6 +23,7 @@ import { expiredSoloChallengeMessage, isChallengeExpired } from "@/lib/tower-cha
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { publicPlayerName } from "@/lib/public-name";
+import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import { TowerChallengeCard } from "@/components/tower/TowerChallengeCard";
 import { TirerMonDefiButton } from "@/components/tower/TirerMonDefiButton";
 import { towerProveSentence } from "@/lib/tower-proof-expectation";
@@ -115,6 +116,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         && <Link href="/admin/tower-appeals" className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover">Ouvrir la file de modération</Link>}
       <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/forums" className="font-medium text-accent underline-offset-4 hover:underline">Trouver des joueurs</Link>
+        {isMiniGamesEnabled() && <Link href="/mini-jeux" className="font-medium text-accent underline-offset-4 hover:underline">Mini-jeux : quiz et duel de cartes</Link>}
       </div>
       {process.env.TOWER_CHALLENGE_PROPOSALS_ENABLED === "true" && <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/propositions" className="font-medium text-accent underline-offset-4 hover:underline">Proposer un défi (Ranker et plus)</Link>

@@ -750,3 +750,7 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 ## Variable ajoutée le 25/12/2026 (rien n'est allumé)
 
 **Carte d'amitié et titres en duo (R09)** : `FRIEND_CARD_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Exige `POTES_FRIENDS_ENABLED=true` ; les titres en duo demandent aussi `PROFILE_CUSTOMIZATION_ENABLED=true`. Sans migration ni message Discord. Détail : [CARTE_AMITIE.md](CARTE_AMITIE.md). La ligne `FRIEND_CARD_ENABLED=` reste à ajouter dans `.env.example`.
+
+### Mini-jeux J01 — 24 décembre 2026
+
+`MINI_GAMES_ENABLED` (éteint) : pages `/mini-jeux`, quiz du jour et duel de cartes, lien sur `/tower`. Migration `20261224120000_mini_games` à appliquer (verte) avant d'allumer. Le duel exige aussi `TCG_ENABLED` et des cartes actives. Détail : [MINI_JEUX.md](MINI_JEUX.md).

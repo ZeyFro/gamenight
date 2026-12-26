@@ -119,6 +119,10 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "CommunityExpression.createdById",
   "Idea.authorId",
   "IdeaSupport.userId",
+  "GameQuizAnswer.userId",
+  // Duels : seulement sa propre main et son propre ordre, jamais ceux de l'autre joueur.
+  { source: "GameDuel.challengerId", select: { id: true, communityId: true, challengerId: true, challengerHand: true, challengerOrder: true, status: true, createdAt: true, finishedAt: true } },
+  { source: "GameDuel.opponentId", select: { id: true, communityId: true, opponentId: true, opponentHand: true, opponentOrder: true, status: true, createdAt: true, finishedAt: true } },
   "CommunityHighlight.createdById",
   "CommunityDate.createdById",
   "CommunityDate.memberId",
