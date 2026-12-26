@@ -50,3 +50,11 @@ Les opérations sensibles doivent être idempotentes.
 - Ne jamais présenter un plan, un test isolé ou une CI verte comme une validation réelle de Production ou de Discord.
 - Test « skipped » : à signaler explicitement, jamais présenté comme passé.
 - Ne pas créer de système documentaire parallèle : GitHub porte le code, ETAT.md l'avancement.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -332,6 +332,15 @@ describe.skipIf(!TEST_DATABASE_URL)("guerre des factions (Postgres local)", () =
     expect((await read(hidden))?.me.rank).toBe(1);
   });
 
+  it("#1079 : un pseudo injurieux est masqué dans « Mon camp »", async () => {
+    const { users: [viewer, rude] } = await family("Alpha", 2);
+    await db.user.update({ where: { id: rude }, data: { discordName: "connard69" } });
+    await open();
+    await play(viewer, 1);
+    await play(rude, 2);
+    expect((await read(viewer))?.camp.map(({ name }) => name)).toEqual(["Joueur masqué", expect.stringMatching(/^Joueur \d+$/)]);
+  });
+
   it("membre parti du serveur : aucune distinction ; familles fermées sur le serveur : ni guerre ni lecture", async () => {
     await open();
     const { users } = await family("Alpha", 2);
