@@ -30,6 +30,7 @@ it("vote en cours : chiffre immédiat, second clic ignoré, puis l'écran repren
   await act(async () => { fireEvent.click(row("Deadlock")); });
   expect(mocks.toggleVote).toHaveBeenCalledTimes(1);
   expect((mocks.toggleVote.mock.calls[0][0] as FormData).get("proposalId")).toBe("b");
+  expect((mocks.toggleVote.mock.calls[0][0] as FormData).get("voted")).toMatch(/^(true|false)$/);
   await act(async () => { done({ ok: true }); });
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
   expect(mocks.error).not.toHaveBeenCalled();

@@ -31,6 +31,7 @@ export function VoteButton({
 
     const formData = new FormData();
     formData.set("proposalId", proposalId);
+    formData.set("voted", String(nextVoted));
 
     startTransition(async () => {
       const result = await toggleVote(formData);
