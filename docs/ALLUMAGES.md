@@ -6,6 +6,24 @@
 
 > **Relevé Production du 27/11/2026** : 20 interrupteurs sont `true` en Production, ajoutés les 23 ou 24/11 : `ADMIN_DASHBOARD_V2_ENABLED`, `DISCORD_CONNECTIONS_SCOPE_ENABLED`, `DISCORD_ROLE_AUTOCREATE_ENABLED`, `DISCORD_ROLE_COMMAND_ENABLED`, `DISCORD_TEAM_SPACES_ENABLED`, `GAME_LEVELS_ENABLED`, `GAME_LEVELS_MATCHMAKING_ENABLED`, `GAME_PLATFORMS_ENABLED`, `NOTIFICATION_CENTER_ENABLED`, `PLAYER_MATCHING_ENABLED`, `POTES_FRIENDS_ENABLED`, `PROFILE_CUSTOMIZATION_ENABLED`, `PROFILE_VISIBILITY_ENABLED`, `TOWER_CHALLENGE_PROPOSALS_ENABLED`, `TOWER_CHALLENGE_REPLACEMENT_ENABLED`, `TOWER_IRREGULAR_GRANTS_ENABLED`, `TOWER_SEASON_AWARDS_ENABLED`, `TOWER_STEAM_AUTOVALIDATE_ENABLED`, `TOWER_TEAM_DAILY_ENABLED`, `WHO_PLAYS_TONIGHT_ENABLED`. `DISCORD_BOOSTERS_ENABLED` et `SESSION_VISIBILITY_ENABLED` sont également `true` (mis à jour le 24/11). **Aucun n'est vérifié en réel** : les lots ci-dessous gardent leurs contrôles, mais les variables correspondantes n'ont plus à être posées. Aucun autre flag ne s'allume sans accord explicite de Maxime.
 
+## Interrupteurs des PR de jeu, à verser dans l'inventaire (26/12/2026)
+
+Éteints par défaut. Ils rejoindront l'inventaire quand leur ligne sera dans `.env.example` (la garde l'exige). Lignes à y ajouter :
+
+```
+# SEASON_THEME_ENABLED="false"
+# ASSISTANT_ENABLED="false"
+# CARD_EXCLUSIVE_UNLOCK_ENABLED="false"
+# CARD_RARITY_FX_ENABLED="false"
+```
+
+| Variable | Rôle | Dépend de | PR |
+| --- | --- | --- | --- |
+| `SEASON_THEME_ENABLED` | thème de saison du pass (S01) : titres, bannière et pièces ajoutées à la main aux paliers des saisons à venir | `SEASON_PASS_ENABLED`, personnalisation du profil | #1143 |
+| `ASSISTANT_ENABLED` | assistant GameNight (R10) : page `/assistant` et commande Discord `/assistant` (à enregistrer après allumage), sans IA ni appel externe | — | #1046 |
+| `CARD_EXCLUSIVE_UNLOCK_ENABLED` | cartes exclusives gagnées (T04), données par le cron notification-executor | `TCG_ENABLED` | #1105 |
+| `CARD_RARITY_FX_ENABLED` | un effet visuel par rareté de carte (T02), CSS seulement | `TCG_ENABLED` | #1128 |
+
 ## Inventaire des interrupteurs — référence exhaustive
 
 > Déplacé depuis `CLAUDE.md` le 01/12/2026 (44 Ko de puces y rendaient la lecture initiale impossible).
