@@ -1,6 +1,6 @@
 // Plusieurs joueurs en même temps : node recette/parcours/simultane.mjs [filtre] [--continuer]
 // Chaque clic est préparé dans le navigateur, sa vraie requête est retenue, puis rejouée N fois en parallèle contre l'appli.
-import { Arret, Atelier, attendre, BASE, boosters, cartes, db, ecarts, egal, id, jusqua, lancerNavigateur, quantite, semer, solde, verifier } from "./commun.mjs";
+import { Arret, Atelier, attendre, BASE, boosters, cartes, db, ecarts, egal, id, jusqua, lancerNavigateur, quantite, redemarrer, semer, solde, verifier } from "./commun.mjs";
 
 const args = process.argv.slice(2);
 const filtre = new RegExp(args.find((a) => !a.startsWith("--")) ?? ".", "i");
@@ -154,6 +154,7 @@ const essais = [
 const navigateur = await lancerNavigateur();
 const ko = [];
 try {
+  redemarrer();
   await fetch(`${BASE}/`);
   for (const { nom, jouer } of essais) {
     semer();

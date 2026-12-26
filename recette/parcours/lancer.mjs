@@ -1,7 +1,7 @@
 // Rejoue les parcours : node recette/parcours/lancer.mjs [filtre] [--largeur=320,390,768,1440] [--theme=sombre,clair] [--lent] [--continuer] [--liste]
 // Le filtre est une expression sur le nom du scénario. Sortie 1 au premier échec (ou à la fin avec --continuer).
 import { readdirSync } from "node:fs";
-import { Arret, Atelier, BASE, db, ecarts, egal, lancerNavigateur, semer } from "./commun.mjs";
+import { Arret, Atelier, BASE, db, ecarts, egal, lancerNavigateur, redemarrer, semer } from "./commun.mjs";
 
 const args = process.argv.slice(2);
 const option = (nom, defaut) => args.find((a) => a.startsWith(`--${nom}=`))?.split("=")[1] ?? defaut;
@@ -25,6 +25,7 @@ const ko = [];
 try {
   for (const largeur of largeurs) for (const theme of themes) {
     console.log(`── ${largeur} px, ${theme}${args.includes("--lent") ? ", connexion lente et processeur ralenti" : ""} ──`);
+    redemarrer();
     for (const { nom, jouer } of choisis) {
       semer();
       const atelier = new Atelier(navigateur, { largeur, theme, lent: args.includes("--lent"), continuer: args.includes("--continuer") });

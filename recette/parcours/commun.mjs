@@ -110,7 +110,7 @@ export class Atelier {
       const etat = await page.evaluate(async () => {
         await Promise.race([Promise.all([...document.images].filter((i) => !i.complete && i.loading !== "lazy").map((i) => new Promise((ok) => { i.onload = i.onerror = ok; }))), new Promise((ok) => setTimeout(ok, 3000))]);
         const large = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        const coupable = large > 1 ? [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 60)}`) : [];
+        const coupable = large > 1 ? [...document.querySelectorAll("body *")].filter((e) => !e.closest('.gn-ambient, [aria-hidden="true"]') && e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(-3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 60)}`) : [];
         return { large, coupable, cassees: [...document.images].filter((i) => i.complete && !i.naturalWidth && i.currentSrc).map((i) => i.currentSrc.slice(0, 140)) };
       }).catch(() => null);
       if (etat?.large > 1) this.incidents.push(`débordement horizontal de ${etat.large} px sur ${page.url().replace(BASE, "")} (${etat.coupable.join(" ; ")})`);
@@ -158,6 +158,12 @@ export function semer(env = {}) {
   const lancer = () => execFileSync(process.execPath, [fileURLToPath(new URL("../donnees/semer.mjs", import.meta.url))], { env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] });
   // Un travail différé de l'appli peut encore écrire au moment du semis : un second essai suffit.
   try { lancer(); } catch { lancer(); }
+}
+/** Redémarre l'appli Docker : ses limites par jour gardées en mémoire survivraient sinon au semis. Sans Docker, ne fait rien. */
+export function redemarrer() {
+  const commun = fileURLToPath(new URL("../commun.sh", import.meta.url));
+  if (!existsSync(commun)) return;
+  try { execFileSync("bash", ["-c", 'c=$1; set --; . "$c"; en_marche appli && dc restart appli && dc up -d --wait appli', "bash", commun], { stdio: "ignore" }); } catch { console.log("(appli non redémarrée : les limites par jour en mémoire sont conservées)"); }
 }
 /** Dates et heures d'un formulaire, à l'heure de Paris. */
 export function dansParis(ms) {
