@@ -1,6 +1,6 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 19 h UTC ; elles sont relues au moment de fusionner.
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 19 h 30 UTC ; elles sont relues au moment de fusionner.
 
 ## Avant de commencer
 
@@ -9,7 +9,7 @@
 3. Maxime a noté l'heure de restauration possible dans la console Neon, et vérifié que l'environnement GitHub `production-migrations` n'accepte que `main`.
 4. Aucun interrupteur n'est allumé pendant les fusions.
 
-**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 69 PR demandent donc environ 40 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
+**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 74 PR demandent donc environ 43 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
 
 ## Pour chaque PR
 
@@ -194,25 +194,37 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 | 12.5 | [#1147](https://github.com/ZeyFro/gamenight/pull/1147) feat(guide): guide et « Bien démarrer » à jour des nouvelles fonctions | à remettre sur `main` après #1141 | — |
 | 12.6 | [#1146](https://github.com/ZeyFro/gamenight/pull/1146) perf(pages): moins de code envoyé, moins de lectures répétées | `main` | — |
 
-### Vague 13 : Documents et recette Docker
+### Vague 13 : Corrections trouvées pendant la recette
+
+« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour.
+
+| Ordre | PR | Base avant fusion | Attention |
+|---|---|---|---|
+| 13.1 | [#1208](https://github.com/ZeyFro/gamenight/pull/1208) fix(jouer-maintenant): écran à jour après « Terminer » et « Changer de jeu » (#1189) | `main` | — |
+| 13.2 | [#1207](https://github.com/ZeyFro/gamenight/pull/1207) fix(cartes): avatar et vitrine visibles sur la fiche et le profil | `main` | conflit |
+| 13.3 | [#1204](https://github.com/ZeyFro/gamenight/pull/1204) fix(formulaires): pas de doublon au second clic (#1197, #1201) | `main` | — |
+| 13.4 | [#1203](https://github.com/ZeyFro/gamenight/pull/1203) fix(tour): le défi de famille n'est plus le défi solo du responsable | `main` | — |
+
+### Vague 14 : Documents et recette Docker
 
 Rien ne change à l'écran.
 
 | Ordre | PR | Base avant fusion | Attention |
 |---|---|---|---|
-| 13.1 | [#1072](https://github.com/ZeyFro/gamenight/pull/1072) docs(suivi): suivi des deux cahiers (SUIVI_CAHIER.md) | `main` | — |
-| 13.2 | [#1094](https://github.com/ZeyFro/gamenight/pull/1094) docs(allumages): ordre de lancement par petits groupes | `main` | — |
-| 13.3 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) docs(allumages): interrupteurs des PR de jeu (#1162) | `main` | conflit |
-| 13.4 | [#1104](https://github.com/ZeyFro/gamenight/pull/1104) docs(recette): RECETTE_V6, un essai par ligne du cahier | `main` | — |
-| 13.5 | [#1138](https://github.com/ZeyFro/gamenight/pull/1138) chore(recette): environnement Docker complet avec faux Discord, Steam et Telegram | `main` | — |
+| 14.1 | [#1072](https://github.com/ZeyFro/gamenight/pull/1072) docs(suivi): suivi des deux cahiers (SUIVI_CAHIER.md) | `main` | — |
+| 14.2 | [#1094](https://github.com/ZeyFro/gamenight/pull/1094) docs(allumages): ordre de lancement par petits groupes | `main` | — |
+| 14.3 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) docs(allumages): interrupteurs des PR de jeu (#1162) | `main` | conflit |
+| 14.4 | [#1104](https://github.com/ZeyFro/gamenight/pull/1104) docs(recette): RECETTE_V6, un essai par ligne du cahier | `main` | — |
+| 14.5 | [#1202](https://github.com/ZeyFro/gamenight/pull/1202) docs(fusions): plan des fusions par vagues | `main` | — |
+| 14.6 | [#1138](https://github.com/ZeyFro/gamenight/pull/1138) chore(recette): environnement Docker complet avec faux Discord, Steam et Telegram | `main` | — |
 
-### Vague 14 : Import des cartes
+### Vague 15 : Import des cartes
 
 En tout dernier, décision de Maxime.
 
 | Ordre | PR | Base avant fusion | Attention |
 |---|---|---|---|
-| 14.1 | [#1036](https://github.com/ZeyFro/gamenight/pull/1036) feat(cartes): préparer et importer les cartes de n’importe quel jeu (planche, workflow par jeu) | `main` | — |
+| 15.1 | [#1036](https://github.com/ZeyFro/gamenight/pull/1036) feat(cartes): préparer et importer les cartes de n’importe quel jeu (planche, workflow par jeu) | `main` | — |
 
 **Hors du plan** : [#1200](https://github.com/ZeyFro/gamenight/pull/1200) (visuels, ne se fusionne pas), [#976](https://github.com/ZeyFro/gamenight/pull/976) (mise à jour de Prisma, à étudier à part), [#1059](https://github.com/ZeyFro/gamenight/pull/1059) (remplacée par #1140, à fermer) et la répétition #1180 (à fermer à la fin).
 
@@ -239,6 +251,7 @@ Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit
 | [#1043](https://github.com/ZeyFro/gamenight/pull/1043) | `badges.ts`, `profile-customization.ts` | garder les deux imports |
 | [#1067](https://github.com/ZeyFro/gamenight/pull/1067) | `roulette.ts`, `discord-session-commands.ts` | nouvelle signature, puis `if (isReadOnlyMode()) return;` en premier ; garder `requireCommunityBotAnnouncement`, puis `createOnce` à la place de `prisma.$transaction` |
 | [#1141](https://github.com/ZeyFro/gamenight/pull/1141) | `confidentialite/page.tsx` | garder le contenu de `main`, mettre chaque tableau dans `<Defilant nom="…">` ; ne perdre ni les sauvegardes, ni `APP_STYLE_COOKIE`, ni `gamenight:booster-anim` |
+| [#1207](https://github.com/ZeyFro/gamenight/pull/1207) | `potes/[id]/layout.tsx`, `V6Profile.tsx` | garder tous les imports ; la fonction reçoit à la fois `avatarCard` et `highlights` |
 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) | `ALLUMAGES.md` | garder les deux textes |
 
 **Trois retouches sans conflit visible**, à faire pendant la mise à jour avec `main` :
