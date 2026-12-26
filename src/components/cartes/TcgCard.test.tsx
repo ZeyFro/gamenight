@@ -73,6 +73,15 @@ describe("effet par rareté (T02, CARD_RARITY_FX_ENABLED)", () => {
     for (const rarity of RARITY_ORDER.filter((r) => r !== "SUMMIT")) expect(css).toContain(`[data-rarity="${rarity}"]`);
   });
 
+  it("n'anime que transform et opacity : aucune carte repeinte à chaque image (#1168)", () => {
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    const frames = [...css.matchAll(/@keyframes (fx-[a-z]+) \{((?:[^{}]*\{[^{}]*\})+) \}/g)];
+    expect(frames.map(([, name]) => name)).toEqual(["fx-sweep", "fx-breathe", "fx-embers"]);
+    for (const [, name, body] of frames) {
+      for (const [, property] of body.matchAll(/[{;]\s*([a-z-]+)\s*:/g)) expect(["transform", "opacity"], name).toContain(property);
+    }
+  });
+
   it("éteint par défaut, et jamais sans les cartes", () => {
     expect(isCardRarityFxActive({})).toBe(false);
     vi.stubEnv("TCG_ENABLED", "");
