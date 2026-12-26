@@ -18,10 +18,21 @@
 
 1. Les PR sont fusionnées dans l'ordre de la répétition ([#1069](https://github.com/ZeyFro/gamenight/pull/1069)). Une variable dont la PR n'est pas fusionnée ne fait rien.
 2. Le dernier run « Migrations Production » est vert (sur le serveur maison : l'application démarre avec `GAMENIGHT_MIGRATION_GATE=strict`). Nouvelles migrations : `card_trades`, `faction_war`, `mini_games`, `profile_status`.
-3. Les tâches planifiées tournent, au moins `/api/cron/notification-executor` et `/api/health` ([Pour ChatGPT (b)](#pour-chatgpt)).
+3. Les tâches planifiées tournent, au moins `/api/cron/notification-executor` et `/api/health` ([Pour ChatGPT (b)](#pour-chatgpt)). Les tâches nouvelles sont dans le tableau ci-dessous.
 4. Les visuels de chaque groupe sont validés. Ce qui n'est pas validé reste éteint.
 
+5. Une seule fois, juste après la fusion de #1043, rattraper les badges de tournoi : `POST /api/backfill/tournament-badges` avec l'en-tête `Authorization: Bearer <CRON_SECRET>` (essai, rien n'est écrit : lire `missing`), puis la même adresse avec `?execute=true`. Ce n'est pas une tâche planifiée.
+
 Essai : ouvrir le site, se connecter, ouvrir l'accueil et `/sessions` sans erreur.
+
+### Tâches planifiées nouvelles (s'ajoutent à [Pour ChatGPT (b)](#pour-chatgpt))
+
+| Tâche (GET, `Authorization: Bearer <CRON_SECRET>`) | Cadence (Europe/Paris) | À créer avec | Sans elle |
+| --- | --- | --- | --- |
+| `/api/cron/faction-war` | 1 fois par jour à 01:35 | groupe 7, `FACTION_WAR_ENABLED` | **aucune guerre ne s'ouvre ni ne se termine** |
+| `/api/cron/rank-roles-sync` | 1 fois par jour à 05:50 | groupe 10, après le mode `execute` | les rôles Discord ne suivent plus les changements |
+
+Aucune autre PR n'ajoute de tâche. Sur le serveur maison, les minuteurs les contiennent déjà ([TACHES_SERVEUR.md](TACHES_SERVEUR.md)) : fusionner #1047 et #1041 avant de les installer.
 
 ### Groupe 1 — habillage
 
