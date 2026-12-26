@@ -37,7 +37,7 @@ describe("message", () => {
   it("texte exact, tout allumé", () => {
     setup(FEATURES);
     expect(current().embed.title).toBe("GameNight fait peau neuve");
-    expect(current().embed.description).toBe(`Mise à jour du 24 décembre 2026
+    expect(current().embed.description).toBe(`Mise à jour du 1er janvier 2027
 
 • **Ton ambiance** : Passe en clair ou en sombre et choisis ta couleur.
 • **Cartes et boosters** : Participe aux soirées, ouvre tes boosters et remplis ton album.

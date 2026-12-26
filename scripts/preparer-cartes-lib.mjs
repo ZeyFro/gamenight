@@ -126,7 +126,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "
 
 /** Planche à valider : les cartes avec la VRAIE feuille de style de l'application (`TcgCard.module.css`), images incluses. */
 export function renderBoard({ game, cards, images, warnings }) {
-  const css = readFileSync(fileURLToPath(new URL("../src/components/cartes/TcgCard.module.css", import.meta.url)), "utf8").replace(/^:global.*$/gm, "");
+  const css = readFileSync(fileURLToPath(new URL("../src/components/cartes/TcgCard.module.css", import.meta.url)), "utf8").replace(/:global\([^)]*\)[^{}]*\{[^{}]*\}/g, "");
   const items = cards.map((card) => `<figure>
 <span class="frame medium"><span class="card printed${card.rarity === "SUMMIT" ? " holo" : ""}"><img class="image" src="data:image/webp;base64,${images.get(card.code).toString("base64")}" alt="${escapeHtml(card.imageAlt)}"></span></span>
 <figcaption><b>${card.number}. ${escapeHtml(card.name)}</b><br>${LABELS[card.rarity]}${card.quote ? `<br><i>« ${escapeHtml(card.quote)} »</i>` : ""}<br><small>${escapeHtml(card.imageAlt)}</small></figcaption>

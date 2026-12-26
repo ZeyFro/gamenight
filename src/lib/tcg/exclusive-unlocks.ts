@@ -6,16 +6,8 @@ import { persistServerError } from "@/lib/error-log";
 import { logger } from "@/lib/logger";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { prisma } from "@/lib/prisma";
-import { isTcgEnabled } from "@/lib/tcg/config";
+import { isExclusiveUnlockEnabled } from "@/lib/tcg/config";
 import { isExclusiveCard } from "@/lib/tcg/duplicate-rules";
-
-/**
- * T04 : cartes exclusives gagnées par un exploit (badge) ou un étage de la Tour (docs/CARTES_EXCLUSIVES.md). Éteint par défaut :
- * `CARD_EXCLUSIVE_UNLOCK_ENABLED=true` (exactement) et `TCG_ENABLED`. Le lien carte → condition est dans `data/cartes/exclusives.json`.
- */
-export function isExclusiveUnlockEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.CARD_EXCLUSIVE_UNLOCK_ENABLED === "true" && isTcgEnabled();
-}
 
 const ruleSchema = z.union([
   z.strictObject({ etages: z.number().int().positive() }),

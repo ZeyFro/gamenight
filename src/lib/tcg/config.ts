@@ -69,3 +69,11 @@ export const XP_BOOST_DAILY_CAP = 2;
 export function isCardRarityFxActive(env: Record<string, string | undefined> = process.env): boolean {
   return env.CARD_RARITY_FX_ENABLED === "true" && isTcgEnabled();
 }
+
+/**
+ * T04 : cartes exclusives gagnées par un exploit (badge) ou un étage de la Tour (docs/CARTES_EXCLUSIVES.md). Éteint par défaut :
+ * `CARD_EXCLUSIVE_UNLOCK_ENABLED=true` (exactement) et `TCG_ENABLED`. Le lien carte → condition est dans `data/cartes/exclusives.json`.
+ */
+export function isExclusiveUnlockEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_EXCLUSIVE_UNLOCK_ENABLED === "true" && isTcgEnabled();
+}
