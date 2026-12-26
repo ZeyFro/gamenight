@@ -56,7 +56,7 @@ export default async function VoicePresenceAdminPage() {
     .slice(0, 100);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
       <div>
         <Link href="/sessions" className="text-sm text-muted hover:underline">← Soirées</Link>
         <h1 className="mt-2 text-xl font-semibold text-foreground sm:text-2xl">Durées vocales</h1>
@@ -74,6 +74,6 @@ export default async function VoicePresenceAdminPage() {
           ))}
         </ul>
       ) : <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted">Aucune durée conservée pour le moment.</p>}
-    </main>
+    </div>
   );
 }
