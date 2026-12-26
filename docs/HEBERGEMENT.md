@@ -29,7 +29,7 @@ Le code ne dépend d'aucun service propriétaire indispensable : Next.js tourne 
 | Élément | Aujourd'hui | Sur un serveur local ou OVH (VPS) |
 | --- | --- | --- |
 | Site Next.js | Vercel | `npm ci && npm run build && npm start` derrière un proxy HTTPS (Caddy ou Nginx avec Let's Encrypt) ; ou une image Docker. Node.js 22. |
-| Base PostgreSQL | Neon (Francfort) | PostgreSQL 16 sur le serveur, ou base gérée OVH. Copie : `pg_dump` depuis Neon, `pg_restore` vers la nouvelle base, puis `prisma migrate deploy` pour vérifier. |
+| Base PostgreSQL | Neon (Francfort) | PostgreSQL 18 sur le serveur (comme Neon), ou base gérée OVH. Copie : `pg_dump` depuis Neon, `pg_restore` vers la nouvelle base, puis `prisma migrate deploy` pour vérifier. |
 | Tâches planifiées (`/api/cron/*`) | Service externe | `cron` du serveur appelant les mêmes adresses avec `Authorization: Bearer <CRON_SECRET>`. |
 | Travail après réponse (`after()`) | Fonctions Vercel | Fonctionne aussi sur un serveur Node classique. |
 | Fichiers (bannières) | Vercel Blob | Dossier du serveur ou stockage objet compatible S3 (OVH Object Storage) ; adaptation du code de stockage nécessaire. |

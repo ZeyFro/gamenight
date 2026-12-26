@@ -1,0 +1,21 @@
+[Unit]
+Description=GameNight : sonde du serveur (alerte Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Copie installée à la main (guide) : une mise à jour du dépôt ne change rien sans réinstallation.
+ExecStart=/usr/bin/bash /usr/local/lib/gamenight/sonde.sh
+# Utilisateur système sans droits, créé à l'installation (useradd --system gamenight-sonde). systemd lit les deux fichiers
+# (root, 600) et ne lui en donne que des copies. Utilisateur fixe : il doit interroger systemd (tâches en échec).
+User=gamenight-sonde
+LoadCredential=app.env:/opt/gn/app.env
+LoadCredential=sonde.env:/opt/gn/sonde.env
+Environment=GN_ENV=%d/app.env GN_SONDE_ENV=%d/sonde.env
+TimeoutStartSec=120s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+StateDirectory=gamenight-sonde
