@@ -15,6 +15,6 @@ et `NEW_DESIGN_ENABLED` ne sont pas allumés.
 
 ## Statut du moment
 - Un texte par membre et par serveur, 80 caractères, visible 4 h, 1 jour, 3 jours ou 1 semaine, puis masqué. Effaçable à tout moment.
-- Refusés : mentions (`@`, `<#…>`), liens (protocole, `www.`, nom de domaine). Pas de filtre de vocabulaire ni d'effacement par un admin.
+- Refusés : mentions (`@`, `<#…>`), liens (protocole, `www.`, adresse IP, nom de domaine à extension courante ou suivi d'un chemin). Pas de filtre de vocabulaire ni d'effacement par un admin.
 - Visible sur le profil (le sien et la fiche d'un pote) : mêmes droits que la fiche (`canViewPote` : profil masqué, autre serveur, non-ami : rien).
 - Table `ProfileStatus` (migration `20261224140000_profile_status`, retour arrière dans `prisma/rollbacks/`). Export et suppression de compte inclus.

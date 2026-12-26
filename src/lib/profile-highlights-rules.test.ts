@@ -13,6 +13,10 @@ describe("statut du moment : règles", () => {
   it("garde émojis composés, points de fin et heures", () => {
     for (const text of ["👨‍👩‍👧 à table...", "Dispo vers 21 h. Qui vient ?", "Je joue à #salon", "Version 2.5"]) expect(parse(text)).toMatchObject({ text });
   });
+  it("#1077 : une phrase sans espace après le point n'est pas un lien ; « 。 » et les adresses IP en sont", () => {
+    for (const text of ["Dispo à 21h.Qui vient ?", "Niv.max", "Go.Maintenant", "Version 1.2.3"]) expect(parse(text), text).toMatchObject({ text });
+    for (const text of ["discord。gg/abc", "exemple｡fr", "1.1.1.1/x", "192.168.0.1", "truc.zz/abc", "Exemple.COM"]) expect(parse(text), text).toBe("link");
+  });
   it("un statut fait seulement d'invisibles est vide, et ils ne cachent ni lien ni mention", () => {
     for (const text of ["\u034F", "\uFE0F", "\u3164", "\u2800", " \u2800\u034F \uFE0F "]) expect(parse(text), JSON.stringify(text)).toBe("empty");
     for (const text of ["ex\u034Femple.com", "ex\uFE0Femple.com", "ex\u2800emple.com"]) expect(parse(text), JSON.stringify(text)).toBe("link");
