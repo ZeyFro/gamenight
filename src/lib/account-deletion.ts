@@ -177,6 +177,10 @@ export async function deleteAccount(
       dissolvedTeams = emptied.dissolved;
       add("CommunityTeamMember.dissolved", emptied.removed);
 
+      // Verrou des appartenances AVANT toute suppression : sans lui, un échange de cartes accepté au même instant s'interbloquait avec
+      // l'effacement (et c'est parfois la suppression du compte qui échouait). L'autre écriture finit d'abord, les suivantes ne voient plus la personne.
+      await tx.$queryRaw`SELECT "userId" FROM "Membership" WHERE "userId" = ${user.id} FOR UPDATE`;
+
       // Livraisons Discord en file ou passées vers la personne (identifiants de MP), jamais envoyées au compte anonymisé.
       add("NotificationDelivery.recipientKey", (await tx.notificationDelivery.deleteMany({ where: { recipientKey: `user:${user.id}` } })).count);
 
@@ -220,10 +224,13 @@ export async function deleteAccount(
       add("XpAdjustment.adminName", await tx.$executeRaw`UPDATE "XpAdjustment" SET "adminName" = ${ANONYMOUS_NAME} WHERE "adminId" = ${user.id}`);
 
       // Pseudo et identifiant Discord cités dans les textes d'AUTRES lignes (notifications reçues par d'autres membres, etc.).
-      for (const { table, columns } of TEXT_SCRUB_COLUMNS) {
+      for (const { table, columns, max } of TEXT_SCRUB_COLUMNS) {
         for (const column of columns) {
           for (const needle of needles) {
-            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME}) WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
+            const replaced = Prisma.sql`replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME})`;
+            const limit = max?.[column];
+            const value = limit ? Prisma.sql`left(${replaced}, ${limit}::int)` : replaced;
+            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = ${value} WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
             add(`${table}.${column}`, count);
           }
         }

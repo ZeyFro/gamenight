@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { isCardTradesActive } from "@/lib/tcg/config";
 import { AdminTabs, ADMIN_TAB_KEYS, type AdminTabKey } from "@/components/admin/AdminTabs";
 import { MessagesTab } from "@/components/admin/MessagesTab";
 import { SuperlativesTab } from "@/components/admin/SuperlativesTab";
@@ -58,6 +59,11 @@ export default async function AdminPage({
         <Link href="/admin/journal" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
           Journal des opérations sensibles →
         </Link>
+        {isCardTradesActive() && (
+          <Link href="/admin/echanges" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
+            Échanges de cartes signalés →
+          </Link>
+        )}
         <Link href="/admin/erreurs" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
           Erreurs serveur →
         </Link>

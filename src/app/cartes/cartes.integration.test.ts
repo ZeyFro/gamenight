@@ -23,6 +23,7 @@ if (!TEST_DATABASE_URL) console.warn("[cartes] Postgres local absent : intégrat
 describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (Postgres local)", () => {
   let db: PrismaClient;
   let actions: typeof import("./actions");
+  let trades: typeof import("./echanges/actions");
   let reads: typeof import("./reads");
   let communityId: string;
   let otherCommunityId: string;
@@ -34,6 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     const { PrismaClient: Client } = await import("@prisma/client");
     db = new Client({ datasourceUrl: TEST_DATABASE_URL });
     actions = await import("./actions");
+    trades = await import("./echanges/actions");
     reads = await import("./reads");
   });
   afterAll(async () => {
@@ -47,6 +49,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     vi.stubEnv("TCG_ENABLED", "true");
     vi.stubEnv("TCG_USAGES_ENABLED", "true");
     vi.stubEnv("MISSIONS_ENABLED", "");
+    vi.stubEnv("CARD_TRADES_ENABLED", "true");
+    vi.stubEnv("POTES_FRIENDS_ENABLED", "true");
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
@@ -114,12 +118,21 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     setShowcaseAction: () => actions.setShowcaseAction({ cardIds: [] }),
     activateXpBoostAction: () => actions.activateXpBoostAction({ cardId: "carte" }),
   };
-  const ALL_CALLS = { ...TCG_CALLS, ...USAGE_CALLS };
+  const TRADE_CALLS = {
+    getTradeScreen: () => reads.getTradeScreen(),
+    proposeTradeAction: () => trades.proposeTradeAction({ friendId: "membre", gameKey: "jeu-a", rarity: "COMMON", offeredCardId: "carte" }),
+    acceptTradeAction: () => trades.acceptTradeAction({ tradeId: "offre" }),
+    closeTradeAction: () => trades.closeTradeAction({ tradeId: "offre" }),
+    reportTradeAction: () => trades.reportTradeAction({ tradeId: "offre", reason: "OTHER", note: "" }),
+    blockPlayerAction: () => trades.blockPlayerAction({ playerId: "membre" }),
+    unblockPlayerAction: () => trades.unblockPlayerAction({ playerId: "membre" }),
+  };
+  const ALL_CALLS = { ...TCG_CALLS, ...USAGE_CALLS, ...TRADE_CALLS };
   type Call = () => Promise<{ state: string } | { ok: boolean }>;
   const refusal = (name: string, reason: string) => (name.endsWith("Action") ? { ok: false, reason, error: expect.any(String) } : { state: reason });
 
   it("toutes les actions et lectures exportées sont couvertes par les tests d'accès", () => {
-    expect(Object.keys({ ...actions, ...reads }).sort()).toEqual(Object.keys(ALL_CALLS).sort());
+    expect(Object.keys({ ...actions, ...trades, ...reads }).sort()).toEqual(Object.keys(ALL_CALLS).sort());
   });
 
   describe("accès", () => {
@@ -132,6 +145,13 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
 
     it.each(Object.entries<Call>(USAGE_CALLS))("%s : TCG_USAGES_ENABLED éteint, ni session ni base touchées", async (name, call) => {
       vi.stubEnv("TCG_USAGES_ENABLED", "");
+      expect(await call()).toEqual(refusal(name, "disabled"));
+      expect(mocks.auth).not.toHaveBeenCalled();
+      expect(mocks.database).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.entries<Call>(TRADE_CALLS))("%s : CARD_TRADES_ENABLED éteint, ni session ni base touchées", async (name, call) => {
+      vi.stubEnv("CARD_TRADES_ENABLED", "");
       expect(await call()).toEqual(refusal(name, "disabled"));
       expect(mocks.auth).not.toHaveBeenCalled();
       expect(mocks.database).not.toHaveBeenCalled();
@@ -176,6 +196,14 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     ] as const)("%s refuse %j", async (name, input) => {
       const action = actions[name] as (value: unknown) => Promise<unknown>;
       expect(await action(input)).toMatchObject({ ok: false, reason: "invalid" });
+    });
+
+    it.each([
+      ["proposeTradeAction", { friendId: "ami", gameKey: "jeu-a", rarity: "INCONNUE", offeredCardId: "carte" }], ["proposeTradeAction", { friendId: ["ami"], gameKey: "jeu-a", rarity: "RARE", offeredCardId: "carte" }],
+      ["acceptTradeAction", { tradeId: { not: "x" } }], ["closeTradeAction", undefined], ["reportTradeAction", { tradeId: "offre", reason: "AUTRE", note: "" }],
+      ["reportTradeAction", { tradeId: "offre", reason: "OTHER", note: "x".repeat(301) }], ["blockPlayerAction", { playerId: "" }],
+    ] as const)("%s refuse %j", async (name, input) => {
+      expect(await (trades[name] as (value: unknown) => Promise<unknown>)(input)).toMatchObject({ ok: false, reason: "invalid" });
     });
 
     it("clé de jeu invalide : jeu inconnu, pas d'erreur", async () => {

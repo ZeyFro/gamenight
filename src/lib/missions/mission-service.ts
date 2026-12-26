@@ -6,7 +6,7 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
-import { isTcgEnabled } from "@/lib/tcg/config";
+import { isCardTradesActive, isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
 import { hasDrawableCard } from "@/lib/tcg/drawable-cards";
@@ -109,7 +109,7 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
   for (const row of balances) fragments[row.rarity] = row.amount;
   const facts = deriveTcgFacts(inventory.map(r => ({ rarity: r.card.rarity, quantity: r.quantity, metadata: r.card.metadata })), fragments, catalogue);
   let hasFriend = false;
-  if (facts.hasTradableSpare) {
+  if (facts.hasTradableSpare && isCardTradesActive()) {
     const friendships = await prisma.friendship.findMany({
       where: { status: "ACCEPTED", OR: [{ requesterId: userId }, { addresseeId: userId }] },
       select: { requesterId: true, addresseeId: true },
@@ -123,12 +123,15 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
 }
 
 /**
- * Missions qui comptent maintenant, à l'écran comme pour les coffres. « Ouvrir un booster » tirée avant qu'il n'y ait plus aucune carte
- * tirable est impossible : mise de côté, jamais effacée ni remplacée, elle revient avec les cartes. Terminée, elle compte toujours.
+ * Missions qui comptent maintenant, à l'écran comme pour les coffres. Une mission tirée devenue impossible (« Ouvrir un booster » sans
+ * aucune carte tirable, « Réaliser 1 échange » échanges fermés) est mise de côté, jamais effacée ni remplacée, et revient quand
+ * c'est de nouveau possible. Terminée, elle compte toujours.
  */
 async function playableMissions<T extends { missionType: string; status: MissionStatus }>(db: Pick<Prisma.TransactionClient, "$queryRaw">, missions: T[]): Promise<T[]> {
+  const tradesOpen = isCardTradesActive();
+  const open = missions.filter((mission) => tradesOpen || mission.missionType !== "CARD_TRADED" || mission.status === "COMPLETED");
   const blocked = (mission: T) => mission.missionType === "BOOSTER_OPENED" && mission.status !== "COMPLETED";
-  return !missions.some(blocked) || (await hasDrawableCard(db)) ? missions : missions.filter((mission) => !blocked(mission));
+  return !open.some(blocked) || (await hasDrawableCard(db)) ? open : open.filter((mission) => !blocked(mission));
 }
 
 /** Crée, si elles n'existent pas encore, les missions du jour et de la semaine courants. `created` = lignes insérées par CET appel. */

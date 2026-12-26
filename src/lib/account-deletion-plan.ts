@@ -90,6 +90,11 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "BoosterBalance.userId": del("boosters en stock de la personne (TCG)"),
   "BoosterLedger.userId": del("registre des boosters obtenus par la personne (TCG)"),
   "CardGrantLedger.userId": del("registre des cartes données à la personne (TCG)"),
+  "CardTrade.initiatorId": del("offres d'échange envoyées par la personne (TCG) : relation entre deux personnes, comme les amitiés"),
+  "CardTrade.partnerId": del("offres d'échange reçues par la personne (TCG)"),
+  "CardTradeReport.reporterId": del("signalements d'échange faits par la personne (TCG)"),
+  "UserBlock.blockerId": del("joueurs bloqués par la personne"),
+  "UserBlock.blockedId": del("blocages visant la personne : sans objet une fois le compte anonymisé"),
   "BoosterOpening.userId": del("journal des ouvertures de boosters de la personne (TCG)"),
   "FragmentBalance.userId": del("fragments de la personne (TCG)"),
   "CardXpBoost.userId": del("boosts d'XP temporaires de la personne (TCG)"),
@@ -240,11 +245,13 @@ export const NON_FK_PLAN: Record<string, NonFkRule> = {
 };
 
 /** Textes libres où le pseudo ou l'identifiant d'une personne peut figurer dans les lignes d'AUTRES membres. */
-export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[] }> = [
+export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[]; max?: Record<string, number> }> = [
   { model: "Notification", table: "Notification", columns: ["title", "message"] },
   { model: "Debt", table: "Debt", columns: ["reason", "gage"] },
   { model: "NotificationDelivery", table: "NotificationDelivery", columns: ["lastError"] },
   { model: "ModerationReport", table: "ModerationReport", columns: ["excerpt"] },
+  // Note libre d'un signalement d'échange (VarChar 300) : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe.
+  { model: "CardTradeReport", table: "CardTradeReport", columns: ["note"], max: { note: 300 } },
 ];
 
 /** Colonnes JSON libres où les chaînes sont réécrites (jamais les clés). */
