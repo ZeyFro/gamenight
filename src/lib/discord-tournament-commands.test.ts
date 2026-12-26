@@ -192,17 +192,17 @@ describe("/tournoi — lecture seule", () => {
     expect(text).not.toContain(DISCORD);
   });
 
-  it("affiche cinq équipes en unités d’équipe, un lien vers la poule et aucun compteur individuel", () => {
-    const teamTournament = view({ format: "par équipes", registeredCount: 5, capacity: 5, unit: "équipes", isTeamTournament: true, roundRobin: true });
+  it("affiche cinq familles en unités de famille, un lien vers la poule et aucun compteur individuel", () => {
+    const teamTournament = view({ format: "par équipes", registeredCount: 5, capacity: 5, unit: "familles", isTeamTournament: true, roundRobin: true });
     const list = renderTournamentList([teamTournament], "The Tower");
     const detail = renderTournamentDetail(teamTournament);
     const myRegistrations = renderMyRegistrations([teamTournament]);
 
-    expect(list).toContain("5/5 équipes");
+    expect(list).toContain("5/5 familles");
     expect(list).toContain("poule unique");
     expect(list).not.toContain("10/10");
     expect(detail).toContain("/tournois/equipes/tournoi-1");
-    expect(myRegistrations).toContain("5/5 équipes");
+    expect(myRegistrations).toContain("5/5 familles");
     expect(myRegistrations).not.toContain("joueurs");
   });
 
@@ -216,7 +216,7 @@ describe("/tournoi — lecture seule", () => {
     })]);
     const tournaments = await loadTournaments({ communityId: "community-1", userId: "user-1" });
 
-    expect(tournaments[0]).toMatchObject({ registeredCount: 5, capacity: 5, unit: "équipes", isTeamTournament: true, roundRobin: true });
+    expect(tournaments[0]).toMatchObject({ registeredCount: 5, capacity: 5, unit: "familles", isTeamTournament: true, roundRobin: true });
     expect(mocks.tournamentFindMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         communityId: "community-1",

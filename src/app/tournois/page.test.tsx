@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe("liste de tournois d’équipes sur /tournois", () => {
-  it("affiche le compteur en équipes, renvoie vers la poule et ne propose aucune inscription individuelle", async () => {
+  it("affiche le compteur en familles, renvoie vers la poule et ne propose aucune inscription individuelle", async () => {
     mocks.findMany.mockResolvedValue([{
       id: "team-cup-five",
       name: "Coupe des cinq",
@@ -52,7 +52,7 @@ describe("liste de tournois d’équipes sur /tournois", () => {
 
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ tab: "termines" }) }));
 
-    expect(html).toContain("5/5 équipes");
+    expect(html).toContain("5/5 familles");
     expect(html).toContain("Champion : Équipe A");
     expect(html).toContain("/tournois/equipes/team-cup-five");
     expect(html).not.toContain("10/10 joueurs");
