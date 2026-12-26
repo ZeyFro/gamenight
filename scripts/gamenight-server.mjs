@@ -30,6 +30,7 @@ export function listenHost(env = process.env) {
 /** @param {Record<string, string | undefined>} [env] */
 export function voiceWorkerExpected(env = process.env) {
   const isolated = !env.VERCEL_ENV && env.GAMENIGHT_RUNTIME_MODE !== undefined && env.GAMENIGHT_RUNTIME_MODE !== "primary";
+  if (env.READ_ONLY_MODE === "true") return false; // pause : le worker ne s'inscrit pas (src/lib/read-only.ts)
   return env.VOICE_PRESENCE_WORKER_MODE === "standalone" && env.VOICE_PRESENCE_ENABLED === "true" && !isolated;
 }
 

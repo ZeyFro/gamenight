@@ -16,6 +16,7 @@ import type { TowerTeamStanding } from "@/lib/tower-team-standings-rules";
 import { TeamBadge } from "@/app/equipes/TeamBadge";
 import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 import { pastSeasonHeading } from "@/lib/tower-challenge-seasons";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 export const metadata = pageMetadata("Palmarès The Tower");
 
@@ -30,7 +31,7 @@ export default async function TowerSeasonPodiumPage() {
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
   // C008 : relit le rôle Irregular après la réponse (au plus toutes les 5 min) ; distinct du rang E02.
-  after(() => syncMemberIrregularNow({ userId: user.id }));
+  if (!isReadOnlyMode()) after(() => syncMemberIrregularNow({ userId: user.id }));
   const result = communityId ? await getTowerSeasonPodium({ userId: user.id, communityId }) : null;
   const progress = communityId ? await getTowerPersonalProgress({ viewerId: user.id, memberId: user.id, communityId }) : null;
   const teams = communityId ? await getTowerTeamStandings({ userId: user.id, communityId }) : null;

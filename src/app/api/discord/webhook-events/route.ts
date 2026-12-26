@@ -1,4 +1,5 @@
 import { handleDiscordWebhookEvent } from "@/lib/discord-webhook-events";
+import { pauseResponse } from "@/lib/read-only";
 
 /**
  * Webhook d'événements Discord (URL à renseigner dans le portail développeur,
@@ -7,6 +8,8 @@ import { handleDiscordWebhookEvent } from "@/lib/discord-webhook-events";
  * corps est lu BRUT : la signature porte sur les octets exacts reçus.
  */
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   const { status } = await handleDiscordWebhookEvent({
     rawBody: await request.text(),
     signature: request.headers.get("x-signature-ed25519"),

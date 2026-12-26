@@ -19,6 +19,7 @@ import {
   SESSION_GALLERY_MAX_ITEMS,
 } from "@/lib/session-gallery";
 import { isMediaPrivacyEnabled, isSessionGalleryPeopleConsent } from "@/lib/media-privacy";
+import { assertWritable } from "@/lib/read-only";
 
 const token = () => process.env.SESSION_MEDIA_BLOB_TOKEN;
 
@@ -53,6 +54,7 @@ export async function uploadSessionGalleryImageAction(formData: FormData): Promi
   const pathname = `sessions/${sessionId}/${crypto.randomUUID()}`;
   let blob: Awaited<ReturnType<typeof put>>;
   try {
+    assertWritable("fichier");
     blob = await put(pathname, file, {
       abortSignal: AbortSignal.timeout(EXTERNAL_UPLOAD_TIMEOUT_MS),
       access: "private",
@@ -86,6 +88,7 @@ export async function uploadSessionGalleryImageAction(formData: FormData): Promi
     if (!inserted) throw new Error("Gallery access or capacity changed during upload");
   } catch {
     // shortcut: Blob cleanup is best-effort after a database outage; add a cleanup queue if orphan volume grows.
+    assertWritable("fichier");
     await del(blob.pathname, { token: blobToken, abortSignal: externalSignal() }).catch(() => undefined);
     redirect(`/sessions/${sessionId}?gallery=echec`);
   }
@@ -105,6 +108,7 @@ export async function deleteSessionGalleryImageAction(formData: FormData): Promi
   if (!media) return;
   if (!checkRateLimit(user.id, "deleteSessionGalleryImage")) redirect(`/sessions/${sessionId}?gallery=indisponible`);
   await prisma.sessionGalleryMedia.delete({ where: { id: media.id } });
+  assertWritable("fichier");
   await del(media.pathname, { token: blobToken, abortSignal: externalSignal() }).catch(() => undefined);
   revalidatePath(`/sessions/${sessionId}`);
   redirect(`/sessions/${sessionId}?gallery=ok`);

@@ -20,6 +20,7 @@ import {
   isAvailableNotificationCategory,
   setOwnNotificationPreference,
 } from "@/lib/notification-preferences";
+import { assertWritable } from "@/lib/read-only";
 
 /**
  * Couleur perso (PR 4/4, sous-PR 1) — "Ma couleur" sur `/profil/parametres`.
@@ -233,6 +234,7 @@ export async function uploadBannerAction(formData: FormData) {
   const extension = BANNER_MIME_TO_EXT[detectedMime];
 
   const previousUrl = user.bannerUrl;
+  assertWritable("fichier");
   const blob = await put(buildBannerBlobPathname(user.id, extension), file, {
     abortSignal: AbortSignal.timeout(EXTERNAL_UPLOAD_TIMEOUT_MS),
     access: "public",
