@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Sonde du serveur maison (H05) contre un faux serveur qui joue à la fois l'application et Telegram.
 import { spawn } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -102,6 +102,41 @@ describe("sonde", { timeout: 30_000 }, () => {
     expect(messages[2].texte).toBe("GameNight : retour à la normale.");
     await sonde(30_240);
     expect(messages).toHaveLength(3);
+  });
+
+  // #1174 : une tâche en échec annoncée taisait la panne du site pendant 6 h.
+  it("un problème nouveau est annoncé sans attendre le rappel, une seule fois", async () => {
+    writeFileSync(path.join(dossier, "echecs"), "gamenight-tache@reminders.service loaded failed failed x\n");
+    await sonde(0);
+    await sonde(120);
+    expect(messages).toHaveLength(1);
+    sante = 503;
+    await sonde(240);
+    expect(messages).toHaveLength(1); // un échec isolé ne dit toujours rien
+    await sonde(360);
+    expect(messages).toHaveLength(2);
+    expect(messages[1].texte).toContain("le site ou sa base ne répond pas");
+    await sonde(480);
+    await sonde(600);
+    expect(messages).toHaveLength(2);
+    // Le site revient puis retombe, la tâche toujours en échec : annoncé de nouveau.
+    sante = 200;
+    await sonde(720);
+    await sonde(840);
+    expect(messages).toHaveLength(2);
+    sante = 503;
+    await sonde(960);
+    await sonde(1080);
+    expect(messages).toHaveLength(3);
+  });
+
+  it("un chiffre qui change (disque) ne relance pas d'alerte, et l'ancien fichier d'état est relu", async () => {
+    mkdirSync(etat);
+    writeFileSync(path.join(etat, "etat"), "1 5 0 100\n");
+    await sonde(200, { reglages: "SONDE_DISQUE_MAX=0\n" });
+    await sonde(320, { reglages: "SONDE_DISQUE_MAX=0\n" });
+    await sonde(440, { reglages: "SONDE_DISQUE_MAX=0\n" });
+    expect(messages).toHaveLength(1);
   });
 
   it("un seul échec isolé ne dit rien", async () => {

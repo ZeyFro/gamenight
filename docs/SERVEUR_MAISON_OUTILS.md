@@ -38,7 +38,7 @@ Chaque nuit à 4 h 20 (heure de Paris), `gamenight-sauvegarde.timer` lance `sauv
 ## Sonde
 Le service tourne sous l'utilisateur système `gamenight-sonde`, sans droits, à partir de la copie `/usr/local/lib/gamenight/sonde.sh` (à réinstaller après un changement du script).
 
-Toutes les 2 minutes : santé de l'application (`/api/health`, ou la page d'accueil en essai `isolated`), disque, tâches en échec. Alerte après 2 passages ratés, rappel toutes les 6 h, message de retour après 2 passages bons. Un envoi Telegram raté est retenté.
+Toutes les 2 minutes : santé de l'application (`/api/health`, ou la page d'accueil en essai `isolated`), disque, tâches en échec. Alerte après 2 passages ratés, rappel toutes les 6 h (un problème nouveau est annoncé sans attendre), message de retour après 2 passages bons. Un envoi Telegram raté est retenté.
 
 **Limite** : la sonde vit sur le serveur. Courant coupé ou internet perdu : elle ne peut rien dire. Il faut en plus un moniteur extérieur.
 
