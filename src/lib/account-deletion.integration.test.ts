@@ -289,6 +289,31 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
     expect(await db.accountDeletionLog.count()).toBe(0);
   });
 
+  it("base pas encore migrée (une table manque) : refus AVANT de toucher aux fichiers, rien ne change", async () => {
+    // Une table effacée par la transaction : sans contrôle préalable, l'erreur arrivait après la suppression des fichiers.
+    await db.$executeRawUnsafe('ALTER TABLE "UserGame" RENAME TO "UserGame_absente"');
+    try {
+      await expect(api.deleteAccount(ids.alice, { blobOps })).rejects.toBeInstanceOf(api.AccountSchemaOutdatedError);
+    } finally {
+      await db.$executeRawUnsafe('ALTER TABLE "UserGame_absente" RENAME TO "UserGame"');
+    }
+    expect(blobOps.deletePublic).not.toHaveBeenCalled();
+    expect(blobOps.deletePrivate).not.toHaveBeenCalled();
+    expect((await db.user.findUniqueOrThrow({ where: { id: ids.alice } })).discordId).toBe(ALICE.discordId);
+    expect(await db.accountDeletionLog.count()).toBe(0);
+  });
+
+  it("efface le pseudo des idées des autres, même dans un texte déjà à sa longueur maximale", async () => {
+    const full = (size: number) => `${ALICE.discordName} a raison `.padEnd(size, "!");
+    const idea = await db.idea.create({ data: { communityId: ids.A, authorId: ids.bob, title: full(80), body: full(500), status: "REFUSED", refusalReason: full(300) } });
+    expect(await api.deleteAccount(ids.alice, { blobOps })).toMatchObject({ status: "deleted" });
+    const after = await db.idea.findUniqueOrThrow({ where: { id: idea.id } });
+    for (const [text, size] of [[after.title, 80], [after.body, 500], [after.refusalReason!, 300]] as const) {
+      expect(text).toMatch(/^Ancien membre a raison /);
+      expect(text).toHaveLength(size);
+    }
+  });
+
   it("conserve les contenus collectifs sans lien identifiant et efface le pseudo de leurs textes", async () => {
     await api.deleteAccount(ids.alice, { blobOps });
     expect(await db.session.findUnique({ where: { id: ids.s1 } })).toMatchObject({ createdById: ids.alice });
