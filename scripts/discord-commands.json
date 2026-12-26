@@ -1190,6 +1190,12 @@
         "required": true,
         "min_length": 2,
         "max_length": 300
+      },
+      {
+        "type": 5,
+        "name": "creer",
+        "description": "Oui : créer la soirée tout de suite, si ta phrase dit la date et l’heure",
+        "required": false
       }
     ]
   },
