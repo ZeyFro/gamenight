@@ -22,8 +22,8 @@ done
 
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
 if [ -z "$fichier" ]; then
-  echo "Sauvegardes disponibles, la plus récente en dernier :"
-  find "$dossier" -maxdepth 1 -type f -name '*.dump' -printf '%TY-%Tm-%Td %TH:%TM  %p\n' | sort
+  echo "Sauvegardes disponibles, la plus récente en dernier (heure de Paris) :"
+  TZ=Europe/Paris find "$dossier" -maxdepth 1 -type f -name '*.dump' -printf '%TY-%Tm-%Td %TH:%TM  %p\n' | sort
   echo "Choisis-en une, puis ajoute --fichier=… (rien n'a été écrit)."
   exit 0
 fi
