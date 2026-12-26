@@ -685,7 +685,7 @@ export async function cancelSession(sessionId: string): Promise<void> {
       select: { announceViaBot: true, id: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     // stopAt = instant réel (comparé aux horodatages Gateway), pas l'heure murale de wallClockNow().
-    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "PURGE", new Date(), wallClockNow());
+    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "PURGE", new Date());
     if (updated.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
     }
@@ -738,7 +738,7 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
       select: { id: true, announceViaBot: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     for (const session of canceled) {
-      if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, session.id, "PURGE", new Date(), wallClockNow());
+      if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, session.id, "PURGE", new Date());
       if (session.announceViaBot) await enqueueSessionAnnounceUpdate(session.id, tx);
     }
     return canceled;
@@ -781,7 +781,7 @@ export async function markSessionDone(
       data: { status: "DONE" },
     });
     if (result.count === 0) return null;
-    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "FINALIZE", new Date(), wallClockNow());
+    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "FINALIZE", new Date());
 
     const updated = await tx.session.findUnique({
       where: { id: sessionId },

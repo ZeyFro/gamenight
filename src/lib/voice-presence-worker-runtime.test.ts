@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toWallClock } from "./wallclock";
 
 const mocks = vi.hoisted(() => ({
   sessionFindMany: vi.fn(),
@@ -267,7 +266,7 @@ describe("voice presence worker runtime (synthetic Prisma and Gateway only)", ()
       "session-active",
       expect.any(String),
       1,
-      toWallClock(new Date(1_800_000_000_000)),
+      new Date(1_800_000_000_000),
     );
     expect(collector.start).toHaveBeenCalledOnce();
 
@@ -277,9 +276,9 @@ describe("voice presence worker runtime (synthetic Prisma and Gateway only)", ()
   });
 
   it.each([
-    ["hiver", "2031-01-15T20:00:00.000Z", "2031-01-15T21:00:00.000Z"],
-    ["été", "2031-07-15T20:00:00.000Z", "2031-07-15T22:00:00.000Z"],
-  ])("enregistre la reprise à l'heure murale de Paris, comme le début de la lacune (%s)", async (_saison, instant, murale) => {
+    ["hiver", "2031-01-15T20:00:00.000Z"],
+    ["été", "2031-07-15T20:00:00.000Z"],
+  ])("enregistre la reprise en instant réel, comme le début de la lacune (%s)", async (_saison, instant) => {
     mocks.sessionFindMany.mockResolvedValue([{
       id: "session-heure",
       voicePresenceConsents: [{ id: "consent-1" }],
@@ -293,7 +292,7 @@ describe("voice presence worker runtime (synthetic Prisma and Gateway only)", ()
     );
     mocks.createSessionVoiceCollector.mock.calls[0][1].onGapRecovered(Date.parse(instant));
     await vi.waitFor(() => expect(mocks.markGapRecovered).toHaveBeenCalledOnce());
-    expect(mocks.markGapRecovered.mock.calls[0][3]).toEqual(new Date(murale));
+    expect(mocks.markGapRecovered.mock.calls[0][3]).toEqual(new Date(instant));
     await runtime.stop();
   });
 
