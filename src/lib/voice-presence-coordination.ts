@@ -1,6 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { VOICE_PRESENCE_RETENTION_MS, voiceCollectionEarliestSessionDate } from "./voice-presence-policy";
+import { toWallClock } from "@/lib/wallclock";
+
+// Baux, battements et lacunes sont des INSTANTS RÉELS (`now`) : en heure murale, les nuits de changement d'heure
+// inventaient ou inversaient des lacunes (#1101). Seule `Session.date` reste comparée à l'heure murale de Paris.
 
 export type VoicePresenceEndMode = "FINALIZE" | "PURGE";
 
@@ -71,8 +75,6 @@ export async function requestSessionVoicePresenceStop(
   sessionId: string,
   mode: VoicePresenceEndMode,
   stopAt: Date,
-  // Horloge des baux (heure murale, comme claimSessionVoicePresenceLease) ; par défaut stopAt (tests, domaine unique).
-  leaseNow: Date = stopAt,
 ) {
   await tx.$queryRaw`SELECT "sessionId" FROM "SessionVoicePresenceControl" WHERE "sessionId" = ${sessionId} FOR UPDATE`;
   const existing = await tx.sessionVoicePresenceControl.findUnique({
@@ -88,7 +90,7 @@ export async function requestSessionVoicePresenceStop(
     if (existing) {
             const leaseIsLive = existing.leaseOwner !== null
         && existing.leaseExpiresAt !== null
-        && existing.leaseExpiresAt > leaseNow;
+        && existing.leaseExpiresAt > stopAt;
       if (leaseIsLive) {
         await tx.sessionVoicePresenceControl.update({
           where: { sessionId },
@@ -128,8 +130,8 @@ export async function claimSessionVoicePresenceLease(
   return db.$transaction(async tx => {
     const sessions = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "Session"
-      WHERE id = ${sessionId} AND status = 'SCHEDULED' AND date <= ${now}
-        AND date >= ${voiceCollectionEarliestSessionDate(now)}
+      WHERE id = ${sessionId} AND status = 'SCHEDULED' AND date <= ${toWallClock(now)}
+        AND date >= ${voiceCollectionEarliestSessionDate(toWallClock(now))}
       FOR UPDATE
     `;
     if (!sessions.length) return { claimed: false as const };
@@ -214,8 +216,8 @@ export async function validateSessionVoicePresenceLease(
   return db.$transaction(async tx => {
     const sessions = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "Session"
-      WHERE id = ${sessionId} AND status = 'SCHEDULED' AND date <= ${now}
-        AND date >= ${voiceCollectionEarliestSessionDate(now)}
+      WHERE id = ${sessionId} AND status = 'SCHEDULED' AND date <= ${toWallClock(now)}
+        AND date >= ${voiceCollectionEarliestSessionDate(toWallClock(now))}
       FOR UPDATE
     `;
     if (!sessions.length) return false;

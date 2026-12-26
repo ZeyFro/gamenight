@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/Button";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatInstantFr } from "@/lib/wallclock";
 import {
   grantVoicePresenceConsentAction,
   withdrawVoicePresenceConsentAction,
@@ -67,9 +67,9 @@ export function SessionVoicePresencePanel({
           <ul className="mt-2 space-y-1">
             {presence.gapPeriods.map((gap, index) => (
               <li key={`${gap.startedAt.toISOString()}-${index}`}>
-                Du {formatDateTimeFr(gap.startedAt)}
+                Du {formatInstantFr(gap.startedAt)}
                 {gap.resumedAt
-                  ? ` à ${formatDateTimeFr(gap.resumedAt)} (reprise confirmée).`
+                  ? ` à ${formatInstantFr(gap.resumedAt)} (reprise confirmée).`
                   : "; aucune reprise n’a encore été confirmée."}
               </li>
             ))}
