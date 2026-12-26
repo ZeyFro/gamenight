@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import BienDemarrerPage from "./page";
 
 describe("page Bien démarrer", () => {
@@ -36,5 +36,15 @@ describe("page Bien démarrer", () => {
     expect(html).toContain("/aide");
     expect(html).toContain("/profil");
     expect(html).toContain("/soiree");
+  });
+
+  it("une fonction récente n'a son étape que si elle est allumée", () => {
+    expect(renderToStaticMarkup(<BienDemarrerPage />)).not.toContain("assistant");
+    vi.stubEnv("ASSISTANT_ENABLED", "true");
+    vi.stubEnv("TCG_ENABLED", "true");
+    const html = renderToStaticMarkup(<BienDemarrerPage />);
+    vi.unstubAllEnvs();
+    expect(html).toContain("href=\"/assistant\"");
+    expect(html).toContain("href=\"/cartes\"");
   });
 });
