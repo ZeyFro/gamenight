@@ -123,6 +123,13 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
   });
 
   // #1118 : les notifications en attente existent aussi dans Neon.
+  it("la restauration : place libre vérifiée avant d'écrire, et quoi faire sans « REFUS »", () => {
+    const partie = guide.split("## Remettre une sauvegarde")[1];
+    expect(partie.indexOf("df -h /")).toBeGreaterThan(0);
+    expect(partie.indexOf("df -h /")).toBeLessThan(partie.indexOf("--executer"));
+    expect(partie).toContain("`ÉCHEC`");
+  });
+
   it("retour A : prévient des messages Discord en double, avant de réouvrir Vercel", () => {
     expect(rang(retourA, "deux fois")).toBeLessThan(rang(retourA, "Réouvrir Vercel"));
     const passage = retourA.match(/ont pu partir du serveur \(étape (\d+)\)/)![1];

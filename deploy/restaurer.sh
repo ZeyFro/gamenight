@@ -43,18 +43,31 @@ pg_restore --file=/dev/null "$fichier" || refus "cette sauvegarde est abîmée o
 existe=$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")
 phrase="REMPLACER $CIB_BASE"
 if [ "$executer" = non ]; then
-  [ "$existe" = 0 ] || echo "Base actuelle : $(resume "$(empreinte CIB)")"
+  if [ "$existe" != 0 ]; then
+    echo "Base actuelle : $(resume "$(empreinte CIB)")"
+    echo "Taille de la base actuelle : $(sql CIB 'select pg_size_pretty(pg_database_size(current_database()))'). Il faut au moins le double de place libre sur le disque."
+  fi
   echo "Sauvegarde : $fichier (relue en entier, elle est lisible)"
   echo "ESSAI : rien n'a été écrit. Pour restaurer : ajoute --executer --confirmation=\"$phrase\""
   exit 0
 fi
 [ "$confirmation" = "$phrase" ] || refus "confirmation attendue : --confirmation=\"$phrase\""
+# Un seul lancement à la fois : le second recréerait la base d'essai sous les pieds du premier.
+[ -d "$dossier" ] || refus "dossier de sauvegardes introuvable : $dossier. Rien n'a été écrit."
+exec 9<"$dossier"
+flock -n 9 || refus "une restauration est déjà en cours. Attends qu'elle finisse."
 refuser_si_appli_allumee
 exiger_sans_connexion CIB
 
 admin TMP "drop database if exists $TMP_BASE with (force)"
 admin TMP "create database $TMP_BASE"
-trap 'admin TMP "drop database if exists $TMP_BASE with (force)"' EXIT
+nettoyer() {
+  local code=$?
+  admin TMP "drop database if exists $TMP_BASE with (force)"
+  # Code 2 : un « REFUS » a déjà tout dit.
+  [ "$code" = 0 ] || [ "$code" = 2 ] || echo "ÉCHEC : la restauration s'est arrêtée, la base actuelle n'a pas été touchée. La cause est écrite au-dessus." >&2
+}
+trap nettoyer EXIT
 restaurer TMP "$fichier"
 [ "$(sql TMP 'select count(*) from _prisma_migrations where finished_at is not null')" -gt 0 ] \
   || refus "cette sauvegarde ne contient aucune migration : ce n'est pas une base GameNight. La base actuelle n'a pas été touchée."
@@ -67,8 +80,20 @@ if [ "$existe" != 0 ] && [ "$sans_copie" = non ]; then
   echo "Base actuelle enregistrée avant remplacement : $ancienne"
 fi
 refuser_si_appli_allumee # la restauration a pu durer : on revérifie juste avant
-admin CIB "drop database if exists \"$CIB_BASE\""
-admin CIB "alter database $TMP_BASE rename to \"$CIB_BASE\""
+# L'ancienne base est d'abord mise de côté, et n'est supprimée qu'une fois la nouvelle en place.
+ecartee=${CIB_BASE}_ancienne_$(date +%Y%m%d%H%M%S)
+if [ "$existe" != 0 ]; then
+  admin CIB "alter database \"$CIB_BASE\" rename to $ecartee" \
+    || refus "la base actuelle est utilisée : elle n'a pas été touchée."
+fi
+if ! admin CIB "alter database $TMP_BASE rename to \"$CIB_BASE\""; then
+  if [ "$existe" != 0 ]; then
+    admin CIB "alter database $ecartee rename to \"$CIB_BASE\"" \
+      || refus "la base restaurée n'a pas pu prendre la place. L'ancienne base est conservée sous le nom $ecartee."
+  fi
+  refus "la base restaurée n'a pas pu prendre la place : la base actuelle a été remise."
+fi
 trap - EXIT
+[ "$existe" = 0 ] || admin CIB "drop database $ecartee" || echo "À SAVOIR : l'ancienne base est restée sous le nom $ecartee."
 sur CIB psql -X -q -v ON_ERROR_STOP=1 -c 'analyze'
 echo "BASE RESTAURÉE : $(resume "$obtenu")."

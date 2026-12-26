@@ -92,9 +92,11 @@ majeure() { sql "$1" "select current_setting('server_version_num')::int / 10000"
 exporter() {
   partiel=$2.partiel
   trap 'rm -f "$partiel"' EXIT
-  lecture "$1" pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$partiel"
-  pg_restore --file=/dev/null "$partiel"
-  mv "$partiel" "$2"
+  # Enchaînés à la main : appelée derrière « || », bash y ignore « set -e » et un échec passait inaperçu.
+  lecture "$1" pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$partiel" \
+    && pg_restore --file=/dev/null "$partiel" \
+    && mv "$partiel" "$2" \
+    || { rm -f "$partiel"; return 1; }
   trap - EXIT
 }
 
