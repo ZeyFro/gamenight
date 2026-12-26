@@ -111,7 +111,7 @@ export async function GET(request: Request) {
       if (isExclusiveUnlockEnabled()) {
         try {
           const { grantExclusiveCards } = await import("@/lib/tcg/exclusive-unlocks");
-          logger.info("cron:notification-executor", "Cartes exclusives.", await grantExclusiveCards());
+          logger.info("cron:notification-executor", "Cartes exclusives.", await grantExclusiveCards(undefined, new Date(startedAt + 35000)));
         } catch (error) {
           persistServerError("cron:tcg-exclusive", error, { route: "cron/notification-executor" });
           logger.error("cron:tcg-exclusive", error, { owner });

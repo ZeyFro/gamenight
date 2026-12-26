@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 
@@ -53,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes exclusives gagnées (T04, Postgres l
     const winner = await member(0, true);
     const short = await member(19);
     const gone = await member(90, true, "REMOVED");
-    expect(await svc.grantExclusiveCards(rules)).toEqual({ granted: 2 });
+    expect(await svc.grantExclusiveCards(rules)).toEqual({ granted: 2, failed: 0 });
     expect(await owned(climber)).toEqual(["etagex1"]);
     expect(await owned(winner)).toEqual(["badgex1"]);
     expect(await owned(short)).toEqual([]);
@@ -64,15 +65,57 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes exclusives gagnées (T04, Postgres l
     const climber = await member(25, true);
     const results = await Promise.all([svc.grantExclusiveCards(rules), svc.grantExclusiveCards(rules)]);
     expect(results[0].granted + results[1].granted).toBe(2);
-    expect(await svc.grantExclusiveCards(rules)).toEqual({ granted: 0 });
+    expect(await svc.grantExclusiveCards(rules)).toEqual({ granted: 0, failed: 0 });
     expect(await owned(climber)).toEqual(["badgex1", "etagex1"]);
   });
 
   it.each([["CARD_EXCLUSIVE_UNLOCK_ENABLED"], ["TCG_ENABLED"]])("éteint (%s) : rien", async (name) => {
     vi.stubEnv(name, "");
     const climber = await member(25, true);
-    expect(await svc.grantExclusiveCards(rules)).toEqual({ granted: 0 });
+    expect(await svc.grantExclusiveCards(rules)).toEqual({ granted: 0, failed: 0 });
     expect(await owned(climber)).toEqual([]);
+  });
+
+  it("signale un badge qui n'existe pas (#1131)", async () => {
+    const warn = vi.spyOn((await import("@/lib/logger")).logger, "warn");
+    await member(0, true);
+    await svc.grantExclusiveCards({ badge: { badge: "Exploi" } });
+    expect(warn).toHaveBeenCalledWith("tcg-exclusive", "Badges inconnus.", { badges: "Exploi" });
+    warn.mockClear();
+    await svc.grantExclusiveCards({ badge: { badge: "Exploit" } });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("l'exemple du guide cite de vraies cartes et de vrais badges (#1131)", async () => {
+    const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(readFileSync("docs/CARTES_EXCLUSIVES.md", "utf8"))![1]);
+    const codes = new Set((JSON.parse(readFileSync("data/cartes/minecraft.json", "utf8")) as { code: string }[]).map((card) => card.code));
+    const seeds = readFileSync("src/lib/seed-badges.ts", "utf8");
+    for (const [code, rule] of Object.entries(svc.exclusiveRulesSchema.parse(example))) {
+      expect(codes).toContain(code);
+      if ("badge" in rule) expect(seeds).toContain(`name: "${rule.badge}"`);
+    }
+  });
+
+  it("un joueur en erreur ne bloque pas les autres (#1132)", async () => {
+    const broken = await member(25);
+    const others = [await member(25), await member(25)];
+    await db.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION m3_boom() RETURNS trigger AS $$ BEGIN IF NEW."userId" = '${broken}' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
+    await db.$executeRawUnsafe('CREATE TRIGGER m3_boom BEFORE INSERT ON "CardInventory" FOR EACH ROW EXECUTE FUNCTION m3_boom()');
+    try {
+      expect(await svc.grantExclusiveCards({ etage: { etages: 20 } })).toEqual({ granted: 2, failed: 1 });
+      for (const userId of others) expect(await owned(userId)).toEqual(["etagex1"]);
+    } finally {
+      await db.$executeRawUnsafe('DROP TRIGGER m3_boom ON "CardInventory"');
+      await db.$executeRawUnsafe("DROP FUNCTION m3_boom()");
+    }
+    expect(await svc.grantExclusiveCards({ etage: { etages: 20 } })).toEqual({ granted: 1, failed: 0 });
+  });
+
+  it("s'arrête à l'échéance et reprend au passage suivant (#1132)", async () => {
+    await member(25);
+    expect(await svc.grantExclusiveCards({ etage: { etages: 20 } }, new Date(Date.now() - 1))).toEqual({ granted: 0, failed: 0 });
+    expect(await svc.grantExclusiveCards({ etage: { etages: 20 } }, new Date(Date.now() + 60_000))).toEqual({ granted: 1, failed: 0 });
   });
 
   it("refuse un fichier de règles mal formé", async () => {
