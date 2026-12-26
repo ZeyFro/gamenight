@@ -324,6 +324,17 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     const restaurer = (args: string[] = [], env: Record<string, string> = {}) => lancer("restaurer.sh", args, env);
     let bonne: string;
 
+    // #1177 : la sauvegarde de 4 h 20 s'affichait 03:20.
+    it("la liste donne l'heure de Paris, et le dit", () => {
+      const fichier = path.join(dossier, "heure.dump");
+      writeFileSync(fichier, "x");
+      utimesSync(fichier, new Date("2026-07-01T02:20:00Z"), new Date("2026-07-01T02:20:00Z"));
+      const { sortie } = restaurer([], { TZ: "UTC" });
+      rmSync(fichier);
+      expect(sortie).toContain("heure de Paris");
+      expect(sortie).toContain("2026-07-01 04:20");
+    });
+
     it("remet la sauvegarde, après essai et copie de la base actuelle", () => {
       expect(remplacer().code).toBe(0);
       bonne = lancer("sauvegarde.sh").sortie.match(/Sauvegarde OK : (.+\.dump)/)![1];
