@@ -12,7 +12,7 @@
 
 **État au 26 décembre 2026.** La base est bloquée jusqu'au 1er janvier et aucune PR n'est fusionnée. Les essais commencent donc après le retour de la base. « Sur main » veut dire que le code est déjà fusionné : il reste à vérifier l'interrupteur dans Vercel. Un interrupteur s'allume avec la valeur `true`, puis un redéploiement. Les écrans V6 demandent toujours `V6_ENABLED` et `NEW_DESIGN_ENABLED`.
 
-**Colonne « Où ».** « déjà simulé dans Docker » : une partie est rejouée automatiquement avec de fausses données, ton essai reste à faire. « à voir sur le vrai site » : la simulation ne prouve rien (vrai Discord, vrai Steam, téléphone, goût visuel, ou ton serveur pour le bloc H). **[à confirmer]** : l'essai automatique n'est pas encore écrit, donc rien n'est prouvé.
+**Colonne « Où ».** « déjà simulé dans Docker » : une partie est rejouée automatiquement avec de fausses données, ton essai reste à faire. « à voir sur le vrai site » : la simulation ne prouve rien (vrai Discord, vrai Steam, téléphone, goût visuel, ou ton serveur pour le bloc H).
 
 ## Les 44 lignes en un coup d'œil
 
