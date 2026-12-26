@@ -1,6 +1,6 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 19 h 30 UTC ; elles sont relues au moment de fusionner.
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 20 h UTC ; elles sont relues au moment de fusionner.
 
 ## Avant de commencer
 
@@ -9,7 +9,7 @@
 3. Maxime a noté l'heure de restauration possible dans la console Neon, et vérifié que l'environnement GitHub `production-migrations` n'accepte que `main`.
 4. Aucun interrupteur n'est allumé pendant les fusions.
 
-**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 77 PR demandent donc environ 45 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
+**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 81 PR demandent donc environ 47 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
 
 ## Pour chaque PR
 
@@ -111,7 +111,7 @@ Ouvrir une soirée, voter, ouvrir son profil.
 | Ordre | PR | Base avant fusion | Attention |
 |---|---|---|---|
 | 4.1 | [#1122](https://github.com/ZeyFro/gamenight/pull/1122) fix(discord): /role ne manie que les rôles de jeu (#1098, #1099) | `main` | — |
-| 4.2 | [#1041](https://github.com/ZeyFro/gamenight/pull/1041) feat(discord): rang de la Tour et grade GameNight en rôles Discord (E04) | `main` | — |
+| 4.2 | [#1041](https://github.com/ZeyFro/gamenight/pull/1041) feat(discord): rang de la Tour et grade GameNight en rôles Discord (E04) | `main` | conflit |
 
 ### Vague 5 : Cartes : échanges (MIGRATION 1)
 
@@ -196,7 +196,7 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 
 ### Vague 13 : Corrections trouvées pendant la recette
 
-« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour, liaison Steam, retrait d'un pote.
+« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour, liaison Steam, retrait d'un pote, menu.
 
 | Ordre | PR | Base avant fusion | Attention |
 |---|---|---|---|
@@ -207,6 +207,10 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 | 13.5 | [#1209](https://github.com/ZeyFro/gamenight/pull/1209) fix(tour): pas de débordement sur téléphone avec un défi en cours | `main` | — |
 | 13.6 | [#1210](https://github.com/ZeyFro/gamenight/pull/1210) fix(steam): liaison du compte Steam en un seul appel (#1198) | `main` | — |
 | 13.7 | [#1211](https://github.com/ZeyFro/gamenight/pull/1211) fix(potes): pouvoir retirer un ami | `main` | — |
+| 13.8 | [#1212](https://github.com/ZeyFro/gamenight/pull/1212) fix(soirees): rappels, dates et vote (#1190) | `main` | — |
+| 13.9 | [#1213](https://github.com/ZeyFro/gamenight/pull/1213) fix(accueil): fond plein pour le bouton « Compléter mon profil » | `main` | — |
+| 13.10 | [#1214](https://github.com/ZeyFro/gamenight/pull/1214) fix(textes): le staff reste une équipe, la roulette tire des camps | `main` | conflit |
+| 13.11 | [#1215](https://github.com/ZeyFro/gamenight/pull/1215) fix(menu): « Soutiens » caché quand la page est éteinte (#1199) | `main` | conflit, petite retouche |
 
 ### Vague 14 : Documents et recette Docker
 
@@ -240,6 +244,7 @@ Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit
 | [#1142](https://github.com/ZeyFro/gamenight/pull/1142) | `activity/auth`, `steam/callback`, `steam/link` | garder les deux imports, `read-only` et `app-url` |
 | [#1102](https://github.com/ZeyFro/gamenight/pull/1102) | `app-updates.ts` | prendre #1102 (`visibleAppUpdates` avec la règle des familles), garder `openAppUpdates` de #1037 |
 | [#1071](https://github.com/ZeyFro/gamenight/pull/1071) | `NotifyRecipientsField.tsx` | `import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"` |
+| [#1041](https://github.com/ZeyFro/gamenight/pull/1041) | `account-deletion.ts` | garder la lecture `readRankRoleErasures` et `enqueueLateRankRoleErasures` ; ne pas remettre l'effacement des fichiers avant la transaction (#1144) |
 | [#1042](https://github.com/ZeyFro/gamenight/pull/1042) | `account-deletion-plan.ts`, `SUPPRESSION_COMPTE.md` | garder `Idea` et `CardTradeReport` ; une seule phrase cite les deux |
 | [#1049](https://github.com/ZeyFro/gamenight/pull/1049) | `cron/notification-executor/route.ts`, `profile-customization.ts` | garder les deux blocs avec leurs accolades ; filtre `isClosedReward` et `\|\| isReadOnlyMode()` |
 | [#1054](https://github.com/ZeyFro/gamenight/pull/1054) | `xp-shop.ts` | garder les deux imports |
@@ -255,13 +260,16 @@ Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit
 | [#1067](https://github.com/ZeyFro/gamenight/pull/1067) | `roulette.ts`, `discord-session-commands.ts` | nouvelle signature, puis `if (isReadOnlyMode()) return;` en premier ; garder `requireCommunityBotAnnouncement`, puis `createOnce` à la place de `prisma.$transaction` |
 | [#1141](https://github.com/ZeyFro/gamenight/pull/1141) | `confidentialite/page.tsx` | garder le contenu de `main`, mettre chaque tableau dans `<Defilant nom="…">` ; ne perdre ni les sauvegardes, ni `APP_STYLE_COOKIE`, ni `gamenight:booster-anim` |
 | [#1207](https://github.com/ZeyFro/gamenight/pull/1207) | `potes/[id]/layout.tsx`, `V6Profile.tsx` | garder tous les imports ; la fonction reçoit à la fois `avatarCard` et `highlights` |
+| [#1214](https://github.com/ZeyFro/gamenight/pull/1214) | `confidentialite/page.tsx` | garder `main`, écrire « l’équipe de modération » |
+| [#1215](https://github.com/ZeyFro/gamenight/pull/1215) | `V6Frame.tsx`, `v6-nav.ts` et son test | garder le menu de `main`, ajouter `boosters` (facultatif) et `plusLinks(features.boosters)` ; 1 024 combinaisons dans le test |
 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) | `ALLUMAGES.md` | garder les deux textes |
 
-**Trois retouches sans conflit visible**, à faire pendant la mise à jour avec `main` :
+**Quatre retouches sans conflit visible**, à faire pendant la mise à jour avec `main` :
 
 - #1143 : ajouter `# SEASON_THEME_ENABLED=` après `# SEASON_PASS_ENABLED=` dans `deploy/app-env.modele`.
 - #1145 : dans `studio-items.test.ts`, chercher le premier titre dont l'identifiant ne commence pas par `theme-`.
 - #1066 : dans `V6Frame.tsx`, ne garder qu'un import `prisma`.
+- #1215 : dans `nav-links.test.ts`, ajouter `recap`, `factions`, `miniGames` et `ideas` à l’appel de `v6More`.
 
 ## Retour arrière
 
