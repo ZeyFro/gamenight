@@ -26,7 +26,7 @@ export default [
       verifier(await session(p), "aucune session après la connexion");
       egal(await joueursEnBase(), n, "comptes en base");
       await p.goto(`${BASE}/profil`);
-      verifier((await texte(p, "body")).includes("Zéphyr"), "le profil n'est pas celui de Zéphyr");
+      verifier(await p.locator("main").getByText("Zéphyr").first().waitFor({ timeout: 10_000 }).then(() => true, () => false), "le profil n'est pas celui de Zéphyr");
     });
     await a.fermer();
     await a.etape("un joueur parti du serveur est refusé", async () => {

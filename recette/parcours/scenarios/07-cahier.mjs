@@ -1,5 +1,9 @@
 // Lignes du cahier essayées une par une (docs/RECETTE_V6.md donne l'attendu). E05, R05 et R06 : ../steam.mjs.
 import { attendre, db, egal, id, jusqua, preparer, serveur, solde, texte, tirer, verifier } from "../commun.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { joueur } from "../../donnees/joueurs.mjs";
 
 const stats = async (cle, data) => db.communityMemberStats.updateMany({ where: { userId: id(cle), communityId: await serveur() }, data });
 const xpDuNiveau = (n) => 50 * (n - 1) ** 2;
@@ -31,6 +35,23 @@ export default [
         verifier(new RegExp(`(^|[^\\p{L}])${rang}([^\\p{L}]|$)`, "u").test(rang === "Ranker" ? t.replace(/High Ranker/g, "") : t), `la fiche vue par Zéphyr n'affiche pas ${rang}`);
       });
     }
+    await a.etape("le propriétaire est King of the Tower, même à 0 étage", async () => {
+      // Perle prend, dans la base de recette seulement, l'identifiant du propriétaire écrit dans le code testé.
+      const code = process.env.GN_CODE || fileURLToPath(new URL("../../..", import.meta.url));
+      const proprietaire = /OWNER_DISCORD_ID = "(\d+)"/.exec(readFileSync(join(code, "src/lib/tower-config.ts"), "utf8"))[1], perle = joueur("perle"), avant = perle.discordId;
+      try {
+        await etages("perle", 0);
+        await db.user.update({ where: { id: id("perle") }, data: { discordId: proprietaire } });
+        perle.discordId = proprietaire;
+        await a.fermer(); // session de Perle à refaire
+        const moi = await a.aller("perle", "/tower");
+        egal((await moi.getByText("Ton grade Tower :").locator("xpath=following-sibling::*[1]").innerText()).replace("Rang The Tower :", "").trim(), "King of the Tower", "rang affiché au propriétaire");
+      } finally {
+        perle.discordId = avant;
+        await db.user.update({ where: { id: id("perle") }, data: { discordId: avant } });
+        await a.fermer();
+      }
+    });
   } },
   { nom: "E03 et V09 grades et seuils", besoin: ["V6_ENABLED", "NEW_DESIGN_ENABLED"], async jouer(a) {
     const echelle = (p) => p.locator(".v6-ladder li");
@@ -73,7 +94,8 @@ export default [
       egal(await donnes("zephyr"), recus, "objets après un second passage");
       egal(await donnes("perle"), [], "objets à 9 étages");
       egal(await db.xpEvent.count(), xp, "lignes d'XP");
-      verifier(recus.length >= 5, `${recus.length} objet(s) pour 57 étages, au moins 5 attendus`);
+      // Étages 10, 10, 15, 20, 25, 30, 40, 50, et la couleur du grade Ranker (15 étages).
+      egal(recus, ["card-tower", "ptitle-climber", "ptitle-regular", "aura-lucioles", "ptitle-wayfarer", "fx-flames-ranker", "name-engraved", "name-sparks", "name-gold"].sort(), "objets pour 57 étages");
       return recus.join(", ");
     });
     await a.etape("ils sont dans « À moi », sans prix, et se portent", async () => {
