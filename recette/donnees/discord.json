@@ -1,0 +1,82 @@
+{
+  "utilisateurs": {
+    "200000000000000001": {
+      "username": "admin",
+      "global_name": "Admin Recette"
+    },
+    "200000000000000002": {
+      "username": "zephyr",
+      "global_name": "Zéphyr"
+    },
+    "200000000000000003": {
+      "username": "melodie",
+      "global_name": "Mélodie"
+    },
+    "200000000000000004": {
+      "username": "slime",
+      "global_name": "Slime"
+    },
+    "200000000000000005": {
+      "username": "yuichiro",
+      "global_name": "Yuichiro"
+    },
+    "200000000000000006": {
+      "username": "kenan",
+      "global_name": "Kenan"
+    },
+    "200000000000000007": {
+      "username": "nox",
+      "global_name": "Nox"
+    },
+    "200000000000000008": {
+      "username": "perle",
+      "global_name": "Perle"
+    },
+    "200000000000000016": {
+      "username": "orion",
+      "global_name": "Orion"
+    },
+    "200000000000000009": {
+      "username": "fantine",
+      "global_name": "Fantine"
+    },
+    "200000000000000010": {
+      "username": "gaspard",
+      "global_name": "Gaspard de la Très Longue Épée"
+    },
+    "200000000000000011": {
+      "username": "lupin",
+      "global_name": "Lupin"
+    },
+    "200000000000000012": {
+      "username": "cobalt",
+      "global_name": "Cobalt"
+    },
+    "200000000000000013": {
+      "username": "neuf",
+      "global_name": "Tout Neuf"
+    },
+    "200000000000000019": {
+      "username": "parti",
+      "global_name": "Déjà Parti"
+    },
+    "200000000000000014": {
+      "username": "masque",
+      "global_name": "Masqué"
+    },
+    "200000000000000020": {
+      "username": "seul",
+      "global_name": "Sans Serveur"
+    },
+    "200000000000000018": {
+      "username": "voisin",
+      "global_name": "Voisine"
+    }
+  },
+  "membres": {
+    "900000000000000002": {
+      "200000000000000019": null,
+      "200000000000000020": null
+    }
+  }
+}

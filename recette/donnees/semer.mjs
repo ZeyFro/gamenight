@@ -50,7 +50,7 @@ async function semer() {
   await creer("user", JOUEURS.map((j, i) => ({
     id: j.id, discordId: j.discordId, discordName: j.nom, ...(j.couleur && { color: j.couleur, colorCustomized: true }),
     createdAt: j.genre === "nouveau" ? ilYA(0, 1) : ancien, onboardingCompleted: j.genre !== "nouveau",
-    steamId64: ["habitué", "administrateur"].includes(j.genre) ? `765611980000000${String(i).padStart(2, "0")}` : null, steamPublic: j.genre === "habitué",
+    steamId64: ["habitué", "administrateur"].includes(j.genre) ? `765611900000000${j.discordId.slice(-2)}` : null, steamPublic: j.genre === "habitué",
     activeCommunityId: sansServeur(j) || j.genre === "parti" ? null : j.genre === "autre serveur" ? SERVEUR2 : C,
     availablePlatforms: i % 2 ? ["PC"] : ["PC", "PLAYSTATION"], microphoneAvailable: j.genre === "nouveau" ? null : i % 3 !== 0,
   })));

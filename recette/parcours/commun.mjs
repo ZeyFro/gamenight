@@ -7,11 +7,12 @@ import { fileURLToPath } from "node:url";
 import { exiger, ouvrirBase } from "../donnees/base.mjs";
 import { joueur } from "../donnees/joueurs.mjs";
 
-export const BASE = (process.env.BASE_URL || "http://127.0.0.1:3400").replace(/\/$/, "");
+export const BASE = (process.env.BASE_URL || "http://localhost:3400").replace(/\/$/, "");
 if (!["127.0.0.1", "localhost", "appli"].includes(new URL(BASE).hostname)) throw new Error("Refus : BASE_URL doit être l'appli locale de la recette.");
 export const CAPTURES = process.env.GN_CAPTURES || join(tmpdir(), "gn-recette-captures");
-const SECRET = process.env.AUTH_SECRET;
-if (!SECRET) throw new Error("AUTH_SECRET manquant : même valeur que l'appli lancée.");
+// Valeurs publiques de recette/compose.yaml quand rien n'est précisé.
+process.env.DATABASE_URL ||= "postgresql://recette:recette@127.0.0.1:55600/gamenight_recette";
+const SECRET = process.env.AUTH_SECRET || "recette-secret-de-session-sans-valeur";
 
 export const db = ouvrirBase();
 export const id = (cle) => joueur(cle).id;
