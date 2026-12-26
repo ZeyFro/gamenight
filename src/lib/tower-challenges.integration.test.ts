@@ -876,6 +876,17 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000));
     expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id } })).toBe(0);
   });
+  it("#1192 : le défi de famille n’est jamais le défi solo de son responsable, qui peut toujours tirer le sien", async () => {
+    const team = await seedTowerTeamForExecutor();
+    clock.now = new Date("2026-10-29T17:00:00Z");
+    const daily = await api.getTeamDailyTowerChallenge({ ...author, teamId: team.id });
+    if (daily.status !== "TEAM_CHALLENGE") throw new Error("Défi de famille attendu");
+    expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id, userId: author.userId } })).toBe(1);
+    expect(await api.getTowerChallengeState(author)).toMatchObject({ status: "STATE", attempts: [] });
+    const { drawSoloTowerChallenge } = await import("./tower-solo-draw");
+    const draw = await drawSoloTowerChallenge({ ...claimInput(), refuseIfInProgress: true });
+    expect(draw.status).toBe("CLAIMED");
+  });
   it("attribue un seul défi quotidien par équipe et crédite ses participants sous le quota solo/équipe partagé", async () => {
     await db.community.update({ where: { id: "tower-a" }, data: { communityTeamsEnabled: true } });
     const game = await db.game.create({ data: { id: "tower-team-game", name: "Tower Team Game", source: "MANUAL", addedById: "tower-author" } });
