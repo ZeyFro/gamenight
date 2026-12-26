@@ -28,6 +28,7 @@
 | `COMMUNITY_HIGHLIGHTS_ENABLED` | exploits/fails éditables par serveur, liens médias sans upload ; OFF par défaut, migration community_highlights. | voir détail | Lot F |
 | `ACCOUNT_DELETION_ENABLED` | suppression et export de compte sur /profil/compte (lien dans /profil/parametres) ; la ligne User n'est JAMAIS supprimée (14 FK Restrict) mais ANON… | voir détail | Lot J |
 | `PLAYER_MATCHING_ENABLED` | recherche de joueurs (cahier 12.2, 12.3) : langues, habitudes de jeu et ambiance déclarées dans /profil/parametres (facultatif, effaçable), filtres… | `true` | Lot C |
+| `ASSISTANT_ENABLED` | assistant GameNight (R10) : page `/assistant` et commande Discord `/assistant` (à enregistrer après allumage) ; règles et mots-clés, aucune IA ni appel externe ; OFF par défaut (docs/ASSISTANT.md) | non relevée | À définir |
 | `PROFILE_VISIBILITY_ENABLED` | un membre peut masquer son profil (liste Potes et fiches /potes/[id]/*, via canViewPote) ; les soirées, classements et autres pages partagées ne ch… | `true` | Lot C |
 | `MEDIA_PRIVACY_ENABLED` · `LEGAL_PAGES_ENABLED` | vie privée des médias (src/lib/media-privacy.ts, lecture serveur, valeur exacte true). (1) Fiche jeu /jeux/[id] : la vidéo YouTube d'IGDB n'est plu… | voir détail · voir détail | Lot A1 |
 | `HOSTING_ALERT_ENABLED` · `HOSTING_STORAGE_LIMIT_BYTES` | alerte avant saturation de l’hébergement gratuit (Q11–Q12, docs/HEBERGEMENT.md) : GET /api/cron/hosting-usage (CRON_SECRET fail-closed, aucun cron… | voir détail · voir détail | Lot I |
