@@ -19,23 +19,23 @@
 | Ligne | Mode | Où | PR nécessaire | Interrupteur | Résultat |
 |---|---|---|---|---|---|
 | E01 Deux compteurs d'XP | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `PROFILE_CUSTOMIZATION_ENABLED` | ☐ |
-| E02 Rangs de la Tour (étages) | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `TOWER_CHALLENGES_ENABLED` | ☐ |
-| E03 Grades GameNight (XP) | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `V6_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
+| E02 Rangs de la Tour (étages) | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `TOWER_CHALLENGES_ENABLED` | ☐ |
+| E03 Grades GameNight (XP) | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `V6_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
 | E04 Affichage Discord des rangs et grades | Sur Discord | à voir sur le vrai site | #1041 | `DISCORD_RANK_ROLES_ENABLED`, `DISCORD_RANK_ROLES_MODE`, `DISCORD_RANK_ROLES_MAP` | ☐ |
-| E05 XP dégressive en jouant | En jouant vraiment | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
+| E05 XP dégressive en jouant | En jouant vraiment | déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R01 XP en jouant seul | En jouant vraiment | à voir sur le vrai site | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R02 Partie détectée (Steam) | En jouant vraiment | à voir sur le vrai site | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R03 Partie détectée (vocal Discord) | En jouant vraiment | à voir sur le vrai site | #1057 | `VOICE_PRESENCE_ENABLED` + `VOICE_PARTY_ENABLED` | ☐ |
 | R04 Soirée validée = bonus | À deux comptes | déjà simulé dans Docker | aucune (sur main) | aucun | ☐ |
-| R05 Anti-abus | En jouant vraiment | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
-| R06 Confidentialité | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
+| R05 Anti-abus | En jouant vraiment | déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
+| R06 Confidentialité | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R07 Notifications | Sur Discord | à voir sur le vrai site | aucune (sur main) | `DISCORD_NOTIFS_COMMAND_ENABLED` ; pour l'accueil : `TOWER_ONBOARDING_PANEL_ENABLED` | ☐ |
 | R08 Missions | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `MISSIONS_ENABLED` + `V6_ENABLED` ; coffres : `TCG_ENABLED` | ☐ |
 | R09 Affinité entre potes | À deux comptes | déjà simulé dans Docker | #1062 (après #1049) | `POTE_AFFINITY_ENABLED` ; `FRIEND_CARD_ENABLED` + `POTES_FRIENDS_ENABLED` | ☐ |
 | R10 Chatbot GameNight | Seul, au navigateur | déjà simulé dans Docker | #1046 | `ASSISTANT_ENABLED` + `V6_ENABLED` | ☐ |
 | R11 Équipe devient Famille | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `DISCORD_FAMILLE_COMMAND_ENABLED` pour Discord | ☐ |
 | T01 26 jeux, 30 cartes par jeu | Seul, au navigateur (hors périmètre) | à voir sur le vrai site | #1036 pour Minecraft, en tout dernier | `TCG_ENABLED` | ☐ |
-| T02 6 raretés | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `TCG_ENABLED` + `V6_ENABLED` | ☐ |
+| T02 6 raretés | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `TCG_ENABLED` + `V6_ENABLED` | ☐ |
 | T03 Design des cartes | Seul, au navigateur (hors périmètre) | à voir sur le vrai site | aucune | aucun | ☐ |
 | T04 Obtenir des cartes | Seul, au navigateur | déjà simulé dans Docker | #1042, puis #1044 | `TCG_ENABLED` + `V6_ENABLED` | ☐ |
 | T05 Doublons | À deux comptes | déjà simulé dans Docker | #1042, #1044 et #1058 | `TCG_ENABLED` ; échanges : `CARD_TRADES_ENABLED` + `POTES_FRIENDS_ENABLED` | ☐ |
@@ -49,9 +49,9 @@
 | V04 Cabine d'essayage | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `PROFILE_CUSTOMIZATION_ENABLED` + `V6_ENABLED` | ☐ |
 | V05 Cosmétiques de profil | Seul, au navigateur | déjà simulé dans Docker | #1061 | `PROFILE_HIGHLIGHTS_ENABLED` + `V6_ENABLED` | ☐ |
 | V06 Thèmes de l'app | Seul, au navigateur | à voir sur le vrai site | #1060 | `APP_THEMES_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
-| V07 Récompenses de la Tour | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1049 | `TOWER_COSMETICS_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` + `TOWER_CHALLENGES_ENABLED` + `NOTIFICATION_EXECUTOR_ENABLED` | ☐ |
-| V08 Grades XP qui ouvrent la boutique | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1054 (après #1049) | `GRADE_SHELVES_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` | ☐ |
-| V09 Progression plus rapide | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `V6_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
+| V07 Récompenses de la Tour | Seul, au navigateur | déjà simulé dans Docker | #1049 | `TOWER_COSMETICS_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` + `TOWER_CHALLENGES_ENABLED` + `NOTIFICATION_EXECUTOR_ENABLED` | ☐ |
+| V08 Grades XP qui ouvrent la boutique | Seul, au navigateur | déjà simulé dans Docker | #1054 (après #1049) | `GRADE_SHELVES_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` | ☐ |
+| V09 Progression plus rapide | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `V6_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
 | S01 Pass de saison gratuit | Seul, au navigateur | déjà simulé dans Docker | #1049 pour les objets de la saison 1 | `SEASON_PASS_ENABLED` + `V6_ENABLED` | ☐ |
 | S02 Guerre des factions | Seul, au navigateur | déjà simulé dans Docker | #1047 (et #1048 si tout tourne sur le serveur maison) | `FACTION_WAR_ENABLED` + `V6_ENABLED` | ☐ |
 | S03 Wrapped annuel | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `YEAR_RECAP_ENABLED` + `V6_ENABLED` | ☐ |
@@ -109,7 +109,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (des joueurs à différents étages et leur rang)
+**Où :** déjà simulé dans Docker (des joueurs à différents étages et leur rang)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `TOWER_CHALLENGES_ENABLED`. Connaître le nombre d'étages d'un pote. Ton propre compte affiche toujours King of the Tower : il ne prouve pas les autres rangs.
 
@@ -127,7 +127,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (des joueurs à différents niveaux et leur grade)
+**Où :** déjà simulé dans Docker (des joueurs à différents niveaux et leur grade)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `V6_ENABLED` + `NEW_DESIGN_ENABLED`.
 
@@ -164,11 +164,11 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** En jouant vraiment
 
-**Où :** [à confirmer] déjà simulé dans Docker (une longue journée de jeu avec un faux Steam)
+**Où :** déjà simulé dans Docker (une longue journée de jeu avec un faux Steam)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `STEAM_PLAY_XP_ENABLED`. Steam lié, et partage de l'activité activé (voir R06).
 
-1. Ouvre `/profil/parametres` et cherche « Partager mon activité Steam ».
+1. Ouvre `/profil/jeux` et cherche « Partager mon activité Steam ».
 2. Lis la règle : « les 3 suivantes à 50 % ».
 3. Le jour d'une longue partie, note ton XP avant et le lendemain.
 
@@ -267,7 +267,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** En jouant vraiment
 
-**Où :** [à confirmer] déjà simulé dans Docker (un jeu laissé ouvert trop longtemps, avec un faux Steam)
+**Où :** déjà simulé dans Docker (un jeu laissé ouvert trop longtemps, avec un faux Steam)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `STEAM_PLAY_XP_ENABLED`. R01 déjà réussi.
 
@@ -287,11 +287,11 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (le partage allumé puis éteint, avec un faux Steam)
+**Où :** déjà simulé dans Docker (le partage allumé puis éteint, avec un faux Steam)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `STEAM_PLAY_XP_ENABLED`. Steam lié.
 
-1. Ouvre `/profil/parametres` et cherche le bloc Steam.
+1. Ouvre `/profil/jeux` et cherche le bloc Steam.
 2. Clique sur « Partager mon activité Steam ». Le texte doit commencer par « Activé : ton activité Steam est partagée ».
 3. Clique sur « Ne plus partager mon activité Steam ».
 
@@ -423,7 +423,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (l'affichage des chances)
+**Où :** déjà simulé dans Docker (l'affichage des chances)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `TCG_ENABLED` + `V6_ENABLED`.
 
@@ -692,7 +692,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (les objets donnés aux étages atteints)
+**Où :** déjà simulé dans Docker (les objets donnés aux étages atteints)
 
 **Avant :** PR : #1049. Interrupteur : `TOWER_COSMETICS_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` + `TOWER_CHALLENGES_ENABLED` + `NOTIFICATION_EXECUTOR_ENABLED`. Avoir déjà gagné au moins 10 étages. Attendre un passage de la tâche automatique après l'allumage.
 
@@ -712,7 +712,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (un achat refusé dans un rayon fermé)
+**Où :** déjà simulé dans Docker (un achat refusé dans un rayon fermé)
 
 **Avant :** PR : #1054 (après #1049). Interrupteur : `GRADE_SHELVES_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED`. Un compte sous le niveau 20, sinon tout est déjà ouvert.
 
@@ -730,7 +730,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (les seuils affichés)
+**Où :** déjà simulé dans Docker (les seuils affichés)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `V6_ENABLED` + `NEW_DESIGN_ENABLED`.
 
