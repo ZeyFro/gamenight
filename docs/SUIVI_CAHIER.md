@@ -279,10 +279,10 @@ Code lu : `claude/tout-reuni` à 2191cac2. « Fait » = le code existe et a ses 
 | V04 | Fait | `src/components/v6/V6Studio.tsx` (« Essayage ») | — |
 | V05 | Fait (main, #1061) | `src/lib/profile-cosmetics.ts` | Cadres holographiques : écartés (décision « pas de cadre ») |
 | V06 | Fait (#1060) | `src/app/profil/apparence/AppearanceForm.tsx`, `CelebrationConfetti.tsx` | — |
-| V07 | **Partiel** (#1049) | `src/lib/profile-cosmetics.ts:105` | Récompenses jusqu'à l'étage 100 seulement ; au-delà : à coder |
+| V07 | Fait (#1049, puis #1145 au-delà de l’étage 100) | `src/lib/profile-cosmetics.ts:105` | Titres « Étage N » de 110 à 400 |
 | V08 | Fait | `src/lib/grade-shelves.ts` | Décision du 25/12 : Diamant et Légende n'ouvrent pas de rayon de plus |
 | V09 | Fait | `src/lib/xp.ts:154` | — |
-| S01 | **Partiel** | `src/lib/season-pass/rules.ts:65` | Pas de thème de saison, pas de pièces exclusives ajoutables à la main : à coder |
+| S01 | Fait par #1143 | `src/lib/season-pass/theme.ts`, `data/pass-saisons.json`, `docs/PASS_SAISON.md` | Noms et couleurs des thèmes à valider ; pas de cadre (décision) |
 | S02 | Fait (#1047) | `src/lib/faction-war/service.ts` | — |
 | S03 | Fait | `src/app/bilan/[year]/page.tsx` | — |
 | J01 | Fait (#1055) | `src/app/mini-jeux/page.tsx` | Onglet : lot 1 |
