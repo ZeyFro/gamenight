@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { IdentityBanner } from "@/components/app/IdentityBanner";
 import { TcgCard } from "@/components/cartes/TcgCard";
+import { CardShowcase } from "@/components/cartes/CardShowcase";
 import { ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
 import { ButtonLink } from "@/components/ui/Button";
 import { auraColor } from "@/lib/auras";
@@ -24,6 +25,8 @@ export interface V6ProfileProps {
   xpLifetime: number;
   /** Cartes choisies ; `null` quand les usages des cartes sont fermés : le panneau disparaît. */
   showcase: CardView[] | null;
+  /** Carte d'avatar choisie à l'atelier ; `null` = avatar Discord. */
+  avatarCard?: CardView | null;
   stats: { label: string; value: string }[];
   /** Nombre de soirées par jeu : l'app ne connaît pas les heures par joueur et par jeu. */
   topGames: { id: string; name: string; cover: string | null; nights: number }[];
@@ -37,7 +40,7 @@ export interface V6ProfileProps {
 const TABS = ["Aperçu", "Récompenses", "Historique"] as const;
 const number = new Intl.NumberFormat("fr-FR");
 
-export function V6Profile({ identity, xpLifetime, showcase, stats, topGames, rewards, history, overview, awards }: V6ProfileProps) {
+export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, topGames, rewards, history, overview, awards }: V6ProfileProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Aperçu");
   const { presentation, name, avatar, title, color, level, xp, bannerUrl, stillBannerUrl } = identity;
   const frame = presentation?.frameFx?.id;
@@ -70,7 +73,7 @@ export function V6Profile({ identity, xpLifetime, showcase, stats, topGames, rew
         </Panel>
         <div className={showcase ? "v6-duo" : "v6-stack"}>
           {showcase && <Panel title="Ma vitrine" aside={<Link className="v6-link" href="/cartes/atelier?outil=vitrine">Modifier</Link>}>
-            {showcase.length ? <ul className="v6-showcase">{showcase.map((c) => <li key={c.cardId}><TcgCard card={c} size="fill" /></li>)}</ul> : <p className="v6-empty">Choisis jusqu’à trois cartes à montrer.</p>}
+            {avatarCard ? <CardShowcase cards={{ avatar: avatarCard, showcase }} /> : showcase.length ? <ul className="v6-showcase">{showcase.map((c) => <li key={c.cardId}><TcgCard card={c} size="fill" /></li>)}</ul> : <p className="v6-empty">Choisis jusqu’à trois cartes à montrer.</p>}
           </Panel>}
           <Panel title="Mes jeux">
             {topGames.length ? <ul className="v6-games">{topGames.map((g) => <li key={g.id}><GameCover name={g.name} src={g.cover} /><span><b>{g.name}</b><i className="v6-bar"><i style={{ width: `${(g.nights / topGames[0].nights) * 100}%` }} /></i></span><small>{g.nights} {plural(g.nights, "soirée")}</small></li>)}</ul> : <p className="v6-empty">Tes jeux apparaîtront après ta première soirée.</p>}

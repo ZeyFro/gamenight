@@ -216,6 +216,7 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
         identity={v6.identity}
         xpLifetime={user.xpLifetime}
         showcase={v6.showcase}
+        avatarCard={v6.avatarCard}
         stats={[
           { label: "Soirées", value: String(v6.badgeStats.sessionsParticipated) },
           { label: "Victoires", value: String(sessionResults.filter((result) => result.placement === 1).length) },
