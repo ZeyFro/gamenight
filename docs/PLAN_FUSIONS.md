@@ -1,6 +1,6 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 20 h UTC ; elles sont relues au moment de fusionner.
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 20 h 50 UTC ; elles sont relues au moment de fusionner.
 
 ## Avant de commencer
 
@@ -9,7 +9,7 @@
 3. Maxime a noté l'heure de restauration possible dans la console Neon, et vérifié que l'environnement GitHub `production-migrations` n'accepte que `main`.
 4. Aucun interrupteur n'est allumé pendant les fusions.
 
-**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 81 PR demandent donc environ 47 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
+**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 89 PR demandent donc environ 52 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
 
 ## Pour chaque PR
 
@@ -196,13 +196,13 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 
 ### Vague 13 : Corrections trouvées pendant la recette
 
-« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour, liaison Steam, retrait d'un pote, menu.
+« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour, liaison Steam, retrait d'un pote, menu, clôture d'un vote, contestations.
 
 | Ordre | PR | Base avant fusion | Attention |
 |---|---|---|---|
 | 13.1 | [#1208](https://github.com/ZeyFro/gamenight/pull/1208) fix(jouer-maintenant): écran à jour après « Terminer » et « Changer de jeu » (#1189) | `main` | — |
 | 13.2 | [#1207](https://github.com/ZeyFro/gamenight/pull/1207) fix(cartes): avatar et vitrine visibles sur la fiche et le profil | `main` | conflit |
-| 13.3 | [#1204](https://github.com/ZeyFro/gamenight/pull/1204) fix(formulaires): pas de doublon au second clic (#1197, #1201) | `main` | — |
+| 13.3 | [#1204](https://github.com/ZeyFro/gamenight/pull/1204) fix(formulaires): pas de doublon au second clic (#1197, #1201, #1218) | `main` | — |
 | 13.4 | [#1203](https://github.com/ZeyFro/gamenight/pull/1203) fix(tour): le défi de famille n'est plus le défi solo du responsable | `main` | — |
 | 13.5 | [#1209](https://github.com/ZeyFro/gamenight/pull/1209) fix(tour): pas de débordement sur téléphone avec un défi en cours | `main` | — |
 | 13.6 | [#1210](https://github.com/ZeyFro/gamenight/pull/1210) fix(steam): liaison du compte Steam en un seul appel (#1198) | `main` | — |
@@ -211,6 +211,14 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 | 13.9 | [#1213](https://github.com/ZeyFro/gamenight/pull/1213) fix(accueil): fond plein pour le bouton « Compléter mon profil » | `main` | — |
 | 13.10 | [#1214](https://github.com/ZeyFro/gamenight/pull/1214) fix(textes): le staff reste une équipe, la roulette tire des camps | `main` | conflit |
 | 13.11 | [#1215](https://github.com/ZeyFro/gamenight/pull/1215) fix(menu): « Soutiens » caché quand la page est éteinte (#1199) | `main` | conflit, petite retouche |
+| 13.12 | [#1219](https://github.com/ZeyFro/gamenight/pull/1219) fix(tour): accès à la modération pour le propriétaire et l'arbitre (#1216) | `main` | — |
+| 13.13 | [#1220](https://github.com/ZeyFro/gamenight/pull/1220) fix(tour): contestation et décision visibles par le joueur (#1217) | `main` | conflit |
+| 13.14 | [#1222](https://github.com/ZeyFro/gamenight/pull/1222) fix(ui): quatre petits défauts de la recette (#1206) | `main` | conflit, petite retouche |
+| 13.15 | [#1223](https://github.com/ZeyFro/gamenight/pull/1223) fix(admin): date exacte du dernier « Forcer la reconnexion » (#1205) | `main` | — |
+| 13.16 | [#1228](https://github.com/ZeyFro/gamenight/pull/1228) fix(soirees): prévenir avant qu'une clôture du vote n'annule la soirée | `main` | — |
+| 13.17 | [#1229](https://github.com/ZeyFro/gamenight/pull/1229) fix(tower): une famille sans défi possible n'est plus une panne | `main` | — |
+| 13.18 | [#1230](https://github.com/ZeyFro/gamenight/pull/1230) fix(dates): heures réelles affichées à l'heure de Paris | `main` | — |
+| 13.19 | [#1231](https://github.com/ZeyFro/gamenight/pull/1231) fix(accueil): annonces de joueurs datées à la bonne heure | `main` | — |
 
 ### Vague 14 : Documents et recette Docker
 
@@ -264,12 +272,14 @@ Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit
 | [#1215](https://github.com/ZeyFro/gamenight/pull/1215) | `V6Frame.tsx`, `v6-nav.ts` et son test | garder le menu de `main`, ajouter `boosters` (facultatif) et `plusLinks(features.boosters)` ; 1 024 combinaisons dans le test |
 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) | `ALLUMAGES.md` | garder les deux textes |
 
-**Quatre retouches sans conflit visible**, à faire pendant la mise à jour avec `main` :
+**Six retouches sans conflit visible**, à faire pendant la mise à jour avec `main` :
 
 - #1143 : ajouter `# SEASON_THEME_ENABLED=` après `# SEASON_PASS_ENABLED=` dans `deploy/app-env.modele`.
 - #1145 : dans `studio-items.test.ts`, chercher le premier titre dont l'identifiant ne commence pas par `theme-`.
 - #1066 : dans `V6Frame.tsx`, ne garder qu'un import `prisma`.
 - #1215 : dans `nav-links.test.ts`, ajouter `recap`, `factions`, `miniGames` et `ideas` à l’appel de `v6More`.
+- #1222 : dans `FriendsPanel.tsx`, réduire sa condition à `pending_sent` ; dans `petits-defauts.test.tsx`, simuler `removeFriendAction` et attendre « Déjà ami ».
+- #1222 : dans `CartesTabsBar.tsx`, retirer le calcul de défilement, que `TabLink` fait désormais.
 
 ## Retour arrière
 
