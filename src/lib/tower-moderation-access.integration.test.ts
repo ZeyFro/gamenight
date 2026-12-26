@@ -22,9 +22,11 @@ describe.skipIf(!url)("accès aux pages de modération de la Tour (#1216)", () =
     return (await proxy(new NextRequest(`https://gamenight.example${path}`))).status;
   };
 
+  // La base d’intégration est partagée par toute la suite : rien ne doit rester derrière ce fichier.
+  const empty = () => db.$executeRawUnsafe(`TRUNCATE "TowerChallengeAttempt", "TowerChallengeDefinition", "Membership", "User", "Community" CASCADE`);
   beforeAll(async () => {
     db = (await import("@/lib/prisma")).prisma as PrismaClient;
-    await db.$executeRawUnsafe(`TRUNCATE "TowerChallengeAttempt", "TowerChallengeDefinition", "Membership", "User", "Community" CASCADE`);
+    await empty();
     await db.community.create({ data: { id: "tma", slug: "tma", name: "Tour", status: "ACTIVE", towerChallengesEnabled: true } });
     for (const [who, role] of [[owner, "OWNER"], [arbiter, "MEMBER"], [member, "MEMBER"]] as const) {
       await db.user.create({ data: { ...who, discordName: who.id } });
@@ -40,7 +42,7 @@ describe.skipIf(!url)("accès aux pages de modération de la Tour (#1216)", () =
       arbiterUserId: arbiter.id, status: "UPHELD",
     } });
   });
-  afterAll(async () => { await db?.$disconnect(); });
+  afterAll(async () => { await empty(); await db?.$disconnect(); });
 
   it("propriétaire : les deux pages ; arbitre : les contestations seulement ; membre : aucune", async () => {
     expect(await status(owner, "/admin/tower-appeals")).toBe(200);
