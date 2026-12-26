@@ -6,6 +6,7 @@ import { ProfileCardsEditor } from "@/components/cartes/ProfileCardsEditor";
 import { RecycleSection } from "@/components/cartes/RecycleSection";
 import { XpBoostPanel } from "@/components/cartes/XpBoostPanel";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
+import { V6CraftGauge } from "./V6CardExtras";
 import type { ProfileCardsScreen, WorkshopScreen, XpBoostScreen } from "@/lib/tcg/screen-reads";
 
 type Tool = "fabriquer" | "recycler" | "boost" | "vitrine";
@@ -20,8 +21,8 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
  * Les quatre outils existent déjà : la V6 n'en montre qu'UN à la fois, avec les fragments toujours visibles.
  * `boost` et `profile` valent `null` quand `TCG_USAGES_ENABLED` est éteint : leurs outils n'apparaissent pas.
  */
-export function V6Workshop({ screen, boost, profile, member, renderedAt }: {
-  screen: WorkshopScreen; boost: XpBoostScreen | null; profile: ProfileCardsScreen | null; member: { name: string; discordAvatar: string | null }; renderedAt: Date;
+export function V6Workshop({ screen, boost, profile, member, renderedAt, gauge = false }: {
+  screen: WorkshopScreen; boost: XpBoostScreen | null; profile: ProfileCardsScreen | null; member: { name: string; discordAvatar: string | null }; renderedAt: Date; gauge?: boolean;
 }) {
   const tools = TOOLS.filter(({ id }) => (id !== "boost" || boost) && (id !== "vitrine" || profile));
   // L'adresse retient l'outil (`?outil=`) : un lien l'ouvre, « Précédent » y revient. Inconnu ou éteint : « Fabriquer ».
@@ -31,9 +32,9 @@ export function V6Workshop({ screen, boost, profile, member, renderedAt }: {
   const setTool = (id: Tool) => window.history.replaceState(null, "", id === "fabriquer" ? "/cartes/atelier" : `/cartes/atelier?outil=${id}`);
   return (
     <div className="v6-workshop">
-      <dl className="v6-fragments" aria-label="Tes fragments">
+      {gauge ? <V6CraftGauge screen={screen} /> : <dl className="v6-fragments" aria-label="Tes fragments">
         {screen.scales.map(({ rarity, fragments }) => <div key={rarity} style={rarityStyle(rarity)}><dt><i aria-hidden="true" />{rarityLabel(rarity)}</dt><dd>{fragments.toLocaleString("fr-FR")}</dd></div>)}
-      </dl>
+      </dl>}
       <div className="v6-tools" role="group" aria-label="Outil de l’atelier">
         {tools.map((t) => <button key={t.id} type="button" aria-pressed={t.id === tool} onClick={() => setTool(t.id)}><b>{t.label}</b><small>{t.hint}</small></button>)}
       </div>
