@@ -1,4 +1,4 @@
-export const TOURNAMENT_GAME_REQUIRED_MESSAGE = "Choisissez un jeu pour créer le tournoi.";
+export const TOURNAMENT_GAME_REQUIRED_MESSAGE = "Choisis un jeu pour créer le tournoi.";
 
 /**
  * Raison pour laquelle le bouton « Créer le tournoi » est grisé, ou `null`
