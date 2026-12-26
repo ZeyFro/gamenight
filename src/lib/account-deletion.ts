@@ -228,7 +228,8 @@ export async function deleteAccount(
         for (const column of columns) {
           for (const needle of needles) {
             const replaced = Prisma.sql`replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME})`;
-            const value = max ? Prisma.sql`left(${replaced}, ${max}::int)` : replaced;
+            const limit = max?.[column];
+            const value = limit ? Prisma.sql`left(${replaced}, ${limit}::int)` : replaced;
             const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = ${value} WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
             add(`${table}.${column}`, count);
           }
