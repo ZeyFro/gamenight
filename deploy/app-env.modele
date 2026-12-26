@@ -21,6 +21,12 @@
 # READ_ONLY_MODE=false
 # Facultatif : taille maximale de la base, en octets, pour l'alerte de stockage.
 # HOSTING_STORAGE_LIMIT_BYTES=
+# Mesure du temps de calcul Neon : sans objet sur le serveur maison, à laisser vide.
+# HOSTING_COMPUTE_ENABLED=
+# HOSTING_COMPUTE_LIMIT_CU_HOURS=
+# NEON_API_URL=
+# NEON_API_KEY=
+# NEON_PROJECT_ID=
 
 # ----- Secrets : à recopier depuis Vercel -----
 # Le même que sur Vercel, sinon tout le monde est déconnecté.
