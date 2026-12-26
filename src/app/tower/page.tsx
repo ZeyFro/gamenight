@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { getCurrentUser } from "@/lib/current-user";
 import { getMemberStats } from "@/lib/member-stats";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
-import { getTowerChallengeAppealableAttempts, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
+import { getTowerChallengeAppealableAttempts, getTowerChallengeOwnAppeals, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { levelProgress, rankForLevel } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
@@ -58,7 +58,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     </main>;
   }
 
-  const [community, membership, stats, challenges, leaderboard, teamStates, appealable, replacementOffer, towerProgress] = await Promise.all([
+  const [community, membership, stats, challenges, leaderboard, teamStates, appealable, ownAppeals, replacementOffer, towerProgress] = await Promise.all([
     prisma.community.findUnique({ where: { id: communityId }, select: {
       name: true, towerLevelsPerFloor: true, towerChallengesEnabled: true, communityTeamsEnabled: true, discordGuildId: true,
     } }),
@@ -68,6 +68,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     getTowerSeasonLeaderboard({ communityId, userId: user.id }),
     getTowerTeamDailyStates({ communityId, userId: user.id }),
     getTowerChallengeAppealableAttempts({ communityId, userId: user.id }),
+    getTowerChallengeOwnAppeals({ communityId, userId: user.id }),
     getTowerReplacementOffer({ communityId, userId: user.id }),
     // C008 : le grade Tower (Irregular compris) doit être visible ici, comme
     // dans le palmarès, et pas seulement déduit des étages.
@@ -212,6 +213,15 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           <p className="font-medium text-foreground">{attempt.title}{attempt.teamName ? ` · ${attempt.teamName}` : ""}</p>
           <p className="text-sm text-muted">Une contestation motivée est possible dans les 48 heures qui suivent l’annonce du résultat du vote.</p>
           <TowerChallengeAppealForm attemptId={attempt.id} />
+        </div>)}
+      </Card>}
+      {ownAppeals.status === "OWN_APPEALS" && ownAppeals.appeals.length > 0 && <Card className="flex flex-col gap-3 lg:col-span-2">
+        <h2 className="text-lg font-semibold text-foreground">Mes contestations</h2>
+        {ownAppeals.appeals.map(appeal => <div key={appeal.id} role="status" className="min-w-0 break-words border-t border-border pt-3 first:border-0 first:pt-0">
+          <p className="font-medium text-foreground">{appeal.attempt.title}</p>
+          <p className="text-sm text-muted">{appeal.status === "OPEN" ? "Ta contestation est transmise à la modération. La décision s’affichera ici."
+            : appeal.status === "OVERTURNED" ? "Refus renversé : ton défi est validé." : "Refus confirmé."}</p>
+          {appeal.status !== "OPEN" && appeal.decisionReason && <p className="whitespace-pre-wrap text-sm text-foreground">Motif : {appeal.decisionReason}</p>}
         </div>)}
       </Card>}
       <Card className="flex flex-col gap-3">

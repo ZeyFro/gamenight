@@ -1435,6 +1435,21 @@ export async function getTowerChallengeAppealableAttempts(input: unknown) {
 }
 
 
+/** Contestations du joueur (#1217) : celles en cours, et les décisions des 14 derniers jours avec leur motif. */
+export async function getTowerChallengeOwnAppeals(input: unknown) {
+  const parsed = actorSchema.safeParse(input);
+  if (!parsed.success) return { status: "INVALID" } as const;
+  const { communityId, userId } = parsed.data;
+  return withTower({ communityId, userId }, async scopedDb => {
+    const appeals = await scopedDb.towerChallengeAppeal.findMany({
+      where: { communityId, authorUserId: userId, OR: [{ status: "OPEN" }, { decidedAt: { gt: new Date(now().getTime() - 14 * 86_400_000) } }] },
+      orderBy: { createdAt: "desc" }, take: 10,
+      select: { id: true, status: true, decisionReason: true, attempt: { select: { title: true } } },
+    });
+    return { status: "OWN_APPEALS" as const, appeals };
+  });
+}
+
 // Même déclencheur que la file de notifications ; aucun nouveau service à héberger.
 export async function settleDueTowerChallenges(deadline: Date) {
   const summary = { processed: 0, failed: 0, reported: 0, archived: 0, announcementsQueued: 0 };
