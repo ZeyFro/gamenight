@@ -63,7 +63,8 @@ export function V6Pass({ screen }: { screen: PassScreen }) {
   return (
     <div className="v6-page">
       <header className="v6-title">
-        <div><h1>Pass de saison</h1><p>{season.name} · {season.daysLeft > 1 ? `encore ${season.daysLeft} jours` : "dernier jour"}</p></div>
+        <div><h1>Pass de saison</h1><p>{season.name} · {season.daysLeft > 1 ? `encore ${season.daysLeft} jours` : "dernier jour"}</p>
+        {season.theme && <p><span aria-hidden style={{ display: "inline-block", width: "2.5rem", height: ".5rem", borderRadius: "999px", marginRight: ".5rem", background: `linear-gradient(90deg, ${season.theme.colors[0]}, ${season.theme.colors[1]})` }} />Thème : {season.theme.name}</p>}</div>
         <span className="gn-pill">Gratuit pour tous</span>
       </header>
 

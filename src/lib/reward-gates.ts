@@ -1,6 +1,6 @@
 import type { ProfileCosmetic } from "@/lib/profile-cosmetics";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
-import { SEASON_PASS_COSMETICS } from "@/lib/season-pass/rules";
+import { seasonPassRewards } from "@/lib/season-pass/rules";
 import { isClosedAlbumReward } from "@/lib/tcg/album-reward-service";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { isTowerCosmeticsEnabled } from "@/lib/tower-cosmetics-flag";
@@ -13,6 +13,6 @@ export function isClosedReward(item: Pick<ProfileCosmetic, "id" | "acquisition">
   if (isClosedAlbumReward(item)) return true;
   const gate = item.acquisition.mode === "EARNED" ? item.acquisition.gate : undefined;
   if (gate === "towerCosmetics") return !isTowerCosmeticsEnabled();
-  if (gate === "seasonPass") return !isSeasonPassEnabled() || !Object.values(SEASON_PASS_COSMETICS[getTowerSchoolSeason(now).name] ?? {}).includes(item.id);
+  if (gate === "seasonPass") return !isSeasonPassEnabled() || !seasonPassRewards(getTowerSchoolSeason(now)).some((reward) => reward.kind === "COSMETIC" && reward.itemId === item.id);
   return false;
 }
