@@ -16,6 +16,26 @@ describe("guide du jour J", () => {
     for (const c of commandes) expect(c, c).not.toMatch(/\n|&&/);
   });
 
+  it("chaque étape a au plus une commande, un résultat attendu et quoi faire si ça échoue", () => {
+    const etapes = guide.split(/^(?=##+ )/m).filter((b) => /^### \d+\. /.test(b));
+    expect(etapes.length).toBeGreaterThan(80);
+    for (const etape of etapes) {
+      const titre = etape.split("\n")[0];
+      expect(etape.match(/^```sh$/gm)?.length ?? 0, titre).toBeLessThanOrEqual(1);
+      expect(etape.match(/^\*\*Tu dois voir :\*\*/gm)?.length, titre).toBe(1);
+      expect(etape.match(/^\*\*Si ça échoue :\*\* \S/gm)?.length, titre).toBe(1);
+    }
+  });
+
+  it("les renvois « étape N » désignent l'étape annoncée", () => {
+    const titre = (n: string) => guide.match(new RegExp(`^### ${n}\\. (.+)$`, "m"))?.[1];
+    const numero = (motif: RegExp) => guide.match(motif)![1];
+    expect(titre(numero(/L'étape (\d+) le limite à 10 Go/))).toBe("Limiter le cache de construction");
+    expect(titre(numero(/refais l'étape (\d+), puis relance/))).toBe("Arrêter l'application d'essai");
+    expect(titre(numero(/La vraie protection reste l'étape (\d+)/))).toBe("Effacer l'adresse de Neon du serveur");
+    expect(titre(numero(/Ne relance jamais cette copie après l'étape (\d+)/))).toBe("Passer en mode principal");
+  });
+
   it("les chemins du dépôt cités existent", () => {
     const chemins = [...guide.matchAll(/\/opt\/gn\/depot\/([\w./@-]+[\w])/g)].map((m) => m[1]);
     for (const f of [...chemins, ...[...guide.matchAll(/\/outils\/([\w.-]+\.sh)/g)].map((m) => `deploy/${m[1]}`)]) {

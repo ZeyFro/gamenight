@@ -4,12 +4,18 @@ Pour Maxime, avec Claude à côté. **Une commande à la fois.** Si tu ne vois p
 
 Sauf mention contraire, les commandes se tapent dans un terminal de la VM Debian (par Tailscale). Ne fais jamais de capture d'écran d'un fichier de `/opt/gn`.
 
+## Comment suivre ce guide
+- Une étape à la fois, dans l'ordre. Chacune a une seule action, ce que tu dois voir, et quoi faire si ça échoue.
+- Copie la commande en entier, colle-la dans le terminal (`Ctrl+Shift+V`), puis `Entrée`.
+- `sudo` peut demander ton mot de passe : rien ne s'affiche pendant que tu le tapes, c'est normal.
+- En cas de doute, ne tape rien de plus : s'arrêter ne casse rien.
+
 ## Ce qu'il faut savoir avant
 - **Ne crée pas `/opt/gn/GO`.** L'ancien démarrage automatique lancerait une deuxième application. Ce guide utilise `deploy/compose.yaml`.
 - Jamais deux bases qui écrivent : Vercel passe en lecture seule **avant** la copie finale, et y reste.
 - Neon n'est pas mis à jour après la bascule : le secours Vercel montre les données du jour J.
 - La VM : **8 Go de RAM au moins** pour construire l'application (elle en a 18). La construction fixe elle-même la mémoire de Node à 4 Go.
-- Le cache de construction Docker grossit à chaque mise à jour : il a atteint 86 Go, rempli le disque et fait échouer la sauvegarde. L'étape 79 le limite à 10 Go.
+- Le cache de construction Docker grossit à chaque mise à jour : il a atteint 86 Go, rempli le disque et fait échouer la sauvegarde. L'étape 87 le limite à 10 Go.
 - Les parties 1 et 2 ne touchent pas à la production. La partie 3 se fait après le « GO » écrit de la session principale.
 - Tant que Neon bloque la base (quota dépassé, jusqu'au 1er janvier), la copie des parties 2 et 3 ne peut pas lire la source. La partie 1 peut se faire avant.
 - Prérequis : les PR du mode lecture seule et des lots 16 à 18 sont dans `main`, et Vercel a déployé la lecture seule.
@@ -24,6 +30,8 @@ sudo docker compose version
 
 **Tu dois voir :** `Docker Compose version` suivi de `v2.24` ou plus (ou `v5…`).
 
+**Si ça échoue :** `command not found` ou une version plus ancienne : n'installe rien, arrête-toi et colle le message à Claude.
+
 ### 2. Trouver la copie du code sur le serveur
 
 ```sh
@@ -31,6 +39,8 @@ sudo find /opt /srv /home /root -name gamenight-server.mjs -not -path '*/node_mo
 ```
 
 **Tu dois voir :** une ou plusieurs lignes qui finissent par `/scripts/gamenight-server.mjs`. Une seule : prends-la. Plusieurs : prends celle qui commence par `/opt/gn/`. Aucune, ou plusieurs lignes et pas exactement une sous `/opt/gn/` : arrête-toi et colle-les à Claude. Ce qui précède `/scripts/` dans la ligne choisie est le **dossier du code**.
+
+**Si ça échoue :** rien ne s'affiche : attends une minute et relance la même commande. Toujours rien : arrête-toi.
 
 ### 3. Donner à ce dossier un nom fixe
 
@@ -40,6 +50,8 @@ sudo ln -sn DOSSIER_DU_CODE /opt/gn/depot
 
 **Tu dois voir :** rien. Remplace `DOSSIER_DU_CODE` par le dossier trouvé. Saute cette étape si c'est déjà `/opt/gn/depot`.
 
+**Si ça échoue :** `File exists` : le nom est déjà pris, va à l'étape 4 ; si l'étape 5 échoue ensuite, arrête-toi.
+
 ### 4. Mettre le code à jour
 
 ```sh
@@ -47,6 +59,8 @@ sudo git -C /opt/gn/depot pull --ff-only
 ```
 
 **Tu dois voir :** `Already up to date.` ou une liste de fichiers, sans `error` ni `fatal`.
+
+**Si ça échoue :** `error` ou `fatal` : n'essaie aucune autre commande git, colle le message à Claude.
 
 ### 5. Vérifier que les outils sont là
 
@@ -56,6 +70,8 @@ ls /opt/gn/depot/deploy
 
 **Tu dois voir :** `app-env.modele compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh sauvegarde sauvegarde.sh sonde taches`.
 
+**Si ça échoue :** un nom manque ou `No such file or directory` : le dossier n'est pas le bon ou pas à jour. Arrête-toi, ne continue pas.
+
 ### 6. Vérifier qu'aucune application ne tourne
 
 ```sh
@@ -63,6 +79,8 @@ sudo docker ps --format '{{.Names}} {{.Ports}}'
 ```
 
 **Tu dois voir :** aucune ligne avec le port `3000`. Sinon, arrête-toi.
+
+**Si ça échoue :** une ligne avec `3000` : une application tourne déjà. Ne l'arrête pas toi-même, colle la ligne à Claude.
 
 ### 7. Vérifier l'absence du fichier GO
 
@@ -72,6 +90,8 @@ sudo ls /opt/gn
 
 **Tu dois voir :** `depot`, peut-être `app.env`, mais **pas** `GO`.
 
+**Si ça échoue :** `GO` est présent : arrête-toi tout de suite et préviens Claude.
+
 ### 8. Installer curl
 
 ```sh
@@ -80,6 +100,8 @@ sudo apt-get install -y curl
 
 **Tu dois voir :** `curl is already the newest version` ou une installation sans erreur.
 
+**Si ça échoue :** `Could not resolve` ou `Unable to locate package` : lance `sudo apt-get update`, puis relance l'étape.
+
 ### 9. Créer le dossier des sauvegardes
 
 ```sh
@@ -87,6 +109,8 @@ sudo install -d -m 700 /opt/gn/sauvegardes
 ```
 
 **Tu dois voir :** rien.
+
+**Si ça échoue :** `Permission denied` : tu as oublié `sudo`. Relance la commande entière.
 
 ### 10. Vérifier qu'aucune ancienne base n'existe
 
@@ -98,6 +122,8 @@ sudo docker volume ls -q --filter name=gamenight_donnees
 
 **Tu dois voir :** rien. Une ligne `gamenight_donnees` veut dire qu'une base a déjà été créée (peut-être dans une autre version) : arrête-toi et envoie-la à Claude. Ne supprime jamais ce volume toi-même : c'est là que vit la base.
 
+**Si ça échoue :** une ligne s'affiche : arrête-toi et envoie-la à Claude, ne supprime rien.
+
 ### 11. Créer le mot de passe de la base locale
 
 ```sh
@@ -105,6 +131,8 @@ sudo sh -c 'set -C; umask 077; printf "POSTGRES_PASSWORD=%s\n" "$(openssl rand -
 ```
 
 **Tu dois voir :** rien. `cannot create /opt/gn/base.env: File exists` : il existe déjà, rien n'est écrasé. Garde-le.
+
+**Si ça échoue :** `openssl: command not found` : arrête-toi. Si le fichier a été créé vide, ne continue pas sans Claude.
 
 ### 12. Créer le fichier de réglages de l'application
 
@@ -114,6 +142,8 @@ sudo sh -c 'set -C; umask 077; cat /opt/gn/depot/deploy/app-env.modele > /opt/gn
 
 **Tu dois voir :** rien. `cannot create … File exists` : il existe déjà, rien n'est écrasé. Garde-le et demande à Claude de le comparer au modèle avant l'étape 14.
 
+**Si ça échoue :** `No such file or directory` : refais les étapes 3 à 5.
+
 ### 13. Lire le mot de passe de la base
 
 ```sh
@@ -121,6 +151,8 @@ sudo cat /opt/gn/base.env
 ```
 
 **Tu dois voir :** `POSTGRES_PASSWORD=` suivi de 48 caractères. Il sert à l'étape suivante, nulle part ailleurs.
+
+**Si ça échoue :** le fichier est vide ou la ligne n'a pas de suite : arrête-toi et préviens Claude (ne colle pas le mot de passe).
 
 ### 14. Remplir les réglages
 
@@ -134,6 +166,8 @@ sudo nano /opt/gn/app.env
 
 **Tu dois voir :** l'éditeur. Pour enregistrer : `Ctrl+O`, `Entrée`, puis `Ctrl+X`.
 
+**Si ça échoue :** tu t'es trompé et tu ne sais plus où : `Ctrl+X`, puis `N` pour sortir sans enregistrer, et recommence l'étape.
+
 ### 15. Relire les noms remplis, sans les valeurs
 
 ```sh
@@ -141,6 +175,8 @@ sudo grep -oE '^[A-Z0-9_]+=' /opt/gn/app.env
 ```
 
 **Tu dois voir :** au moins `DATABASE_URL=`, `DATABASE_DRIVER=`, `AUTH_URL=`, `AUTH_SECRET=`, `GAMENIGHT_RUNTIME_MODE=`, `GAMENIGHT_MIGRATION_GATE=`, `CRON_SECRET=`, `HEALTH_CHECK_SECRET=` et les `DISCORD_…`.
+
+**Si ça échoue :** un nom manque : reviens à l'étape 14 et retire le `#` devant sa ligne.
 
 ### 16. Construire l'application
 
@@ -150,6 +186,8 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 
 **Tu dois voir :** après plusieurs minutes, `Built`, sans `ERROR`. `heap out of memory` ou `no space left on device` : arrête-toi et envoie le message à Claude.
 
+**Si ça échoue :** relance la commande une fois (coupure de réseau possible). Deux échecs : copie les 20 dernières lignes à Claude.
+
 ### 17. Démarrer la base
 
 ```sh
@@ -157,6 +195,8 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d db
 ```
 
 **Tu dois voir :** `Container gamenight-db-1 Started`. La base est dans le volume `gamenight_donnees` : recréer le conteneur la garde, `down -v` l'efface.
+
+**Si ça échoue :** `port is already allocated` ou `error` : colle le message à Claude. Ne supprime aucun volume.
 
 ### 18. Créer le fichier des alertes Telegram
 
@@ -166,6 +206,8 @@ sudo sh -c 'set -C; umask 077; cat /opt/gn/depot/deploy/sonde/sonde-env.modele >
 
 **Tu dois voir :** rien. `cannot create … File exists` : il existe déjà, garde-le.
 
+**Si ça échoue :** `No such file or directory` : refais les étapes 3 à 5.
+
 ### 19. Remplir les alertes Telegram
 
 ```sh
@@ -173,6 +215,8 @@ sudo nano /opt/gn/sonde.env
 ```
 
 **Tu dois voir :** l'éditeur. Remplis le jeton du robot et le numéro de conversation.
+
+**Si ça échoue :** tu n'as pas le jeton : crée le robot avec @BotFather sur Telegram, puis reviens ici.
 
 ### 20. Essayer l'alerte
 
@@ -182,13 +226,33 @@ sudo bash /opt/gn/depot/deploy/sonde/sonde.sh essai
 
 **Tu dois voir :** `Message envoyé.` et le message sur ton téléphone.
 
-### 21. Préparer le tunnel Cloudflare
+**Si ça échoue :** `Échec de l'envoi` : envoie d'abord un message à ton robot sur Telegram, puis vérifie les deux valeurs (étape 19).
 
-Dans Cloudflare, **Zero Trust > Networks > Tunnels** : crée un tunnel, copie son jeton, et ajoute un nom public (ton domaine) vers le service `http://app:3000`. Puis, dans **Security > WAF**, une règle qui **bloque** les chemins commençant par `/api/cron` ou `/api/backfill`.
+### 21. Créer le tunnel Cloudflare
+
+Dans Cloudflare, ouvre **Zero Trust > Networks > Tunnels** et crée un tunnel nommé `gamenight`. Copie son jeton (la longue suite de caractères) dans ton gestionnaire de mots de passe : il sert à l'étape 25.
 
 **Tu dois voir :** le tunnel créé, marqué inactif.
 
-### 22. Créer le fichier du tunnel
+**Si ça échoue :** tu ne trouves pas le menu : Cloudflare l'a peut-être renommé. Arrête-toi et décris à Claude ce que tu vois.
+
+### 22. Donner une adresse au tunnel
+
+Dans ce tunnel, ajoute un nom public : ton domaine, vers le service `http://app:3000`.
+
+**Tu dois voir :** ton domaine dans la liste des noms publics du tunnel.
+
+**Si ça échoue :** `An A, AAAA, or CNAME record with that host already exists` : ne supprime rien, note le message et demande à Claude.
+
+### 23. Fermer les tâches au monde extérieur
+
+Dans Cloudflare, **Security > WAF**, crée une règle qui **bloque** les chemins commençant par `/api/cron` ou `/api/backfill`.
+
+**Tu dois voir :** la règle dans la liste, activée.
+
+**Si ça échoue :** la règle est refusée : envoie à Claude le message (l'offre gratuite permet quelques règles).
+
+### 24. Créer le fichier du tunnel
 
 ```sh
 sudo sh -c 'set -C; umask 077; : > /opt/gn/tunnel.env'
@@ -196,7 +260,9 @@ sudo sh -c 'set -C; umask 077; : > /opt/gn/tunnel.env'
 
 **Tu dois voir :** rien. `cannot create … File exists` : il existe déjà, garde-le.
 
-### 23. Y coller le jeton
+**Si ça échoue :** `Permission denied` : tu as oublié `sudo`. Relance la commande entière.
+
+### 25. Y coller le jeton
 
 ```sh
 sudo nano /opt/gn/tunnel.env
@@ -204,9 +270,11 @@ sudo nano /opt/gn/tunnel.env
 
 **Tu dois voir :** l'éditeur. Une seule ligne : `TUNNEL_TOKEN=` suivi du jeton.
 
+**Si ça échoue :** tu as perdu le jeton : retourne dans le tunnel Cloudflare, il permet de le recopier.
+
 ## Partie 2 : répétition (sans toucher à la production)
 
-### 24. Créer le fichier de la source
+### 26. Créer le fichier de la source
 
 ```sh
 sudo sh -c 'set -C; umask 077; : > /opt/gn/copie.env'
@@ -214,7 +282,9 @@ sudo sh -c 'set -C; umask 077; : > /opt/gn/copie.env'
 
 **Tu dois voir :** rien. `cannot create … File exists` : il existe déjà, garde-le.
 
-### 25. Y mettre l'adresse de Neon
+**Si ça échoue :** `Permission denied` : tu as oublié `sudo`. Relance la commande entière.
+
+### 27. Y mettre l'adresse de Neon
 
 Dans Neon, **Connect**, décoche **Connection pooling** (l'adresse ne doit pas contenir `-pooler`), et colle l'adresse entre apostrophes.
 
@@ -224,7 +294,9 @@ sudo nano /opt/gn/copie.env
 
 **Tu dois voir :** l'éditeur. Une ligne : `SOURCE_DATABASE_URL=` suivi de l'adresse.
 
-### 26. Essai de copie (n'écrit rien)
+**Si ça échoue :** l'adresse contient `-pooler` : décoche **Connection pooling** dans Neon et recopie-la.
+
+### 28. Essai de copie (n'écrit rien)
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/copie-base.sh
@@ -232,7 +304,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `Source : … lecture seule` avec un nombre de tables et de lignes, puis `ESSAI : rien n'a été écrit`.
 
-### 27. Copie d'essai
+**Si ça échoue :** `REFUS` ou une erreur de connexion : vérifie l'adresse (étape 27). Neon bloqué par son quota : reprends le mois suivant.
+
+### 29. Copie d'essai
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/copie-base.sh --executer --confirmation="ECRIRE DANS gamenight"
@@ -240,7 +314,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `CONTRÔLES OK`. Un message `REFUS` n'a rien écrit : envoie-le à Claude. Pour refaire la répétition, arrête l'application, puis ajoute `--remplacer` et la phrase que le script indique. Si `la source a changé` : quelqu'un utilisait le site, c'est normal à ce stade, continue. Si `la cible diffère` : arrête-toi.
 
-### 28. Prouver que la sauvegarde se restaure
+**Si ça échoue :** relis le message : `REFUS` n'a rien écrit. Envoie-le à Claude avant tout nouvel essai.
+
+### 30. Prouver que la sauvegarde se restaure
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/essai-restauration.sh --executer --confirmation="TESTER LA RESTAURATION"
@@ -248,7 +324,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `RESTAURATION OK`.
 
-### 29. Démarrer l'application en essai
+**Si ça échoue :** pas de `RESTAURATION OK` : ne continue pas, sans sauvegarde prouvée il n'y a pas de bascule.
+
+### 31. Démarrer l'application en essai
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
@@ -256,7 +334,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 
 **Tu dois voir :** `Container gamenight-app-1 Started`.
 
-### 30. Lire son journal
+**Si ça échoue :** `error` : lis le journal (étape 32) et envoie-le à Claude.
+
+### 32. Lire son journal
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml logs --tail 20 app
@@ -264,7 +344,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml logs --tail 20 app
 
 **Tu dois voir :** `[migration-gate] Schéma à jour`, sans `failed to start`.
 
-### 31. Ouvrir la page d'accueil
+**Si ça échoue :** `failed to start` ou une migration manquante : arrête-toi et envoie le journal à Claude.
+
+### 33. Ouvrir la page d'accueil
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
@@ -272,7 +354,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
 
 **Tu dois voir :** `200`.
 
-### 32. Mesurer la charge
+**Si ça échoue :** `000` : l'application démarre encore, attends 30 secondes et relance. Autre chose que `200` après 2 minutes : étape 32.
+
+### 34. Mesurer la charge
 
 ```sh
 sudo sh -c 'docker exec -i gamenight-app-1 node --input-type=module - --paralleles=20 < /opt/gn/depot/deploy/essai-charge.mjs'
@@ -280,7 +364,9 @@ sudo sh -c 'docker exec -i gamenight-app-1 node --input-type=module - --parallel
 
 **Tu dois voir :** un tableau, des statuts `200`, une ligne `total`. Envoie-le à Claude.
 
-### 33. Arrêter l'application d'essai
+**Si ça échoue :** des statuts autres que `200` : envoie le tableau à Claude, n'avance pas.
+
+### 35. Arrêter l'application d'essai
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop app
@@ -288,23 +374,45 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop app
 
 **Tu dois voir :** `Container gamenight-app-1 Stopped`.
 
+**Si ça échoue :** le conteneur ne s'arrête pas : attends une minute et relance la même commande.
+
 ## Partie 3 : le jour J
 
 Préviens le groupe : le site sera en pause. Ne commence qu'avec le « GO » écrit.
 
-### 34. Mettre Vercel en lecture seule
+### 36. Mettre Vercel en lecture seule
 
-Dans Vercel, **Settings > Environment Variables**, ajoute `READ_ONLY_MODE` = `true` (Production), puis **redéploie**. Attends ensuite 5 minutes.
+Dans Vercel, **Settings > Environment Variables**, ajoute `READ_ONLY_MODE` = `true` (Production).
+
+**Tu dois voir :** `READ_ONLY_MODE` dans la liste des variables.
+
+**Si ça échoue :** tu ne vois pas **Environment Variables** : tu n'es pas dans le bon projet Vercel. Ne change rien ailleurs.
+
+### 37. Redéployer Vercel
+
+Dans Vercel, onglet **Deployments**, ouvre le menu du dernier déploiement de production et choisis **Redeploy**. Quand il est **Ready**, attends encore 5 minutes.
 
 **Tu dois voir :** sur le site actuel, le bandeau « GameNight est en pause, retour bientôt. »
 
-### 35. Couper les anciens planificateurs
+**Si ça échoue :** pas de bandeau après 10 minutes : vérifie la variable (`true`, en minuscules, Production) et redéploie. Sans bandeau, ne fais pas la suite.
 
-Sur cron-job.org, désactive toutes les tâches GameNight. Sur GitHub, **Settings > Secrets and variables > Actions > Variables**, mets `TOWER_TEAM_DAILY_ENABLED` à `false`.
+### 38. Couper les tâches de cron-job.org
+
+Sur cron-job.org, désactive toutes les tâches GameNight.
 
 **Tu dois voir :** toutes les tâches GameNight désactivées.
 
-### 36. Copie finale
+**Si ça échoue :** une tâche reste active : désactive-la une par une ; la copie finale ne doit pas commencer avant.
+
+### 39. Couper la tâche planifiée de GitHub
+
+Sur GitHub, **Settings > Secrets and variables > Actions > Variables**, mets `TOWER_TEAM_DAILY_ENABLED` à `false`.
+
+**Tu dois voir :** `TOWER_TEAM_DAILY_ENABLED` à `false`.
+
+**Si ça échoue :** la variable n'existe pas : la tâche est déjà éteinte, continue.
+
+### 40. Copie finale
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/copie-base.sh --executer --remplacer --confirmation="EFFACER ET ECRIRE DANS gamenight"
@@ -312,11 +420,13 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `Ancienne base du serveur enregistrée avant effacement`, puis `CONTRÔLES OK`. Tout `ÉCHEC` ou `REFUS` : arrête-toi et fais le retour arrière A.
 
-Le script refuse d'effacer la base tant que l'application tourne, même sans aucun visiteur (`l'application tourne` : refais l'étape 33, puis relance), ou tant qu'une connexion est ouverte sur la base. Il ne sait pas que la bascule a eu lieu : application arrêtée après l'étape 39, il accepterait. La vraie protection reste l'étape 38.
+**Si ça échoue :** `l'application tourne` : refais l'étape 35 et relance. Autre `ÉCHEC` ou `REFUS` : retour arrière A.
 
-**Ne relance jamais cette copie après l'étape 39** : elle remplacerait ce que les membres ont écrit par l'ancienne base de Neon.
+Le script refuse d'effacer la base tant que l'application tourne, même sans aucun visiteur (`l'application tourne` : refais l'étape 35, puis relance), ou tant qu'une connexion est ouverte sur la base. Il ne sait pas que la bascule a eu lieu : application arrêtée après l'étape 43, il accepterait. La vraie protection reste l'étape 42.
 
-### 37. Sauvegarder et vérifier la copie finale
+**Ne relance jamais cette copie après l'étape 43** : elle remplacerait ce que les membres ont écrit par l'ancienne base de Neon.
+
+### 41. Sauvegarder et vérifier la copie finale
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/essai-restauration.sh --executer --confirmation="TESTER LA RESTAURATION"
@@ -324,7 +434,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `RESTAURATION OK … Identique à la base du serveur.`
 
-### 38. Effacer l'adresse de Neon du serveur
+**Si ça échoue :** pas de `RESTAURATION OK` : retour arrière A.
+
+### 42. Effacer l'adresse de Neon du serveur
 
 ```sh
 sudo rm /opt/gn/copie.env
@@ -332,7 +444,9 @@ sudo rm /opt/gn/copie.env
 
 **Tu dois voir :** rien. La copie finale ne peut plus être relancée.
 
-### 39. Passer en mode principal
+**Si ça échoue :** `No such file` : le fichier est déjà effacé, continue.
+
+### 43. Passer en mode principal
 
 Mets `GAMENIGHT_RUNTIME_MODE=primary` et `TACHES_SERVEUR_ENABLED=true`, ajoute les deux jetons d'images (`BLOB_READ_WRITE_TOKEN`, `SESSION_MEDIA_BLOB_TOKEN`). `READ_ONLY_MODE` ne doit **pas** être à `true` ici.
 
@@ -342,7 +456,9 @@ sudo nano /opt/gn/app.env
 
 **Tu dois voir :** l'éditeur.
 
-### 40. Démarrer l'application
+**Si ça échoue :** tu hésites sur une valeur : n'invente rien, sors sans enregistrer (`Ctrl+X`, `N`) et demande à Claude.
+
+### 44. Démarrer l'application
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
@@ -350,7 +466,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 
 **Tu dois voir :** `Container gamenight-app-1 Started`.
 
-### 41. Contrôler la santé (application et base)
+**Si ça échoue :** `error` : lis le journal (commande de l'étape 32). Si tu ne comprends pas, retour arrière A.
+
+### 45. Contrôler la santé (application et base)
 
 ```sh
 sudo bash /opt/gn/depot/deploy/sonde/sonde.sh
@@ -358,7 +476,9 @@ sudo bash /opt/gn/depot/deploy/sonde/sonde.sh
 
 **Tu dois voir :** `sonde : tout va bien`. Attends 30 secondes et relance si l'application démarre encore.
 
-### 42. Ouvrir le tunnel
+**Si ça échoue :** la sonde signale un problème après 2 minutes : lis le journal (étape 32), puis retour arrière A.
+
+### 46. Ouvrir le tunnel
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d tunnel
@@ -366,7 +486,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d tunnel
 
 **Tu dois voir :** `Container gamenight-tunnel-1 Started`.
 
-### 43. Vérifier le tunnel
+**Si ça échoue :** `TUNNEL_TOKEN` manquant ou `error` : revois l'étape 25.
+
+### 47. Vérifier le tunnel
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml logs --tail 20 tunnel
@@ -374,7 +496,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml logs --tail 20 tunnel
 
 **Tu dois voir :** `Registered tunnel connection`.
 
-### 44. Vérifier que les tâches sont fermées à l'extérieur
+**Si ça échoue :** `Unauthorized` ou rien après une minute : le jeton est mauvais, revois l'étape 25 puis relance l'étape 46.
+
+### 48. Vérifier que les tâches sont fermées à l'extérieur
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' https://TON_DOMAINE/api/cron/reminders
@@ -382,27 +506,51 @@ curl -s -o /dev/null -w '%{http_code}\n' https://TON_DOMAINE/api/cron/reminders
 
 **Tu dois voir :** `403` (règle Cloudflare). Remplace `TON_DOMAINE`. Un `401` : la règle manque.
 
-### 45. Ajouter l'adresse de connexion Discord
+**Si ça échoue :** `401` : la règle de l'étape 23 manque ou n'est pas activée. `000` : ton domaine n'est pas encore actif, attends quelques minutes.
 
-Portail développeur Discord, **OAuth2 > Redirects** : **ajoute** `https://TON_DOMAINE/api/auth/callback/discord` (garde l'ancienne). Pour le retour arrière, note deux adresses actuelles : **Interactions Endpoint URL** (page **General Information**) et **Endpoint URL** (page **Webhooks**, si elle est remplie).
+### 49. Ajouter l'adresse de connexion Discord
+
+Portail développeur Discord, **OAuth2 > Redirects** : **ajoute** `https://TON_DOMAINE/api/auth/callback/discord` (garde l'ancienne) et enregistre.
 
 **Tu dois voir :** l'adresse enregistrée.
 
-### 46. Te connecter depuis ton téléphone (en 4G)
+**Si ça échoue :** Discord refuse l'adresse : vérifie qu'elle commence par `https://`, sans espace, et finit par `/discord`.
+
+### 50. Noter les adresses Discord actuelles
+
+Pour le retour arrière, recopie dans une note deux adresses actuelles : **Interactions Endpoint URL** (page **General Information**) et **Endpoint URL** (page **Webhooks**, si elle est remplie).
+
+**Tu dois voir :** les adresses dans ta note.
+
+**Si ça échoue :** un champ est vide : note « vide », c'est normal pour les webhooks.
+
+### 51. Te connecter depuis ton téléphone (en 4G)
 
 Ouvre `https://TON_DOMAINE` et connecte-toi avec Discord. **Si ça ne marche pas, fais le retour arrière A** avant d'aller plus loin.
 
 **Tu dois voir :** tes soirées, ta bibliothèque et ton profil, comme avant.
 
-### 47. Envoyer les commandes Discord vers le serveur
+**Si ça échoue :** page d'erreur ou connexion refusée : retour arrière A, puis envoie une capture (sans adresse secrète) à Claude.
 
-**General Information > Interactions Endpoint URL** : `https://TON_DOMAINE/api/discord/interactions`. Si **Webhooks > Endpoint URL** est rempli : `https://TON_DOMAINE/api/discord/webhook-events`.
+### 52. Envoyer les commandes Discord vers le serveur
+
+Dans **General Information > Interactions Endpoint URL**, mets `https://TON_DOMAINE/api/discord/interactions` et enregistre.
 
 **Tu dois voir :** Discord accepte l'enregistrement, et `/aide` répond.
 
+**Si ça échoue :** Discord refuse : attends une minute et réessaie ; encore refusé, garde l'ancienne adresse et fais le retour arrière A.
+
+### 53. Envoyer les événements Discord vers le serveur
+
+Seulement si **Webhooks > Endpoint URL** était rempli : mets `https://TON_DOMAINE/api/discord/webhook-events` et enregistre. Sinon, saute cette étape.
+
+**Tu dois voir :** Discord accepte l'enregistrement.
+
+**Si ça échoue :** Discord refuse : remets l'adresse notée à l'étape 50 et préviens Claude.
+
 > **Point de non-retour.** Dès que les membres utilisent le serveur, ce qu'ils écrivent n'existe que sur lui.
 
-### 48. Installer les tâches planifiées
+### 54. Installer les tâches planifiées
 
 ```sh
 sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh installer
@@ -410,7 +558,9 @@ sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh installer
 
 **Tu dois voir :** `Minuteurs installés.`
 
-### 49. Voir les horaires
+**Si ça échoue :** `Permission denied` ou `No such file` : vérifie le `sudo` et l'étape 3.
+
+### 55. Voir les horaires
 
 ```sh
 sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh etat
@@ -418,7 +568,9 @@ sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh etat
 
 **Tu dois voir :** des lignes `gamenight-tache@…timer` avec une prochaine heure.
 
-### 50. Lancer une tâche à la main
+**Si ça échoue :** aucune ligne : relance l'étape 54.
+
+### 56. Lancer une tâche à la main
 
 ```sh
 sudo systemctl start gamenight-tache@reminders.service
@@ -426,7 +578,9 @@ sudo systemctl start gamenight-tache@reminders.service
 
 **Tu dois voir :** rien.
 
-### 51. Lire son résultat
+**Si ça échoue :** `failed` : lis le résultat avec l'étape suivante.
+
+### 57. Lire son résultat
 
 ```sh
 sudo journalctl -u gamenight-tache@reminders.service -n 5 --no-pager
@@ -434,7 +588,9 @@ sudo journalctl -u gamenight-tache@reminders.service -n 5 --no-pager
 
 **Tu dois voir :** `reminders : 200 en … s`.
 
-### 52. Créer l'utilisateur de la sonde
+**Si ça échoue :** un code autre que `200` : envoie la ligne à Claude. `401` : `CRON_SECRET` est faux dans `app.env`.
+
+### 58. Créer l'utilisateur de la sonde
 
 ```sh
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin gamenight-sonde
@@ -442,7 +598,9 @@ sudo useradd --system --no-create-home --shell /usr/sbin/nologin gamenight-sonde
 
 **Tu dois voir :** rien. `already exists` : continue.
 
-### 53. Copier la sonde hors du dépôt
+**Si ça échoue :** `Permission denied` : tu as oublié `sudo`.
+
+### 59. Copier la sonde hors du dépôt
 
 ```sh
 sudo install -D -m 755 /opt/gn/depot/deploy/sonde/sonde.sh /usr/local/lib/gamenight/sonde.sh
@@ -450,7 +608,9 @@ sudo install -D -m 755 /opt/gn/depot/deploy/sonde/sonde.sh /usr/local/lib/gameni
 
 **Tu dois voir :** rien.
 
-### 54. Installer le service de la sonde
+**Si ça échoue :** `No such file` : vérifie l'étape 3, puis relance.
+
+### 60. Installer le service de la sonde
 
 ```sh
 sudo install -m 644 /opt/gn/depot/deploy/sonde/gamenight-sonde.service /etc/systemd/system/
@@ -458,7 +618,9 @@ sudo install -m 644 /opt/gn/depot/deploy/sonde/gamenight-sonde.service /etc/syst
 
 **Tu dois voir :** rien.
 
-### 55. Installer son horaire
+**Si ça échoue :** `No such file` : vérifie que tu as copié la commande en entier.
+
+### 61. Installer son horaire
 
 ```sh
 sudo install -m 644 /opt/gn/depot/deploy/sonde/gamenight-sonde.timer /etc/systemd/system/
@@ -466,7 +628,9 @@ sudo install -m 644 /opt/gn/depot/deploy/sonde/gamenight-sonde.timer /etc/system
 
 **Tu dois voir :** rien.
 
-### 56. Recharger systemd
+**Si ça échoue :** `No such file` : vérifie que tu as copié la commande en entier.
+
+### 62. Recharger systemd
 
 ```sh
 sudo systemctl daemon-reload
@@ -474,7 +638,9 @@ sudo systemctl daemon-reload
 
 **Tu dois voir :** rien.
 
-### 57. Activer la sonde
+**Si ça échoue :** une erreur s'affiche : envoie-la à Claude avant d'activer quoi que ce soit.
+
+### 63. Activer la sonde
 
 ```sh
 sudo systemctl enable --now gamenight-sonde.timer
@@ -482,7 +648,9 @@ sudo systemctl enable --now gamenight-sonde.timer
 
 **Tu dois voir :** `Created symlink …`.
 
-### 58. Installer la sauvegarde de la base
+**Si ça échoue :** `Unit not found` : refais les étapes 60 à 62.
+
+### 64. Installer la sauvegarde de la base
 
 Chaque nuit à 4 h 20, la base du serveur est sauvegardée dans `/opt/gn/sauvegardes`. Ces fichiers contiennent des **données personnelles** : après **30 jours**, tout fichier `.dump` de ce dossier est effacé, sauf si les sauvegardes échouent (dans ce cas rien n'est effacé).
 
@@ -492,7 +660,9 @@ sudo install -m 644 /opt/gn/depot/deploy/sauvegarde/gamenight-sauvegarde.service
 
 **Tu dois voir :** rien.
 
-### 59. Recharger systemd
+**Si ça échoue :** `No such file` : vérifie que tu as copié la ligne en entier (elle est longue).
+
+### 65. Recharger systemd
 
 ```sh
 sudo systemctl daemon-reload
@@ -500,7 +670,9 @@ sudo systemctl daemon-reload
 
 **Tu dois voir :** rien.
 
-### 60. Faire une première sauvegarde
+**Si ça échoue :** une erreur s'affiche : envoie-la à Claude.
+
+### 66. Faire une première sauvegarde
 
 ```sh
 sudo systemctl start gamenight-sauvegarde.service
@@ -508,7 +680,9 @@ sudo systemctl start gamenight-sauvegarde.service
 
 **Tu dois voir :** rien. Un message `failed` : lis le résultat avec l'étape suivante et envoie-le à Claude.
 
-### 61. Lire son résultat
+**Si ça échoue :** `failed` : passe à l'étape 67 et envoie le résultat à Claude. N'active pas l'étape 68.
+
+### 67. Lire son résultat
 
 ```sh
 sudo journalctl -u gamenight-sauvegarde.service -n 8 --no-pager
@@ -516,7 +690,9 @@ sudo journalctl -u gamenight-sauvegarde.service -n 8 --no-pager
 
 **Tu dois voir :** `Sauvegarde OK : /sauvegardes/auto-…`.
 
-### 62. Activer la sauvegarde de chaque nuit
+**Si ça échoue :** pas de `Sauvegarde OK` : n'active pas l'étape 68, envoie les lignes à Claude.
+
+### 68. Activer la sauvegarde de chaque nuit
 
 ```sh
 sudo systemctl enable --now gamenight-sauvegarde.timer
@@ -524,16 +700,20 @@ sudo systemctl enable --now gamenight-sauvegarde.timer
 
 **Tu dois voir :** `Created symlink …`.
 
-### 63. Ajouter le moniteur extérieur
+**Si ça échoue :** `Unit not found` : refais les étapes 64 et 65.
+
+### 69. Ajouter le moniteur extérieur
 
 Dans un service de surveillance extérieur, ajoute `https://TON_DOMAINE/api/health` avec l'en-tête `Authorization: Bearer` suivi de ton `HEALTH_CHECK_SECRET`. Lui seul préviendra si le serveur est éteint.
 
 **Tu dois voir :** le moniteur au vert.
+
+**Si ça échoue :** le moniteur est rouge : vérifie l'en-tête `Authorization: Bearer …` (un espace après `Bearer`).
 Laisse `READ_ONLY_MODE=true` sur Vercel : c'est le secours en lecture seule.
 
 ## Vérifications du lendemain
 
-### 64. Tâches en échec
+### 70. Tâches en échec
 
 ```sh
 systemctl list-units --state=failed 'gamenight-tache@*'
@@ -541,7 +721,9 @@ systemctl list-units --state=failed 'gamenight-tache@*'
 
 **Tu dois voir :** `0 loaded units listed`.
 
-### 65. Place sur le disque
+**Si ça échoue :** une tâche est listée : note son nom et lis son résultat comme à l'étape 57.
+
+### 71. Place sur le disque
 
 ```sh
 df -h /
@@ -549,11 +731,13 @@ df -h /
 
 **Tu dois voir :** `Use%` sous `85%`.
 
+**Si ça échoue :** `85%` ou plus : lance l'étape 87, puis préviens Claude.
+
 ## Retour arrière
 
 ### A. Avant que les membres n'utilisent le serveur (rien n'est perdu)
 
-### 66. Retirer les tâches
+### 72. Retirer les tâches
 
 ```sh
 sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh retirer
@@ -561,7 +745,9 @@ sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh retirer
 
 **Tu dois voir :** `Minuteurs retirés.`
 
-### 67. Arrêter le tunnel et l'application
+**Si ça échoue :** `No such file` : vérifie le chemin ; les tâches n'étaient peut-être pas installées.
+
+### 73. Arrêter le tunnel et l'application
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop tunnel app
@@ -569,25 +755,49 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop tunnel app
 
 **Tu dois voir :** les deux conteneurs `Stopped`. La base reste en place.
 
-### 68. Réouvrir Vercel
+**Si ça échoue :** un conteneur ne s'arrête pas : attends une minute et relance.
 
-Dans Vercel, supprime `READ_ONLY_MODE`, redéploie et attends la fin du déploiement. Discord refuse l'adresse de Vercel tant qu'il est en pause.
+### 74. Réouvrir Vercel
+
+Dans Vercel, **Settings > Environment Variables**, supprime `READ_ONLY_MODE`. Discord refuse l'adresse de Vercel tant qu'il est en pause.
+
+**Tu dois voir :** la variable absente de la liste.
+
+**Si ça échoue :** tu ne trouves pas la variable : vérifie que tu es dans le bon projet Vercel.
+
+### 75. Redéployer Vercel sans la pause
+
+Onglet **Deployments**, menu du dernier déploiement de production, **Redeploy**. Attends qu'il soit **Ready**.
 
 **Tu dois voir :** le site sans bandeau.
 
-### 69. Remettre Discord comme avant
+**Si ça échoue :** le bandeau reste : la variable existe encore (autre environnement ?) ou le redéploiement n'est pas fini.
+
+### 76. Remettre Discord comme avant
 
 Dans le portail Discord, remets les deux adresses notées (Vercel).
 
-**Tu dois voir :** les anciennes adresses enregistrées. Pour recommencer un autre jour, reprends aux étapes 24 et 25 (l'adresse de Neon a été effacée).
+**Tu dois voir :** les anciennes adresses enregistrées. Pour recommencer un autre jour, reprends aux étapes 26 et 27 (l'adresse de Neon a été effacée).
 
-### 70. Relancer les anciens planificateurs
+**Si ça échoue :** Discord refuse : attends que Vercel soit **Ready** sans bandeau, puis réessaie.
 
-Réactive les tâches cron-job.org et remets `TOWER_TEAM_DAILY_ENABLED` à `true`.
+### 77. Relancer les anciens planificateurs
+
+Sur cron-job.org, réactive les tâches GameNight.
 
 **Tu dois voir :** les tâches actives.
 
-### 71. Remettre le serveur en mode essai
+**Si ça échoue :** une tâche reste en erreur : note-la et préviens Claude, les autres peuvent continuer.
+
+### 78. Relancer la tâche planifiée de GitHub
+
+Sur GitHub, **Settings > Secrets and variables > Actions > Variables**, remets `TOWER_TEAM_DAILY_ENABLED` à `true`.
+
+**Tu dois voir :** la variable à `true`.
+
+**Si ça échoue :** la variable n'existe pas : ne la crée pas, préviens Claude.
+
+### 79. Remettre le serveur en mode essai
 
 ```sh
 sudo nano /opt/gn/app.env
@@ -595,7 +805,9 @@ sudo nano /opt/gn/app.env
 
 **Tu dois voir :** l'éditeur. Remets `GAMENIGHT_RUNTIME_MODE=isolated` et `TACHES_SERVEUR_ENABLED=false`, et retire les deux jetons d'images.
 
-### 72. Couper la sonde, si tu l'avais activée
+**Si ça échoue :** tu hésites : sors sans enregistrer (`Ctrl+X`, `N`) et demande à Claude.
+
+### 80. Couper la sonde, si tu l'avais activée
 
 ```sh
 sudo systemctl disable --now gamenight-sonde.timer
@@ -603,7 +815,9 @@ sudo systemctl disable --now gamenight-sonde.timer
 
 **Tu dois voir :** `Removed …` ; un message `does not exist` veut dire qu'il n'y avait rien à couper.
 
-### 73. Couper la sauvegarde, si tu l'avais activée
+**Si ça échoue :** autre message que ceux annoncés : envoie-le à Claude.
+
+### 81. Couper la sauvegarde, si tu l'avais activée
 
 ```sh
 sudo systemctl disable --now gamenight-sauvegarde.timer
@@ -611,11 +825,13 @@ sudo systemctl disable --now gamenight-sauvegarde.timer
 
 **Tu dois voir :** `Removed …` ; un message `does not exist` veut dire qu'il n'y avait rien à couper.
 
+**Si ça échoue :** autre message que ceux annoncés : envoie-le à Claude.
+
 ### B. Après utilisation du serveur
 
 Revenir à Vercel ferait perdre tout ce qui a été écrit depuis la bascule, et aucun script ne recopie vers Neon. **Ne le fais pas seul.** Fige la situation avec les trois étapes ci-dessous, puis appelle la session principale.
 
-### 74. Ouvrir les réglages
+### 82. Ouvrir les réglages
 
 ```sh
 sudo nano /opt/gn/app.env
@@ -623,7 +839,9 @@ sudo nano /opt/gn/app.env
 
 **Tu dois voir :** l'éditeur. Ajoute la ligne `READ_ONLY_MODE=true`.
 
-### 75. Appliquer la pause
+**Si ça échoue :** l'éditeur ne s'ouvre pas : vérifie le `sudo`, puis appelle la session principale.
+
+### 83. Appliquer la pause
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
@@ -631,7 +849,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 
 **Tu dois voir :** `Started`, puis le bandeau de pause sur le site.
 
-### 76. Sauvegarder la base du serveur
+**Si ça échoue :** pas de bandeau après 2 minutes : arrête l'application (étape 35) pour figer les données, puis appelle la session principale.
+
+### 84. Sauvegarder la base du serveur
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/essai-restauration.sh --executer --confirmation="TESTER LA RESTAURATION"
@@ -639,11 +859,13 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `Sauvegarde : /sauvegardes/…` puis `RESTAURATION OK`. Note le nom du fichier : il est dans `/opt/gn/sauvegardes`.
 
+**Si ça échoue :** pas de `RESTAURATION OK` : ne supprime rien et appelle la session principale.
+
 ## Plus tard : installer une nouvelle version
 
 GitHub ne met à jour que Neon : la base du serveur se met à jour ici, dans cet ordre.
 
-### 77. Récupérer le code
+### 85. Récupérer le code
 
 ```sh
 sudo git -C /opt/gn/depot pull --ff-only
@@ -651,7 +873,9 @@ sudo git -C /opt/gn/depot pull --ff-only
 
 **Tu dois voir :** la liste des fichiers changés.
 
-### 78. Construire
+**Si ça échoue :** `error` ou `fatal` : arrête-toi, l'ancienne version continue de tourner.
+
+### 86. Construire
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
@@ -659,7 +883,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 
 **Tu dois voir :** `Built`.
 
-### 79. Limiter le cache de construction
+**Si ça échoue :** `ERROR` : arrête-toi, l'ancienne version continue de tourner. Envoie le message à Claude.
+
+### 87. Limiter le cache de construction
 
 ```sh
 sudo docker builder prune -af --max-used-space 10GB
@@ -667,7 +893,9 @@ sudo docker builder prune -af --max-used-space 10GB
 
 **Tu dois voir :** une ligne `Total:` avec la place libérée (`0B` s'il n'y avait rien à retirer). `unknown flag` : envoie le message à Claude. La mise à jour automatique du serveur (`/opt/gn/maj.sh`, hors du dépôt) limite aussi ce cache à 10 Go. La base et ses sauvegardes ne sont pas touchées.
 
-### 80. Sauvegarder avant de toucher à la base
+**Si ça échoue :** `unknown flag` : saute l'étape et préviens Claude.
+
+### 88. Sauvegarder avant de toucher à la base
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils/essai-restauration.sh --executer --confirmation="TESTER LA RESTAURATION"
@@ -675,7 +903,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 **Tu dois voir :** `RESTAURATION OK`.
 
-### 81. Appliquer les migrations
+**Si ça échoue :** pas de `RESTAURATION OK` : n'applique pas les migrations.
+
+### 89. Appliquer les migrations
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma migrate deploy
@@ -683,7 +913,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm app npx prisma
 
 **Tu dois voir :** `All migrations have been successfully applied.` ou `No pending migrations to apply.` (des lignes `npm notice` peuvent suivre).
 
-### 82. Redémarrer
+**Si ça échoue :** `error` : ne redémarre pas l'application, envoie le message à Claude.
+
+### 90. Redémarrer
 
 ```sh
 sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
@@ -691,7 +923,9 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 
 **Tu dois voir :** `Started` (ou `Running` si rien n'a changé).
 
-### 83. Réinstaller les tâches planifiées
+**Si ça échoue :** le site ne répond plus : lis le journal (étape 32) et envoie-le à Claude.
+
+### 91. Réinstaller les tâches planifiées
 
 ```sh
 sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh installer
@@ -699,7 +933,9 @@ sudo bash /opt/gn/depot/deploy/taches/minuteurs.sh installer
 
 **Tu dois voir :** `Minuteurs installés.`
 
-### 84. Réinstaller la sonde
+**Si ça échoue :** `Permission denied` : tu as oublié `sudo`.
+
+### 92. Réinstaller la sonde
 
 ```sh
 sudo install -m 755 /opt/gn/depot/deploy/sonde/sonde.sh /usr/local/lib/gamenight/sonde.sh
@@ -707,7 +943,9 @@ sudo install -m 755 /opt/gn/depot/deploy/sonde/sonde.sh /usr/local/lib/gamenight
 
 **Tu dois voir :** rien.
 
-### 85. Réinstaller la sauvegarde
+**Si ça échoue :** `No such file` : vérifie l'étape 3.
+
+### 93. Réinstaller la sauvegarde
 
 ```sh
 sudo install -m 644 /opt/gn/depot/deploy/sauvegarde/gamenight-sauvegarde.service /opt/gn/depot/deploy/sauvegarde/gamenight-sauvegarde.timer /etc/systemd/system/
@@ -715,10 +953,14 @@ sudo install -m 644 /opt/gn/depot/deploy/sauvegarde/gamenight-sauvegarde.service
 
 **Tu dois voir :** rien.
 
-### 86. Recharger systemd
+**Si ça échoue :** `No such file` : vérifie que tu as copié la ligne en entier.
+
+### 94. Recharger systemd
 
 ```sh
 sudo systemctl daemon-reload
 ```
 
 **Tu dois voir :** rien.
+
+**Si ça échoue :** une erreur s'affiche : envoie-la à Claude.
