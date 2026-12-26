@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 
-assert(process.env.TEST_DATABASE_URL && new URL(process.env.TEST_DATABASE_URL).hostname === "127.0.0.1", "TEST_DATABASE_URL 127.0.0.1 obligatoire");
-assert(!process.env.DISCORD_WEBHOOK_URL && !process.env.DISCORD_BOT_TOKEN, "Aucun secret Discord dans ce runner");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gamenight-prb-mutations-"));
+const check = process.argv.includes("--check");
+assert(check || process.env.TEST_DATABASE_URL && new URL(process.env.TEST_DATABASE_URL).hostname === "127.0.0.1", "TEST_DATABASE_URL 127.0.0.1 obligatoire");
+assert(check || !process.env.DISCORD_WEBHOOK_URL && !process.env.DISCORD_BOT_TOKEN, "Aucun secret Discord dans ce runner");
+const tmp = check ? "" : fs.mkdtempSync(path.join(os.tmpdir(), "gamenight-prb-mutations-"));
 const lib = (name) => `src/lib/${name}.ts`;
 const test = (name) => lib(`${name}.test`);
 const integration = (name) => lib(`${name}.integration.test`);
@@ -24,7 +25,7 @@ for (const model of ["CommunityMemberStats", "XpEvent", "LevelUpEvent", "UserBad
   add(`transaction-${model}`, test("community-scoped-client"), `${model} : lecture et mutation`, [bypassModel(model)]);
 add("membership-writer", core, "membre absent ou révoqué", [edits(lib("member-stats"), 'return members[0]?.status === "ACTIVE";', "return true;")]);
 add("suspension-writer", core, "serveur suspendu", [edits(lib("member-stats"), 'if (communities[0].status !== "ACTIVE") return false;', "if (false) return false;")]);
-add("membership-reader", views, "droits :", [edits(lib("member-stats"), 'if (!(await isMemberOfCommunity(userId, communityId))) return { ...ZERO_MEMBER_STATS };', "// mutation : pas de validation du membre")]);
+add("membership-reader", views, "droits :", [edits(lib("member-stats"), 'return isMember ? stats ?? { ...ZERO_MEMBER_STATS } : { ...ZERO_MEMBER_STATS };', 'return stats ?? { ...ZERO_MEMBER_STATS };')]);
 add("xp-idempotence", core, "réessais simultanés", [edits(lib("xp-actions"), 'await scopedDb.xpEvent.create({ data: { communityId: id, userId, reason, sourceId, amount } });', 'await scopedDb.xpEvent.createMany({ data: { communityId: id, userId, reason, sourceId, amount }, skipDuplicates: true });')]);
 add("xp-historical-replay", core, "replay live :", [edits(lib("xp-actions"), 'if (id !== defaultId && reason !== "BADGE_UNLOCKED" && await tx.user.findFirst({', 'if (false && id !== defaultId && reason !== "BADGE_UNLOCKED" && await tx.user.findFirst({')]);
 add("xp-first-global", core, "premier geste global", [edits(lib("xp-actions"), 'if (reason === "STEAM_LINK_FIRST" || reason === "AVAILABILITY_FIRST") {', 'if (false) {')]);
@@ -42,18 +43,20 @@ add("reward-configuration-budget", reward, "WEBHOOK en attente", [edits(lib("not
 add("reward-admin-scope", reward, "admin REWARD", [edits(lib("reward-delivery-retry"), 'if (!row?.event.communityId || !(await lockCommunityProgress(tx, row.event.communityId, userId))) return false;', 'if (!row?.event.communityId) return false;')]);
 add("reward-admin-selection", reward, "admin REWARD", [edits(lib("reward-delivery-retry"), 'id: deliveryId, status: "FAILED",\n      event: { category: "REWARD", eventType: "COMMUNITY_SYSTEM_ANNOUNCE", ...communityIdFilter(scope) },', 'id: deliveryId, status: "FAILED",\n      event: { category: "REWARD", eventType: "COMMUNITY_SYSTEM_ANNOUNCE" },')]);
 add("friend-badge-membership", views, "badges d'un pote retiré", [edits("src/app/potes/[id]/badges/page.tsx", '!(await isMemberOfCommunity(user.id, communityId)) || !(await isMemberOfCommunity(id, communityId))', '!(await isMemberOfCommunity(user.id, communityId))')]);
-add("delivery-timezone", integration("notification-delivery"), "fuseau", [edits(lib("notification-delivery"), '("nextAttemptAt" IS NULL OR "nextAttemptAt" <= (${now}::timestamptz AT TIME ZONE \'UTC\'))', '("nextAttemptAt" IS NULL OR "nextAttemptAt" <= ${now})')]);
+// La même condition sert à réclamer une livraison et à regarder s'il y en a une : chaque texte à muter inclut la ligne qui suit.
+const due = (value, next) => edits(lib("notification-delivery"), `("nextAttemptAt" IS NULL OR "nextAttemptAt" <= (\${now}::timestamptz AT TIME ZONE 'UTC'))${next}`, `("nextAttemptAt" IS NULL OR "nextAttemptAt" <= ${value})${next}`);
+add("delivery-timezone", integration("notification-delivery"), "fuseau", [due("${now}", "\n          AND id <> ALL"), due("${now}", "\n      UNION ALL")]);
 add("badge-xp-filter", core, "badge participation", [bypassModel("XpEvent"), edits(lib("badges"), 'where: { communityId: id, userId, reason: "PARTICIPATE" }', 'where: { userId, reason: "PARTICIPATE" }')]);
 add("badge-earned-filter", core, "même badge dans deux", [bypassModel("UserBadge"), edits(lib("badges"), 'where: { communityId: id, userId }, include: { badge: true }', 'where: { userId }, include: { badge: true }')]);
-for (const [reason, criterion] of [["CREATE_SESSION", "SESSIONS_CREATED"], ["VOTE", "VOTES_CAST"], ["CHALLENGE_COMPLETE", "CHALLENGES_COMPLETED"], ["TOURNAMENT_RESULT", "TOURNAMENTS_WON"]]) {
-  const tail = reason === "TOURNAMENT_RESULT" ? ', sourceId: { endsWith: ":1st" }' : '';
-  add(`badge-${reason}`, core, `badge ledger ${criterion}`, [bypassModel("XpEvent"), edits(lib("badges"), `where: { communityId: id, userId, reason: "${reason}"${tail} }`, `where: { userId, reason: "${reason}"${tail} }`)]);
-}
+for (const [reason, criterion] of [["CREATE_SESSION", "SESSIONS_CREATED"], ["VOTE", "VOTES_CAST"], ["CHALLENGE_COMPLETE", "CHALLENGES_COMPLETED"]])
+  add(`badge-${reason}`, core, `badge ledger ${criterion}`, [bypassModel("XpEvent"), edits(lib("badges"), `where: { communityId: id, userId, reason: "${reason}" }`, `where: { userId, reason: "${reason}" }`)]);
+// Les victoires de tournoi sont comptées par tournament-wins.ts (seul et en équipe).
+add("badge-TOURNAMENT_RESULT", core, "badge ledger TOURNAMENTS_WON", [bypassModel("XpEvent"), edits(lib("tournament-wins"), 'where: { communityId, userId, reason: "TOURNAMENT_RESULT"', 'where: { userId, reason: "TOURNAMENT_RESULT"')]);
 add("bet-balance-community", core, "mises : un gros solde", [edits(lib("xp-bets"), 'WHERE "communityId" = ${communityId} AND "userId" = ${voterId} FOR UPDATE', 'WHERE "userId" = ${voterId} ORDER BY "xpBalance" DESC FOR UPDATE')]);
 for (const [model, criterion] of [["SuperlativeAward", "SUPERLATIVES_WON"], ["Pronostic", "PRONOSTICS_CORRECT"], ["XpBet", "BETS_WON"]]) {
   add(`badge-durable-${criterion}`, core, `badge durable ${criterion}`, [bypassModel(model), edits(lib("member-stats"), 'return { OR: [{ communityId }, ...(communityId === await getDefaultCommunityId() ? [{ communityId: null }] : [])] };', 'return { OR: [{}] };')]);
 }
-add("season-reset", views, "saison :", [bypassModel("CommunityMemberStats"), edits(lib("seasons"), 'updateMany({ where: { communityId }, data: { xpTotal: 0, xpBalance: 0 } })', 'updateMany({ where: {}, data: { xpTotal: 0, xpBalance: 0 } })')]);
+add("season-reset", views, "saison :", [bypassModel("CommunityMemberStats"), edits(lib("seasons"), 'updateMany({ where: { communityId }, data: { xpTotal: 0 } })', 'updateMany({ where: {}, data: { xpTotal: 0 } })')]);
 add("season-active-champion", views, "saison :", [edits(lib("seasons"), 'return ranked.find((u) => u.memberships.length > 0) ?? null;', 'return ranked[0] ?? null;')]);
 add("scoreboard-xp", views, "XP : retour flags OFF", [edits(lib("scoreboard"), 'const memberFilter = { communityId, userId:', 'const memberFilter = { userId:')]);
 add("profile-result", views, "profil aperçu", [bypassModel("SessionResult")]);
@@ -94,9 +97,17 @@ for (const [name, before, after] of [
 add("channel-off-fallback", test("community-channels"), undefined, [edits(lib("community-channels"), 'return community?.slug === DEFAULT_COMMUNITY_SLUG && community.status === "ACTIVE" ? legacy() : null;', 'return legacy();')]);
 add("channel-missing-fallback", test("community-channels"), undefined, [edits(lib("community-channels"), 'if (!row) return isDefault ? legacy() : null;', 'if (!row) return legacy();')]);
 
+const filter = process.argv.slice(2).find((arg) => arg !== "--check");
+const selected = cases.filter((item) => !filter || new RegExp(filter).test(item.name));
+// `--check` : vérifie seulement que chaque texte à muter existe encore une seule fois, sans base ni test.
+if (check) {
+  const broken = selected.filter((item) => item.changes.some((change) => fs.readFileSync(change.file, "utf8").replace(/\r\n/g, "\n").split(change.before).length !== 2));
+  console.log(`${selected.length} mutations, introuvables ou ambiguës : ${broken.map((item) => item.name).join(", ") || "aucune"}`);
+  process.exit(broken.length ? 1 : 0);
+}
+
 const report = [];
-const filter = process.argv[2];
-for (const item of cases.filter((item) => !filter || new RegExp(filter).test(item.name))) {
+for (const item of selected) {
   const originals = new Map();
   const outputFile = path.join(tmp, `${item.name}.json`);
   try {
