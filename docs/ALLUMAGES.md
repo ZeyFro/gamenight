@@ -98,7 +98,6 @@
 | `STEAM_PLAY_XP_ENABLED` | XP gagnée en jouant sur Steam (R01) : échantillons dans le passage existant de steam-library-sync, règlement par heure ; exige la migration steam_play_xp | voir détail | Lot J |
 | `TCG_ENABLED` | jeu de cartes (T04) : boosters gratuits par jour joué et par soirée validée, achat avec le solde d'XP, ouverture ; exige la migration tcg_cartes_boosters | voir détail | Lot J |
 | `TCG_USAGES_ENABLED` | usages des cartes (T06) : album en lecture, puis avatar / vitrine du profil et boost d'XP temporaire (PR suivantes) ; exige `TCG_ENABLED` | voir détail | Lot J |
-| `CARD_EXCLUSIVE_UNLOCK_ENABLED` | cartes exclusives gagnées (T04) : le cron notification-executor donne la carte à qui remplit la condition ; exige `TCG_ENABLED` ; OFF par défaut (docs/CARTES_EXCLUSIVES.md) | non relevée | À définir |
 | `SHOP_ROTATION_ENABLED` | boutique tournante (V03) : remplissage automatique de la semaine, publié à la première lecture, et aperçu de la suivante ; exige les migrations shop_offer, shop_purchase, card_grant_ledger et shop_purchase_quantity | voir détail | Lot J |
 | `SEASON_PASS_ENABLED` | pass de saison gratuit (S01) : points, récupération des paliers et attribution de fin de saison ; aucun écran pour l'instant ; exige la migration season_pass | Non vérifiée | À définir |
 | `IDEA_BOX_ENABLED` | boîte à idées (V02) : proposer, soutenir, trier, états réservés aux admins ; aucun écran pour l'instant ; exige la migration idea_box | Non vérifiée | À définir |
