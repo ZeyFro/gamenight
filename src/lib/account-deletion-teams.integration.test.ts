@@ -56,7 +56,8 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte : dernier membre d'un
   const newTeam = async (name: string, members: string[]) => {
     const team = await db.communityTeam.create({ data: { communityId: ids.community, gameId: ids.game, createdById: ids[members[0]], captainId: ids[members[0]],
       name, description: "Équipe de test D5.", platform: "PC", maxMembers: 4 } });
-    for (const m of members) await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: team.id, userId: ids[m] } });
+    // Ancienneté datée : deux créations dans la même milliseconde départageraient par identifiant, pas par ordre d’arrivée.
+    for (const [rank, m] of members.entries()) await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: team.id, userId: ids[m], joinedAt: new Date(Date.UTC(2026, 0, 1 + rank)) } });
     await db.discordTeamSpace.create({ data: { teamId: team.id, communityId: ids.community, guildId: GUILD, channelId: `${name}-chan`, voiceChannelId: `${name}-voice` } });
     return team;
   };
