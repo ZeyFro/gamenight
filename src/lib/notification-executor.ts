@@ -496,7 +496,9 @@ function mapDiscordResult<T>(
 export async function performDiscordAction(
   action: ResolvedAction,
   deadline: Date,
-  now: Date
+  now: Date,
+  /** Identique à chaque renvoi d'une même livraison : Discord rend alors le message déjà créé (quelques minutes). */
+  nonce?: string
 ): Promise<DiscordRestResult<DiscordActionSuccess>> {
   switch (action.kind) {
     case "send_reward_webhook": {
@@ -504,6 +506,7 @@ export async function performDiscordAction(
     }
     case "send_channel_message": {
       const result = await sendChannelMessage({
+        nonce,
         channelId: action.channelId,
         content: action.message.content,
         embeds: action.message.embeds,
@@ -519,6 +522,7 @@ export async function performDiscordAction(
     }
     case "send_channel_message_verified": {
       const result = await sendChannelMessageVerified({
+        nonce,
         channelId: action.channelId,
         guildId: action.guildId,
         content: action.message.content,
@@ -556,6 +560,7 @@ export async function performDiscordAction(
       // `sendDirectMessage` (discord-rest.ts), qui porte cette garantie
       // structurellement (voir sa doc).
       const result = await sendDirectMessage({
+        nonce,
         userId: action.userId,
         content: action.message.content,
         embeds: action.message.embeds,
@@ -587,6 +592,7 @@ export async function performDiscordAction(
       // Un fil est un salon côté API Discord (voir discord-rest.ts) : le
       // `channelId` renvoyé par ce SEND correspond au `threadId` lui-même.
       const result = await sendThreadMessage({
+        nonce,
         threadId: action.threadId,
         content: action.message.content,
         embeds: action.message.embeds,
@@ -645,6 +651,7 @@ export async function performDiscordAction(
       // Un fil est un salon côté API Discord (voir discord-rest.ts) : le
       // `channelId` renvoyé par ce SEND correspond au `threadId` lui-même.
       const result = await sendThreadMessageVerified({
+        nonce,
         threadId: action.threadId,
         content: action.message.content,
         embeds: action.message.embeds,
@@ -980,7 +987,8 @@ export async function processNextDelivery(opts: ProcessDeliveryOptions): Promise
   // contrat documenté sur `MIN_CALL_MARGIN_MS`, notification-delivery.ts).
   const deadline = new Date(deadlineSource.getTime() - MIN_CALL_MARGIN_MS);
 
-  const discordResult = await performDiscordAction(resolution.action, deadline, now);
+  // Un identifiant de livraison (cuid) fait 25 caractères, la limite de Discord.
+  const discordResult = await performDiscordAction(resolution.action, deadline, now, claimed.id.slice(-25));
 
   if (discordResult.ok) {
     const finalized = await finalizeDeliverySuccess(claimed.id, reservationToken, discordResult.data);
