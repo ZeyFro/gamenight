@@ -13,7 +13,7 @@ export const PAGES = [
   ["/profil/compte", ["ACCOUNT_DELETION_ENABLED"]], ["/profil/personnalisation", ["PROFILE_CUSTOMIZATION_ENABLED"]], ["/tower/hall-of-fame", ["TOWER_CHALLENGES_ENABLED", "TOWER_SEASON_AWARDS_ENABLED"]],
   ["/profil/lore/cimetiere", ["COMMUNITY_GAME_GRAVEYARD_ENABLED"]], ["/profil/lore/expressions", ["COMMUNITY_EXPRESSIONS_ENABLED"]], ["/profil/lore/sondages", ["COMMUNITY_QUICK_POLLS_ENABLED"]],
   ["/bibliotheque/plateformes", ["GAME_PLATFORMS_ENABLED"]], ["/confidentialite", ["LEGAL_PAGES_ENABLED"]], ["/mentions-legales", ["LEGAL_PAGES_ENABLED"]], ["/conditions", ["LEGAL_PAGES_ENABLED"]],
-  ["/admin/tower-propositions", ["TOWER_CHALLENGES_ENABLED", "TOWER_CHALLENGE_PROPOSALS_ENABLED"], "admin"], ["/admin/echanges", ["TCG_ENABLED", "CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED"], "admin"], ["/admin/roles-discord", ["DISCORD_RANK_ROLES_ENABLED"], "admin"], ["/admin/tableau-de-bord", ["ADMIN_DASHBOARD_V2_ENABLED"], "admin"],
+  ["/admin/tower-irregular", ["TOWER_CHALLENGES_ENABLED", "TOWER_IRREGULAR_GRANTS_ENABLED"], "admin"], ["/admin/tower-propositions", ["TOWER_CHALLENGES_ENABLED", "TOWER_CHALLENGE_PROPOSALS_ENABLED"], "admin"], ["/admin/echanges", ["TCG_ENABLED", "CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED"], "admin"], ["/admin/roles-discord", ["DISCORD_RANK_ROLES_ENABLED"], "admin"], ["/admin/tableau-de-bord", ["ADMIN_DASHBOARD_V2_ENABLED"], "admin"],
 ];
 /** Garde les pages ouvertes avec les interrupteurs de l'appli en marche. */
 export const ouvertes = (adresses) => adresses.filter((x) => { const p = PAGES.find(([y]) => y === x); return !p || allume(...p[1]); });

@@ -69,8 +69,8 @@ export default [
       const ouvertes = [];
       for (const [adresse, , cle = "zephyr"] of fermees) for (const qui of [cle, null]) {
         const p = await a.page(qui), r = await p.goto(BASE + adresse);
-        if (qui === null && new URL(p.url()).pathname === "/") continue;
-        if (!await absente(p, r)) ouvertes.push(`${adresse} (${qui ?? "visiteur"}, ${r?.status()}, arrivée ${new URL(p.url()).pathname})`);
+        const accueil = () => qui === null && new URL(p.url()).pathname === "/"; // le visiteur peut être renvoyé après coup
+        if (!accueil() && !await absente(p, r) && !accueil()) ouvertes.push(`${adresse} (${qui ?? "visiteur"}, ${r?.status()}, arrivée ${new URL(p.url()).pathname})`);
       }
       egal(ouvertes, [], "pages éteintes qui répondent");
       return `${fermees.length} pages : ${fermees.map(([x]) => x).join(" ")}`;
