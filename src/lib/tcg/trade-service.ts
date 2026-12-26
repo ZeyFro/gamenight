@@ -13,6 +13,7 @@ import { pickIndex, type Rng } from "@/lib/tcg/booster-rules";
 import { secureRng } from "@/lib/tcg/booster-service";
 import { CARD_VIEW_SELECT, readCardFace, toCardView, type CardView } from "@/lib/tcg/card-view";
 import { isCardTradesActive } from "@/lib/tcg/config";
+import { hasDrawableCard } from "@/lib/tcg/drawable-cards";
 import { ENGAGED_REFUSAL, TRADE_DAILY_CAP, spareCopies } from "@/lib/tcg/duplicate-rules";
 import {
   NOT_MEMBER, OFFER_GONE, PARTNER_NOT_MEMBER, Refusal, executeCardTrade, lockMember, refusable, tradesDoneToday, type DuplicateResult,
@@ -111,6 +112,8 @@ export interface TradeScreen {
   /** Mes doublons libres et échangeables. */
   duplicates: (CardView & { spare: number })[];
   blocked: TradePlayer[];
+  /** Au moins une carte peut sortir d'un booster : sinon l'écran n'invite pas à en ouvrir un. */
+  cardsAvailable: boolean;
 }
 
 const PLAYER = { select: { id: true, discordName: true, discordAvatar: true } } as const;
@@ -125,13 +128,14 @@ export async function readTrades({ userId, communityId }: SessionMember, now: Da
   } as const;
   // Une offre reçue d'un profil masqué ne peut pas être acceptée : elle n'apparaît pas. Celle que je lui ai envoyée reste, pour l'annuler.
   const visibleOpen = { communityId, OR: [{ initiatorId: userId }, { partnerId: userId, initiator: profileVisibilityWhere() }] };
-  const [open, closed, blocks, friendIds, done, soleAdminId] = await Promise.all([
+  const [open, closed, blocks, friendIds, done, soleAdminId, cardsAvailable] = await Promise.all([
     scopedDb.cardTrade.findMany({ where: { ...visibleOpen, ...openOffer(now) }, orderBy: { createdAt: "desc" }, include }),
     scopedDb.cardTrade.findMany({ where: { ...mine, NOT: openOffer(now) }, orderBy: { createdAt: "desc" }, take: 10, include }),
     prisma.userBlock.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] }, select: { blockerId: true, blockedId: true, blocked: PLAYER } }),
     listFriendIds(userId),
     tradesDoneToday(userId, now.getTime()),
     getSoleAdminId(),
+    hasDrawableCard(prisma),
   ]);
   const cut = new Set(blocks.flatMap((row) => [row.blockerId, row.blockedId]));
   const friends = await prisma.user.findMany({
@@ -162,6 +166,7 @@ export async function readTrades({ userId, communityId }: SessionMember, now: Da
   const sent = open.filter((row) => row.initiatorId === userId);
   const pendingWith = new Set(sent.map((row) => row.partnerId));
   return {
+    cardsAvailable,
     dailyCap: TRADE_DAILY_CAP, leftToday: TRADE_DAILY_CAP - done, resetsAt: nextParisMidnight(now), pendingMax: TRADE_PENDING_MAX,
     received: open.filter((row) => row.partnerId === userId).map(toOffer),
     sent: sent.map(toOffer),

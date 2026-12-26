@@ -64,6 +64,15 @@ describe.skipIf(!TEST_DATABASE_URL)("offres d'échange (Postgres local)", () => 
   };
   const statusOf = async (id: string) => (await db.cardTrade.findUniqueOrThrow({ where: { id } })).status;
 
+  it("aucune carte tirable : l'écran le sait, pour ne pas inviter à ouvrir un booster", async () => {
+    const a = await makeUser();
+    expect((await svc.readTrades(a)).cardsAvailable).toBe(false);
+    await makeCard("RARE", { active: false });
+    expect((await svc.readTrades(a)).cardsAvailable).toBe(false);
+    await makeCard();
+    expect((await svc.readTrades(a)).cardsAvailable).toBe(true);
+  });
+
   it("proposer, voir, accepter : l'initiateur ne voit jamais la carte demandée avant l'échange, le destinataire voit laquelle il donne", async () => {
     const { a, b, ca, cb, offer } = await setup();
     const id = await offer();
@@ -377,6 +386,18 @@ describe.skipIf(!TEST_DATABASE_URL)("offres d'échange (Postgres local)", () => 
     await svc.reportTrade(a, { tradeId, reason: "OTHER", note: "" });
     expect(await svc.listOpenTradeReports(a.userId)).toMatchObject([{ reporterId: a.userId }]);
     expect(await svc.closeTradeReport(id, other.userId)).toBe(true);
+  });
+
+  it("suppression de compte : le pseudo cité dans la note du signalement d'un autre devient « Ancien membre », même dans une note pleine", async () => {
+    const { b, offer } = await setup(); // ni l'offre ni le signalement ne sont ceux d'Alice : ils lui survivent.
+    const alice = await db.user.create({ data: { discordId: "trade-alice", discordName: "Alix" } });
+    const tradeId = await offer();
+    expect(await svc.reportTrade(b, { tradeId, reason: "PRESSURE", note: "Alix insiste ".padEnd(300, "!") })).toMatchObject({ ok: true });
+    const { deleteAccount } = await import("@/lib/account-deletion");
+    expect(await deleteAccount(alice.id)).toMatchObject({ status: "deleted" });
+    const { note } = await db.cardTradeReport.findFirstOrThrow({ where: { tradeId } });
+    expect(note).toMatch(/^Ancien membre insiste /);
+    expect(note).toHaveLength(300);
   });
 
   it("éteint : rien n'est écrit, et un doublon promis redevient utilisable", async () => {

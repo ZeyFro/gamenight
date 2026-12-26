@@ -224,10 +224,12 @@ export async function deleteAccount(
       add("XpAdjustment.adminName", await tx.$executeRaw`UPDATE "XpAdjustment" SET "adminName" = ${ANONYMOUS_NAME} WHERE "adminId" = ${user.id}`);
 
       // Pseudo et identifiant Discord cités dans les textes d'AUTRES lignes (notifications reçues par d'autres membres, etc.).
-      for (const { table, columns } of TEXT_SCRUB_COLUMNS) {
+      for (const { table, columns, max } of TEXT_SCRUB_COLUMNS) {
         for (const column of columns) {
           for (const needle of needles) {
-            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME}) WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
+            const replaced = Prisma.sql`replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME})`;
+            const value = max ? Prisma.sql`left(${replaced}, ${max}::int)` : replaced;
+            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = ${value} WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
             add(`${table}.${column}`, count);
           }
         }

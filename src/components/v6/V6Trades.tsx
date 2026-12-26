@@ -159,8 +159,8 @@ function ReportButton({ offer, open }: { offer: TradeOffer; open: Open }) {
 
 function NoMatch({ screen }: { screen: TradeScreen }) {
   if (screen.friends.length === 0) return <div className="v6-empty"><p>Aucun ami avec qui échanger sur ce serveur.</p><ButtonLink href="/potes">Voir les potes</ButtonLink></div>;
-  if (screen.duplicates.length === 0) return <div className="v6-empty"><p>Il te faut au moins un doublon libre pour échanger.</p><ButtonLink href="/cartes">Ouvrir un booster</ButtonLink></div>;
-  return <p className="v6-empty">Aucun ami n’a ce qu’il te faut en ce moment. Les prochains boosters peuvent tout changer.</p>;
+  if (screen.duplicates.length === 0) return <div className="v6-empty"><p>Il te faut au moins un doublon libre pour échanger.</p>{screen.cardsAvailable && <ButtonLink href="/cartes">Ouvrir un booster</ButtonLink>}</div>;
+  return <p className="v6-empty">Aucun ami n’a ce qu’il te faut en ce moment.{screen.cardsAvailable && " Les prochains boosters peuvent tout changer."}</p>;
 }
 
 /** Ce qu'il peut me donner, les raretés qui collent d'abord. */
