@@ -31,10 +31,13 @@ export async function jusqua(lire, quoi, delai = 12_000) {
   throw new Error(`${quoi} : toujours pas vrai après ${delai / 1000} s`);
 }
 
+/** Avance de l'heure simulée sur l'heure réelle, en ms (temps.mjs la règle). */
+export const horloge = { avance: 0 };
 export async function jeton(cle) {
+  const maintenant = Date.now() + horloge.avance;
   const { discordId, nom } = joueur(cle);
   const { encode } = await import(exiger.resolve("next-auth/jwt"));
-  return encode({ secret: SECRET, salt: "authjs.session-token", token: { sub: discordId, discordId, name: nom, sessionCreatedAt: Date.now(), discordSyncedAt: Date.now() } });
+  return encode({ maxAge: 400 * 86_400, secret: SECRET, salt: "authjs.session-token", token: { sub: discordId, discordId, name: nom, sessionCreatedAt: maintenant, discordSyncedAt: maintenant } });
 }
 
 export async function lancerNavigateur() {
@@ -152,7 +155,9 @@ export const serveur = async () => (await db.community.findUniqueOrThrow({ where
 export const solde = async (cle) => (await db.communityMemberStats.findFirst({ where: { userId: id(cle), communityId: await serveur() } }))?.xpBalance ?? 0;
 /** Remet la base au jeu de données de départ. */
 export function semer(env = {}) {
-  execFileSync(process.execPath, [fileURLToPath(new URL("../donnees/semer.mjs", import.meta.url))], { env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] });
+  const lancer = () => execFileSync(process.execPath, [fileURLToPath(new URL("../donnees/semer.mjs", import.meta.url))], { env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] });
+  // Un travail différé de l'appli peut encore écrire au moment du semis : un second essai suffit.
+  try { lancer(); } catch { lancer(); }
 }
 /** Dates et heures d'un formulaire, à l'heure de Paris. */
 export function dansParis(ms) {
