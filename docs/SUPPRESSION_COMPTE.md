@@ -225,7 +225,7 @@ Source de vérité : `src/lib/account-deletion-plan.ts`. Le test `src/lib/accoun
 
 Avant de toucher au moindre fichier, la suppression vérifie que la base a toutes les tables et colonnes attendues par le code (`assertSchemaUpToDate`) : pendant une migration ou après un retour arrière SQL, elle est refusée et rien n’est effacé.
 
-Textes libres neutralisés (pseudo et identifiant Discord remplacés par « Ancien membre », dans les lignes d'autres membres) : `Notification.title/message`, `Debt.reason/gage`, `NotificationDelivery.lastError`, `ModerationReport.excerpt`, `Idea.title/body/refusalReason` et `CardTradeReport.note` (coupés à la longueur de la colonne), et les JSON `NotificationEvent.payload`, `MonthlyRecap.data` (chaînes uniquement, jamais les clés). Les livraisons Discord vers la personne (`recipientKey = user:<id>`) sont supprimées : rien n'est envoyé au compte anonymisé.
+Textes libres neutralisés (pseudo et identifiant Discord remplacés par « Ancien membre », dans les lignes d'autres membres) : `Notification.title/message`, `Debt.reason/gage`, `NotificationDelivery.lastError`, `ModerationReport.excerpt`, `Idea.title/body/refusalReason`, `CardTradeReport.note` et `ProfileStatus.text` (coupés à la longueur de la colonne), et les JSON `NotificationEvent.payload`, `MonthlyRecap.data` (chaînes uniquement, jamais les clés). Les livraisons Discord vers la personne (`recipientKey = user:<id>`) sont supprimées : rien n'est envoyé au compte anonymisé.
 
 Colonnes de `User` : toutes neutralisées par `tombstoneUserData`, sauf `id`, `createdAt`, `onboardingCompleted`, `soundEnabled` (booléens sans identifiant) et `colorCustomized` (remis à `false`) ; même garde de test.
 

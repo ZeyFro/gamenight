@@ -26,6 +26,8 @@ import { loadProfilePresentation } from "@/lib/profile-customization";
 import { BadgeShowcase, ProfileBanner, ProfileCosmeticsRoot, ProfileTitle, StyledName } from "@/components/ProfileCosmetics";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { V6StatusLine } from "@/components/v6/V6Highlights";
+import { readProfileStatus } from "@/lib/profile-highlights";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadMemberBoosterState } from "@/lib/booster-profile";
 import { isPoteAffinityEnabled, loadPoteAffinity } from "@/lib/pote-affinity";
@@ -80,6 +82,9 @@ export default async function PoteLayout({
 
   // Personnalisation (PROFILE_CUSTOMIZATION_ENABLED) : lue seulement après le contrôle d'accès ci-dessus ; `null` si éteinte.
   const presentation = await loadProfilePresentation(user.id, id);
+
+  // Statut du moment (PROFILE_HIGHLIGHTS_ENABLED) : relit lui-même le droit de voir ce profil.
+  const status = await readProfileStatus(user.id, id);
 
   const level = levelForXp(pote.xpLifetime);
   const rank = rankForLevel(level);
@@ -144,6 +149,7 @@ export default async function PoteLayout({
             </div>
           </div>
         </div>
+        <V6StatusLine status={status} />
         <TowerSeasonBadges honours={towerHonours} />
         <BadgeShowcase view={presentation} />
       </ProfileCosmeticsRoot>

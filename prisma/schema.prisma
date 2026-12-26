@@ -49,6 +49,7 @@ model User {
   pcConfig UserPcConfig?
   profileEntitlements ProfileEntitlement[]
   profileCustomizations ProfileCustomization[]
+  profileStatuses ProfileStatus[]
   boosterSupports BoosterSupport[]
   gameLevels UserGameLevel[]
   importedGameRanks UserGameRank[]
@@ -3245,6 +3246,7 @@ model Community {
   teamApplications TeamApplication[]
   profileEntitlements ProfileEntitlement[]
   profileCustomizations ProfileCustomization[]
+  profileStatuses ProfileStatus[]
   tournamentTeamSettings TournamentTeamSettings[]
   tournamentTeamEntries TournamentTeamEntry[]
   tournamentMatchReports TournamentMatchReport[]
@@ -5220,4 +5222,19 @@ model GameDuel {
   @@index([communityId, opponentId, createdAt])
   @@index([challengerId])
   @@index([opponentId])
+}
+
+// V05 : statut du moment, un par membre et par serveur. Texte nettoyé par le serveur (ni lien ni mention), lu seulement avant `expiresAt`.
+model ProfileStatus {
+  communityId String
+  userId      String
+  text        String   @db.VarChar(80)
+  expiresAt   DateTime
+  updatedAt   DateTime @updatedAt
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+  @@index([userId])
 }
