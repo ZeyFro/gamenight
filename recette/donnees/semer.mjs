@@ -2,19 +2,26 @@
 //   DATABASE_URL=postgresql://…@127.0.0.1:55600/gamenight_recette [GN_CODE=<checkout>] [GN_MAINTENANT=<ISO>] node recette/donnees/semer.mjs
 // Remet à zéro TOUTES les tables de la base (sauf l'historique des migrations), puis les remplit.
 import { existsSync } from "node:fs";
-import { CODE, HEURE, JOUR, cleSemaine, heureMur, jourParis, minuitParis, ouvrirBase, schemaConnu } from "./base.mjs";
+import { CODE, exiger, HEURE, JOUR, cleSemaine, heureMur, jourParis, minuitParis, ouvrirBase, schemaConnu } from "./base.mjs";
 import { JOUEURS, SERVEUR2, SERVEUR2_DISCORD, SERVEUR_DISCORD } from "./joueurs.mjs";
 
 const db = ouvrirBase();
 const connu = schemaConnu();
+const { Prisma } = exiger("@prisma/client");
+const enums = new Map(Prisma.dmmf.datamodel.models.flatMap((m) => m.fields.filter((c) => c.kind === "enum").map((c) => [`${m.name[0].toLowerCase()}${m.name.slice(1)}.${c.name}`, new Set(Prisma.dmmf.datamodel.enums.find((e) => e.name === c.type).values.map((v) => v.name))])));
 const ignore = new Set();
 const compte = {};
 
 /** Écrit des lignes en laissant de côté les tables et colonnes que ce checkout ne connaît pas. */
+/** Valeur d'une liste fermée (enum) inconnue du code testé : la ligne est ignorée. */
+const valeurConnue = (modele, champ, valeur) => {
+  const liste = enums.get(`${modele}.${champ}`);
+  return !liste || typeof valeur !== "string" || liste.has(valeur) || !ignore.add(`valeur ${modele}.${champ} = ${valeur}`);
+};
 async function creer(modele, lignes) {
   const champs = connu.get(modele);
   if (!champs) return void ignore.add(`table ${modele}`);
-  const data = [lignes].flat().map((ligne) => Object.fromEntries(Object.entries(ligne).filter(([cle]) => champs.has(cle) || !ignore.add(`colonne ${modele}.${cle}`))));
+  const data = [lignes].flat().filter((ligne) => Object.entries(ligne).every(([cle, v]) => valeurConnue(modele, cle, v))).map((ligne) => Object.fromEntries(Object.entries(ligne).filter(([cle]) => champs.has(cle) || !ignore.add(`colonne ${modele}.${cle}`))));
   try {
     compte[modele] = (compte[modele] ?? 0) + (await db[modele].createMany({ data })).count;
   } catch (erreur) {
@@ -103,7 +110,7 @@ async function semer() {
 
   // ── Soirées ────────────────────────────────────────────────────────────────────────────────────────────────────
   const registre = []; // tout le registre d'XP : les soldes en sont la somme exacte
-  const gain = (userId, reason, sourceId, amount, createdAt, communityId = C) => registre.push({ communityId, userId, reason, sourceId, amount, createdAt });
+  const gain = (userId, reason, sourceId, amount, createdAt, communityId = C) => { if (valeurConnue("xpEvent", "reason", reason)) registre.push({ communityId, userId, reason, sourceId, amount, createdAt }); };
   const soirees = [], invitations = [], presences = [], resultats = [], propositions = [], votes = [];
   const soiree = (id, createdById, date, status, plus = {}, invites = []) => {
     soirees.push({ id, createdById, date, status, communityId: C, createdAt: new Date(Math.min(+reel(date) - 3 * JOUR, +ilYA(0, 2))), visibility: "PRIVATE", ...plus });
