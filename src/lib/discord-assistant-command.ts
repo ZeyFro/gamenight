@@ -6,13 +6,13 @@ import { ASSISTANT_MAX_LENGTH } from "@/lib/assistant/text";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 import { gameNightUrl } from "@/lib/discord-links";
 import { editSetupResponse } from "@/lib/discord-rest";
-import { resolveSessionContext } from "@/lib/discord-session-commands";
+import { createSessionFromDiscord, describeCreation, resolveSessionContext, sessionWriteEnabled } from "@/lib/discord-session-commands";
 import { logger } from "@/lib/logger";
 import { formatDateTimeFr, formatDateFr, parseDateAndTime, parseDateOnly } from "@/lib/wallclock";
 
 /**
- * `/assistant demande:…` : le même assistant que la page, en LECTURE SEULE et visible de son auteur seul.
- * Une soirée n'est jamais créée ici : la réponse donne un lien vers la page déjà remplie, où la personne confirme avec sa propre session.
+ * `/assistant demande:…` : le même assistant que la page, visible de son auteur seul. Lecture seule sans `creer: Oui`.
+ * Sans cette option, aucune soirée n'est créée ici : la réponse donne un lien vers la page déjà remplie, où la personne confirme avec sa propre session.
  * La demande n'est ni enregistrée ni journalisée.
  */
 const EPHEMERAL = 64;
@@ -29,7 +29,10 @@ const inputSchema = z.object({
   member: z.object({ user: z.object({ id: snowflake, bot: z.literal(false).optional() }) }).optional(),
   data: z.object({
     name: z.literal("assistant"),
-    options: z.array(z.object({ name: z.literal("demande"), type: z.literal(3).optional(), value: z.string().max(6000) })).max(1).optional(),
+    options: z.array(z.union([
+      z.object({ name: z.literal("demande"), type: z.literal(3).optional(), value: z.string().max(6000) }),
+      z.object({ name: z.literal("creer"), type: z.literal(5).optional(), value: z.boolean() }),
+    ])).max(2).optional(),
   }),
 });
 
@@ -62,6 +65,25 @@ export function renderAssistantReply(reply: AssistantReply, communityId: string)
   ].join("\n");
 }
 
+/**
+ * R10 « crée une soirée en parlant, sur Discord » : seulement avec `creer: Oui`, et seulement si la phrase ne laisse aucun doute
+ * (date, heure, aucune question, aucune remarque). Mêmes droits, quota et interrupteur d’écriture que `/soiree creer`.
+ */
+async function createFromReply(reply: Extract<AssistantReply, { kind: "session" }>, userId: string, communityId: string): Promise<string> {
+  const { draft, guests } = reply;
+  const draftText = () => renderAssistantReply(reply, communityId);
+  if (!sessionWriteEnabled()) return `Créer une soirée depuis Discord n’est pas encore ouvert.\n${draftText()}`;
+  if (!draft.date || !draft.time || draft.questions.length || draft.notes.length) {
+    return `Il me manque une précision, donc je n’ai rien créé. Corrige ta phrase ou utilise le lien.\n${draftText()}`;
+  }
+  const created = await createSessionFromDiscord({
+    userId, communityId, gameQuery: "", gameId: draft.gameId, guestIds: draft.guestIds, dateStr: draft.date, timeStr: draft.time, places: null,
+  });
+  const invited = created.status === "CREATED" && guests.length
+    ? `\nInvités : ${guests.map(plain).join(", ")} (ils la voient dans GameNight, aucun message Discord n’est envoyé).` : "";
+  return describeCreation(created) + invited;
+}
+
 /** Le lien est toujours gardé entier : c'est le reste qu'on raccourcit. */
 export function fitContent(content: string, max = MAX_CONTENT): string {
   if (content.length <= max) return content;
@@ -78,7 +100,9 @@ export function handleSignedAssistantCommand(body: unknown, timestamp: string | 
   const { guild_id: guildId, member, token, application_id: applicationId, data } = parsed.data;
   if (!isAssistantEnabled()) return quiet("La commande /assistant n’est pas encore ouverte sur ce serveur.");
   if (!guildId || !member) return quiet("Utilise cette commande dans le serveur de la communauté.");
-  const text = data.options?.[0]?.value ?? "";
+  const demande = data.options?.find((option) => option.name === "demande");
+  const text = typeof demande?.value === "string" ? demande.value : "";
+  const create = data.options?.some((option) => option.name === "creer" && option.value === true) ?? false;
   if (text.length > ASSISTANT_MAX_LENGTH) return quiet(`Ta demande est trop longue : ${ASSISTANT_MAX_LENGTH} caractères au maximum.`);
 
   return {
@@ -88,9 +112,14 @@ export function handleSignedAssistantCommand(body: unknown, timestamp: string | 
       let content: string;
       try {
         const context = await resolveSessionContext({ guildId, discordId: member.user.id });
-        content = context.status === "OK"
-          ? renderAssistantReply(await askAssistant({ userId: context.userId, communityId: context.communityId, text }), context.communityId)
-          : "Ton compte n’est pas encore membre de cette communauté GameNight. Connecte-toi une première fois sur le site.";
+        if (context.status !== "OK") {
+          content = "Ton compte n’est pas encore membre de cette communauté GameNight. Connecte-toi une première fois sur le site.";
+        } else {
+          const reply = await askAssistant({ userId: context.userId, communityId: context.communityId, text });
+          content = create && reply.kind === "session"
+            ? await createFromReply(reply, context.userId, context.communityId)
+            : renderAssistantReply(reply, context.communityId);
+        }
       } catch (error) {
         logger.warn("discord-assistant", "Échec du traitement /assistant.", { errorType: error instanceof Error ? error.name : "unknown" });
         content = "Je n’ai pas pu répondre. Réessaie dans un instant.";

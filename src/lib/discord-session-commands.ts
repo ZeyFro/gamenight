@@ -352,12 +352,15 @@ export async function createSessionFromDiscord(input: {
   userId: string;
   communityId: string;
   gameQuery: string;
+  /** `/assistant` (R10) : jeu déjà reconnu (`null` = on choisira ensemble) et personnes invitées, déjà filtrées sur la communauté. */
+  gameId?: string | null;
+  guestIds?: string[];
   dateStr: string;
   timeStr: string;
   places: number | null;
   now?: Date;
 }): Promise<
-  | { status: "CREATED"; sessionId: string; date: Date; game: string }
+  | { status: "CREATED"; sessionId: string; date: Date; game: string | null }
   | { status: "GAME_NOT_FOUND" }
   | { status: "GAME_AMBIGUOUS"; names: string[] }
   | { status: "INVALID_DATE" }
@@ -369,9 +372,16 @@ export async function createSessionFromDiscord(input: {
   if (input.places !== null && (!Number.isInteger(input.places) || input.places < 2 || input.places > 20)) {
     return { status: "INVALID_PLACES" };
   }
-  const game = await resolveGameId(input.gameQuery);
-  if (game.kind === "NONE") return { status: "GAME_NOT_FOUND" };
-  if (game.kind === "AMBIGUOUS") return { status: "GAME_AMBIGUOUS", names: game.names };
+  let game: { id: string; name: string } | null = null;
+  if (input.gameId !== undefined) {
+    game = input.gameId ? await prisma.game.findUnique({ where: { id: input.gameId }, select: { id: true, name: true } }) : null;
+    if (input.gameId && !game) return { status: "GAME_NOT_FOUND" };
+  } else {
+    const found = await resolveGameId(input.gameQuery);
+    if (found.kind === "NONE") return { status: "GAME_NOT_FOUND" };
+    if (found.kind === "AMBIGUOUS") return { status: "GAME_AMBIGUOUS", names: found.names };
+    game = found;
+  }
   const schedule = resolveSessionSchedule({
     dateStr: input.dateStr,
     timeStr: input.timeStr,
@@ -395,18 +405,18 @@ export async function createSessionFromDiscord(input: {
         reminderTimings: [1440, 120],
         // Aucune annonce Discord déclenchée par une commande : explicitement false.
         announceViaBot: false,
-        notifiedUserIds: [],
+        notifiedUserIds: input.guestIds ?? [],
       });
       // Le jeu demandé devient une proposition du créateur : la soirée reste en
       // vote comme sur le site (aucun `decidedGameId` forcé hors clôture).
-      await scopedDb.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: input.userId } });
+      if (game) await scopedDb.proposal.create({ data: { sessionId: session.id, gameId: game.id, proposedById: input.userId } });
       await scopedDb.session.update({
         where: { id: session.id },
         data: { attendanceCapacity: input.places },
       });
       return session;
     });
-    return { status: "CREATED", sessionId: created.id, date: created.date, game: game.name };
+    return { status: "CREATED", sessionId: created.id, date: created.date, game: game?.name ?? null };
   } catch (error) {
     if (error instanceof DailyCreationLimitError) return { status: "DAILY_LIMIT" };
     logger.warn("discord-session", "Création de soirée refusée.", {
@@ -513,12 +523,14 @@ export function handleSignedSessionInteraction(body: unknown, timestamp: string 
   };
 }
 
-function describeCreation(result: Awaited<ReturnType<typeof createSessionFromDiscord>>): string {
+export function describeCreation(result: Awaited<ReturnType<typeof createSessionFromDiscord>>): string {
   switch (result.status) {
     case "CREATED":
       return [
         "✅ **Soirée créée**",
-        `${formatDateTimeFr(result.date)} · **${result.game}** est proposé au vote (le jeu n’est pas encore décidé)`,
+        result.game
+          ? `${formatDateTimeFr(result.date)} · **${result.game}** est proposé au vote (le jeu n’est pas encore décidé)`
+          : `${formatDateTimeFr(result.date)} · le jeu se choisira ensemble`,
         gameNightLine(`/sessions/${encodeURIComponent(result.sessionId)}`) ?? "Elle est déjà visible dans GameNight, où le vote et la gestion se font comme d’habitude.",
         "Fenêtre de vote ouverte : les participants peuvent voter sur place jusqu’à 2 h avant.",
       ].join("\n");
