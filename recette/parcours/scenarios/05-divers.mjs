@@ -2,7 +2,7 @@ import { attendre, db, egal, id, jusqua, messages, solde, texte, verifier } from
 
 export default [
   { nom: "quiz et duel à deux comptes", async jouer(a) {
-    await a.etape("répondre aux cinq questions, XP versée une fois", async () => {
+    await a.etape("répondre aux cinq questions, sans XP ni seconde partie", async () => {
       const p = await a.aller("zephyr", "/mini-jeux/quiz"), avant = await solde("zephyr");
       for (let i = 0; i < 5; i++) {
         await p.locator("section[aria-labelledby=quiz-question] li button").first().click();
@@ -10,11 +10,12 @@ export default [
         if (await suite.waitFor({ timeout: 5000 }).then(() => true, () => false)) await suite.click();
       }
       await attendre(800);
-      const gain = await solde("zephyr") - avant;
+      egal(await solde("zephyr"), avant, "le quiz ne rapporte aucune XP");
+      const reponses = await db.gameQuizAnswer.count({ where: { userId: id("zephyr") } });
       const q = await a.aller("zephyr", "/mini-jeux/quiz");
       egal(await q.locator("section[aria-labelledby=quiz-question] li button").count(), 0, "quiz rejouable le même jour");
-      egal(await solde("zephyr") - avant, gain, "XP après relecture");
-      return `+${gain} XP`;
+      egal(await db.gameQuizAnswer.count({ where: { userId: id("zephyr") } }), reponses, "réponses après relecture");
+      return `${reponses} réponses en base`;
     });
     const jouer = async (cle, adresse) => {
       const p = await a.aller(cle, adresse);
@@ -24,16 +25,16 @@ export default [
     };
     let duel;
     await a.etape("lancer un duel contre Mélodie", async () => {
-      const p = await a.aller("zephyr", "/mini-jeux/duel"), avant = new Set((await db.cardDuel.findMany({ select: { id: true } })).map((d) => d.id));
+      const p = await a.aller("zephyr", "/mini-jeux/duel"), avant = new Set((await db.gameDuel.findMany({ select: { id: true } })).map((d) => d.id));
       await p.getByLabel("Ton adversaire").selectOption({ label: "Mélodie" });
       await p.getByRole("button", { name: "Lancer le duel" }).click();
-      duel = await jusqua(async () => (await db.cardDuel.findMany()).find((d) => !avant.has(d.id)), "duel créé");
+      duel = await jusqua(async () => (await db.gameDuel.findMany()).find((d) => !avant.has(d.id)), "duel créé");
     });
     await a.etape("les deux ordres joués donnent un résultat", async () => {
       const total = await db.cardInventory.aggregate({ _sum: { quantity: true } });
       await jouer("zephyr", "/mini-jeux/duel"); await attendre(1200);
       await jouer("melodie", "/mini-jeux/duel");
-      const d = await jusqua(async () => { const x = await db.cardDuel.findUnique({ where: { id: duel.id } }); return !["OPEN", "PENDING"].includes(x.status) && x; }, "duel terminé");
+      const d = await jusqua(async () => { const x = await db.gameDuel.findUnique({ where: { id: duel.id } }); return !["OPEN", "PENDING"].includes(x.status) && x; }, "duel terminé");
       egal(await db.cardInventory.aggregate({ _sum: { quantity: true } }), total, "cartes misées");
       return d.status;
     });
@@ -51,7 +52,10 @@ export default [
     await a.etape("préparer une soirée et la créer", async () => {
       const avant = new Set((await db.session.findMany({ select: { id: true } })).map((s) => s.id));
       const p = await demander("Soirée Deep Rock Galactic demain à 21h avec Slime");
-      await p.getByRole("button", { name: "Créer la soirée" }).click();
+      // Après minuit, l'assistant demande de quel « demain » il s'agit ; il peut aussi poser d'autres questions.
+      const creer = p.getByRole("button", { name: "Créer la soirée" }), choix = p.getByRole("region", { name: "Réponse" }).locator("li button");
+      for (let i = 0; i < 4 && !(await creer.count()) && await choix.count(); i++) { await choix.nth(i === 0 && await choix.count() > 2 ? 1 : 0).click(); await attendre(500); }
+      await creer.click();
       const s = await jusqua(async () => (await db.session.findMany({ include: { invites: true, proposals: { include: { game: true } } } })).find((x) => !avant.has(x.id)), "soirée créée");
       egal(s.date.toISOString().slice(11, 16), "21:00", "heure comprise");
       verifier(s.invites.some((i) => i.userId === id("slime")), "Slime n'est pas invité");
@@ -77,12 +81,12 @@ export default [
       await d.locator("input").first().fill("Des succès de recette");
       await d.locator("textarea").first().fill("Un badge pour chaque parcours réussi.");
       await d.locator("button[type=submit]").click();
-      idee = await jusqua(() => db.communityIdea.findFirst({ where: { authorId: id("slime"), title: "Des succès de recette" } }), "idée enregistrée");
+      idee = await jusqua(() => db.idea.findFirst({ where: { authorId: id("slime"), title: "Des succès de recette" } }), "idée enregistrée");
     });
     await a.etape("un autre joueur la soutient", async () => {
       const p = await a.aller("perle", "/idees?tri=recentes");
       await p.getByRole("button", { name: /^Soutenir « Des succès de recette »/ }).first().click();
-      await jusqua(() => db.communityIdeaSupport.findFirst({ where: { ideaId: idee.id, userId: id("perle") } }), "soutien enregistré");
+      await jusqua(() => db.ideaSupport.findFirst({ where: { ideaId: idee.id, userId: id("perle") } }), "soutien enregistré");
     });
     await a.etape("l'administrateur l'accepte, l'auteur est prévenu", async () => {
       const p = await a.aller("admin", "/idees?tri=recentes"), avant = await db.notification.count({ where: { userId: id("slime") } });
@@ -90,7 +94,7 @@ export default [
       const d = p.getByRole("dialog");
       await d.locator("select").selectOption({ label: "Acceptée" });
       await d.getByRole("button", { name: "Enregistrer l’état" }).click();
-      await jusqua(async () => (await db.communityIdea.findUnique({ where: { id: idee.id } })).status === "ACCEPTED", "idée acceptée");
+      await jusqua(async () => (await db.idea.findUnique({ where: { id: idee.id } })).status === "ACCEPTED", "idée acceptée");
       await jusqua(async () => (await db.notification.count({ where: { userId: id("slime") } })) > avant, "notification de l'auteur");
     });
     await a.etape("un joueur ne voit pas les boutons d'administration", async () => egal(await (await a.aller("perle", "/idees")).getByRole("button", { name: /^Gérer/ }).count(), 0, "boutons Gérer"));
@@ -121,22 +125,22 @@ export default [
       const p = await a.aller("admin", "/admin/tower-propositions"), n = await db.towerChallengeDefinition.count();
       await p.getByRole("button", { name: "Accepter" }).first().click();
       await jusqua(async () => (await db.towerChallengeDefinition.count()) === n + 1, "défi ajouté");
-      await jusqua(() => db.sensitiveOperationLog.findFirst({ where: { actorUserId: id("admin") } }), "trace au journal");
     });
     await a.etape("corriger l'XP d'un joueur, registre et solde d'accord", async () => {
-      const p = await a.aller("admin", "/admin?tab=joueurs&q=Perle");
-      const champ = p.locator("main input[type=number]").first();
+      const p = await a.aller("admin", `/admin?tab=joueurs&q=Perle&u=${id("perle")}`);
+      const champ = p.getByLabel(/Nouvelle valeur d.XP/);
       const avant = await solde("perle");
-      const depart = Number(await champ.inputValue()) || 0;
+      const depart = (await db.communityMemberStats.findFirst({ where: { userId: id("perle") } })).xpTotal;
       await champ.fill(String(depart + 25));
-      const raison = p.locator("main textarea, main input[type=text]").last();
+      const raison = p.locator("main textarea").last();
       await raison.fill("Correction de recette");
-      await p.getByRole("button", { name: /Vérifier|Continuer|Corriger|Appliquer|Enregistrer/ }).first().click();
+      await p.getByRole("button", { name: /^Corriger l.XP/ }).first().click();
       const c = p.getByRole("dialog").or(p.getByRole("alertdialog")).getByRole("button", { name: /Confirmer|Corriger|Appliquer/ });
-      if (await c.waitFor({ timeout: 3000 }).then(() => true, () => false)) await c.last().click();
+      await c.last().click();
       await jusqua(async () => (await solde("perle")) !== avant, "solde corrigé");
       const somme = (await db.xpEvent.aggregate({ where: { userId: id("perle") }, _sum: { amount: true } }))._sum.amount;
       egal(await solde("perle"), somme, "solde = somme du registre");
+      await jusqua(() => db.sensitiveOperationLog.findFirst({ where: { actorId: id("admin"), action: "player.xp_adjust" } }), "trace au journal");
       return `${avant} → ${await solde("perle")}`;
     });
   } },

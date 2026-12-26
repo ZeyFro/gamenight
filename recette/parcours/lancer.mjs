@@ -1,7 +1,7 @@
 // Rejoue les parcours : node recette/parcours/lancer.mjs [filtre] [--largeur=320,390,768,1440] [--theme=sombre,clair] [--lent] [--continuer] [--liste]
 // Le filtre est une expression sur le nom du scénario. Sortie 1 au premier échec (ou à la fin avec --continuer).
 import { readdirSync } from "node:fs";
-import { Arret, Atelier, BASE, db, lancerNavigateur, semer } from "./commun.mjs";
+import { Arret, Atelier, BASE, db, ecarts, egal, lancerNavigateur, semer } from "./commun.mjs";
 
 const args = process.argv.slice(2);
 const option = (nom, defaut) => args.find((a) => a.startsWith(`--${nom}=`))?.split("=")[1] ?? defaut;
@@ -29,7 +29,7 @@ try {
       semer();
       const atelier = new Atelier(navigateur, { largeur, theme, lent: args.includes("--lent"), continuer: args.includes("--continuer") });
       atelier.scenario = nom;
-      try { await jouer(atelier); } finally { await atelier.fermer(); ok += atelier.bilan.ok; ko.push(...atelier.bilan.ko.map((t) => `${largeur} ${theme} : ${t}`)); }
+      try { await jouer(atelier); await atelier.etape("les comptes tombent juste en base", async () => egal(await ecarts(), [], "invariants")); } finally { await atelier.fermer(); ok += atelier.bilan.ok; ko.push(...atelier.bilan.ko.map((t) => `${largeur} ${theme} : ${t}`)); }
     }
   }
 } catch (erreur) {

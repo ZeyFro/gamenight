@@ -50,7 +50,7 @@ async function semer() {
   await creer("user", JOUEURS.map((j, i) => ({
     id: j.id, discordId: j.discordId, discordName: j.nom, ...(j.couleur && { color: j.couleur, colorCustomized: true }),
     createdAt: j.genre === "nouveau" ? ilYA(0, 1) : ancien, onboardingCompleted: j.genre !== "nouveau",
-    steamId64: j.genre === "habitué" ? `765611980000000${String(i).padStart(2, "0")}` : null, steamPublic: j.genre === "habitué",
+    steamId64: ["habitué", "administrateur"].includes(j.genre) ? `765611980000000${String(i).padStart(2, "0")}` : null, steamPublic: j.genre === "habitué",
     activeCommunityId: sansServeur(j) || j.genre === "parti" ? null : j.genre === "autre serveur" ? SERVEUR2 : C,
     availablePlatforms: i % 2 ? ["PC"] : ["PC", "PLAYSTATION"], microphoneAvailable: j.genre === "nouveau" ? null : i % 3 !== 0,
   })));
@@ -71,7 +71,7 @@ async function semer() {
   const jeu = (i) => ({ id: `r-jeu-${JEUX[i % JEUX.length][0]}`, name: JEUX[i % JEUX.length][1] });
   await creer("game", JEUX.map(([cle, name, steamAppId, maxPlayers]) => ({ id: `r-jeu-${cle}`, name, source: steamAppId ? "STEAM" : "MANUAL", steamAppId, isCoop: true, minPlayers: 1, maxPlayers, addedById: zephyr, createdAt: ancien, platforms: ["PC"], crossplay: true, igdbNotFoundAt: maintenant })));
   await creer("userGame", H.flatMap((userId, i) => JEUX.filter((_, g) => g < 2 || (i + g) % 3 !== 0).map(([cle]) => ({ userId, gameId: `r-jeu-${cle}`, owned: true }))));
-  await creer("weeklyAvailability", H.flatMap((userId, i) => [1 + (i % 5), 5, 6].map((dayOfWeek, n) => ({ id: `r-dispo-${i}-${n}`, userId, dayOfWeek, startTime: "20:00", endTime: "23:30" }))));
+  await creer("weeklyAvailability", [...H, "r-admin"].flatMap((userId, i) => [1 + (i % 5), 5, 6].map((dayOfWeek, n) => ({ id: `r-dispo-${i}-${n}`, userId, dayOfWeek, startTime: "20:00", endTime: "23:30" }))));
   await creer("availabilityOverride", [{ userId: zephyr, date: mur(3, 0), available: false }, { userId: melodie, date: mur(4, 0), available: true, startTime: "18:00", endTime: "22:00" }]);
   await creer("tierlistEntry", ["S", "A", "B", "C", "D"].map((tier, i) => ({ userId: zephyr, gameId: jeu(i).id, tier })));
   await creer("gameWishlist", [2, 5, 6].map((g, i) => ({ id: `r-envie-${i}`, communityId: C, gameId: jeu(g).id, proposedById: H[i + 1], reason: "À essayer à plusieurs" })));

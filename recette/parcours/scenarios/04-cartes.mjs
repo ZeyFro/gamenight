@@ -1,32 +1,34 @@
 import { attendre, boosters, cartes, db, egal, id, jusqua, messages, quantite, solde, texte, verifier } from "../commun.mjs";
 
-const fragments = async (cle, rarity) => (await db.cardFragmentBalance.findFirst({ where: { userId: id(cle), rarity } }))?.fragments ?? 0;
+const fragments = async (cle, rarity) => (await db.fragmentBalance.findFirst({ where: { userId: id(cle), rarity } }))?.amount ?? 0;
 
 export default [
   { nom: "missions et coffre", async jouer(a) {
     await a.etape("ouvrir un booster termine la dernière mission du jour", async () => {
       const p = await a.aller("zephyr", "/missions");
       verifier(/mission/i.test(await texte(p)), "écran des missions vide");
+      const anciennes = await db.boosterOpening.findMany({ where: { userId: id("zephyr") } });
       const avant = { cartes: await cartes("zephyr"), boosters: await boosters("zephyr") };
       const q = await a.aller("zephyr", "/cartes");
       await q.getByRole("button", { name: /^Ouvrir un booster/ }).first().click();
-      const o = await jusqua(() => db.boosterOpening.findFirst({ where: { userId: id("zephyr") }, orderBy: { openedAt: "desc" }, include: { drops: true } }), "ouverture");
+      const deja = new Set(anciennes.map((x) => x.id)), o = await jusqua(async () => (await db.boosterOpening.findMany({ where: { userId: id("zephyr") } })).find((x) => !deja.has(x.id)), "ouverture");
       await jusqua(async () => (await boosters("zephyr")) === avant.boosters - 1, "un seul booster débité");
-      egal(await cartes("zephyr"), avant.cartes + o.drops.length, "cartes reçues");
+      egal(await cartes("zephyr"), avant.cartes + o.cards.length, "cartes reçues");
       const passer = q.getByRole("button", { name: /Passer/ });
       if (await passer.waitFor({ timeout: 4000 }).then(() => true, () => false)) await passer.click().catch(() => {});
-      return `${o.drops.length} cartes`;
+      return `${o.cards.length} cartes`;
     });
     await a.etape("ouvrir le coffre du jour, une seule fois", async () => {
       const avant = await boosters("zephyr");
       const p = await a.aller("zephyr", "/missions");
       await p.getByRole("button", { name: /Ouvrir le coffre/ }).first().click();
-      const l = await jusqua(() => db.boosterLedger.findFirst({ where: { userId: id("zephyr"), source: "MISSION_CHEST", sourceId: { startsWith: "daily:" } }, orderBy: { createdAt: "desc" } }), "coffre au registre");
-      await jusqua(async () => (await boosters("zephyr")) === avant + l.amount, "boosters crédités");
+      const debut = Date.now() - 60_000;
+      const lignes = await jusqua(async () => { const l = await db.boosterLedger.findMany({ where: { userId: id("zephyr"), source: "MISSION_CHEST", createdAt: { gt: new Date(debut) } } }); return l.length && l; }, "coffre au registre");
+      await jusqua(async () => (await boosters("zephyr")) === avant + lignes.length, "boosters crédités");
       const q = await a.aller("zephyr", "/missions");
       const jour = q.getByRole("group").filter({ hasText: /jour/i }).first();
       egal(await jour.getByRole("button", { name: /Ouvrir le coffre/ }).count(), 0, "coffre encore proposé");
-      return `+${l.amount}`;
+      return `+${lignes.length}`;
     });
   } },
 
@@ -161,7 +163,7 @@ export default [
       const v = await lire(), p = await a.aller("zephyr", "/cartes/echanges");
       await p.getByRole("button", { name: "Accepter", exact: true }).first().click();
       await p.getByRole("dialog").getByRole("button", { name: "Échanger" }).click();
-      await jusqua(async () => (await db.cardTradeOffer.findUnique({ where: { id: "r-offre" } })).status === "ACCEPTED", "offre acceptée");
+      await jusqua(async () => (await db.cardTrade.findUnique({ where: { id: "r-offre" } })).status === "ACCEPTED", "offre acceptée");
       egal(await lire(), [v[0] - 1, v[1] + 1, v[2] + 1, v[3] - 1], "stocks");
     });
     let offre;
@@ -169,13 +171,13 @@ export default [
       const p = await a.aller("zephyr", "/cartes/echanges");
       await p.getByRole("button", { name: "Proposer un échange à Mélodie" }).click();
       await p.getByRole("dialog").getByRole("button", { name: "Envoyer l’offre" }).click();
-      offre = await jusqua(() => db.cardTradeOffer.findFirst({ where: { proposerId: id("zephyr"), recipientId: id("melodie"), status: "PENDING" } }), "offre en attente");
+      offre = await jusqua(() => db.cardTrade.findFirst({ where: { initiatorId: id("zephyr"), partnerId: id("melodie"), status: "PENDING" } }), "offre en attente");
     });
     await a.etape("Mélodie refuse : aucun stock ne bouge", async () => {
       const total = [await cartes("zephyr"), await cartes("melodie")], p = await a.aller("melodie", "/cartes/echanges");
       await p.getByRole("button", { name: "Refuser", exact: true }).first().click();
       await p.getByRole("dialog").getByRole("button", { name: /Refuser/ }).click();
-      await jusqua(async () => (await db.cardTradeOffer.findUnique({ where: { id: offre.id } })).status !== "PENDING", "offre close");
+      await jusqua(async () => (await db.cardTrade.findUnique({ where: { id: offre.id } })).status !== "PENDING", "offre close");
       egal([await cartes("zephyr"), await cartes("melodie")], total, "cartes");
     });
     await a.etape("signaler l'échange avec Slime, l'administrateur le voit et le classe", async () => {
@@ -186,14 +188,14 @@ export default [
       const q = await a.aller("admin", "/admin/echanges");
       verifier((await texte(q)).includes("Slime"), "signalement absent côté administrateur");
       await q.getByRole("button", { name: "Classer" }).first().click();
-      await jusqua(async () => { const r = await db.cardTradeReport.findFirst({ where: { reporterId: id("zephyr") } }); return !r || r.closedAt || r.resolvedAt || r.handledAt || (r.status && r.status !== "OPEN"); }, "signalement classé");
+      await jusqua(async () => { const r = await db.cardTradeReport.findFirst({ where: { reporterId: id("zephyr") } }); return r.closedAt; }, "signalement classé");
       egal(await db.sensitiveOperationLog.count() > 0, true, "trace au journal");
     });
     await a.etape("bloquer Mélodie : plus aucun échange possible", async () => {
       const p = await a.aller("zephyr", "/cartes/echanges");
       await p.getByRole("button", { name: "Bloquer Mélodie" }).first().click();
       await p.getByRole("dialog").getByRole("button", { name: /Bloquer/ }).click();
-      await jusqua(() => db.playerBlock.findFirst({ where: { blockerId: id("zephyr"), blockedId: id("melodie") } }), "blocage enregistré");
+      await jusqua(() => db.userBlock.findFirst({ where: { blockerId: id("zephyr"), blockedId: id("melodie") } }), "blocage enregistré");
       const q = await a.aller("melodie", "/cartes/echanges");
       egal(await q.getByRole("button", { name: "Proposer un échange à Zéphyr" }).count(), 0, "Zéphyr encore proposé à Mélodie");
     });

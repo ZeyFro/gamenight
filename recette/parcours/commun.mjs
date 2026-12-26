@@ -148,7 +148,7 @@ export const messages = async (page) => (await page.locator("[role=status],[role
 
 /** Identifiant du serveur principal, conservé d'un semis à l'autre. */
 export const serveur = async () => (await db.community.findUniqueOrThrow({ where: { slug: "default" }, select: { id: true } })).id;
-export const solde = async (cle) => (await db.communityMemberStats.findFirst({ where: { userId: id(cle), community: { slug: "default" } } }))?.xpBalance ?? 0;
+export const solde = async (cle) => (await db.communityMemberStats.findFirst({ where: { userId: id(cle), communityId: await serveur() } }))?.xpBalance ?? 0;
 /** Remet la base au jeu de données de départ. */
 export function semer(env = {}) {
   execFileSync(process.execPath, [fileURLToPath(new URL("../donnees/semer.mjs", import.meta.url))], { env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] });
@@ -161,3 +161,25 @@ export function dansParis(ms) {
 export const cartes = async (cle) => (await db.cardInventory.aggregate({ where: { userId: id(cle) }, _sum: { quantity: true } }))._sum.quantity ?? 0;
 export const quantite = async (cle, cardId) => (await db.cardInventory.findFirst({ where: { userId: id(cle), cardId } }))?.quantity ?? 0;
 export const boosters = async (cle) => (await db.boosterBalance.findFirst({ where: { userId: id(cle) } }))?.count ?? 0;
+
+/** Ce qui doit rester vrai quoi qu'il arrive : rend la liste des écarts (vide = tout va bien). */
+export async function ecarts() {
+  const lignes = async (sql) => (await db.$queryRawUnsafe(sql)).map((l) => Object.values(l).map(String).join(" "));
+  const tables = new Set((await db.$queryRawUnsafe(`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`)).map((t) => t.tablename));
+  const regles = [
+    ["solde d'XP différent du registre", ["CommunityMemberStats", "XpEvent"], `SELECT s."userId", s."xpBalance", COALESCE(e.t, 0) FROM "CommunityMemberStats" s LEFT JOIN (SELECT "communityId", "userId", SUM(amount) t FROM "XpEvent" GROUP BY 1, 2) e USING ("communityId", "userId") WHERE s."xpBalance" <> COALESCE(e.t, 0)`],
+    ["solde d'XP négatif", ["CommunityMemberStats"], `SELECT "userId", "xpBalance" FROM "CommunityMemberStats" WHERE "xpBalance" < 0`],
+    ["stock de cartes négatif", ["CardInventory"], `SELECT "userId", "cardId", quantity FROM "CardInventory" WHERE quantity < 0`],
+    ["fragments négatifs", ["FragmentBalance"], `SELECT "userId", rarity, amount FROM "FragmentBalance" WHERE amount < 0`],
+    ["boosters : réserve différente du registre moins les ouvertures", ["BoosterBalance", "BoosterLedger", "BoosterOpening"], `SELECT b."userId", b.count, (SELECT COUNT(*) FROM "BoosterLedger" l WHERE l."userId" = b."userId" AND l."communityId" = b."communityId") - (SELECT COUNT(*) FROM "BoosterOpening" o WHERE o."userId" = b."userId" AND o."communityId" = b."communityId") AS attendu FROM "BoosterBalance" b WHERE b.count < 0 OR b.count <> (SELECT COUNT(*) FROM "BoosterLedger" l WHERE l."userId" = b."userId" AND l."communityId" = b."communityId") - (SELECT COUNT(*) FROM "BoosterOpening" o WHERE o."userId" = b."userId" AND o."communityId" = b."communityId")`],
+    ["gain d'XP en double", ["XpEvent"], `SELECT "userId", reason, "sourceId", COUNT(*) FROM "XpEvent" WHERE "sourceId" IS NOT NULL AND amount > 0 GROUP BY "communityId", 1, 2, 3 HAVING COUNT(*) > 1`],
+    ["vote en double", ["Vote"], `SELECT "userId", "proposalId", COUNT(*) FROM "Vote" GROUP BY 1, 2 HAVING COUNT(*) > 1`],
+    ["joueur dans deux familles", ["CommunityTeamMember"], `SELECT "userId", COUNT(*) FROM "CommunityTeamMember" GROUP BY "communityId", 1 HAVING COUNT(*) > 1`],
+  ];
+  const trouves = [];
+  for (const [nom, requises, sql] of regles) {
+    if (!requises.every((t) => tables.has(t))) continue;
+    for (const l of await lignes(sql)) trouves.push(`${nom} : ${l}`);
+  }
+  return trouves;
+}
