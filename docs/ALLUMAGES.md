@@ -709,3 +709,15 @@ S07 : comparaison sans divulgation de l'URL de test du diff du commit 9952f525 :
 Cause (logs Vercel, ChatGPT) : un formulaire resté ouvert dans le navigateur avant un redeploy référence un identifiant de Server Action devenu obsolète ; le rejeu manuel a réussi juste après. Comportement documenté de Next.js App Router (chaque déploiement change l'identifiant de ses Server Actions, au plus tard tous les 14 jours même sans changement de code) : `src/components/DeleteAccountForm.tsx` affiche désormais un message dédié et ne retente jamais la suppression automatiquement (`src/lib/server-action-skew.ts`).
 
 Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection serveur) : d'après la documentation Vercel, elle est liée aux « Rolling Releases », qui exigent un plan **Pro ou Enterprise** (CLAUDE.md et ce document situent ce projet sur Vercel **Hobby**, notamment pour la rétention des journaux à 1 h). Elle n'est donc pas disponible gratuitement ici : le correctif applicatif (message clair + pas de nouvelle tentative automatique) est le filet de sécurité réel, pas une activation d'interrupteur.
+
+## Échanges de cartes entre amis (T04, T05) : rien n'est allumé
+
+`CARD_TRADES_ENABLED`, **éteint par défaut**, allumé seulement si la valeur vaut exactement `true`. Voir `isCardTradesActive` dans `src/lib/tcg/config.ts`.
+
+- Éteint : ni page ni onglet, aucune offre lue ni proposée, aucun doublon engagé, et la mission « Réaliser un échange » n'est plus tirée. Retirer un ami ne touche pas la table des offres.
+- Allumé : `/cartes/echanges` (offres, « Ça colle », blocage, signalement) et `/admin/echanges` (signalements, administrateurs seulement).
+- Dépendances : `TCG_ENABLED` et `POTES_FRIENDS_ENABLED`, et la V6 pour l'écran (`V6_ENABLED` et `NEW_DESIGN_ENABLED`).
+- Migration : `20261224100000_card_trades`, additive. **Attendre son run vert avant d'allumer**, et avant tout export ou toute suppression de compte : ces deux fonctions lisent toutes les tables du plan, interrupteur allumé ou non, comme pour les autres lots. Aucun cron.
+- Retour arrière : supprimer la variable et redéployer ; offres et cartes restent en base. Pour retirer les tables, revenir d'abord au code précédent, puis lancer `prisma/rollbacks/20261224100000_card_trades.sql`.
+
+Détail : [CARTES_ECHANGES.md](CARTES_ECHANGES.md). La ligne `CARD_TRADES_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.

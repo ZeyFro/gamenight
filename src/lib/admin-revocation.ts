@@ -32,6 +32,13 @@ export async function getEffectiveAdminDiscordIds(db: AdminRevocationClient = pr
   return new Set([...listed].filter((id) => !revoked.has(id)));
 }
 
+/** Identifiant de l'unique administrateur connu en base, `null` s'il y en a plusieurs ou aucun. */
+export async function getSoleAdminId(): Promise<string | null> {
+  const listed = [...(await getEffectiveAdminDiscordIds())];
+  const admins = await prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { discordId: { in: listed } }] }, select: { id: true }, take: 2 });
+  return admins.length === 1 ? admins[0].id : null;
+}
+
 export type RevokeAdminCode = "ok" | "invalid" | "self" | "not_found";
 
 /**
