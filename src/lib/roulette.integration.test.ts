@@ -85,6 +85,51 @@ describe.skipIf(!TEST_DATABASE_URL)("roulette async (intégration Postgres)", { 
     return (await db.roulette.findUniqueOrThrow({ where: { id: rouletteId } })).resultGameId;
   }
 
+  it("date prévue passée (salon réglé trop tard) : roulette annulée, ni soirée ni XP (#1108)", async () => {
+    const [u1, u2] = [await makeUser(), await makeUser()];
+    const game = await makeGame(u1.id, 2, 4);
+    const r = await makeRoulette([
+      { userId: u1.id, gameIds: [game.id] },
+      { userId: u2.id, gameIds: [game.id] },
+    ]);
+    const past = new Date(Date.now() - 9 * 86_400_000);
+    await db.roulette.update({ where: { id: r.id }, data: { scheduledAt: past, deadline: new Date(past.getTime() - 3_600_000) } });
+    await roulette.processOpenRoulettes();
+    expect(await db.roulette.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ status: "DONE", resultGameId: null, resultSessionId: null });
+    expect(await db.session.count()).toBe(0);
+    expect(await db.xpEvent.count()).toBe(0);
+  });
+
+  it("roulette annulée par son créateur : plus jamais tirée, une roulette tirée n'est pas touchée (#1113)", async () => {
+    const [u1, u2] = [await makeUser(), await makeUser()];
+    const game = await makeGame(u1.id, 2, 4);
+    const proposals = [{ userId: u1.id, gameIds: [game.id] }, { userId: u2.id, gameIds: [game.id] }];
+    const r = await makeRoulette(proposals);
+    await roulette.cancelRoulette(r.id);
+    expect(await roulette.spinRoulette(r.id)).toBeNull();
+    expect(await db.roulette.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ status: "DONE", resultSessionId: null });
+    expect(await db.session.count()).toBe(0);
+    const drawn = await makeRoulette(proposals);
+    await roulette.spinRoulette(drawn.id);
+    await roulette.cancelRoulette(drawn.id);
+    expect(await resultGameOf(drawn.id)).toBe(game.id);
+  });
+
+  it("annulée par son créateur : le motif reste après la date prévue (#1166)", async () => {
+    const { loadRouletteCancelReason } = await import("./roulette-cancel");
+    const [u1, u2] = [await makeUser(), await makeUser()];
+    const game = await makeGame(u1.id, 2, 4);
+    const proposals = [{ userId: u1.id, gameIds: [game.id] }, { userId: u2.id, gameIds: [game.id] }];
+    const past = new Date(Date.now() - 9 * 86_400_000);
+    const [cancelled, expired] = [await makeRoulette(proposals), await makeRoulette(proposals)];
+    await roulette.cancelRoulette(cancelled.id);
+    await db.roulette.updateMany({ data: { scheduledAt: past, deadline: past } });
+    await roulette.spinRoulette(expired.id);
+    const reason = async (id: string) => loadRouletteCancelReason(await db.roulette.findUniqueOrThrow({ where: { id } }), 2);
+    expect(await reason(cancelled.id)).toBe("annulée par son créateur");
+    expect(await reason(expired.id)).toBe("la date prévue est passée");
+  });
+
   describe("filtre nombre de joueurs", () => {
     /** 3 participants ; seul `any` (sans min/max) accepte 3 joueurs. */
     async function scenario() {

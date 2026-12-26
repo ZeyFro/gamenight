@@ -16,8 +16,11 @@ import { RouletteVetoButton } from "@/components/roulette/RouletteVetoButton";
 import { isVoteVetoEnabled } from "@/lib/session-veto";
 import { rouletteVetoRefusal } from "@/lib/roulette-veto";
 import { wallClockNow } from "@/lib/wallclock";
-import { forceSpinRouletteAction } from "@/app/roulette/actions";
+import { cancelRouletteAction, forceSpinRouletteAction } from "@/app/roulette/actions";
+import { ConfirmSubmitButton } from "@/components/sessions/ConfirmSubmitButton";
+import { loadRouletteCancelReason } from "@/lib/roulette-cancel";
 import { pageMetadata } from "@/lib/page-title";
+import { ANNOUNCEMENT_REQUIRED_MESSAGE } from "@/lib/community-announcement-required";
 import { accessibleSessionWhere } from "@/lib/session-access";
 
 export const metadata = pageMetadata("Roulette");
@@ -35,8 +38,10 @@ export const metadata = pageMetadata("Roulette");
  */
 export default async function RouletteDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ error?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
@@ -49,7 +54,9 @@ export default async function RouletteDetailPage({
     where: { id }, select: { createdById: true, notifiedUserIds: true },
   });
   if (!access || (access.createdById !== user.id && !(resolveNotifiedUserIds(access.notifiedUserIds) ?? []).includes(user.id))) notFound();
-  await spinRouletteIfDue(id);
+  const spin = await spinRouletteIfDue(id);
+  // Tirage en attente faute de salon d'annonce : après la deadline (tirage paresseux) ou après « Lancer la roue ».
+  const blocked = spin?.blocked ?? ((await searchParams)?.error === "sans_salon" ? ANNOUNCEMENT_REQUIRED_MESSAGE : null);
 
   const roulette = await scopedDb.roulette.findUnique({
     where: { id },
@@ -103,6 +110,12 @@ export default async function RouletteDetailPage({
   const proposedUserIds = new Set(
     entryUserCounts.filter((e) => e._count._all >= 2).map((e) => e.userId)
   );
+
+  let cancelReason = "";
+  if (roulette.status === "DONE" && !roulette.resultGameId) {
+    const entrants = await prisma.rouletteEntry.groupBy({ by: ["userId"], where: { rouletteId: id } });
+    cancelReason = await loadRouletteCancelReason(roulette, entrants.length);
+  }
 
   let fullEntries: { userId: string; game: { id: string; name: string } }[] = [];
   let resultGame: { name: string; coverUrl: string | null } | null = null;
@@ -185,13 +198,28 @@ export default async function RouletteDetailPage({
             </div>
           </Card>
 
+          {blocked && (
+            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+              {blocked} La roulette reste ouverte jusqu&apos;à la date prévue.
+            </p>
+          )}
+
+          {blocked && isCreator && (
+            <form action={cancelRouletteAction}>
+              <input type="hidden" name="rouletteId" value={roulette.id} />
+              <ConfirmSubmitButton message="Annuler cette roulette ? Les jeux proposés ne seront pas tirés." variant="secondary">
+                Annuler la roulette
+              </ConfirmSubmitButton>
+            </form>
+          )}
+
           {proposalOpen ? (
             <RouletteEntryForm
               rouletteId={roulette.id}
               myGames={myGamesRaw.map((g) => g.game)}
               initialSelection={myEntries.map((e) => e.game)}
             />
-          ) : (
+          ) : blocked ? null : (
             <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
               Les propositions sont fermées, le tirage va se lancer.
             </p>
@@ -230,7 +258,7 @@ export default async function RouletteDetailPage({
       {roulette.status === "DONE" && !roulette.resultGameId && (
         <Card>
           <p className="text-sm text-muted">
-            ❌ Roulette annulée — pas assez de participants ont proposé leurs jeux.
+            ❌ Roulette annulée — {cancelReason}.
           </p>
         </Card>
       )}

@@ -73,3 +73,9 @@ export function pickInstantSegment<T extends DrawCandidate & { gameId: string }>
   const { chosen, fallback } = pickRouletteCandidate(remaining, options);
   return { index: chosen ? chosen.index : null, fallback, exhausted: chosen === null };
 }
+
+/** Pourquoi une roulette terminée sans soirée a été annulée : aucune colonne, déduit des propositions et de la date. */
+export function rouletteCancelReason(entrants: number, datePassed: boolean): string {
+  if (entrants < 2) return "moins de 2 participants";
+  return datePassed ? "la date prévue est passée" : "annulée par son créateur";
+}
