@@ -125,7 +125,7 @@ describe("/assistant creer: Oui (R10 : créer une soirée depuis Discord)", () =
 
   it("crée la soirée comprise, avec le jeu et les invités", async () => {
     const content = await run();
-    expect(create).toHaveBeenCalledWith({ userId: "u1", communityId: "c1", gameQuery: "", gameId: "g1", guestIds: ["u2"], dateStr: "2027-02-05", timeStr: "21:00", places: null });
+    expect(create).toHaveBeenCalledWith({ userId: "u1", communityId: "c1", gameQuery: "", gameId: "g1", guestIds: ["u2"], dateStr: "2027-02-05", timeStr: "21:00", places: null, interactionId: expect.any(String) });
     expect(content).toContain("Soirée créée");
     expect(content).toContain("Paul");
   });

@@ -335,7 +335,7 @@ describe("/soiree — inscription et désinscription", () => {
 });
 
 describe("/soiree — création par le service existant", () => {
-  const tx = { proposal: { create: vi.fn() }, session: { update: vi.fn() } };
+  const tx = { proposal: { create: vi.fn() }, session: { update: vi.fn() }, $queryRaw: vi.fn(), creationIntent: { findUnique: vi.fn(), create: vi.fn() } };
 
   beforeEach(() => {
     vi.stubEnv("DISCORD_SESSION_WRITE_ENABLED", "true");
