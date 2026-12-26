@@ -53,7 +53,7 @@ export function VoteButton({
   }
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <motion.button
         type="button"
         onClick={handleClick}
