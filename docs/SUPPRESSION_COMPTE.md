@@ -24,7 +24,7 @@ Avant la transaction, les **fichiers Blob** sont supprimés : bannière publique
 
 ### Refus : dernier propriétaire
 
-Si la personne est le **seul OWNER ACTIF** d'une communauté (au moins une), la suppression est **refusée** (rien n'est modifié, aucun fichier supprimé) avec le message « Tu es le dernier propriétaire d'une communauté. Désigne un autre propriétaire avant de supprimer ton compte ». Un OWNER dont l'appartenance est `LEFT` ou `REMOVED` ne compte pas comme successeur. Le contrôle est refait dans la transaction, avec un verrou sur les communautés concernées, pour que deux propriétaires qui se suppriment en même temps ne laissent pas une communauté sans propriétaire. Le transfert de propriété n'est pas automatisé (hors périmètre) : il se fait en base ou par l'administration.
+Si la personne est le **seul OWNER ACTIF** d'une communauté (au moins une), la suppression est **refusée** (rien n'est modifié, aucun fichier supprimé) avec le message « Tu es le dernier propriétaire d'une communauté. Désigne un autre propriétaire avant de supprimer ton compte ». Un OWNER dont l'appartenance est `LEFT` ou `REMOVED` ne compte pas comme successeur. Le contrôle est refait dans la transaction, avec un verrou sur les communautés concernées et leurs propriétaires, pour que deux propriétaires qui se suppriment ou partent en même temps ne laissent pas une communauté sans propriétaire ; les fichiers ne sont effacés qu'après ce contrôle. Un double envoi ne laisse qu'une ligne au journal. Le transfert de propriété n'est pas automatisé (hors périmètre) : il se fait en base ou par l'administration.
 
 ### Capitaines, organisateurs, créateurs
 
@@ -222,7 +222,9 @@ Source de vérité : `src/lib/account-deletion-plan.ts`. Le test `src/lib/accoun
 | `BoosterSupport.discordId` | Supprimé (voir clé étrangère) | ligne supprimée avec le soutien (BoosterSupport.userId) |
 | `AccountDeletionLog.userId` | Conservé | journal de suppression sans donnée personnelle (identifiant opaque + compteurs) |
 
-Textes libres neutralisés (pseudo et identifiant Discord remplacés par « Ancien membre », dans les lignes d'autres membres) : `Notification.title/message`, `Debt.reason/gage`, `NotificationDelivery.lastError`, `ModerationReport.excerpt`, et les JSON `NotificationEvent.payload`, `MonthlyRecap.data` (chaînes uniquement, jamais les clés). Les livraisons Discord vers la personne (`recipientKey = user:<id>`) sont supprimées : rien n'est envoyé au compte anonymisé.
+Avant de toucher au moindre fichier, la suppression vérifie que la base a toutes les tables et colonnes attendues par le code (`assertSchemaUpToDate`) : pendant une migration ou après un retour arrière SQL, elle est refusée et rien n’est effacé.
+
+Textes libres neutralisés (pseudo et identifiant Discord remplacés par « Ancien membre », dans les lignes d'autres membres) : `Notification.title/message`, `Debt.reason/gage`, `NotificationDelivery.lastError`, `ModerationReport.excerpt`, `Idea.title/body/refusalReason` (coupés à la longueur de la colonne), et les JSON `NotificationEvent.payload`, `MonthlyRecap.data` (chaînes uniquement, jamais les clés). Les livraisons Discord vers la personne (`recipientKey = user:<id>`) sont supprimées : rien n'est envoyé au compte anonymisé.
 
 Colonnes de `User` : toutes neutralisées par `tombstoneUserData`, sauf `id`, `createdAt`, `onboardingCompleted`, `soundEnabled` (booléens sans identifiant) et `colorCustomized` (remis à `false`) ; même garde de test.
 

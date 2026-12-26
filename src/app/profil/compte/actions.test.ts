@@ -12,7 +12,8 @@ vi.mock("@/lib/shared-rate-limit", () => ({ checkSharedRateLimit: mocks.rateLimi
 vi.mock("@/auth", () => ({ signOut: mocks.signOut }));
 vi.mock("@/lib/account-deletion", () => {
   class AccountBlobUnavailableError extends Error {}
-  return { deleteAccount: mocks.deleteAccount, AccountBlobUnavailableError };
+  class AccountSchemaOutdatedError extends Error {}
+  return { deleteAccount: mocks.deleteAccount, AccountBlobUnavailableError, AccountSchemaOutdatedError };
 });
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -24,7 +25,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { deleteMyAccountAction } from "./actions";
-import { AccountBlobUnavailableError } from "@/lib/account-deletion";
+import { AccountBlobUnavailableError, AccountSchemaOutdatedError } from "@/lib/account-deletion";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -91,6 +92,12 @@ describe("action « supprimer mon compte »", () => {
     await expect(deleteMyAccountAction(form({ confirmation: "SUPPRIMER" }))).rejects.toThrow("erreur=stockage");
     mocks.deleteAccount.mockRejectedValue(new Error("base indisponible"));
     await expect(deleteMyAccountAction(form({ confirmation: "SUPPRIMER" }))).rejects.toThrow("base indisponible");
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it("base en retard sur le code : message de mise à jour, la session reste ouverte", async () => {
+    mocks.deleteAccount.mockRejectedValue(new AccountSchemaOutdatedError([]));
+    await expect(deleteMyAccountAction(form({ confirmation: "SUPPRIMER" }))).rejects.toThrow("erreur=mise_a_jour");
     expect(mocks.signOut).not.toHaveBeenCalled();
   });
 

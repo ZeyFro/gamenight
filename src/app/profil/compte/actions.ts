@@ -5,7 +5,8 @@ import { signOut } from "@/auth";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import { isAccountDeletionConfirmed, isAccountDeletionEnabled } from "@/lib/account-deletion-flag";
-import { AccountBlobUnavailableError, deleteAccount } from "@/lib/account-deletion";
+import { logger } from "@/lib/logger";
+import { AccountBlobUnavailableError, AccountSchemaOutdatedError, deleteAccount } from "@/lib/account-deletion";
 
 /**
  * Suppression de son propre compte (ACCOUNT_DELETION_ENABLED, docs/SUPPRESSION_COMPTE.md). Refus CÔTÉ SERVEUR flag
@@ -24,6 +25,10 @@ export async function deleteMyAccountAction(formData: FormData): Promise<void> {
     result = await deleteAccount(user.id);
   } catch (error) {
     if (error instanceof AccountBlobUnavailableError) redirect("/profil/compte?erreur=stockage");
+    if (error instanceof AccountSchemaOutdatedError) {
+      logger.error("account-deletion", error, { userId: user.id });
+      redirect("/profil/compte?erreur=mise_a_jour");
+    }
     throw error;
   }
   if (result.status === "refused") redirect("/profil/compte?erreur=proprietaire");
