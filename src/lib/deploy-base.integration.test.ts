@@ -40,7 +40,7 @@ describe("app-env.modele", () => {
   // Interrupteurs lus par du code qui arrive avec d'autres PR : la garde ci-dessous ne les verrait qu'après leur fusion.
   it("cite les interrupteurs des autres PR du 1er janvier, éteints", () => {
     const modele = readFileSync(path.join(DEPLOY, "app-env.modele"), "utf8");
-    const noms = "APP_THEMES APP_UPDATE_ANNOUNCE ASSISTANT BOOSTER_SPECTACLE CARD_EXTRAS CARD_PITY CARD_TRADES DISCORD_BOOSTER DISCORD_RANK_ROLES FACTION_WAR FRIEND_CARD GRADE_SHELVES MINI_GAMES PROFILE_HIGHLIGHTS TOWER_COSMETICS VOICE_PARTY";
+    const noms = "APP_THEMES APP_UPDATE_ANNOUNCE ASSISTANT BOOSTER_SPECTACLE CARD_EXCLUSIVE_UNLOCK CARD_EXTRAS CARD_PITY CARD_RARITY_FX CARD_TRADES DISCORD_BOOSTER DISCORD_RANK_ROLES FACTION_WAR FRIEND_CARD GRADE_SHELVES MINI_GAMES PROFILE_HIGHLIGHTS TOWER_COSMETICS VOICE_PARTY";
     expect(noms.split(" ").filter((nom) => !modele.includes(`\n# ${nom}_ENABLED=\n`))).toEqual([]);
   });
 
