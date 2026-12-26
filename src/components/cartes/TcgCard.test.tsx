@@ -73,6 +73,16 @@ describe("effet par rareté (T02, CARD_RARITY_FX_ENABLED)", () => {
     for (const rarity of RARITY_ORDER.filter((r) => r !== "SUMMIT")) expect(css).toContain(`[data-rarity="${rarity}"]`);
   });
 
+  it("sur une carte imprimée, les effets s'arrêtent au dessin : les calques sont masqués par le dessin (#1234)", () => {
+    const { container } = render(<TcgCard card={card} />);
+    const inner = container.querySelector<HTMLElement>("[data-rarity] > span")!;
+    expect(inner.style.getPropertyValue("--card-art")).toBe(`url("${card.image}")`);
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    expect(css).toMatch(/\.printed\.holo::before, [^{]*\.printed::before, [^{]*\.printed::after \{[^}]*mask: var\(--card-art\) center \/ 100% 100% no-repeat;/);
+    // Jamais sur la carte elle-même : une image absente cacherait tout, texte de remplacement compris.
+    expect(css).not.toMatch(/\.printed \{[^}]*mask/);
+  });
+
   it("n'anime que transform et opacity : aucune carte repeinte à chaque image (#1168)", () => {
     const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
     const frames = [...css.matchAll(/@keyframes (fx-[a-z]+) \{((?:[^{}]*\{[^{}]*\})+) \}/g)];
