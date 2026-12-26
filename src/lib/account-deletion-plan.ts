@@ -240,11 +240,13 @@ export const NON_FK_PLAN: Record<string, NonFkRule> = {
 };
 
 /** Textes libres où le pseudo ou l'identifiant d'une personne peut figurer dans les lignes d'AUTRES membres. */
-export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[] }> = [
+export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[]; max?: Record<string, number> }> = [
   { model: "Notification", table: "Notification", columns: ["title", "message"] },
   { model: "Debt", table: "Debt", columns: ["reason", "gage"] },
   { model: "NotificationDelivery", table: "NotificationDelivery", columns: ["lastError"] },
   { model: "ModerationReport", table: "ModerationReport", columns: ["excerpt"] },
+  // Colonnes VarChar : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe à la longueur de la colonne.
+  { model: "Idea", table: "Idea", columns: ["title", "body", "refusalReason"], max: { title: 80, body: 500, refusalReason: 300 } },
 ];
 
 /** Colonnes JSON libres où les chaînes sont réécrites (jamais les clés). */
