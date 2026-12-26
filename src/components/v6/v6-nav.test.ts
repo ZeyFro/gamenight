@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PLUS_LINKS, SECTION_TABS, featureLinks, sectionTabsFor, visibleNavLinks } from "@/components/nav-links";
+import { SECTION_TABS, featureLinks, plusLinks, sectionTabsFor, visibleNavLinks } from "@/components/nav-links";
 import { v6Current, v6More, v6Nav, v6PlusActive, type V6Features } from "./v6-nav";
 
-const ALL: V6Features = { tower: true, cards: true, missions: true, pass: true, notifications: true };
+const ALL: V6Features = { tower: true, cards: true, missions: true, pass: true, notifications: true, boosters: true };
 const NONE: V6Features = { tower: false, cards: false, missions: false, pass: false, notifications: false };
 const hrefs = (links: { href: string }[]) => links.map(({ href }) => href);
 const more = (features: V6Features) => v6More(features).flatMap(({ links }) => hrefs(links));
@@ -27,7 +27,7 @@ describe("navigation du cadre V6", () => {
   it.each(COMBOS)("mène exactement aux pages du menu actuel, sur ordinateur et téléphone : %o", (features) => {
     const { play, mine, mobile, mobileMore } = v6Nav(features);
     const today = new Set([
-      ...hrefs([...visibleNavLinks(features.tower)]), ...hrefs([...PLUS_LINKS]), ...hrefs(featureLinks({ cards: features.cards, missions: features.missions, newDesign: true })),
+      ...hrefs([...visibleNavLinks(features.tower)]), ...hrefs([...plusLinks(features.boosters)]), ...hrefs(featureLinks({ cards: features.cards, missions: features.missions, newDesign: true })),
       // Le pass n’existe qu’en V6 : aucun lien dans l’ancien menu.
       ...(features.pass ? ["/pass"] : []),
       ...SECTION_TABS.flatMap(({ tabs }) => hrefs([...(sectionTabsFor(tabs[0].href, features)?.tabs ?? [])])),
