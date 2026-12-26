@@ -138,7 +138,7 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
 
   it("la bascule automatique : Vercel en pause vérifié avant de l'allumer, panne puis retour essayés", () => {
     const s = guide.slice(rang(guide, "## Plus tard : la bascule automatique"));
-    expect(rang(s, "en pause, retour bientôt")).toBeLessThan(rang(s, "BASCULE_ENABLED` = `true`"));
+    expect(rang(s, "x-gn-lecture-seule: 1")).toBeLessThan(rang(s, "BASCULE_ENABLED` = `true`"));
     expect(rang(s, "compose.yaml stop app")).toBeLessThan(rang(s, "x-gn-secours: vercel"));
     expect(rang(s, "up -d app")).toBeGreaterThan(rang(s, "x-gn-secours: vercel"));
   });
