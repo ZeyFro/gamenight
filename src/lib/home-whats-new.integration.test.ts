@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toWallClock } from "./wallclock";
+
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");
@@ -100,6 +102,22 @@ describe.skipIf(!TEST_DATABASE_URL)("listWhatsNew : nouveautés publiques de l'a
     const classifiedItems = items.filter((item) => item.type === "classified");
     expect(classifiedItems).toHaveLength(1);
     expect(classifiedItems[0].id).toBe(active.id);
+  });
+
+  it("une annonce (datée en heure murale) ne passe jamais devant une nouveauté publiée après elle", async () => {
+    const game = await db.game.create({ data: { name: "Jeu", source: "MANUAL", addedById: userId } });
+    const published = new Date(Math.floor(now.getTime() / 1000) * 1000 - 2 * 60_000);
+    await db.playerClassified.create({ data: {
+      communityId, createdById: userId, gameId: game.id, message: "Un message",
+      createdAt: toWallClock(published), expiresAt: toWallClock(new Date(now.getTime() + 3600_000)),
+    } });
+    await db.project.create({ data: {
+      communityId, organizerId: userId, name: "Projet", description: "d".repeat(10), endsAt: new Date(now.getTime() + 86_400_000), status: "OPEN",
+      createdAt: new Date(now.getTime() - 60_000),
+    } });
+    const items = await listWhatsNew(userId, toWallClock(now));
+    expect(items.map((item) => item.type)).toEqual(["project", "classified"]);
+    expect(items[1].date.getTime()).toBe(published.getTime());
   });
 
   it("au plus 6 nouveautés, les plus récentes d'abord, tous types mélangés", async () => {

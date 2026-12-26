@@ -5,6 +5,7 @@ import { projectOrganizerEnabled } from "@/lib/projects-rules";
 import { getPlayerClassifiedCommunityId } from "@/lib/player-classifieds";
 import { isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
 import { getCommunityTeamsCommunityId } from "@/lib/community-teams";
+import { wallClockToInstant } from "@/lib/wallclock";
 
 /**
  * Bloc d'accueil « Ça bouge sur The Tower » (retour Maxime du 16/12, point 3) : mélange des
@@ -103,7 +104,8 @@ async function loadPlayerClassifieds(userId: string, now: Date): Promise<WhatsNe
     title: `${row.createdBy.discordName} cherche des joueurs`,
     subtitle: row.game.name,
     href: "/joueurs",
-    date: row.createdAt,
+    // Les annonces sont datées en heure murale de Paris ; les autres nouveautés sont des instants réels.
+    date: wallClockToInstant(row.createdAt),
   }));
 }
 
