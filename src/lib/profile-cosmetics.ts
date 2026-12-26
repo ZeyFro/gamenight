@@ -104,6 +104,11 @@ const towerReward = (floor: number): Acquisition => ({ mode: "EARNED", rule: { t
 /** S01 : cosmétique d'un palier du pass de la saison 1 (`SEASON_PASS_COSMETICS`, season-pass/rules.ts). */
 const passReward = (tier: number): Acquisition => ({ mode: "EARNED", rule: { type: "seasonPass" }, hint: `Palier ${tier} du pass, saison\u00a01`, gate: "seasonPass" });
 
+/** V07 « tous les 10 étages » après le centième : un titre par dizaine jusqu'au dernier rang (Grande Famille, étage 400). Jamais en vente. */
+const TOWER_FLOOR_TITLES: readonly ProfileCosmetic[] = Array.from({ length: 30 }, (_, index) => 110 + index * 10).map((floor) => ({
+  id: `ptitle-etage-${floor}`, kind: "PROFILE_TITLE", name: `Étage ${floor}`, description: `Titre gagné à l'étage ${floor} de la Tour.`, acquisition: towerReward(floor),
+}));
+
 /** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
 const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
 
@@ -184,6 +189,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "frame-champion", kind: "FRAME_FX", name: "Champion", description: "Anneau doré, gagné en remportant un tournoi.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."), },
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   ...AURA_COSMETICS,
+  ...TOWER_FLOOR_TITLES,
 
   // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
   // les joueurs importent la leur ; les acheteurs gardent celles-ci.
