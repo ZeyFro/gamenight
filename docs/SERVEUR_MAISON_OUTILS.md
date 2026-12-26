@@ -1,6 +1,6 @@
 # Outils du serveur maison (H01, H03, H05)
 
-Rien n'est installé ni allumé par ces fichiers. Pas à pas : `GUIDE_JOUR_J.md` (lot 18).
+Rien n'est installé ni allumé par ces fichiers. Pas à pas : [GUIDE_JOUR_J.md](GUIDE_JOUR_J.md).
 
 | Fichier | Rôle |
 |---|---|
