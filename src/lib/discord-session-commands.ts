@@ -423,7 +423,10 @@ export async function createSessionFromDiscord(input: {
         data: { attendanceCapacity: input.places },
       });
       return session;
-    }, ({ id }) => id, (tx, id) => tx.session.findUniqueOrThrow({ where: { id } }));
+    }, ({ id }) => id, (tx, id) => {
+      const scopedDb = scopedTransactionPrisma(tx, { communityIds: [input.communityId], includesDefault: false });
+      return scopedDb.session.findUniqueOrThrow({ where: { id } });
+    });
     return { status: "CREATED", sessionId: created.id, date: created.date, game: game?.name ?? null };
   } catch (error) {
     if (error instanceof DailyCreationLimitError) return { status: "DAILY_LIMIT" };
