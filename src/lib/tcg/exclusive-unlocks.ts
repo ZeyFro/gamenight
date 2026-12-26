@@ -58,12 +58,12 @@ export async function grantExclusiveCards(input: unknown = rules): Promise<{ gra
         if (done.has(userId)) continue;
         granted += await prisma.$transaction(async (tx) => {
           if (!(await lockCommunityProgress(tx, communityId, userId))) return 0;
-          const txDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-          const { count } = await txDb.cardGrantLedger.createMany({
+          const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+          const { count } = await scopedDb.cardGrantLedger.createMany({
             data: [{ communityId, userId, cardId: card.id, source: "SHOP_ROTATION", sourceId: sourceId(card.code) }], skipDuplicates: true,
           });
           if (count !== 1) return 0;
-          await txDb.cardInventory.upsert({
+          await scopedDb.cardInventory.upsert({
             where: { communityId_userId_cardId: { communityId, userId, cardId: card.id } },
             create: { communityId, userId, cardId: card.id, quantity: 1 },
             update: { quantity: { increment: 1 } },
