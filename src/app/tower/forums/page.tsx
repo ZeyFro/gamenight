@@ -28,7 +28,7 @@ export default async function TowerForumsPage({
   const result = game ? await searchTowerForums({ id: user.id, discordId: user.discordId }, game) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">Forums The Tower</h1>
         <p className="text-sm text-muted">Recherche dans les titres et les tags des fils actifs et des archives récentes.</p>
@@ -62,6 +62,6 @@ export default async function TowerForumsPage({
           </Card>
         )) : <p role="status" className="text-sm text-muted">Aucun forum accessible à ton compte.</p>
       ) : <p role="status" className="text-sm text-muted">{STATUS_LABELS[result.status]}</p>)}
-    </main>
+    </div>
   );
 }

@@ -52,13 +52,13 @@ export default async function VoicePresenceAdminSessionPage({
   if (!presence?.canReadAll) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
       <div>
         <Link href="/admin/voice-presence" className="text-sm text-muted hover:underline">← Durées vocales</Link>
         <h1 className="mt-2 text-xl font-semibold text-foreground sm:text-2xl">{formatDateTimeFr(session.date)}</h1>
         <p className="mt-1 text-sm text-muted">Panneau de présence vocale : créateur de la soirée ou admin invité.</p>
       </div>
       <SessionVoicePresencePanel sessionId={session.id} presence={presence} />
-    </main>
+    </div>
   );
 }
