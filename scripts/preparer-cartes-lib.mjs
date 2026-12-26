@@ -124,9 +124,12 @@ export async function convertImage(input) {
 
 const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 
+/** La planche n'est pas un module CSS : `:global(x)` devient `x`, où qu'il soit (sous `@media`, sélecteur sur plusieurs lignes). */
+export const unwrapGlobal = (css) => css.replace(/:global\(((?:[^()]|\([^()]*\))*)\)/g, "$1");
+
 /** Planche à valider : les cartes avec la VRAIE feuille de style de l'application (`TcgCard.module.css`), images incluses. */
 export function renderBoard({ game, cards, images, warnings }) {
-  const css = readFileSync(fileURLToPath(new URL("../src/components/cartes/TcgCard.module.css", import.meta.url)), "utf8").replace(/^:global.*$/gm, "");
+  const css = readFileSync(fileURLToPath(new URL("../src/components/cartes/TcgCard.module.css", import.meta.url)), "utf8");
   const items = cards.map((card) => `<figure>
 <span class="frame medium"><span class="card printed${card.rarity === "SUMMIT" ? " holo" : ""}"><img class="image" src="data:image/webp;base64,${images.get(card.code).toString("base64")}" alt="${escapeHtml(card.imageAlt)}"></span></span>
 <figcaption><b>${card.number}. ${escapeHtml(card.name)}</b><br>${LABELS[card.rarity]}${card.quote ? `<br><i>« ${escapeHtml(card.quote)} »</i>` : ""}<br><small>${escapeHtml(card.imageAlt)}</small></figcaption>
@@ -134,7 +137,7 @@ export function renderBoard({ game, cards, images, warnings }) {
   const summary = Object.entries(LABELS).map(([rarity, label]) => `${label} : ${cards.filter((card) => card.rarity === rarity).length}`).join(" · ");
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Planche ${escapeHtml(game.title)}</title>
-<style>${css}
+<style>${unwrapGlobal(css)}
 body { margin: 0; padding: 24px 16px; background: #0d0a20; color: #f4f1ff; font: 15px/1.45 system-ui, sans-serif; }
 h1 { margin: 0 0 4px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 200px)); justify-content: center; gap: 24px 16px; margin-top: 24px; }
