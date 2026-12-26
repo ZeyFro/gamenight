@@ -89,6 +89,14 @@ describe("temps de calcul Neon", () => {
     await expect(readNeonComputeSeconds({ ...env, NEON_PROJECT_ID: "../x" })).rejects.toThrow("mal formé");
     expect(appel).not.toHaveBeenCalled();
   });
+  // #1154 : fetch recopiait la clé dans son message d'erreur.
+  it("clé mal collée : refusée sans être recopiée ni envoyée", async () => {
+    const appel = repondre(200, {});
+    const erreur = await readNeonComputeSeconds({ ...env, NEON_API_KEY: "CLE-FIC\nTIVE" }).catch((e: Error) => e.message);
+    expect(erreur).toContain("NEON_API_KEY mal formée");
+    expect(erreur).not.toContain("CLE-FIC");
+    expect(appel).not.toHaveBeenCalled();
+  });
   it("la limite se corrige par variable", () => {
     const report = evaluateHostingUsage({ storageBytes: 1, computeSeconds: 3600 }, { ...env, HOSTING_COMPUTE_LIMIT_CU_HOURS: "2" });
     expect(report.metrics[1]).toMatchObject({ limit: 7200, percent: 50 });

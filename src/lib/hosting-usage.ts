@@ -89,10 +89,13 @@ export function evaluateHostingUsage(measures: { storageBytes: number | null; co
 export async function readNeonComputeSeconds(env: Env = process.env): Promise<number> {
   const base = env.NEON_API_URL ?? "";
   const project = env.NEON_PROJECT_ID ?? "";
+  const key = (env.NEON_API_KEY ?? "").trim();
   if (!base.startsWith("https://")) throw new Error("NEON_API_URL doit commencer par https://");
   if (!/^[a-z0-9-]+$/.test(project)) throw new Error("NEON_PROJECT_ID mal formé");
+  // Vérifiée ici : sur une valeur impossible, fetch recopie la clé dans son message, qui irait au journal.
+  if (!/^[!-~]+$/.test(key)) throw new Error("NEON_API_KEY mal formée (espace ou retour à la ligne)");
   const response = await fetch(`${base.replace(/\/+$/, "")}/projects/${project}`, {
-    headers: { Authorization: `Bearer ${env.NEON_API_KEY}`, Accept: "application/json" },
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
