@@ -6,7 +6,7 @@ import { addTowerProofImageAction, removeTowerProofImageAction, sendTowerProofAc
 import { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH } from "@/lib/tower-proof-images-shared";
 
 const idle: TowerProofFormState = { status: "IDLE" };
-const bigButton = "min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-white disabled:opacity-60";
+const bigButton = "min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-accent-foreground disabled:opacity-60";
 
 /** Étape 3 du parcours : « Envoyer ma preuve ». Jusqu'à 3 images (une par ajout), un texte court facultatif, un gros bouton. */
 export function TowerProofSender({ communityId, attemptId, images }: { communityId: string; attemptId: string; images: { path: string }[] }) {

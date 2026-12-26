@@ -21,7 +21,7 @@ export function TirerMonDefiButton({ label = "Tirer mon défi" }: { label?: stri
     }}
     className="flex min-w-0 flex-col gap-3">
     {!challenge && <button type="submit" disabled={pending}
-      className="min-h-11 self-start rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60">
+      className="min-h-11 self-start rounded-xl bg-accent px-4 text-sm font-semibold text-accent-foreground disabled:opacity-60">
       {pending ? "Tirage…" : label}
     </button>}
     {state.status === "ERROR" && state.message && <p role="alert" className="text-sm text-muted">{state.message}</p>}
