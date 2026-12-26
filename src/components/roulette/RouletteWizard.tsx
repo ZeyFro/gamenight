@@ -366,12 +366,12 @@ export function RouletteWizard({
       {participants.length >= 2 && (
         <Card className="flex flex-col gap-3">
           <div>
-            <p className="font-semibold text-foreground">Tirage des familles</p>
-            <p className="text-xs text-muted">Les familles sont équilibrées ; avec un nombre impair, l’écart est d’un joueur.</p>
+            <p className="font-semibold text-foreground">Tirage des camps</p>
+            <p className="text-xs text-muted">Les camps sont équilibrés ; avec un nombre impair, l’écart est d’un joueur.</p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-xs text-muted" htmlFor="roulette-team-count">
-              Nombre de familles
+              Nombre de camps
               <select
                 id="roulette-team-count"
                 value={Math.min(teamCount, participants.length)}
@@ -384,14 +384,14 @@ export function RouletteWizard({
               </select>
             </label>
             <Button type="button" variant="secondary" onClick={() => setTeams(splitIntoTeams(participants, Math.min(teamCount, participants.length)))}>
-              {teams.length ? "Refaire le tirage" : "Tirer les familles"}
+              {teams.length ? "Refaire le tirage" : "Tirer les camps"}
             </Button>
           </div>
           {teams.length > 0 && (
             <div role="status" className="grid gap-3 sm:grid-cols-2">
               {teams.map((team, index) => (
                 <div key={index} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
-                  <p className="text-sm font-semibold text-foreground">Famille {index + 1}</p>
+                  <p className="text-sm font-semibold text-foreground">Camp {index + 1}</p>
                   {team.map((player) => (
                     <div key={player.id} className="flex items-center gap-2 text-sm text-foreground">
                       <Avatar src={player.discordAvatar} alt="" size={24} />
