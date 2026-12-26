@@ -48,6 +48,7 @@
 - [Lancement : la ligne d’arrivée (GO / NO-GO)](LANCEMENT_GO.md) — liste fermée des critères, état réel des 21 constats et des migrations.
 - [Permissions des bots](PERMISSIONS_BOTS.md) — rôle et droits minimaux de chaque bot du serveur, plan pas à pas pour retirer Administrateur (Workshop, AppBot) sans rien casser.
 - [Cahier final : la ligne d’arrivée](CAHIER_FINAL.md) — chaque élément du cahier, son statut réel, ce qu’il reste à faire, le responsable et la preuve.
+- [Plan des fusions](PLAN_FUSIONS.md) — ordre exact des PR V6, conflits, migrations, vagues et retour arrière.
 - [Plan d’allumage par lots](ALLUMAGES.md) — lots A à J pour ChatGPT : variables exactes, vérifications, retour arrière.
 - [Rétention : préparer la bascule vers l’effacement réel (Q5)](RETENTION_BASCULE.md) — périmètre exact, ce qui est conservé, sauvegarde Neon, retour arrière, checklist et critères d’arrêt ; constats à trancher avant `execute`.
 - [Hébergement : rester en gratuit, surveiller, savoir partir](HEBERGEMENT.md) — limites, alerte avant saturation, migration future vers un serveur local ou OVH.
