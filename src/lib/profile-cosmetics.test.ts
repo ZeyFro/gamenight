@@ -155,8 +155,14 @@ describe("catalogue", () => {
       expect(names(floor), name).toContain(name);
       expect(names(floor - 1), name).not.toContain(name);
     }
-    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate && !item.id.startsWith("theme-"));
+    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate && !item.id.startsWith("theme-") && !item.id.startsWith("ptitle-etage-"));
     expect(gated).toHaveLength(8);
+    // Au-delà du centième, jusqu'à l'étage 400 : un titre à chaque dizaine, au seuil exact.
+    for (let floor = 110; floor <= 400; floor += 10) {
+      expect(names(floor), String(floor)).toContain(`Étage ${floor}`);
+      expect(names(floor - 1), String(floor)).not.toContain(`Étage ${floor}`);
+      expect(getPurchasableItem(`ptitle-etage-${floor}`)).toBeNull();
+    }
     for (const item of gated) {
       expect(item.id).not.toMatch(/^(frame|banner)-/);
       expect(getPurchasableItem(item.id), item.id).toBeNull();
