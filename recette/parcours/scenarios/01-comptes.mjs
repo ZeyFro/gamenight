@@ -1,10 +1,4 @@
-import { attendre, db, egal, id, jusqua, messages, texte, verifier } from "../commun.mjs";
-
-/** Ferme la fenêtre de bienvenue d'un nouveau membre si elle est ouverte. */
-async function sansAccueil(page) {
-  const plusTard = page.getByRole("button", { name: /^Plus tard/ });
-  if (await plusTard.waitFor({ timeout: 2_500 }).then(() => true, () => false)) { await plusTard.click(); await plusTard.waitFor({ state: "hidden" }); }
-}
+import { attendre, db, egal, id, jusqua, messages, sansAccueil, texte, verifier } from "../commun.mjs";
 
 export default [
   { nom: "visiteur", async jouer(a) {
