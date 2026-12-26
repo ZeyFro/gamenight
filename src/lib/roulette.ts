@@ -50,7 +50,8 @@ export async function spinRoulette(
     const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, include: { entries: { include: { game: { select: { minPlayers: true, maxPlayers: true } } } } } });
     if (!roulette || roulette.status !== "OPEN") return null;
     const { entries, participantIds } = await eligibleRouletteEntries(tx, roulette);
-    if (participantIds.length < 2) {
+    // Date prévue passée (salon réglé trop tard, tâche en panne) : annulée, jamais une soirée dans le passé (#1108).
+    if (participantIds.length < 2 || roulette.scheduledAt <= wallClockNow()) {
       await scopedDb.roulette.update({ where: { id: rouletteId }, data: { status: "DONE" } });
       await enqueueRouletteDirectMessageEdits(rouletteId, tx);
       return { roulette, result: null, participantIds, fallback: false };
@@ -89,6 +90,19 @@ export async function spinRoulette(
   }
   logger.info("roulette", "Roulette tirée.", { rouletteId, announceViaBot: result.announceViaBot, playerFilterFallback: fallback });
   return { playerFilterFallback: fallback };
+}
+
+/** Annulation par le créateur d'une roulette encore ouverte (#1113). Même verrou que le tirage : jamais les deux. */
+export async function cancelRoulette(rouletteId: string): Promise<void> {
+  const scope = await cronCommunityScope();
+  await prisma.$transaction(async (tx) => {
+    const scopedDb = scopedTransactionPrisma(tx, scope);
+    await tx.$queryRaw`SELECT id FROM "Roulette" WHERE id = ${rouletteId} FOR UPDATE`;
+    const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, select: { status: true } });
+    if (roulette?.status !== "OPEN") return;
+    await scopedDb.roulette.update({ where: { id: rouletteId }, data: { status: "DONE" } });
+    await enqueueRouletteDirectMessageEdits(rouletteId, tx);
+  });
 }
 
 /** Ajoute aux segments le poids moyen des tierlists participantes et l'historique récent de la communauté. */

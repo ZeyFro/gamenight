@@ -27,7 +27,7 @@ import { checkSessionsCreatedBadges } from "@/lib/badges";
 import { announceSessionResult } from "@/lib/discord-announce";
 import { isRealDiscordFailure, type PostToDiscordResult } from "@/lib/discord";
 import { announceRouletteCreated } from "@/lib/discord-roulette";
-import { isRouletteProposalOpen, spinRoulette } from "@/lib/roulette";
+import { cancelRoulette, isRouletteProposalOpen, spinRoulette } from "@/lib/roulette";
 import { createRouletteResultSession } from "@/lib/sessions";
 import { resolveNotifiedUserIds } from "@/lib/notify-recipients";
 import { vetoRouletteGame, type RouletteVetoResult } from "@/lib/roulette-veto-db";
@@ -304,6 +304,25 @@ export async function forceSpinRouletteAction(formData: FormData) {
 
   const spin = await spinRoulette(rouletteId);
   if (spin?.blocked) redirect(`/roulette/${rouletteId}?error=sans_salon`);
+
+  revalidatePath(`/roulette/${rouletteId}`);
+  revalidatePath("/roulette");
+}
+
+/** Annulation par le créateur (#1113) : proposée sur la page quand le tirage est bloqué faute de salon d'annonce. */
+export async function cancelRouletteAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  if (!checkRateLimit(user.id, "forceSpinRoulette")) return;
+
+  const rouletteId = String(formData.get("rouletteId") ?? "");
+  if (!rouletteId) return;
+
+  const scopedDb = await getScopedPrisma(user.id);
+  const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, select: { createdById: true } });
+  if (!roulette || roulette.createdById !== user.id) return;
+
+  await cancelRoulette(rouletteId);
 
   revalidatePath(`/roulette/${rouletteId}`);
   revalidatePath("/roulette");

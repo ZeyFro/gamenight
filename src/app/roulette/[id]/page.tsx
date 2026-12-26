@@ -16,7 +16,9 @@ import { RouletteVetoButton } from "@/components/roulette/RouletteVetoButton";
 import { isVoteVetoEnabled } from "@/lib/session-veto";
 import { rouletteVetoRefusal } from "@/lib/roulette-veto";
 import { wallClockNow } from "@/lib/wallclock";
-import { forceSpinRouletteAction } from "@/app/roulette/actions";
+import { cancelRouletteAction, forceSpinRouletteAction } from "@/app/roulette/actions";
+import { ConfirmSubmitButton } from "@/components/sessions/ConfirmSubmitButton";
+import { rouletteCancelReason } from "@/lib/roulette-draw";
 import { pageMetadata } from "@/lib/page-title";
 import { ANNOUNCEMENT_REQUIRED_MESSAGE } from "@/lib/community-announcement-required";
 import { accessibleSessionWhere } from "@/lib/session-access";
@@ -109,6 +111,12 @@ export default async function RouletteDetailPage({
     entryUserCounts.filter((e) => e._count._all >= 2).map((e) => e.userId)
   );
 
+  let cancelReason = "";
+  if (roulette.status === "DONE" && !roulette.resultGameId) {
+    const entrants = await prisma.rouletteEntry.groupBy({ by: ["userId"], where: { rouletteId: id } });
+    cancelReason = rouletteCancelReason(entrants.length, roulette.scheduledAt <= wallClockNow());
+  }
+
   let fullEntries: { userId: string; game: { id: string; name: string } }[] = [];
   let resultGame: { name: string; coverUrl: string | null } | null = null;
   if (roulette.status === "DONE" && roulette.resultGameId) {
@@ -192,8 +200,17 @@ export default async function RouletteDetailPage({
 
           {blocked && (
             <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-              {blocked} La roulette reste ouverte, rien n&apos;est perdu.
+              {blocked} La roulette reste ouverte jusqu&apos;à la date prévue.
             </p>
+          )}
+
+          {blocked && isCreator && (
+            <form action={cancelRouletteAction}>
+              <input type="hidden" name="rouletteId" value={roulette.id} />
+              <ConfirmSubmitButton message="Annuler cette roulette ? Les jeux proposés ne seront pas tirés." variant="secondary">
+                Annuler la roulette
+              </ConfirmSubmitButton>
+            </form>
           )}
 
           {proposalOpen ? (
@@ -241,7 +258,7 @@ export default async function RouletteDetailPage({
       {roulette.status === "DONE" && !roulette.resultGameId && (
         <Card>
           <p className="text-sm text-muted">
-            ❌ Roulette annulée — pas assez de participants ont proposé leurs jeux.
+            ❌ Roulette annulée — {cancelReason}.
           </p>
         </Card>
       )}
