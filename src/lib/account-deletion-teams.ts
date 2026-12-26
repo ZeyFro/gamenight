@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { scopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { dissolutionBlocker, recordTeamDissolution } from "@/lib/community-teams";
 import { requestTeamSpaceAfterDissolution } from "@/lib/discord-team-space-hooks";
+import { normalizeSensitiveOperation } from "@/lib/sensitive-operation-log";
 
 /**
  * D5 : supprimer son compte est AUSSI un départ. Si la personne est le DERNIER membre actif d'une équipe, l'équipe est dissoute et ses deux
@@ -63,6 +64,44 @@ export async function dissolveEmptiedTeams(tx: Prisma.TransactionClient, userId:
     outcome.dissolved.push(team);
   }
   return outcome;
+}
+
+/**
+ * DANS la transaction de suppression de compte, avant le retrait des appartenances : un capitaine qui supprime son compte passe la main tout
+ * de suite, sans attendre les 14 jours du cron (#1170). Même choix que `community-team-handover` : recruteur actif, sinon plus ancien membre
+ * actif. Sans successeur, rien ne change (équipe vide : dissolution ci-dessus ou balayage).
+ */
+export async function handOverDeletedCaptaincies(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<number> {
+  let handed = 0;
+  const memberships = await tx.membership.findMany({ where: { userId }, select: { communityId: true } });
+  for (const { communityId } of memberships) {
+    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+    const others = { userId: { not: userId }, user: { memberships: { some: { communityId, status: "ACTIVE" as const } } } };
+    const teams = await scopedDb.communityTeam.findMany({
+      where: { communityId, OR: [{ captainId: userId }, { captainId: null, createdById: userId }] },
+      select: {
+        id: true, captainId: true,
+        members: { where: others, orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true } },
+        recruiters: { where: others, orderBy: [{ createdAt: "asc" }, { userId: "asc" }], select: { userId: true } },
+      },
+    });
+    for (const team of teams) {
+      const recruiter = team.recruiters.find((candidate) => team.members.some((member) => member.userId === candidate.userId));
+      const successor = recruiter ?? team.members[0];
+      if (!successor) continue;
+      const { count } = await scopedDb.communityTeam.updateMany({
+        where: { id: team.id, communityId, captainId: team.captainId },
+        data: { captainId: successor.userId, captainLastActivityAt: now },
+      });
+      if (!count) continue;
+      await tx.sensitiveOperationLog.create({ data: normalizeSensitiveOperation({
+        actorId: null, action: "team.captain_handover", communityId, target: team.id,
+        outcome: `${recruiter ? "recruiter" : "oldest_member"}:${successor.userId}`,
+      }) });
+      handed++;
+    }
+  }
+  return handed;
 }
 
 /**
