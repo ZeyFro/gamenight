@@ -18,7 +18,7 @@ export default async function AdminHealthPage() {
       <h2 className="font-semibold">Drapeaux de fonctionnalités</h2>
       <ul>{report.flags.map(flag =>
         <li key={flag.name} className="flex justify-between gap-4 border-b border-border py-2">
-          <code>{flag.name}</code><span>{flag.enabled ? "Activé" : "Désactivé"}</span>
+          <code className="min-w-0 break-all">{flag.name}</code><span>{flag.enabled ? "Activé" : "Désactivé"}</span>
         </li>)}</ul>
     </section>
     <section>
