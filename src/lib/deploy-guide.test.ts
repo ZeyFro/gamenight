@@ -136,6 +136,13 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     expect(guide).toMatch(new RegExp(`^### ${passage}\\. Démarrer l'application$`, "m"));
   });
 
+  it("la bascule automatique : Vercel en pause vérifié avant de l'allumer, panne puis retour essayés", () => {
+    const s = guide.slice(rang(guide, "## Plus tard : la bascule automatique"));
+    expect(rang(s, "x-gn-lecture-seule: 1")).toBeLessThan(rang(s, "BASCULE_ENABLED` = `true`"));
+    expect(rang(s, "compose.yaml stop app")).toBeLessThan(rang(s, "x-gn-secours: vercel"));
+    expect(rang(s, "up -d app")).toBeGreaterThan(rang(s, "x-gn-secours: vercel"));
+  });
+
   it("le cache de construction est limité après la construction et avant la sauvegarde", () => {
     const maj = guide.slice(rang(guide, "## Plus tard"));
     const limite = rang(maj, "docker builder prune -af --max-used-space 10GB");
