@@ -37,6 +37,7 @@ export default function ConfidentialitePage() {
             <tr><td>Journaux techniques (peuvent contenir ton identifiant Discord en cas d’erreur)</td><td>Sécurité et dépannage</td><td>Intérêt légitime</td><td>Selon l’offre de l’hébergeur : actuellement 1 heure pour les journaux d’exécution</td></tr>
           </tbody>
         </table>
+        <p>Sauvegardes : quand la base de données est hébergée sur le serveur de GameNight, elle y est sauvegardée chaque nuit, et chaque sauvegarde est conservée 30 jours puis effacée (plus longtemps seulement si la sauvegarde tombe en panne, le temps de la réparer). Après la suppression de ton compte, tes données peuvent donc encore s’y trouver pendant ce délai.</p>
         <p>Aucune donnée n’est vendue. Aucun outil de mesure d’audience ni de publicité n’est intégré à l’application.</p>
       </section>
       <section className="flex flex-col gap-2">
