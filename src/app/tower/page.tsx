@@ -109,7 +109,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         <span>Ton grade Tower :</span>
         <TowerRankBadge rank={towerProgress.rank} />
       </div> : null}
-      {discordChannel && <Link href={discordChannel} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-accent px-4 py-2 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+      {discordChannel && <Link href={discordChannel} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-accent px-4 py-2 font-semibold text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         Ouvrir les défis sur Discord ↗
       </Link>}
       {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER")
