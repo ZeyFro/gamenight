@@ -41,12 +41,29 @@ choisir_outils "$version"
 pg_restore --file=/dev/null "$fichier" || refus "cette sauvegarde est abîmée ou incomplète : choisis-en une autre. Rien n'a été écrit."
 
 existe=$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")
+
+# Une coupure entre la mise de côté et la suppression laisse l'ancienne base sur le disque, comptes supprimés compris.
+signaler_anciennes() {
+  local nom
+  for nom in $(admin CIB "select datname from pg_database where starts_with(datname, '${CIB_BASE}_ancienne_') order by 1"); do
+    echo "À SAVOIR : une ancienne base est restée de côté, intacte : $nom. Elle prend de la place et garde les comptes supprimés depuis."
+    echo "  La supprimer : docker compose -f deploy/compose.yaml exec db psql -U gamenight -d postgres -c 'drop database $nom'"
+    echo "  Si la base « $CIB_BASE » n'existe plus, la remettre : … -c 'alter database $nom rename to \"$CIB_BASE\"'"
+  done
+}
 phrase="REMPLACER $CIB_BASE"
 if [ "$executer" = non ]; then
   if [ "$existe" != 0 ]; then
     echo "Base actuelle : $(resume "$(empreinte CIB)")"
-    echo "Taille de la base actuelle : $(sql CIB 'select pg_size_pretty(pg_database_size(current_database()))'). Il faut au moins le double de place libre sur le disque."
   fi
+  # Le double de la base actuelle, et au moins dix fois le fichier : une base restaurée pèse bien plus que sa sauvegarde.
+  place=$(( $(wc -c <"$fichier") * 10 ))
+  if [ "$existe" != 0 ]; then
+    actuelle=$(sql CIB 'select 2 * pg_database_size(current_database())')
+    [ "$actuelle" -le "$place" ] || place=$actuelle
+  fi
+  echo "Place libre nécessaire : au moins $(( place / 1048576 + 1 )) Mo."
+  signaler_anciennes
   echo "Sauvegarde : $fichier (relue en entier, elle est lisible)"
   echo "ESSAI : rien n'a été écrit. Pour restaurer : ajoute --executer --confirmation=\"$phrase\""
   exit 0
@@ -63,9 +80,16 @@ admin TMP "drop database if exists $TMP_BASE with (force)"
 admin TMP "create database $TMP_BASE"
 nettoyer() {
   local code=$?
-  admin TMP "drop database if exists $TMP_BASE with (force)"
-  # Code 2 : un « REFUS » a déjà tout dit.
-  [ "$code" = 0 ] || [ "$code" = 2 ] || echo "ÉCHEC : la restauration s'est arrêtée, la base actuelle n'a pas été touchée. La cause est écrite au-dessus." >&2
+  # D'abord la conclusion : si PostgreSQL est arrêté, le nettoyage échoue à son tour. Après un « REFUS », tout est dit
+  # (psql sort aussi en code 2 quand la base ne répond plus : le code seul ne suffit pas).
+  if [ "$code" != 0 ] && [ "${REFUS_DIT:-}" != oui ]; then
+    if [ -n "${mise_de_cote:-}" ]; then
+      echo "ÉCHEC : la restauration s'est arrêtée pendant l'échange. L'ancienne base est intacte, sous le nom $mise_de_cote ou « $CIB_BASE ». Ne relance rien." >&2
+    else
+      echo "ÉCHEC : la restauration s'est arrêtée, la base actuelle n'a pas été touchée. La cause est écrite au-dessus." >&2
+    fi
+  fi
+  admin TMP "drop database if exists $TMP_BASE with (force)" || true
 }
 trap nettoyer EXIT
 restaurer TMP "$fichier"
@@ -85,6 +109,7 @@ ecartee=${CIB_BASE}_ancienne_$(date +%Y%m%d%H%M%S)
 if [ "$existe" != 0 ]; then
   admin CIB "alter database \"$CIB_BASE\" rename to $ecartee" \
     || refus "la base actuelle est utilisée : elle n'a pas été touchée."
+  mise_de_cote=$ecartee
 fi
 if ! admin CIB "alter database $TMP_BASE rename to \"$CIB_BASE\""; then
   if [ "$existe" != 0 ]; then
@@ -97,3 +122,4 @@ trap - EXIT
 [ "$existe" = 0 ] || admin CIB "drop database $ecartee" || echo "À SAVOIR : l'ancienne base est restée sous le nom $ecartee."
 sur CIB psql -X -q -v ON_ERROR_STOP=1 -c 'analyze'
 echo "BASE RESTAURÉE : $(resume "$obtenu")."
+signaler_anciennes
