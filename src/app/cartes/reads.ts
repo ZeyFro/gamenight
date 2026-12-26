@@ -43,7 +43,7 @@ export async function getAlbumGamesScreen(): Promise<ScreenState<AlbumGamesScree
 export async function getAlbumGameScreen(gameKey: string): Promise<ScreenState<AlbumGameScreen>> {
   return readAsMember(isTcgUsagesActive(), async (member) => {
     const key = albumGameKeySchema.safeParse(gameKey);
-    return key.success ? readAlbumGame(member, key.data) : { game: null, cards: [] };
+    return key.success ? readAlbumGame(member, key.data) : { game: null, cards: [], cardsAvailable: false };
   });
 }
 
