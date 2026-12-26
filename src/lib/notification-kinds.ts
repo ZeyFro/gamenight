@@ -92,7 +92,7 @@ const IN_APP_ONLY_EVENT_TYPES: readonly string[] = [];
 const SYSTEM_ACTION_EVENT_TYPES = [
   "SESSION_SPACE_SYNC", "PROJECT_SYNC", "TEAM_SPACE_SYNC", "TEAM_SPACE_WELCOME", "PLAYER_CLASSIFIED_FORUM",
   "ROLE_AUTOCREATE", "ROLE_CAPACITY_ALERT", "MODERATION_REPORT", "BOOSTER_SUPPORT_SYNC",
-  "TOWER_SEASON_CHAMPION_ROLE",
+  "TOWER_SEASON_CHAMPION_ROLE", "DISCORD_RANK_ROLE_SYNC",
 ] as const;
 
 /** Ping du rôle de jeu à la création d'une soirée OUVERTE (Q19) : un seul événement, jamais de MP, mention produite par `buildGameRolePing` seulement. */

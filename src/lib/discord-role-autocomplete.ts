@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { listGuildRoles } from "@/lib/discord-rest";
 import { findCatalogGameName } from "@/lib/discord-role-catalog";
+import { gameRoleFilter } from "@/lib/discord-role-scope";
 import {
   MAX_ROLE_QUERY_LENGTH,
   canonicalRoleName,
+  isReservedRoleName,
   isSensitiveRole,
   isSensitiveRoleName,
   normalizeRoleKey,
@@ -84,7 +86,7 @@ export async function creationChoice(query: string): Promise<RoleChoice | null> 
   const catalogName = await findCatalogGameName(query);
   if (!catalogName) return null;
   const name = canonicalRoleName(catalogName);
-  if (!name || !queryKey(name) || isSensitiveRoleName(name)) return null;
+  if (!name || !queryKey(name) || isSensitiveRoleName(name) || isReservedRoleName(name)) return null;
   return { name, value: name.slice(0, MAX_ROLE_QUERY_LENGTH) };
 }
 
@@ -111,7 +113,9 @@ export async function buildRoleAutocompleteResponse(body: unknown, timestamp: st
   const listed = await listGuildRoles({ guildId: interaction.guild_id, deadline: new Date(Date.now() + 2_000) });
   if (!listed.ok) return { status: 200 as const, body: { type: 8, data: { choices: [] } } };
 
-  const choices = filterRoleChoices(listed.data.roles, query);
+  // Base illisible : aucune proposition (refus par défaut).
+  const allows = await gameRoleFilter(interaction.guild_id, listed.data.roles).catch(() => () => false);
+  const choices = filterRoleChoices(listed.data.roles.filter(allows), query);
   if (sub.name === "creer") {
     // Un catalogue momentanément illisible ne casse pas l'autocomplétion :
     // seule la proposition de création disparaît.
