@@ -45,12 +45,12 @@ sudo find /opt /srv /home /root -name gamenight-server.mjs -not -path '*/node_mo
 ### 3. Donner à ce dossier un nom fixe
 
 ```sh
-sudo mkdir -p /opt/gn && sudo ln -sn DOSSIER_DU_CODE /opt/gn/depot
+sudo ln -sn DOSSIER_DU_CODE /opt/gn/depot
 ```
 
 **Tu dois voir :** rien. Remplace `DOSSIER_DU_CODE` par le dossier trouvé. Saute cette étape si c'est déjà `/opt/gn/depot`.
 
-**Si ça échoue :** `File exists` : le nom est déjà pris, va à l'étape 4 ; si l'étape 5 échoue ensuite, arrête-toi.
+**Si ça échoue :** `No such file or directory` : le dossier `/opt/gn` n'existe pas encore, tape `sudo mkdir -p /opt/gn` puis relance la commande. `File exists` : le nom est déjà pris, va à l'étape 4 ; si l'étape 5 échoue ensuite, arrête-toi.
 
 ### 4. Mettre le code à jour
 
