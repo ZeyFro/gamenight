@@ -40,7 +40,7 @@ describe("app-env.modele", () => {
   // Interrupteurs lus par du code qui arrive avec d'autres PR : la garde ci-dessous ne les verrait qu'après leur fusion.
   it("cite les interrupteurs des autres PR du 1er janvier, éteints", () => {
     const modele = readFileSync(path.join(DEPLOY, "app-env.modele"), "utf8");
-    const noms = "APP_THEMES APP_UPDATE_ANNOUNCE ASSISTANT BOOSTER_SPECTACLE CARD_EXTRAS CARD_PITY CARD_TRADES DISCORD_BOOSTER DISCORD_RANK_ROLES FACTION_WAR FRIEND_CARD GRADE_SHELVES MINI_GAMES PROFILE_HIGHLIGHTS TOWER_COSMETICS VOICE_PARTY";
+    const noms = "APP_THEMES APP_UPDATE_ANNOUNCE ASSISTANT BOOSTER_SPECTACLE CARD_EXCLUSIVE_UNLOCK CARD_EXTRAS CARD_PITY CARD_RARITY_FX CARD_TRADES DISCORD_BOOSTER DISCORD_RANK_ROLES FACTION_WAR FRIEND_CARD GRADE_SHELVES MINI_GAMES PROFILE_HIGHLIGHTS TOWER_COSMETICS VOICE_PARTY";
     expect(noms.split(" ").filter((nom) => !modele.includes(`\n# ${nom}_ENABLED=\n`))).toEqual([]);
   });
 
@@ -323,6 +323,17 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     const phrase = `--confirmation=REMPLACER ${CIBLE}`;
     const restaurer = (args: string[] = [], env: Record<string, string> = {}) => lancer("restaurer.sh", args, env);
     let bonne: string;
+
+    // #1177 : la sauvegarde de 4 h 20 s'affichait 03:20.
+    it("la liste donne l'heure de Paris, et le dit", () => {
+      const fichier = path.join(dossier, "heure.dump");
+      writeFileSync(fichier, "x");
+      utimesSync(fichier, new Date("2026-07-01T02:20:00Z"), new Date("2026-07-01T02:20:00Z"));
+      const { sortie } = restaurer([], { TZ: "UTC" });
+      rmSync(fichier);
+      expect(sortie).toContain("heure de Paris");
+      expect(sortie).toContain("2026-07-01 04:20");
+    });
 
     it("remet la sauvegarde, après essai et copie de la base actuelle", () => {
       expect(remplacer().code).toBe(0);
