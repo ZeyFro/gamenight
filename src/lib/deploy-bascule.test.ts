@@ -190,6 +190,14 @@ describe("panne puis retour", () => {
     expect(r.texte).toContain("n'a peut-être pas été enregistrée : vérifie avant de recommencer");
   });
 
+  // #1150 : une action du site ne demande pas de HTML, et Next n'affiche que « text/plain » tout court.
+  it("action du site sans réponse : l'avertissement est dans le texte, en « text/plain »", async () => {
+    maison.statut = 524;
+    const r = await appeler("/sessions", post("x", { accept: "text/x-component" }));
+    expect(r.entetes.get("content-type")).toBe("text/plain");
+    expect(r.texte).toContain("peut-être pas été enregistrée : vérifie avant de recommencer");
+  });
+
   it("Vercel injoignable aussi : page de pause, jamais une erreur brute", async () => {
     await couper(maison.serveur);
     await couper(vercel.serveur);

@@ -87,14 +87,15 @@ async function secoursEnLectureSeule(base) {
 
 function pause(request) {
   const html = (request.headers.get("accept") ?? "").includes("text/html");
-  // Une simple lecture n'a rien à « perdre » : on ne parle d'action non enregistrée qu'après un envoi.
-  const perdu = request.method === "GET" || request.method === "HEAD" ? "" : "<p>Ta dernière action n'a peut-être pas été enregistrée : vérifie avant de recommencer.</p>";
+  // Une simple lecture n'a rien à « perdre » : on n'avertit qu'après un envoi.
+  const perdu = request.method === "GET" || request.method === "HEAD" ? "" : "Ta dernière action n'a peut-être pas été enregistrée : vérifie avant de recommencer.";
   const corps = html
-    ? `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>GameNight</title><p>${MESSAGE}</p>${perdu}`
-    : MESSAGE;
+    ? `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>GameNight</title><p>${MESSAGE}</p>${perdu && `<p>${perdu}</p>`}`
+    : [MESSAGE, perdu].filter(Boolean).join(" ");
   return new Response(corps, {
     status: 503,
-    headers: { "content-type": `text/${html ? "html" : "plain"}; charset=utf-8`, "cache-control": "no-store", "retry-after": "60", "x-gn-secours": "pause" },
+    headers: { // « text/plain » sans rien après : Next n'affiche le texte reçu par une action que sous cette forme exacte.
+      "content-type": html ? "text/html; charset=utf-8" : "text/plain", "cache-control": "no-store", "retry-after": "60", "x-gn-secours": "pause" },
   });
 }
 
