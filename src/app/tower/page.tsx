@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { getCurrentUser } from "@/lib/current-user";
 import { getMemberStats } from "@/lib/member-stats";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
-import { getTowerChallengeAppealableAttempts, getTowerChallengeOwnAppeals, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
+import { getTowerChallengeAppealableAttempts, getTowerChallengeOwnAppeals, getTowerChallengeStaffQueue, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { levelProgress, rankForLevel } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
@@ -76,6 +76,9 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   ]);
   const review = await getTowerReviewState({ communityId, userId: user.id });
   const waiting = review.status === "REVIEW" && review.eligibility === "ELIGIBLE" ? review.cards.filter(card => card.myVote === null).length : 0;
+  // #1216 : le staff du serveur, ou l'arbitre désigné sur un dossier, simple membre.
+  const serverStaff = membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER");
+  const canModerate = serverStaff || (await getTowerChallengeStaffQueue({ communityId, userId: user.id })).status === "STAFF_QUEUE";
   const ascension = levelProgress(stats?.xpLifetime ?? 0);
   // `challenges.floor` est le PROCHAIN étage (gagnés + 1). La carte annonce les
   // étages réellement remportés, jamais « Étage 1 » quand le compteur est à zéro.
@@ -112,8 +115,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       {discordChannel && <Link href={discordChannel} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-accent px-4 py-2 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         Ouvrir les défis sur Discord ↗
       </Link>}
-      {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER")
-        && <Link href="/admin/tower-appeals" className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover">Ouvrir la file de modération</Link>}
+      {canModerate && <Link href="/admin/tower-appeals" className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover">Ouvrir la file de modération</Link>}
       <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/forums" className="font-medium text-accent underline-offset-4 hover:underline">Trouver des joueurs</Link>
       </div>
