@@ -4,6 +4,7 @@ import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
 import { DEFAULT_COMMUNITY_SLUG } from "@/lib/default-community";
+import { recordFactionDepartures } from "@/lib/faction-war/departures";
 import { prisma } from "@/lib/prisma";
 import { clearTeamRecruiterRoles } from "@/lib/team-recruiter-cleanup";
 import { logger } from "@/lib/logger";
@@ -327,6 +328,7 @@ export async function leaveCommunityTeam(
       await scopedDb.communityTeam.updateMany({ where: { id: teamId, communityId }, data: { isRecruiting: false } });
       // Toutes les lignes de membre (y compris celles de comptes devenus inactifs) : l'équipe est réellement vide,
       // sinon l'exécution de la suppression des salons la jugerait « repeuplée » et ne ferait rien.
+      await recordFactionDepartures(tx, { communityId, teamId });
       const removed = await scopedDb.communityTeamMember.deleteMany({ where: { teamId, communityId } });
       if (!removed.count) throw new Error("team_leave_member_missing");
       await clearTeamRecruiterRoles(tx, communityId, teamId);
@@ -347,6 +349,7 @@ export async function leaveCommunityTeam(
       });
       if (!changed.count) return "missing";
     }
+    await recordFactionDepartures(tx, { communityId, teamId, userId });
     const deleted = await scopedDb.communityTeamMember.deleteMany({ where: { teamId, communityId, userId } });
     if (!deleted.count) throw new Error("team_leave_member_missing"); // annule aussi la passation éventuelle
     await clearTeamRecruiterRoles(tx, communityId, teamId, userId);
@@ -513,6 +516,7 @@ export async function dissolveCommunityTeam(
     await scopedDb.communityTeam.update({
       where: { id: teamId }, data: { isRecruiting: false },
     });
+    await recordFactionDepartures(tx, { communityId, teamId });
     await scopedDb.communityTeamMember.deleteMany({ where: { teamId, communityId } });
     await clearTeamRecruiterRoles(tx, communityId, teamId);
     await tx.membership.update({
