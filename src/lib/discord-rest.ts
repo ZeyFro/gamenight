@@ -964,6 +964,7 @@ export async function verifyVoiceChannelDestination(
 }
 
 export interface SendChannelMessageVerifiedInput extends MessageContentInput {
+  nonce?: string;
   channelId: string;
   guildId: string;
   deadline: Date;
@@ -1009,6 +1010,7 @@ export async function sendChannelMessageVerified(
   if (!verified.ok) return verified;
 
   return sendChannelMessage({
+    nonce: input.nonce,
     channelId: verified.data.channelId,
     content: input.content,
     embeds: input.embeds,
@@ -1126,6 +1128,7 @@ export async function createForumPost(input: {
 }
 
 export interface SendThreadMessageInput extends MessageContentInput {
+  nonce?: string;
   threadId: string;
   deadline: Date;
   now?: Date;
@@ -1136,6 +1139,7 @@ export interface SendThreadMessageInput extends MessageContentInput {
  * paramètre `isDirectMessage` ici. */
 export async function sendThreadMessage(input: SendThreadMessageInput): Promise<DiscordRestResult<SentMessage>> {
   return sendChannelMessage({
+    nonce: input.nonce,
     channelId: input.threadId,
     content: input.content,
     embeds: input.embeds,
@@ -1226,6 +1230,7 @@ export async function openDmChannel(input: OpenDmChannelInput): Promise<DiscordR
 }
 
 export interface SendDirectMessageInput extends MessageContentInput {
+  nonce?: string;
   userId: string;
   deadline: Date;
   now?: Date;
@@ -1251,6 +1256,7 @@ export async function sendDirectMessage(input: SendDirectMessageInput): Promise<
   if (!channel.ok) return channel;
 
   return sendChannelMessage({
+    nonce: input.nonce,
     channelId: channel.data.channelId,
     content: input.content,
     embeds: input.embeds,
@@ -1403,6 +1409,7 @@ export async function removeThreadMember(input: ThreadMemberInput): Promise<Disc
 }
 
 export interface SendThreadMessageVerifiedInput extends MessageContentInput {
+  nonce?: string;
   threadId: string;
   deadline: Date;
   now?: Date;
@@ -1433,6 +1440,7 @@ export async function sendThreadMessageVerified(
   if (!verified.ok) return verified;
 
   return sendThreadMessage({
+    nonce: input.nonce,
     threadId: verified.data.threadId,
     content: input.content,
     embeds: input.embeds,
