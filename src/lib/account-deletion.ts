@@ -28,9 +28,10 @@ import {
  * les communautés) et ne touche aucune ligne d'un autre membre, hors neutralisation de son pseudo dans le texte
  * d'autres lignes. Aucun appel Discord : les messages déjà publiés restent hors de contrôle de l'application.
  *
- * Ordre : (1) refus si dernier OWNER, (2) fichiers Blob (échec = refus, rien n'a changé en base), (3) une seule
- * transaction : livraisons, données personnelles, neutralisation des textes, anonymisation de la ligne User,
- * journal. Un échec de transaction annule tout ; relancer est sans danger.
+ * Ordre : (1) refus si dernier OWNER, (2) une seule transaction : verrous (compte, communautés possédées, autres
+ * propriétaires), contrôle autoritaire du dernier OWNER, fichiers Blob (échec = tout est annulé), puis livraisons,
+ * données personnelles, neutralisation des textes, anonymisation de la ligne User, journal. Les verrous sont pris
+ * AVANT les fichiers : aucun refus n'arrive après leur effacement (#1153). Relancer est sans danger.
  */
 
 /** Remplace un texte effacé là où une contrainte de base impose une valeur (défi soumis = preuve non nulle). */
@@ -171,11 +172,7 @@ export async function deleteAccount(
     throw new AccountBlobUnavailableError("Suppression des fils du forum impossible pour le moment : réessaie dans un instant.");
   }
 
-  // Fichiers d'abord : un échec ici laisse la base intacte (la personne peut réessayer). Les fichiers déjà supprimés
-  // ne gênent pas une nouvelle tentative.
   const blobs = await collectBlobs(user, blobOps);
-  await blobOps.deletePublic(blobs.publicUrls);
-  await blobOps.deletePrivate(blobs.privatePaths);
 
   const needles = scrubNeedles(user);
   const tombstoneId = tombstoneDiscordId(user.id);
@@ -187,13 +184,24 @@ export async function deleteAccount(
         if (count > 0) counts[key] = (counts[key] ?? 0) + count;
       };
 
-      // Verrou des communautés où la personne est OWNER, puis contrôle autoritaire (deux OWNER qui se suppriment en même temps).
+      // Double envoi : le second attend ici puis voit le compte déjà anonymisé (ni fichiers, ni seconde ligne au journal).
+      const [locked] = await tx.$queryRaw<Array<{ discordId: string }>>`SELECT "discordId" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`;
+      if (isTombstoneDiscordId(locked.discordId)) return null;
+
+      // Verrou des communautés où la personne est OWNER et de leurs propriétaires, puis contrôle autoritaire : un autre
+      // OWNER qui se supprime ou qui part attend la fin de cette suppression.
       const ownerRows = await tx.membership.findMany({ where: { userId: user.id, role: "OWNER", status: "ACTIVE" }, select: { communityId: true } });
       if (ownerRows.length > 0) {
-        await tx.$queryRaw`SELECT "id" FROM "Community" WHERE "id" IN (${Prisma.join(ownerRows.map((row) => row.communityId))}) FOR UPDATE`;
+        const owned = Prisma.join(ownerRows.map((row) => row.communityId));
+        await tx.$queryRaw`SELECT "id" FROM "Community" WHERE "id" IN (${owned}) FOR NO KEY UPDATE`;
+        await tx.$queryRaw`SELECT "id" FROM "Membership" WHERE "communityId" IN (${owned}) AND "role" = 'OWNER' ORDER BY "id" FOR UPDATE`;
         const sole = await soleOwnerCommunities(tx, user.id);
         if (sole.length > 0) throw new RefusedLastOwner(sole);
       }
+
+      // Fichiers : irréversibles, donc seulement une fois les refus écartés. Un échec annule la transaction (base intacte).
+      await blobOps.deletePublic(blobs.publicUrls);
+      await blobOps.deletePrivate(blobs.privatePaths);
 
       // D5 : verrou de la ligne d'équipe, recomptage des autres membres actifs et des blocages ; jamais de refus (droit à l'effacement).
       const emptied = await dissolveEmptiedTeams(tx, user.id, lastMemberTeams);
@@ -281,6 +289,7 @@ export async function deleteAccount(
     throw error;
   });
 
+  if (summary === null) return { status: "already_deleted" };
   if (summary instanceof RefusedLastOwner) return { status: "refused", reason: "last_owner", communities: summary.communities };
   // Équipes réellement dissoutes : journal puis suppression des salons par la file (jamais d'appel Discord ici ; échecs journalisés, rattrapés par le balayage).
   await recordAndRequestDissolvedTeams(user.id, dissolvedTeams);

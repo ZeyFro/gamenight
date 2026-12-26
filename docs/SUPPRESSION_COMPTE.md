@@ -24,7 +24,7 @@ Avant la transaction, les **fichiers Blob** sont supprimés : bannière publique
 
 ### Refus : dernier propriétaire
 
-Si la personne est le **seul OWNER ACTIF** d'une communauté (au moins une), la suppression est **refusée** (rien n'est modifié, aucun fichier supprimé) avec le message « Tu es le dernier propriétaire d'une communauté. Désigne un autre propriétaire avant de supprimer ton compte ». Un OWNER dont l'appartenance est `LEFT` ou `REMOVED` ne compte pas comme successeur. Le contrôle est refait dans la transaction, avec un verrou sur les communautés concernées, pour que deux propriétaires qui se suppriment en même temps ne laissent pas une communauté sans propriétaire. Le transfert de propriété n'est pas automatisé (hors périmètre) : il se fait en base ou par l'administration.
+Si la personne est le **seul OWNER ACTIF** d'une communauté (au moins une), la suppression est **refusée** (rien n'est modifié, aucun fichier supprimé) avec le message « Tu es le dernier propriétaire d'une communauté. Désigne un autre propriétaire avant de supprimer ton compte ». Un OWNER dont l'appartenance est `LEFT` ou `REMOVED` ne compte pas comme successeur. Le contrôle est refait dans la transaction, avec un verrou sur les communautés concernées et leurs propriétaires, pour que deux propriétaires qui se suppriment ou partent en même temps ne laissent pas une communauté sans propriétaire ; les fichiers ne sont effacés qu'après ce contrôle. Un double envoi ne laisse qu'une ligne au journal. Le transfert de propriété n'est pas automatisé (hors périmètre) : il se fait en base ou par l'administration.
 
 ### Capitaines, organisateurs, créateurs
 
