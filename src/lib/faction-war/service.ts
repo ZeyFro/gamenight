@@ -5,6 +5,7 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { activeTeamMemberWhere } from "@/lib/community-teams";
 import { isMissionsEnabled } from "@/lib/missions/config";
 import { profileVisibilityWhere } from "@/lib/profile-visibility";
+import { publicPlayerName } from "@/lib/public-name";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
 import { computeFactionWar } from "./activity";
@@ -85,7 +86,7 @@ export async function readFactionWar({ userId, communityId }: { userId: string; 
     ] },
     select: { id: true, discordName: true, discordAvatar: true },
   });
-  const rows = members.map((member) => ({ userId: member.id, name: member.discordName, avatar: member.discordAvatar, points: points.get(member.id) ?? 0, isMe: member.id === userId }))
+  const rows = members.map((member) => ({ userId: member.id, name: publicPlayerName(member.discordName), avatar: member.discordAvatar, points: points.get(member.id) ?? 0, isMe: member.id === userId }))
     .filter((row) => row.points > 0).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "fr"));
   const camp = rows.map((row): CampMember => ({ ...row, rank: 1 + rows.findIndex((other) => other.points === row.points) }));
   const mine = camp.find(({ isMe }) => isMe);
