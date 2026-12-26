@@ -60,7 +60,7 @@ export interface StudioInput {
   ownedIds: ReadonlySet<string>;
   /** Choix ENREGISTRÉS (bruts : un choix en pause y figure). */
   equipped: Partial<Record<StudioKind, string | null>>;
-  /** Récompense fermée pour l'instant : album, Tour, pass (`isClosedReward`, reward-gates.ts, qui lit les interrupteurs côté serveur). */
+  /** Récompense fermée pour l'instant : album, Tour, pass, titre en duo (`isClosedReward`, reward-gates.ts, qui lit les interrupteurs côté serveur). */
   isClosedReward: (item: ProfileCosmetic) => boolean;
 }
 
