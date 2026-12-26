@@ -56,6 +56,7 @@ export default [
     "la carte d'amitié compte les soirées communes": ["FRIEND_CARD_ENABLED"],
     "profil masqué et profil d'un autre serveur : introuvables": ["PROFILE_VISIBILITY_ENABLED"],
     "masquer son profil": ["PROFILE_VISIBILITY_ENABLED"],
+    "constat : profil masqué dans la liste « inviter » (#1173, comportement à décider)": ["PROFILE_VISIBILITY_ENABLED"],
   }, async jouer(a) {
     await a.etape("accepter une demande", async () => {
       const p = await a.aller("zephyr", "/potes");
@@ -89,6 +90,10 @@ export default [
       const p = await a.aller("nox", "/potes");
       await p.getByRole("button", { name: "Masquer mon profil" }).click();
       await jusqua(async () => (await db.userProfileVisibility.findUnique({ where: { userId: id("nox") } }))?.visibility === "HIDDEN", "profil masqué");
+    });
+    await a.etape("constat : profil masqué dans la liste « inviter » (#1173, comportement à décider)", async () => {
+      const p = await a.aller("zephyr", "/sessions/r-vote-privee/invites");
+      return /Masqu/.test(await p.locator("main").innerHTML()) ? "encore proposé" : "plus proposé";
     });
   } },
 
