@@ -6,7 +6,7 @@ import { findActiveMembership, hasCommunityRole } from "@/lib/community-access";
 import { isAdminUser } from "@/lib/admin-rules";
 import { isCommunityIsolationEnabled } from "@/lib/community-isolation";
 import { statsCommunityIdForSession } from "@/lib/community-stats";
-import { toWallClock, wallClockNow } from "@/lib/wallclock";
+import { toWallClock } from "@/lib/wallclock";
 import {
   finalizeVoiceIntervalAtCutoff,
   voiceCollectionCutoffForInterval,
@@ -74,7 +74,6 @@ export async function withdrawSessionVoiceConsent(sessionId: string, userId: str
     await tx.sessionVoicePresenceInterval.deleteMany({ where: { sessionId, userId } });
     await tx.sessionVoicePresenceConsent.delete({ where: { id: consent.id } });
 
-    const now = wallClockNow();
     const realNow = new Date();
     const activeConsents = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "SessionVoicePresenceConsent"
@@ -88,7 +87,7 @@ export async function withdrawSessionVoiceConsent(sessionId: string, userId: str
       // Its in-memory Gateway events can no longer persist; normal polling
       // closes the socket after this durable state is observed. Preserve an
       // already open gap so a later consent + fresh snapshot can resolve it.
-      await fenceSessionVoicePresenceLeasePreservingGap(tx, sessionId, now);
+      await fenceSessionVoicePresenceLeasePreservingGap(tx, sessionId, realNow);
     }
     return true;
   });
@@ -190,7 +189,7 @@ export async function storeSessionVoiceInterval(config: SessionVoiceConfig | nul
       FROM "SessionVoicePresenceControl" WHERE "sessionId" = ${config.sessionId} FOR SHARE
     `;
     const control = controls[0];
-    const now = wallClockNow();
+    const now = new Date();
     if (
       !control || control.leaseOwner !== config.workerId || control.generation !== config.generation ||
       !control.leaseExpiresAt || control.leaseExpiresAt <= now

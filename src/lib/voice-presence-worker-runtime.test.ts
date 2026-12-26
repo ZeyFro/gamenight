@@ -275,6 +275,27 @@ describe("voice presence worker runtime (synthetic Prisma and Gateway only)", ()
     expect(processLike.once).toHaveBeenCalledWith("SIGTERM", expect.any(Function));
   });
 
+  it.each([
+    ["hiver", "2031-01-15T20:00:00.000Z"],
+    ["été", "2031-07-15T20:00:00.000Z"],
+  ])("enregistre la reprise en instant réel, comme le début de la lacune (%s)", async (_saison, instant) => {
+    mocks.sessionFindMany.mockResolvedValue([{
+      id: "session-heure",
+      voicePresenceConsents: [{ id: "consent-1" }],
+      community: { slug: "community-a", discordGuildId: "123456789012345678", channelConfigs: [{ discordChannelId: "456789012345678901" }] },
+    }]);
+    mocks.markGapRecovered.mockReset().mockResolvedValue([]);
+    mocks.createSessionVoiceCollector.mockReturnValue({ start: vi.fn(), stop: vi.fn() });
+    const runtime = await startVoicePresenceWorkerRuntime(
+      { token: "synthetic-token", pollIntervalMs: 15_000 },
+      { processLike: { once: vi.fn(), removeListener: vi.fn() }, onFatal: vi.fn() },
+    );
+    mocks.createSessionVoiceCollector.mock.calls[0][1].onGapRecovered(Date.parse(instant));
+    await vi.waitFor(() => expect(mocks.markGapRecovered).toHaveBeenCalledOnce());
+    expect(mocks.markGapRecovered.mock.calls[0][3]).toEqual(new Date(instant));
+    await runtime.stop();
+  });
+
   it("uses the configured default guild only for the default community", async () => {
     process.env.DISCORD_BOT_GUILD_ID = "123456789012345678";
     mocks.sessionFindMany.mockResolvedValue([{
