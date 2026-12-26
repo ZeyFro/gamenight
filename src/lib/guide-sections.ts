@@ -59,7 +59,7 @@ export function featureSections(env: Env = process.env): GuideSection[] {
   const sections: (GuideSection | false)[] = [
     on("ASSISTANT_ENABLED") && { icon: "✨", title: "Assistant", lines: [
       "Écris ce que tu veux faire avec tes mots : « à quoi on joue à 4 ce soir ? », « soirée vendredi 21h avec Paul ».",
-      "Rien n’est créé tant que tu n’as pas appuyé sur le bouton de confirmation.",
+      "Sur le site, rien n’est créé tant que tu n’as pas appuyé sur le bouton de confirmation.",
     ] },
     cards && { icon: "🃏", title: "Cartes", lines: [
       "Ouvre tes boosters dans Cartes, puis complète ton album jeu par jeu.",
@@ -81,7 +81,7 @@ export function featureSections(env: Env = process.env): GuideSection[] {
     ] },
     on("MINI_GAMES_ENABLED") && { icon: "🧠", title: "Mini-jeux", lines: [
       "Un quiz de 5 questions par jour, le même pour tout le serveur.",
-      "Défie un pote en duel avec trois cartes de ta collection.",
+      ...(on("TCG_ENABLED") ? ["Défie un pote en duel avec trois cartes de ta collection."] : []),
     ] },
     on("FACTION_WAR_ENABLED") && v6 && { icon: "🚩", title: "Guerre des factions", lines: [
       "Chaque mois, les familles s’affrontent avec les missions, soirées et étages de leurs membres.",

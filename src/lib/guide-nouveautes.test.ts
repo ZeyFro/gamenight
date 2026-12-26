@@ -29,3 +29,16 @@ describe("guide : nouvelles fonctions", () => {
     expect(cartes.lines.join(" ")).not.toContain("Échange");
   });
 });
+
+describe("guide : phrases justes (#1161)", () => {
+  const lignes = (env: Record<string, string>, title: string) => featureSections(env).find((section) => section.title === title)!.lines.join(" ");
+
+  it("la confirmation obligatoire vaut pour le site seulement (Discord sait créer directement)", () => {
+    expect(lignes(TOUT, "Assistant")).toContain("Sur le site, rien n’est créé");
+  });
+
+  it("le duel n'est montré qu'avec les cartes allumées", () => {
+    expect(lignes(TOUT, "Mini-jeux")).toContain("duel");
+    expect(lignes({ ...TOUT, TCG_ENABLED: "" }, "Mini-jeux")).not.toContain("duel");
+  });
+});
