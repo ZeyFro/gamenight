@@ -80,6 +80,30 @@ export const defaultAccountBlobOps: AccountBlobOps = {
   },
 };
 
+/** La base est en retard sur le code (migration en cours, ou retour arrière SQL) : rien n'a été touché. */
+export class AccountSchemaOutdatedError extends Error {
+  constructor(readonly missing: string[]) {
+    super(`Base en retard sur le code, suppression de compte refusée : ${missing.slice(0, 5).join(", ")}`);
+    this.name = "AccountSchemaOutdatedError";
+  }
+}
+
+/**
+ * Toutes les tables et colonnes attendues par le code existent. Sinon la transaction échouerait APRÈS la suppression des fichiers,
+ * irréversible : le compte resterait, sans sa bannière ni ses photos.
+ */
+async function assertSchemaUpToDate(): Promise<void> {
+  const rows = await prisma.$queryRaw<{ name: string }[]>`SELECT table_name || '.' || column_name AS "name" FROM information_schema.columns WHERE table_schema = current_schema()`;
+  const present = new Set(rows.map((row) => row.name));
+  const missing = Prisma.dmmf.datamodel.models.flatMap((model) =>
+    model.fields
+      .filter((field) => field.kind === "scalar" || field.kind === "enum")
+      .map((field) => `${model.dbName ?? model.name}.${field.dbName ?? field.name}`)
+      .filter((name) => !present.has(name))
+  );
+  if (missing.length > 0) throw new AccountSchemaOutdatedError(missing);
+}
+
 type DeleteManyDelegate = { deleteMany(args: { where: Record<string, unknown> }): Promise<{ count: number }> };
 
 function delegateOf(tx: Prisma.TransactionClient, model: string): DeleteManyDelegate {
@@ -138,8 +162,7 @@ export async function deleteAccount(
   const lastMemberTeams = await listLastMemberTeams(user.id);
   let dissolvedTeams: LastMemberTeam[] = [];
 
-  // Migration du journal absente : l'erreur Prisma remonte ICI, avant toute suppression de fichier.
-  await prisma.accountDeletionLog.findFirst({ select: { id: true } });
+  await assertSchemaUpToDate();
 
   // Annonces « recherche de joueurs » relayées sur le forum (D3) : leurs fils sont SUPPRIMÉS par la file (événement portant le fil, la ligne
   // disparaît juste après). Aucun appel Discord ici. Échec RÉESSAYABLE de la mise en file = refus, base intacte ; échec PERMANENT (aucun
@@ -220,10 +243,13 @@ export async function deleteAccount(
       add("XpAdjustment.adminName", await tx.$executeRaw`UPDATE "XpAdjustment" SET "adminName" = ${ANONYMOUS_NAME} WHERE "adminId" = ${user.id}`);
 
       // Pseudo et identifiant Discord cités dans les textes d'AUTRES lignes (notifications reçues par d'autres membres, etc.).
-      for (const { table, columns } of TEXT_SCRUB_COLUMNS) {
+      for (const { table, columns, max } of TEXT_SCRUB_COLUMNS) {
         for (const column of columns) {
           for (const needle of needles) {
-            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME}) WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
+            const replaced = Prisma.sql`replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME})`;
+            const limit = max?.[column];
+            const value = limit ? Prisma.sql`left(${replaced}, ${limit}::int)` : replaced;
+            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = ${value} WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
             add(`${table}.${column}`, count);
           }
         }
