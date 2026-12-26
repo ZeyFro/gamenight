@@ -13,6 +13,7 @@ const { db, stats } = vi.hoisted(() => {
     },
     communityMemberCosmetic: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []), create: vi.fn() },
     xpEvent: { create: vi.fn() },
+    profileEntitlement: { findMany: vi.fn(async () => []) },
   };
   return { db, stats };
 });
@@ -75,6 +76,7 @@ describe("boutique : solde distinct de la progression", () => {
       communityMemberStats: { createMany: vi.fn(), findUniqueOrThrow: vi.fn(async () => ({ xpBalance: 1_000 })), update: vi.fn() },
       communityMemberCosmetic: { findUnique: vi.fn(async () => null), create: vi.fn() },
       xpEvent: { create: vi.fn() },
+      profileEntitlement: { findMany: vi.fn(async () => []) },
     });
     const tx = fresh();
     db.$transaction.mockImplementation(async (callback) => callback(tx));
