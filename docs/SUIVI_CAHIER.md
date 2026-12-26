@@ -1,5 +1,26 @@
 # Suivi : tout vert dans les cahiers
 
+## Point du 26/12/2026, 19 h 55 UTC
+
+Le reste de cette page date du 25/12 : ses SHA sont dépassés, les têtes à jour sont celles des PR. Rien n’est fusionné.
+
+| Lot | État | PR principales |
+|---|---|---|
+| 1 Menu | codé, CI verte | #1066 |
+| 2 Défauts connus | codé, CI verte | #1071 #1074 #1136 #1062 |
+| 3 Cahier | codé, CI verte | #1083 #1105 #1128 #1139 #1143 #1145 |
+| 4 Import des cartes | codé, CI verte | #1036 #1110 |
+| 5 Serveur maison | codé, CI verte, rien essayé sur le vrai serveur | #1045 #1048 #1052 #1053 #1135 #1182 |
+| 6 Qualité V6 | codé, CI verte | #1114 #1121 #1124 #1126 #1141 #1146 #1147 |
+| 7 Lancement | codé, rien publié | #1094 #1102 |
+| 8 Visuels | à valider par Maxime | #1200 (ne pas fusionner) |
+
+Répétition de Claude Code A (#1180, toutes les PR réunies) : CI verte sur b685ece2.
+
+En cours : issues [Recette] #1205, #1206, #1216, #1217, #1218.
+
+À décider par Maxime : #1151 (avant d’allumer la bascule), #1173 (comportement gardé).
+
 Refait le 25/12/2026 sur `claude/tout-reuni` (jamais fusionnée dans `main`). Une ligne par ligne des deux cahiers. Le vert se donne après l'essai en production par Maxime ; la source de vérité reste [ETAT.md](ETAT.md), non modifié ici.
 
 États : `sur main` · `PR` (codé, non fusionné) · `hors périmètre` · `non vérifié`. SHA : tête de la PR réunie, ou `main 8e5ab561`.
