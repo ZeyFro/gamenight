@@ -14,6 +14,7 @@ import type { MissionSummary } from "@/lib/missions/mission-service";
 import { plural } from "@/lib/plural";
 import { CARDS_SOON } from "@/lib/tcg/booster-rules";
 import { instantSessionPrefillHref } from "@/lib/tonight-rules";
+import { V6AskBar } from "./V6AskBar";
 import { Cover } from "./V6Cover";
 import { V6Photo, V6PortraitPhoto } from "./V6Photo";
 import { V6Votes, type HomeProposal } from "./V6Votes";
@@ -51,6 +52,8 @@ export interface V6HomeProps {
   /** `null` : missions éteintes. */
   missions: MissionSummary | null;
   news: HomeNews[];
+  /** L'assistant est allumé : sa barre s'affiche sous la bannière. */
+  assistant?: boolean;
   /** Nouveauté publique la plus récente, pour éteindre la pastille du menu. */
   newsLatestAt: string | null;
   /** Blocs de l'accueil actuel sans équivalent dans la maquette. */
@@ -60,7 +63,7 @@ export interface V6HomeProps {
 const FRIENDS_SHOWN = 12;
 
 /** Accueil V6 : bannière, prochaine soirée, joueurs dispos, puis le reste. Deux colonnes de même hauteur, jamais de trou. */
-export function V6Home({ viewerId, identity, session, availability, boosters, missions, news, newsLatestAt, children }: V6HomeProps) {
+export function V6Home({ viewerId, identity, session, availability, boosters, missions, news, newsLatestAt, assistant, children }: V6HomeProps) {
   const { count, friends, games, iAmAvailable } = availability;
   const tonightHref = friends ? "/ce-soir" : "/disponibilites";
   return (
@@ -72,6 +75,8 @@ export function V6Home({ viewerId, identity, session, availability, boosters, mi
           <ButtonLink href={tonightHref} prefetch={false}>{iAmAvailable ? <>✓ Tu es dispo<span className="sr-only"> : modifier ou retirer</span></> : "Je suis dispo"}</ButtonLink>
         </div>
       </TowerHero>
+
+      {assistant && <V6AskBar />}
 
       <div className="v6-home">
         <div className="v6-stack">

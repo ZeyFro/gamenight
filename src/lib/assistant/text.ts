@@ -1,6 +1,8 @@
 /** Texte de l'assistant : règles pures, sans base ni réseau. Rien n'est conservé ni journalisé. */
 
 export const ASSISTANT_MAX_LENGTH = 300;
+/** Demande tapée sur l'accueil : passée par `sessionStorage`, pour que la phrase n'entre jamais dans l'adresse. */
+export const ASSISTANT_PREFILL_KEY = "gn-assistant-demande";
 
 /** Mentions, émojis et salons Discord (`<@123>`, `<:nom:1>`) : l'identifiant est lu à part, le reste ignoré. */
 const DISCORD_TOKEN = /<(?:@[!&]?|#|a?:\w{1,40}:)\d{1,25}>/g;

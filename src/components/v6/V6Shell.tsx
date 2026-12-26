@@ -39,7 +39,7 @@ export interface V6ShellProps {
 
 export function V6Shell({ identity, balance, missionsReady, features, appearance, whatsNewLatestAt, switcher, communityId, tools, footer, mainId, children }: V6ShellProps) {
   const pathname = usePathname();
-  const active = v6Current(pathname);
+  const active = v6Current(pathname, features);
   const { play, mine, mobile, mobileMore } = v6Nav(features);
   const badge = (href: string) => href === "/" && <WhatsNewBadge latestAt={whatsNewLatestAt} />;
   const link = ({ href, label, icon: Icon }: V6Link) => <Link key={href} href={href} className="gn-nav-link relative" aria-current={active === href ? "page" : undefined}><Icon className="h-5 w-5 shrink-0" /><span>{label}</span>{href === "/missions" && missionsReady && <i className="v6-dot"><span className="sr-only">Un coffre à ouvrir</span></i>}{badge(href)}<LinkPending /></Link>;
@@ -59,13 +59,13 @@ export function V6Shell({ identity, balance, missionsReady, features, appearance
         {tools}
       </header>
       <main id={mainId} tabIndex={mainId ? -1 : undefined} className="v6-main flex flex-col focus:outline-none">
-        {/* Les onglets « Moi » ne sont pas sur le profil de la maquette : « Plus » mène à ces pages. */}
-        {pathname !== "/profil" && <SectionTabs notifications={features.notifications} tower={features.tower} />}
+        {/* Les onglets « Moi » ne sont pas sur le profil de la maquette : ils n'y paraissent que pour mener au Bilan. */}
+        {(pathname !== "/profil" || features.recap) && <SectionTabs {...features} />}
         {children}
       </main>
       {footer && <div className="v6-foot">{footer}</div>}
       <nav aria-label="Navigation principale" className="v6-bottom lg:hidden">{mobile.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className="relative" aria-current={active === href ? "page" : undefined}><Icon className="h-5 w-5" /><span>{label}</span>{badge(href)}<LinkPending /></Link>)}
-        <V6More key={communityId ?? "none"} features={features} appearance={appearance} className="relative" active={v6PlusActive(pathname, features)} main={mobileMore} missionsReady={missionsReady} switcher={switcher} />
+        <V6More key={communityId ?? "none"} features={features} appearance={appearance} className="relative" active={v6PlusActive(pathname, features)} main={mobileMore} current={active} missionsReady={missionsReady} switcher={switcher} />
       </nav>
     </>
   );

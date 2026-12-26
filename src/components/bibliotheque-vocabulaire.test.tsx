@@ -94,3 +94,15 @@ describe("(e) la poubelle demande confirmation avant de retirer le jeu", () => {
     expect(grid).not.toContain("action={removeUserGame}");
   });
 });
+
+describe("onglet Mini-jeux de « Jeux »", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([["", "true", false], ["true", "", false], ["true", "true", true]])("V6=%j, mini-jeux=%j : onglet %s", (v6, miniGames, shown) => {
+    vi.stubEnv("V6_ENABLED", v6);
+    vi.stubEnv("NEW_DESIGN_ENABLED", "true");
+    vi.stubEnv("MINI_GAMES_ENABLED", miniGames);
+    const { container } = render(<LibraryTabs active="perso" />);
+    expect(Boolean(container.querySelector('a[href="/mini-jeux"]'))).toBe(shown);
+  });
+});

@@ -6,7 +6,7 @@ import { askAssistantAction } from "@/app/assistant/actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import type { SessionDraft } from "@/lib/assistant/parse";
 import type { AssistantReply } from "@/lib/assistant/service";
-import { ASSISTANT_MAX_LENGTH } from "@/lib/assistant/text";
+import { ASSISTANT_MAX_LENGTH, ASSISTANT_PREFILL_KEY } from "@/lib/assistant/text";
 import { AssistantDraft, type AssistantFormData } from "./AssistantDraft";
 
 const EXAMPLES = ["À quoi on joue ce soir ?", "Soirée vendredi 21h", "Comment ajouter mes jeux ?"];
@@ -19,6 +19,19 @@ export function AssistantView({ initialDraft, initialError, form }: { initialDra
   });
   const [pending, startTransition] = useTransition();
   const result = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  // Demande tapée sur l'accueil : le champ est rempli et prend le focus, mais rien n'est envoyé.
+  useEffect(() => {
+    const saved = sessionStorage.getItem(ASSISTANT_PREFILL_KEY);
+    if (!saved) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `sessionStorage` n'existe pas au rendu serveur.
+    setText(saved.slice(0, ASSISTANT_MAX_LENGTH));
+    input.current?.focus();
+    // Effacée après coup seulement : le fondu entre deux pages monte la nouvelle page deux fois, et la seconde doit encore la lire.
+    const forget = setTimeout(() => sessionStorage.removeItem(ASSISTANT_PREFILL_KEY), 1000);
+    return () => clearTimeout(forget);
+  }, []);
 
   // Une nouvelle réponse reçoit le focus : le clavier et le lecteur d'écran continuent là où il se passe quelque chose.
   useEffect(() => { if (answer.id) result.current?.focus(); }, [answer.id]);
@@ -54,7 +67,7 @@ export function AssistantView({ initialDraft, initialError, form }: { initialDra
         <form onSubmit={submit} className="v6-ask flex flex-col gap-2">
           <label htmlFor="assistant-text">Que veux-tu faire ?</label>
           <div className="v6-ask-row flex flex-wrap gap-2">
-            <input id="assistant-text" className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base" type="text" value={text} onChange={(event) => setText(event.target.value)} maxLength={ASSISTANT_MAX_LENGTH} required autoComplete="off" enterKeyHint="send" placeholder="Soirée Valheim vendredi 21h avec Paul" />
+            <input ref={input} id="assistant-text" className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base" type="text" value={text} onChange={(event) => setText(event.target.value)} maxLength={ASSISTANT_MAX_LENGTH} required autoComplete="off" enterKeyHint="send" placeholder="Soirée Valheim vendredi 21h avec Paul" />
             <Button type="submit" variant="primary" disabled={pending}>{pending ? "Je regarde…" : "Demander"}</Button>
           </div>
         </form>

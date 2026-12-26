@@ -90,8 +90,11 @@ export interface SectionTab {
   href: string;
   label: string;
   /** Onglet affiché seulement quand son interrupteur est allumé. */
-  requires?: "notifications";
+  requires?: "notifications" | "factions" | "missions" | "pass" | "recap";
 }
+
+/** Interrupteurs qui ajoutent des onglets. Sans valeur (ancien menu) : aucun onglet de plus. */
+export type TabFlags = { notifications: boolean; tower: boolean } & Partial<Record<"factions" | "missions" | "pass" | "recap", boolean>>;
 
 /**
  * Onglets des sections qui regroupent plusieurs pages. Affichés seulement sur
@@ -110,22 +113,32 @@ export const SECTION_TABS: readonly { id: string; label: string; tabs: readonly 
     { href: "/classement", label: "Classement" },
     { href: "/saisons", label: "Saisons" },
     { href: "/ascension", label: "Ascension" },
+    { href: "/factions", label: "Factions", requires: "factions" },
+  ] },
+  { id: "missions", label: "Missions", tabs: [
+    { href: "/missions", label: "Missions", requires: "missions" },
+    { href: "/pass", label: "Pass de saison", requires: "pass" },
   ] },
   { id: "moi", label: "Moi", tabs: [
     { href: "/profil", label: "Profil" },
     { href: "/potes", label: "Potes" },
     { href: "/equipes", label: "Familles" },
     { href: "/notifications", label: "Notifications", requires: "notifications" },
+    { href: "/bilan", label: "Bilan", requires: "recap" },
   ] },
 ];
 
 /** Section dont un onglet est exactement la page courante (sinon aucune barre). */
-export function sectionTabsFor(pathname: string, flags: { notifications: boolean; tower: boolean }) {
-  const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+export function sectionTabsFor(pathname: string, flags: TabFlags) {
+  const trimmed = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  // `/bilan/2026` est le même onglet que `/bilan`.
+  const path = /^\/bilan\/\d{4}$/.test(trimmed) ? "/bilan" : trimmed;
   const section = SECTION_TABS.find(({ tabs }) => tabs.some(({ href }) => href === path));
   if (!section) return null;
   // Sans l'interrupteur Tower, la section Tower n'est pas annoncée : ses pages restent directes.
   if (section.id === "tower" && !flags.tower) return null;
-  const tabs = section.tabs.filter((tab) => tab.requires !== "notifications" || flags.notifications);
+  const tabs = section.tabs.filter((tab) => !tab.requires || flags[tab.requires]);
+  // Un onglet éteint, ou resté seul (sa page est alors une entrée du menu) : pas de barre.
+  if (tabs.length < 2 || !tabs.some(({ href }) => href === path)) return null;
   return { ...section, tabs, active: path };
 }
