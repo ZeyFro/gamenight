@@ -75,19 +75,41 @@ if command -v "$SYSTEMCTL" >/dev/null; then
   fi
 fi
 
-# État gardé entre deux passages : alerte = 1 si une panne a été annoncée.
-alerte=0 echecs=0 succes=0 envoye=0
+# Nom court et stable de chaque problème : un chiffre qui bouge (disque, code HTTP) n'en fait pas un nouveau.
+cles=" "
+for p in "${problemes[@]}"; do
+  case "$p" in
+    "le site"*) cles+="site " ;;
+    disque*) cles+="disque " ;;
+    "tâches en échec : "*) for t in ${p#*: }; do cles+="tache:$t "; done ;;
+    *) cles+="taches-illisibles " ;;
+  esac
+done
+
+# État gardé entre deux passages : alerte = 1 si une panne a été annoncée ; puis les problèmes déjà annoncés et ceux
+# du passage précédent.
+alerte=0 echecs=0 succes=0 envoye=0 dits= avant=
 mkdir -p "$(dirname "$ETAT")"
-[ -r "$ETAT" ] && read -r alerte echecs succes envoye < "$ETAT" || true
+[ -r "$ETAT" ] && { read -r alerte echecs succes envoye; IFS= read -r dits; IFS= read -r avant; } < "$ETAT" || true
+# Un problème absent depuis deux passages est oublié : s'il revient, il sera annoncé de nouveau.
+garder=" "
+for c in $dits; do [[ "$cles $avant " != *" $c "* ]] || garder+="$c "; done
+dits=$garder
+# Nouveau = jamais annoncé, et vu assez de fois de suite.
+nouveau=0
+for c in $cles; do
+  [[ $dits == *" $c "* ]] || { [ "$seuil" -gt 1 ] && [[ " $avant " != *" $c "* ]]; } || nouveau=1
+done
 maintenant=${GN_MAINTENANT:-$(date +%s)}
 
 if [ "${#problemes[@]}" -gt 0 ]; then
   echecs=$((echecs + 1)) succes=0
   printf 'sonde : problème (%s)\n' "${problemes[@]}"
-  if [ "$echecs" -ge "$seuil" ] && { [ "$alerte" = 0 ] || [ $((maintenant - envoye)) -ge "$rappel" ]; }; then
+  if [ "$echecs" -ge "$seuil" ] && { [ "$alerte" = 0 ] || [ "$nouveau" = 1 ] || [ $((maintenant - envoye)) -ge "$rappel" ]; }; then
     titre="GameNight : problème sur le serveur"
     [ "$alerte" = 0 ] || titre="GameNight : le problème continue"
-    if envoyer "$titre$(printf '\n- %s' "${problemes[@]}")"; then alerte=1 envoye=$maintenant; else echo "sonde : envoi Telegram impossible, nouvel essai au prochain passage" >&2; fi
+    [ "$alerte" = 0 ] || [ "$nouveau" = 0 ] || titre="GameNight : nouveau problème sur le serveur"
+    if envoyer "$titre$(printf '\n- %s' "${problemes[@]}")"; then alerte=1 envoye=$maintenant dits=$cles; else echo "sonde : envoi Telegram impossible, nouvel essai au prochain passage" >&2; fi
   fi
 else
   echecs=0 succes=$((succes + 1))
@@ -96,4 +118,4 @@ else
     if envoyer "GameNight : retour à la normale."; then alerte=0; else echo "sonde : envoi Telegram impossible, nouvel essai au prochain passage" >&2; fi
   fi
 fi
-echo "$alerte $echecs $succes $envoye" > "$ETAT"
+printf '%s\n%s\n%s\n' "$alerte $echecs $succes $envoye" "$dits" "$cles" > "$ETAT"
