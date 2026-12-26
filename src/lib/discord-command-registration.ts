@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 // Logique partagée avec le script `scripts/register-tower-guild-commands.mjs` (aucun effet de bord à l'import).
-import { prepareManifest, registerCommands } from "../../scripts/discord-command-registration.mjs";
+import { openCommands, prepareManifest, registerCommands } from "../../scripts/discord-command-registration.mjs";
 import manifestRaw from "../../scripts/discord-commands.json";
 
 /**
@@ -53,7 +53,7 @@ export async function runCommandRegistration(
   fetchImpl: typeof fetch = fetch,
   timing: { sleep?: (ms: number) => Promise<void>; now?: () => number } = {}
 ): Promise<RegistrationReport> {
-  const commands = prepareManifest(manifestRaw as object[]);
+  const commands = prepareManifest(openCommands(manifestRaw, env));
   const result = await registerCommands({ mode, commands, env, fetchImpl, ...timing });
   const failure = result.failure;
   return {

@@ -181,6 +181,14 @@ describe("boutique V6", () => {
     expect(screen.getByText(/Ta bannière importée passe devant/)).toBeTruthy();
   });
 
+  // Téléphone : sous l’essayage collé en haut, tout ce qui est dans le rayon finit caché. Le compte à rebours est au-dessus.
+  it("« Nouvelle sélection dans… » est dans l’en-tête, hors de portée de l’aperçu collé", () => {
+    show();
+    const countdown = screen.getByText(/Nouvelle sélection dans/);
+    expect(countdown.closest("header.v6-title")).toBeTruthy();
+    expect(countdown.closest(".v6-studio")).toBeNull();
+  });
+
   // Le rendu réel (halo entier, six onglets visibles) se vérifie au navigateur ; ici, on garde les surcharges de v6.css.
   it("la case ne confine pas sa peinture, l'image si ; onglets en rangées de trois quand le rayon est étroit", () => {
     const css = readFileSync("src/components/v6/v6-boutique.css", "utf8");
@@ -191,4 +199,35 @@ describe("boutique V6", () => {
     expect(document.querySelectorAll(".v6-tiles > li:not(.v6-shop-item)")).toHaveLength(0);
     expect(document.querySelector(".v6-shelf .v6-tabs")).toBeTruthy();
   });
+});
+
+describe("aperçu de la boutique sur téléphone", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
+  });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("se réduit une fois collé en haut et défilé, puis reprend sa taille en remontant", () => {
+    show();
+    const aside = screen.getByRole("complementary", { name: "Essayage" });
+    let top = 300;
+    Object.defineProperty(aside, "offsetHeight", { get: () => (aside.hasAttribute("data-compact") ? 64 : 200) });
+    aside.parentElement!.getBoundingClientRect = () => ({ top } as DOMRect);
+    const scrollTo = (value: number) => { top = value; fireEvent.scroll(window); };
+    scrollTo(72); // vient de se coller : encore en grand
+    expect(aside.hasAttribute("data-compact")).toBe(false);
+    scrollTo(-100);
+    expect(aside.hasAttribute("data-compact")).toBe(true);
+    // La place libérée est rendue au rayon : la page ne saute pas.
+    expect(aside.parentElement!.style.getPropertyValue("--v6-try-freed")).toBe("136px");
+    scrollTo(72);
+    expect(aside.hasAttribute("data-compact")).toBe(false);
+    expect(aside.parentElement!.style.getPropertyValue("--v6-try-freed")).toBe("0px");
+  });
+});
+
+it("téléphone : pas d'ancrage de défilement dans la boutique, sinon la page revient en boucle quand l'essayage se réduit", () => {
+  // jsdom ne fait pas défiler : la règle est gardée ici, le comportement a été essayé dans Chromium (molette et doigt).
+  expect(readFileSync("src/components/v6/v6-boutique.css", "utf8")).toContain("html.gn-v5 .v6-studio { overflow-anchor: none; }");
 });

@@ -38,10 +38,13 @@ const percent = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const number = new Intl.NumberFormat("fr-FR");
 const plural = (count: number, word: string) => `${number.format(count)} ${word}${count > 1 ? "s" : ""}`;
 
-export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: BoosterScreen; renderedAt: Date; soundEnabled: boolean }) {
+export function BoosterRoom({ screen, renderedAt, soundEnabled, spectacle = false }: { screen: BoosterScreen; renderedAt: Date; soundEnabled: boolean; spectacle?: boolean }) {
   const router = useRouter();
   const sound = useBoosterPreference("sound", soundEnabled);
   const shake = useBoosterPreference("shake", true);
+  const anim = useBoosterPreference("anim", true);
+  /** Sans le réglage (interrupteur éteint), une ancienne préférence gardée sur l'appareil ne compte pas. */
+  const still = spectacle && !anim;
   const [opening, setOpening] = useState<Opening | null>(null);
   const [busy, setBusy] = useState<"open" | "buy" | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -80,7 +83,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
   async function open(torn: boolean, again = false) {
     if (status.current !== (again ? "showing" : "idle")) return;
     status.current = "pending";
-    const next = sound ? createAudio() : null;
+    const next = sound && !still ? createAudio() : null;
     setBusy("open");
     setOpenError(null);
     setBuyMessage(null);
@@ -164,13 +167,14 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
         <div className={styles.console}>
           <p className={styles.tag}>The Tower <span aria-hidden="true">✦</span> Collection</p>
           <h2 id="booster-titre" ref={title} tabIndex={-1}>Booster de la Tour</h2>
-          <p className={styles.stock}>{screen.cardsPerBooster} cartes · <strong>{screen.boosters === 0 ? "Aucun booster" : `${plural(screen.boosters, "booster")} à ouvrir`}</strong></p>
+          <p className={styles.stock}>{screen.cardsPerBooster} cartes · <strong>{screen.boosters === 0 ? "Aucun booster" : `${plural(screen.boosters, "booster")} ${screen.cardsAvailable ? "à ouvrir" : "en réserve"}`}</strong></p>
           <button ref={openButton} type="button" className={styles.ignite} disabled={cannotOpen} onClick={() => void open(false)}>
             {waiting ? "Ouverture…" : "Ouvrir un booster"} <span aria-hidden="true">→</span>
           </button>
           {openBlocker ? <p className={styles.blocked}>{openBlocker.message}</p> : <p className={styles.tip}>Ou glisse sur le sachet pour le déchirer.</p>}
           <p role="alert" className={styles.error}>{opening ? null : openError}</p>
           <div className={styles.toggles}>
+            {spectacle && <PreferenceToggle name="anim" label="Animation" checked={anim} />}
             <PreferenceToggle name="sound" label="Sons" checked={sound} />
             <PreferenceToggle name="shake" label="Secousses" checked={shake} />
           </div>
@@ -188,7 +192,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
           <Button type="button" variant="primary" fullWidthOnMobile disabled={buyBlocker !== null || busy !== null} onClick={() => void buy()}>
             {busy === "buy" ? "Achat…" : `Acheter pour ${number.format(screen.price)} XP`}
           </Button>
-          {buyBlocker && <p className="text-sm text-muted">{buyBlocker.message}</p>}
+          {buyBlocker && !buyMessage?.failed && <p className="text-sm text-muted">{buyBlocker.message}</p>}
           <p role="status" className={buyMessage ? `text-sm ${buyMessage.failed ? "text-destructive-hover" : "text-foreground"}` : "sr-only"}>{buyMessage?.text}</p>
           <p className="border-t border-border pt-4 text-sm text-muted">
             <strong className="block text-foreground">Booster gratuit du jour : {screen.freeBoosterToday === "obtained" ? "reçu" : "pas encore"}</strong>
@@ -219,6 +223,8 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
           torn={opening.torn}
           audio={opening.audio}
           shake={shake}
+          spectacle={spectacle}
+          still={still}
           pending={waiting}
           error={openError}
           onAgain={() => void open(false, true)}

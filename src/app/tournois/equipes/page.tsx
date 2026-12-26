@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { pageMetadata } from "@/lib/page-title";
 import { TOURNAMENT_QUOTA_ERROR_KEY, TOURNAMENT_QUOTA_MESSAGE } from "@/lib/creation-quota";
 import { createTeamTournamentAction } from "./actions";
+import { CreationForm } from "@/components/CreationForm";
 
 export const metadata = pageMetadata("Tournois de familles");
 
@@ -27,12 +28,12 @@ export default async function TeamTournamentsPage({ searchParams }: { searchPara
   if (!user) redirect("/");
   const communityId = await getTournamentTeamsCommunityId(user.id);
   if (!communityId) {
-    return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">🏆 Tournois de familles</h1><Card className="text-sm text-muted">Les tournois de familles ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/tournois">← Tournois</Link></main>;
+    return <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">🏆 Tournois de familles</h1><Card className="text-sm text-muted">Les tournois de familles ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/tournois">← Tournois</Link></div>;
   }
   const [{ result }, tournaments, games] = await Promise.all([searchParams, listTeamTournaments(user.id, communityId), listTournamentGames()]);
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <Link href="/tournois" className="text-sm text-accent underline-offset-4 hover:underline">← Tournois</Link>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">🏆 Tournois de familles</h1>
@@ -41,7 +42,7 @@ export default async function TeamTournamentsPage({ searchParams }: { searchPara
       {result && RESULT_MESSAGES[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULT_MESSAGES[result]}</p>}
 
       <Card>
-        <form action={createTeamTournamentAction} className="flex flex-col gap-3">
+        <CreationForm action={createTeamTournamentAction} className="flex flex-col gap-3">
           <h2 className="font-semibold text-foreground">Organiser un tournoi de familles</h2>
           <label htmlFor="tt-name" className="text-sm font-medium">Nom</label>
           <input id="tt-name" name="name" required minLength={3} maxLength={80} className={inputClass} />
@@ -60,7 +61,7 @@ export default async function TeamTournamentsPage({ searchParams }: { searchPara
             <p className="text-xs text-muted">À l’échéance, le tournoi est lancé avec les familles inscrites (au moins 2) ; les inscriptions sont alors verrouillées.</p>
           </fieldset>
           <Button type="submit" variant="primary">Créer</Button>
-        </form>
+        </CreationForm>
       </Card>
 
       <section aria-labelledby="tt-list" className="grid gap-3">
@@ -74,6 +75,6 @@ export default async function TeamTournamentsPage({ searchParams }: { searchPara
           </Link>
         ))}
       </section>
-    </main>
+    </div>
   );
 }

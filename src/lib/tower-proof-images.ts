@@ -4,6 +4,7 @@ import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
 import { logger } from "@/lib/logger";
 import { registerTowerProofImage, registerPrecheck, unregisterTowerProofImage } from "@/lib/tower-challenges";
 import { checkTowerProofImage, type TowerProofImage } from "@/lib/tower-proof-images-shared";
+import { assertWritable } from "@/lib/read-only";
 
 /** Écritures et envois des images de preuve (voir `tower-proof-images-shared.ts` pour les règles et constantes). */
 export type AddTowerProofImageResult =
@@ -26,6 +27,7 @@ export async function addTowerProofImage(input: { communityId: string; userId: s
   const path = `tower-proofs/${input.communityId}/${input.attemptId}/${crypto.randomUUID()}`;
   let blobPath: string;
   try {
+    assertWritable("fichier");
     const blob = await put(path, file, { abortSignal: AbortSignal.timeout(EXTERNAL_UPLOAD_TIMEOUT_MS), access: "private", token, contentType: check.mime, addRandomSuffix: false });
     blobPath = blob.pathname;
   } catch (error) {

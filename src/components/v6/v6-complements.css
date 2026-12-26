@@ -1,0 +1,14 @@
+/* Compléments des cartes V6 : calendrier des sorties, jauge de recyclage, compteur de garantie. */
+html.gn-v5 .v6-releases { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0 32px; }
+html.gn-v5 .v6-releases li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--v6-line); }
+html.gn-v5 .v6-releases li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+html.gn-v5 .v6-releases small { display: block; font-size: 13px; color: var(--muted); }
+html.gn-v5 .v6-releases time { font-size: 14px; font-weight: 700; color: var(--accent); }
+html.gn-v5 .v6-release-soon { font-size: 14px; color: var(--muted); }
+html.gn-v5 .v6-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px 22px; }
+html.gn-v5 .v6-gauges p { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+html.gn-v5 .v6-gauges p span { font-variant-numeric: tabular-nums; }
+html.gn-v5 :is(.v6-gauges, .v6-pity) small { display: block; font-size: 13px; color: var(--muted); }
+html.gn-v5 .v6-gauge-bar { display: block; height: 8px; margin: 7px 0; border-radius: 9px; overflow: hidden; background: var(--v6-line); }
+html.gn-v5 .v6-gauge-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--rarity-ink, var(--gn-brand)); }
+html.gn-v5 .v6-pity h2 { margin-bottom: 6px; font-size: 19px; font-weight: 750; letter-spacing: -.02em; }

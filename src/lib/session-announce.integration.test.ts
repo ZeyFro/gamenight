@@ -178,8 +178,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
       const roulette = await db.roulette.create({
         data: {
           createdById: creatorId,
-          scheduledAt: new Date("2026-10-01T20:00:00.000Z"),
-          deadline: new Date("2026-09-30T20:00:00.000Z"),
+          // Dans le futur : une roulette dont la date est passée est annulée au lieu d'être tirée (#1108).
+          scheduledAt: new Date("2099-10-01T20:00:00.000Z"),
+          deadline: new Date("2099-09-30T20:00:00.000Z"),
         },
       });
       await db.rouletteEntry.createMany({

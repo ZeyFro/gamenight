@@ -123,10 +123,12 @@ export async function toggleVote(formData: FormData): Promise<ToggleVoteResult> 
     where: { proposalId_userId: { proposalId, userId: user.id } },
   });
 
-  if (existing) {
-    await prisma.vote.delete({ where: { id: existing.id } });
-  } else {
-    await prisma.vote.create({ data: { proposalId, userId: user.id } });
+  // Double envoi ou deux onglets (#1169) : l'écran dit l'état voulu (`voted`), répéter la même demande ne défait donc rien ; sans ce champ,
+  // on bascule. `deleteMany` et `skipDuplicates` : des requêtes simultanées qui lisent le même état ne donnent plus d'erreur 500.
+  const wanted = formData.get("voted");
+  if (wanted === "false" || (wanted !== "true" && existing)) {
+    await prisma.vote.deleteMany({ where: { proposalId, userId: user.id } });
+  } else if (!existing && (await prisma.vote.createMany({ data: [{ proposalId, userId: user.id }], skipDuplicates: true })).count) {
     // sourceId = proposalId (pas l'id du Vote) : un aller-retour
     // vote/dévote/revote sur la MÊME proposition ne doit pas re-créditer
     // l'XP à chaque fois (la contrainte unique sur XpEvent l'empêche déjà

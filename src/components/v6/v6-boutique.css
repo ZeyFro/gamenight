@@ -5,6 +5,11 @@ html.gn-v5 .v6-try:focus-visible { outline: 2px solid var(--accent); outline-off
 /* content-visibility sur la case rognerait sa bordure, son halo et son focus : il porte sur l'image, déjà fermée par overflow et de hauteur fixe */
 html.gn-v5 .v6-shop-item { position: relative; content-visibility: visible; }
 html.gn-v5 .v6-shop-item .v6-object { content-visibility: auto; }
+/* Rayon fermé par le grade (V08) : cadenas sur l'onglet, phrase au-dessus des objets */
+html.gn-v5 .v6-shelf .v6-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+html.gn-v5 .v6-shop-lock { flex: none; width: 13px; height: 13px; }
+html.gn-v5 .v6-shop-locked { padding: 11px 14px; border: 1px solid var(--v6-line); border-radius: 13px; }
+html.gn-v5 .v6-shop-locked b { color: var(--foreground); }
 /* Rayon trop étroit pour les six onglets sur une ligne : rangées de trois, sans défilement */
 html.gn-v5 .v6-shelf { container-type: inline-size; }
 @container (width < 524px) {
@@ -38,11 +43,32 @@ html.gn-v5 .v6-shop-badges input { flex: none; width: 18px; height: 18px; accent
 /* Cartes miniatures : la vraie bannière en bandeau, le thème reste visible dessous */
 html.gn-v5 .v6-object-card > .gn-identity-banner { position: absolute; inset: 0 0 auto; width: 100%; height: 46px; object-fit: cover; opacity: 1; mask-image: none; }
 html.gn-v5 .v6-object-card > :is(.aura-portrait, b) { position: relative; z-index: 1; }
+/* Ascenseur : dans la vignette, les portes s'ouvrent en boucle ; sans animation elles restent entrouvertes, pour qu'on reconnaisse l'objet */
+html.gn-v5 .v6-loop-entrance-lift .pc-doors i { animation-duration: 3.4s; animation-iteration-count: infinite; animation-direction: alternate; }
+html.gn-v5 .v6-object .pc-doors i { transform: translateX(-62%); }
+html.gn-v5 .v6-object .pc-doors i + i { transform: translateX(62%); }
 /* Petits téléphones : le bouton passe sous la carte, sur toute la largeur, pour garder le prix sur une ligne */
 @media (max-width: 860px) {
   html.gn-v5 .v6-action .gn-button { padding-inline: 4px; }
   /* Au clavier, en remontant : l’objet s’arrête sous l’essayage, collé en haut (environ 210 px). */
   html.gn-v5 .v6-shelf button { scroll-margin-top: 212px; }
+}
+/* Téléphone, essayage collé en haut et dépassé (data-compact posé par V6Studio) : une seule ligne, photo, pseudo, bouton. */
+@media (max-width: 860px) {
+  html.gn-v5 .v6-try.v6-card[data-compact] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+  /* L'ancrage de défilement retirait les pixels libérés : l'essayage se redépliait et la page revenait en boucle. */
+  html.gn-v5 .v6-studio { overflow-anchor: none; }
+  html.gn-v5 .v6-try[data-compact] ~ .v6-shelf { margin-top: var(--v6-try-freed); }
+  html.gn-v5 .v6-try[data-compact] .v6-try-card { float: none; width: auto; margin: 0; }
+  html.gn-v5 .v6-try[data-compact] .gn-identity { flex-direction: row; justify-content: flex-start; gap: 8px; height: 56px; padding: 0 6px; }
+  /* Marges : la place réservée à l'aura (le double de la photo) ne compte plus dans la ligne. */
+  html.gn-v5 .v6-try[data-compact] .gn-portrait { flex: none; zoom: .46; margin: -48px; }
+  html.gn-v5 .v6-try[data-compact] .gn-identity-name { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  html.gn-v5 .v6-try[data-compact] .gn-identity > p:not(.gn-identity-name) { display: none; }
+  html.gn-v5 .v6-try[data-compact] .v6-try-side { align-self: center; max-width: 150px; padding: 0; }
+  html.gn-v5 .v6-try[data-compact] :is(.v6-try-side > :not(.v6-action), .v6-action > p:not(.v6-hint), .v6-action > .v6-hint:not(:last-child)) { display: none; }
+  html.gn-v5 .v6-try[data-compact] .v6-action { display: block; }
+  html.gn-v5 .v6-try[data-compact] .v6-action .gn-button { clear: none; width: auto; margin: 0; }
 }
 @media (max-width: 374px) {
   html.gn-v5 .v6-try { display: flow-root; }

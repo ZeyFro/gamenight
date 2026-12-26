@@ -15,8 +15,11 @@ export async function listDrawableCards(db: Pick<Prisma.TransactionClient, "card
   return cards.filter((card) => !isExclusiveCard(card.metadata));
 }
 
-/** Même règle, sans charger le catalogue (équivalence gardée par `no-cards.integration.test.ts`). */
-export async function hasDrawableCard(db: Pick<Prisma.TransactionClient, "$queryRaw">): Promise<boolean> {
-  const rows = await db.$queryRaw<unknown[]>`SELECT 1 AS "ok" FROM "Card" c WHERE c."active" AND NOT ${IS_EXCLUSIVE} LIMIT 1`;
+/** Même règle, sans charger le catalogue (équivalence gardée par `no-cards.integration.test.ts`). `setCodes` : `null` = tous les jeux. */
+export async function hasDrawableCard(db: Pick<Prisma.TransactionClient, "$queryRaw">, setCodes: string[] | null = null): Promise<boolean> {
+  const rows = await db.$queryRaw<unknown[]>`
+    SELECT 1 AS "ok" FROM "Card" c
+    WHERE c."active" AND NOT ${IS_EXCLUSIVE} AND (${setCodes}::text[] IS NULL OR c."setCode" = ANY(${setCodes}::text[]))
+    LIMIT 1`;
   return rows.length > 0;
 }

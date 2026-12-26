@@ -8,6 +8,8 @@ import { clamp, ease, type OpeningRoute } from "./timeline";
 export interface Scene {
   draw(t: number, k: number, b: number, settled?: boolean): void;
   resize(scale?: number): void;
+  /** Acte du Sommet (`t` en secondes, `p` de 0 à 1) : la montagne, l'aurore, l'étoile, puis l'éclair qui mène à la révélation. */
+  summit(t: number, p: number): void;
   intro(elapsed: number, length: number, route: OpeningRoute): { label: string; lock: number; turn: number; out: number; rise: number };
 }
 
@@ -495,5 +497,52 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
                   : "Étage " + String(1 + Math.max(0, Math.floor(travel))).padStart(2, "0");
     return { label, lock, turn, out, rise };
   }
-  return { draw, resize, intro };
+  function summit(t: number, p: number) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#020108";
+    g.fillRect(0, 0, w, h);
+    g.translate(w / 2, h * 0.484);
+    g.scale(u, u);
+    g.globalCompositeOperation = "lighter";
+    const dawn = ease(p / 0.45),
+      rise = ease((p - 0.2) / 0.55),
+      flash = ease((p - 0.82) / 0.18),
+      peak = 0.45 - rise * 0.55;
+    // Aurore : sept rubans qui se lèvent derrière la montagne.
+    for (let i = 0; i < 7; i++) {
+      const points: number[] = [];
+      for (let x = -3.2; x <= 3.21; x += 0.4) points.push(x, -0.35 - i * 0.16 + Math.sin(x * 1.3 + t * 1.4 + i) * 0.14 + (1 - dawn) * 1.4);
+      stroke(points, rainbow[i], 0.07, 0.2 * dawn);
+      stroke(points, rainbow[i], 0.012, 0.65 * dawn);
+    }
+    // Poussière d'étoiles qui converge vers la cime.
+    for (let i = 0; i < 90; i++) {
+      const a = noise(i) * tau,
+        d = (1 - ((noise(i + 9) + t * 0.22) % 1)) * 2.8;
+      star(Math.cos(a) * d, peak - 0.5 + Math.sin(a) * d * 0.7, 0.012 + noise(i + 3) * 0.02, rainbow[i % 7], dawn * 0.8);
+    }
+    // La cime, noire, découpée sur la lueur.
+    g.globalCompositeOperation = "source-over";
+    g.beginPath();
+    const ridge = [-3.4, 6, -1.7, 0.85, -1.1, 1.05, -0.45, peak + 0.38, 0, peak, 0.35, peak + 0.42, 0.95, 0.78, 1.5, 0.62, 3.4, 6];
+    for (let i = 0; i < ridge.length; i += 2) g.lineTo(ridge[i], ridge[i + 1]);
+    g.fillStyle = "#05030f";
+    g.fill();
+    g.globalCompositeOperation = "lighter";
+    stroke(ridge, "#d9ccff", 0.011, 0.7 * dawn);
+    if (rise > 0) {
+      const top = peak - 0.5;
+      glow(0, top, 1.9 * rise, 0.05, "#fff8e8", rise);
+      glow(0, top, 0.05, 2.4 * rise, "#fff8e8", rise * 0.8);
+      glow(0, top, 0.9, 0.9, "#c68fff", rise * 0.75);
+      star(0, top, 0.09 + 0.2 * rise, "#ffffff", rise);
+      for (let i = 0; i < 3; i++) {
+        const q = (t * 0.55 + i / 3) % 1;
+        ellipse(0, top, q * 2.6, q * 2.6, rainbow[(i * 2) % 7], 0.012, rise * (1 - q) * 0.8);
+      }
+    }
+    if (flash > 0) glow(0, peak - 0.5, 4.6 * flash, 4.6 * flash, "#fff4ff", flash);
+    g.globalCompositeOperation = "source-over";
+  }
+  return { draw, resize, intro, summit };
 }

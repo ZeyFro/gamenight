@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { discordActivityRedirectTarget } from "@/lib/discord-activity-redirect";
-import { hasAdminAccess } from "@/lib/admin";
+import { hasAdminAccess, hasTowerModerationAccess } from "@/lib/admin";
 import { DISCORD_ACTIVITY_FRAME_ANCESTORS } from "@/lib/discord-activity-origin";
 
 /**
@@ -51,7 +51,7 @@ export async function proxy(request: NextRequest) {
     redirect.headers.delete("X-Frame-Options");
     return redirect;
   }
-  if (await hasAdminAccess()) return NextResponse.next();
+  if (await hasAdminAccess() || await hasTowerModerationAccess(pathname)) return NextResponse.next();
   return new NextResponse(NOT_FOUND_HTML, {
     status: 404,
     headers: {

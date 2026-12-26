@@ -4,6 +4,7 @@ import { activeTeamMemberWhere, getCommunityTeamsCommunityId, joinCommunityTeam,
 import { teamCapacity } from "@/lib/community-team-command-rules";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import { verifyTeamInviteToken } from "@/lib/team-invite-link";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Arrivée par le lien d'invitation d'une équipe. Les règles d'adhésion sont celles de `/equipe rejoindre` (`joinCommunityTeam`,
@@ -21,6 +22,8 @@ export type TeamInviteLanding =
 /** Ce que la page d'arrivée affiche. Un jeton invalide, expiré ou d'une autre communauté ne dit RIEN de plus (« invalid » / « missing »). */
 export async function loadTeamInviteLanding(userId: string, token: string): Promise<TeamInviteLanding> {
   const teamId = verifyTeamInviteToken(token);
+  // Pause : le compteur de liens invalides ne peut pas être écrit, et aucune adhésion n'est possible.
+  if (!teamId && isReadOnlyMode()) return { status: "invalid" };
   if (!teamId) return await checkSharedRateLimit(userId, "teamInviteLinkInvalid", TEAM_INVITE_LINK_INVALID_RATE) ? { status: "invalid" } : { status: "rate" };
   const communityId = await getCommunityTeamsCommunityId(userId);
   if (!communityId) return { status: "unavailable" };

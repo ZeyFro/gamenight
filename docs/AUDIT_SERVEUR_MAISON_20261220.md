@@ -271,7 +271,7 @@ Relecture de chaque point « bloquant » ou « à adapter » contre le code. **F
 | 2.9 | Compose d'ensemble | Serveur | Vit dans `/opt/gn`, hors du dépôt |
 | 2.10 | Secret de la sonde | Fait (déjà) | `HEALTH_CHECK_SECRET`, `src/app/api/health/route.ts` |
 | 2.10 | Routes cron publiques | Serveur | Règle Cloudflare refusant `/api/cron/*` et `/api/backfill/*` |
-| 2.11 | Lecture seule | Lot H03 | PR séparée |
+| 2.11 | Lecture seule | Fait (lot H03) : `READ_ONLY_MODE`, éteint par défaut | `src/lib/read-only.ts`, `src/lib/read-only-prisma.ts` ; `read-only.integration.test.ts` appelle chaque action et chaque route sur une base en lecture seule |
 | 3 | Arrêt propre | Fait | `gamenight-server.mjs` : plus de nouvelle connexion, collecte vocale vidée, `after()` en cours attendus par Next, sortie forcée à 40 s. Essai réel du 24/12 (build de production, PostgreSQL 16 local, `native`) : SIGTERM pendant un `after()` bloqué 6 s par un verrou SQL, travail terminé puis sortie 0 |
 | 3 | Mémoire, p95, débit montant, RAID, coupure de courant | Serveur | À mesurer pendant l'essai `isolated` |
 

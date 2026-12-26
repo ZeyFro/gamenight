@@ -8,7 +8,7 @@ import { V6Shell, type V6ShellProps } from "./V6Shell";
 
 const props: V6ShellProps = {
   identity: { name: "Joueuse", avatar: null, level: 4 }, balance: 1234, missionsReady: false,
-  features: { tower: true, cards: true, missions: true, pass: true, notifications: true }, appearance: { mode: "dark", color: "#8b5cf6" }, whatsNewLatestAt: null,
+  features: { tower: true, cards: true, missions: true, pass: true, notifications: true, recap: true, factions: true, miniGames: true, ideas: true }, appearance: { mode: "dark", color: "#8b5cf6" }, whatsNewLatestAt: null,
   tools: <button type="button">Outils</button>, children: <p>Page</p>,
 };
 const render = (over: Partial<V6ShellProps> = {}) => renderToStaticMarkup(<V6Shell {...props} {...over} />);
@@ -35,15 +35,16 @@ describe("V6Shell", () => {
   });
 
   it("n'affiche ni page fermée, ni choix de serveur, ni pied de page absents", () => {
-    const html = render({ features: { tower: false, cards: false, missions: false, pass: false, notifications: false } });
+    const html = render({ features: { tower: false, cards: false, missions: false, pass: false, notifications: false, recap: false, factions: false, miniGames: false, ideas: false } });
     for (const text of ['href="/cartes"', 'href="/missions"', 'href="/tower"', "v6-server", "v6-foot"]) expect(html).not.toContain(text);
   });
 
-  it("garde les onglets de section, sauf sur le profil de la maquette", () => {
+  it("garde les onglets de section ; sur le profil de la maquette, seulement pour mener au Bilan", () => {
     nav.pathname = "/calendrier";
     expect(render()).toContain("Onglets : Soirées");
     nav.pathname = "/profil";
-    expect(render()).not.toContain("Onglets :");
+    expect(render({ features: { ...props.features, recap: false } })).not.toContain("Onglets :");
+    expect(render()).toContain('href="/bilan"');
   });
 
   it("photo du menu : initiale si elle manque, version fixe si les animations sont réduites", () => {

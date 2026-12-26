@@ -26,7 +26,7 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 | `STEAM_PARTY` Lancer N parties avec des potes | — | 3 · 2 à 4 | idem Steam |
 | `SESSION_VALIDATED` Faire N soirées validées | — | 3 · 1 à 2 | toujours |
 | `BOOSTER_OPENED` Ouvrir N boosters | 4 · 1 | 4 · 2 à 5 | TCG utilisable et au moins une carte tirable ([BOOSTERS_SANS_CARTE.md](BOOSTERS_SANS_CARTE.md)) |
-| `CARD_RECYCLED` Recycler N cartes | 2 · 2 à 6 (pas 2) | 3 · 6 à 20 (pas 2) | TCG utilisable ET au moins autant de doublons recyclables que la cible MINIMALE de la portée (2 / 6) ; compte les exemplaires en trop, la dernière copie est gardée |
+| `CARD_RECYCLED` Recycler N cartes | 2 · 2 à 6 (pas 2) | 3 · 6 à 20 (pas 2) | TCG utilisable ET au moins autant de doublons recyclables que la cible MINIMALE de la portée (2 / 6) ; compte les exemplaires en trop, la dernière copie est gardée. Sans carte tirable, la cible ne dépasse jamais ces doublons ; sinon elle peut les dépasser, des boosters en apportent d'autres |
 | `CARD_CRAFTED` Fabriquer N carte | — | 2 · 1 | TCG utilisable ET, dans au moins un jeu, une carte fabricable MANQUE (active, non exclusive) dans une rareté dont le joueur a le coût (10 / 50 / 200 / 1 000) |
 | `CARD_TRADED` Réaliser N échange | — | 2 · 1 | TCG utilisable ET au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif) |
 | `WISHLIST_VOTED` Voter pour N jeux de la wishlist | 3 · 2 | — | au moins 2 jeux de la wishlist votables sans vote du joueur (ni Steam ni TCG requis) |

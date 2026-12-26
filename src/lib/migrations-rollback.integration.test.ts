@@ -39,3 +39,39 @@ describe.skipIf(!url)("retours arrière des migrations : validés dans une trans
     expect(await columns()).toEqual(before);
   });
 });
+
+/**
+ * #1096 : après le retour arrière du TCG, la procédure écrite dans le script (lignes « rejouer : » et « puis : ») doit
+ * rendre le schéma complet. Dans une transaction annulée.
+ */
+describe.skipIf(!url)("retour arrière du TCG : la procédure de retour en avant rend le schéma complet", () => {
+  let db: PrismaClient;
+  beforeAll(async () => {
+    const { PrismaClient } = await import("@prisma/client");
+    db = new PrismaClient({ datasourceUrl: url });
+  });
+  afterAll(async () => { await db?.$disconnect(); });
+
+  const schema = (client: Pick<PrismaClient, "$queryRaw">) => client.$queryRaw<{ item: string }[]>`
+    SELECT table_name || '.' || column_name AS item FROM information_schema.columns WHERE table_schema = 'public'
+    UNION ALL SELECT t.typname || '=' || e.enumlabel FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid
+      JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public'
+    ORDER BY item`;
+
+  it("retour arrière, puis les migrations listées : mêmes tables et mêmes valeurs qu'avant", async () => {
+    const tcg = "20261220020000_tcg_cartes_boosters";
+    const script = readRollback(tcg);
+    const replay = [tcg, ...[...script.matchAll(/^-- rejouer : (\S+)\s*$/gm)].map((match) => match[1])];
+    const extra = [...script.matchAll(/^-- puis : (.+);\s*$/gm)].map((match) => match[1]);
+    const before = await schema(db);
+    let after: typeof before = [];
+    await expect(db.$transaction(async tx => {
+      for (const statement of sqlStatements(script)) await tx.$executeRawUnsafe(statement);
+      for (const name of replay) for (const statement of sqlStatements(readMigration(name))) await tx.$executeRawUnsafe(statement);
+      for (const statement of extra) await tx.$executeRawUnsafe(statement);
+      after = await schema(tx);
+      throw new Rollback("annulation volontaire");
+    }, { timeout: 20_000 })).rejects.toBeInstanceOf(Rollback);
+    expect(after).toEqual(before);
+  });
+});

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SlotSuggestionsResult } from "@/lib/session-slot-data";
@@ -106,4 +108,18 @@ it("aucun résultat : explique quoi ajuster et conserve la création manuelle", 
   await screen.findByText(/Aucun créneau trouvé/);
   expect(screen.getByRole("link", { name: /Renseigner mes disponibilités/ }).getAttribute("href")).toBe("/disponibilites");
   expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("2026-10-10");
+});
+
+it("une saisie faite avant que React soit prêt survit au premier rendu", async () => {
+  const node = <SessionPlanningFields potes={potes} tags={[]} minDate="2026-10-08" />;
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(node);
+  const date = container.querySelector<HTMLInputElement>("#session-date")!;
+  date.value = "2026-10-15";
+  const root = await act(async () => hydrateRoot(container, node));
+  // Un rendu ultérieur (ici la saisie de l'heure) réécrivait la date avec l'état vide.
+  fireEvent.change(container.querySelector("#session-time")!, { target: { value: "20:30" } });
+  expect(date.value).toBe("2026-10-15");
+  await act(async () => root.unmount());
+  container.remove();
 });

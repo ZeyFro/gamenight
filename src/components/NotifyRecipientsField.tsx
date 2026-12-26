@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { ColorDot } from "@/components/ColorDot";
 import { Stagger, StaggerItem } from "@/components/motion";
@@ -76,6 +76,15 @@ export function NotifyRecipientsField({
     onSelectionChange?.(ids);
   }
 
+  // Une case touchée avant que React soit prêt n'existe que dans le DOM : la reprendre, sinon le prochain rendu l'efface.
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!list.current) return;
+    const ticked = [...list.current.querySelectorAll<HTMLInputElement>(`input[name="${fieldName}"]:checked`)].map((input) => input.value);
+    if (ticked.join() !== potes.filter((p) => checked.includes(p.id)).map((p) => p.id).join()) select(ticked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- au montage seulement
+  }, []);
+
   function toggle(id: string) {
     select(checked.includes(id) ? checked.filter((c) => c !== id) : [...checked, id]);
   }
@@ -99,7 +108,7 @@ export function NotifyRecipientsField({
   if (potes.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={list} className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <span className="text-xs text-muted">
           {label} ({checked.length}/{potes.length})
@@ -135,12 +144,12 @@ export function NotifyRecipientsField({
               key={tag.id}
               type="button"
               onClick={() => toggleTag(tag.id)}
-              className="rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
+              className="gn-tag rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
               style={{
                 backgroundColor: `color-mix(in srgb, ${tag.color} 15%, transparent)`,
                 borderColor: `color-mix(in srgb, ${tag.color} 50%, transparent)`,
-                color: tag.color,
-              }}
+                "--tag": tag.color,
+              } as CSSProperties}
             >
               🏷️ {tag.name}
             </button>

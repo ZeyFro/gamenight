@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de booster-sync
+
+[Timer]
+OnCalendar=*-*-* *:11/30:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

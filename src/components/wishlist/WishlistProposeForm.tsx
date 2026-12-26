@@ -37,7 +37,7 @@ export function WishlistProposeForm() {
       const data = (await res.json()) as { results: IgdbGameCandidate[] };
       setResults(data.results);
     } catch {
-      setSearchError("La recherche IGDB a échoué.");
+      setSearchError("La recherche de jeux n’a pas répondu. Réessaie dans un instant.");
     } finally {
       setSearching(false);
     }

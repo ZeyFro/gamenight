@@ -7,7 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui/Avatar";
 import { HomeIcon } from "@/components/icons";
-import { PLUS_LINKS, featureLinks, pathMatches, visibleNavLinks, type NavFeatures } from "@/components/nav-links";
+import { featureLinks, plusLinks, pathMatches, visibleNavLinks, type NavFeatures } from "@/components/nav-links";
 import { MotionToggle } from "@/components/app/MotionBackground";
 import { LinkPending } from "@/components/ui/LinkPending";
 import { WhatsNewBadge } from "@/components/app/WhatsNewBadge";
@@ -20,16 +20,16 @@ type SidebarGroup = { label: string; links: ReadonlyArray<SidebarLink> };
 // éteint, les groupes sont exactement `SIDEBAR_GROUPS`.
 export const SIDEBAR_GROUPS: ReadonlyArray<SidebarGroup> = [
   { label: "Menu", links: visibleNavLinks(false) },
-  { label: "Plus", links: PLUS_LINKS },
+  { label: "Plus", links: plusLinks() },
 ];
 
 export function sidebarGroups(towerLink = false, features: NavFeatures = {}): ReadonlyArray<SidebarGroup> {
   const extras = featureLinks(features);
-  if (!towerLink && extras.length === 0) return SIDEBAR_GROUPS;
+  if (!towerLink && extras.length === 0 && !features.boosters) return SIDEBAR_GROUPS;
   return [
     { label: "Menu", links: visibleNavLinks(towerLink) },
     ...(extras.length > 0 ? [{ label: "Mon univers", links: extras }] : []),
-    SIDEBAR_GROUPS[1],
+    { label: "Plus", links: plusLinks(features.boosters) },
   ];
 }
 

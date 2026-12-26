@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boostersFill, buildAlbumGames, completeGameKeys, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type CatalogueCount, type OwnedCount } from "./album-game-rules";
+import { buildAlbumGames, completeGameKeys, setCodesOfGame, sumAlbumGames, sumMissingExclusive, type CatalogueCount, type OwnedCount } from "./album-game-rules";
 
 const row = (setCode: string, rarity: CatalogueCount["rarity"], count: number, game: string | null = null, missingExclusive = 0): CatalogueCount =>
   ({ setCode, rarity, count, game, missingExclusive, missingRegular: 0 });
@@ -36,13 +36,6 @@ describe("album par jeu", () => {
     expect(games.map(({ key, name, completion }) => [key, name, completion.total])).toEqual([["a", "Alpha", 4], ["autres", "Autres cartes", 2], ["b", "b", 1]]);
     expect(setCodesOfGame("autres")).toEqual(["autres", ""]);
     expect(setCodesOfGame("a")).toEqual(["a"]);
-  });
-
-  it("un booster ne peut rien donner quand il ne manque que des exclusives, ou sans catalogue", () => {
-    const fills = (catalogue: CatalogueCount[], owned: OwnedCount[] = []) => boostersFill(buildAlbumGames(catalogue, owned)[0]);
-    expect(fills([row("a", "COMMON", 3, null, 1)])).toBe(true);
-    expect(fills([row("a", "COMMON", 2, null, 2)])).toBe(false);
-    expect(fills([], [own("vieux", "RARE", false)])).toBe(false);
   });
 
   it("aucun catalogue : liste vide", () => {

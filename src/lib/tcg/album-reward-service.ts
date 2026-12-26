@@ -9,6 +9,7 @@ import { PROFILE_COSMETICS, ruleSatisfied, type EarnProgress, type ProfileCosmet
 import { completeGameKeys } from "@/lib/tcg/album-game-rules";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
 import { isTcgUsagesActive } from "@/lib/tcg/config";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Récompense d'un jeu complété à 100 % (exclusives comprises, même décompte que l'album affiché) : badge, titre et aura, une seule fois par
@@ -95,6 +96,7 @@ export async function syncAlbumRewards(userId: string, communityId: string, now:
  * pas encore actif.
  */
 export async function trySyncAlbumRewards(hook: string, userId: string, communityId: string, now: Date = new Date()): Promise<void> {
+  if (isReadOnlyMode()) return;
   try {
     await syncAlbumRewards(userId, communityId, now);
   } catch (error) {

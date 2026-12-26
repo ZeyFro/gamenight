@@ -101,7 +101,7 @@ export interface TournamentView {
   format: string;
   registeredCount: number;
   capacity: number;
-  unit: "joueurs" | "équipes";
+  unit: "joueurs" | "familles";
   isTeamTournament: boolean;
   roundRobin: boolean;
   players: number;
@@ -177,7 +177,7 @@ const toView = (row: TournamentRow): TournamentView => {
     format: FORMAT_LABELS[row.format] ?? row.format.toLowerCase(),
     registeredCount: isTeamTournament ? row._count.teamEntries : row._count.participants,
     capacity: teamSettings?.maxTeams ?? row.maxPlayers,
-    unit: isTeamTournament ? "équipes" : "joueurs",
+    unit: isTeamTournament ? "familles" : "joueurs",
     isTeamTournament,
     roundRobin: teamSettings?.roundRobin ?? false,
     players: row._count.participants,
@@ -258,13 +258,13 @@ export function renderTournamentDetail(tournament: TournamentView): string {
   return [
     `🏆 **${tournament.name}**`,
     `${tournament.game} · ${tournament.statusLabel} · ${tournament.format}`,
-    `${tournament.isTeamTournament ? "Équipes" : "Participants"} : ${tournament.registeredCount}/${tournament.capacity} ${tournament.unit}`,
+    `${tournament.isTeamTournament ? "Familles" : "Participants"} : ${tournament.registeredCount}/${tournament.capacity} ${tournament.unit}`,
     `Organisateur : ${tournament.creatorName}`,
     tournament.status === "DONE" && champion ? `Vainqueur : ${champion}` : "",
     tournament.isTeamTournament ? `Poule unique : ${tournament.roundRobin ? "oui" : "non"}` : "",
     gameNightLine(tournament.isTeamTournament ? `/tournois/equipes/${tournament.id}` : `/tournois/${tournament.id}`),
     tournament.isTeamTournament
-      ? "L’inscription d’une équipe et les résultats se gèrent sur GameNight, par son capitaine."
+      ? "L’inscription d’une famille et les résultats se gèrent sur GameNight, par son capitaine."
       : "Cette commande n’inscrit personne par elle-même : utilise les boutons de l’annonce ou les sous-commandes d’inscription.",
   ]
     .filter(Boolean)

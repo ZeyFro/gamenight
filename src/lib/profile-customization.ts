@@ -3,6 +3,8 @@ import { scopedPrismaForCommunityId } from "@/lib/community-scoped-client";
 import { canViewPote } from "@/lib/community-isolation";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 import { trySyncAlbumRewards } from "@/lib/tcg/album-reward-service";
+import { isClosedReward } from "@/lib/reward-gates";
+import { countAllTournamentWins } from "@/lib/tournament-wins";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import {
   BOOSTER_ELIGIBILITY_KEY,
@@ -19,6 +21,7 @@ import {
   type ProfileCosmeticKind,
   type ProfileCustomizationField,
 } from "@/lib/profile-cosmetics";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Personnalisation du profil : lecture, validation et écriture. DONNÉES DE PRÉSENTATION UNIQUEMENT :
@@ -262,10 +265,9 @@ export async function saveCustomization(userId: string, communityId: string, inp
 
 /** Progression « gagnée » d'un membre : étages, saisons et défis (Tower), tournois remportés. Lecture seule. */
 export async function loadEarnProgress(userId: string, communityId: string, now: Date = new Date()): Promise<EarnProgress> {
-  const scopedDb = await scopedPrismaForCommunityId(communityId);
   const [tower, tournamentWins] = await Promise.all([
     getTowerPersonalProgress({ viewerId: userId, memberId: userId, communityId }, now),
-    scopedDb.tournament.count({ where: { championId: userId, status: "DONE" } }),
+    countAllTournamentWins(userId, communityId),
   ]);
   const progress = tower.status === "PROGRESS" ? tower : null;
   return {
@@ -284,8 +286,8 @@ export async function loadEarnProgress(userId: string, communityId: string, now:
  */
 export async function syncEarnedEntitlements(userId: string, communityId: string, now: Date = new Date()): Promise<string[]> {
   if (!isProfileCustomizationEnabled()) return [];
-  const keys = earnedKeysFor(await loadEarnProgress(userId, communityId, now));
-  if (keys.length === 0) return [];
+  const keys = earnedKeysFor(await loadEarnProgress(userId, communityId, now)).filter((key) => !isClosedReward(getProfileCosmetic(key)!, now));
+  if (keys.length === 0 || isReadOnlyMode()) return [];
   const scopedDb = await scopedPrismaForCommunityId(communityId);
   await scopedDb.profileEntitlement.createMany({
     data: keys.map((key) => ({ communityId, userId, key, source: "EARNED" as const, reason: "règle gagnée", startsAt: now })),

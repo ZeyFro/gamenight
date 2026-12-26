@@ -90,12 +90,19 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "BoosterBalance.userId": del("boosters en stock de la personne (TCG)"),
   "BoosterLedger.userId": del("registre des boosters obtenus par la personne (TCG)"),
   "CardGrantLedger.userId": del("registre des cartes données à la personne (TCG)"),
+  "CardTrade.initiatorId": del("offres d'échange envoyées par la personne (TCG) : relation entre deux personnes, comme les amitiés"),
+  "CardTrade.partnerId": del("offres d'échange reçues par la personne (TCG)"),
+  "CardTradeReport.reporterId": del("signalements d'échange faits par la personne (TCG)"),
+  "UserBlock.blockerId": del("joueurs bloqués par la personne"),
+  "UserBlock.blockedId": del("blocages visant la personne : sans objet une fois le compte anonymisé"),
   "BoosterOpening.userId": del("journal des ouvertures de boosters de la personne (TCG)"),
   "FragmentBalance.userId": del("fragments de la personne (TCG)"),
   "CardXpBoost.userId": del("boosts d'XP temporaires de la personne (TCG)"),
   "MissionAssignment.userId": del("missions du jour et de la semaine de la personne"),
   "ShopPurchase.userId": del("achats de la boutique tournante de la personne"),
   "SeasonPassClaim.userId": del("récompenses du pass de saison de la personne"),
+  "FactionWarDeparture.userId": del("familles quittées par la personne pendant une guerre des factions"),
+  "FactionWarReward.userId": del("distinctions de guerre des factions de la personne"),
   "LevelUpEvent.userId": del("historique de niveaux de la personne"),
   "UserLifetimeStats.userId": del("statistiques à vie de la personne"),
   "CommunityMemberStats.userId": del("progression de la personne (elle quitte les classements en cours)"),
@@ -139,7 +146,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "TeamChallenge.respondedById": keep(DECISION),
   "TeamChallenge.reportedById": keep(DECISION),
   "CommunityTeam.createdById": keep("famille avec d'autres membres : conservée, la relève du capitaine inactif s'applique"),
-  "CommunityTeam.captainId": keep("capitaine : la maintenance des capitaines inactifs reprend la main"),
+  "CommunityTeam.captainId": keep("capitaine : la main passe à la suppression (handOverDeletedCaptaincies)"),
   "CommunityTeamMember.userId": del("appartenance de la personne aux familles"),
   "TeamApplication.applicantId": del("candidatures de la personne"),
   "TeamApplication.decidedById": keep(DECISION),
@@ -161,6 +168,9 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "CommunityExpression.createdById": keep(CATALOGUE),
   "Idea.authorId": keep(CATALOGUE),
   "IdeaSupport.userId": del("soutiens de la personne dans la boîte à idées"),
+  "GameQuizAnswer.userId": del("réponses de la personne au quiz"),
+  "GameDuel.challengerId": del("duels de cartes lancés : un jeu à deux sans mise, sans contenu collectif"),
+  "GameDuel.opponentId": del("duels de cartes reçus"),
   "CommunityHighlight.createdById": keep(CATALOGUE),
   "CommunityDate.createdById": keep(CATALOGUE),
   "CommunityDate.memberId": del("date (anniversaire) de la personne"),
@@ -191,6 +201,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "UserPcConfig.userId": del("config PC facultative du profil"),
   "ProfileEntitlement.userId": del("droits cosmétiques du profil"),
   "ProfileCustomization.userId": del("personnalisation du profil"),
+  "ProfileStatus.userId": del("statut du moment"),
 };
 
 export type NonFkAction = "DELETE" | "KEEP" | "SCRUB" | "COVERED";
@@ -236,15 +247,22 @@ export const NON_FK_PLAN: Record<string, NonFkRule> = {
   "Community.activatedById": { action: "KEEP", reason: "identifiant opaque du compte qui a activé la communauté" },
   "BoosterSupport.discordId": { action: "COVERED", reason: "ligne supprimée avec le soutien (BoosterSupport.userId)" },
   "SensitiveOperationLog.actorId": { action: "KEEP", reason: "journal des opérations sensibles : identifiant opaque de l'administrateur, sans texte saisi" },
+  "SensitiveOperationLog.target": { action: "KEEP", reason: "identifiant opaque ; seules les lignes discord.rank_role_member de la personne sont supprimées, une fois ses rôles Discord retirés" },
   "AccountDeletionLog.userId": { action: "KEEP", reason: "journal de suppression sans donnée personnelle (identifiant opaque + compteurs)" },
 };
 
 /** Textes libres où le pseudo ou l'identifiant d'une personne peut figurer dans les lignes d'AUTRES membres. */
-export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[] }> = [
+export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[]; max?: Record<string, number> }> = [
   { model: "Notification", table: "Notification", columns: ["title", "message"] },
   { model: "Debt", table: "Debt", columns: ["reason", "gage"] },
   { model: "NotificationDelivery", table: "NotificationDelivery", columns: ["lastError"] },
   { model: "ModerationReport", table: "ModerationReport", columns: ["excerpt"] },
+  // Colonnes VarChar : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe à la longueur de la colonne.
+  { model: "Idea", table: "Idea", columns: ["title", "body", "refusalReason"], max: { title: 80, body: 500, refusalReason: 300 } },
+  // Note libre d'un signalement d'échange (VarChar 300) : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe.
+  { model: "CardTradeReport", table: "CardTradeReport", columns: ["note"], max: { note: 300 } },
+  // Colonne VarChar : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe à la longueur de la colonne.
+  { model: "ProfileStatus", table: "ProfileStatus", columns: ["text"], max: { text: 80 } },
 ];
 
 /** Colonnes JSON libres où les chaînes sont réécrites (jamais les clés). */

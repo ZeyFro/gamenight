@@ -1,11 +1,12 @@
 import "server-only";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import type { Prisma, TowerChallengeMeasureKind } from "@prisma/client";
+import { Prisma, type TowerChallengeMeasureKind } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { towerTransactionBudget, setTowerStatementDeadline } from "@/lib/tower-deadline";
 import { logger } from "@/lib/logger";
+import { isReadOnlyMode } from "@/lib/read-only";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 import { towerRejectionAnnouncementJoin } from "@/lib/tower-rejection-notice";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
@@ -79,13 +80,16 @@ type ChallengeMeta = {
 };
 
 async function loadChallengeMeta(scopedDb: Prisma.TransactionClient, communityId: string, attemptId: string): Promise<ChallengeMeta> {
-  const [row] = await scopedDb.$queryRaw<ChallengeMeta[]>`
-    WITH generated AS (
+  // Pause : la page se lit ; un code de preuve manquant sera créé à la première lecture après la reprise.
+  const generated = isReadOnlyMode()
+    ? Prisma.sql`SELECT NULL::text AS id, NULL::text AS "proofCode" WHERE false`
+    : Prisma.sql`
       UPDATE "TowerChallengeAttempt" SET "proofCode" = COALESCE("proofCode", ${createTowerChallengeProofCode()})
       WHERE id = ${attemptId} AND "communityId" = ${communityId} AND status IN ('ASSIGNED', 'SUBMITTED')
         AND "proofCode" IS NULL
-      RETURNING id, "proofCode"
-    )
+      RETURNING id, "proofCode"`;
+  const [row] = await scopedDb.$queryRaw<ChallengeMeta[]>`
+    WITH generated AS (${generated})
     SELECT a.id, COALESCE(generated."proofCode", a."proofCode") AS "proofCode",
       a."rejectedAt", a."staffReportedAt", a."archivedAt", appeal.status AS "appealStatus",
       COALESCE(definition."allowsPastProof", false) AS "allowsPastProof", definition.category AS "category"
@@ -1083,7 +1087,11 @@ export async function getTowerChallengeStaffQueue(input: unknown) {
         )
       ORDER BY appeal."createdAt", appeal.id LIMIT 50
     `;
-    if (!isStaff && appeals.length === 0) return { status: "FORBIDDEN" } as const;
+    // L'arbitre garde la page après sa décision (liste vide), au lieu d'un « introuvable ».
+    if (!isStaff && appeals.length === 0
+      && !await scopedDb.towerChallengeAppeal.findFirst({ where: { communityId, arbiterUserId: userId }, select: { id: true } })) {
+      return { status: "FORBIDDEN" } as const;
+    }
     return { status: "STAFF_QUEUE" as const, isStaff, viewerRole: membership?.role ?? "MEMBER", proofs, appeals };
   });
 }
@@ -1394,7 +1402,8 @@ export async function getTowerChallengeState(input: unknown) {
     const [progress, attempts] = await Promise.all([
       scopedDb.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId, userId } } }),
       scopedDb.towerChallengeAttempt.findMany({
-        where: { communityId, userId, ...(attemptId ? { id: attemptId } : {}) },
+        // Défis SOLO seulement : un défi de famille porte aussi le `userId` de son responsable.
+        where: { communityId, userId, teamId: null, ...(attemptId ? { id: attemptId } : {}) },
         orderBy: [{ assignedAt: "desc" }, { id: "desc" }], take: 5,
         select: { id: true, title: true, instructions: true, status: true, rewardFloors: true,
           assignedAt: true, expiresAt: true, submittedAt: true, proofChannelId: true, proofMessageId: true, proofImages: true,
@@ -1434,6 +1443,21 @@ export async function getTowerChallengeAppealableAttempts(input: unknown) {
   });
 }
 
+
+/** Contestations du joueur (#1217) : celles en cours, et les décisions des 14 derniers jours avec leur motif. */
+export async function getTowerChallengeOwnAppeals(input: unknown) {
+  const parsed = actorSchema.safeParse(input);
+  if (!parsed.success) return { status: "INVALID" } as const;
+  const { communityId, userId } = parsed.data;
+  return withTower({ communityId, userId }, async scopedDb => {
+    const appeals = await scopedDb.towerChallengeAppeal.findMany({
+      where: { communityId, authorUserId: userId, OR: [{ status: "OPEN" }, { decidedAt: { gt: new Date(now().getTime() - 14 * 86_400_000) } }] },
+      orderBy: { createdAt: "desc" }, take: 10,
+      select: { id: true, status: true, decisionReason: true, attempt: { select: { title: true } } },
+    });
+    return { status: "OWN_APPEALS" as const, appeals };
+  });
+}
 
 // Même déclencheur que la file de notifications ; aucun nouveau service à héberger.
 export async function settleDueTowerChallenges(deadline: Date) {

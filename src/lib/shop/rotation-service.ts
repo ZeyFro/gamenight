@@ -9,6 +9,7 @@ import { isEligibleWeeklyCard } from "./rotation-draw";
 import { planShopWeek, type PlannedOffer } from "./rotation-plan";
 import type { ShopOfferInput, ShopOfferKind } from "./rotation-rules";
 import { getNextShopWeek, getPreviousShopWeek, getShopWeek } from "./rotation-week";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Boutique tournante (V03) : lecture, et publication PARESSEUSE de la semaine courante. AUCUNE route, AUCUN cron : la première lecture de
@@ -52,7 +53,7 @@ const itemIdsOf = (offers: readonly { itemId: string }[]) => new Set(offers.map(
 async function ensureCurrentWeek(now: Date, catalogue: readonly ShopOfferInput[]): Promise<ShopOfferView[]> {
   const { weekKey } = getShopWeek(now);
   const existing = await publishedOffers(prisma, weekKey);
-  if (existing.length > 0) return existing;
+  if (existing.length > 0 || isReadOnlyMode()) return existing;
 
   return prisma.$transaction(async (tx) => {
     // Une seule publication par semaine : les lectures simultanées attendent ici, puis trouvent les lignes déjà validées.

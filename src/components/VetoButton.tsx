@@ -25,7 +25,7 @@ export function VetoButton({ proposalId, initialVetoed }: { proposalId: string; 
       setVetoed(next);
       const result = await (next ? setVeto(formData) : clearVeto(formData));
       if (!result.ok) {
-        toast.error(ERRORS[result.error ?? ""] ?? "Une erreur est survenue.");
+        toast.error(ERRORS[result.error ?? ""] ?? "Ça n’a pas marché. Recharge la page puis réessaie.");
         return;
       }
       router.refresh();

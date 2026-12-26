@@ -1,0 +1,7 @@
+# `tout` allume chaque X_ENABLED trouvé dans src/ du code testé, SAUF ceux-ci.
+# Worker vocal : passerelle WebSocket Discord, non imitée ; la présence d'une seule instance est une décision à part.
+VOICE_PRESENCE_ENABLED
+# « Ne pas allumer » dans docs/ALLUMAGES.md (remplacé par DISCORD_ROLE_AUTOCREATE_ENABLED).
+DISCORD_ROLE_SELF_CREATION_ENABLED
+# Minuteurs du serveur maison, hors de l'application.
+TACHES_SERVEUR_ENABLED

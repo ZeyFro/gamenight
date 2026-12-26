@@ -141,11 +141,6 @@ export function sumAlbumGames(games: readonly AlbumGame[]): AlbumCount {
   return withMissing(buildAlbumTotals(active, owned).overall);
 }
 
-/** Un booster peut encore remplir cet album. Faux quand tout ce qui est au catalogue est exclusif et manquant : rien ne sort d'un booster. */
-export function boostersFill({ completion, missingExclusive }: Pick<AlbumGame, "completion" | "missingExclusive">): boolean {
-  return completion.total > missingExclusive;
-}
-
 export function sumMissingExclusive(games: readonly Pick<AlbumGame, "missingExclusive">[]): number {
   return games.reduce((sum, game) => sum + game.missingExclusive, 0);
 }

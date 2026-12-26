@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
   cancelFriendRequestAction,
+  removeFriendAction,
   respondFriendRequestAction,
   sendFriendRequestAction,
 } from "@/app/potes/friends-actions";
@@ -123,8 +124,20 @@ export function FriendsPanel({
                         <input type="hidden" name="targetId" value={hit.id} />
                         <Button type="submit" size="sm">Ajouter</Button>
                       </form>
+                    ) : hit.relation === "friend" ? (
+                      <>
+                        <span className="text-sm text-muted">Déjà ami</span>
+                        {/* Deux temps sans script : le retrait ne part qu'après « Confirmer ». */}
+                        <details className="min-w-0 max-w-full">
+                          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-muted hover:text-foreground" aria-label={`Retirer ${hit.name} des amis`}>Retirer des amis</summary>
+                          <form action={removeFriendAction}>
+                            <input type="hidden" name="friendId" value={hit.id} />
+                            <Button type="submit" size="sm" variant="secondary" aria-label={`Confirmer le retrait de ${hit.name}`}>Confirmer le retrait</Button>
+                          </form>
+                        </details>
+                      </>
                     ) : (
-                      <Button type="button" size="sm" disabled title={FRIEND_RELATION_LABELS[hit.relation]}>Ajouter</Button>
+                      <Button type="button" size="sm" disabled title={FRIEND_RELATION_LABELS[hit.relation]}>{hit.relation === "pending_sent" ? FRIEND_RELATION_LABELS[hit.relation] : "Ajouter"}</Button>
                     )}
                     {favoritesEnabled && !hit.favorite && (
                       <form action={addPoteFavoriteAction}>

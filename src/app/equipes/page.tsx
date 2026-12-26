@@ -23,6 +23,8 @@ import { listTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { TeamCriteriaSummary } from "./TeamCriteria";
 import { loadTeamSpaceNotices } from "@/lib/team-space-notice";
 import { TeamRecruitmentMode } from "@prisma/client";
+import { isFactionWarEnabled } from "@/lib/faction-war/config";
+import { isV6Enabled } from "@/lib/v6";
 
 export const metadata = pageMetadata("Familles et aventures");
 
@@ -44,7 +46,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
   if (!user) redirect("/");
   const communityId = await getCommunityTeamsCommunityId(user.id);
   if (!communityId) {
-    return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">🧭 Familles et aventures</h1><Card className="text-sm text-muted">Les familles ne sont pas activées dans ta communauté.</Card><Link className="text-sm text-accent" href="/jouer-maintenant">Trouver une partie spontanée →</Link></main>;
+    return <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">🧭 Familles et aventures</h1><Card className="text-sm text-muted">Les familles ne sont pas activées dans ta communauté.</Card><Link className="text-sm text-accent" href="/jouer-maintenant">Trouver une partie spontanée →</Link></div>;
   }
   const [{ result, until }, teams, invitations] = await Promise.all([
     searchParams,
@@ -59,11 +61,12 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
   const spaceAlerts = await loadTeamSpaceCaptainAlerts(user.id, communityId, teams.filter((team) => (team.captainId ?? team.createdById) === user.id).map((team) => team.id));
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <h1 className="text-2xl font-semibold text-foreground">🧭 Familles et aventures</h1>
-        <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et jouez à votre rythme. Aucun ping ni message Discord n’est envoyé.</p>
+        <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et joue à ton rythme. Aucun ping ni message Discord n’est envoyé.</p>
         {isTeamApplicationsEnabled() && <p className="mt-2 text-sm"><Link href="/equipes/candidatures" className="text-accent underline-offset-4 hover:underline">Candidatures de famille →</Link></p>}
+        {isFactionWarEnabled() && isV6Enabled() && <p className="mt-2 text-sm"><Link href="/factions" className="text-accent underline-offset-4 hover:underline">Guerre des factions →</Link></p>}
       </header>
       {hasCaptainedTeam && <Link href="/equipes/gestion" className="text-sm font-medium text-accent hover:underline">
         Gérer mes familles →
@@ -169,6 +172,6 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
           </Card>;
         })}
       </section>
-    </main>
+    </div>
   );
 }

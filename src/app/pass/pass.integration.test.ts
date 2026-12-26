@@ -42,6 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)("pass de saison : action et lecture de l'éc
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true");
     vi.stubEnv("COMMUNITY_PICKER_ENABLED", "");
     vi.stubEnv("SEASON_PASS_ENABLED", "true");
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "");
     vi.stubEnv("TCG_ENABLED", "true");
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;

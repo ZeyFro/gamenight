@@ -60,7 +60,7 @@ export function EditGameDialog({ game }: { game: EditableGame }) {
         setOpen(false);
       } else {
         setError(
-          ERROR_MESSAGES[result.error ?? ""] ?? "Une erreur est survenue."
+          ERROR_MESSAGES[result.error ?? ""] ?? "Ça n’a pas marché. Recharge la page puis réessaie."
         );
       }
     });
@@ -79,7 +79,7 @@ export function EditGameDialog({ game }: { game: EditableGame }) {
           type="button"
           aria-label={`Modifier ${game.name}`}
           title="Modifier"
-          className="gn-touch-target relative flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-accent/90"
+          className="gn-touch-target relative flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-accent/90 hover:text-accent-foreground"
         >
           <PencilIcon className="h-4 w-4" />
         </button>

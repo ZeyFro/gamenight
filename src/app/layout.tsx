@@ -4,6 +4,7 @@ import { DM_Sans, Space_Grotesk, Geist_Mono } from "next/font/google";
 import { MotionConfig } from "framer-motion";
 import { after } from "next/server";
 import { getOnboardingProgress, missingOnboardingSteps } from "@/lib/onboarding";
+import { isCardRarityFxActive } from "@/lib/tcg/config";
 import { enqueueOnboardingReminder } from "@/lib/onboarding-reminder";
 import { OnboardingPrompt } from "@/components/onboarding/OnboardingPrompt";
 import { logger } from "@/lib/logger";
@@ -27,7 +28,9 @@ import { MotionBackground } from "@/components/app/MotionBackground";
 import { SkyBackground } from "@/components/app/SkyBackground";
 import { isV6Enabled } from "@/lib/v6";
 import { appearanceVariables, serializeAppearance } from "@/lib/appearance";
-import { readAppearance } from "@/lib/appearance-server";
+import { readAppearance, readAppStyle } from "@/lib/appearance-server";
+import { appStyleAttributes } from "@/lib/app-style";
+import "./app-themes.css";
 import { navFeatures } from "@/lib/nav-features";
 import { V6Frame } from "@/components/v6/V6Frame";
 import "./globals.css";
@@ -39,6 +42,8 @@ import { resolveAppOrigin } from "@/lib/app-url";
 import { siteMetadata } from "@/lib/site-metadata";
 import { latestWhatsNewAt } from "@/lib/home-whats-new";
 import { wallClockNow } from "@/lib/wallclock";
+import { isReadOnlyMode } from "@/lib/read-only";
+import { ReadOnlyBanner } from "@/components/ReadOnlyBanner";
 
 const geistSans = DM_Sans({
   variable: "--font-geist-sans",
@@ -88,7 +93,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // affichés par-dessus l'écran de connexion après un déclenchement.
   const user = await getCurrentUser();
   const onboarding = user ? await getOnboardingProgress(user.id) : null;
-  if (user && onboarding && missingOnboardingSteps(onboarding).length) {
+  if (user && !isReadOnlyMode() && onboarding && missingOnboardingSteps(onboarding).length) {
     after(async () => {
       try { await enqueueOnboardingReminder(user.id); }
       catch (error) { logger.error("onboarding-reminder", error, { userId: user.id }); }
@@ -96,6 +101,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   }
   const skipLink = isSkipLinkEnabled();
   const appearance = await readAppearance();
+  const appStyle = await readAppStyle();
   // Nouveau design : la couleur du joueur prime, la couleur de saison est proposée dans Apparence.
   const seasonalTheme = appearance ? null : getSeasonalTheme(new Date());
   // V6 : cadre des membres connectés seulement, la page de connexion ne change pas.
@@ -106,12 +112,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang="fr"
       className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased${pseudoFonts()}${appearance ? " gn-v5" : ""}`}
+      data-gn-card-fx={isCardRarityFxActive() ? "on" : undefined}
       data-gn-mode={appearance?.mode}
       data-gn-appearance={appearance ? serializeAppearance(appearance) : undefined}
       style={appearance ? appearanceVariables(appearance) : undefined}
+      {...(appStyle ? appStyleAttributes(appStyle) : {})}
     >
       <body className={`flex min-h-full flex-col bg-background text-foreground ${user ? "gn-authenticated" : ""} ${seasonalTheme ? `gn-theme-${seasonalTheme}` : ""}`}>
         <MotionConfig reducedMotion="user">
+          {/* En V6, la barre du haut est fixe et cacherait le bandeau : il s'affiche juste dessous, dans le contenu. */}
+          {isReadOnlyMode() && !(v6User && appearance) && <ReadOnlyBanner />}
           {/* C095 : la traduction passe par le bouton du navigateur ; ce garde évite le plantage React quand Google Traduction déplace les nœuds de texte. */}
           <TranslationGuard />
           <ServiceWorkerRegistration />
@@ -119,6 +129,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {skipLink && <SkipLink />}
           {v6User && appearance ? (
           <V6Frame user={v6User} appearance={appearance} whatsNewLatestAt={whatsNewLatestAt} footer={<LegalFooter raised />}>
+            {isReadOnlyMode() && <ReadOnlyBanner />}
             <PageTransition>{children}</PageTransition>
           </V6Frame>
           ) : (<>

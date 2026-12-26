@@ -37,3 +37,11 @@ describe("/confidentialite : inventaire des cookies et du stockage local", () =>
     expect(html()).toContain("Aucun ne sert à la publicité");
   });
 });
+
+describe("/confidentialite : sauvegardes", () => {
+  it("annonce la conservation des sauvegardes du serveur pendant 30 jours, y compris après une suppression de compte", () => {
+    const page = renderToStaticMarkup(<ConfidentialitePage />);
+    expect(page).toContain("chaque sauvegarde est conservée 30 jours puis effacée");
+    expect(page).toContain("Après la suppression de ton compte");
+  });
+});

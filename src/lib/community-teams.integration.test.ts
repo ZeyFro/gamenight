@@ -452,7 +452,9 @@ describe.skipIf(!TEST_DATABASE_URL)("équipes communautaires : PostgreSQL isolé
   it("prevents deleting a game from cascading into its community teams", async () => {
     await teams.createCommunityTeam({ userId: ids.leader, communityId: ids.community, gameId: ids.game, name: "Explorateurs", description: "Projet durable.", platform: "PC", maxMembers: 4 });
 
-    await expect(db.game.delete({ where: { id: ids.game } })).rejects.toMatchObject({ code: "P2003" });
+    // Le nom de la contrainte, pas le code : un RESTRICT refusé donne 23503 (P2003) jusqu'à PostgreSQL 17, 23001 à partir du 18.
+    await expect(db.game.delete({ where: { id: ids.game } })).rejects.toThrow("CommunityTeam_gameId_fkey");
+    await expect(db.game.count({ where: { id: ids.game } })).resolves.toBe(1);
     await expect(db.communityTeam.count({ where: { gameId: ids.game } })).resolves.toBe(1);
   });
 });

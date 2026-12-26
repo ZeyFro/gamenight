@@ -15,6 +15,7 @@ const ERRORS: Record<string, string> = {
   confirmation: "La confirmation ne correspond pas : tape ton pseudo exact ou le mot SUPPRIMER.",
   proprietaire: "Tu es le dernier propriétaire d’une communauté. Désigne un autre propriétaire avant de supprimer ton compte : rien n’a été effacé.",
   stockage: "Tes fichiers n’ont pas pu être supprimés pour le moment. Rien n’a été effacé : réessaie plus tard.",
+  mise_a_jour: "Une mise à jour du site est en cours. Rien n’a été effacé : réessaie dans quelques minutes.",
   rate_limited: RATE_LIMIT_MESSAGE,
 };
 
@@ -38,7 +39,7 @@ const KEPT = [
 ];
 
 const LIMITS = [
-  "les messages et fils déjà publiés sur Discord (annonces, preuves, messages privés du bot) ne sont pas effacés par GameNight : demande leur retrait à la famille d’administration du serveur",
+  "les messages et fils déjà publiés sur Discord (annonces, preuves, messages privés du bot) ne sont pas effacés par GameNight : demande leur retrait à l’équipe d’administration du serveur",
   "ton compte Discord n’est pas touché : tu pourras te reconnecter plus tard, avec un compte neuf et vide",
   "la suppression est définitive : rien n’est récupérable",
 ];

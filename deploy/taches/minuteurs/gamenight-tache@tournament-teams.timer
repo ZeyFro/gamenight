@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de tournament-teams
+
+[Timer]
+OnCalendar=*-*-* *:04/15:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

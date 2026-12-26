@@ -10,7 +10,9 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 # Jamais `npm run build` : il lance `prisma migrate deploy`. Pas de DATABASE_URL au build.
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npx next build
+# Limite fixe du tas de Node : par défaut elle suit la RAM de la machine (environ 2 Go avec 8 Go), et la
+# construction s'arrêtait faute de mémoire. Posée sur cette seule commande : l'application n'en hérite pas.
+RUN NODE_OPTIONS=--max-old-space-size=4096 npx next build
 
 FROM node:22-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*

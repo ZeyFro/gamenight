@@ -30,7 +30,7 @@ export function TowerArbiterConfiguration({ candidates, arbiterUserId, locked }:
         {candidates.map(c => <option key={c.userId} value={c.userId}>{c.discordName}</option>)}
       </select>
     </label>
-    <button type="submit" disabled={locked || pending} className="rounded-lg bg-accent p-2 text-white disabled:opacity-50">Enregistrer la configuration</button>
+    <button type="submit" disabled={locked || pending} className="rounded-lg bg-accent p-2 text-accent-foreground disabled:opacity-50">Enregistrer la configuration</button>
     {locked && <p className="text-sm text-muted">Configuration verrouillée pendant les contestations ouvertes.</p>}
     {state.status && <p role="status">{messages[state.status] ?? "Configuration refusée."}</p>}
   </form>;
@@ -45,7 +45,7 @@ export function TowerChallengeAppealControls({ appealId, canDecide }: { appealId
       <textarea id={`decision-${appealId}`} name="decisionReason" required minLength={1} maxLength={1000} rows={3} className="rounded-lg border border-border bg-background p-2" />
       <div className="flex gap-2">
         <button name="decision" value="UPHELD" disabled={pending} className="rounded-lg border border-border p-2">Confirmer le refus</button>
-        <button name="decision" value="OVERTURNED" disabled={pending} className="rounded-lg bg-accent p-2 text-white">Renverser le refus</button>
+        <button name="decision" value="OVERTURNED" disabled={pending} className="rounded-lg bg-accent p-2 text-accent-foreground">Renverser le refus</button>
       </div>
     </form>}
     {state.status && <p role="status">{messages[state.status] ?? "Décision refusée."}</p>}

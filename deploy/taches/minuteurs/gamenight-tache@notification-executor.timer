@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de notification-executor
+
+[Timer]
+OnCalendar=*-*-* *:*:10 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

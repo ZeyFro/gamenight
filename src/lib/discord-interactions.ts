@@ -10,6 +10,7 @@ import { parseInstantSessionRsvpId } from "@/lib/instant-session-rsvp-components
 import { respondToInstantSessionRsvp } from "@/lib/discord-instant-session-rsvp";
 import { parseTournamentRsvpId } from "@/lib/tournament-rsvp-components";
 import { respondToTournamentRsvp } from "@/lib/discord-tournament-rsvp";
+import { isReadOnlyMode, READ_ONLY_MESSAGE } from "@/lib/read-only";
 
 /**
  * Multi-communautés, PR6 — endpoint d'interactions Discord
@@ -74,6 +75,7 @@ export interface InteractionOutput {
   runPlayers?: () => Promise<void>;
   runReport?: () => Promise<void>;
   runNotifs?: () => Promise<void>;
+  runAssistant?: () => Promise<void>;
   runCards?: () => Promise<void>;
 }
 
@@ -116,6 +118,8 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
   const interaction = parsed.data;
 
   if (interaction.type === 1) return { status: 200, body: { type: 1 } };
+  // Pause (H03) : aucune commande ni aucun bouton n'est traité, réponse privée immédiate.
+  if (isReadOnlyMode()) return interaction.type === 4 ? { status: 200, body: { type: 8, data: { choices: [] } } } : reply(READ_ONLY_MESSAGE);
 
   if (interaction.type === 4) {
     // Autocomplétion (/tournoi, /soiree) : adaptateur isolé, aucune écriture.
@@ -143,6 +147,11 @@ export async function handleDiscordInteraction(input: InteractionInput): Promise
     // /notifs : réglages de notifications existants du site, réponse privée.
     const { handleSignedNotifsCommand } = await import("@/lib/discord-notifs-command");
     return handleSignedNotifsCommand(json, input.timestamp);
+  }
+  if (interaction.type === 2 && interaction.data?.name === "assistant") {
+    // /assistant : lecture seule, réponse privée ; une soirée se confirme sur le site.
+    const { handleSignedAssistantCommand } = await import("@/lib/discord-assistant-command");
+    return handleSignedAssistantCommand(json, input.timestamp);
   }
   if (interaction.type === 2 && interaction.data?.name === "cartes") {
     // /cartes : album et boosters du joueur, réponse privée, lecture seule.

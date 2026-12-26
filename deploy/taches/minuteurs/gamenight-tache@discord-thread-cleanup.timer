@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de discord-thread-cleanup
+
+[Timer]
+OnCalendar=*-*-* *:08/30:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

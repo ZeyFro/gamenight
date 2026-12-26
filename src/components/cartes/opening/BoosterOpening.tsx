@@ -9,7 +9,7 @@ import type { OpenedCard } from "@/lib/tcg/booster-service";
 import { rarityLabel, rarityRank, rarityStyle } from "@/lib/tcg/rarity-display";
 import { createScene } from "./scene";
 import { playOpeningSound } from "./sound";
-import { CENTER, OPENING_TOTAL_MS, REVEAL_MS, SPREAD_MS, arrangeHand, clamp, ease, pickRoute, suspenseMs } from "./timeline";
+import { CENTER, OPENING_TOTAL_MS, REVEAL_MS, SPREAD_MS, SUMMIT_ACT_MS, SUMMIT_RANK, arrangeHand, clamp, ease, pickRoute, suspenseMs } from "./timeline";
 import styles from "./BoosterOpening.module.css";
 
 export interface BoosterOpeningProps {
@@ -21,6 +21,10 @@ export interface BoosterOpeningProps {
   /** Créé dans le geste de l'utilisateur (Safari l'exige) et fermé par l'appelant ; `null` = sons coupés. */
   audio: AudioContext | null;
   shake: boolean;
+  /** `BOOSTER_SPECTACLE_ENABLED` : une carte Sommet a son propre acte avant la révélation. */
+  spectacle?: boolean;
+  /** Animation coupée par le joueur : éventail posé directement. */
+  still?: boolean;
   /** Ouverture suivante en attente du serveur. */
   pending: boolean;
   error: string | null;
@@ -28,17 +32,17 @@ export interface BoosterOpeningProps {
   onClose: () => void;
 }
 
-/** `suspense` : aucune carte dans la page, rien ne distingue une rareté d'une autre. `reveal` : les cartes sortent. `ready` : éventail posé. */
-type Phase = "suspense" | "reveal" | "ready";
+/** `suspense` : aucune carte dans la page, rien ne distingue une rareté d'une autre. `summit` : acte du Sommet, toujours sans carte. `reveal` : les cartes sortent. `ready` : éventail posé. */
+type Phase = "suspense" | "summit" | "reveal" | "ready";
 
 const describe = (card: OpenedCard) => `${card.name}, ${rarityLabel(card.rarity)}${card.isNew ? ", nouvelle" : ""}`;
 
-export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake, pending, error, onAgain, onClose }: BoosterOpeningProps) {
+export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake, spectacle = false, still = false, pending, error, onAgain, onClose }: BoosterOpeningProps) {
   const [show] = useState(() => ({
     hand: arrangeHand(cards, (card) => rarityRank(card.rarity), (card) => card.isNew),
     rank: Math.max(...cards.map((card) => rarityRank(card.rarity))),
     route: pickRoute(),
-    calm: isMotionReduced(),
+    calm: still || isMotionReduced(),
   }));
   const { hand } = show;
   const [phase, setPhase] = useState<Phase>(show.calm ? "ready" : "suspense");
@@ -82,7 +86,8 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
 
   useEffect(() => {
     const { rank, route, calm } = show;
-    const total = OPENING_TOTAL_MS[rank];
+    const act = spectacle && rank === SUMMIT_RANK ? SUMMIT_ACT_MS : 0;
+    const total = OPENING_TOTAL_MS[rank] + act;
     const duration = REVEAL_MS[rank];
     const lead = suspenseMs(rank);
     const scene = canvas.current && createScene(canvas.current, rank);
@@ -116,6 +121,7 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
     let elapsed = 0;
     let previous = performance.now();
     let revealed = false;
+    let acting = false;
     let impact = false;
     let slowFrames = 0;
     let samples = 0;
@@ -137,6 +143,18 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
         upper.current.style.transform = `translate(${peel * 32}%, ${-peel * 56}%) rotate(${peel * 29}deg)`;
         upper.current.style.opacity = String(1 - peel);
       }
+    };
+
+    const summit = (local: number) => {
+      if (!scene || !rip.current || !caption.current) return;
+      if (!acting) {
+        acting = true;
+        rip.current.style.opacity = "0";
+        caption.current.textContent = "Le Sommet";
+        caption.current.style.opacity = "1";
+        flushSync(() => setPhase("summit"));
+      }
+      scene.summit(local * 0.001, local / act);
     };
 
     const reveal = (local: number, dt: number) => {
@@ -209,7 +227,8 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
           if (samples === 24 && slowFrames > 6) scene?.resize(0.74);
         }
         if (elapsed < lead) suspense();
-        else reveal(elapsed - lead, dt);
+        else if (elapsed < lead + act) summit(elapsed - lead);
+        else reveal(elapsed - lead - act, dt);
         if (elapsed >= total) return end(false);
       }
       frame = requestAnimationFrame(step);
@@ -218,7 +237,7 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
     if (calm) settle();
     else if (!scene) frame = requestAnimationFrame(() => end(true)); // Pas de canvas : résultat direct.
     else {
-      if (audio) stopSound = playOpeningSound(audio, rank, route);
+      if (audio) stopSound = playOpeningSound(audio, rank, route, act / 1000);
       step(previous);
     }
 
@@ -241,9 +260,11 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [show, torn, audio, shake]);
+  }, [show, torn, audio, shake, spectacle]);
 
   const ready = phase === "ready";
+  /** Les cartes n'existent dans la page qu'à partir de la révélation. */
+  const shown = phase === "reveal" || ready;
   const current = hand[selected];
   const move = (delta: number) => setSelected((index) => (index + delta + hand.length) % hand.length);
 
@@ -314,7 +335,7 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
     >
       <div ref={stage} className={styles.stage}>
         <canvas ref={canvas} aria-hidden="true" />
-        {phase !== "suspense" && (
+        {shown && (
           <>
             <div ref={head} className={styles.head} aria-hidden="true">
               <small>Carte {selected + 1} / {hand.length}</small>
@@ -374,7 +395,7 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
         )}
       </div>
       {!ready && <button ref={skipButton} type="button" className={styles.skip} onClick={() => skip.current()}>Passer <span aria-hidden="true">→</span></button>}
-      <p aria-live="polite" className="sr-only">{ready ? `Carte ${selected + 1} sur ${hand.length} : ${describe(current)}.` : ""}</p>
+      <p aria-live="polite" className="sr-only">{ready ? `Carte ${selected + 1} sur ${hand.length} : ${describe(current)}.` : phase === "summit" ? "Une carte Sommet arrive." : ""}</p>
     </dialog>
   );
 }

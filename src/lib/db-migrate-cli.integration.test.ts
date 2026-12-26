@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -42,7 +42,18 @@ describe.skipIf(!TEST_DATABASE_URL)("db-migrate CLI : codes de sortie sur base n
   const run = (extra: string[], env: Record<string, string> = {}, options: { flags?: string[]; cwd?: string } = {}) => {
     const clean: NodeJS.ProcessEnv = { ...process.env };
     delete clean.DATABASE_URL;
-    return spawnSync(process.execPath, [SCRIPT, ...(options.flags ?? ["--allow-local"]), ...extra], { env: { ...clean, ...env }, encoding: "utf8", cwd: options.cwd });
+    // Sortie standard vers un FICHIER : le script (figé par empreinte, neon-test-runner-ssl.test.ts) finit par
+    // `process.exit`, qui coupe sous Linux la fin d'une longue sortie écrite dans un tube (DRY-RUN perdu en CI).
+    const dir = mkdtempSync(join(tmpdir(), "gn-dbmigrate-out-"));
+    const out = join(dir, "stdout");
+    const fd = openSync(out, "w");
+    try {
+      const result = spawnSync(process.execPath, [SCRIPT, ...(options.flags ?? ["--allow-local"]), ...extra], { env: { ...clean, ...env }, encoding: "utf8", cwd: options.cwd, stdio: ["ignore", fd, "pipe"] });
+      return { status: result.status, stdout: readFileSync(out, "utf8"), stderr: result.stderr };
+    } finally {
+      closeSync(fd);
+      rmSync(dir, { recursive: true, force: true });
+    }
   };
   const historyTableExists = async (database: string) => {
     const client = new PrismaClient({ datasourceUrl: withDatabase(database) });

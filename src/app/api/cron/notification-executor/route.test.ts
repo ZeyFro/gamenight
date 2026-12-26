@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// La route doit se charger sans client Prisma (contrôle `rules`, #1070) : tout import statique de Prisma fait échouer ce fichier.
+vi.mock("@prisma/client", () => {
+  throw new Error("la route ne doit pas charger Prisma à l'import");
+});
 const runExecutorBatch = vi.fn();
 const settleDueTowerChallenges = vi.fn();
 vi.mock("@/lib/tower-challenges", () => ({ settleDueTowerChallenges: (...a: unknown[]) => settleDueTowerChallenges(...a) }));

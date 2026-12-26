@@ -1,5 +1,7 @@
 import { Button } from "@/components/ui/Button";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatInstantFr } from "@/lib/wallclock";
+import { plural } from "@/lib/plural";
+import { VOICE_PARTY_MIN_MINUTES } from "@/lib/voice-party";
 import {
   grantVoicePresenceConsentAction,
   withdrawVoicePresenceConsentAction,
@@ -38,6 +40,7 @@ export function SessionVoicePresencePanel({
       <h2 className="font-semibold">Présence vocale Discord</h2>
       <p className="mt-1 text-sm text-muted">
         L&apos;enregistrement est individuel. Les durées sont visibles par toi, le créateur et les admins autorisés, puis supprimées après 30 jours.
+        {presence.enabled && presence.parties && " Ces mesures servent aussi à savoir qui était avec qui : le créateur et les admins invités voient les noms, les autres présents seulement leur nombre."}
       </p>
 
       {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
@@ -67,9 +70,9 @@ export function SessionVoicePresencePanel({
           <ul className="mt-2 space-y-1">
             {presence.gapPeriods.map((gap, index) => (
               <li key={`${gap.startedAt.toISOString()}-${index}`}>
-                Du {formatDateTimeFr(gap.startedAt)}
+                Du {formatInstantFr(gap.startedAt)}
                 {gap.resumedAt
-                  ? ` à ${formatDateTimeFr(gap.resumedAt)} (reprise confirmée).`
+                  ? ` à ${formatInstantFr(gap.resumedAt)} (reprise confirmée).`
                   : "; aucune reprise n’a encore été confirmée."}
               </li>
             ))}
@@ -80,13 +83,34 @@ export function SessionVoicePresencePanel({
       {presence.entries.length ? (
         <ul className="mt-3 space-y-1 text-sm">
           {presence.entries.map(member => (
-            <li key={member.userId}>
+            <li key={member.userId} className="break-words">
               {member.name} — {formatDuration(member.durationSeconds)}
               {member.partial && <span className="text-muted"> (mesure partielle)</span>}
             </li>
           ))}
         </ul>
       ) : <p className="mt-3 text-sm text-muted">Aucune durée enregistrée.</p>}
+
+      {presence.enabled && presence.parties && (
+        <div className="mt-4 border-t border-border pt-3 text-sm">
+          <h3 className="font-semibold">Parties détectées en vocal</h3>
+          <p className="mt-1 text-muted">
+            Au moins 2 membres d&apos;accord dans le même salon pendant {VOICE_PARTY_MIN_MINUTES} minutes. Aucune XP en plus : la soirée donne déjà la sienne. Une partie n&apos;apparaît qu&apos;une fois terminée, après le départ du salon.
+          </p>
+          {presence.parties.length ? (
+            <ul className="mt-2 space-y-1">
+              {presence.parties.map((party, index) => (
+                <li key={`${party.startedAt.toISOString()}-${index}`} className="break-words">
+                  {formatInstantFr(party.startedAt)} : au moins {Math.floor(party.seconds / 60)} min{" "}
+                  {party.names.length
+                    ? `avec ${party.names.join(", ")}`
+                    : `avec toi et ${party.players - 1} ${plural(party.players - 1, "autre membre", "autres membres")}`}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-muted">Aucune partie détectée pour le moment.</p>}
+        </div>
+      )}
     </section>
   );
 }

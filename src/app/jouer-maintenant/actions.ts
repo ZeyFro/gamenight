@@ -101,7 +101,7 @@ export async function createInstantSessionAction(formData: FormData) {
 export async function getInstantSessionViewAction(
   instantSessionId: string
 ): Promise<InstantSessionViewDTO | null> {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ readOnlyAction: true });
   if (!user) return null;
   const view = await getInstantSessionView(instantSessionId, user.id);
   return view ? toInstantSessionViewDTO(view) : null;

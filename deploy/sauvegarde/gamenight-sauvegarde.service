@@ -1,0 +1,10 @@
+[Unit]
+Description=GameNight : sauvegarde de la base du serveur
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# root : nécessaire pour appeler Docker. Le script ne fait que lire la base (deploy/sauvegarde.sh).
+ExecStart=/usr/bin/docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm -T outils /outils/sauvegarde.sh
+TimeoutStartSec=3600

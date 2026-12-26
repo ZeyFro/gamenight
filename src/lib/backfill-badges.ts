@@ -2,8 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { getMemberStats, lockCommunityProgress, durableProgressWhere } from "@/lib/member-stats";
 import { scopedPrismaForCommunityId, scopedTransactionPrisma } from "@/lib/community-scoped-client";
-import { isUniqueConstraintViolation } from "@/lib/xp-actions";
+import { awardXp } from "@/lib/xp-actions";
 import { STAT_KEY_FOR_CRITERIA_TYPE, type BadgeCriteria, type BadgeStats } from "@/lib/badges";
+import { readRewardedTournamentWins } from "@/lib/tournament-wins";
 import type { Badge } from "@prisma/client";
 
 /**
@@ -38,23 +39,21 @@ import type { Badge } from "@prisma/client";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Écriture idempotente d'un UserBadge + XP, sans notif Discord (voir décision ci-dessus). */
-async function unlockBadgeRaw(userId: string, communityId: string, badge: Badge): Promise<void> {
-  try {
-    await prisma.$transaction(async (tx) => {
-      if (!(await lockCommunityProgress(tx, communityId, userId))) return;
-      const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-      await scopedDb.userBadge.createMany({ data: [{ communityId, userId, badgeId: badge.id }], skipDuplicates: true });
-      if (!badge.xpReward) return;
-      // La récompense peut être manquante après un ancien crash, même si le badge existe.
-      const event = await scopedDb.xpEvent.createMany({ data: [{ communityId, userId, reason: "BADGE_UNLOCKED", sourceId: badge.id, amount: badge.xpReward }], skipDuplicates: true });
-      if (event.count === 0) return;
-      await scopedDb.communityMemberStats.createMany({ data: [{ communityId, userId }], skipDuplicates: true });
-      await scopedDb.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpTotal: { increment: badge.xpReward }, xpBalance: { increment: badge.xpReward }, xpLifetime: { increment: badge.xpReward } } });
-    });
-  } catch (error) {
-    if (!isUniqueConstraintViolation(error)) throw error;
-  }
+/**
+ * Écriture idempotente d'un UserBadge puis de son XP, sans aucune annonce (voir décision ci-dessus). L'XP passe par le chemin normal
+ * (série, niveau franchi tracé), refusé à un membre parti ou à un serveur suspendu. `evenAway` : leur badge est alors inscrit seul,
+ * pour ne pas être annoncé à leur retour ; le premier contrôle de badges verse l'XP. `true` : badge créé par CET appel.
+ */
+async function unlockBadgeRaw(userId: string, communityId: string, badge: Badge, evenAway = false): Promise<boolean> {
+  const unlocked = await prisma.$transaction(async (tx) => {
+    if (!(await lockCommunityProgress(tx, communityId, userId)) && !evenAway) return null;
+    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+    return (await scopedDb.userBadge.createMany({ data: [{ communityId, userId, badgeId: badge.id }], skipDuplicates: true })).count > 0;
+  });
+  if (unlocked === null) return false;
+  // La récompense peut être manquante après un ancien crash, même si le badge existe.
+  if (badge.xpReward) await awardXp(userId, communityId, "BADGE_UNLOCKED", badge.id, badge.xpReward, { announceOnDiscord: false, notify: false });
+  return unlocked;
 }
 
 async function computeStats(user: {
@@ -106,4 +105,46 @@ export async function backfillBadges(): Promise<void> {
       await unlockBadgeRaw(user.id, communityId, badge);
     }
   }
+}
+
+export interface TournamentBadgesBackfillSummary {
+  execute: boolean;
+  communities: number;
+  /** Badges mérités et absents, au moment de la lecture. */
+  missing: number;
+  /** Badges réellement créés par ce passage (0 en essai). */
+  awarded: number;
+}
+
+/**
+ * Rattrapage des badges « tournois remportés » : une victoire en équipe n'a longtemps rien débloqué. À la demande seulement
+ * (`/api/backfill/tournament-badges`), jamais dans la réconciliation quotidienne ; ESSAI par défaut, rien n'est écrit sans `execute`.
+ * Victoires récompensées par de l'XP seulement, comme le déblocage normal (audit 1.11). Toutes les communautés et tous les membres, même partis ou suspendus (sans XP tant qu'ils le sont, voir `unlockBadgeRaw`).
+ * Rejouable sans doublon, aucun badge retiré, aucune notification.
+ */
+export async function backfillTournamentBadges({ execute = false }: { execute?: boolean } = {}): Promise<TournamentBadgesBackfillSummary> {
+  const summary: TournamentBadgesBackfillSummary = { execute, communities: 0, missing: 0, awarded: 0 };
+  const badges = (await prisma.badge.findMany({ where: { active: true } }))
+    .map((badge) => ({ badge, criteria: badge.criteria as unknown as BadgeCriteria }))
+    .filter(({ criteria }) => criteria.type === "TOURNAMENTS_WON");
+  if (badges.length === 0) return summary;
+  for (const { id: communityId } of await prisma.community.findMany({ orderBy: { id: "asc" }, select: { id: true } })) {
+    summary.communities += 1;
+    const wins = await readRewardedTournamentWins(communityId);
+    const userId = { in: [...wins.keys()] };
+    const scopedDb = await scopedPrismaForCommunityId(communityId);
+    const [members, owned] = await Promise.all([
+      prisma.membership.findMany({ where: { communityId, userId }, select: { userId: true } }),
+      scopedDb.userBadge.findMany({ where: { communityId, userId, badgeId: { in: badges.map(({ badge }) => badge.id) } }, select: { userId: true, badgeId: true } }),
+    ]);
+    const ownedKeys = new Set(owned.map((row) => `${row.userId}:${row.badgeId}`));
+    for (const member of members) {
+      for (const { badge, criteria } of badges) {
+        if (wins.get(member.userId)!.size < criteria.count || ownedKeys.has(`${member.userId}:${badge.id}`)) continue;
+        summary.missing += 1;
+        if (execute && await unlockBadgeRaw(member.userId, communityId, badge, true)) summary.awarded += 1;
+      }
+    }
+  }
+  return summary;
 }

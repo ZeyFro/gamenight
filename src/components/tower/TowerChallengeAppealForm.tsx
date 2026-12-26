@@ -5,7 +5,7 @@ import { submitTowerChallengeAppealAction, type TowerAppealFormState } from "@/a
 
 const initialState: TowerAppealFormState = { status: "" };
 const messages: Record<string, string> = {
-  APPEAL_SUBMITTED: "Ta contestation est transmise à la famille de modération.",
+  APPEAL_SUBMITTED: "Ta contestation est transmise à l’équipe de modération.",
   ARBITER_NOT_CONFIGURED: "Un arbitre indépendant doit être configuré avant une contestation du staff.",
   ARBITER_INELIGIBLE: "L’arbitre configuré est indisponible ou impliqué dans ce dossier. Aucun remplacement automatique n’est effectué.",
   ALREADY_APPEALED: "Une contestation existe déjà pour cette preuve.",
@@ -24,7 +24,7 @@ export function TowerChallengeAppealForm({ attemptId }: { attemptId: string }) {
       className="w-full rounded-lg border border-border bg-background p-2 text-sm text-foreground"
       placeholder="Explique pourquoi la preuve devrait être réexaminée." />
     <button type="submit" disabled={pending}
-      className="self-start rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+      className="self-start rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground disabled:opacity-60">
       {pending ? "Envoi…" : "Envoyer la contestation"}
     </button>
     {state.status && <p role={state.status === "APPEAL_SUBMITTED" ? "status" : "alert"} className="text-sm text-muted">

@@ -21,9 +21,11 @@ const collect = () => {
 };
 
 type Command = { name: string; [key: string]: unknown };
-const manifest: Command[] = JSON.parse(readFileSync(new URL("../../scripts/discord-commands.json", import.meta.url), "utf8"));
+const manifest: Command[] = JSON.parse(readFileSync(new URL("../../scripts/discord-commands.json", import.meta.url), "utf8"))
+  // Éteinte (ASSISTANT_ENABLED absent), /assistant n'est jamais enregistrée.
+  .filter((command: Command) => command.name !== "assistant");
 const manifestNames = manifest.map((c) => c.name);
-const loaded = loadManifestCommands() as Command[];
+const loaded = (loadManifestCommands() as Command[]).filter((command) => command.name !== "assistant");
 
 /** Réponse Discord réaliste : champs ajoutés (id, version, localisations) et options sans `required: false`. */
 const asInstalled = (command: Command): Command => ({

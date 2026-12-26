@@ -32,7 +32,7 @@ Le build Vercel ne migre jamais (`npm run build` = `prisma generate` + `next bui
 
 ### Ce que le workflow garantit
 - Seul un push sur `main` ou un lancement manuel **depuis `main`** atteint le secret : le job est gardé par `github.ref == 'refs/heads/main'`.
-- Une seule exécution à la fois (`concurrency: migrate-production`, sans annulation) : deux fusions rapprochées sont sérialisées, jamais simultanées.
+- Une seule exécution à la fois (`concurrency: migrate-production`, sans annulation) : deux fusions rapprochées sont sérialisées, jamais simultanées. Tout workflow de cette file porte `queue: max` : sans lui, GitHub ne garde qu’un run en attente par groupe et un nouveau lancement annulerait la migration qui attend (#1091).
 - L'environnement `production-migrations` n'exige aucun relecteur (décision du propriétaire, constatée le 23/11/2026 sur les runs de #525 à #527 : aucune approbation, environ 1 minute) : la migration s'applique automatiquement à la fusion dans `main`. Le contrôle humain reste la revue de la PR et la CI.
 - Refus si le secret est absent ou si l'URL contient `-pooler`.
 
@@ -76,6 +76,7 @@ Cahier C061 : « structure vérifiée, sauvegarde, tests, retour arrière, valid
 | Boutique tournante, 3 boosters par semaine, `20261222140000_shop_purchase_quantity` | Migration additive : colonne `ShopPurchase.quantity` (entier, 1 par défaut) ; aucune clé ni contrainte modifiée, les achats existants valent 1 ; rollback manuel `prisma/rollbacks/20261222140000_shop_purchase_quantity.sql` (revenir d'abord au code précédent) | Après fusion, vérifier « Migrations Production » vert avant la PR suivante et avant d'allumer `SHOP_ROTATION_ENABLED` |
 | Polices de pseudo, `20261222150000_profile_name_font` | Migration additive : colonne facultative `ProfileCustomization.nameFontId` (nulle pour tous), aucune ligne existante modifiée ; rollback manuel `prisma/rollbacks/20261222150000_profile_name_font.sql` | Après fusion, vérifier « Migrations Production » vert avant la PR suivante |
 | Pass de saison, `20261223120000_season_pass` | Migration additive : tables vides `SeasonPassClaim` et `SeasonPassSeason`, valeur `SEASON_PASS` ajoutée aux enums `XpReason` et `BoosterSource` (`ADD VALUE IF NOT EXISTS`, non utilisée dans la migration) ; aucune ligne existante modifiée ; rollback manuel `prisma/rollbacks/20261223120000_season_pass.sql` (supprime le registre, laisse les valeurs d'enum) | Après fusion, vérifier « Migrations Production » vert avant la PR suivante et avant d'allumer `SEASON_PASS_ENABLED` |
+| Guerre des factions, `20261224110000_faction_war` | Migration additive : tables vides `FactionWar`, `FactionWarDeparture` et `FactionWarReward` ; aucune ligne existante modifiée ; rollback manuel `prisma/rollbacks/20261224110000_faction_war.sql` | Après fusion, vérifier « Migrations Production » vert avant la PR suivante et avant d'allumer `FACTION_WAR_ENABLED` |
 
 ## Retour arrière d'une migration (cahier §21.4)
 

@@ -44,9 +44,10 @@ export function pickWeighted<T>(items: readonly T[], weightOf: (item: T) => numb
   return items[items.length - 1];
 }
 
-/** Cible tirée uniformément parmi les valeurs de la plage du type pour cette portée ; `null` si le type n'existe pas pour elle. */
-export function drawTarget(def: MissionTypeDef, scope: MissionScopeName, rng: Rng): number | null {
-  const choices = targetChoices(def, scope);
+/** Cible tirée uniformément parmi celles de la plage que ce joueur peut atteindre (`maxTarget`) ; `null` s'il n'y en a aucune. */
+export function drawTarget(def: MissionTypeDef, scope: MissionScopeName, ctx: MissionContext, rng: Rng): number | null {
+  const max = def.maxTarget?.(ctx) ?? Infinity;
+  const choices = targetChoices(def, scope).filter(target => target <= max);
   return choices.length === 0 ? null : choices[pickIndex(choices.length, rng)];
 }
 
@@ -60,7 +61,7 @@ export function drawMissions(
     const def = pickWeighted(pool, d => d.weights[scope] ?? 0, rng);
     if (!def) break;
     pool.splice(pool.indexOf(def), 1);
-    const target = drawTarget(def, scope, rng);
+    const target = drawTarget(def, scope, ctx, rng);
     if (target === null) continue;
     out.push({ slot: out.length, missionType: def.id, target });
   }

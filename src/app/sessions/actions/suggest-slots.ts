@@ -15,7 +15,7 @@ const inputSchema = z.object({
 
 export async function suggestSessionSlotsAction(input: unknown): Promise<SlotSuggestionsResult> {
   return withCommunityReadContext(async () => {
-    const user = await getCurrentUser({ recordActivity: false });
+    const user = await getCurrentUser({ recordActivity: false, readOnlyAction: true });
     if (!user) return { ok: false, error: "authentication" };
     const parsed = inputSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: "invalid_input" };

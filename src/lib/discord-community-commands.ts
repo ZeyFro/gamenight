@@ -3,6 +3,7 @@ import { isCardsCommandEnabled } from "@/lib/discord-cards-command";
 import { levelTierLabel } from "@/lib/level-tier-label";
 import { teamCapacity } from "@/lib/community-team-command-rules";
 import { z } from "zod";
+import { isAssistantEnabled } from "@/lib/assistant/config";
 import { logger } from "@/lib/logger";
 import type { InteractionOutput } from "@/lib/discord-interactions";
 import { editSetupResponse } from "@/lib/discord-rest";
@@ -10,6 +11,7 @@ import { loadCommunityProfile, type CommunityProfileView } from "@/lib/discord-c
 import { boosterXpBonusEnabled, renderBoosterAdvantages } from "@/lib/boost-perks";
 import { readBoosterStatus } from "@/lib/discord-boost";
 import type { DiscordMessageEmbed } from "@/lib/discord-rest";
+import { badgeLabel } from "@/lib/visible-labels";
 
 /**
  * Commandes Discord de découverte et d'identité, en LECTURE SEULE :
@@ -91,6 +93,7 @@ export function buildHelpContent(env: NodeJS.ProcessEnv = process.env): string {
     `• \`/soiree\` — soirées : \`liste\`, \`voir\`, \`creer\`, \`rejoindre\`, \`quitter\` (${state(flags.sessions)}).`,
     `• \`/tournoi\` — tournois : \`liste\`, \`voir\`, \`inscription\`, \`desinscription\`, \`mes-inscriptions\` (${state(flags.tournaments)}).`,
     `• \`/joueurs\` — recherche de partenaires : \`chercher\`, \`annonces\`, \`mes-annonces\`, \`publier\`, \`retirer\` (${state(flags.players)}).`,
+    ...(isAssistantEnabled(env) ? ["• `/assistant` : demande un jeu, une soirée ou de l’aide avec une phrase simple. Réponse visible par toi seul."] : []),
     "**Réservé à la modération**",
     `• \`/gamenight setup\` — activer GameNight sur le serveur (${state(flags.setup)}).`,
     "• \`/tower-admin\` — catalogue des défis The Tower et retrait du défi solo d'un joueur.",
@@ -124,7 +127,7 @@ export function renderProfile(profile: CommunityProfileView): string {
           .filter((item) => item !== null)
           .map((item) => item.name)
       : [];
-    if (presentation?.showcase.length) styles.push(...presentation.showcase.map((badge) => badge.name));
+    if (presentation?.showcase.length) styles.push(...presentation.showcase.map((badge) => badgeLabel(badge.name)));
     if (styles.length) lines.push(`Style et vitrine : ${styles.slice(0, 8).join(" · ")}`);
   }
   if (profile.teams.length === 0) {
@@ -148,7 +151,7 @@ function buildProfileEmbeds(profile: CommunityProfileView): DiscordMessageEmbed[
         .filter((item) => item !== null)
         .map((item) => item.name)
     : [];
-  if (visuals.presentation?.showcase.length) styles.push(...visuals.presentation.showcase.map((badge) => badge.name));
+  if (visuals.presentation?.showcase.length) styles.push(...visuals.presentation.showcase.map((badge) => badgeLabel(badge.name)));
   const fields: NonNullable<DiscordMessageEmbed["fields"]> = [];
   if (visuals.tags.length) fields.push({ name: "Tags", value: visuals.tags.map((tag) => `#${tag}`).join(" · ").slice(0, 1024) });
   if (styles.length) fields.push({ name: "Styles", value: styles.slice(0, 8).join(" · ").slice(0, 1024) });

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { GameWarnings } from "@/components/GameWarnings";
 import type { GameWarningsData } from "@/lib/game-warnings";
 import type { NotifyRecipientCandidate, NotifyTagOption } from "@/components/NotifyRecipientsField";
 import { ReminderTimingsField } from "@/components/ReminderTimingsField";
 import { SessionPlanningFields, SessionRecurrenceField } from "@/components/sessions/SessionPlanningFields";
 import { AdvancedOptions } from "@/components/sessions/AdvancedOptions";
-import { MAX_MESSAGE_TEXT_LENGTH } from "@/lib/message-templates";
+import { MAX_MESSAGE_TEXT_LENGTH } from "@/lib/message-template-rules";
 import { VALIDATION_ERROR_KEY } from "@/lib/validations";
 
 /** Erreurs de redirection (`/sessions?error=…`) qui portent sur une option avancée : la section s'ouvre. */
@@ -34,9 +34,21 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
   error?: string;
 }) {
   const [teamTarget, setTeamTarget] = useState<HTMLDivElement | null>(null);
-  const [selectedTeamId, setSelectedTeamId] = useState("");
+  const [team, setTeam] = useState<{ id: string; guests: string[] | null }>({ id: "", guests: null });
   const [visibility, setVisibility] = useState("PRIVATE");
-  const selectedTeam = teamOptions.find((team) => team.id === selectedTeamId);
+  const teamSelect = useRef<HTMLSelectElement>(null);
+  const visibilitySelect = useRef<HTMLSelectElement>(null);
+  const membersOf = (id: string) => teamOptions.find((option) => option.id === id)?.memberIds ?? null;
+
+  // Choix faits avant que React soit prêt : repris au montage ; les cases cochées à la main s'ajoutent à la famille.
+  useLayoutEffect(() => {
+    if (visibilitySelect.current) setVisibility(visibilitySelect.current.value);
+    const id = teamSelect.current?.value;
+    if (!id) return;
+    const ticked = [...(teamSelect.current?.form?.querySelectorAll<HTMLInputElement>('input[name="notifyUserId"]:checked') ?? [])].map((input) => input.value);
+    setTeam({ id, guests: [...new Set([...(membersOf(id) ?? []), ...ticked])] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- au montage seulement
+  }, []);
   return (
     <>
     <h2 id="nouvelle-soiree" className="scroll-mt-24 font-semibold text-foreground">Nouvelle soirée</h2>
@@ -49,7 +61,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
       </div>
     )}
 
-    <SessionPlanningFields teamTarget={teamTarget} key={selectedTeamId || "no-team"} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={selectedTeam?.memberIds ?? initialGuestIds} showRecurrence={false} visibility={visibility} />
+    <SessionPlanningFields teamTarget={teamTarget} guestReset={team.id} potes={potes} tags={tagOptions} minDate={minDate} initialDate={prefillDate} initialTime={prefillTime} initialGuestIds={team.guests ?? initialGuestIds} showRecurrence={false} visibility={visibility} />
 
     <AdvancedOptions openOnError={isAdvancedCreateError(error)}>
     <div ref={setTeamTarget} className="flex items-center gap-2 text-sm">
@@ -57,7 +69,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
     </div>
     {teamOptions.length > 0 && <label className="flex flex-col gap-1 text-xs text-muted">
       Associer à une famille (facultatif)
-      <select name="communityTeamId" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
+      <select ref={teamSelect} name="communityTeamId" value={team.id} onChange={(event) => setTeam({ id: event.target.value, guests: membersOf(event.target.value) })} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
         <option value="">Aucune famille</option>
         {teamOptions.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
       </select>
@@ -65,7 +77,7 @@ export function SessionCreateFields({ teamOptions, visibilityEnabled, preselecte
     </label>}
     {visibilityEnabled && <label className="flex flex-col gap-1 text-xs text-muted">
       Visibilité de la soirée
-      <select name="visibility" value={visibility} onChange={(event) => setVisibility(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
+      <select ref={visibilitySelect} name="visibility" value={visibility} onChange={(event) => setVisibility(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground">
         <option value="PRIVATE">Privée</option>
         <option value="PUBLIC">Publique</option>
         <option value="APPLICATION">Sur candidature</option>

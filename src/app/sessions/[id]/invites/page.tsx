@@ -167,9 +167,9 @@ export default async function SessionInvitesPage({
           {isCreator ? (
             <form action={setSessionVisibilityAction} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="sessionId" value={sessionId} />
-              <label className="flex flex-col gap-1 text-xs text-muted">
+              <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-muted">
                 Visibilité
-                <select name="visibility" defaultValue={session.visibility} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+                <select name="visibility" defaultValue={session.visibility} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
                   <option value="PRIVATE">Privée — sur invitation uniquement</option>
                   <option value="PUBLIC">Publique — tout membre peut rejoindre</option>
                   <option value="APPLICATION">Sur candidature — tu valides les demandes</option>
@@ -186,9 +186,9 @@ export default async function SessionInvitesPage({
           {isCreator && (
             <form action={setSessionCoOrganizerAction} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="sessionId" value={sessionId} />
-              <label className="flex flex-col gap-1 text-xs text-muted">
+              <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-muted">
                 Coorganisateur (gère invitations, candidatures et créneau)
-                <select name="coOrganizerId" defaultValue={session.coOrganizerId ?? ""} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+                <select name="coOrganizerId" defaultValue={session.coOrganizerId ?? ""} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
                   <option value="">Aucun</option>
                   {activeInvites.map((invite) => <option key={invite.userId} value={invite.userId}>{invite.user.discordName}</option>)}
                 </select>

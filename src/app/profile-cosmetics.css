@@ -6,7 +6,7 @@
  * Règles communes :
  * - uniquement `transform`, `opacity` et `background-position` sont animés (légers sur mobile) ;
  * - `[data-pc-effects="off"]` (préférence du spectateur) et `prefers-reduced-motion: reduce` coupent
- *   TOUTES les animations et masquent les couches décoratives (`.pc-layer`) ; les couleurs et dégradés
+ *   TOUTES les animations et masquent les couches décoratives (`.pc-layer`, sauf `.pc-layer-art`, qui reste, immobile) ; les couleurs et dégradés
  *   statiques restent affichés, le texte reste lisible (contraste ≥ 4,5:1 vérifié par test) ;
  * - `forced-colors: active` revient aux couleurs système.
  */
@@ -29,6 +29,21 @@
 .pc-card-forest   { --pc-card-bg: linear-gradient(160deg, #10201a, #0b1612); --pc-card-border: #24523f; }
 .pc-card-ember    { --pc-card-bg: linear-gradient(160deg, #25140f, #190d0a); --pc-card-border: #6a3524; }
 .pc-card-tower    { --pc-card-bg: linear-gradient(160deg, #1d1a2b, #14121f); --pc-card-border: #4a3f7a; }
+/* Salle des coffres : porte blindée en haut à droite, mur de petits coffres, lueur de l'or au sol. */
+.pc-card-vault {
+  --pc-card-border: #7d6630;
+  --pc-card-bg:
+    radial-gradient(circle closest-side, #ffe9a8 0 12%, #d29a35 13% 20%, #3b3f4d 21% 30%, transparent 31%) 100% 0 / 42% 44% no-repeat,
+    radial-gradient(circle closest-side, transparent 52%, #ffd66b 53% 58%, #666d82 59% 76%, #272b37 77% 85%, #b98a3a 86% 91%, transparent 92%) 100% 0 / 42% 44% no-repeat,
+    radial-gradient(circle closest-side, #343947 0 60%, transparent 61%) 100% 0 / 42% 44% no-repeat,
+    radial-gradient(60% 46% at 82% 18%, rgb(255 201 92 / 0.34), transparent),
+    radial-gradient(75% 20% at 50% 104%, rgb(255 196 84 / 0.5), transparent),
+    radial-gradient(circle, #c79d4c 0 1.2px, transparent 1.8px) 0 0 / 34px 26px,
+    linear-gradient(120deg, #14161e, #14161e88 30% 70%, #14161e),
+    linear-gradient(#ffffff2b 1px, transparent 1px 25px, #0000008c 25px) 0 0 / 34px 26px,
+    linear-gradient(90deg, #ffffff1f 1px, transparent 1px 33px, #00000073 33px) 0 0 / 34px 26px,
+    linear-gradient(120deg, #1d202a, #262a35 60%, #1a1c25);
+}
 
 /* ── Couleurs et dégradés du pseudo ────────────────────────────────────────── */
 .pc-name { color: var(--pc-a, inherit); }
@@ -56,6 +71,7 @@
 .pc-name-fire { --pc-a: #ffe3a2; --pc-b: #ff8a28; }
 .pc-name-sparks { --pc-a: #fff3c4; --pc-b: #ffe27c; }
 .pc-name-summit { --pc-a: #ffffff; --pc-b: #ffb6ff; }
+.pc-name-engraved { --pc-a: #efe9db; --pc-b: #a79f8d; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .pc-name[class*="pc-name-"] {
     background-image: linear-gradient(90deg, var(--pc-a), var(--pc-b));
@@ -96,6 +112,14 @@
 .pc-name.pc-name-copper   { background-image: linear-gradient(#ffedd5 25%, #e8935a 49%, #d07a42 50%, #fed7aa 75%); }
 .pc-name.pc-name-candy    { background-image: repeating-linear-gradient(115deg, #ffffff 0 9px, #ff9ecb 9px 18px); }
 .pc-name.pc-name-galaxy   { background-image: radial-gradient(circle, #ffffff 0 1px, transparent 1.6px), linear-gradient(90deg, #c4b5fd, #f0abfc, #a5b4fc); background-size: 13px 11px, 100% 100%; }
+/* Pierre gravée : grain et éclats dans la pierre ; l'ombre passe DEVANT le dégradé découpé et creuse le haut des lettres. */
+.pc-name.pc-name-engraved {
+  background-image:
+    radial-gradient(circle at 30% 40%, #8b8370 0 0.6px, transparent 1.1px), radial-gradient(circle at 70% 65%, #fffdf5 0 0.8px, transparent 1.3px),
+    linear-gradient(#cdc4b0, #efe9db 50%, #fffaf0 78%, #d6cdb9);
+  background-size: 9px 7px, 13px 11px, 100% 100%;
+  text-shadow: 0 -0.05em 0 rgb(74 64 46 / 0.3);
+}
 .pc-name.pc-name-sparks { position: relative; display: inline-block; }
 .pc-name-sparks::before, .pc-name-sparks::after {
   content: "✦" / ""; position: absolute; left: -1.1em; top: 0.15em; font-size: 0.65em; line-height: 1;
@@ -169,6 +193,11 @@
 .pc-banner-aurora { background-image: linear-gradient(120deg, #064e3b, #0e7490, #1e3a8a, #064e3b); }
 .pc-banner-nebula { background-image: linear-gradient(120deg, #3b0764, #831843, #1e1b4b, #3b0764); }
 .pc-banner-season { background-image: linear-gradient(120deg, #78350f, #b45309, #713f12, #78350f); }
+/* S01 : bannières de thème (une par saison et par année, couleurs du thème). */
+.pc-banner[class*="pc-theme-banniere-givre-"] { background-image: linear-gradient(120deg, #0c4a6e, #1e3a8a, #155e75, #0c4a6e); }
+.pc-banner[class*="pc-theme-banniere-floraison-"] { background-image: linear-gradient(120deg, #831843, #14532d, #9d174d, #831843); }
+.pc-banner[class*="pc-theme-banniere-solstice-"] { background-image: linear-gradient(120deg, #9a3412, #a16207, #7c2d12, #9a3412); }
+.pc-banner[class*="pc-theme-banniere-braise-"] { background-image: linear-gradient(120deg, #7f1d1d, #9a3412, #450a0a, #7f1d1d); }
 @keyframes pc-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* ── Effets décoratifs : flammes et particules (couches non interactives) ──── */
@@ -194,6 +223,17 @@
   animation: pc-rise 9s linear infinite;
   opacity: 0.7;
 }
+/* Effets dessinés (cosmetic-art.tsx) */
+.pc-layer-art { overflow: hidden; }
+.pc-art { display: block; width: 100%; height: 100%; }
+.pc-fx-wind > .pc-layer { background: linear-gradient(rgb(96 150 214 / 0.3), rgb(150 190 232 / 0.12) 60%, rgb(214 232 250 / 0.22)); }
+.pc-fx-confetti > .pc-layer { background: radial-gradient(90% 60% at 50% 0%, rgb(255 212 94 / 0.16), transparent 70%); }
+.pc-gust { animation: pc-gust var(--art-time) ease-in-out var(--art-lag) infinite; }
+.pc-cloud { animation: pc-cloud var(--art-time) ease-in-out var(--art-lag) infinite; }
+.pc-paper { transform-box: fill-box; transform-origin: center; animation: pc-paper var(--art-time) linear var(--art-lag) infinite; }
+@keyframes pc-gust { 0% { opacity: 0; transform: translateX(-70px); } 30%, 65% { opacity: 1; } 100% { opacity: 0; transform: translateX(80px); } }
+@keyframes pc-cloud { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(26px); } }
+@keyframes pc-paper { 0% { opacity: 0; transform: translateY(-26px) rotate(0) scaleY(1); } 15%, 80% { opacity: 1; } 50% { transform: translateY(2px) rotate(120deg) scaleY(0.35); } 100% { opacity: 0; transform: translateY(30px) rotate(240deg) scaleY(1); } }
 @keyframes pc-flicker { 0%, 100% { opacity: 0.55; transform: translateY(2px); } 50% { opacity: 1; transform: translateY(0); } }
 @keyframes pc-rise { to { background-position: 0 -90px, 40px -70px; } }
 
@@ -201,6 +241,18 @@
 .pc-entrance-fade { animation: pc-in-fade 0.6s ease-out both; }
 .pc-entrance-rise { animation: pc-in-rise 0.6s ease-out both; }
 .pc-entrance-glow { animation: pc-in-glow 0.9s ease-out both; }
+/* Ascenseur : la cabine arrive, puis les portes coulissent. Au repos elles sont ouvertes, donc hors de la carte. */
+.pc-entrance-lift { animation: pc-in-lift 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.pc-doors { position: absolute; inset: 0; z-index: 3; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.pc-doors i {
+  position: absolute; inset: 0 50% 0 0; transform: translateX(-101%);
+  background: linear-gradient(90deg, #0000 calc(100% - 3px), #ffd98a calc(100% - 3px)), repeating-linear-gradient(90deg, #ffffff0d 0 1px, transparent 1px 7px), linear-gradient(100deg, #4b5165, #7f879e 45%, #596078 60%, #3c4153);
+  animation: pc-door-left 1.7s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.pc-doors i + i { inset: 0 0 0 50%; transform: translateX(101%); animation-name: pc-door-right; background: linear-gradient(270deg, #0000 calc(100% - 3px), #ffd98a calc(100% - 3px)), repeating-linear-gradient(90deg, #ffffff0d 0 1px, transparent 1px 7px), linear-gradient(80deg, #3c4153, #596078 40%, #7f879e 55%, #4b5165); }
+@keyframes pc-in-lift { from { opacity: 0; transform: translateY(46px); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes pc-door-left { 0%, 45% { transform: none; } 100% { transform: translateX(-101%); } }
+@keyframes pc-door-right { 0%, 45% { transform: none; } 100% { transform: translateX(101%); } }
 @keyframes pc-in-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pc-in-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes pc-in-glow { from { opacity: 0; box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 24px 2px color-mix(in srgb, var(--accent) 60%, transparent); } to { opacity: 1; box-shadow: 0 0 0 0 transparent; } }
@@ -210,16 +262,16 @@
 .pc-root[data-pc-effects="off"] *::before,
 .pc-root[data-pc-effects="off"] *::after,
 .pc-root[data-pc-effects="off"] { animation: none !important; }
-.pc-root[data-pc-effects="off"] .pc-layer { display: none; }
-.pc-root[data-pc-effects="off"] .pc-name[class*="pc-name-"],
+.pc-root[data-pc-effects="off"] .pc-layer:not(.pc-layer-art) { display: none; }
+.pc-root[data-pc-effects="off"] .pc-name[class*="pc-name-"]:not(.pc-name-engraved),
 .pc-root[data-pc-effects="off"].pc-fx-shine .pc-name { background-image: linear-gradient(90deg, var(--pc-a, #f4f2f8), var(--pc-b, var(--pc-a, #f4f2f8))) !important; background-size: 100% 100%; }
 .pc-root[data-pc-effects="off"] .pc-frame-orbit,
 .pc-root[data-pc-effects="off"] .pc-frame-nitro { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .pc-root *, .pc-root *::before, .pc-root *::after, .pc-root { animation: none !important; }
-  .pc-root .pc-layer { display: none; }
-  .pc-root .pc-name[class*="pc-name-"],
+  .pc-root .pc-layer:not(.pc-layer-art) { display: none; }
+  .pc-root .pc-name[class*="pc-name-"]:not(.pc-name-engraved),
   .pc-root.pc-fx-shine .pc-name { background-image: linear-gradient(90deg, var(--pc-a, #f4f2f8), var(--pc-b, var(--pc-a, #f4f2f8))) !important; background-size: 100% 100%; }
 }
 
@@ -227,3 +279,7 @@
   .pc-name { background: none !important; -webkit-text-fill-color: currentColor; color: CanvasText; forced-color-adjust: auto; }
   .pc-frame, .pc-layer { display: none; }
 }
+
+/* Carte d'identité : un effet (rafales, confettis, particules) ou la Salle des coffres passe derrière le texte. Chaque ligne
+ * a son propre fond sombre, assez opaque pour garder 4,5:1 même sur du blanc (mesuré sur « Recrue » : 4,1 sans lui). */
+html .gn-identity:is(.pc-card-vault, :has(> .pc-layer)) > p { padding-inline: 8px; border-radius: 8px; background: rgb(9 10 25 / 0.7); }

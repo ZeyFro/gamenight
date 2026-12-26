@@ -26,6 +26,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "UserProfileEffectsPreference.userId",
   "UserPcConfig.userId",
   "ProfileCustomization.userId",
+  "ProfileStatus.userId",
   "ProfileEntitlement.userId",
   "UserNotificationPreference.userId",
   "UserNotificationChannelPreference.userId",
@@ -54,12 +55,19 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "BoosterBalance.userId",
   "BoosterLedger.userId",
   "CardGrantLedger.userId",
+  // Échanges : la carte de l'autre membre, peut-être jamais vue, n'est pas exportée ; ni la personne qui a bloqué, ni celle bloquée.
+  { source: "CardTrade.initiatorId", select: { id: true, communityId: true, initiatorId: true, offeredCardId: true, rarity: true, status: true, createdAt: true, respondedAt: true } },
+  { source: "CardTrade.partnerId", select: { id: true, communityId: true, partnerId: true, requestedCardId: true, rarity: true, status: true, createdAt: true, respondedAt: true } },
+  "CardTradeReport.reporterId",
+  "UserBlock.blockerId",
   "BoosterOpening.userId",
   "FragmentBalance.userId",
   "CardXpBoost.userId",
   "MissionAssignment.userId",
   "ShopPurchase.userId",
   "SeasonPassClaim.userId",
+  "FactionWarDeparture.userId",
+  "FactionWarReward.userId",
   "LevelUpEvent.userId",
   "UserBadge.userId",
   "SeasonSnapshot.userId",
@@ -112,6 +120,10 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "CommunityExpression.createdById",
   "Idea.authorId",
   "IdeaSupport.userId",
+  "GameQuizAnswer.userId",
+  // Duels : seulement sa propre main et son propre ordre, jamais ceux de l'autre joueur.
+  { source: "GameDuel.challengerId", select: { id: true, communityId: true, challengerId: true, challengerHand: true, challengerOrder: true, status: true, createdAt: true, finishedAt: true } },
+  { source: "GameDuel.opponentId", select: { id: true, communityId: true, opponentId: true, opponentHand: true, opponentOrder: true, status: true, createdAt: true, finishedAt: true } },
   "CommunityHighlight.createdById",
   "CommunityDate.createdById",
   "CommunityDate.memberId",
@@ -143,6 +155,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
  * y apparaît dans le contenu d'un AUTRE membre. Toute autre relation DELETE doit figurer dans `SECTION_SOURCES` (test de garde).
  */
 export const EXPORT_EXCLUSIONS: Readonly<Record<string, string>> = {
+  "UserBlock.blockedId": "la personne n'apprend jamais qu'un autre membre l'a bloquée",
   "PoteFavorite.targetId": "apparition de la personne dans les favoris d'un autre membre : choix privé de cet autre membre, jamais exporté",
 };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROFILE_COSMETICS, isAwaitingRule, isRotationOnly } from "@/lib/profile-cosmetics";
+import { PROFILE_COSMETICS, farFloorTitleIds, isAwaitingRule, isRotationOnly } from "@/lib/profile-cosmetics";
 import type { ShopCurrentOffer } from "@/lib/shop/screen-reads";
 import { buildStudioItems, studioTabs, UNAVAILABLE_HINT, type StudioInput } from "./studio-items";
 
@@ -15,6 +15,18 @@ const build = (input: Partial<StudioInput> = {}) => {
 };
 
 describe("rayons de la boutique V6", () => {
+  it("rayon fermé par le grade : plus de prix ni d'offre, l'essai reste ; ce qui est à soi ne change pas", () => {
+    const closedShelf = (kind: string) => (kind === "NAME_STYLE" || kind === "FRAME_FX" ? { grade: "Or", level: 10 } : null);
+    const { items, get } = build({ closedShelf, week: week(offer("aura-prisme")), ownedIds: new Set(["name-aurora"]), equipped: { NAME_STYLE: "name-aurora" } });
+    for (const id of ["name-lagoon", "aura-prisme", "aura-aube"]) expect(get(id), id).toMatchObject({ status: "locked", price: null, offer: null, milestone: "Grade Or" });
+    expect(get("name-lagoon")?.hint).toBe("S’ouvre au grade Or (niveau 10). Tu peux déjà l’essayer.");
+    expect(get("name-aurora")).toMatchObject({ status: "worn" });
+    expect(get("font-arcade")).toMatchObject({ status: "sale", price: 550 });
+    expect(get("aura-orage")).toMatchObject({ status: "earn" });
+    expect(studioTabs(items, closedShelf).filter((tab) => tab.locked).map((tab) => tab.id)).toEqual(["auras", "pseudos"]);
+    expect(studioTabs(items).every((tab) => tab.locked === null)).toBe(true);
+  });
+
   it("article permanent : en vente à son prix ; possédé puis porté, plus aucun prix", () => {
     expect(build().get("name-lagoon")).toMatchObject({ status: "sale", price: 400, offer: null });
     expect(build({ ownedIds: new Set(["name-lagoon"]) }).get("name-lagoon")).toMatchObject({ status: "owned", price: null, canEquip: true });
@@ -37,9 +49,23 @@ describe("rayons de la boutique V6", () => {
   it("règle pas encore décidée : rien n'est promis ; avec une règle, la vraie condition s'affiche", () => {
     const { get } = build();
     for (const item of PROFILE_COSMETICS) {
-      if (item.acquisition.mode === "SHOP") continue;
+      if (item.acquisition.mode === "SHOP" || farFloorTitleIds(new Set()).has(item.id)) continue;
       expect(get(item.id), item.id).toMatchObject(isAwaitingRule(item) ? { status: "unavailable", hint: UNAVAILABLE_HINT, price: null } : { status: "earn", hint: item.acquisition.hint, price: null });
     }
+  });
+
+  it("pièces de la Tour : l'étage est écrit tant qu'elles ne sont pas gagnées, puis plus rien", () => {
+    expect(build().get("name-engraved")).toMatchObject({ status: "earn", milestone: "Étage 40 de la Tour", price: null });
+    expect(build({ ownedIds: new Set(["name-engraved"]) }).get("name-engraved")).toMatchObject({ status: "owned", hint: null });
+  });
+
+  it("titres d'étage : après les autres titres, et seul le prochain à gagner est annoncé (#1158)", () => {
+    const titles = (owned: string[] = []) => build({ ownedIds: new Set(owned) }).items.filter((item) => item.kind === "PROFILE_TITLE");
+    const floors = (owned?: string[]) => titles(owned).filter((item) => item.id.startsWith("ptitle-etage-")).map((item) => [item.name, item.status]);
+    expect(floors()).toEqual([["Étage 110", "earn"]]);
+    expect(floors(["ptitle-etage-110", "ptitle-etage-120"])).toEqual([["Étage 110", "owned"], ["Étage 120", "owned"], ["Étage 130", "earn"]]);
+    expect(titles().at(-1)?.id).toBe("ptitle-etage-110");
+    expect(titles().find(({ id }) => !id.startsWith("theme-"))?.id).toBe("ptitle-climber");
   });
 
   it("album fermé : la récompense est tue, sauf pour qui l'a déjà", () => {

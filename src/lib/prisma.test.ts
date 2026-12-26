@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), neon: vi.fn() }));
-vi.mock("@prisma/client", () => ({ PrismaClient: class { constructor(options: unknown) { mocks.client(options); } } }));
+vi.mock("@prisma/client", () => ({ PrismaClient: class { constructor(options: unknown) { mocks.client(options); } $extends() { return this; } } }));
 vi.mock("@prisma/adapter-neon", () => ({ PrismaNeon: class { constructor(options: unknown) { mocks.neon(options); } } }));
 
 describe("destination Prisma de recette locale", () => {

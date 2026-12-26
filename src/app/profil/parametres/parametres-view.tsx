@@ -1,6 +1,9 @@
 import { plural } from "@/lib/plural";
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { isAdminUser } from "@/lib/admin-rules";
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { steamPrivacySettingsUrl } from "@/lib/steam";
 import { reimportSteamLibrary } from "@/app/actions";
 import { resyncSteamFamilyAction } from "@/app/profil/family-import-actions";
@@ -72,11 +75,11 @@ const UPLOAD_FEEDBACK: Record<string, { text: string; className: string }> = {
     className: "bg-destructive/10 text-destructive",
   },
   desactive: {
-    text: "Upload désactivé : BLOB_READ_WRITE_TOKEN n'est pas configuré côté serveur. Contacte l'admin, ou utilise l'onglet URL.",
+    text: "L’envoi de fichiers n’est pas disponible pour l’instant. Colle plutôt le lien d’une image, ou préviens un administrateur.",
     className: "bg-warning/10 text-warning",
   },
   echec: {
-    text: "Une erreur est survenue pendant l'enregistrement, réessaie.",
+    text: "L’enregistrement n’a pas marché. Recharge la page puis réessaie.",
     className: "bg-destructive/10 text-destructive",
   },
 };
@@ -147,6 +150,8 @@ export const JEUX_PARAM_KEYS = ["steam", "count", "family", "new", "gouts", "mat
 export async function ParametresView({ params, group }: { params: ParametresParams; group: "jeux" | "reglages" }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
+  // Même règle que `requireAdmin` : les pages /admin répondent 404 à tous les autres.
+  const isAdmin = isAdminUser(user, await getEffectiveAdminDiscordIds());
 
   const { steam, count, upload, family, new: newCount, notifications, gouts, materiel, habitudes, identifiants, connexions, niveaux, q, style, pcConfig: pcConfigFeedback } = params;
   const connectionsEnabled = isDiscordConnectionsScopeEnabled();
@@ -313,13 +318,14 @@ export async function ParametresView({ params, group }: { params: ParametresPara
                 Lie ton compte Steam pour importer automatiquement les jeux
                 que tu possèdes.
               </p>
-              <ButtonLink
+              {/* `<a>` et pas un lien Next : il appellerait la route deux fois (préchargement puis clic), et chaque
+                  appel remplace le cookie `state` (#1198). */}
+              <a
                 href="/api/steam/link"
-                fullWidthOnMobile
-                className="bg-[#1b2838] text-white hover:bg-[#2a3f5a]"
+                className="gn-button gn-button-secondary inline-flex w-full items-center justify-center rounded-lg border-2 border-border bg-[#1b2838] px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-[#2a3f5a] sm:w-auto sm:py-2.5 sm:text-sm"
               >
                 Lier mon compte Steam
-              </ButtonLink>
+              </a>
             </>
           )}
 
@@ -440,14 +446,14 @@ export async function ParametresView({ params, group }: { params: ParametresPara
                   <button
                     type="submit"
                     aria-pressed={active}
-                    className="rounded-full border px-3 py-1.5 text-xs font-medium transition-colors"
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${active ? "gn-tag" : ""}`}
                     style={
                       active
                         ? {
                             backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`,
                             borderColor: color,
-                            color,
-                          }
+                            "--tag": color,
+                          } as CSSProperties
                         : { borderColor: "var(--border)", color: "var(--muted)" }
                     }
                   >
@@ -524,15 +530,17 @@ export async function ParametresView({ params, group }: { params: ParametresPara
             D’autres notifications de récompense (comme les superlatifs) et récapitulatifs seront ajoutées lorsque
             tous leurs chemins d’envoi appliqueront réellement ces préférences.
           </p>
-          <ButtonLink href="/admin?tab=messages" variant="ghost" size="sm">
-            Gérer les messages de rappel →
-          </ButtonLink>
-          <ButtonLink href="/admin?tab=superlatifs" variant="ghost" size="sm">
-            Gérer les récompenses →
-          </ButtonLink>
-          <ButtonLink href="/admin?tab=badges" variant="ghost" size="sm">
-            Gérer les badges →
-          </ButtonLink>
+          {isAdmin && <>
+            <ButtonLink href="/admin?tab=messages" variant="ghost" size="sm">
+              Gérer les messages de rappel →
+            </ButtonLink>
+            <ButtonLink href="/admin?tab=superlatifs" variant="ghost" size="sm">
+              Gérer les récompenses →
+            </ButtonLink>
+            <ButtonLink href="/admin?tab=badges" variant="ghost" size="sm">
+              Gérer les badges →
+            </ButtonLink>
+          </>}
         </Card>
       </StaggerItem>
 

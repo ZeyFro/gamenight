@@ -30,6 +30,7 @@ import {
 import { getFragmentBalances } from "@/lib/tcg/duplicate-service";
 import { SHOWCASE_CARDS_MAX } from "@/lib/tcg/profile-rules";
 import { getProfileCards, type ProfileCard } from "@/lib/tcg/profile-service";
+import { engagedByCard } from "@/lib/tcg/trade-engagement";
 import { hasXpBoost, xpBoostFor } from "@/lib/tcg/xp-boost-rules";
 import { getActiveXpBoost, type ActiveXpBoost } from "@/lib/tcg/xp-boost-service";
 
@@ -45,7 +46,7 @@ function scoped(communityId: string) {
 
 export interface OwnedCard extends CardView {
   quantity: number;
-  /** Doublons : exemplaires au-delà du dernier, toujours conservé. */
+  /** Doublons libres : exemplaires au-delà du dernier, toujours conservé, et de ceux promis dans une offre d'échange. */
   spare: number;
   /** Au moins un doublon, dans une rareté qui a un barème de recyclage. */
   recyclable: boolean;
@@ -56,12 +57,13 @@ export interface OwnedCard extends CardView {
 /** Cartes possédées du membre, triées par rareté puis code. Une seule requête. */
 async function listOwnedCards({ userId, communityId }: SessionMember, setCodes?: string[]): Promise<OwnedCard[]> {
   const scopedDb = scoped(communityId);
+  const engaged = await engagedByCard(communityId, [userId]);
   const rows = await scopedDb.cardInventory.findMany({
     where: { communityId, userId, quantity: { gt: 0 }, ...(setCodes ? { card: { setCode: { in: setCodes } } } : {}) },
     select: { quantity: true, card: { select: { ...CARD_VIEW_SELECT, active: true } } },
   });
   return rows.map(({ quantity, card }) => {
-    const spare = spareCopies(quantity);
+    const spare = spareCopies(quantity, engaged.get(userId)?.get(card.id));
     return { ...toCardView(card), quantity, spare, recyclable: spare > 0 && isRecyclableRarity(card.rarity), retired: !card.active };
   }).sort(compareAlbumEntries);
 }
@@ -137,20 +139,23 @@ export interface AlbumGamesScreen {
   /** Exclusives manquantes, tous jeux confondus (déjà comprises dans `overall.missing`). */
   missingExclusive: number;
   games: AlbumGame[];
+  /** Au moins une carte tirable : l'album peut inviter à ouvrir un booster. */
+  cardsAvailable: boolean;
 }
 
 export async function readAlbumGames(member: SessionMember): Promise<AlbumGamesScreen> {
   const { userId, communityId } = member;
   const scopedDb = scoped(communityId);
-  const [catalogue, owned] = await Promise.all([
+  const [catalogue, cardsAvailable, owned] = await Promise.all([
     countCatalogue(prisma, member),
+    hasDrawableCard(prisma),
     scopedDb.cardInventory.findMany({
       where: { communityId, userId, quantity: { gt: 0 } },
       select: { card: { select: { setCode: true, rarity: true, active: true, metadata: true } } },
     }),
   ]);
   const games = buildAlbumGames(catalogue, owned.map(({ card }) => ({ setCode: card.setCode, rarity: card.rarity, active: card.active, game: readCardFace(card.metadata).game })));
-  return { overall: sumAlbumGames(games), missingExclusive: sumMissingExclusive(games), games };
+  return { overall: sumAlbumGames(games), missingExclusive: sumMissingExclusive(games), games, cardsAvailable };
 }
 
 export interface AlbumGameScreen {
@@ -158,13 +163,17 @@ export interface AlbumGameScreen {
   game: AlbumGame | null;
   /** Cartes POSSÉDÉES seulement. */
   cards: OwnedCard[];
+  /** Au moins une carte tirable DE CE JEU. */
+  cardsAvailable: boolean;
 }
 
 export async function readAlbumGame(member: SessionMember, key: string): Promise<AlbumGameScreen> {
   const setCodes = setCodesOfGame(key);
-  const [catalogue, cards] = await Promise.all([countCatalogue(prisma, member, setCodes), listOwnedCards(member, setCodes)]);
+  const [catalogue, cards, cardsAvailable] = await Promise.all([
+    countCatalogue(prisma, member, setCodes), listOwnedCards(member, setCodes), hasDrawableCard(prisma, setCodes),
+  ]);
   const [game] = buildAlbumGames(catalogue, cards.map(toOwnedCount));
-  return { game: game ?? null, cards };
+  return { game: game ?? null, cards, cardsAvailable };
 }
 
 export interface AlbumRewardBadge {

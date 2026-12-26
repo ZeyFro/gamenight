@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { awardXp } from "@/lib/xp-actions";
 import { announceBadgeUnlocked } from "@/lib/discord-badge-unlocked";
 import { createNotification } from "@/lib/notifications";
+import { badgeLabel } from "@/lib/visible-labels";
+import { countRewardedTournamentWins } from "@/lib/tournament-wins";
 export { BADGE_XP_BY_RARITY, RARITY_LABELS, CATEGORY_LABELS } from "@/lib/badge-rarity";
 
 /**
@@ -124,7 +126,8 @@ async function unlockMatchingBadges(userId: string, communityId: string | null, 
     : [];
   const rewardedIds = new Set(rewarded.map((event) => event.sourceId));
   for (const row of earned) {
-    if (row.badge.xpReward && !rewardedIds.has(row.badgeId)) await awardXp(userId, id, "BADGE_UNLOCKED", row.badgeId, row.badge.xpReward);
+    // Réparation tardive (crash, ou badge rattrapé pendant une absence) : sans message Discord pour un gain ancien.
+    if (row.badge.xpReward && !rewardedIds.has(row.badgeId)) await awardXp(userId, id, "BADGE_UNLOCKED", row.badgeId, row.badge.xpReward, { announceOnDiscord: false });
   }
   const earnedIds = new Set(earned.map((row) => row.badgeId));
   const badges = await prisma.badge.findMany({ where: { active: true } });
@@ -151,7 +154,7 @@ async function unlockBadge(userId: string, communityId: string, badge: Badge): P
   if (!unlocked) return false;
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (user) await announceBadgeUnlocked(user, badge, communityId);
-  await createNotification({ userId, communityId, type: "BADGE", title: badge.icon + " " + badge.name, message: badge.description, relatedBadgeId: badge.id });
+  await createNotification({ userId, communityId, type: "BADGE", title: badge.icon + " " + badgeLabel(badge.name), message: badge.description, relatedBadgeId: badge.id });
   return true;
 }
 
@@ -268,10 +271,9 @@ export async function checkBetBadges(userId: string, communityId: string | null)
  * `SessionResult`/`SuperlativeAward`/`Pronostic`/`XpBet`, aucune autre
  * lecture durable n'en dépend — voir docs/archive/README_IMPLEMENTATION_HISTORY_2026-10.md) : ces deux critères ne
  * peuvent donc plus compter des lignes live.
- *   - `tournamentsWon` — compte les `XpEvent` `TOURNAMENT_RESULT` dont le
- *     `sourceId` finit par `:1st` (posé UNIQUEMENT pour le champion, voir
- *     `announceTournamentFinalization`, tournaments.ts) — déjà durable,
- *     aucun nouveau champ nécessaire.
+ *   - `tournamentsWon` — `countRewardedTournamentWins` (tournament-wins.ts) :
+ *     victoires seul ET en équipe lues dans le registre d'XP (durable). Une
+ *     victoire sans XP ne débloque rien : ce badge rapporte de l'XP (audit 1.11).
  *   - `tournamentsParticipated` — `CommunityMemberStats.tournamentsParticipatedCount`,
  *     résumé durable MINIMAL maintenu à l'inscription/désinscription (voir
  *     `registerForTournamentAction`/`unregisterFromTournamentAction`,
@@ -279,9 +281,8 @@ export async function checkBetBadges(userId: string, communityId: string | null)
  */
 export async function checkTournamentBadges(userId: string, communityId: string | null): Promise<void> {
   const id = await statsCommunityIdForSession(communityId);
-  const scopedDb = await scopedPrismaForCommunityId(id);
   const [won, stats] = await Promise.all([
-    scopedDb.xpEvent.count({ where: { communityId: id, userId, reason: "TOURNAMENT_RESULT", sourceId: { endsWith: ":1st" } } }),
+    countRewardedTournamentWins(userId, id),
     getMemberStats(userId, id),
   ]);
   await unlockMatchingBadges(userId, id, {

@@ -1,5 +1,6 @@
 import type { Community, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Multi-communautés, PR A — la communauté historique devient la communauté
@@ -40,7 +41,7 @@ export async function ensureDefaultCommunityRecord(): Promise<Community & { just
 
   const existing = await prisma.community.findUnique({ where: { slug: DEFAULT_COMMUNITY_SLUG } });
   if (existing) {
-    if (!existing.discordGuildId && guildId) {
+    if (!existing.discordGuildId && guildId && !isReadOnlyMode()) {
       return prisma.community.update({ where: { id: existing.id }, data: { discordGuildId: guildId } });
     }
     return existing;

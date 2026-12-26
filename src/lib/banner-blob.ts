@@ -1,5 +1,6 @@
 import { head as blobHead, del as blobDel } from "@vercel/blob";
 import { logger } from "@/lib/logger";
+import { assertWritable } from "@/lib/read-only";
 
 /**
  * Durcissement des bannières de profil (PR "Durcissement des bannières") —
@@ -178,6 +179,7 @@ export async function safelyDeleteOldBannerBlob(
   if (!shouldDeleteOldBanner(oldUrl, newUrl, userId)) return;
   try {
     await ops.head(oldUrl as string);
+    assertWritable("fichier");
     await ops.del(oldUrl as string);
   } catch (error) {
     logger.error("banner-blob", error, { userId });
@@ -196,6 +198,7 @@ export async function cleanupOrphanedBannerUpload(
   ops: Pick<BannerBlobOps, "del"> = defaultBannerBlobOps
 ): Promise<void> {
   try {
+    assertWritable("fichier");
     await ops.del(newBlobUrl);
   } catch (error) {
     logger.error("banner-blob", error);

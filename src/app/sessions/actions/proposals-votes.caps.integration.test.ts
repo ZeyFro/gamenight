@@ -87,6 +87,27 @@ describe.skipIf(!TEST_DATABASE_URL)("plafonds de propositions et d'XP de vote (i
     fd.set("proposalId", proposalId);
     return actions.toggleVote(fd);
   };
+  it("#1169 : la même demande envoyée quatre fois à la fois ne lève rien et compte un vote ; idem pour le retrait", async () => {
+    const session = await makeSession();
+    const [proposalId] = await seedProposals(session.id, 1);
+    const burst = (voted?: string) => Promise.all(Array.from({ length: 4 }, () => {
+      const fd = new FormData();
+      fd.set("proposalId", proposalId);
+      if (voted) fd.set("voted", voted);
+      return actions.toggleVote(fd);
+    }));
+    const ok = Array(4).fill({ ok: true });
+    await expect(burst("true")).resolves.toEqual(ok);
+    await expect(burst("true")).resolves.toEqual(ok);
+    expect(await db.vote.count({ where: { proposalId } })).toBe(1);
+    expect(await db.xpEvent.count({ where: { userId: votantId, sourceId: proposalId } })).toBe(1);
+    await expect(burst("false")).resolves.toEqual(ok);
+    expect(await db.vote.count({ where: { proposalId } })).toBe(0);
+    // Ancien onglet, sans le champ : pas d'erreur non plus, et jamais deux votes.
+    await expect(burst()).resolves.toEqual(ok);
+    expect(await db.vote.count({ where: { proposalId } })).toBeLessThanOrEqual(1);
+  });
+
   const voteGains = (sessionProposalIds?: string[]) =>
     db.xpEvent.count({
       where: { userId: votantId, reason: "VOTE", ...(sessionProposalIds ? { sourceId: { in: sessionProposalIds } } : {}) },

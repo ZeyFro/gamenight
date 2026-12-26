@@ -153,7 +153,7 @@ describe("suppression sans violation de clé étrangère", () => {
 
 describe("classement des identifiants sans clé étrangère", () => {
   const IDENTIFIER_NAME = /(user|discordid|actor|author|reporter|voter|reviewer|arbiter|requester|installedby|activatedby|adminid|adminname|payload)/i;
-  const EXTRA = ["MonthlyRecap.data"];
+  const EXTRA = ["MonthlyRecap.data", "SensitiveOperationLog.target"];
 
   const candidates: string[] = [];
   for (const [model, fields] of models) {

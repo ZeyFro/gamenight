@@ -9,10 +9,17 @@ import { getMemberStats, projectUserProgress, ZERO_MEMBER_STATS, type CommunityP
 import { shouldForceRelogin } from "@/lib/force-relogin";
 import { isAdminUser } from "@/lib/admin-rules";
 import { getActiveCommunityState } from "@/lib/community-picker";
+import { isReadOnlyMode } from "@/lib/read-only";
+import { refuseActionWhilePaused } from "@/lib/read-only-action";
 
 export async function getCurrentUser(
-  options: { recordActivity?: boolean; allowPlatformAdminWithoutMembership?: boolean; allowCommunitySelection?: boolean } = {}
+  options: {
+    recordActivity?: boolean; allowPlatformAdminWithoutMembership?: boolean; allowCommunitySelection?: boolean;
+    /** Action qui ne fait que LIRE (rafraîchissement du chat…) : reste ouverte pendant la pause (`READ_ONLY_MODE`). */
+    readOnlyAction?: boolean;
+  } = {}
 ): Promise<(User & CommunityProgress) | null> {
+  if (!options.readOnlyAction) await refuseActionWhilePaused();
   const session = await auth();
   if (!session?.user?.discordId) return null;
 
@@ -50,7 +57,7 @@ export async function getCurrentUser(
   // Les lectures de fond (chat, header) ne sont pas une nouvelle visite :
   // aucun verrou, INSERT de stats ou attribution de badge à chaque polling.
   // Le gate JWT/reconnexion et l'appartenance restent relus à chaque appel.
-  if (options.recordActivity === false) {
+  if (options.recordActivity === false || isReadOnlyMode()) {
     return projectUserProgress(user, await getMemberStats(user.id, communityId));
   }
   const stats = await touchStreak(user.id, communityId);

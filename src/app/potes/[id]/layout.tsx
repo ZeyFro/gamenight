@@ -26,10 +26,17 @@ import { loadProfilePresentation } from "@/lib/profile-customization";
 import { BadgeShowcase, ProfileBanner, ProfileCosmeticsRoot, ProfileTitle, StyledName } from "@/components/ProfileCosmetics";
 import { getTowerSeasonHonoursForProfile } from "@/lib/tower-season-awards";
 import { TowerSeasonBadges, TowerSeasonTitles } from "@/components/TowerSeasonHonours";
+import { V6StatusLine } from "@/components/v6/V6Highlights";
+import { readProfileStatus } from "@/lib/profile-highlights";
 import { BoosterBadge, boosterRingClass } from "@/components/BoosterBadge";
 import { loadMemberBoosterState } from "@/lib/booster-profile";
 import { isPoteAffinityEnabled, loadPoteAffinity } from "@/lib/pote-affinity";
 import { PoteAffinityCard } from "@/components/potes/PoteAffinityCard";
+import { loadFriendCard } from "@/lib/friend-card";
+import { FriendCard } from "@/components/potes/FriendCard";
+import { isTcgUsagesActive } from "@/lib/tcg/config";
+import { readProfileCards } from "@/lib/tcg/screen-reads";
+import { CardShowcase } from "@/components/cartes/CardShowcase";
 
 /**
  * En-tête + onglets partagés par les 5 sous-routes de `/potes/[id]`
@@ -79,6 +86,9 @@ export default async function PoteLayout({
   // Personnalisation (PROFILE_CUSTOMIZATION_ENABLED) : lue seulement après le contrôle d'accès ci-dessus ; `null` si éteinte.
   const presentation = await loadProfilePresentation(user.id, id);
 
+  // Statut du moment (PROFILE_HIGHLIGHTS_ENABLED) : relit lui-même le droit de voir ce profil.
+  const status = await readProfileStatus(user.id, id);
+
   const level = levelForXp(pote.xpLifetime);
   const rank = rankForLevel(level);
   // Rang The Tower : étages gagnés avec les défis (jamais l'XP) ; `null` tant que la Tour est éteinte.
@@ -91,9 +101,14 @@ export default async function PoteLayout({
     : ({ kind: "DISABLED" } as const);
   // Affinité entre potes (R09, POTE_AFFINITY_ENABLED) : lue seulement après le contrôle d'accès ci-dessus.
   const affinity = isPoteAffinityEnabled() ? await loadPoteAffinity(user.id, id) : null;
+  // Carte d'amitié (R09, FRIEND_CARD_ENABLED) : `null` si éteinte ; l'amitié est revérifiée dans le chargeur.
+  const friendCard = await loadFriendCard(user.id, id);
   // Config PC facultative (point 8) : lue seulement après le contrôle d'accès ci-dessus (`getPoteAccess`
   // applique déjà `profileVisibilityWhere`), donc jamais pour un profil masqué.
   const pcConfig = await prisma.userPcConfig.findUnique({ where: { userId: id } });
+
+  // Avatar et vitrine de cartes (docs/CARTES_MISSIONS_ECRANS.md) : après le contrôle d'accès ; rien tant que c'est éteint.
+  const cards = isTcgUsagesActive() && communityId ? await readProfileCards({ userId: user.id, communityId }, id) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -140,14 +155,17 @@ export default async function PoteLayout({
             </div>
           </div>
         </div>
+        <V6StatusLine status={status} />
         <TowerSeasonBadges honours={towerHonours} />
         <BadgeShowcase view={presentation} />
+        {cards && <CardShowcase cards={cards} className="mt-3" />}
       </ProfileCosmeticsRoot>
 
       <PlayerEquipment user={pote} />
       <PcConfig config={pcConfig} />
       {isPlayerMatchingEnabled() && <PlayerMatchingProfile user={pote} />}
       {affinity && <PoteAffinityCard affinity={affinity} />}
+      {friendCard && <FriendCard card={friendCard} friendName={pote.discordName} />}
       <GamingIdentifiers user={pote} />
       </PoteHero>
 

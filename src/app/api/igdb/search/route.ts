@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     logger.error("igdb", error, { query });
     return NextResponse.json(
-      { error: "La recherche IGDB a échoué." },
+      { error: "La recherche de jeux n’a pas répondu." },
       { status: 502 }
     );
   }

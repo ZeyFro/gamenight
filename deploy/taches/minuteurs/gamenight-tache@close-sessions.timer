@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de close-sessions
+
+[Timer]
+OnCalendar=*-*-* *:03/5:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

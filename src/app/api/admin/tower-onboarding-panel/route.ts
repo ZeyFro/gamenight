@@ -6,6 +6,7 @@ import { isVercelPreview } from "@/lib/preview-safety";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
 import { publishTowerWelcomePanel } from "@/lib/tower-onboarding-panel";
+import { pauseResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -21,6 +22,8 @@ const respond = (body: object, status: number) => NextResponse.json(body, { stat
  * owner and supply an explicit confirmation string in the request body.
  */
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   if (isVercelPreview()) return respond({ error: "preview_disabled" }, 503);
 
   const admin = await requireAdmin();

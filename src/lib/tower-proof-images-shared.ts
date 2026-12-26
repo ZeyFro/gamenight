@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { detectSessionGalleryMime } from "@/lib/session-gallery";
+import { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH } from "@/lib/tower-proof-limits";
 
 /**
  * Preuve de défi Tower déposée depuis le site : jusqu'à 3 images, par l'auteur seul. Stockage : le Blob PRIVÉ de la galerie
@@ -8,9 +9,8 @@ import { detectSessionGalleryMime } from "@/lib/session-gallery";
  * Formats : images seulement (le type est lu dans les premiers octets du fichier, jamais dans l'extension ni dans le MIME déclaré) ;
  * la vidéo de la galerie est refusée ici.
  */
-export const TOWER_PROOF_IMAGE_MAX_COUNT = 3;
+export { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH };
 export const TOWER_PROOF_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
-export const TOWER_PROOF_TEXT_MAX_LENGTH = 300;
 /**
  * Une preuve déposée depuis le site n'a pas de message Discord source, mais la contrainte de base `TowerChallengeAttempt_proof_check`
  * (migrations immuables, jamais assouplie ici) exige un salon ET un message dès qu'une preuve existe : le site écrit ce MARQUEUR dans

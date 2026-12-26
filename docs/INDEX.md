@@ -7,7 +7,8 @@
 - [README](../README.md) — présentation, fonctions et stack.
 - [Développement local](DEVELOPPEMENT_LOCAL.md) — PostgreSQL local, migrations, OAuth et tests.
 - [Migrations Prisma](MIGRATIONS.md) — méthode standard : PR, CI, fusion, application automatique.
-- [Importer des cartes du TCG](IMPORT_CARTES.md) — remplir le modèle Minecraft, format des images, essai sans écriture, base locale uniquement.
+- [Ajouter les cartes d’un jeu](AJOUTER_DES_CARTES.md) — guide d’une page : dossier d’images et tableau, préparation, planche, mise en ligne.
+- [Importer des cartes du TCG](IMPORT_CARTES.md) — format du fichier JSON et des images, garanties de l’import, workflow « Cartes Production ».
 - [Octrois de la boutique tournante](CARTES_OCTROI_BOUTIQUE.md) — créditer un booster ou donner une carte dans la transaction d'achat : signatures, statuts, contrat de l'appelant.
 - [Cartes et missions : contrat pour les écrans](CARTES_MISSIONS_ECRANS.md) — lectures et actions serveur prêtes à brancher : entrées, sorties, états, refus et interrupteurs.
 - [Activation de la Tour](ACTIVATION_TOUR.md) — les 4 interrupteurs en une soirée, plan de la soirée et retour arrière.
@@ -21,6 +22,7 @@
 
 - [Sondages de disponibilités](SONDAGES_DISPONIBILITES.md) — organisation par sondage.
 - [Jeux communs des participants](JEUX_COMMUNS_PARTICIPANTS.md) et [préférences de suggestions](PREFERENCES_SUGGESTIONS_JEUX.md).
+- [Guerre des factions (S02)](FACTIONS.md) — barème, simulation, clôture, allumage.
 - [Boîte à idées (V02)](BOITE_A_IDEES.md) — règles, droits, notification, ce qu'il reste à faire.
 - [Annulation des séries](ANNULATION_SERIES.md) et [places de session](SESSION_PLACES.md).
 - [Boutique tournante (V03)](BOUTIQUE_ROTATION.md) — rotation hebdomadaire : décisions, remplissage automatique, saisir une semaine à la main, changer un prix.
@@ -48,7 +50,9 @@
 - [Lancement : la ligne d’arrivée (GO / NO-GO)](LANCEMENT_GO.md) — liste fermée des critères, état réel des 21 constats et des migrations.
 - [Permissions des bots](PERMISSIONS_BOTS.md) — rôle et droits minimaux de chaque bot du serveur, plan pas à pas pour retirer Administrateur (Workshop, AppBot) sans rien casser.
 - [Cahier final : la ligne d’arrivée](CAHIER_FINAL.md) — chaque élément du cahier, son statut réel, ce qu’il reste à faire, le responsable et la preuve.
+- [Plan des fusions](PLAN_FUSIONS.md) — ordre exact des PR V6, conflits, migrations, vagues et retour arrière.
 - [Plan d’allumage par lots](ALLUMAGES.md) — lots A à J pour ChatGPT : variables exactes, vérifications, retour arrière.
+- [Recette V6](RECETTE_V6.md) — un essai court par ligne du cahier, à faire sur le vrai site.
 - [Rétention : préparer la bascule vers l’effacement réel (Q5)](RETENTION_BASCULE.md) — périmètre exact, ce qui est conservé, sauvegarde Neon, retour arrière, checklist et critères d’arrêt ; constats à trancher avant `execute`.
 - [Hébergement : rester en gratuit, surveiller, savoir partir](HEBERGEMENT.md) — limites, alerte avant saturation, migration future vers un serveur local ou OVH.
 - [Audit serveur maison H01, H02, H04 (20/12/2026)](AUDIT_SERVEUR_MAISON_20261220.md) — constats Vercel/Neon, inventaire des 19 crons et recommandations de cadence pour un serveur 24/7.

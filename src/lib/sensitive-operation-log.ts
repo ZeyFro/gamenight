@@ -18,12 +18,18 @@ export const SENSITIVE_OPERATIONS = [
   "discord.commands_execute",
   "discord.commands_bulk",
   "discord.welcome_panel_publish",
+  "discord.app_update_announce", "discord.app_update_retry",
   "discord.team_space_delete",
+  // E04 : `rank_roles_*` = clic d'un administrateur ; `rank_role_member` = une ligne par rôle posé ou retiré (« membre:rôle »), qui
+  // sert de preuve pour le retour arrière (docs/ROLES_DISCORD_E04.md) : ne jamais purger ces lignes.
+  "discord.rank_roles_sync", "discord.rank_roles_rollback", "discord.rank_role_member",
   "team.dissolve",
   "idea.status", "idea.hide",
+  "cards.trade_report_close",
   "admin.badges", "admin.game_roles", "admin.free_games", "admin.game_stats", "admin.messages", "admin.superlatives",
   "tower.admin_assign", "tower.admin_retire",
   "tower.irregular_grant", "tower.irregular_revoke", "tower.participant_confirm",
+  "tower.proposal_decide",
   "tower.season_announce_approve", "tower.season_announce_refuse", "tower.champion_proposal",
   "tower.season_announce_approve", "tower.season_announce_refuse",
   "team.captain_handover",
@@ -65,9 +71,9 @@ export async function recordSensitiveOperation(entry: SensitiveOperationEntry): 
 
 export const SENSITIVE_LOG_PAGE_SIZE = 100;
 
-/** Dernières opérations, pour /admin/journal (l'appelant a vérifié requireAdmin). */
+/** Dernières opérations (sans les lignes automatiques par membre des rôles de rang), pour /admin/journal (l'appelant a vérifié requireAdmin). */
 export async function listSensitiveOperations(limit = SENSITIVE_LOG_PAGE_SIZE) {
-  const rows = await prisma.sensitiveOperationLog.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: Math.min(Math.max(limit, 1), 500) });
+  const rows = await prisma.sensitiveOperationLog.findMany({ where: { action: { not: "discord.rank_role_member" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: Math.min(Math.max(limit, 1), 500) });
   const actorIds = [...new Set(rows.flatMap(row => (row.actorId ? [row.actorId] : [])))];
   const actors = actorIds.length ? await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, discordName: true } }) : [];
   const names = new Map(actors.map(actor => [actor.id, actor.discordName]));

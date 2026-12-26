@@ -658,6 +658,20 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     expect(record).toMatchObject({ status: "OVERTURNED", reviewerUserId: "tower-a2", decisionReason: "Arbitrage indépendant." });
     expect((await db.towerChallengeProgress.findUniqueOrThrow({ where: { communityId_userId: author } })).floorsClimbed).toBe(BigInt(1));
   });
+  it("montre au joueur sa contestation en cours, puis la décision et son motif (#1217)", async () => {
+    const attemptId = await submitted(); await markRejected(attemptId);
+    await db.membership.update({ where: { communityId_userId: { communityId: "tower-a", userId: "tower-a1" } }, data: { role: "ADMIN" } });
+    await api.submitTowerChallengeAppeal({ ...author, attemptId, reason: "Réexamen" });
+    const open = await api.getTowerChallengeOwnAppeals(author);
+    expect(open).toMatchObject({ status: "OWN_APPEALS", appeals: [{ status: "OPEN", decisionReason: null }] });
+    if (open.status !== "OWN_APPEALS") throw new Error("Contestations attendues");
+    expect(await api.decideTowerChallengeAppeal({ communityId: "tower-a", userId: "tower-a1", appealId: open.appeals[0].id, decision: "UPHELD", decisionReason: "Capture illisible" }))
+      .toEqual({ status: "APPEAL_UPHELD" });
+    expect(await api.getTowerChallengeOwnAppeals(author)).toMatchObject({ appeals: [{ status: "UPHELD", decisionReason: "Capture illisible" }] });
+    expect(await api.getTowerChallengeOwnAppeals({ communityId: "tower-a", userId: "tower-a1" })).toMatchObject({ appeals: [] });
+    clock.now = new Date(clock.now.getTime() + 15 * 86_400_000);
+    expect(await api.getTowerChallengeOwnAppeals(author)).toMatchObject({ appeals: [] });
+  });
   it("journalise la configuration, refuse les membres et isole les communautés", async () => {
     await db.membership.update({where:{communityId_userId:author},data:{role:"OWNER"}});
     expect(await api.configureTowerChallengeArbiter({...author,userId:"tower-a1",arbiterUserId:"tower-a2"})).toEqual({status:"FORBIDDEN"});
@@ -875,6 +889,17 @@ describe.skipIf(!url)("défis solo et votes persistants", () => {
     clock.now = new Date("2026-10-29T17:00:00Z");
     await api.settleDueTowerChallenges(new Date(clock.now.getTime() + 5000));
     expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id } })).toBe(0);
+  });
+  it("#1192 : le défi de famille n’est jamais le défi solo de son responsable, qui peut toujours tirer le sien", async () => {
+    const team = await seedTowerTeamForExecutor();
+    clock.now = new Date("2026-10-29T17:00:00Z");
+    const daily = await api.getTeamDailyTowerChallenge({ ...author, teamId: team.id });
+    if (daily.status !== "TEAM_CHALLENGE") throw new Error("Défi de famille attendu");
+    expect(await db.towerChallengeAttempt.count({ where: { teamId: team.id, userId: author.userId } })).toBe(1);
+    expect(await api.getTowerChallengeState(author)).toMatchObject({ status: "STATE", attempts: [] });
+    const { drawSoloTowerChallenge } = await import("./tower-solo-draw");
+    const draw = await drawSoloTowerChallenge({ ...claimInput(), refuseIfInProgress: true });
+    expect(draw.status).toBe("CLAIMED");
   });
   it("attribue un seul défi quotidien par équipe et crédite ses participants sous le quota solo/équipe partagé", async () => {
     await db.community.update({ where: { id: "tower-a" }, data: { communityTeamsEnabled: true } });

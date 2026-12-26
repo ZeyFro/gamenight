@@ -161,7 +161,7 @@ function DrawConfirmStep({
       )}
       {actionState.status === "error" && (
         <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
-          Une erreur est survenue — réessaie dans un instant.
+          Ça n’a pas marché. Recharge la page puis réessaie.
         </p>
       )}
 

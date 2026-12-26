@@ -21,7 +21,7 @@ const game = (extra: Partial<AlbumGame> = {}): AlbumGame => ({
   byRarity: [{ rarity: "COMMON", ...count(1, 5) }, { rarity: "RARE", ...count(1, 4) }], ...extra,
 });
 const cards = [card("a", { quantity: 3, spare: 2 }), card("b", { rarity: "RARE" }), card("vieille", { rarity: "RARE", retired: true })];
-const show = (props: Partial<Parameters<typeof V6AlbumPage>[0]> = {}) => render(<V6AlbumPage game={game()} games={[game()]} cards={cards} rewards={null} {...props} />);
+const show = (props: Partial<Parameters<typeof V6AlbumPage>[0]> = {}) => render(<V6AlbumPage game={game()} games={[game()]} cards={cards} cardsAvailable rewards={null} {...props} />);
 const cardNames = () => screen.getAllByRole("button", { name: /^Carte / }).map((node) => node.getAttribute("aria-label")!.split(",")[0]);
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -45,6 +45,12 @@ it("filtre par rareté et par doublons, jusqu'à la liste vide", () => {
   expect(cardNames()).toEqual(["Carte a"]);
 });
 
+it("aucune carte tirable pour ce jeu : la liste vide n'invite pas à ouvrir un booster", () => {
+  show({ cards: [], cardsAvailable: false });
+  expect(screen.getByText("Aucune carte ici pour l’instant.")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Ouvrir un booster" })).toBeNull();
+});
+
 it("ouvre une carte : exemplaires, lien vers l'atelier seulement s'il y a un doublon", () => {
   show();
   press(/^Carte a/);
@@ -61,7 +67,7 @@ it("choix du jeu : simple nom avec un seul jeu, liste avec progression sinon", (
   const { container, rerender } = show();
   expect(container.querySelector("details")).toBeNull();
   const other = game({ key: "autre jeu", name: "Autre", completion: count(4, 6) });
-  rerender(<V6AlbumPage game={game()} games={[other, game()]} cards={cards} rewards={null} />);
+  rerender(<V6AlbumPage game={game()} games={[other, game()]} cards={cards} cardsAvailable rewards={null} />);
   const picker = container.querySelector("details")!;
   picker.open = true;
   const [first, second] = within(picker).getAllByRole("link");
@@ -79,7 +85,7 @@ it("les récompenses d'album restent visibles, avec un raccourci quand le jeu es
   expect(screen.getByText("Collectionneur")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Voir ma récompense" })).toBeNull();
   const completed = { key: "zz", name: "Jeu fictif", completedAt: new Date("2026-12-01T12:00:00Z"), missing: 0 };
-  rerender(<V6AlbumPage game={game({ completion: count(9, 9) })} games={[game()]} cards={cards} rewards={{ ...pending, completedGames: [completed] } as AlbumRewardsScreen} />);
+  rerender(<V6AlbumPage game={game({ completion: count(9, 9) })} games={[game()]} cards={cards} cardsAvailable rewards={{ ...pending, completedGames: [completed] } as AlbumRewardsScreen} />);
   expect(screen.getByText(/Album complet !/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Voir ma récompense" }).getAttribute("href")).toBe("#album-recompenses");
 });
@@ -87,7 +93,7 @@ it("les récompenses d'album restent visibles, avec un raccourci quand le jeu es
 it("précise les exclusives manquantes ; un jeu sorti du catalogue n'est pas annoncé complet", () => {
   const { container, rerender } = show({ game: game({ missingExclusive: 2 }) });
   expect(container.textContent).toContain("Encore 7 à trouver, dont 2 exclusives");
-  rerender(<V6AlbumPage game={game({ completion: count(0, 0), byRarity: [] })} games={[game()]} cards={[cards[2]]} rewards={null} />);
+  rerender(<V6AlbumPage game={game({ completion: count(0, 0), byRarity: [] })} games={[game()]} cards={[cards[2]]} cardsAvailable={false} rewards={null} />);
   expect(container.textContent).toContain("Ce jeu n’est plus au catalogue.");
   expect(container.textContent).not.toContain("Album complet");
 });

@@ -16,7 +16,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/cron/community-guild-sync` | GET | Synchronisation de l’état des communautés Discord |
 | `/api/cron/discord-thread-cleanup` | GET | Nettoyage des fils Discord |
 | `/api/cron/free-game-discord` | GET | Préparation des annonces de jeux gratuits |
-| `/api/cron/monthly-tasks` | GET | Tâches mensuelles ; **purge à 30 jours du journal d'erreurs serveur** (`ServerErrorLog`, lu sur `/admin/erreurs`) : ce cron quotidien tourne même interrupteurs éteints, il doit donc rester planifié 1 fois par jour ; purge à 30 jours des compteurs `SteamPlayDay` (XP Steam) |
+| `/api/cron/monthly-tasks` | GET | Tâches mensuelles ; **purge à 30 jours du journal d'erreurs serveur** (`ServerErrorLog`, lu sur `/admin/erreurs`) : ce cron quotidien tourne même interrupteurs éteints, il doit donc rester planifié 1 fois par jour ; purge à 30 jours des compteurs `SteamPlayDay` (XP Steam) ; purge à 30 jours de l'identifiant Discord gardé pour retirer les rôles d'un compte supprimé (E04) |
 | `/api/cron/notification-executor` | GET | Livraison de la file de notifications |
 | `/api/cron/refresh-discord-profiles` | GET | Rafraîchissement des profils Discord |
 | `/api/cron/reminders` | GET | Rappels de sessions ; balayages des espaces d'équipe (suppression des salons d'équipes dissoutes, reprise des équipes sans espace : 3 au plus par passage) |
@@ -25,7 +25,9 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/cron/steam-library-sync` | GET | Synchronisation Steam incrémentale (activité, « En jeu maintenant ») ; ne lit QUE les joueurs qui ont activé le réglage de confidentialité Steam unique (`User.steamPlayXpEnabled`, éteint par défaut) ; réutilise aussi son passage pour l'XP gagnée en jouant (`STEAM_PLAY_XP_ENABLED`, éteint par défaut, aucun nouveau cron, aucun appel Steam de plus pour « En jeu maintenant »). Cadence déclarée par Maxime : environ 15 min avec pause nocturne (2 h-8 h), à confirmer par ChatGPT |
 | `/api/cron/game-rank-import` | GET | Import borné des rangs déclarés via Riot LoL/TFT, FACEIT et Hypixel, plus niveau Steam uniquement si « Partager mon activité Steam » est activé ; OFF si `GAME_RANK_IMPORT_ENABLED` absent ; aucun cron créé |
 | `/api/cron/booster-sync` | GET | Lecture REST de `premium_since` (soutiens Nitro) et des `roles` du membre (grade Irregular synchronisé depuis Discord, C008, `TOWER_IRREGULAR_DISCORD_ROLE_ID`) ; OFF si `DISCORD_BOOSTERS_ENABLED` absent ; aucun cron créé |
+| `/api/cron/rank-roles-sync` | GET | E04 : met en file les membres dont le rang de la Tour ou le grade a changé et revérifie quelques membres à tour de rôle (25 au plus par serveur et par passage) ; OFF sauf `DISCORD_RANK_ROLES_ENABLED=true` et `DISCORD_RANK_ROLES_MODE=execute` ; 202 + `after()` ; aucun cron créé, une fois par jour conseillée ([ROLES_DISCORD_E04.md](ROLES_DISCORD_E04.md)) |
 | `/api/cron/hosting-usage` | GET | Alerte avant saturation de l'hébergement gratuit (taille de la base ; 200 sous 70 %, 503 au-delà, le moniteur externe prévient par e-mail) ; OFF si `HOSTING_ALERT_ENABLED` absent ; lecture seule ; aucun cron créé |
+| `/api/cron/faction-war` | GET | Guerre des factions : clôt la guerre du mois passé (une heure après sa fin) et ouvre celle du mois ; rejouable, une fois par jour après 1 h conseillée ; OFF sans `FACTION_WAR_ENABLED` ; 503 sans `CRON_SECRET` ; 500 si une communauté a échoué ; aucun cron créé ([FACTIONS.md](FACTIONS.md)) |
 | `/api/cron/team-captain-handover` | GET | Passation des capitaines d’équipe inactifs ; OFF et dry-run par défaut |
 | `/api/cron/tournament-teams` | GET | Relance des confirmations de résultat (12 h) et lancement des tournois d’équipes à l’échéance d’inscription ; OFF sans `TOURNAMENT_TEAMS_ENABLED` ; 503 sans `CRON_SECRET` |
 | `/api/cron/team-applications` | GET | Relance (48 h) et expiration (7 j) des candidatures d’équipe, retrait des accès Discord des membres non actifs ; OFF sans `TEAM_RECRUITERS_ENABLED` ; 503 sans `CRON_SECRET` |
@@ -33,6 +35,7 @@ Le dépôt ne définit aucun déclencheur cron dans vercel.json. Le défi d’é
 | `/api/backfill/igdb-coop` | GET, POST | Backfill des données coop IGDB |
 | `/api/backfill/seed-reconcile` | GET, POST | Réconciliation des données seed ; le backfill d'XP ne traite que les soirées créées avant le 23/11/2026 (`XP_CAPS_START`), jamais un gain refusé par un plafond |
 | `/api/backfill/steam-store` | POST | Backfill des données Steam Store |
+| `/api/backfill/tournament-badges` | POST | Rattrapage des badges « tournois remportés » (victoires en équipe comprises, sans celles qui n’ont pas rapporté d’XP), à la demande, jamais planifié. **Essai par défaut** : répond `{execute, communities, missing, awarded}` sans rien écrire ; `?execute=true` attribue. Rejouable, sans notification ni message Discord. Membres partis et serveurs suspendus compris : leur badge est inscrit sans XP, versé au premier contrôle après leur retour. **Juste après le déploiement de #1043 : essai, puis exécution** ; sinon le prochain tournoi terminé annonce sur Discord les anciens badges de ses participants |
 
 ## Réponse 202 et `after()` (limite cron-job.org de 30 s)
 

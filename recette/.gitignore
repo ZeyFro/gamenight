@@ -1,0 +1,4 @@
+# `recette/` est ignoré par le .gitignore racine (sorties Playwright) : tout nouveau fichier s'ajoute avec `git add -f`.
+.etat/
+html/
+junit.xml

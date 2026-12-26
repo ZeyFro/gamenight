@@ -23,6 +23,7 @@ if (!TEST_DATABASE_URL) console.warn("[cartes] Postgres local absent : intégrat
 describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (Postgres local)", () => {
   let db: PrismaClient;
   let actions: typeof import("./actions");
+  let trades: typeof import("./echanges/actions");
   let reads: typeof import("./reads");
   let communityId: string;
   let otherCommunityId: string;
@@ -34,6 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     const { PrismaClient: Client } = await import("@prisma/client");
     db = new Client({ datasourceUrl: TEST_DATABASE_URL });
     actions = await import("./actions");
+    trades = await import("./echanges/actions");
     reads = await import("./reads");
   });
   afterAll(async () => {
@@ -47,6 +49,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     vi.stubEnv("TCG_ENABLED", "true");
     vi.stubEnv("TCG_USAGES_ENABLED", "true");
     vi.stubEnv("MISSIONS_ENABLED", "");
+    for (const name of ["CARD_TRADES_ENABLED", "CARD_EXTRAS_ENABLED", "CARD_PITY_ENABLED"]) vi.stubEnv(name, "true");
+    vi.stubEnv("POTES_FRIENDS_ENABLED", "true");
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
     (await import("@/lib/default-community")).resetDefaultCommunityIdCache();
@@ -114,12 +118,22 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     setShowcaseAction: () => actions.setShowcaseAction({ cardIds: [] }),
     activateXpBoostAction: () => actions.activateXpBoostAction({ cardId: "carte" }),
   };
-  const ALL_CALLS = { ...TCG_CALLS, ...USAGE_CALLS };
+  const TRADE_CALLS = {
+    getTradeScreen: () => reads.getTradeScreen(),
+    proposeTradeAction: () => trades.proposeTradeAction({ friendId: "membre", gameKey: "jeu-a", rarity: "COMMON", offeredCardId: "carte" }),
+    acceptTradeAction: () => trades.acceptTradeAction({ tradeId: "offre" }),
+    closeTradeAction: () => trades.closeTradeAction({ tradeId: "offre" }),
+    reportTradeAction: () => trades.reportTradeAction({ tradeId: "offre", reason: "OTHER", note: "" }),
+    blockPlayerAction: () => trades.blockPlayerAction({ playerId: "membre" }),
+    unblockPlayerAction: () => trades.unblockPlayerAction({ playerId: "membre" }),
+  };
+  const EXTRA_CALLS = { getReleaseScreen: () => reads.getReleaseScreen(), getPityScreen: () => reads.getPityScreen() };
+  const ALL_CALLS = { ...EXTRA_CALLS, ...TCG_CALLS, ...USAGE_CALLS, ...TRADE_CALLS };
   type Call = () => Promise<{ state: string } | { ok: boolean }>;
   const refusal = (name: string, reason: string) => (name.endsWith("Action") ? { ok: false, reason, error: expect.any(String) } : { state: reason });
 
   it("toutes les actions et lectures exportées sont couvertes par les tests d'accès", () => {
-    expect(Object.keys({ ...actions, ...reads }).sort()).toEqual(Object.keys(ALL_CALLS).sort());
+    expect(Object.keys({ ...actions, ...trades, ...reads }).sort()).toEqual(Object.keys(ALL_CALLS).sort());
   });
 
   describe("accès", () => {
@@ -133,6 +147,20 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     it.each(Object.entries<Call>(USAGE_CALLS))("%s : TCG_USAGES_ENABLED éteint, ni session ni base touchées", async (name, call) => {
       vi.stubEnv("TCG_USAGES_ENABLED", "");
       expect(await call()).toEqual(refusal(name, "disabled"));
+      expect(mocks.auth).not.toHaveBeenCalled();
+      expect(mocks.database).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.entries<Call>(TRADE_CALLS))("%s : CARD_TRADES_ENABLED éteint, ni session ni base touchées", async (name, call) => {
+      vi.stubEnv("CARD_TRADES_ENABLED", "");
+      expect(await call()).toEqual(refusal(name, "disabled"));
+      expect(mocks.auth).not.toHaveBeenCalled();
+      expect(mocks.database).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.entries<Call>(EXTRA_CALLS))("%s : son interrupteur éteint, ni session ni base touchées", async (name, call) => {
+      vi.stubEnv(name === "getPityScreen" ? "CARD_PITY_ENABLED" : "CARD_EXTRAS_ENABLED", "");
+      expect(await call()).toEqual({ state: "disabled" });
       expect(mocks.auth).not.toHaveBeenCalled();
       expect(mocks.database).not.toHaveBeenCalled();
     });
@@ -167,6 +195,43 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     });
   });
 
+  describe("compléments", () => {
+    const open = (minutesAgo: number, rarities: CardRarity[], owner = userId, cid = communityId) => db.boosterOpening.create({
+      data: { communityId: cid, userId: owner, createdAt: new Date(Date.now() - minutesAgo * 60_000), cards: rarities.map((rarity) => ({ cardId: "c", code: "c", rarity })) },
+    });
+
+    it.each(["LEGENDARY", "MYTHIC", "SUMMIT"] as const)("garantie : compte les boosters depuis la dernière %s, par joueur et par serveur", async (top) => {
+      expect(ok(await reads.getPityScreen()).since).toBe(0);
+      await open(50, ["COMMON"]);
+      await open(40, ["EPIC", "RARE"]);
+      expect(ok(await reads.getPityScreen()).since).toBe(2);
+      await open(30, ["COMMON", top]);
+      expect(ok(await reads.getPityScreen()).since).toBe(0);
+      await open(20, ["COMMON"]);
+      await open(10, ["LEGENDARY"], await makeUser());
+      await open(10, ["LEGENDARY"], userId, otherCommunityId);
+      expect(ok(await reads.getPityScreen()).since).toBe(1);
+    });
+
+    it("garantie allumée, repère dépassé : le tirage reste le même, sans Légendaire forcée", async () => {
+      await makeCard("COMMON");
+      await makeCard("LEGENDARY");
+      await giveBoosters(1);
+      for (let i = 0; i < 40; i += 1) await open(100 - i, ["COMMON"]);
+      const { openBooster } = await import("@/lib/tcg/booster-service");
+      const result = await openBooster(userId, communityId, () => 0);
+      expect(result.ok && result.cards.map((card) => card.rarity)).toEqual(Array(BOOSTER_SIZE).fill("COMMON"));
+      expect(ok(await reads.getPityScreen()).since).toBe(41);
+    });
+
+    it("calendrier : un jeu qui a des cartes n'est plus annoncé", async () => {
+      const titles = async () => ok(await reads.getReleaseScreen()).releases.map((release) => release.title);
+      expect(await titles()).toContain("Valheim");
+      await db.card.create({ data: { code: "valheim-1", name: "Secret", rarity: "COMMON", setCode: "valheim", metadata: { game: "Valheim" } } });
+      expect(await titles()).not.toContain("Valheim");
+    });
+  });
+
   describe("entrées et débit", () => {
     it.each([
       ["recycleCardAction", { cardId: "" }], ["recycleCardAction", { cardId: "ok", count: 0 }], ["recycleCardAction", { cardId: "ok", count: 1.5 }],
@@ -178,8 +243,16 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(await action(input)).toMatchObject({ ok: false, reason: "invalid" });
     });
 
+    it.each([
+      ["proposeTradeAction", { friendId: "ami", gameKey: "jeu-a", rarity: "INCONNUE", offeredCardId: "carte" }], ["proposeTradeAction", { friendId: ["ami"], gameKey: "jeu-a", rarity: "RARE", offeredCardId: "carte" }],
+      ["acceptTradeAction", { tradeId: { not: "x" } }], ["closeTradeAction", undefined], ["reportTradeAction", { tradeId: "offre", reason: "AUTRE", note: "" }],
+      ["reportTradeAction", { tradeId: "offre", reason: "OTHER", note: "x".repeat(301) }], ["blockPlayerAction", { playerId: "" }],
+    ] as const)("%s refuse %j", async (name, input) => {
+      expect(await (trades[name] as (value: unknown) => Promise<unknown>)(input)).toMatchObject({ ok: false, reason: "invalid" });
+    });
+
     it("clé de jeu invalide : jeu inconnu, pas d'erreur", async () => {
-      for (const key of ["", "a\u0000b", "x".repeat(81), "inconnu"]) expect(await reads.getAlbumGameScreen(key)).toEqual({ state: "ok", game: null, cards: [] });
+      for (const key of ["", "a\u0000b", "x".repeat(81), "inconnu"]) expect(await reads.getAlbumGameScreen(key)).toEqual({ state: "ok", game: null, cards: [], cardsAvailable: false });
     });
 
     it("limite de débit : 20 ouvertures par minute, puis refus sans écriture", async () => {
@@ -215,6 +288,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     it("achète jusqu'au plafond du jour, débite le solde et revalide", async () => {
       await giveXp(BOOSTER_XP_PRICE * 10);
       expect(await actions.buyBoosterAction()).toMatchObject({ ok: false, reason: "refused", error: "Les cartes arrivent bientôt." });
+      expect(mocks.revalidate.mock.calls).toEqual([["/cartes"]]); // page périmée : son bouton se grise
+      mocks.revalidate.mockClear();
       await makeCard("COMMON");
       const before = ok(await reads.getBoosterScreen());
       expect(before.buyBlocker).toBeNull();
@@ -326,7 +401,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     });
 
     it("rien au catalogue, ou rien de possédé : « ok » et vide, distinct des refus", async () => {
-      expect(await reads.getAlbumGamesScreen()).toEqual({ state: "ok", overall: { owned: 0, total: 0, missing: 0, percent: 0 }, missingExclusive: 0, games: [] });
+      expect(await reads.getAlbumGamesScreen()).toEqual({ state: "ok", overall: { owned: 0, total: 0, missing: 0, percent: 0 }, missingExclusive: 0, games: [], cardsAvailable: false });
       await makeCard("COMMON");
       expect(ok(await reads.getAlbumGameScreen("jeu-a"))).toMatchObject({ game: { completion: { owned: 0, missing: 1 } }, cards: [] });
     });

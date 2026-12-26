@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# `queue: max` : un run en attente n’est jamais remplacé par le suivant (#1091).
 concurrency:
   group: migrate-production
   cancel-in-progress: false
+  queue: max
 
 jobs:
   precheck:

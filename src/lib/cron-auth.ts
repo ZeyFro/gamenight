@@ -20,9 +20,10 @@ export type CronAuthResult = { ok: true } | { ok: false; status: 401 | 503 };
  */
 export function checkCronAuth(
   cronSecret: string | undefined,
-  authHeader: string | null
+  authHeader: string | null,
+  blocked = isVercelPreview()
 ): CronAuthResult {
-  if (isVercelPreview()) return { ok: false, status: 503 };
+  if (blocked) return { ok: false, status: 503 };
   if (!cronSecret) return { ok: false, status: 503 };
   // Hash des deux côtés : longueur fixe (timingSafeEqual lève sinon) et
   // aucune fuite de la longueur du secret ; temps constant sur le contenu.

@@ -12,6 +12,11 @@ const MESSAGE_COMMAND_NAME_PATTERN = /^[\p{L}\p{N} _-]{1,32}$/u;
 const OPTION_TYPES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 const STRIPPED_FIELDS = ["integration_types", "contexts"];
 
+/** Commandes enregistrables avec ces variables : `/assistant` n'est envoyée à Discord que si `ASSISTANT_ENABLED` vaut `true`. */
+export function openCommands(commands, env) {
+  return commands.filter((command) => command.name !== "assistant" || env.ASSISTANT_ENABLED === "true");
+}
+
 /** Explication actionnable d'un refus Discord, sans jamais citer de secret. */
 export function explainFailure(status, code) {
   if (code === "50001" || (status === 403 && code === "indisponible")) {

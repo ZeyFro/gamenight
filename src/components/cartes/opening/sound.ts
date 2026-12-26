@@ -9,7 +9,7 @@ const BASS = [146.83, 164.81, 196, 220, 246.94, 293.66];
  * certains sont placés selon la durée du suspense (chorégraphie de la maquette V5.2), donc pas au même instant.
  * Renvoie de quoi la couper net.
  */
-export function playOpeningSound(a: AudioContext, rank: number, route: OpeningRoute): () => void {
+export function playOpeningSound(a: AudioContext, rank: number, route: OpeningRoute, summit = 0): () => void {
   const lead = suspenseMs(rank) / 1000;
   const d = REVEAL_MS[rank] / 1000;
   let base = a.currentTime + 0.012;
@@ -70,6 +70,14 @@ export function playOpeningSound(a: AudioContext, rank: number, route: OpeningRo
 
   // Révélation : le timbre peut enfin dépendre de la rareté.
   base += lead;
+  // Acte du Sommet (`summit` secondes) : bourdon grave, montée et carillon. La révélation est décalée d'autant.
+  if (summit > 0) {
+    ping(55, 52, 0, summit, 0.16);
+    ping(82.5, 110, 0, summit, 0.07, "triangle");
+    [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98].forEach((hz, i) => ping(hz, hz, 0.35 + i * 0.3, 0.9, 0.05));
+    air(summit - 1.1, 1.1, 260, 5200, 0.24);
+    base += summit;
+  }
   air(0.01, 0.26, 7200, 900, 0.29);
   ping(120, 45, 0.02, 0.28, 0.18);
   ping(84, 340, 0.13, d * 0.69, 0.09, "triangle");

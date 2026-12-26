@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { TOURNAMENT_QUOTA_ERROR_KEY } from "@/lib/creation-quota";
+import { creationKey } from "@/lib/creation-intent";
 import { idSchema } from "@/lib/validations";
 import { parsePlayerClassifiedDateTime } from "@/lib/player-classifieds-rules";
 import { createTeamTournamentSchema, matchReportSchema, teamEntrySchema } from "@/lib/tournament-teams-rules";
@@ -42,7 +43,7 @@ export async function createTeamTournamentAction(formData: FormData): Promise<vo
     isPrivate: formData.get("isPrivate") === "on", registrationClosesAt: closesAt,
   });
   if (!input.success) done("invalid");
-  const result = await createTeamTournament(user.id, communityId, input.data);
+  const result = await createTeamTournament(user.id, communityId, input.data, creationKey(formData.get("creationKey"), true));
   if (result.result === "created") done("created", result.tournamentId);
   if (result.result === "daily_limit") done(TOURNAMENT_QUOTA_ERROR_KEY);
   done(result.result);

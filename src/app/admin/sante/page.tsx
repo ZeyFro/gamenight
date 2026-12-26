@@ -11,14 +11,14 @@ export default async function AdminHealthPage() {
   const admin = await requireAdmin();
   if (!admin) redirect("/");
   const report = await getTowerAdminHealth();
-  return <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
     <h1 className="text-2xl font-semibold">Santé de GameNight et The Tower</h1>
     <p className="text-sm text-muted">Lecture seule : aucun secret, destinataire ou contenu Discord affiché.</p>
     <section>
       <h2 className="font-semibold">Drapeaux de fonctionnalités</h2>
       <ul>{report.flags.map(flag =>
         <li key={flag.name} className="flex justify-between gap-4 border-b border-border py-2">
-          <code>{flag.name}</code><span>{flag.enabled ? "Activé" : "Désactivé"}</span>
+          <code className="min-w-0 break-all">{flag.name}</code><span>{flag.enabled ? "Activé" : "Désactivé"}</span>
         </li>)}</ul>
     </section>
     <section>
@@ -33,5 +33,5 @@ export default async function AdminHealthPage() {
       <p className="text-sm text-muted">{report.cronLastRuns}</p>
     </section>
     <Link href="/admin" className="text-accent underline">Retour à l&apos;administration</Link>
-  </main>;
+  </div>;
 }

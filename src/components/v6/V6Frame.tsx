@@ -3,22 +3,28 @@ import type { User } from "@prisma/client";
 import { CommunitySwitcher } from "@/components/CommunitySwitcher";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { getAppUpdates } from "@/lib/app-updates";
+import { getAppUpdates, isFactionCardPossible } from "@/lib/app-updates";
 import type { Appearance } from "@/lib/appearance";
+import { boostersEnabled } from "@/lib/booster-support";
 import { getChatMessages } from "@/lib/chat";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
 import { withCommunityReadContext } from "@/lib/community-read-context";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
+import { isFactionWarEnabled } from "@/lib/faction-war/config";
 import { isNotificationCenterEnabled } from "@/lib/game-ping-optin";
+import { isIdeaBoxEnabled } from "@/lib/idea-box/config";
 import { isNavTowerEnabled } from "@/lib/launch-texts";
+import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import type { CommunityProgress } from "@/lib/member-stats";
 import { hasMissionChestReady } from "@/lib/missions/mission-service";
 import { isMissionsEnabled } from "@/lib/missions/config";
 import { getUnreadNotificationCount, groupNotifications, listRecentNotifications } from "@/lib/notifications";
+import { prisma } from "@/lib/prisma";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { SKIP_LINK_TARGET_ID, isSkipLinkEnabled } from "@/lib/skip-link";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { levelForXp } from "@/lib/xp";
+import { isYearRecapEnabled } from "@/lib/year-recap/config";
 import { V6Shell } from "./V6Shell";
 import { V6Updates } from "./V6Updates";
 
@@ -41,13 +47,14 @@ export async function V6Frame(props: V6FrameProps) {
 
 async function renderFrame({ user, appearance, whatsNewLatestAt, footer, children }: V6FrameProps) {
   const pickerEnabled = isCommunityPickerEnabled();
-  const [communities, state, unreadCount, notifications, chatMessages, missionsReady] = await Promise.all([
+  const [communities, state, unreadCount, notifications, chatMessages, missionsReady, factions] = await Promise.all([
     pickerEnabled ? listPickableCommunities(user.id) : [],
     pickerEnabled ? getActiveCommunityState(user.id) : null,
     getUnreadNotificationCount(user.id),
     listRecentNotifications(user.id, 20).then((recent) => groupNotifications(recent, user.id)),
     getChatMessages(null, user.id),
     chestReady(user.id),
+    factionsOpen(user.id),
   ]);
   const communityId = state?.kind === "single" || state?.kind === "chosen" ? state.communityId : null;
   const shell = (
@@ -55,7 +62,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       identity={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime) }}
       balance={user.xpBalance}
       missionsReady={missionsReady}
-      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled() }}
+      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled(), recap: isYearRecapEnabled(), factions, miniGames: isMiniGamesEnabled(), ideas: isIdeaBoxEnabled(), boosters: boostersEnabled() }}
       appearance={appearance}
       whatsNewLatestAt={whatsNewLatestAt}
       switcher={pickerEnabled ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}
@@ -71,12 +78,30 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
     </V6Shell>
   );
   // Fenêtre « Les nouveautés » (V01) : éteinte, le cadre est rendu tel quel.
-  const updates = getAppUpdates(user.createdAt);
+  const updates = getAppUpdates(user.createdAt, await familiesOpen(user.id));
   return updates ? <V6Updates {...updates}>{shell}</V6Updates> : shell;
+}
+
+/** Familles ouvertes sur le serveur affiché : lu seulement si la guerre des factions est allumée. */
+async function familiesOpen(userId: string): Promise<boolean> {
+  if (!isFactionCardPossible()) return false;
+  const communityId = await writeCommunityIdForUser(userId);
+  if (communityId === null) return false;
+  const community = await prisma.community.findUnique({ where: { id: communityId }, select: { communityTeamsEnabled: true } });
+  return community?.communityTeamsEnabled ?? false;
 }
 
 async function chestReady(userId: string): Promise<boolean> {
   if (!isMissionsEnabled()) return false;
   const communityId = await writeCommunityIdForUser(userId);
   return communityId !== null && hasMissionChestReady(userId, communityId, new Date());
+}
+
+/** « Factions » demande l'interrupteur ET les familles ouvertes sur le serveur affiché : sinon la page ne sert à rien (#1080). */
+async function factionsOpen(userId: string): Promise<boolean> {
+  if (!isFactionWarEnabled()) return false;
+  const communityId = await writeCommunityIdForUser(userId);
+  if (communityId === null) return false;
+  const community = await prisma.community.findUnique({ where: { id: communityId }, select: { communityTeamsEnabled: true } });
+  return community?.communityTeamsEnabled ?? false;
 }

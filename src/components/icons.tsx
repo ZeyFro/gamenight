@@ -124,6 +124,14 @@ export function TargetIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function LockIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3" />
+    </Icon>
+  );
+}
+
 export function BagIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -148,6 +156,22 @@ export function MoreIcon(props: SVGProps<SVGSVGElement>) {
       <circle cx="5" cy="12" r="1.2" />
       <circle cx="12" cy="12" r="1.2" />
       <circle cx="19" cy="12" r="1.2" />
+    </Icon>
+  );
+}
+
+export function ChartIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20h16M7 20v-7M12 20V4M17 20v-11" />
+    </Icon>
+  );
+}
+
+export function SparkIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5" />
     </Icon>
   );
 }

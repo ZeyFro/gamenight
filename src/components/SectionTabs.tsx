@@ -3,17 +3,17 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { TabLink } from "@/components/ui/TabLink";
-import { sectionTabsFor } from "@/components/nav-links";
+import { sectionTabsFor, type TabFlags } from "@/components/nav-links";
 
 /**
- * Onglets des sections de la navigation (Soirées, Tower, Moi). Monté une seule
+ * Onglets des sections de la navigation (Soirées, Tower, Moi, et Missions en V6). Monté une seule
  * fois par le layout racine : les pages gardent leur adresse, seule la barre
  * d'onglets s'ajoute au-dessus sur la page d'un onglet.
  */
-export function SectionTabs({ notifications, tower }: { notifications: boolean; tower: boolean }) {
+export function SectionTabs(flags: TabFlags) {
   const pathname = usePathname();
   const bar = useRef<HTMLElement>(null);
-  const section = sectionTabsFor(pathname, { notifications, tower });
+  const section = sectionTabsFor(pathname, flags);
   useEffect(() => {
     bar.current?.querySelector("[aria-current=page]")?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [pathname]);

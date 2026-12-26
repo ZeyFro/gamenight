@@ -49,6 +49,7 @@ model User {
   pcConfig UserPcConfig?
   profileEntitlements ProfileEntitlement[]
   profileCustomizations ProfileCustomization[]
+  profileStatuses ProfileStatus[]
   boosterSupports BoosterSupport[]
   gameLevels UserGameLevel[]
   importedGameRanks UserGameRank[]
@@ -252,10 +253,17 @@ model User {
   cardGrants            CardGrantLedger[]
   boosterOpenings       BoosterOpening[]
   cardXpBoosts          CardXpBoost[]
+  cardTradesSent        CardTrade[] @relation("CardTradeInitiator")
+  cardTradesReceived    CardTrade[] @relation("CardTradePartner")
+  cardTradeReports      CardTradeReport[]
+  blocksMade            UserBlock[] @relation("UserBlocker")
+  blocksReceived        UserBlock[] @relation("UserBlocked")
   fragmentBalances      FragmentBalance[]
   missionAssignments    MissionAssignment[]
   shopPurchases         ShopPurchase[]
   seasonPassClaims      SeasonPassClaim[]
+  factionWarDepartures  FactionWarDeparture[]
+  factionWarRewards     FactionWarReward[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -419,6 +427,9 @@ model User {
   memberships Membership[]
   gameStyleProfiles GameStyleProfile[]
 
+  gameQuizAnswers GameQuizAnswer[]
+  gameDuelsSent   GameDuel[]       @relation("GameDuelChallenger")
+  gameDuelsGot    GameDuel[]       @relation("GameDuelOpponent")
   @@index([xpTotal])
   friendshipsSent     Friendship[] @relation("FriendshipRequester")
   friendshipsReceived Friendship[] @relation("FriendshipAddressee")
@@ -3235,6 +3246,7 @@ model Community {
   teamApplications TeamApplication[]
   profileEntitlements ProfileEntitlement[]
   profileCustomizations ProfileCustomization[]
+  profileStatuses ProfileStatus[]
   tournamentTeamSettings TournamentTeamSettings[]
   tournamentTeamEntries TournamentTeamEntry[]
   tournamentMatchReports TournamentMatchReport[]
@@ -3321,6 +3333,8 @@ model Community {
   sessionAttendances SessionAttendance[]
   tournaments    Tournament[]
 
+  gameQuizAnswers GameQuizAnswer[]
+  gameDuels       GameDuel[]
   @@index([status])
 
   // Multi-communautés, PR7 : lignes rattachées aux modèles collectifs racines.
@@ -4751,6 +4765,20 @@ model PoteFavorite {
   @@index([targetId])
 }
 
+// Blocage entre deux personnes, global comme `Friendship` : aucun échange de cartes possible dans un sens ni dans l'autre. La personne
+// bloquée n'en est jamais informée.
+model UserBlock {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
 // ─── TCG GameNight (T04/T05) : moteur économique générique, sans dépendre du contenu final des cartes ───
 // Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) : migration
 // 20261222120000_card_rarity_mythic_summit (ADD VALUE, additive).
@@ -4791,8 +4819,10 @@ model Card {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  inventories CardInventory[]
-  grants      CardGrantLedger[]
+  inventories     CardInventory[]
+  grants          CardGrantLedger[]
+  tradesOffered   CardTrade[]       @relation("CardTradeOffered")
+  tradesRequested CardTrade[]       @relation("CardTradeRequested")
 
   @@index([active, rarity])
 }
@@ -4915,6 +4945,69 @@ model FragmentBalance {
   @@index([userId])
 }
 
+enum CardTradeStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+// Offre d'échange entre amis (T05), carte contre carte de même rareté. En attente et non expirée, elle ENGAGE un doublon de l'initiateur
+// (src/lib/tcg/trade-engagement.ts). Une offre dépassée (`expiresAt`) reste PENDING en base et compte comme expirée.
+model CardTrade {
+  id              String          @id @default(cuid())
+  communityId     String
+  initiatorId     String
+  partnerId       String
+  // Cédée par l'initiateur.
+  offeredCardId   String
+  // Cédée par le partenaire.
+  requestedCardId String
+  rarity          CardRarity
+  status          CardTradeStatus @default(PENDING)
+  createdAt       DateTime        @default(now())
+  expiresAt       DateTime
+  respondedAt     DateTime?
+
+  initiator     User              @relation("CardTradeInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  partner       User              @relation("CardTradePartner", fields: [partnerId], references: [id], onDelete: Cascade)
+  offeredCard   Card              @relation("CardTradeOffered", fields: [offeredCardId], references: [id], onDelete: Restrict)
+  requestedCard Card              @relation("CardTradeRequested", fields: [requestedCardId], references: [id], onDelete: Restrict)
+  reports       CardTradeReport[]
+
+  @@index([communityId, initiatorId, status])
+  @@index([communityId, partnerId, status])
+  @@index([initiatorId])
+  @@index([partnerId])
+  @@index([offeredCardId])
+  @@index([requestedCardId])
+}
+
+enum CardTradeReportReason {
+  PRESSURE
+  UNFAIR
+  OTHER
+}
+
+// Signalement privé d'un échange, lu sur /admin/echanges seulement. Un par personne et par échange.
+model CardTradeReport {
+  id          String                @id @default(cuid())
+  communityId String
+  tradeId     String
+  reporterId  String
+  reason      CardTradeReportReason
+  note        String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now())
+  closedAt    DateTime?
+
+  trade    CardTrade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  reporter User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([tradeId, reporterId])
+  @@index([closedAt, createdAt])
+  @@index([reporterId])
+}
+
 // ─── Missions (R08) : attributions par membre et par période ───
 // Pas de table de définitions : le catalogue des types est du code (src/lib/missions/catalog.ts). `missionType` est donc un texte
 // (identifiant du catalogue), jamais un enum : ajouter un type ne demande aucune migration. Une mission non terminée n'a aucune
@@ -5027,4 +5120,121 @@ model SeasonPassSeason {
   settledTiers  Int[]    @default([])
 
   @@id([communityId, seasonStartAt])
+}
+
+// S02 : une guerre des factions (les familles) par communauté et par mois civil de Paris. Les contributions ne sont PAS stockées : elles se recalculent depuis
+// les missions, le ledger d'XP et les étages. Interrupteur FACTION_WAR_ENABLED éteint par défaut.
+// `countsFrom` : rien d'antérieur ne compte (guerre ouverte en cours de mois). `standings` : classement figé à la clôture, familles seulement, aucun joueur.
+model FactionWar {
+  communityId String
+  startAt     DateTime
+  endAt       DateTime
+  countsFrom  DateTime
+  closedAt    DateTime?
+  standings   Json?
+
+  @@id([communityId, startAt])
+}
+
+// S02 : passage terminé d'un membre dans une famille. `CommunityTeamMember` disparaît au départ : sans cette ligne, on ne saurait plus à quelle famille revient
+// ce qui a été gagné avant. Écrite seulement si la guerre est allumée, effacée à la clôture. `teamId` sans clé étrangère : une famille disparue ne compte plus.
+model FactionWarDeparture {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  teamId      String
+  joinedAt    DateTime
+  leftAt      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, leftAt])
+  @@index([userId])
+}
+
+// S02 : distinction honorifique reçue à la clôture (aucun XP, aucun objet). La clé unique garantit une seule attribution par guerre.
+model FactionWarReward {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  warStartAt  DateTime
+  points      Int
+  tier        Int
+  won         Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, warStartAt])
+  @@index([userId])
+}
+
+// ─── J01 : mini-jeux (MINI_GAMES_ENABLED) ───
+// Quiz du jour : une ligne par réponse, la clé primaire interdit de répondre deux fois à la même question.
+model GameQuizAnswer {
+  communityId String
+  userId      String
+  dayKey      String   @db.VarChar(10)
+  position    Int
+  questionId  String   @db.VarChar(40)
+  choice      Int
+  correct     Boolean
+  createdAt   DateTime @default(now())
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId, dayKey, position])
+  @@index([communityId, dayKey])
+  @@index([userId])
+}
+
+enum GameDuelStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+// Duel de cartes : mains tirées à la création, ordre choisi en secret par chacun. Rien n'est mis en jeu, les inventaires ne bougent pas.
+// Raretés figées au tirage, en texte : aucune dépendance au type des cartes (son retour arrière reste possible).
+// openKey : « communauté:paire » tant que le duel est en cours (un seul duel ouvert par paire), null ensuite.
+model GameDuel {
+  id                 String         @id @default(cuid())
+  communityId        String
+  challengerId       String
+  opponentId         String
+  challengerHand     String[]
+  opponentHand       String[]
+  challengerRarities String[]
+  opponentRarities   String[]
+  challengerOrder    Int[]
+  opponentOrder      Int[]
+  status             GameDuelStatus @default(PENDING)
+  openKey            String?        @unique @db.VarChar(200)
+  createdAt          DateTime       @default(now())
+  finishedAt         DateTime?
+
+  community  Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  challenger User      @relation("GameDuelChallenger", fields: [challengerId], references: [id], onDelete: Cascade)
+  opponent   User      @relation("GameDuelOpponent", fields: [opponentId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, challengerId, createdAt])
+  @@index([communityId, opponentId, createdAt])
+  @@index([challengerId])
+  @@index([opponentId])
+}
+
+// V05 : statut du moment, un par membre et par serveur. Texte nettoyé par le serveur (ni lien ni mention), lu seulement avant `expiresAt`.
+model ProfileStatus {
+  communityId String
+  userId      String
+  text        String   @db.VarChar(80)
+  expiresAt   DateTime
+  updatedAt   DateTime @updatedAt
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+  @@index([userId])
 }

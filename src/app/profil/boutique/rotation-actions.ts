@@ -19,6 +19,7 @@ const PURCHASE_REFUSALS: Record<Exclude<PurchaseShopOfferStatus, "purchased">, s
   already_owned: "Cet achat est déjà enregistré : aucun XP n'a été débité en plus.",
   limit_reached: "Tu as atteint la limite de la semaine pour cet article : aucun XP n'a été débité.",
   insufficient: "Tu n'as pas assez d'XP pour cet article.",
+  grade_locked: "Ce rayon n'est pas encore ouvert à ton grade : aucun XP n'a été débité.",
   not_current: "La boutique a changé de semaine : cette offre n'est plus en vente. Recharge la page.",
   no_cards: `${CARDS_SOON} : aucun XP n'a été débité.`,
   disabled: "Cet article n'est pas disponible pour le moment.",

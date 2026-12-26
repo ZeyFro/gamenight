@@ -61,6 +61,8 @@ export interface MissionTypeDef {
   signal: string;
   /** Prédicat pur : la mission est proposable à ce joueur pour cette portée (la cible minimale peut dépendre de la portée). */
   eligible: (ctx: MissionContext, scope: MissionScopeName) => boolean;
+  /** Cible à ne pas dépasser pour ce joueur (au moins la cible minimale quand `eligible` est vrai). Absent = toute la plage. */
+  maxTarget?: (ctx: MissionContext) => number;
 }
 
 const always = (): boolean => true;
@@ -128,6 +130,8 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     // T05 : `recycleDuplicates` (src/lib/tcg/duplicate-service.ts) ; PR4 incrémente du nombre d'exemplaires recyclés.
     signal: "T05 recyclage (recycleDuplicates)",
     eligible: canRecycle,
+    // Sans carte tirable, aucun booster n'apportera d'autre doublon : ceux du joueur sont la limite.
+    maxTarget: ctx => (ctx.cardsAvailable ? Infinity : ctx.recyclableCopies),
   },
   {
     id: "CARD_CRAFTED",

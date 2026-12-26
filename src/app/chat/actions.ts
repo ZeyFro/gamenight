@@ -28,7 +28,7 @@ export async function getChatMessagesAction(
   sessionId: string | null
 ): Promise<ChatMessageDTO[] | null> {
   return withCommunityReadContext(async () => {
-    const user = await getCurrentUser({ recordActivity: false });
+    const user = await getCurrentUser({ recordActivity: false, readOnlyAction: true });
     if (!user) return null;
     // Confidentialité des soirées — canal `sessionId` non nul : réservé au
     // créateur et aux invités actifs. Vérifié à CHAQUE polling : une

@@ -18,6 +18,7 @@ import { logger } from "@/lib/logger";
 import { INSTANT_SESSION_ELIGIBLE_PRESENCE_MS } from "@/lib/instant-session-constants";
 import { dropInterestOnJoin, instantSessionDurationMs, listInstantSessionInterest } from "@/lib/instant-session-interest";
 import { teamRivalriesEnabled } from "@/lib/team-rivalries-rules";
+import { isReadOnlyMode } from "@/lib/read-only";
 export { INSTANT_SESSION_ELIGIBLE_PRESENCE_MS } from "@/lib/instant-session-constants";
 
 /**
@@ -414,6 +415,7 @@ export async function endInstantSession(
  * `closeSessionIfDue`/`spinRouletteIfDue` : le serveur fait autorité,
  * l'expiration est respectée même si le cron n'est pas encore passé. */
 export async function settleInstantSessionIfDue(instantSessionId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // pause : la page se lit, l’échéance attend la reprise
   const scopedDb = scopedPrisma(await cronCommunityScope());
   const session = await scopedDb.instantSession.findUnique({
     where: { id: instantSessionId },
@@ -478,6 +480,7 @@ export async function settleAllDueInstantSessions(
  * séparément — l'événement XP EST la garde.
  */
 export async function settleInstantSessionRewards(instantSessionId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // pause : l’XP sera versée à la première lecture après la reprise
   const scopedDb = scopedPrisma(await cronCommunityScope());
   const session = await scopedDb.instantSession.findUnique({
     where: { id: instantSessionId },

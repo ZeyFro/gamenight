@@ -5,7 +5,7 @@ import "./v6-nouveautes.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { BagIcon, CardsIcon, SlidersIcon, TargetIcon, TrophyIcon, UserIcon } from "@/components/icons";
+import { BagIcon, CardsIcon, DiceIcon, SlidersIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon } from "@/components/icons";
 import { pathMatches } from "@/components/nav-links";
 import { Button } from "@/components/ui/Button";
 import { canRememberAppUpdate, isAppUpdateUnseen, markAppUpdateSeen, subscribeAppUpdateSeen } from "@/lib/app-updates-seen";
@@ -14,7 +14,7 @@ import type { AppUpdateCard, AppUpdatesProps, AppUpdateView } from "@/lib/app-up
 const Hammer = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}><path d="m13 9-8.3 8.3a1.8 1.8 0 0 0 2.5 2.5L15.5 11.5M10.5 6.5 14 3l7 7-3.5 3.5Z" /></svg>;
 const Bulb = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}><path d="M9 17c0-2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.5-3 7.5ZM9.5 21h5" /></svg>;
 export const NewsIcon = ({ className }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}><path d="M11 4c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7ZM19 16v5M16.5 18.5h5" /></svg>;
-const ICONS = { apparence: SlidersIcon, cartes: CardsIcon, atelier: Hammer, missions: TargetIcon, boutique: BagIcon, profil: UserIcon, pass: TrophyIcon, idees: Bulb };
+const ICONS = { apparence: SlidersIcon, cartes: CardsIcon, atelier: Hammer, missions: TargetIcon, boutique: BagIcon, profil: UserIcon, pass: TrophyIcon, idees: Bulb, jeux: DiceIcon, potes: UsersIcon };
 
 /** Laisse la page s'installer, et l'accueil d'un nouveau membre s'ouvrir d'abord. */
 const OPEN_DELAY_MS = 700;

@@ -283,6 +283,12 @@ export async function enqueueDelivery(
     if (existing) {
       if (existing.status === "PENDING" || existing.status === "RESERVED") return existing;
       // Synchronisation répétable : la ligne terminée est ré-armée au lieu d'en créer une 2e.
+      // Elle reprend place À LA FIN de la file (#1100) : sinon son ancien rang la ferait passer devant une annonce arrivée
+      // avant cette nouvelle demande. Fait avant le ré-armement, tant que la ligne n'est pas réclamable.
+      await (db as typeof prisma).$executeRaw`
+        UPDATE "NotificationDelivery" SET sequence = nextval(pg_get_serial_sequence('"NotificationDelivery"', 'sequence'))
+        WHERE id = ${existing.id} AND status IN ('SENT', 'FAILED')
+      `;
       await db.notificationDelivery.updateMany({
         where: { id: existing.id, status: { in: ["SENT", "FAILED"] } },
         data: { status: "PENDING", attempts: 0, nextAttemptAt: null, lastError: null, errorClass: null },

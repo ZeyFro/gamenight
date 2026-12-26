@@ -43,6 +43,10 @@ const AURA_TABLE = {
   "aura-poussiere-cosmique": { name: "Poussière cosmique", description: "Galaxie spirale de poussière d'étoiles.", color: "#b286ff", rarity: "LEGENDARY", source: "COLLECTION" },
   "aura-eclipse": { name: "Éclipse", description: "Disque noir et couronne solaire.", color: "#ff8760", rarity: "MYTHIC", source: "SEASON" },
   "aura-singularite": { name: "Singularité", description: "Orbites de toutes les couleurs. L'aura du Sommet : elle se gagne, elle ne s'achète jamais.", color: "#ffb6ff", rarity: "SUMMIT", source: "SUMMIT" },
+  // V07 et S01 : étage 90 de la Tour, paliers 10 et 30 du pass de la saison 1.
+  "aura-derniere-marche": { name: "Dernière marche", description: "Un escalier en spirale monte jusqu'à la porte ouverte du sommet.", color: "#ffd98a", rarity: "MYTHIC", source: "ACHIEVEMENT" },
+  "aura-compagnon": { name: "Compagnon de saison", description: "Une petite boule de neige à oreilles, qui te suit partout et laisse ses traces.", color: "#a9dcff", rarity: "RARE", source: "SEASON" },
+  "aura-comete": { name: "Comète", description: "Une comète fait le tour de ta photo, sa traîne derrière elle.", color: "#8fb4ff", rarity: "MYTHIC", source: "SEASON" },
   // Lumière.
   "aura-aube": { name: "Aube", description: "Soleil qui se lève sur l'horizon.", color: "#ffc46b", rarity: "COMMON", source: "SHOP" },
   "aura-projecteurs": { name: "Projecteurs", description: "Deux faisceaux de scène qui se croisent.", color: "#fff1b8", rarity: "COMMON", source: "SHOP" },

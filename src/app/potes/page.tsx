@@ -13,7 +13,7 @@ import { isPoteFavoritesEnabled } from "@/lib/pote-favorites-rules";
 import { searchCommunityMembers } from "@/lib/pote-directory";
 import { listQuickInviteSessions } from "@/lib/pote-invites";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -39,7 +39,7 @@ import { formatSteamActivityLabel } from "@/lib/steam";
 import { activeNowPlaying, isNowPlayingEnabled } from "@/lib/steam-now-playing";
 import { NowPlayingBadge } from "@/components/NowPlayingBadge";
 import { pageMetadata } from "@/lib/page-title";
-import { getProfileVisibility, isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
+import { getProfileVisibility, isProfileVisibilityEnabled, profileVisibilityText, profileVisibilityWhere } from "@/lib/profile-visibility";
 import { Button } from "@/components/ui/Button";
 import { setProfileVisibilityAction } from "./visibility-actions";
 import { gameLevelUserWhere, levelKey, loadVisibleLevels, parseGameLevelFilter } from "@/lib/game-level-filter";
@@ -212,11 +212,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
       {visibility && (
         <Card>
           <form action={setProfileVisibilityAction} className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-foreground">
-              {visibility === "HIDDEN"
-                ? "Ton profil est masqué : les autres membres ne le trouvent pas dans Potes et ne peuvent pas ouvrir ta fiche."
-                : "Ton profil est visible par les membres de ta communauté."}
-            </p>
+            <p className="min-w-0 flex-1 basis-64 text-sm text-foreground">{profileVisibilityText(visibility)}</p>
             <input type="hidden" name="visibility" value={visibility === "HIDDEN" ? "COMMUNITY" : "HIDDEN"} />
             <Button type="submit" size="sm">{visibility === "HIDDEN" ? "Rendre mon profil visible" : "Masquer mon profil"}</Button>
           </form>
@@ -363,11 +359,11 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                           {pote.userTags.map(({ tag }) => (
                             <span
                               key={tag.id}
-                              className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                              className="gn-tag rounded-full px-2 py-0.5 text-[10px] font-medium"
                               style={{
                                 backgroundColor: `color-mix(in srgb, ${tagColor(tag.name)} 18%, transparent)`,
-                                color: tagColor(tag.name),
-                              }}
+                                "--tag": tagColor(tag.name),
+                              } as CSSProperties}
                             >
                               {tag.name}
                             </span>

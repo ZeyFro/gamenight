@@ -10,6 +10,7 @@ import { CARD_VIEW_SELECT, toCardView, type CardView } from "@/lib/tcg/card-view
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { TOWER_AWARD_PLACES, TOWER_FIRST_AWARDED_SEASON_START, isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
+import { badgeLabel } from "@/lib/visible-labels";
 import { toWallClock } from "@/lib/wallclock";
 import { levelForXp, rankForLevel } from "@/lib/xp";
 import { isYearRecapEnabled } from "./config";
@@ -145,7 +146,7 @@ async function readPlayer(context: Context): Promise<PlayerRecap | null> {
       today: progress?.status === "PROGRESS" ? { floors: progress.floorsClimbed, rank: progress.rank } : null,
     } : null,
     grade: level === null ? null : { level, name: rankForLevel(level).name, levelUps },
-    badges: { count: badges.length, shown: badges.slice(0, SHOWN_BADGES).map(({ badge }) => badge) },
+    badges: { count: badges.length, shown: badges.slice(0, SHOWN_BADGES).map(({ badge }) => ({ ...badge, name: badgeLabel(badge.name) })) },
     cards: tcg ? { boosters, count: cards.length, best: cards.map(({ card }) => toCardView(card)).sort((a, b) => compareAlbumEntries(b, a)).slice(0, SHOWN_CARDS) } : null,
   };
 }

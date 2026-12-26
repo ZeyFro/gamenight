@@ -48,12 +48,35 @@ Bloqués en `isolated` : webhook Discord, toute écriture du bot (messages, MP, 
 4. **Lectures et services externes** : lectures Discord, connexion OAuth, Steam, IGDB, DeepL. Aucun message, mais des quotas partagés avec la production.
 5. **Notifications en attente** : créées pendant l'essai, elles restent dans la base et peuvent partir au passage en `primary`. Repartir d'une copie neuve de la base pour la bascule.
 
+## Mode lecture seule (`READ_ONLY_MODE`)
+`READ_ONLY_MODE=true` met GameNight en pause : les pages se lisent, rien ne s'écrit. Toute autre valeur : éteint. Lu sur Vercel **et** sur le serveur maison. Règle : `src/lib/read-only.ts`.
+
+| Où | Pendant la pause |
+|---|---|
+| Pages | s'affichent, avec un bandeau « GameNight est en pause, retour bientôt. » |
+| Actions du site | refusées ; la page revient avec « Ta dernière action n'a pas été enregistrée. » |
+| Connexion Discord, liaison Steam | fermées, message de pause ; un membre déjà connecté le reste |
+| Commandes et boutons Discord | réponse privée « en pause », y compris `/aide` et `/profil` |
+| Crons, backfills, file de notifications, bot, webhooks, push, worker vocal | arrêtés (routes : 503) |
+| Images Blob | affichées ; ajout et suppression refusés |
+| `/api/health` | répond toujours |
+
+Trois protections : refus poli à l'entrée, tâches coupées, puis client Prisma qui refuse toute écriture. Sur la base de secours, ajouter une **quatrième** : donner à l'application un rôle PostgreSQL qui n'a que `SELECT`. L'application a été essayée ainsi en local.
+
+**À savoir**
+- **Allumer** : sur Vercel, changer la variable **puis redéployer** ; sur le serveur, redémarrer. La bascule Cloudflare ne change pas la variable : le Vercel de secours doit donc avoir `READ_ONLY_MODE=true` en permanence.
+- **Échéances** : une soirée dont le vote se termine pendant la pause se clôture à la reprise, pas avant.
+- **Se déconnecter** reste possible, mais on ne peut pas se reconnecter avant la reprise.
+- **Scripts lancés à la main** (`scripts/`) : non couverts.
+- **Nouveau code** : une écriture faite pendant l'affichage d'une page doit s'arrêter si `isReadOnlyMode()`. Une nouvelle action ou route est vérifiée toute seule par `src/lib/read-only.integration.test.ts`.
+
 ## Reste à faire avant le GO
 - PostgreSQL sur le serveur, puis essai de l'application contre cette base (jamais fait).
 - `/opt/gn/app.env` rempli par Maxime (dont `DATABASE_DRIVER=native`, `AUTH_URL` et `GAMENIGHT_RUNTIME_MODE=isolated` pour l'essai).
 - Domaine et Cloudflare Tunnel.
 - Surveillance extérieure « serveur injoignable ».
-- Mode lecture côté Vercel et réplication vers Neon.
+- Réplication vers Neon. Le mode lecture seule est codé (ci-dessus), jamais essayé sur Vercel.
+- Bascule automatique : codée et essayée en local, jamais posée sur Cloudflare ([BASCULE_CLOUDFLARE.md](BASCULE_CLOUDFLARE.md)).
 
 ## À prévoir avant la migration
 1. **Accès internet** : nom de domaine + HTTPS (exigé par Discord) via **Cloudflare Tunnel** (aucun port ouvert sur la box).
@@ -63,7 +86,7 @@ Bloqués en `isolated` : webhook Discord, toute écriture du bot (messages, MP, 
 5. **Variables d'environnement** : recopier celles de Vercel (docs/ALLUMAGES.md), sans jamais les commiter.
 6. **Sauvegardes** : sauvegarde automatique chaque nuit, stockée **hors du serveur**, et test de restauration.
 7. **Fiabilité** : onduleur, mises à jour régulières, supervision (alerte si le site ne répond plus).
-8. **Mode lecture côté Vercel** : interrupteur à coder pour refuser les écritures pendant une bascule.
+8. **Mode lecture côté Vercel** : `READ_ONLY_MODE=true` (voir « Mode lecture seule »), puis redéployer.
 
 ## Ordre proposé (le jour du GO)
-Guide pas à pas fourni par Claude au moment du GO.
+Guide pas à pas : [GUIDE_JOUR_J.md](GUIDE_JOUR_J.md), à suivre seulement après le GO.

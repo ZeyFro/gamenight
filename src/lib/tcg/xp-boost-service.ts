@@ -5,7 +5,8 @@ import { statsCommunityIdForSession } from "@/lib/community-stats";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { isTcgUsagesActive, XP_BOOST_DAILY_CAP } from "@/lib/tcg/config";
 import { boosterDayKey } from "@/lib/tcg/booster-rules";
-import { KEPT_COPIES, isExclusiveCard, spareCopies } from "@/lib/tcg/duplicate-rules";
+import { ENGAGED_REFUSAL, KEPT_COPIES, isExclusiveCard, spareCopies } from "@/lib/tcg/duplicate-rules";
+import { engagedCopies } from "@/lib/tcg/trade-engagement";
 import { XP_BOOST_REFUSAL, hasXpBoost, xpBoostFor } from "@/lib/tcg/xp-boost-rules";
 
 /**
@@ -96,9 +97,11 @@ export async function consumeCardForXpBoost(
       if (today >= XP_BOOST_DAILY_CAP) return { ok: false as const, error: `Limite atteinte : ${XP_BOOST_DAILY_CAP} boosts d'XP par jour. Reviens demain.` };
 
       const owned = (await scopedDb.cardInventory.findUnique({ where: { communityId_userId_cardId: { communityId: id, userId, cardId } }, select: { quantity: true } }))?.quantity ?? 0;
+      const engaged = await engagedCopies(tx, id, userId, cardId);
+      if (spareCopies(owned, engaged) < 1 && spareCopies(owned) > 0) return { ok: false as const, error: ENGAGED_REFUSAL };
       if (spareCopies(owned) < 1) return { ok: false as const, error: "Tu n'as aucun doublon de cette carte : le dernier exemplaire est toujours conservé." };
       const removed = await scopedDb.cardInventory.updateMany({
-        where: { communityId: id, userId, cardId, quantity: { gte: 1 + KEPT_COPIES } },
+        where: { communityId: id, userId, cardId, quantity: { gte: 1 + KEPT_COPIES + engaged } },
         data: { quantity: { decrement: 1 } },
       });
       if (removed.count !== 1) throw new Refusal("Tes cartes ont changé entre-temps : réessaie.");

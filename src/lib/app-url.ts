@@ -52,6 +52,16 @@ export function publicLink(path: string, env?: VercelEnvVars): string {
   return origin ? `${origin}${path}` : "sur GameNight";
 }
 
+/**
+ * Adresse publique de la demande en cours, pour les redirections et les liens renvoyés à la personne. Sur le serveur maison,
+ * `request.url` vaut `https://localhost:3000` (le serveur Node écoute en local derrière le tunnel) : on prend alors
+ * `AUTH_URL`. Sur Vercel et en développement, l'adresse de la demande, comme avant.
+ */
+export function requestOrigin(request: Request, env: VercelEnvVars = process.env as VercelEnvVars): string {
+  if (!env.VERCEL_ENV && !env.VERCEL_URL && env.AUTH_URL?.startsWith("https://")) return new URL(env.AUTH_URL).origin;
+  return new URL(request.url).origin;
+}
+
 /** Combine `resolveAppOrigin` avec un chemin (ex. `/tournois/abc123`) — `null` si l'origine n'a pas pu être résolue. */
 export function resolveAbsoluteUrl(path: string, env: VercelEnvVars): string | null {
   const origin = resolveAppOrigin(env);

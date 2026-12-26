@@ -183,6 +183,10 @@ describe("écran", () => {
   });
 
   it("bloqué : messages du serveur, boutons inactifs", () => {
+    room({ boosters: 8, cardsAvailable: false, openBlocker: { code: "no_cards", message: "Les cartes arrivent bientôt : tes boosters sont conservés." } });
+    expect(document.body.textContent).toContain("8 boosters en réserve");
+    expect(document.body.textContent).not.toContain("à ouvrir");
+    cleanup();
     room({ boosters: 0, openBlocker: { code: "no_booster", message: "Tu n'as aucun booster à ouvrir." }, buyBlocker: { code: "insufficient_xp", message: "Il te manque 40 XP." } });
     expect(screen.getByText("Tu n'as aucun booster à ouvrir.")).toBeTruthy();
     expect(screen.getByText("Il te manque 40 XP.")).toBeTruthy();
@@ -202,6 +206,24 @@ describe("écran", () => {
     mocks.buy.mockResolvedValueOnce({ ok: false, reason: "refused", error: "Limite atteinte." });
     fireEvent.click(screen.getByRole("button", { name: /Acheter pour/ }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Limite atteinte."));
+  });
+
+  it("page rechargée après un refus : la même phrase n'est pas affichée deux fois", async () => {
+    mocks.buy.mockResolvedValueOnce({ ok: false, reason: "refused", error: "Les cartes arrivent bientôt." });
+    const view = room();
+    fireEvent.click(screen.getByRole("button", { name: /Acheter pour/ }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Les cartes arrivent bientôt."));
+    view.rerender(<BoosterRoom screen={{ ...screenData, cardsAvailable: false, buyBlocker: { code: "no_cards", message: "Les cartes arrivent bientôt." } }} renderedAt={new Date("2026-12-22T16:00:00Z")} soundEnabled />);
+    expect(screen.getAllByText("Les cartes arrivent bientôt.")).toHaveLength(1);
+  });
+
+  it("refus faute de solde : seul le refus reste, pas la raison grise en plus", async () => {
+    mocks.buy.mockResolvedValueOnce({ ok: false, reason: "refused", error: "Solde d'XP insuffisant." });
+    const view = room();
+    fireEvent.click(screen.getByRole("button", { name: /Acheter pour/ }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Solde d'XP insuffisant."));
+    view.rerender(<BoosterRoom screen={{ ...screenData, xpBalance: 110, buyBlocker: { code: "insufficient_xp", message: "Il te manque 40 XP." } }} renderedAt={new Date("2026-12-22T16:00:00Z")} soundEnabled />);
+    expect(screen.queryByText("Il te manque 40 XP.")).toBeNull();
   });
 
   it("sons et secousses : mémorisés sur l'appareil ; son coupé = aucun contexte audio", async () => {

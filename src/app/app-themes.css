@@ -1,0 +1,27 @@
+/*
+ * V06 (APP_THEMES_ENABLED) : packs de thème et skins de barre d'XP. Les attributs `data-gn-pack` et `data-gn-xp` ne sont posés
+ * que si l'interrupteur est allumé : éteint, rien ici ne s'applique. « Classique » n'a volontairement aucune règle.
+ * Contrastes mesurés en clair et sombre par src/lib/app-style.test.ts : changer une couleur ici le relance.
+ */
+html.gn-v5[data-gn-pack="ocean"] { --background: #07111c; --surface: #0d1b2a; --surface-hover: #152639; --border: #24405c; --border-hover: #4a6d8f; --foreground: #f3f8ff; --muted: #a9bdd2; --faint: #8fa4bc; --gn-panel: #0d1b2ae8; }
+html.gn-v5[data-gn-pack="ocean"][data-gn-mode="light"] { --background: #eef6fc; --surface: #ffffff; --surface-hover: #e4f0f9; --border: #cbdeee; --border-hover: #8fb0cc; --foreground: #0f1f2e; --muted: #42546a; --faint: #506278; --gn-panel: #fffffff0; }
+html.gn-v5[data-gn-pack="braise"] { --background: #140c0b; --surface: #221614; --surface-hover: #2f1f1c; --border: #4a302b; --border-hover: #7a544c; --foreground: #fff6f3; --muted: #d0b6b0; --faint: #b39891; --gn-panel: #221614e8; }
+html.gn-v5[data-gn-pack="braise"][data-gn-mode="light"] { --background: #fcf2ee; --surface: #ffffff; --surface-hover: #f9e8e2; --border: #efd3ca; --border-hover: #cb9e90; --foreground: #2b1713; --muted: #6b4b44; --faint: #77564f; --gn-panel: #fffffff0; }
+html.gn-v5[data-gn-pack="foret"] { --background: #08120e; --surface: #101c17; --surface-hover: #18281f; --border: #2b473a; --border-hover: #54766a; --foreground: #f2fbf6; --muted: #adc6b9; --faint: #90a99c; --gn-panel: #101c17e8; }
+html.gn-v5[data-gn-pack="foret"][data-gn-mode="light"] { --background: #eef8f2; --surface: #ffffff; --surface-hover: #e3f2ea; --border: #c9e2d5; --border-hover: #8db8a2; --foreground: #102319; --muted: #3f5a4d; --faint: #4b665a; --gn-panel: #fffffff0; }
+
+/* Aperçu dans Apparence : même dessin que la barre de niveau du profil. */
+.gn-xp-preview { display: block; width: 100%; height: 12px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--foreground) 14%, transparent); }
+.gn-xp-preview > i { display: block; width: 62%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gn-brand), var(--accent)); }
+
+html.gn-v5[data-gn-xp="aurore"] :is(.v6-xp .v6-bar > i, .gn-xp-preview > i) { background: linear-gradient(90deg, #0f9d8a, #5b6bff, #c03fd0); }
+html.gn-v5[data-gn-xp="rayures"] :is(.v6-xp .v6-bar > i, .gn-xp-preview > i) {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 7px, color-mix(in srgb, var(--accent) 62%, var(--foreground)) 7px 14px) 0 0 / 19.8px 100%;
+  animation: gn-xp-slide 1.4s linear infinite;
+}
+html.gn-v5[data-gn-xp="paliers"] :is(.v6-xp .v6-bar > i, .gn-xp-preview > i) { background: repeating-linear-gradient(90deg, var(--accent) 0 10px, transparent 10px 13px); border-radius: 0; }
+html.gn-v5[data-gn-xp="aurore"] .gn-xp-panel { --gn-gauge: #7b6cff; }
+
+@keyframes gn-xp-slide { to { background-position: 19.8px 0; } }
+@media (prefers-reduced-motion: reduce) { html.gn-v5[data-gn-xp="rayures"] :is(.v6-xp .v6-bar > i, .gn-xp-preview > i) { animation: none; } }
+html.gn-v5[data-gn-xp="rayures"][data-ambient-motion="off"] :is(.v6-xp .v6-bar > i, .gn-xp-preview > i) { animation: none; }

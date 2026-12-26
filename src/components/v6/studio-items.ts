@@ -1,9 +1,10 @@
 import type { AuraRarity } from "@/lib/auras";
 import {
-  isAwaitingRule, isRetiredFromShop, isRotationOnly, PROFILE_COSMETICS, PROFILE_KIND_LABELS,
+  farFloorTitleIds, isAwaitingRule, isRetiredFromShop, isRotationOnly, PROFILE_COSMETICS, PROFILE_KIND_LABELS,
   type ProfileCosmetic, type ProfileCosmeticKind,
 } from "@/lib/profile-cosmetics";
 import type { ShopCurrentOffer, WeeklyShopScreen } from "@/lib/shop/screen-reads";
+import { shelfOpensAt, type ClosedShelf, type ShelfKind } from "@/lib/shop/grade-shelves";
 import { XP_SHOP_ITEMS, type CosmeticKind } from "@/lib/xp-shop";
 import { cosmeticRarity, STUDIO_TABS } from "./cosmetic-rarity";
 
@@ -24,6 +25,7 @@ export type StudioStatus =
   | "sold" // booster ou carte : limite de la semaine atteinte
   | "soon" // booster : aucune carte tirable, l'achat est fermé
   | "later" // aura absente de la semaine : s'essaie, ne s'achète pas
+  | "locked" // en vente, mais le rayon n'est pas ouvert à ce grade (V08) : s'essaie, ne s'achète pas
   | "earn" // se gagne, avec une condition réelle
   | "unavailable"; // aucun moyen de l'obtenir aujourd'hui : rien n'est promis
 
@@ -42,6 +44,8 @@ export interface StudioItem {
   price: number | null;
   /** Condition d'obtention, ou raison pour laquelle rien ne peut être fait. */
   hint: string | null;
+  /** Étage de la Tour, palier du pass ou grade requis, écrit sur la vignette à la place de « À gagner ». */
+  milestone?: string;
   /** Dans la sélection de la semaine, possédé ou non. */
   inWeek: boolean;
   /** Offre de la semaine : l'achat passe alors par `buyShopOfferAction`, avec le nombre affiché. */
@@ -58,8 +62,10 @@ export interface StudioInput {
   ownedIds: ReadonlySet<string>;
   /** Choix ENREGISTRÉS (bruts : un choix en pause y figure). */
   equipped: Partial<Record<StudioKind, string | null>>;
-  /** Récompense d'un album de cartes encore fermé (`isClosedAlbumReward`, qui lit les interrupteurs côté serveur). */
+  /** Récompense fermée pour l'instant : album, Tour, pass, titre en duo (`isClosedReward`, reward-gates.ts, qui lit les interrupteurs côté serveur). */
   isClosedReward: (item: ProfileCosmetic) => boolean;
+  /** Rayon fermé au grade du membre (`closedShelf`, grade-shelves.ts, qui lit l'interrupteur côté serveur). Absent : tout est ouvert. */
+  closedShelf?: (kind: ShelfKind) => ClosedShelf | null;
 }
 
 export const UNAVAILABLE_HINT = "Tu peux l’essayer, mais rien ne permet encore de l’obtenir.";
@@ -76,20 +82,21 @@ const LEGACY: Record<CosmeticKind, { tab: string; label: string; description: st
 /** Les bannières ne sont pas dans la maquette : elles rejoignent les thèmes de carte. */
 const tabOf = (kind: ProfileCosmeticKind) => (STUDIO_TABS.find(({ kinds }) => kinds.includes(kind)) ?? STUDIO_TABS[STUDIO_TABS.length - 1]).id;
 
-export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, isClosedReward }: StudioInput): StudioItem[] {
+export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, isClosedReward, closedShelf }: StudioInput): StudioItem[] {
   const offers = new Map((week?.current.offers ?? []).map((offer) => [offer.itemId, offer]));
   const offerOf = (id: string) => {
     const offer = offers.get(id);
     return offer ? { price: offer.priceXp, offer: { id: offer.id, purchased: offer.purchased, limit: offer.limit } } : null;
   };
   const items: StudioItem[] = [];
+  const farTitles = farFloorTitleIds(ownedIds);
 
   // L'ordre est celui du catalogue, comme dans la maquette ; les anciens cadres et les bannières ferment leur rayon.
   const last = (item: ProfileCosmetic) => Number(item.kind === "BANNER_FX" || (item.kind === "FRAME_FX" && !item.id.startsWith("aura-")));
   for (const item of [...PROFILE_COSMETICS].sort((a, b) => last(a) - last(b))) {
     const owned = ownedIds.has(item.id);
     const chosen = equipped[item.kind] === item.id;
-    if (!customizationOpen && !owned) continue;
+    if ((!customizationOpen && !owned) || (!chosen && farTitles.has(item.id))) continue;
     const base = {
       id: item.id, kind: item.kind, tab: tabOf(item.kind), typeLabel: PROFILE_KIND_LABELS[item.kind], name: item.name, description: item.description,
       value: null, rarity: cosmeticRarity(item), price: null, hint: null, inWeek: offers.has(item.id), offer: null, image: null, canEquip: customizationOpen,
@@ -100,9 +107,9 @@ export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, 
     }
     const { acquisition } = item;
     if (acquisition.mode !== "SHOP") {
-      // Album fermé : la récompense n'est pas annoncée. Règle pas encore décidée : l'objet s'essaie, sans rien promettre.
+      // Récompense fermée : elle n'est pas annoncée. Règle pas encore décidée : l'objet s'essaie, sans rien promettre.
       if (isClosedReward(item)) continue;
-      items.push(isAwaitingRule(item) ? { ...base, status: "unavailable", hint: UNAVAILABLE_HINT } : { ...base, status: "earn", hint: acquisition.hint });
+      items.push(isAwaitingRule(item) ? { ...base, status: "unavailable", hint: UNAVAILABLE_HINT } : { ...base, status: "earn", hint: acquisition.hint, milestone: acquisition.mode === "EARNED" && acquisition.gate ? acquisition.hint : undefined });
       continue;
     }
     if (isRetiredFromShop(item)) continue;
@@ -137,10 +144,17 @@ export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, 
       image: offer.card?.image ?? null, canEquip: false,
     });
   }
-  return items;
+  // Rayon fermé : ce qui était à vendre (ou devait le redevenir) perd son prix et son offre. Ce qui est à soi n'est pas touché.
+  return items.map((item) => {
+    const shelf = (item.status === "sale" || item.status === "later") && item.kind !== "WEEKLY_EXTRA" ? closedShelf?.(item.kind) : null;
+    return shelf ? { ...item, status: "locked" as const, price: null, offer: null, hint: `${shelfOpensAt(shelf)} Tu peux déjà l’essayer.`, milestone: `Grade ${shelf.grade}` } : item;
+  });
 }
 
-/** Rayons à montrer : ceux qui contiennent quelque chose. */
-export function studioTabs(items: readonly StudioItem[]) {
-  return STUDIO_TABS.filter(({ id }) => items.some((item) => item.tab === id)).map(({ id, label }) => ({ id, label }));
+/** Rayons à montrer : ceux qui contiennent quelque chose. `locked` : la phrase d'ouverture d'un rayon fermé. */
+export function studioTabs(items: readonly StudioItem[], closedShelf?: (kind: ShelfKind) => ClosedShelf | null) {
+  return STUDIO_TABS.filter(({ id }) => items.some((item) => item.tab === id)).map(({ id, label, kinds }) => {
+    const shelf = closedShelf?.(kinds[0]);
+    return { id, label, locked: shelf ? shelfOpensAt(shelf) : null };
+  });
 }

@@ -58,7 +58,7 @@ describe("barre de navigation mobile", () => {
   });
 
   it("« Plus » ouvre une feuille avec Guide, Soutiens, Tournois, Classement des jeux et Réglages, et se ferme au choix", async () => {
-    render(<BottomNav towerLink />);
+    render(<BottomNav towerLink features={{ boosters: true }} />);
     await userEvent.click(within(main()).getByRole("button", { name: "Plus" }));
     const dialog = screen.getByRole("dialog");
     const links = within(dialog).getAllByRole("link");

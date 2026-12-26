@@ -25,7 +25,7 @@ export default async function TowerProposalsAdminPage({ searchParams }: { search
   if (!communityId) notFound();
   const [{ result }, queue] = await Promise.all([searchParams, listPendingTowerProposals({ communityId, userId: user.id })]);
   if (queue.status !== "PENDING_LIST") notFound();
-  return <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <Link href="/tower" className="text-sm text-accent underline-offset-4 hover:underline">← The Tower</Link>
     <h1 className="text-2xl font-semibold text-foreground">Propositions de défis</h1>
     {result && RESULTS[result] ? <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p> : null}
@@ -44,5 +44,5 @@ export default async function TowerProposalsAdminPage({ searchParams }: { search
         </div>
       </form>
     </Card>) : <Card><p className="text-sm text-muted">Aucune proposition en attente.</p></Card>}
-  </main>;
+  </div>;
 }

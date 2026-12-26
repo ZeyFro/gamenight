@@ -19,6 +19,7 @@ import {
   MAX_ROLE_QUERY_LENGTH,
   canonicalRoleName,
   exactRoleMatches,
+  isReservedRoleName,
   isSensitiveRole,
   planRoleGrant,
   queryKey,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/discord-guild-roles";
 import { syncGameRoleToProfile, unsyncGameRoleFromProfile, type RoleProfileSync } from "@/lib/discord-role-sync";
 import { findCatalogGameName } from "@/lib/discord-role-catalog";
+import { gameRoleFilter } from "@/lib/discord-role-scope";
 import { withRoleCreationLock } from "@/lib/discord-role-lock";
 import {
   requestRoleCreation,
@@ -170,7 +172,7 @@ function describeRefusal(reason: RoleRefusalReason, candidates: GuildRoleSummary
     case "invalid_name":
       return `Indique un nom de jeu de 1 à ${MAX_ROLE_QUERY_LENGTH} caractères, par exemple \`/role attribuer jeu:Deep Rock Galactic\`.`;
     case "sensitive":
-      return "Ce rôle est technique ou administratif : /role ne l’attribue jamais et ne le retire jamais.";
+      return "Ce rôle n’est pas un rôle de jeu (technique ou administratif, rang, grade, équipe…) : /role ne l’attribue jamais et ne le retire jamais.";
     case "ambiguous":
       return candidates.length > 0
         ? `Plusieurs rôles correspondent : ${listNames(candidates)}. Reprends la commande avec le nom exact.`
@@ -198,14 +200,17 @@ function describeCatalogRefusal(query: string): string {
   return `« ${canonicalRoleName(query)} » n’est pas un jeu du catalogue GameNight : \`/role creer\` ne crée un rôle que pour un jeu déjà au catalogue, un rôle par jeu. Ajoute le jeu depuis \`/bibliotheque\` puis réessaie.`;
 }
 
-async function describeSearch(roles: GuildRoleSummary[], query: string): Promise<string> {
-  const exact = exactRoleMatches(roles, query);
+async function describeSearch(all: GuildRoleSummary[], query: string, allows: (role: GuildRoleSummary) => boolean): Promise<string> {
+  if (isReservedRoleName(query)) return describeRefusal("sensitive", []);
+  const exact = exactRoleMatches(all, query);
   if (exact.length === 1) {
     const role = exact[0];
     if (isSensitiveRole(role)) return `**${role.name}** est un rôle technique ou géré par une intégration : /role ne l’attribue jamais.`;
+    if (!allows(role)) return describeRefusal("sensitive", []);
     return `**${role.name}** existe déjà. Utilise \`/role attribuer jeu:${role.name}\`.`;
   }
   if (exact.length > 1) return `Plusieurs rôles portent ce nom : ${listNames(exact.slice(0, 5))}. Précise lequel tu veux.`;
+  const roles = all.filter(allows);
   const suggestions = suggestRoleMatches(roles, query, 8);
   if (suggestions.length === 0) {
     const reordered = tokenRoleMatches(roles, query, 8);
@@ -282,6 +287,7 @@ async function createThenAssign(input: {
   invokerId: string;
   name: string;
   botTopPosition: number;
+  allows: (role: GuildRoleSummary) => boolean;
 }): Promise<string> {
   // Deuxième lecture juste avant la création : une interaction rejouée (ou une
   // seconde instance) retrouve le rôle créé entre-temps au lieu d'en créer un
@@ -292,7 +298,7 @@ async function createThenAssign(input: {
   const concurrent = exactRoleMatches(fresh.data.roles, input.name);
   if (concurrent.length > 0) {
     const role = concurrent[0];
-    if (isSensitiveRole(role)) return describeRefusal("sensitive", []);
+    if (!input.allows(role)) return describeRefusal("sensitive", []);
     const assignable = role.position > 0 && role.position < input.botTopPosition;
     if (!assignable) return describeRefusal("not_assignable", []);
     return assignRole({ guildId: input.guildId, invokerId: input.invokerId, role, alreadyPresent: true });
@@ -339,7 +345,8 @@ export async function runRoleCommand(
   if (!listed.ok) return describeFailure(listed);
   const roles = listed.data.roles;
 
-  if (input.sub === "chercher") return describeSearch(roles, input.query);
+  const allows = await gameRoleFilter(input.guildId, roles);
+  if (input.sub === "chercher") return describeSearch(roles, input.query, allows);
 
   const member = await getGuildMemberRoles({ guildId: input.guildId, userId: input.invokerId, deadline: deadline() });
   if (!member.ok) return describeFailure(member);
@@ -353,7 +360,7 @@ export async function runRoleCommand(
         : "Aucun rôle de jeu ne porte ce nom. Utilise `/role chercher` pour retrouver le nom exact.";
     }
     const role = exact[0];
-    if (isSensitiveRole(role)) return describeRefusal("sensitive", []);
+    if (!allows(role)) return describeRefusal("sensitive", []);
     if (!memberRoleIds.includes(role.id)) return `Tu n’as pas le rôle **${role.name}**.`;
     const removed = await removeGuildMemberRole({
       guildId: input.guildId,
@@ -385,6 +392,7 @@ export async function runRoleCommand(
     canCreate,
     memberRoleIds,
     maxGuildRoles: maxGuildRoles(),
+    allows,
   });
 
   switch (plan.action) {
@@ -413,7 +421,7 @@ export async function runRoleCommand(
         guildId: input.guildId,
         key: queryKey(name) || name.toLowerCase(),
         run: () =>
-          createThenAssign({ guildId: input.guildId, invokerId: input.invokerId, name, botTopPosition }),
+          createThenAssign({ guildId: input.guildId, invokerId: input.invokerId, name, botTopPosition, allows }),
       });
       if (locked.status === "busy") {
         return "Une autre création de rôle est déjà en cours pour ce jeu. Réessaie dans quelques secondes : le rôle existant sera réutilisé, jamais dupliqué.";

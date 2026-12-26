@@ -6,6 +6,165 @@
 
 > **Relevé Production du 27/11/2026** : 20 interrupteurs sont `true` en Production, ajoutés les 23 ou 24/11 : `ADMIN_DASHBOARD_V2_ENABLED`, `DISCORD_CONNECTIONS_SCOPE_ENABLED`, `DISCORD_ROLE_AUTOCREATE_ENABLED`, `DISCORD_ROLE_COMMAND_ENABLED`, `DISCORD_TEAM_SPACES_ENABLED`, `GAME_LEVELS_ENABLED`, `GAME_LEVELS_MATCHMAKING_ENABLED`, `GAME_PLATFORMS_ENABLED`, `NOTIFICATION_CENTER_ENABLED`, `PLAYER_MATCHING_ENABLED`, `POTES_FRIENDS_ENABLED`, `PROFILE_CUSTOMIZATION_ENABLED`, `PROFILE_VISIBILITY_ENABLED`, `TOWER_CHALLENGE_PROPOSALS_ENABLED`, `TOWER_CHALLENGE_REPLACEMENT_ENABLED`, `TOWER_IRREGULAR_GRANTS_ENABLED`, `TOWER_SEASON_AWARDS_ENABLED`, `TOWER_STEAM_AUTOVALIDATE_ENABLED`, `TOWER_TEAM_DAILY_ENABLED`, `WHO_PLAYS_TONIGHT_ENABLED`. `DISCORD_BOOSTERS_ENABLED` et `SESSION_VISIBILITY_ENABLED` sont également `true` (mis à jour le 24/11). **Aucun n'est vérifié en réel** : les lots ci-dessous gardent leurs contrôles, mais les variables correspondantes n'ont plus à être posées. Aucun autre flag ne s'allume sans accord explicite de Maxime.
 
+## Ordre de lancement (26/12/2026) — à suivre par Maxime
+
+**Cette section est la marche à suivre.** La suite du fichier donne le détail de chaque variable. Un groupe à la fois : poser les variables, redémarrer, faire l'essai d'une minute, passer au suivant seulement s'il réussit.
+
+- **Allumer** : la valeur est exactement `true`. Sur Vercel : Settings → Environment Variables (Production), puis Redeploy. Sur le serveur maison : ajouter la ligne dans `/opt/gn/app.env`, puis `sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app`.
+- **Revenir en arrière** : enlever les variables du groupe (ou mettre `false`) et redémarrer de la même façon. Aucune donnée n'est effacée. Les exceptions sont dites dans le groupe.
+- **Déjà allumées** : le dernier relevé date du 27/11 (en tête de fichier). La valeur actuelle de `V6_ENABLED`, `NEW_DESIGN_ENABLED` et des autres variables récentes n'a pas été relevée : regarder avant d'ajouter.
+
+### Groupe 0 — avant d'allumer quoi que ce soit (rien à voir à l'écran)
+
+1. Les PR sont fusionnées dans l'ordre de la répétition ([#1069](https://github.com/ZeyFro/gamenight/pull/1069)). Une variable dont la PR n'est pas fusionnée ne fait rien.
+2. Le dernier run « Migrations Production » est vert (sur le serveur maison : l'application démarre avec `GAMENIGHT_MIGRATION_GATE=strict`). Nouvelles migrations : `card_trades`, `faction_war`, `mini_games`, `profile_status`.
+3. Les tâches planifiées tournent, au moins `/api/cron/notification-executor` et `/api/health` ([Pour ChatGPT (b)](#pour-chatgpt)). Les tâches nouvelles sont dans le tableau ci-dessous.
+4. Les visuels de chaque groupe sont validés. Ce qui n'est pas validé reste éteint.
+
+5. Une seule fois, juste après la fusion de #1043, rattraper les badges de tournoi : `POST /api/backfill/tournament-badges` avec l'en-tête `Authorization: Bearer <CRON_SECRET>` (essai, rien n'est écrit : lire `missing`), puis la même adresse avec `?execute=true`. Ce n'est pas une tâche planifiée.
+
+Essai : ouvrir le site, se connecter, ouvrir l'accueil et `/sessions` sans erreur.
+
+### Tâches planifiées nouvelles (s'ajoutent à [Pour ChatGPT (b)](#pour-chatgpt))
+
+| Tâche (GET, `Authorization: Bearer <CRON_SECRET>`) | Cadence (Europe/Paris) | À créer avec | Sans elle |
+| --- | --- | --- | --- |
+| `/api/cron/faction-war` | 1 fois par jour à 01:35 | groupe 7, `FACTION_WAR_ENABLED` | **aucune guerre ne s'ouvre ni ne se termine** |
+| `/api/cron/rank-roles-sync` | 1 fois par jour à 05:50 | groupe 10, après le mode `execute` | les rôles Discord ne suivent plus les changements |
+
+Aucune autre PR n'ajoute de tâche. Sur le serveur maison, les minuteurs les contiennent déjà ([TACHES_SERVEUR.md](TACHES_SERVEUR.md)) : fusionner #1047 et #1041 avant de les installer.
+
+### Groupe 1 — habillage
+
+`NEW_DESIGN_ENABLED`, `V6_ENABLED` (les deux ensemble), puis les 7 variables du [lot A1](#lot-a1--premier-lot-7-variables-affichage-seulement) qui ne sont pas encore posées. Presque tout ce qui suit a besoin de la V6.
+
+- Essai : l'accueil a le nouveau cadre ; sur téléphone, la barre du bas et « Plus » s'ouvrent ; « Apparence » change clair/sombre.
+- Retour : enlever `V6_ENABLED` seul rend les anciens écrans, mais éteint aussi les fonctions qui l'exigent (pass, idées, factions, bilan, trophées, échanges).
+
+### Groupe 2 — cartes et boosters
+
+**Avant** : des cartes importées **puis activées** ([AJOUTER_DES_CARTES.md](AJOUTER_DES_CARTES.md) si présent, sinon [IMPORT_CARTES.md](IMPORT_CARTES.md) : essai, importer, activer). Sans carte active, aucun booster ne s'ouvre.
+
+1. `TCG_ENABLED`. Essai : `/cartes`, ouvrir un booster, les cartes apparaissent dans l'album.
+2. `TCG_USAGES_ENABLED` (albums récompensés, atelier : boost, avatar, vitrine). Essai : « L'atelier » montre ces outils.
+
+Retour : les cartes et boosters déjà obtenus restent en base.
+
+### Groupe 3 — missions et boutique
+
+`MISSIONS_ENABLED` (les coffres demandent aussi le groupe 2), `SHOP_ROTATION_ENABLED`, `GRADE_SHELVES_ENABLED`.
+
+- Essai : `/missions` propose des missions ; la boutique (`/profil/boutique`) a la sélection de la semaine ; un rayon au-dessus de son grade a un cadenas et aucun bouton « Acheter ».
+
+### Groupe 4 — progression
+
+`SEASON_PASS_ENABLED`, `TOWER_COSMETICS_ENABLED` (exige `PROFILE_CUSTOMIZATION_ENABLED` et `TOWER_CHALLENGES_ENABLED`, déjà allumés au 27/11), `STEAM_PLAY_XP_ENABLED` (chaque membre doit aussi l'accepter dans son profil).
+
+- Essai : `/pass` affiche les paliers ; `/profil/personnalisation` montre les nouvelles pièces de la Tour ; `/profil/parametres` propose l'XP Steam.
+- Retour : points, récompenses et objets déjà gagnés restent acquis.
+
+### Groupe 5 — profils et potes
+
+`PROFILE_HIGHLIGHTS_ENABLED` (migration `profile_status`), `FRIEND_CARD_ENABLED` (exige `POTES_FRIENDS_ENABLED`), et si voulu `POTE_AFFINITY_ENABLED`, `POTE_FAVORITES_ENABLED`, `BANNER_ANIMATION_LEVEL_ENABLED`.
+
+- Essai : `/profil` montre « Salle des trophées » et « Statut du moment » (enregistrer un statut) ; la fiche d'un ami montre la carte d'amitié.
+
+### Groupe 6 — échanges et compléments des cartes
+
+Après le groupe 2. `CARD_TRADES_ENABLED` (exige `POTES_FRIENDS_ENABLED`, migration `card_trades`), `CARD_EXTRAS_ENABLED`, `CARD_PITY_ENABLED` (affichage seulement : les chances de tirage ne changent pas).
+
+- Essai : `/cartes/echanges` s'ouvre ; `/cartes/calendrier` liste les jeux à venir ; un compteur est visible sous les boosters.
+- Retour : les offres restent en base. **Attendre la migration verte** avant d'allumer.
+
+### Groupe 7 — jeux en plus
+
+Un par un :
+
+| Variable | Avant | Essai d'une minute |
+| --- | --- | --- |
+| `IDEA_BOX_ENABLED` | V6 | `/idees` : proposer une idée, la soutenir avec un autre compte |
+| `MINI_GAMES_ENABLED` | migration `mini_games` ; le duel demande le groupe 2 | `/mini-jeux` : répondre au quiz, voir son score |
+| `FACTION_WAR_ENABLED` | V6, migration `faction_war`, équipes activées sur le serveur ; **créer la tâche** `/api/cron/faction-war` (1 fois par jour après 1 h) | appeler la tâche une fois, puis `/factions` montre la guerre du mois |
+| `ASSISTANT_ENABLED` | pour Discord : réenregistrer les commandes ([ASSISTANT.md](ASSISTANT.md)) | `/assistant` : écrire « soirée vendredi 21h », un résumé s'affiche (ne pas confirmer) |
+| `YEAR_RECAP_ENABLED` | V6 | `/bilan` affiche l'année |
+
+Retour : supprimer la variable. La commande `/assistant` déjà enregistrée reste visible dans Discord et répond « pas encore ouverte ».
+
+### Groupe 8 — spectacle (après validation des visuels)
+
+`BOOSTER_SPECTACLE_ENABLED`, `APP_THEMES_ENABLED`.
+
+- Essai : la case « Animation » apparaît à côté de « Sons » ; `/apparence` a la carte « Thèmes et célébrations ».
+
+### Groupe 9 — anciens lots pas encore allumés
+
+[A2](#lot-a2--administration-des-communautés-écrit-en-base-via-linterface), [D](#lot-d--soirées), [E](#lot-e--équipes-et-tournois), [F](#lot-f--mémoire-du-serveur-jeux-gratuits-projets), [G et G2](#lot-g--écritures-discord-rôles-salons-signalement), [H](#lot-h--données-et-médias-chacun-demande-une-décision-voir-questions_maximemd), [I](#lot-i--surveillance-de-lhébergement-alerte-avant-saturation) et [J](#lot-j--compléments-variables-restantes-à-poser-avec-le-lot-indiqué) : variables, vérifications et retour arrière y sont écrits. `TOURNAMENT_PRIVATE_ENABLED` va avec le lot E.
+
+### Groupe 10 — écritures Discord nouvelles (une par une)
+
+Commandes : après la variable, réenregistrer les commandes ([DISCORD_COMMANDES.md](DISCORD_COMMANDES.md)).
+
+| Variable | Avant | Essai d'une minute | Retour |
+| --- | --- | --- | --- |
+| `DISCORD_CARTES_COMMAND_ENABLED` | groupe 2 | `/cartes` répond en privé | supprimer la variable |
+| `DISCORD_FAMILLE_COMMAND_ENABLED`, `DISCORD_NOTIFS_COMMAND_ENABLED` | — | `/famille` et `/notifs` répondent en privé | supprimer la variable |
+| `TCG_RARE_PULL_ANNOUNCE_ENABLED` | groupe 2, salon des soirées réglé | rien à forcer : la prochaine carte Mythique ou Sommet est annoncée, sans ping | supprimer la variable |
+| `DISCORD_RANK_ROLES_ENABLED` (mode vide = essai) | 14 rôles créés, voir ci-dessous et [ROLES_DISCORD_E04.md](ROLES_DISCORD_E04.md) | `/admin/roles-discord` → « Aperçu des changements » : rien n'est écrit | **mode `rollback` et retrait des rôles AVANT d'éteindre** |
+
+Rôles, seulement après un aperçu sans rouge : `DISCORD_RANK_ROLES_MAP` rempli, puis `DISCORD_RANK_ROLES_MODE=execute`, « Appliquer ce lot » (25 membres), vérifier sur Discord. Ensuite, créer la tâche `/api/cron/rank-roles-sync` (1 fois par jour).
+
+### Groupe 11 — annonce aux membres (en dernier)
+
+1. La mise à jour est datée du 1er janvier 2027 (#1102). Pour un autre jour, demander à Claude de changer la date (`publishedAt`, voir [NOUVEAUTES.md](NOUVEAUTES.md)).
+2. `WHATS_NEW_WINDOW_ENABLED`. Essai : la fenêtre « Les nouveautés » s'ouvre une fois ; chaque carte mène à une page qui s'ouvre.
+3. `APP_UPDATE_ANNOUNCE_ENABLED` (exige `NOTIFICATION_EXECUTOR_ENABLED`, `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`, le jeton du bot et le salon des soirées). `/admin/nouveautes` : relire l'aperçu, puis « Annoncer ». **Un message envoyé ne se corrige pas** depuis le site.
+
+### À ne pas allumer au lancement
+
+| Variable | Pourquoi |
+| --- | --- |
+| `VOICE_PARTY_ENABLED` | demande le vocal (`VOICE_PRESENCE_ENABLED`) et son worker sur le serveur maison |
+| `TOWER_VOTE_EARLY_CLOSE_ENABLED` | règle proposée, pas encore validée |
+| `GAME_RANK_IMPORT_ENABLED` | voir la section C102 |
+| `READ_ONLY_MODE` | pause d'urgence : plus aucune écriture |
+| `TACHES_SERVEUR_ENABLED` | serveur maison seulement, le jour de la bascule ([TACHES_SERVEUR.md](TACHES_SERVEUR.md)) : jamais en même temps que cron-job.org |
+
+### Rôles Discord à valider (E04) — répondre oui ou non
+
+« King of the Tower » est le rôle personnel de Maxime : il n'est pas dans la liste et GameNight n'y touche pas. Aucun rôle n'a de permission ni de mention. De haut en bas, sous le rôle du bot :
+
+| N° | Rôles, dans l'ordre | Couleur | Affiché à part |
+| --- | --- | --- | --- |
+| R1 | Tour · Souverain, Grande Famille, Gardien, Examinateur, Irrégulier, High Ranker, Ranker, Régulier (8 rôles, chacun préfixé « Tour · ») | aucune | oui |
+| R2 | Grade · Légende | `#ac69fa` | non |
+| R3 | Grade · Diamant | `#598dcc` | non |
+| R4 | Grade · Platine | `#3c9995` | non |
+| R5 | Grade · Or | `#b08323` | non |
+| R6 | Grade · Argent | `#828b9d` | non |
+| R7 | Grade · Bronze | `#b5703c` | non |
+| R8 | Le nom « Tour · Souverain » (autres idées : Zénith, Monarque, Couronne) | — | — |
+
+Les six couleurs gardent au moins 3:1 sur les fonds clair et sombre de Discord (calculé, pas regardé sur un vrai serveur).
+
+---
+## Interrupteurs des PR de jeu, à verser dans l'inventaire (26/12/2026)
+
+Éteints par défaut. Ils rejoindront l'inventaire quand leur ligne sera dans `.env.example` (la garde l'exige). Lignes à y ajouter :
+
+```
+# SEASON_THEME_ENABLED="false"
+# ASSISTANT_ENABLED="false"
+# CARD_EXCLUSIVE_UNLOCK_ENABLED="false"
+# CARD_RARITY_FX_ENABLED="false"
+```
+
+| Variable | Rôle | Dépend de | PR |
+| --- | --- | --- | --- |
+| `SEASON_THEME_ENABLED` | thème de saison du pass (S01) : titres, bannière et pièces ajoutées à la main aux paliers des saisons à venir | `SEASON_PASS_ENABLED`, personnalisation du profil | #1143 |
+| `ASSISTANT_ENABLED` | assistant GameNight (R10) : page `/assistant` et commande Discord `/assistant` (à enregistrer après allumage), sans IA ni appel externe | — | #1046 |
+| `CARD_EXCLUSIVE_UNLOCK_ENABLED` | cartes exclusives gagnées (T04), données par le cron notification-executor | `TCG_ENABLED` | #1105 |
+| `CARD_RARITY_FX_ENABLED` | un effet visuel par rareté de carte (T02), CSS seulement | `TCG_ENABLED` | #1128 |
+
 ## Inventaire des interrupteurs — référence exhaustive
 
 > Déplacé depuis `CLAUDE.md` le 01/12/2026 (44 Ko de puces y rendaient la lecture initiale impossible).
@@ -99,8 +258,8 @@
 | `TCG_ENABLED` | jeu de cartes (T04) : boosters gratuits par jour joué et par soirée validée, achat avec le solde d'XP, ouverture ; exige la migration tcg_cartes_boosters | voir détail | Lot J |
 | `TCG_USAGES_ENABLED` | usages des cartes (T06) : album en lecture, puis avatar / vitrine du profil et boost d'XP temporaire (PR suivantes) ; exige `TCG_ENABLED` | voir détail | Lot J |
 | `SHOP_ROTATION_ENABLED` | boutique tournante (V03) : remplissage automatique de la semaine, publié à la première lecture, et aperçu de la suivante ; exige les migrations shop_offer, shop_purchase, card_grant_ledger et shop_purchase_quantity | voir détail | Lot J |
-| `SEASON_PASS_ENABLED` | pass de saison gratuit (S01) : points, récupération des paliers et attribution de fin de saison ; aucun écran pour l'instant ; exige la migration season_pass | Non vérifiée | À définir |
-| `IDEA_BOX_ENABLED` | boîte à idées (V02) : proposer, soutenir, trier, états réservés aux admins ; aucun écran pour l'instant ; exige la migration idea_box | Non vérifiée | À définir |
+| `SEASON_PASS_ENABLED` | pass de saison gratuit (S01) : points, récupération des paliers et attribution de fin de saison ; écran `/pass` (V6) ; exige la migration season_pass | Non vérifiée | À définir |
+| `IDEA_BOX_ENABLED` | boîte à idées (V02) : proposer, soutenir, trier, états réservés aux admins ; écran `/idees` (V6, #1034) ; exige la migration idea_box | Non vérifiée | À définir |
 | `NEW_DESIGN_ENABLED` | nouveau design V5.2 : thème clair ou sombre, couleur du joueur, navigation, page `/apparence` et accueil ; affichage seul, sans migration | voir détail | Lot A |
 | `V6_ENABLED` | cadre et écrans V6, nécessite aussi `NEW_DESIGN_ENABLED` | Non vérifiée | À définir |
 | `MISSIONS_ENABLED` | missions du jour et de la semaine (R08), progression sur les évènements existants ; exige les migrations missions_modele et missions_coffre | voir détail | Lot J |
@@ -136,7 +295,7 @@ qu'aucun relevé ne donne la valeur : ne jamais la supposer, la lire dans Vercel
 - `PLAYER_MATCHING_ENABLED` : recherche de joueurs (cahier 12.2, 12.3) : langues, habitudes de jeu et ambiance déclarées dans `/profil/parametres` (facultatif, effaçable), filtres langue/habitude/ambiance/centre d’intérêt dans `/potes` et carte « Partenaires compatibles » (score transparent sans IA : jeu possédé en commun obligatoire + un autre point commun, 5 au plus) calculée UNIQUEMENT parmi les potes déjà listés (communauté + `profileVisibilityWhere`), jamais si son propre profil est masqué ; affichage sur `/potes/[id]` après `canViewPote` ; données effacées à la suppression du compte et exportées ; aucune notification ; migration `20261123120000_player_matching_profile` ; OFF par défaut.
 - `PROFILE_VISIBILITY_ENABLED` : un membre peut masquer son profil (liste Potes et fiches `/potes/[id]/*`, via `canViewPote`) ; les soirées, classements et autres pages partagées ne changent pas ; sans ligne = visible ; migration `profile_visibility` ; OFF par défaut.
 - `MEDIA_PRIVACY_ENABLED` : vie privée des médias (`src/lib/media-privacy.ts`, lecture serveur, valeur exacte `true`). (1) Fiche jeu `/jeux/[id]` : la vidéo YouTube d'IGDB n'est plus embarquée d'office ; un bloc statique (sans vignette distante, aucune requête vers YouTube ni i.ytimg.com) dit « Cette vidéo vient de YouTube (Google) ; ton adresse IP lui sera transmise » et l'iframe `youtube-nocookie.com` (`loading="lazy"`) ne se charge qu'après le clic sur « Afficher la vidéo » (`GameTrailer`, `TrailerConsentEmbed`). (2) Galerie des soirées : case obligatoire distincte `consentPeople` (« Je confirme avoir l'accord des personnes reconnaissables ou audibles ; elles peuvent demander le retrait du média »), exigée côté serveur par `uploadSessionGalleryImageAction` en plus du consentement d'accès existant, et rappel de la demande de retrait (créateur, administrateur, lien `/mentions-legales` si `LEGAL_PAGES_ENABLED`) ; aucune colonne ajoutée, le consentement existant reste la preuve. Éteint = comportement identique à l'historique (iframe immédiate, case unique) ; sans migration ; OFF par défaut (docs/SOIREE_ACTIVATION.md § 9 quater).
-- `HOSTING_ALERT_ENABLED` : alerte avant saturation de l’hébergement gratuit (Q11–Q12, docs/HEBERGEMENT.md) : `GET /api/cron/hosting-usage` (CRON_SECRET fail-closed, aucun cron créé, lecture seule) mesure la taille de la base par SQL (`pg_database_size`), répond 200 sous 70 % de la limite (1 Go, `HOSTING_STORAGE_LIMIT_BYTES` pour la corriger) et **503 `{status:"alert"}` au-delà** : le moniteur externe (cron-job.org) prévient alors par e-mail, sans Discord ; le temps de calcul Neon (limite la plus proche) n’est PAS mesuré (il exigerait une clé d’API Neon à accès complet et un appel que le dépôt interdit) : relevé à la main chaque semaine ; sans migration ; OFF par défaut.
+- `HOSTING_ALERT_ENABLED` : alerte avant saturation de l’hébergement gratuit (Q11–Q12, docs/HEBERGEMENT.md) : `GET /api/cron/hosting-usage` (CRON_SECRET fail-closed, aucun cron créé, lecture seule) mesure la taille de la base par SQL (`pg_database_size`), répond 200 sous 70 % de la limite (1 Go, `HOSTING_STORAGE_LIMIT_BYTES` pour la corriger) et **503 `{status:"alert"}` au-delà** : le moniteur externe (cron-job.org) prévient alors par e-mail, sans Discord ; une mesure illisible répond aussi 503 ; le temps de calcul Neon n’est mesuré qu’avec `HOSTING_COMPUTE_ENABLED=true`, `NEON_API_URL`, `NEON_API_KEY` et `NEON_PROJECT_ID` (pas de clé en lecture seule : risque décrit dans docs/HEBERGEMENT.md) ; sinon relevé à la main chaque semaine ; sans migration ; OFF par défaut.
 - `POTES_FRIENDS_ENABLED` : Potes = amis (cahier C128, décision de Maxime du 23/11/2026) : `/potes` ne liste que les AMIS ; demande d’ami à accepter (une ligne `Friendship` par paire, `pairKey`), refus silencieux (le demandeur voit « envoyée », aucune notification), recherche par pseudo parmi les membres actifs de la communauté active (2 à 32 caractères, jamais soi, jamais un profil masqué ni un autre serveur), 20 demandes par jour et par personne ; un membre visible mais non ami (`getPoteAccess` = `stranger`) n’a qu’une fiche réduite (pseudo, état de la demande, ses soirées à venir : publique = à rejoindre, sur candidature, privée = seulement comptée « sur invitation », jamais de détail) et `canViewPote` est faux pour lui (sous-pages et données du profil en 404) ; éteint, tout membre visible reste visible comme avant et la table n’est jamais lue ; compte supprimé : amitiés supprimées ; migration `20261123150000_friendships` (docs/POTES_AMIS.md) ; OFF par défaut.
 - `PROFILE_CUSTOMIZATION_ENABLED` : personnalisation DÉCORATIVE du profil (couleurs/dégradés du pseudo, thèmes de carte, cadres et bannières animés, effets, titre sous le pseudo, vitrine de 3 à 6 badges, effets d’entrée) sur `/profil/personnalisation`, rendue sur `/profil` et `/potes/[id]` seulement après `canViewPote` (profil masqué = rien lu) ; aucun avantage de jeu (ni étage, ni XP, ni priorité). Obtention : boutique XP (débite `xpBalance` seul ; plus aucune bannière en vente depuis décembre 2026, les acheteurs gardent la leur), éléments GAGNÉS non achetables (étages, grades, saisons, tournois, défis ; `ProfileEntitlement`), exclusifs boosters = boost actif (`BoosterSupport.boosting`, depuis le 30/11/2026) ou drapeau d’éligibilité `booster-support` (source BOOSTER) ; l’entitlement n’implémente aucun paiement (source PREMIUM réservée, refusée). Effets coupés par la préférence du spectateur et par `prefers-reduced-motion` ; CSS seul. Voir docs/PROFIL_PERSONNALISATION.md ; migration `20261118131300_profile_customization` ; OFF par défaut.
 - `TEAM_RECRUITERS_ENABLED` : recruteurs d'équipe (2 au plus, nommés par le capitaine, acceptent/refusent les candidatures), MP de candidature uniquement au capitaine et aux recruteurs (via la file, jamais au candidat), relance unique à 48 h, expiration à 7 jours (`EXPIRED`, sans pénalité) par `GET /api/cron/team-applications`, retrait des accès d'équipe des membres non actifs, invités de tournoi d'une autre équipe (le joueur garde son équipe principale) ; exige `TEAM_APPLICATIONS_ENABLED` ; MP : aussi `NOTIFICATION_EXECUTOR_ENABLED` et le jeton du bot ; OFF par défaut, migration `team_recruiters_guest` (docs/EQUIPES_RECRUTEURS.md).
@@ -203,14 +362,14 @@ Tous OFF par défaut : actifs uniquement si la valeur vaut exactement `true` (`M
 - `RETENTION_CLEANUP_ENABLED` + `RETENTION_CLEANUP_MODE` : purge de rétention (dry-run sauf `execute`)
 - `STEAM_NOW_PLAYING_ENABLED` : indicateur « En jeu » sur `/potes` (SEULS les joueurs qui partagent leur activité, réglage `User.steamPlayXpEnabled`) (un appel `GetPlayerSummaries` groupé dans `steam-library-sync`) ; exige la migration `steam_now_playing`
 - `STEAM_PLAY_XP_ENABLED` : XP gagnée en jouant sur Steam (R01, E05). Exactement `true`, ÉTEINT par défaut : éteint = aucun appel Steam en plus, aucune écriture, aucun gain ; le réglage de `/profil/parametres` (« Partager mon activité Steam ») reste actif pour tout le reste, mais ne rapporte pas d'XP. Réglage de confidentialité Steam UNIQUE (`User.steamPlayXpEnabled`, éteint par défaut, `src/lib/steam-privacy.ts`, aucune migration) : il couvre aussi « En jeu maintenant », la synchronisation d'activité, la validation automatique des défis Tower et les passages périodiques `steam-library-sync` / `steam-library-full-sync` ; un joueur qui ne partage pas n'est ni lu ni affiché (ni « en jeu », ni dernière activité) ; les actions qu'il déclenche lui-même (liaison, « Réimporter ma bibliothèque Steam », import Family) restent possibles.  Allumé : chaque passage de `steam-library-sync` (cadence déclarée par Maxime : environ 15 min avec une pause nocturne vers 2 h-8 h, À CONFIRMER par ChatGPT ; aucun nouveau cron) lit le jeu en cours des SEULS joueurs qui ont activé l'option (réglage de compte `User.steamPlayXpEnabled`, éteint par défaut) ET dont les détails de jeu Steam sont publics ; l'appel `GetPlayerSummaries` est partagé avec `STEAM_NOW_PLAYING_ENABLED` (jamais doublé). Barème par jour civil Europe/Paris, tous jeux confondus : 20 XP × 3 premières heures, 10 XP × 3 suivantes, 0 au-delà (90 XP/jour, constantes `XP_STEAM_*` de `src/lib/steam-play-xp-rules.ts`) ; échantillon crédité min(écart, 20 min) seulement si l'écart est d'au plus 35 min, sinon 0 et continuité remise à zéro (nuit, panne) ; au plus 4 h pour une session continue sur le même jeu ; temps payable borné par le delta `playtime_forever` du jeu (rien n'est payé si Steam n'a rien enregistré, `playtime_forever` étant mis à jour surtout à la fermeture du jeu : une heure peut être payée après la partie). Règlement par `awardXp` (motif « STEAM_PLAY », `sourceId` `<jour>:h<k>`, sans bonus de streak ; filet 6 gains / 24 h glissantes), communauté créditée : la communauté par défaut. Partie détectée (R02, même interrupteur, aucune migration) : au même passage, 2 joueurs ou plus (option activée, profil public, membres ACTIFS de la communauté par défaut) en train de jouer au MÊME jeu (même appid, observation d'au plus 15 min) forment une partie ; chacun reçoit 10 XP (constantes de `steam-play-xp-rules.ts`, valeur proposée à valider par Maxime) UNE fois par jeu et par jour Paris, au plus 2 parties par joueur et par jour, `awardXp` motif « STEAM_PLAY », `sourceId` `party:<jour>:<appid>` sans bonus de streak ; la partie EST la ligne de ledger (aucune table, aucune soirée, aucune annonce Discord) ; s'ajoute à l'XP de jeu ; le filet glissant de `awardXp` passe à 8 gains STEAM_PLAY / 24 h (6 heures + 2 parties). Aucun joueur qui ne partage pas son activité n'est compté ni déduit. Limites : un jeu ouvert en AFK reste indétectable (au pire 4 h comptées d'affilée) ; un jeu lancé puis fermé entre deux passages (moins de 15 min) peut ne jamais être vu. Dépendances : `STEAM_API_KEY`, migration `20261220000000_steam_play_xp` (valeur d'enum `XpReason.STEAM_PLAY`, colonne `User.steamPlayXpEnabled`, table `SteamPlayDay` purgée à 30 jours par `monthly-tasks`). Retour arrière : éteindre la variable ; `prisma/rollbacks/20261220000000_steam_play_xp.sql` (la valeur d'enum n'est pas retirable). Le gain n'est jamais allumé par un agent.
-- `TCG_ENABLED` : jeu de cartes GameNight, moteur économique T04 (backend seul, aucune page). Exactement `true`, ÉTEINT par défaut (valeur relevée en Production : éteint) : éteint = aucun booster octroyé, acheté ni ouvert, aucune écriture, et les branchements aux événements existants (soirée validée, présence confirmée, synchronisation Steam) ne font rien. Allumé : 1 booster gratuit par jour joué (présence confirmée à une soirée, ou temps Steam compté avec le réglage `steamPlayXpEnabled` allumé), +1 par soirée validée, achat de boosters avec le solde d'XP, ouverture. Dépendances : la migration `20261220020000_tcg_cartes_boosters` appliquée ; aucune carte active en base = ouverture refusée sans débit (aucune carte n'est livrée avec le code) ; aucun cron.
-- `TCG_USAGES_ENABLED` : usages des cartes, T06 (backend seul, aucune page tant que Maxime n'a pas validé de maquette). Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint) : un service T06 n'est actif que si `TCG_ENABLED` ET `TCG_USAGES_ENABLED` sont allumés (`isTcgUsagesActive`, `src/lib/tcg/config.ts`) ; éteint, il renvoie un résultat vide explicite (`state: "disabled"`) et n'écrit rien. Cette variable est l'UNIQUE interrupteur des trois PR de T06 : PR 1 album en lecture seule (`getAlbum`, `getAlbumSummary`, `src/lib/tcg/album-service.ts`), PR 2 avatar / vitrine du profil (`setAvatarCard`, `clearAvatarCard`, `setShowcase`, `getProfileCards`, `src/lib/tcg/profile-service.ts`), PR 3 boost d'XP temporaire. Dépendances : `TCG_ENABLED` ; migrations : AUCUNE dans la PR 1 (PR 2 : migration additive `20261220110000_tcg_profil`, deux colonnes de `ProfileCustomization`) ; la PR 3 (boost d'XP par doublon, `consumeCardForXpBoost`, `src/lib/tcg/xp-boost-service.ts`, crochet dans `awardXp`) porte UNE migration additive, `20261220120000_tcg_boost_xp` (table `CardXpBoost`, appliquée après fusion par Maxime) ; paramètres du boost (+5 % 1 h, +10 % 3 h, +15 % 12 h, +25 % 24 h, plafond +25 %, 2 par jour) : `src/lib/tcg/config.ts`, proposés, à valider ; aucun cron. Allumage par ChatGPT ou Maxime dans Vercel, jamais par un agent.
-- `SHOP_ROTATION_ENABLED` : boutique tournante, V03 (backend seul, aucune page, aucune route, aucun cron, aucun visuel). Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint ; valeur en Production : éteint) : éteint, `getShopRotation` (`src/lib/shop/rotation-service.ts`) renvoie `{ enabled: false }` sans lecture ni écriture (helper unique `isShopRotationEnabled`, `src/lib/shop/config.ts`). Allumé : la première lecture de la semaine (lundi 00:00 → dimanche 23:59:59, Europe/Paris) publie ses offres dans `ShopOffer` (5 cosmétiques, 1 booster, 1 carte Légendaire, ou la semaine saisie à la main dans `src/lib/shop/rotation-catalogue.ts`), figées jusqu'au lundi ; l'aperçu de la suivante est calculé, jamais écrit ([BOUTIQUE_ROTATION.md](BOUTIQUE_ROTATION.md)). Dépendances : booster et carte masqués et non vendus si `TCG_ENABLED` est éteint, cosmétiques de profil masqués et non vendus si `PROFILE_CUSTOMIZATION_ENABLED` est éteint (sans remplacement) ; migration additive `20261222100000_shop_offer` (table `ShopOffer`, rollback `prisma/rollbacks/20261222100000_shop_offer.sql`), appliquée après fusion avec revue explicite ; aucun cron. Les PR B (achat, inventaire), C (équipement) et E (achat du booster et de la carte, qui exige aussi `20261222130000_card_grant_ledger`) et F (3 boosters par semaine, `20261222140000_shop_purchase_quantity`, sans laquelle tout achat échoue) réutilisent ce même interrupteur. Allumage par ChatGPT ou Maxime dans Vercel, jamais par un agent.
-- `SEASON_PASS_ENABLED` : pass de saison gratuit, S01 (backend seul, aucune page ni action serveur tant que la maquette n'est pas validée). Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint) : éteint, ni lecture, ni écriture, ni attribution. Allumé : le cron `notification-executor` note que le pass est ouvert pour la saison en cours, puis, une heure après sa fin, donne les paliers atteints et non récupérés, sans message Discord. **À allumer avant la fin de la saison** : une saison finie avant l'allumage ne distribue rien ; les points déjà gagnés depuis son début comptent. Dépendances : `NOTIFICATION_EXECUTOR_ENABLED` pour l'attribution de fin de saison ; `MISSIONS_ENABLED` pour les points de missions (rien n'est rattrapé pour les jours où il était éteint) ; `TCG_ENABLED` pour les boosters et les fragments (bloqués sinon, donnés à son allumage). Les 3 cosmétiques (paliers 10, 20 et 30) restent bloqués tant qu'ils ne sont pas validés. Migration additive `20261223120000_season_pass`. Retour arrière = supprimer la variable et redéployer. Détail : `docs/PASS_SAISON.md`.
-- `IDEA_BOX_ENABLED` : boîte à idées, V02 (backend seul, aucune page ni action serveur tant que la maquette n'est pas validée). Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint) : éteint, aucune lecture ni écriture. Allumé seul, il ne change rien de visible tant que l'écran n'existe pas. Règles : 3 idées par personne et par jour, un soutien par personne et par idée, états et masquage réservés aux admins, une notification dans l'app à l'auteur par changement d'état (ni Discord, ni push), chaque serveur ne voit que ses propres idées. Aucune dépendance à un autre interrupteur. Migration additive `20261223130000_idea_box`. Retour arrière = supprimer la variable et redéployer ; les idées restent en base. Détail : `docs/BOITE_A_IDEES.md`.
+- `TCG_ENABLED` : jeu de cartes GameNight, moteur économique T04 ; écrans `/cartes`. Exactement `true`, ÉTEINT par défaut (valeur relevée en Production : éteint) : éteint = aucun booster octroyé, acheté ni ouvert, aucune écriture, et les branchements aux événements existants (soirée validée, présence confirmée, synchronisation Steam) ne font rien. Allumé : 1 booster gratuit par jour joué (présence confirmée à une soirée, ou temps Steam compté avec le réglage `steamPlayXpEnabled` allumé), +1 par soirée validée, achat de boosters avec le solde d'XP, ouverture. Dépendances : la migration `20261220020000_tcg_cartes_boosters` appliquée ; aucune carte active en base = ouverture refusée sans débit (aucune carte n'est livrée avec le code) ; aucun cron.
+- `TCG_USAGES_ENABLED` : usages des cartes, T06 ; écran `/cartes/atelier`. Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint) : un service T06 n'est actif que si `TCG_ENABLED` ET `TCG_USAGES_ENABLED` sont allumés (`isTcgUsagesActive`, `src/lib/tcg/config.ts`) ; éteint, il renvoie un résultat vide explicite (`state: "disabled"`) et n'écrit rien. Cette variable est l'UNIQUE interrupteur des trois PR de T06 : PR 1 album en lecture seule (`getAlbum`, `getAlbumSummary`, `src/lib/tcg/album-service.ts`), PR 2 avatar / vitrine du profil (`setAvatarCard`, `clearAvatarCard`, `setShowcase`, `getProfileCards`, `src/lib/tcg/profile-service.ts`), PR 3 boost d'XP temporaire. Dépendances : `TCG_ENABLED` ; migrations : AUCUNE dans la PR 1 (PR 2 : migration additive `20261220110000_tcg_profil`, deux colonnes de `ProfileCustomization`) ; la PR 3 (boost d'XP par doublon, `consumeCardForXpBoost`, `src/lib/tcg/xp-boost-service.ts`, crochet dans `awardXp`) porte UNE migration additive, `20261220120000_tcg_boost_xp` (table `CardXpBoost`, appliquée après fusion par Maxime) ; paramètres du boost (+5 % 1 h, +10 % 3 h, +15 % 12 h, +25 % 24 h, plafond +25 %, 2 par jour) : `src/lib/tcg/config.ts`, proposés, à valider ; aucun cron. Allumage par ChatGPT ou Maxime dans Vercel, jamais par un agent.
+- `SHOP_ROTATION_ENABLED` : boutique tournante, V03 ; écran sur `/profil/boutique`, aucun cron. Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint ; valeur en Production : éteint) : éteint, `getShopRotation` (`src/lib/shop/rotation-service.ts`) renvoie `{ enabled: false }` sans lecture ni écriture (helper unique `isShopRotationEnabled`, `src/lib/shop/config.ts`). Allumé : la première lecture de la semaine (lundi 00:00 → dimanche 23:59:59, Europe/Paris) publie ses offres dans `ShopOffer` (5 cosmétiques, 1 booster, 1 carte Légendaire, ou la semaine saisie à la main dans `src/lib/shop/rotation-catalogue.ts`), figées jusqu'au lundi ; l'aperçu de la suivante est calculé, jamais écrit ([BOUTIQUE_ROTATION.md](BOUTIQUE_ROTATION.md)). Dépendances : booster et carte masqués et non vendus si `TCG_ENABLED` est éteint, cosmétiques de profil masqués et non vendus si `PROFILE_CUSTOMIZATION_ENABLED` est éteint (sans remplacement) ; migration additive `20261222100000_shop_offer` (table `ShopOffer`, rollback `prisma/rollbacks/20261222100000_shop_offer.sql`), appliquée après fusion avec revue explicite ; aucun cron. Les PR B (achat, inventaire), C (équipement) et E (achat du booster et de la carte, qui exige aussi `20261222130000_card_grant_ledger`) et F (3 boosters par semaine, `20261222140000_shop_purchase_quantity`, sans laquelle tout achat échoue) réutilisent ce même interrupteur. Allumage par ChatGPT ou Maxime dans Vercel, jamais par un agent.
+- `SEASON_PASS_ENABLED` : pass de saison gratuit, S01 ; écran `/pass` (V6). Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint) : éteint, ni lecture, ni écriture, ni attribution. Allumé : le cron `notification-executor` note que le pass est ouvert pour la saison en cours, puis, une heure après sa fin, donne les paliers atteints et non récupérés, sans message Discord. **À allumer avant la fin de la saison** : une saison finie avant l'allumage ne distribue rien ; les points déjà gagnés depuis son début comptent. Dépendances : `NOTIFICATION_EXECUTOR_ENABLED` pour l'attribution de fin de saison ; `MISSIONS_ENABLED` pour les points de missions (rien n'est rattrapé pour les jours où il était éteint) ; `TCG_ENABLED` pour les boosters et les fragments (bloqués sinon, donnés à son allumage). Les 3 cosmétiques (paliers 10, 20 et 30) restent bloqués tant qu'ils ne sont pas validés. Migration additive `20261223120000_season_pass`. Retour arrière = supprimer la variable et redéployer. Détail : `docs/PASS_SAISON.md`.
+- `IDEA_BOX_ENABLED` : boîte à idées, V02 ; écran `/idees` (V6, #1034). Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint) : éteint, aucune lecture ni écriture. Sans la V6, rien de visible ne change. Règles : 3 idées par personne et par jour, un soutien par personne et par idée, états et masquage réservés aux admins, une notification dans l'app à l'auteur par changement d'état (ni Discord, ni push), chaque serveur ne voit que ses propres idées. Aucune dépendance à un autre interrupteur. Migration additive `20261223130000_idea_box`. Retour arrière = supprimer la variable et redéployer ; les idées restent en base. Détail : `docs/BOITE_A_IDEES.md`.
 - `NEW_DESIGN_ENABLED` : nouveau design V5.2. Exactement `true`, ÉTEINT par défaut (vide ou absent = éteint ; valeur en Production : éteint). Éteint : aucune classe, aucun style ni aucun cookie, `/apparence` affiche « page introuvable », le site est identique. Allumé : la classe `gn-v5` est posée sur `<html>` (`src/app/v5.css`), le mode et la couleur viennent du cookie `gn_apparence` (`src/lib/appearance.ts`), la barre latérale et « Plus » gagnent Boutique et Apparence. Les couleurs de saison ne sont plus imposées, elles sont proposées dans `/apparence` pendant leur période. Aucune écriture en base, aucune migration ; retour arrière = supprimer la variable et redéployer. Les liens Cartes et Missions suivent seulement `TCG_ENABLED` et `MISSIONS_ENABLED`, même si ce design est éteint.
 - `V6_ENABLED` contrôle le cadre et les écrans V6. La V6 reprend les couleurs de la V5.2 et reste éteinte par défaut. Les deux variables `V6_ENABLED` et `NEW_DESIGN_ENABLED` doivent valoir exactement `true`. Si l’une est absente, vide ou vaut autre chose, la V6 reste éteinte. Voir `isV6Enabled` dans `src/lib/v6.ts`.
-- `MISSIONS_ENABLED` : missions GameNight (R08), moteur seul (backend, aucune page, aucune route, aucun cron). Exactement `true`, ÉTEINT par défaut (valeur relevée en Production : éteint) : éteint = aucune progression écrite et aucune mission générée par les évènements (les branchements ne font rien). Allumé : chaque évènement NOUVEAU et déjà acté fait avancer les missions actives du jour et de la semaine du joueur, générées à la volée si besoin : minutes Steam comptées et partie détectée (réglage `steamPlayXpEnabled` allumé seulement), soirée validée, booster ouvert, cartes recyclées, carte fabriquée, échange (les deux participants), premier vote sur un jeu de la wishlist, jeu proposé à la wishlist. Le coffre du jour (+1 booster T04) exige aussi `TCG_ENABLED` ; une panne des missions est journalisée et ne fait jamais échouer l'évènement hôte. Dépendances : migrations `20261220030000_missions_modele` et `20261220040000_missions_coffre` appliquées une à une (PR #963, #967, #971 puis PR 4/4, sans migration) ; aucun cron ; détail : [MISSIONS_MOTEUR.md](MISSIONS_MOTEUR.md).
+- `MISSIONS_ENABLED` : missions GameNight (R08) ; écran `/missions`, aucun cron. Exactement `true`, ÉTEINT par défaut (valeur relevée en Production : éteint) : éteint = aucune progression écrite et aucune mission générée par les évènements (les branchements ne font rien). Allumé : chaque évènement NOUVEAU et déjà acté fait avancer les missions actives du jour et de la semaine du joueur, générées à la volée si besoin : minutes Steam comptées et partie détectée (réglage `steamPlayXpEnabled` allumé seulement), soirée validée, booster ouvert, cartes recyclées, carte fabriquée, échange (les deux participants), premier vote sur un jeu de la wishlist, jeu proposé à la wishlist. Le coffre du jour (+1 booster T04) exige aussi `TCG_ENABLED` ; une panne des missions est journalisée et ne fait jamais échouer l'évènement hôte. Dépendances : migrations `20261220030000_missions_modele` et `20261220040000_missions_coffre` appliquées une à une (PR #963, #967, #971 puis PR 4/4, sans migration) ; aucun cron ; détail : [MISSIONS_MOTEUR.md](MISSIONS_MOTEUR.md).
 - `PAGE_TITLES_ENABLED` : titres d'onglet par page (gabarit `%s · GameNight`) ; éteint = titre global seul
 - `GUIDE_V2_ENABLED` : sections « Jouer maintenant » et « Tournois » dans `/guide`
 - `LAUNCH_TEXTS_ENABLED` : textes d'ouverture (audit V3-02, V3-12, V3-18), sans migration, OFF par défaut (éteint = rendu identique) : page de connexion (`LoginLanding`, donc aussi `/bienvenue`, `/disponibilites`, `/jouer-maintenant/[id]`) avec la phrase « L’accès est réservé aux membres du serveur Discord The Tower » et, si `DISCORD_INVITE_URL` est valide (helper `discordInviteUrl`), un lien « Rejoindre le serveur » ; phrase décidée le 18/11 sur les étages (niveau, niveau d’XP et rang XP conservés, étages Tower repartis de zéro) affichée sur `/tower` et `/ascension` ; `/sessions/[id]` ne rend plus la présence vocale quand `VOICE_PRESENCE_ENABLED` est éteint ni la galerie sans stockage configuré (sauf pour qui gère le contenu, avec « Les photos ne sont pas encore disponibles. » au lieu du message Blob) (`src/lib/launch-texts.ts`).
@@ -460,7 +619,8 @@ Tous OFF par défaut : actifs uniquement si la valeur vaut exactement `true` (`M
 
 **Vérifier**
 - Appel manuel avec le bon secret : HTTP **200** et un corps `{"status":"ok","level":"ok",...}` avec la taille de la base (22 Mo ≈ 2 % le 22/11). Sans secret : 401.
-- Le corps rappelle « Temps de calcul Neon du mois : à relever à la main » : **relever Neon → Billing chaque semaine**, alerte à 70 h sur 100 h.
+- Sans clé Neon, le corps rappelle « Temps de calcul Neon du mois : à relever à la main » : **relever Neon → Billing chaque semaine**, alerte à 70 h sur 100 h.
+- Mesure du calcul (facultative, **à décider par Maxime** : docs/HEBERGEMENT.md, « Temps de calcul Neon ») : `HOSTING_COMPUTE_ENABLED=true`, `NEON_API_URL`, `NEON_API_KEY`, `NEON_PROJECT_ID`. Le corps contient alors une mesure `compute`, à comparer à Neon → Billing. Retour arrière : supprimer ces variables et révoquer la clé dans Neon.
 - Pour tester l'alerte sans rien casser : `HOSTING_STORAGE_LIMIT_BYTES` à `20000000` (20 Mo), appel manuel : HTTP **503** `{"status":"alert"}` et e-mail du moniteur ; remettre la valeur d'origine.
 
 **Retour arrière** : supprimer `HOSTING_ALERT_ENABLED` (et l'appel du moniteur), Redeploy. Aucune donnée n'est écrite.
@@ -672,6 +832,17 @@ La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditio
 
 Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). La ligne `WHATS_NEW_WINDOW_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
 
+## Variable ajoutée le 24/12/2026 (rien n’est allumé)
+
+**Rayons par grade (V08)** : `GRADE_SHELVES_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Voir `isGradeShelvesEnabled` dans `src/lib/shop/grade-shelves.ts`.
+
+- Éteinte : boutique inchangée. Allumée : titres et couleurs dès Bronze, auras Argent, polices et effets Or, thèmes Platine ; l’achat d’un rayon fermé est refusé avant tout débit, ce qui est déjà acquis reste portable. Sans migration.
+- Répartition choisie par Maxime (25/12) : [RAYONS_PAR_GRADE.md](RAYONS_PAR_GRADE.md).
+- À vérifier : cadenas sur les rayons au-dessus de son grade, aucun bouton « Acheter » dedans.
+- Retour arrière : supprimer la variable et redéployer. Aucune donnée à défaire.
+
+La ligne `GRADE_SHELVES_ENABLED=` reste à ajouter dans `.env.example`.
+
 ## Variables ajoutées le 30/11/2026
 
 **Synchro du grade Irregular depuis Discord (C008)** : `TOWER_IRREGULAR_DISCORD_ROLE_ID` (vide par défaut, identifiant non secret du rôle « Irregular » de The Tower : Paramètres du serveur → Rôles → clic droit sur Irregular → Copier l'identifiant). Le cron `/api/cron/booster-sync` (toutes les 30 minutes, déjà actif) lit les rôles de chaque membre actif et tient le grade à jour : rôle présent = grade Irregular (source Discord), rôle retiré = grade Discord retiré ; les attributions de `/admin/tower-irregular` restent prioritaires et ne sont jamais retirées. **Vide** : repli sur le seul rôle non géré nommé exactement « Irregular » (aucun ou plusieurs homonymes = aucune synchro). Exige aussi `TOWER_CHALLENGES_ENABLED`, `TOWER_IRREGULAR_GRANTS_ENABLED`, `DISCORD_BOOSTERS_ENABLED` et le jeton du bot (déjà en place). Aucune écriture Discord, sans migration. Ne pas publier la valeur dans `.env.example`.
@@ -708,3 +879,44 @@ S07 : comparaison sans divulgation de l'URL de test du diff du commit 9952f525 :
 Cause (logs Vercel, ChatGPT) : un formulaire resté ouvert dans le navigateur avant un redeploy référence un identifiant de Server Action devenu obsolète ; le rejeu manuel a réussi juste après. Comportement documenté de Next.js App Router (chaque déploiement change l'identifiant de ses Server Actions, au plus tard tous les 14 jours même sans changement de code) : `src/components/DeleteAccountForm.tsx` affiche désormais un message dédié et ne retente jamais la suppression automatiquement (`src/lib/server-action-skew.ts`).
 
 Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection serveur) : d'après la documentation Vercel, elle est liée aux « Rolling Releases », qui exigent un plan **Pro ou Enterprise** (CLAUDE.md et ce document situent ce projet sur Vercel **Hobby**, notamment pour la rétention des journaux à 1 h). Elle n'est donc pas disponible gratuitement ici : le correctif applicatif (message clair + pas de nouvelle tentative automatique) est le filet de sécurité réel, pas une activation d'interrupteur.
+
+## Échanges de cartes entre amis (T04, T05) : rien n'est allumé
+
+`CARD_TRADES_ENABLED`, **éteint par défaut**, allumé seulement si la valeur vaut exactement `true`. Voir `isCardTradesActive` dans `src/lib/tcg/config.ts`.
+
+- Éteint : ni page ni onglet, aucune offre lue ni proposée, aucun doublon engagé, et la mission « Réaliser un échange » n'est plus tirée. Retirer un ami ne touche pas la table des offres.
+- Allumé : `/cartes/echanges` (offres, « Ça colle », blocage, signalement) et `/admin/echanges` (signalements, administrateurs seulement).
+- Dépendances : `TCG_ENABLED` et `POTES_FRIENDS_ENABLED`, et la V6 pour l'écran (`V6_ENABLED` et `NEW_DESIGN_ENABLED`).
+- Migration : `20261224100000_card_trades`, additive. **Attendre son run vert avant d'allumer**, et avant tout export ou toute suppression de compte : ces deux fonctions lisent toutes les tables du plan, interrupteur allumé ou non, comme pour les autres lots. Aucun cron.
+- Retour arrière : supprimer la variable et redéployer ; offres et cartes restent en base. Pour retirer les tables, revenir d'abord au code précédent, puis lancer `prisma/rollbacks/20261224100000_card_trades.sql`.
+
+Détail : [CARTES_ECHANGES.md](CARTES_ECHANGES.md). La ligne `CARD_TRADES_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+
+## Compléments des cartes (T04, T05) : rien n'est allumé
+
+Deux interrupteurs, **éteints par défaut**, allumés seulement si la valeur vaut exactement `true`. Tous deux demandent `TCG_ENABLED` et la V6 (`V6_ENABLED` et `NEW_DESIGN_ENABLED`). Aucune migration, aucune écriture, aucun cron.
+
+- `CARD_EXTRAS_ENABLED` : page `/cartes/calendrier` (onglet « À venir ») et jauge de recyclage dans l'atelier. Éteint : ni page, ni onglet, ni jauge.
+- `CARD_PITY_ENABLED` : compteur des boosters ouverts depuis la dernière Légendaire, Mythique ou Sommet, sous les boosters. Éteint : rien n'est lu ni affiché. **Aucune chance de tirage ne change, allumé ou non.**
+- Retour arrière : supprimer la variable et redéployer.
+
+Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRAS_ENABLED=` et `CARD_PITY_ENABLED=` restent à ajouter dans `.env.example`.
+
+### Le spectacle — 25 décembre 2026 (T07, V06)
+
+`BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
+
+## Variable ajoutée le 25/12/2026 (rien n'est allumé)
+
+**Carte d'amitié et titres en duo (R09)** : `FRIEND_CARD_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Exige `POTES_FRIENDS_ENABLED=true` ; les titres en duo demandent aussi `PROFILE_CUSTOMIZATION_ENABLED=true`. Sans migration ni message Discord. Détail : [CARTE_AMITIE.md](CARTE_AMITIE.md). La ligne `FRIEND_CARD_ENABLED=` reste à ajouter dans `.env.example`.
+
+### Mini-jeux J01 — 24 décembre 2026
+
+`MINI_GAMES_ENABLED` (éteint) : pages `/mini-jeux`, quiz du jour et duel de cartes, lien sur `/tower`. Migration `20261224120000_mini_games` à appliquer (verte) avant d'allumer. Le duel exige aussi `TCG_ENABLED` et des cartes actives. Détail : [MINI_JEUX.md](MINI_JEUX.md).
+
+## 25/12 : salle des trophées et statut du moment (V05)
+
+`PROFILE_HIGHLIGHTS_ENABLED` (éteint ; rôle web ; exige `V6_ENABLED` ; migration `20261224140000_profile_status`). Détail : [SALLE_TROPHEES_STATUT.md](SALLE_TROPHEES_STATUT.md).
+
+### Partie détectée en vocal (R03) — 24 décembre 2026
+- `VOICE_PARTY_ENABLED` : exactement `true`, ÉTEINT par défaut ; demande aussi `VOICE_PRESENCE_ENABLED=true` et le worker vocal. Affichage seul (aucune collecte, écriture, XP ni migration en plus). Détail : [PARTIE_VOCALE.md](PARTIE_VOCALE.md).

@@ -115,7 +115,7 @@ export async function startVoicePresenceWorkerRuntime(
         const guildId = community?.discordGuildId ?? (community?.slug === "default" ? process.env.DISCORD_BOT_GUILD_ID?.trim() : null);
         const channelIds = community?.channelConfigs.map(channel => channel.discordChannelId) ?? [];
         if (!community || !guildId || !channelIds.length || !session.voicePresenceConsents.length) continue;
-        const lease = await claimSessionVoicePresenceLease(session.id, workerId, wallClockNow());
+        const lease = await claimSessionVoicePresenceLease(session.id, workerId, new Date());
         if (!lease.claimed) continue;
         targets.push({
           sessionId: session.id,
@@ -129,10 +129,10 @@ export async function startVoicePresenceWorkerRuntime(
       return targets;
     },
     validateTarget: target => target.leaseOwner !== undefined && target.generation !== undefined
-      ? validateSessionVoicePresenceLease(target.sessionId, target.leaseOwner, target.generation, wallClockNow())
+      ? validateSessionVoicePresenceLease(target.sessionId, target.leaseOwner, target.generation, new Date())
       : Promise.resolve(false),
     loadStopTargets: async () => {
-      const now = wallClockNow();
+      const now = new Date();
       const controls = await prisma.sessionVoicePresenceControl.findMany({
         where: { status: { in: ["STOP_REQUESTED", "PURGE_REQUESTED"] } },
         select: { sessionId: true, status: true, stopAt: true, leaseOwner: true, leaseExpiresAt: true, generation: true },
@@ -176,7 +176,7 @@ export async function startVoicePresenceWorkerRuntime(
     },
     onGap: (target, reason) => {
       console.warn(`[voice-presence] Gateway gap (${reason})`);
-      const at = wallClockNow();
+      const at = new Date();
       enqueueGapWrite(target, value => markSessionVoicePresenceGap(target.sessionId, target.leaseOwner!, target.generation!, value), at);
     },
     onGapRecovered: (target, at) => {
@@ -189,7 +189,7 @@ export async function startVoicePresenceWorkerRuntime(
     releaseLease: async target => {
       if (!target.leaseOwner || target.generation === undefined) return;
       await flushGapWrites(target.sessionId);
-      await releaseSessionVoicePresenceLease(target.sessionId, target.leaseOwner, target.generation, wallClockNow());
+      await releaseSessionVoicePresenceLease(target.sessionId, target.leaseOwner, target.generation, new Date());
     },
     finalizeStopTarget: async target => {
       await flushGapWrites(target.sessionId);

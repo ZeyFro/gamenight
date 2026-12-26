@@ -27,6 +27,16 @@ export function ChangeInstantSessionGameControl({
     INITIAL_INSTANT_SESSION_ACTION_STATE
   );
 
+  // Le champ ne se referme que sur un succès : un refus du serveur reste affiché.
+  const [seenState, setSeenState] = useState(state);
+  if (seenState !== state) {
+    setSeenState(state);
+    if (state.status === "success") {
+      setEditing(false);
+      setSelected(null);
+    }
+  }
+
   if (!editing) {
     return (
       <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(true)}>
@@ -36,16 +46,7 @@ export function ChangeInstantSessionGameControl({
   }
 
   return (
-    <form
-      action={formAction}
-      className="flex flex-col gap-2"
-      onSubmit={() => {
-        // Referme le champ après soumission — `useActionState` garde la
-        // page en place (jamais de navigation), le poll suivant reflète
-        // le nouveau jeu.
-        setTimeout(() => setEditing(false), 0);
-      }}
-    >
+    <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="instantSessionId" value={instantSessionId} />
       <TournamentGameField localGames={localGames} selected={selected} onSelectedChange={setSelected} />
       {state.status === "error" && (

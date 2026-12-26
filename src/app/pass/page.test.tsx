@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { seasonPassTiers } from "@/lib/season-pass/rules";
+import { seasonPassRewards, seasonPassTiers } from "@/lib/season-pass/rules";
 import type { PassScreen } from "./reads";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), read: vi.fn(), claim: vi.fn(), refresh: vi.fn() }));
@@ -15,10 +15,10 @@ vi.mock("next/navigation", () => ({
 }));
 import SeasonPassPage from "./page";
 
-const pass = (points: number, claimed: number[] = [], tcg = true): PassScreen => ({
-  season: { name: "S2 · 2027", startAt: new Date("2027-03-31T22:00:00Z"), endAt: new Date("2027-06-30T22:00:00Z"), daysLeft: 12 },
+const pass = (points: number, claimed: number[] = [], tcg = true, name = "S2 · 2027"): PassScreen => ({
+  season: { name, startAt: new Date("2027-03-31T22:00:00Z"), endAt: new Date("2027-06-30T22:00:00Z"), daysLeft: 12 },
   points, tier: Math.min(30, Math.floor(points / 30)), activity: { dailyMissions: 4, weeklyMissions: 1, validatedSessions: 0, floors: 0 },
-  tiers: seasonPassTiers(points, 30, new Set(claimed), tcg),
+  tiers: seasonPassTiers(points, 30, new Set(claimed), tcg, seasonPassRewards({ name })),
 });
 const show = async (data: PassScreen) => { mocks.read.mockResolvedValue({ state: "ok", ...data }); render(await SeasonPassPage()); };
 const tile = (tier: number) => within(screen.getAllByRole("listitem").find((item) => within(item).queryByText(`Palier ${tier}`))!);
@@ -55,6 +55,15 @@ describe("/pass", () => {
     expect(tile(10).getByText("Bientôt")).toBeTruthy();
     expect(tile(11).getByText("330 points")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Récupérer mes 8 récompenses" })).toBeTruthy();
+  });
+
+  it("saison 1 : les cosmétiques sont nommés, récupérables et cités dans le message", async () => {
+    await show(pass(310, [], true, "S1 · 2026-2027"));
+    expect(tile(20).getByText("Confettis (effet)")).toBeTruthy();
+    expect(tile(30).getByText("Comète (aura)")).toBeTruthy();
+    mocks.claim.mockResolvedValueOnce({ ok: true, rewards: [{ kind: "COSMETIC", itemId: "aura-compagnon" }] });
+    fireEvent.click(tile(10).getByRole("button", { name: "Récupérer le palier 10 : Compagnon de saison (aura)" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Récupéré : Compagnon de saison (aura)."));
   });
 
   it("rien à récupérer, puis pass terminé : aucun bouton trompeur", async () => {

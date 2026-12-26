@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { getCurrentUser } from "@/lib/current-user";
 import { getMemberStats } from "@/lib/member-stats";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
-import { getTowerChallengeAppealableAttempts, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
+import { getTowerChallengeAppealableAttempts, getTowerChallengeOwnAppeals, getTowerChallengeStaffQueue, getTowerChallengeState, getTowerSeasonLeaderboard, getTowerTeamDailyStates } from "@/lib/tower-challenges";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { levelProgress, rankForLevel } from "@/lib/xp";
 import { levelTierLabel } from "@/lib/level-tier-label";
@@ -23,6 +23,7 @@ import { expiredSoloChallengeMessage, isChallengeExpired } from "@/lib/tower-cha
 import { getTowerPersonalProgress } from "@/lib/tower-personal-progress";
 import { TowerRankBadge } from "@/components/TowerRankBadge";
 import { publicPlayerName } from "@/lib/public-name";
+import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import { TowerChallengeCard } from "@/components/tower/TowerChallengeCard";
 import { TirerMonDefiButton } from "@/components/tower/TirerMonDefiButton";
 import { towerProveSentence } from "@/lib/tower-proof-expectation";
@@ -52,13 +53,13 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
 
   const communityId = await resolveActiveCommunityId(user.id);
   if (!communityId) {
-    return <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    return <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-semibold text-foreground">The Tower</h1>
       <Card><p className="text-muted">Choisis une communauté active pour voir tes défis et ton classement.</p></Card>
-    </main>;
+    </div>;
   }
 
-  const [community, membership, stats, challenges, leaderboard, teamStates, appealable, replacementOffer, towerProgress] = await Promise.all([
+  const [community, membership, stats, challenges, leaderboard, teamStates, appealable, ownAppeals, replacementOffer, towerProgress] = await Promise.all([
     prisma.community.findUnique({ where: { id: communityId }, select: {
       name: true, towerLevelsPerFloor: true, towerChallengesEnabled: true, communityTeamsEnabled: true, discordGuildId: true,
     } }),
@@ -68,6 +69,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
     getTowerSeasonLeaderboard({ communityId, userId: user.id }),
     getTowerTeamDailyStates({ communityId, userId: user.id }),
     getTowerChallengeAppealableAttempts({ communityId, userId: user.id }),
+    getTowerChallengeOwnAppeals({ communityId, userId: user.id }),
     getTowerReplacementOffer({ communityId, userId: user.id }),
     // C008 : le grade Tower (Irregular compris) doit être visible ici, comme
     // dans le palmarès, et pas seulement déduit des étages.
@@ -75,6 +77,9 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   ]);
   const review = await getTowerReviewState({ communityId, userId: user.id });
   const waiting = review.status === "REVIEW" && review.eligibility === "ELIGIBLE" ? review.cards.filter(card => card.myVote === null).length : 0;
+  // #1216 : le staff du serveur, ou l'arbitre désigné sur un dossier, simple membre.
+  const serverStaff = membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER");
+  const canModerate = serverStaff || (await getTowerChallengeStaffQueue({ communityId, userId: user.id })).status === "STAFF_QUEUE";
   const ascension = levelProgress(stats?.xpLifetime ?? 0);
   // `challenges.floor` est le PROCHAIN étage (gagnés + 1). La carte annonce les
   // étages réellement remportés, jamais « Étage 1 » quand le compteur est à zéro.
@@ -99,7 +104,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   const discordChannel = community?.discordGuildId && process.env.TOWER_DISCORD_CHANNEL_ID
     ? `https://discord.com/channels/${community.discordGuildId}/${process.env.TOWER_DISCORD_CHANNEL_ID}` : null;
 
-  return <main className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-8 sm:px-6 sm:py-12">
     <header className="rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/15 via-surface to-surface p-6 sm:p-9">
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">GameNight · {community?.name ?? "Communauté"}</p>
       <h1 className="mt-2 text-4xl font-bold text-foreground">The Tower</h1>
@@ -108,13 +113,13 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
         <span>Ton grade Tower :</span>
         <TowerRankBadge rank={towerProgress.rank} />
       </div> : null}
-      {discordChannel && <Link href={discordChannel} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-accent px-4 py-2 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+      {discordChannel && <Link href={discordChannel} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-accent px-4 py-2 font-semibold text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         Ouvrir les défis sur Discord ↗
       </Link>}
-      {membership?.status === "ACTIVE" && (membership.role === "ADMIN" || membership.role === "OWNER")
-        && <Link href="/admin/tower-appeals" className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover">Ouvrir la file de modération</Link>}
+      {canModerate && <Link href="/admin/tower-appeals" className="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover">Ouvrir la file de modération</Link>}
       <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/forums" className="font-medium text-accent underline-offset-4 hover:underline">Trouver des joueurs</Link>
+        {isMiniGamesEnabled() && <Link href="/mini-jeux" className="font-medium text-accent underline-offset-4 hover:underline">Mini-jeux : quiz et duel de cartes</Link>}
       </div>
       {process.env.TOWER_CHALLENGE_PROPOSALS_ENABLED === "true" && <div className="mt-3 flex flex-wrap gap-3 text-sm">
         <Link href="/tower/propositions" className="font-medium text-accent underline-offset-4 hover:underline">Proposer un défi (Ranker et plus)</Link>
@@ -166,8 +171,8 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
 
     {remplacement && replacementResult[remplacement] ? <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{replacementResult[remplacement]}</p> : null}
 
-    <section className="grid gap-4 lg:grid-cols-2" aria-label="Défis en cours">
-      <Card className="flex flex-col gap-3">
+    <section className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Défis en cours">
+      <Card className="flex min-w-0 flex-col gap-3">
         <p className="text-sm font-medium text-accent">Défi solo</p>
         {currentChallenge ? <TowerChallengeCard
           title={currentChallenge.title}
@@ -214,7 +219,16 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           <TowerChallengeAppealForm attemptId={attempt.id} />
         </div>)}
       </Card>}
-      <Card className="flex flex-col gap-3">
+      {ownAppeals.status === "OWN_APPEALS" && ownAppeals.appeals.length > 0 && <Card className="flex flex-col gap-3 lg:col-span-2">
+        <h2 className="text-lg font-semibold text-foreground">Mes contestations</h2>
+        {ownAppeals.appeals.map(appeal => <div key={appeal.id} role="status" className="min-w-0 break-words border-t border-border pt-3 first:border-0 first:pt-0">
+          <p className="font-medium text-foreground">{appeal.attempt.title}</p>
+          <p className="text-sm text-muted">{appeal.status === "OPEN" ? "Ta contestation est transmise à la modération. La décision s’affichera ici."
+            : appeal.status === "OVERTURNED" ? "Refus renversé : ton défi est validé." : "Refus confirmé."}</p>
+          {appeal.status !== "OPEN" && appeal.decisionReason && <p className="whitespace-pre-wrap text-sm text-foreground">Motif : {appeal.decisionReason}</p>}
+        </div>)}
+      </Card>}
+      <Card className="flex min-w-0 flex-col gap-3">
         <p className="text-sm font-medium text-accent">Défis de famille · aujourd’hui</p>
         {teamStates.status === "TEAM_STATES" && teamStates.teams.length ? teamStates.teams.map(team => <div key={team.id} className="min-w-0 border-t border-border pt-3 first:border-0 first:pt-0">
           <h2 className="min-w-0 break-words font-semibold text-foreground">{team.name}</h2>
@@ -265,5 +279,5 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
       </Card>
     </section>
     </>}
-  </main>;
+  </div>;
 }

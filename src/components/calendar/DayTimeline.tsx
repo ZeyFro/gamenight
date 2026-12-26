@@ -253,7 +253,7 @@ export function DayTimeline({
           toast.error(
             result.error === RATE_LIMIT_ERROR_KEY
               ? RATE_LIMIT_MESSAGE
-              : "Une erreur est survenue."
+              : "Ça n’a pas marché. Recharge la page puis réessaie."
           );
           return;
         }
@@ -285,7 +285,7 @@ export function DayTimeline({
         toast.error(
           result.error === RATE_LIMIT_ERROR_KEY
             ? RATE_LIMIT_MESSAGE
-            : "Une erreur est survenue."
+            : "Ça n’a pas marché. Recharge la page puis réessaie."
         );
         return;
       }
@@ -349,7 +349,7 @@ export function DayTimeline({
           ‹
         </Link>
         <div className="flex flex-col items-center">
-          <p className="text-sm font-medium capitalize text-foreground">{formatDateFr(date)}</p>
+          <p className="text-sm font-medium first-letter:uppercase text-foreground">{formatDateFr(date)}</p>
           {!isToday && (
             <Link href={todayHref} className="text-xs text-accent hover:underline">
               Aujourd&apos;hui

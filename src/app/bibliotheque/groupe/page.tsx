@@ -88,7 +88,7 @@ export default async function GroupLibraryPage({
         </fieldset>
         {!validSelection && <p role="alert" className="mb-3 text-sm text-destructive">La sélection contient une personne inaccessible ou dépasse 100 personnes. Aucun résultat n’est affiché ; refais ta sélection.</p>}
         <div className="flex flex-wrap items-center gap-4">
-          <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">Afficher les jeux communs</button>
+          <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">Afficher les jeux communs</button>
           {selected.length > 0 && <Link href={resetSelectionUrl} className="text-sm text-accent hover:underline">Effacer la sélection</Link>}
         </div>
       </form>

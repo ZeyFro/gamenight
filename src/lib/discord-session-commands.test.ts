@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   applyToSession: vi.fn(),
 }));
 
+// Garde du salon d'annonce : couverte par community-installation-announcements.integration.test.ts.
+vi.mock("@/lib/community-channels", () => ({ isSessionAnnounceViaBotEnabledFor: async () => true }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     community: { findFirst: mocks.community },
@@ -335,7 +337,7 @@ describe("/soiree — inscription et désinscription", () => {
 });
 
 describe("/soiree — création par le service existant", () => {
-  const tx = { proposal: { create: vi.fn() }, session: { update: vi.fn() } };
+  const tx = { proposal: { create: vi.fn() }, session: { update: vi.fn() }, $queryRaw: vi.fn(), creationIntent: { findUnique: vi.fn(), create: vi.fn() } };
 
   beforeEach(() => {
     vi.stubEnv("DISCORD_SESSION_WRITE_ENABLED", "true");

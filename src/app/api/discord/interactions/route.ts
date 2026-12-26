@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   if (Number.isFinite(declared) && declared > MAX_INTERACTION_BODY_BYTES) return new Response(null, { status: 413 });
   const rawBody = await request.text();
   if (rawBody.length > MAX_INTERACTION_BODY_BYTES) return new Response(null, { status: 413 });
-  const { status, body, runSetup, runRsvp, runTower, runTeam, runRole, runCommunity, runSession, runTournament, runPlayers, runReport, runNotifs, runCards } = await handleDiscordInteraction({
+  const { status, body, runSetup, runRsvp, runTower, runTeam, runRole, runCommunity, runSession, runTournament, runPlayers, runReport, runNotifs, runAssistant, runCards } = await handleDiscordInteraction({
     rawBody,
     signature: request.headers.get("x-signature-ed25519"),
     timestamp: request.headers.get("x-signature-timestamp"),
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
   if (runPlayers) after(runPlayers);
   if (runReport) after(runReport);
   if (runNotifs) after(runNotifs);
+  if (runAssistant) after(runAssistant);
   if (runCards) after(runCards);
   return body === undefined ? new Response(null, { status }) : Response.json(body, { status });
 }

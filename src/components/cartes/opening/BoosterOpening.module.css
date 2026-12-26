@@ -86,6 +86,8 @@
   background: linear-gradient(90deg, transparent, #fff8d8, transparent);
 }
 
+.show[data-phase="summit"] .caption { bottom: 14%; font-size: clamp(22px, 4.4vw, 46px); letter-spacing: .34em; text-shadow: 0 0 22px #ad65ff, 0 2px 8px #000; }
+
 .head, .finish { position: absolute; right: 0; left: 0; z-index: 10; pointer-events: none; }
 .head { top: 12%; padding: 4px 0; background: radial-gradient(ellipse closest-side, #08051aa6, transparent); }
 .head small { font-size: 11px; font-weight: 800; letter-spacing: .33em; text-shadow: 0 2px 6px #000; text-transform: uppercase; }

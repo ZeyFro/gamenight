@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import type { ComponentProps, ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 
 const MotionLink = motion.create(Link);
 
@@ -68,8 +69,11 @@ export function Button({
   fullWidthOnMobile,
   className,
   children,
+  disabled,
   ...rest
 }: ButtonProps) {
+  // Pendant l'envoi d'un `<form action={…}>`, ses boutons d'envoi sont grisés : un second clic partirait en double (#1197).
+  const sending = useFormStatus().pending && (rest.type ?? "submit") === "submit";
   return (
     <motion.button
       whileTap={{ scale: 0.97 }}
@@ -81,10 +85,18 @@ export function Button({
         children,
       })}
       {...rest}
+      disabled={disabled || sending}
+      aria-busy={sending || undefined}
     >
       {children}
     </motion.button>
   );
+}
+
+/** `<button>` nu d'un `<form action={…}>` : même garde que `Button` contre le double envoi (#1218), sans son style. */
+export function SubmitButton({ className = "", disabled, ...rest }: ComponentProps<"button">) {
+  const sending = useFormStatus().pending;
+  return <button {...rest} type="submit" className={`${className} disabled:opacity-50`} disabled={disabled || sending} aria-busy={sending || undefined} />;
 }
 
 type ButtonLinkProps = SharedProps &

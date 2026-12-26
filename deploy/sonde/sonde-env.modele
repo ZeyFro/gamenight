@@ -1,0 +1,9 @@
+# Modèle de /opt/gn/sonde.env (droits 600). Retire le # et remplis. Ne commite jamais le fichier rempli.
+# Jeton donné par @BotFather sur Telegram.
+# TELEGRAM_BOT_TOKEN=
+# Numéro de la conversation qui reçoit les alertes (un nombre, négatif pour un groupe).
+# TELEGRAM_CHAT_ID=
+# Facultatif : passages ratés avant d'alerter (2), heures entre deux rappels (6), disque maximal en % (85).
+# SONDE_ECHECS=2
+# SONDE_RAPPEL_HEURES=6
+# SONDE_DISQUE_MAX=85

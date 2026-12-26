@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { isCardTradesActive } from "@/lib/tcg/config";
 import { AdminTabs, ADMIN_TAB_KEYS, type AdminTabKey } from "@/components/admin/AdminTabs";
 import { MessagesTab } from "@/components/admin/MessagesTab";
 import { SuperlativesTab } from "@/components/admin/SuperlativesTab";
@@ -14,7 +15,9 @@ import { isCommunityAdminEnabled } from "@/lib/community-admin";
 import { pageMetadata } from "@/lib/page-title";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import Link from "next/link";
+import { rankRolesEnabled } from "@/lib/discord-rank-roles-rules";
 import { adminDashboardV2Enabled } from "@/lib/admin-dashboard-v2";
+import { isAppUpdateAnnounceEnabled } from "@/lib/app-update-announce";
 import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 
 export const metadata = pageMetadata("Admin");
@@ -58,6 +61,11 @@ export default async function AdminPage({
         <Link href="/admin/journal" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
           Journal des opérations sensibles →
         </Link>
+        {isCardTradesActive() && (
+          <Link href="/admin/echanges" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
+            Échanges de cartes signalés →
+          </Link>
+        )}
         <Link href="/admin/erreurs" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
           Erreurs serveur →
         </Link>
@@ -68,9 +76,19 @@ export default async function AdminPage({
         <Link href="/admin/sante" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
           État technique →
         </Link>
+        {isAppUpdateAnnounceEnabled() && (
+          <Link href="/admin/nouveautes" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
+            Annoncer les nouveautés →
+          </Link>
+        )}
         {isTowerIrregularGrantsEnabled() && (
           <Link href="/admin/tower-irregular" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
             Grade Irregular →
+          </Link>
+        )}
+        {rankRolesEnabled() && (
+          <Link href="/admin/roles-discord" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
+            Rangs et grades sur Discord →
           </Link>
         )}
         {adminDashboardV2Enabled() && (

@@ -1,24 +1,39 @@
 import "server-only";
+import { isFriendsEnabled } from "@/lib/friends-rules";
 import { isIdeaBoxEnabled } from "@/lib/idea-box/config";
 import { isMissionsEnabled } from "@/lib/missions/config";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { isShopRotationEnabled } from "@/lib/shop/config";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { isV6Enabled } from "@/lib/v6";
+import { isYearRecapEnabled } from "@/lib/year-recap/config";
 
 /**
  * Fenêtre « Les nouveautés » (V01) : les mises à jour de l'APP, écrites ici à la main. Rien à voir avec `home-whats-new.ts`, qui liste
  * l'activité du serveur. Aucune lecture en base, aucun appel Discord. Mode d'emploi : docs/NOUVEAUTES.md.
  */
-export type AppUpdateIcon = "apparence" | "cartes" | "atelier" | "missions" | "boutique" | "profil" | "pass" | "idees";
+export type AppUpdateIcon = "apparence" | "cartes" | "atelier" | "missions" | "boutique" | "profil" | "pass" | "idees" | "jeux" | "potes";
 
 /** Ce que le navigateur reçoit d'une carte. */
 export interface AppUpdateCard { title: string; text: string; href: string; icon: AppUpdateIcon }
 export interface AppUpdateView { id: string; publishedAt: string; day: string; dateLabel: string; title: string; intro: string; cards: AppUpdateCard[] }
 
 /** Interrupteurs dont une carte peut dépendre, évalués côté serveur : une fonction éteinte n'est jamais annoncée. */
-const FEATURES = { cards: isTcgEnabled, missions: isMissionsEnabled, weeklyShop: isShopRotationEnabled, seasonPass: isSeasonPassEnabled, ideaBox: isIdeaBoxEnabled };
+const FEATURES = {
+  cards: isTcgEnabled, missions: isMissionsEnabled, weeklyShop: isShopRotationEnabled, seasonPass: isSeasonPassEnabled, ideaBox: isIdeaBoxEnabled,
+  yearRecap: () => isYearRecapEnabled(),
+  // Fonctions livrées par leurs propres PR : mêmes conditions que leurs pages. Sans variable posée, aucune carte.
+  trades: () => process.env["CARD_TRADES_ENABLED"] === "true" && isTcgEnabled() && isFriendsEnabled() && isV6Enabled(),
+  miniGames: () => process.env["MINI_GAMES_ENABLED"] === "true",
+  factions: () => process.env["FACTION_WAR_ENABLED"] === "true" && isV6Enabled(),
+  assistant: () => process.env["ASSISTANT_ENABLED"] === "true",
+  trophies: () => process.env["PROFILE_HIGHLIGHTS_ENABLED"] === "true" && isV6Enabled(),
+  friendCard: () => process.env["FRIEND_CARD_ENABLED"] === "true" && isFriendsEnabled(),
+  themes: () => process.env["APP_THEMES_ENABLED"] === "true" && isV6Enabled(),
+};
 export type AppUpdateFeature = keyof typeof FEATURES;
+/** La carte « Factions » est-elle possible ? Sinon le cadre n’a pas à lire le réglage des familles. */
+export const isFactionCardPossible = () => FEATURES.factions();
 
 export interface AppUpdate {
   /** Stable et unique. */
@@ -35,7 +50,7 @@ export interface AppUpdate {
 export const APP_UPDATES: readonly AppUpdate[] = [
   {
     id: "2026-12-v6",
-    publishedAt: "2026-12-24T08:00:00.000Z",
+    publishedAt: "2027-01-01T08:00:00.000Z",
     title: "GameNight fait peau neuve",
     intro: "Un nouveau design, et plein de choses à découvrir.",
     cards: [
@@ -47,6 +62,14 @@ export const APP_UPDATES: readonly AppUpdate[] = [
       { icon: "profil", title: "Ton nouveau profil", text: "Ton grade, tes récompenses et tes soirées au même endroit.", href: "/profil" },
       { icon: "pass", title: "Le pass de saison", text: "Gagne des points et récupère tes récompenses palier par palier.", href: "/pass", requires: "seasonPass" },
       { icon: "idees", title: "La boîte à idées", text: "Propose tes idées et soutiens celles des autres.", href: "/idees", requires: "ideaBox" },
+      { icon: "cartes", title: "Les échanges de cartes", text: "Échange un doublon avec un pote, rareté contre rareté.", href: "/cartes/echanges", requires: "trades" },
+      { icon: "jeux", title: "Les mini-jeux", text: "Réponds au quiz du jour et défie un pote aux cartes.", href: "/mini-jeux", requires: "miniGames" },
+      { icon: "potes", title: "La guerre des factions", text: "Chaque mois, les familles s’affrontent. Tout ce que tu fais compte.", href: "/factions", requires: "factions" },
+      { icon: "idees", title: "L’assistant", text: "Écris ce que tu veux faire en une phrase, il prépare tout.", href: "/assistant", requires: "assistant" },
+      { icon: "pass", title: "La salle des trophées", text: "Mets tes plus beaux badges en avant et affiche ton statut du moment.", href: "/profil#trophees", requires: "trophies" },
+      { icon: "potes", title: "Les cartes d’amitié", text: "Ouvre la fiche d’un ami pour voir votre carte évoluer.", href: "/potes", requires: "friendCard" },
+      { icon: "apparence", title: "Les thèmes", text: "Change de thème, de barre d’XP et d’animation de victoire.", href: "/apparence#themes", requires: "themes" },
+      { icon: "pass", title: "Ton bilan de l’année", text: "Revois tes soirées et tes jeux de l’année.", href: "/bilan", requires: "yearRecap" },
     ],
   },
 ];
@@ -65,8 +88,13 @@ export function visibleAppUpdates(updates: readonly AppUpdate[], isOpen: (featur
   return updates.flatMap(({ id, publishedAt, title, intro, cards }) => {
     const date = new Date(publishedAt);
     const open = cards.filter(({ requires }) => !requires || isOpen(requires)).map(({ title, text, href, icon }) => ({ title, text, href, icon }));
-    return open.length === 0 ? [] : [{ id, publishedAt, day: DAY.format(date), dateLabel: LABEL.format(date), title, intro, cards: open }];
+    return open.length === 0 ? [] : [{ id, publishedAt, day: DAY.format(date), dateLabel: LABEL.format(date).replace(/^1 /, "1er "), title, intro, cards: open }];
   });
+}
+
+/** Mises à jour montrables maintenant, d'après les vrais interrupteurs. */
+export function openAppUpdates(): AppUpdateView[] {
+  return visibleAppUpdates(APP_UPDATES, (feature) => FEATURES[feature]());
 }
 
 export interface AppUpdatesProps {
@@ -76,8 +104,9 @@ export interface AppUpdatesProps {
 }
 
 /** `null` : interrupteur éteint ou rien à annoncer, le cadre reste alors exactement le même. */
-export function getAppUpdates(joinedAt: Date): AppUpdatesProps | null {
+export function getAppUpdates(joinedAt: Date, familiesOpen = false): AppUpdatesProps | null {
   if (!isWhatsNewWindowEnabled()) return null;
-  const updates = visibleAppUpdates(APP_UPDATES, (feature) => FEATURES[feature]());
+  // « Factions » mène à une page vide tant que les familles sont fermées sur le serveur affiché : même règle que le menu (#1165).
+  const updates = visibleAppUpdates(APP_UPDATES, (feature) => (feature !== "factions" || familiesOpen) && FEATURES[feature]());
   return updates.length === 0 ? null : { updates, newcomer: DAY.format(joinedAt) >= updates[0].day };
 }

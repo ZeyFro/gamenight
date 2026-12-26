@@ -1,3 +1,4 @@
+import { requestOrigin } from "@/lib/app-url";
 import { getCurrentUser } from "@/lib/current-user";
 import { getActiveScopedPrisma } from "@/lib/community-scoped-client";
 import { accessibleSessionWhereFor } from "@/lib/session-access";
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
     date: session.date,
     title: session.decidedGame?.name ? `Soirée GameNight — ${session.decidedGame.name}` : "Soirée GameNight",
     status: session.status === "SCHEDULED" ? "SCHEDULED" : "VOTING",
-    url: new URL(`/sessions/${encodeURIComponent(session.id)}`, request.url).toString(),
+    url: new URL(`/sessions/${encodeURIComponent(session.id)}`, requestOrigin(request)).toString(),
   })));
 
   return new Response(calendar, {

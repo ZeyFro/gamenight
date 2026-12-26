@@ -80,7 +80,8 @@ describe("définition installable de /equipe", () => {
     expect(result.status).toBe(0);
     expect(result.stderr).toBe("");
     const manifest = JSON.parse(result.stdout.slice(result.stdout.indexOf("["))) as Array<{name: string}>;
-    expect(manifest).toEqual(commands);
+    // Éteinte (ASSISTANT_ENABLED absent), /assistant n'est jamais enregistrée.
+    expect(manifest).toEqual(commands.filter(({ name }) => name !== "assistant"));
     expect(manifest.map(command => command.name)).toEqual(expect.arrayContaining(["famille", "equipe"]));
     expect(manifest.map(command => command.name)).toEqual(expect.arrayContaining(["gamenight", "tower", "tower-admin"]));
   });

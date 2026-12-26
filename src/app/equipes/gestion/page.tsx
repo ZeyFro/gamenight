@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/Button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
@@ -45,7 +46,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
   } : null] as const)));
   const criteriaByTeam = await listTeamRecruitmentCriteria(user.id, communityId, captained.map(team => team.id));
 
-  return <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
+  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
     <h1 className="text-2xl font-semibold">Gérer mes familles</h1>
     {result && RESULTS[result] && <p role="status">{RESULTS[result]}</p>}
     <p className="text-sm text-muted">La passation conserve le créateur historique. Une dissolution libère les membres, mais conserve les preuves et bloque une nouvelle adhésion pendant sept jours.</p>
@@ -96,7 +97,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
       </form>}
     </section>)}
     <Link href="/equipes" className="text-accent underline">Retour aux familles</Link>
-  </main>;
+  </div>;
 }
 
 type Extra = {
@@ -124,7 +125,7 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
             {candidates.map(member => <option key={member.userId} value={member.userId}>{member.user.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Nommer</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Nommer</SubmitButton>
       </form>}
     </div>
     <div className="mt-4 grid gap-3 border-b border-border pb-4">
@@ -149,7 +150,7 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
             {extra.options.players.map(player => <option key={player.id} value={player.id}>{player.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Inviter</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Inviter</SubmitButton>
       </form> : <p className="text-sm text-muted">Aucun tournoi ouvert aux inscriptions.</p>}
     </div>
   </>;

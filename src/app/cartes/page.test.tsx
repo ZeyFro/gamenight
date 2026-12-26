@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ screen: vi.fn(), user: vi.fn() }));
-vi.mock("./reads", () => ({ getBoosterScreen: mocks.screen }));
+const mocks = vi.hoisted(() => ({ screen: vi.fn(), user: vi.fn(), pity: vi.fn() }));
+vi.mock("./reads", () => ({ getBoosterScreen: mocks.screen, getPityScreen: mocks.pity }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.user }));
 vi.mock("@/components/cartes/BoosterRoom", () => ({ BoosterRoom: () => null }));
 vi.mock("next/navigation", () => ({
@@ -13,7 +13,7 @@ import type { ReactElement } from "react";
 import { V6CardsPage } from "@/components/v6/V6CardsPage";
 import BoostersPage from "./page";
 
-beforeEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
+beforeEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); mocks.pity.mockResolvedValue({ state: "disabled" }); });
 
 it("interrupteur éteint : la page n'existe pas", async () => {
   mocks.screen.mockResolvedValue({ state: "disabled" });

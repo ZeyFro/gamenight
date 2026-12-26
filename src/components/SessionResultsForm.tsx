@@ -91,6 +91,7 @@ export function SessionResultsForm({
               <input
                 type="checkbox"
                 name={`present-${p.id}`}
+                aria-label={`${p.discordName} : présent`}
                 value="1"
                 checked={present[p.id]}
                 onChange={() => togglePresent(p.id)}
@@ -138,6 +139,7 @@ export function SessionResultsForm({
             <input
               type="checkbox"
               name={`present-${p.id}`}
+              aria-label={`${p.discordName} : présent`}
               value="1"
               checked={present[p.id]}
               onChange={() => togglePresent(p.id)}

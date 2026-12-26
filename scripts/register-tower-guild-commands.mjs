@@ -18,6 +18,7 @@ import {
   classify,
   explainFailure,
   normalizeCommand,
+  openCommands,
   prepareManifest,
   registerCommands,
   validateCommand,
@@ -57,7 +58,7 @@ export async function run({ argv = [], env = {}, fetchImpl = fetch, log = consol
   }
   let toRegister;
   try {
-    toRegister = commands ? prepareManifest(commands) : loadManifestCommands();
+    toRegister = commands ? prepareManifest(commands) : openCommands(loadManifestCommands(), env);
   } catch (error) {
     fail(error instanceof Error ? error.message : "Commandes illisibles.");
     return 1;

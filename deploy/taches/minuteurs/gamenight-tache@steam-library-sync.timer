@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de steam-library-sync
+
+[Timer]
+OnCalendar=*-*-* 00..01,08..23:02/15:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

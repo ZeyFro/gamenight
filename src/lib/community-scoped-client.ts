@@ -47,13 +47,13 @@ export const COMMUNITY_SCOPED_MODELS: ReadonlySet<string> = new Set([
   "CommunityHighlight", "DiscordActivityGameVote",
   "FreeGameOffer",
   "PlayerClassified", "PlayerClassifiedPing",
-  "CommunityTeam", "CommunityTeamMember", "CommunityTeamRecruiter", "CommunityTeamInvitation", "TeamTournamentGuest", "TeamApplication", "TeamRecruitmentCriteria", "DiscordTeamSpace", "SessionDiscordSpace", "TournamentTeamSettings", "TournamentTeamEntry", "TournamentMatchReport", "DiscordRoleRequest", "Project", "TeamChallenge", "ModerationReport", "BoosterSupport", "BoosterSupportSpace", "ProfileEntitlement", "ProfileCustomization",
+  "CommunityTeam", "CommunityTeamMember", "CommunityTeamRecruiter", "CommunityTeamInvitation", "TeamTournamentGuest", "TeamApplication", "TeamRecruitmentCriteria", "DiscordTeamSpace", "SessionDiscordSpace", "TournamentTeamSettings", "TournamentTeamEntry", "TournamentMatchReport", "DiscordRoleRequest", "Project", "TeamChallenge", "ModerationReport", "BoosterSupport", "BoosterSupportSpace", "ProfileEntitlement", "ProfileCustomization", "ProfileStatus",
   "Session", "Tournament", "ChatMessage", "Debt", "GameWishlist", "Roulette", "InstantSession",
   "WeeklyChallenge", "MonthlyRecap", "Season", "SuperlativeAward", "Pronostic", "XpBet", "GroupAchievement", "GroupSessionStats",
   "GroupGameStat", "GroupActiveWeek", "SteamPlayDay",
   "CommunityMemberStats", "CommunityMemberCosmetic", "GameStyleProfile", "CommunityDate", "SessionRating", "XpEvent", "LevelUpEvent", "UserBadge", "SessionResult", "Notification", "NotificationEvent",
   "XpAdjustment", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "TournamentPrediction", "SessionAttendance",
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "MissionAssignment", "ShopPurchase", "SeasonPassClaim", "SeasonPassSeason",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "CardTrade", "CardTradeReport", "MissionAssignment", "ShopPurchase", "SeasonPassClaim", "SeasonPassSeason", "FactionWar", "FactionWarDeparture", "FactionWarReward", "GameQuizAnswer", "GameDuel",
 ]);
 
 /**
@@ -69,11 +69,11 @@ export const COMMUNITY_REQUIRED_MODELS: ReadonlySet<string> = new Set([
   "CommunityHighlight", "DiscordActivityGameVote",
   "FreeGameOffer",
   "PlayerClassified", "PlayerClassifiedPing",
-  "CommunityTeam", "CommunityTeamMember", "CommunityTeamRecruiter", "CommunityTeamInvitation", "TeamTournamentGuest", "TeamApplication", "TeamRecruitmentCriteria", "DiscordTeamSpace", "SessionDiscordSpace", "TournamentTeamSettings", "TournamentTeamEntry", "TournamentMatchReport", "DiscordRoleRequest", "Project", "TeamChallenge", "ModerationReport", "BoosterSupport", "BoosterSupportSpace", "ProfileEntitlement", "ProfileCustomization",
+  "CommunityTeam", "CommunityTeamMember", "CommunityTeamRecruiter", "CommunityTeamInvitation", "TeamTournamentGuest", "TeamApplication", "TeamRecruitmentCriteria", "DiscordTeamSpace", "SessionDiscordSpace", "TournamentTeamSettings", "TournamentTeamEntry", "TournamentMatchReport", "DiscordRoleRequest", "Project", "TeamChallenge", "ModerationReport", "BoosterSupport", "BoosterSupportSpace", "ProfileEntitlement", "ProfileCustomization", "ProfileStatus",
   "GameWishlist", "GroupAchievement", "GroupSessionStats", "GroupGameStat", "GroupActiveWeek", "SteamPlayDay",
   "WeeklyChallenge", "MonthlyRecap", "Season",
   "CommunityMemberStats", "CommunityMemberCosmetic", "GameStyleProfile", "CommunityDate", "XpEvent", "LevelUpEvent", "UserBadge", "XpAdjustment", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "TournamentPrediction", "SessionAttendance",
-  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "MissionAssignment", "ShopPurchase", "SeasonPassClaim", "SeasonPassSeason",
+  "CardInventory", "BoosterBalance", "BoosterLedger", "BoosterOpening", "FragmentBalance", "CardXpBoost", "CardGrantLedger", "CardTrade", "CardTradeReport", "MissionAssignment", "ShopPurchase", "SeasonPassClaim", "SeasonPassSeason", "FactionWar", "FactionWarDeparture", "FactionWarReward", "GameQuizAnswer", "GameDuel",
 ]);
 
 export class CommunityScopeError extends Error {

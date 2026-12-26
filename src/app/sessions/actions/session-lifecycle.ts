@@ -16,7 +16,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
-import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
+import { announcementRefusal, requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { getCurrentUser } from "@/lib/current-user";
 import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
 import { requireAdmin } from "@/lib/admin";
@@ -44,6 +44,7 @@ import {
   resendSessionAnnouncement,
   updateSessionSchedule,
 } from "@/lib/sessions";
+import { isSessionTooEarly } from "@/lib/session-finish";
 import { checkSessionsCreatedBadges } from "@/lib/badges";
 import { parseReminderTimingsFromFormData } from "@/lib/reminder-timings";
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
@@ -140,7 +141,12 @@ export async function createSession(formData: FormData) {
   // Figé une seule fois ici, jamais relu depuis l'env ensuite — voir le
   // commentaire du champ dans schema.prisma (chantier annonces bot).
   const announceViaBot = await isSessionAnnounceViaBotEnabledFor(communityId);
-  await requireCommunityBotAnnouncement(communityId, announceViaBot);
+  // Refus renvoyé, pas levé ni redirigé : la page reste en place et le formulaire garde sa saisie.
+  try {
+    await requireCommunityBotAnnouncement(communityId, announceViaBot);
+  } catch (error) {
+    return announcementRefusal(error);
+  }
   measure("validation");
 
   // Création de la session ET enqueue de l'intention de notification bot
@@ -569,9 +575,10 @@ export async function markSessionDoneAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },
-    select: { createdById: true },
+    select: { createdById: true, date: true },
   });
   if (!session || session.createdById !== user.id) return;
+  if (isSessionTooEarly(session.date)) redirect(`/sessions/${sessionId}?error=soiree_a_venir`);
 
   const { unlockedAchievements } = await markSessionDone(sessionId, playedMinutes);
   revalidatePath(`/sessions/${sessionId}`);

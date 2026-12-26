@@ -11,13 +11,13 @@ export function defaultAlbumGame(games: AlbumGame[]): AlbumGame | undefined {
   return games.reduce<AlbumGame | undefined>((best, game) => (!best || game.completion.owned > best.completion.owned ? game : best), undefined);
 }
 
-export function V6AlbumPage({ game, games, cards, rewards }: { game: AlbumGame; games: AlbumGame[]; cards: OwnedCard[]; rewards: AlbumRewardsScreen | null }) {
+export function V6AlbumPage({ game, games, cards, cardsAvailable, rewards }: { game: AlbumGame; games: AlbumGame[]; cards: OwnedCard[]; cardsAvailable: boolean; rewards: AlbumRewardsScreen | null }) {
   const choices = games.map(({ key, name, completion: { owned, total } }) => ({ key, name, owned, total }));
   // Les plus rares d'abord ; à rareté égale, l'ordre de la lecture est conservé.
   const rarestFirst = [...cards].sort((a, b) => ALBUM_RARITY_ORDER.indexOf(b.rarity) - ALBUM_RARITY_ORDER.indexOf(a.rarity));
   return (
     <V6CardsPage title="Album" active="/cartes/album">
-      <V6Album key={game.key} game={game} choices={choices} cards={rarestFirst} won={rewards?.completedGames.some((row) => row.key === game.key) ?? false} />
+      <V6Album key={game.key} game={game} choices={choices} cards={rarestFirst} cardsAvailable={cardsAvailable} won={rewards?.completedGames.some((row) => row.key === game.key) ?? false} />
       {rewards && <AlbumRewards rewards={rewards} customizationOpen={isProfileCustomizationEnabled()} />}
     </V6CardsPage>
   );

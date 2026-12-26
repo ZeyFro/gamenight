@@ -1,5 +1,6 @@
 import { findBannerUrlProblem } from "@/lib/banner-url";
 import { ALBUM_RARITY_ORDER } from "@/lib/tcg/album-rules";
+import { TRADE_NOTE_MAX } from "@/lib/tcg/trade-rules";
 import { z } from "zod";
 
 /**
@@ -341,6 +342,12 @@ export const memberIdSchema = databaseIdSchema;
 export const albumGameKeySchema = z.string().regex(/^[^\u0000-\u001f\u007f]{1,80}$/, "Jeu invalide.");
 /** Toute rareté connue : le service refuse Mythique et Sommet par une phrase précise. */
 export const craftInputSchema = z.object({ gameKey: albumGameKeySchema, rarity: z.enum(ALBUM_RARITY_ORDER) });
+
+/** Échanges de cartes (docs/CARTES_ECHANGES.md). */
+export const tradeProposalSchema = z.object({ friendId: databaseIdSchema, gameKey: albumGameKeySchema, rarity: z.enum(ALBUM_RARITY_ORDER), offeredCardId: databaseIdSchema });
+export const tradeIdSchema = z.object({ tradeId: databaseIdSchema });
+export const tradePlayerSchema = z.object({ playerId: databaseIdSchema });
+export const tradeReportSchema = z.object({ tradeId: databaseIdSchema, reason: z.enum(["PRESSURE", "UNFAIR", "OTHER"]), note: z.string().trim().max(TRADE_NOTE_MAX) });
 
 /** Boutique de la semaine (docs/BOUTIQUE_ROTATION.md) : un identifiant, et pour l'achat le nombre déjà acheté AFFICHÉ (garde contre le double clic). Prix, membre et communauté ne viennent jamais du client. */
 export const shopOfferInputSchema = z.object({ offerId: databaseIdSchema, alreadyPurchased: z.number().int().min(0).max(100) });

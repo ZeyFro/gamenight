@@ -12,6 +12,7 @@ import { checkRevancheAfterSessionResults } from "@/lib/revanche";
 import { detectDebts } from "@/lib/debts";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getWinningProposalParticipants } from "@/lib/superlative-voting";
+import { isSessionTooEarly } from "@/lib/session-finish";
 import { grantSessionPlayedBooster, runTcgHook } from "@/lib/tcg/booster-service";
 
 /**
@@ -50,6 +51,8 @@ export async function submitSessionResultsAction(formData: FormData) {
   });
   if (!session || session.createdById !== user.id) return;
   if (session.status !== "DONE" || !session.decidedGameId) return;
+  // Couvre aussi une soirée future déjà marquée terminée avant la garde de `markSessionDone`.
+  if (isSessionTooEarly(session.date)) redirect(`/sessions/${sessionId}?error=soiree_a_venir`);
 
   const alreadySubmitted =
     (await scopedDb.sessionResult.count({ where: { sessionId } })) > 0 ||

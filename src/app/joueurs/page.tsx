@@ -11,7 +11,7 @@ import { getPlayerClassifiedCommunityId, listPlayerClassifieds } from "@/lib/pla
 import { equivalentGameIds, uniqueGameOptions } from "@/lib/game-search";
 import { formatDateTimeFr, formatDurationFr, wallClockNow } from "@/lib/wallclock";
 import { isAdminUser } from "@/lib/admin-rules";
-import { Button } from "@/components/ui/Button";
+import { Button, SubmitButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { createPlayerClassifiedAction, deletePlayerClassifiedAction } from "./actions";
@@ -38,12 +38,12 @@ export default async function PlayerClassifiedsPage({
   const communityId = await getPlayerClassifiedCommunityId(user.id);
   if (!communityId) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="text-xl font-semibold text-foreground">🔎 Chercher un joueur</h1>
         <Card className="text-sm text-muted">Les annonces ne sont pas disponibles dans ta communauté.</Card>
         <Link href="/jouer-maintenant" className="text-sm font-medium text-accent">Jouer maintenant →</Link>
         <Link href="/equipes" className="text-sm font-medium text-accent">Créer une famille durable →</Link>
-      </main>
+      </div>
     );
   }
 
@@ -77,13 +77,13 @@ export default async function PlayerClassifiedsPage({
   const admin = isAdminUser(user, await getEffectiveAdminDiscordIds());
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
-      <div className="flex items-center justify-between gap-3">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-foreground sm:text-2xl">🔎 Chercher un joueur</h1>
           <p className="mt-1 text-sm text-muted">Annonces visibles par les membres actifs de ta communauté. Elles expirent après 24 h. Les profils masqués n’apparaissent jamais.</p>
         </div>
-        <div className="flex flex-col items-end gap-1">
+        <div className="flex shrink-0 flex-col gap-1 sm:items-end">
           {isTonightEnabled() && <Link href="/ce-soir" className="text-sm font-medium text-accent">Qui joue ce soir ? →</Link>}
           <Link href="/jouer-maintenant" className="text-sm font-medium text-accent">Jouer maintenant →</Link>
         </div>
@@ -216,7 +216,7 @@ export default async function PlayerClassifiedsPage({
                     {(listing.createdBy.id === user.id || admin) && (
                       <form action={deletePlayerClassifiedAction}>
                         <input type="hidden" name="id" value={listing.id} />
-                        <button type="submit" className="text-xs text-destructive underline">Supprimer</button>
+                        <SubmitButton className="text-xs text-destructive underline">Supprimer</SubmitButton>
                       </form>
                     )}
                   </div>
@@ -254,6 +254,6 @@ export default async function PlayerClassifiedsPage({
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -45,6 +45,17 @@ describe("GET /api/steam/callback", () => {
   const withCookie = (url: string, state?: string) =>
     new NextRequest(url, state ? { headers: { cookie: `steam_link_state=${state}` } } : undefined);
 
+  // #1137
+  it("serveur maison : vérification et redirection sur l'adresse publique (AUTH_URL)", async () => {
+    vi.stubEnv("AUTH_URL", "https://gamenight.recette.test");
+    getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
+    verifySteamOpenId.mockResolvedValue(null);
+    const response = await GET(withCookie("https://localhost:3000/api/steam/callback?state=abc&openid.mode=id_res", "abc"));
+    expect(verifySteamOpenId.mock.calls[0][1]).toBe("https://gamenight.recette.test/api/steam/callback?state=abc");
+    expect(response.headers.get("location")).toBe("https://gamenight.recette.test/profil/parametres?steam=erreur");
+    vi.unstubAllEnvs();
+  });
+
   it("session invalide (reconnexion forcée ou non connecté) → redirection /, sans toucher Steam ni la base", async () => {
     getValidSession.mockResolvedValue(null);
 

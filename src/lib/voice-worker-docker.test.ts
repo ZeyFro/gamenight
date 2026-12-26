@@ -36,6 +36,12 @@ describe("artefacts Docker du worker vocal (statique, sans démon Docker)", () =
     expect(compose).toMatch(/cap_drop: \[ALL\]/);
   });
 
+  it("fixe la mémoire de Node pour la construction seulement, sans dépendre de la RAM de la machine", () => {
+    expect(dockerfile).toMatch(/^RUN NODE_OPTIONS=--max-old-space-size=\d+ npx next build$/m);
+    // Jamais en ENV : l'image d'exécution garderait la limite.
+    expect(dockerfile).not.toMatch(/^ENV [^\n]*NODE_OPTIONS/m);
+  });
+
   it("garde la collecte éteinte par défaut et ne contient aucune valeur secrète", () => {
     expect(dockerfile).toMatch(/VOICE_PRESENCE_ENABLED=false/);
     expect(compose).toContain("VOICE_PRESENCE_ENABLED: ${VOICE_PRESENCE_ENABLED:-false}");

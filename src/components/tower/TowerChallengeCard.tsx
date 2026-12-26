@@ -79,7 +79,7 @@ export function TowerChallengeCard({
       {!expired && (measureKind
         ? <p className="min-w-0 self-start rounded-xl border border-border px-4 py-2 text-sm font-semibold text-muted">Vérifié automatiquement par Steam</p>
         : proofChannelHref && <a href={proofChannelHref} target="_blank" rel="noreferrer"
-            className="min-h-11 self-start truncate rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            className="min-h-11 self-start truncate rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             Je l’ai fait : envoyer ma preuve
           </a>)}
     </div>

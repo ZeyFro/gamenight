@@ -1,4 +1,5 @@
 import type { CardRarity } from "@prisma/client";
+import { isFriendsEnabled } from "@/lib/friends-rules";
 
 /**
  * Interrupteur d'environnement du TCG (T04/T05), ÉTEINT par défaut : `TCG_ENABLED=true` l'allume (allumage dans Vercel par
@@ -7,6 +8,11 @@ import type { CardRarity } from "@prisma/client";
  */
 export function isTcgEnabled(): boolean {
   return process.env.TCG_ENABLED === "true";
+}
+
+/** Cartes exclusives (T04, docs/CARTES_EXCLUSIVES.md), ÉTEINT par défaut : `CARD_EXCLUSIVE_UNLOCK_ENABLED=true` et `TCG_ENABLED`. Sans Prisma (#1164). */
+export function isExclusiveUnlockEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_EXCLUSIVE_UNLOCK_ENABLED === "true" && isTcgEnabled();
 }
 
 /**
@@ -22,6 +28,24 @@ export function isTcgUsagesEnabled(): boolean {
 /** Vrai seulement si le TCG (`TCG_ENABLED`) ET ses usages (`TCG_USAGES_ENABLED`) sont allumés : le test à utiliser dans tout service T06. */
 export function isTcgUsagesActive(): boolean {
   return isTcgEnabled() && isTcgUsagesEnabled();
+}
+
+/**
+ * Échanges de cartes entre amis (T04 / T05), ÉTEINTS par défaut : `CARD_TRADES_ENABLED=true` (exactement) les ouvre, si `TCG_ENABLED` et
+ * les amis (`POTES_FRIENDS_ENABLED`) sont allumés aussi. Éteint : aucune page, aucune offre lue ni écrite, aucun doublon engagé.
+ */
+export function isCardTradesActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_TRADES_ENABLED === "true" && isTcgEnabled() && isFriendsEnabled();
+}
+
+/** Calendrier des sorties et jauge de recyclage, ÉTEINTS par défaut : `CARD_EXTRAS_ENABLED=true` (exactement) et `TCG_ENABLED`. */
+export function isCardExtrasActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_EXTRAS_ENABLED === "true" && isTcgEnabled();
+}
+
+/** Compteur de garantie, ÉTEINT par défaut : `CARD_PITY_ENABLED=true` (exactement) et `TCG_ENABLED`. Affichage seul, jamais lu par le tirage. */
+export function isCardPityActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_PITY_ENABLED === "true" && isTcgEnabled();
 }
 
 /**
@@ -45,3 +69,8 @@ export const XP_BOOST_MAX_PERCENT = 25;
 
 /** Consommations par membre, par communauté et par jour civil Europe/Paris. */
 export const XP_BOOST_DAILY_CAP = 2;
+
+/** Effet visuel propre à chaque rareté (T02), ÉTEINT par défaut : `CARD_RARITY_FX_ENABLED=true` (exactement) et `TCG_ENABLED`. CSS seulement. */
+export function isCardRarityFxActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_RARITY_FX_ENABLED === "true" && isTcgEnabled();
+}

@@ -25,6 +25,7 @@ const STATUS_MESSAGES: Record<string, string> = {
   equipped: "Équipement mis à jour.",
   not_owned: "Tu dois posséder cet objet pour l’équiper.",
   invalid: "Objet invalide.",
+  locked: "Ce rayon n’est pas encore ouvert à ton grade. Rien n’a été débité.",
   unavailable: "Cette communauté n’est plus accessible.",
   no_community: "Choisis une communauté pour utiliser sa réserve d’XP.",
   busy: "La boutique est occupée. Rien n’a été débité : réessaie dans un instant.",

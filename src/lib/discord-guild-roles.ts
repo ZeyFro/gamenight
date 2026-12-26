@@ -45,6 +45,17 @@ const SENSITIVE_PERMISSION_BITS: ReadonlyArray<readonly [bigint, string]> = [
 const SENSITIVE_NAME_PATTERN =
   /\b(admin|administrateur|administration|modo|moderateur|moderation|staff|owner|fondateur|fondatrice|gerant|securite|bot|bots|systeme|support|direction|responsable|gouvernance|membre du personnel)\b/;
 
+/**
+ * Rôles que GameNight ou le staff attribuent seuls (rang, grade, prestige, champion, soutien), même sans permission :
+ * jamais choisis, retirés, proposés ni créés par un membre (#1098, #1099).
+ */
+const RESERVED_NAME_PATTERN =
+  /^(?:(?:tour|grade) (?:souverain|grande famille|gardien|examinateur|irregulier|irregular|high ranker|ranker|regulier|bronze|argent|or|platine|diamant|legende)|irregulars?|irreguliers?|(?:high )?rankers?|regulars?|reguliers?|king of the tower|champion de saison|soutien de la tour)$/;
+
+export function isReservedRoleName(name: string): boolean {
+  return RESERVED_NAME_PATTERN.test(normalizeRoleKey(name));
+}
+
 export const DEFAULT_MAX_GUILD_ROLES = 200;
 export const MAX_ROLE_NAME_LENGTH = 100;
 export const MAX_ROLE_QUERY_LENGTH = 60;
@@ -176,6 +187,8 @@ export interface RoleGrantPlanInput {
   canCreate: boolean;
   memberRoleIds: string[];
   maxGuildRoles?: number;
+  /** Ce rôle est-il un rôle de jeu (`discord-role-scope.ts`) ? Tout le reste est refusé. */
+  allows: (role: GuildRoleSummary) => boolean;
 }
 
 /**
@@ -184,18 +197,18 @@ export interface RoleGrantPlanInput {
  */
 export function planRoleGrant(input: RoleGrantPlanInput): RoleGrantPlan {
   if (!queryKey(input.query)) return { action: "refuse", reason: "invalid_name", candidates: [] };
-  if (isSensitiveRoleName(input.query)) return { action: "refuse", reason: "sensitive", candidates: [] };
+  if (isSensitiveRoleName(input.query) || isReservedRoleName(input.query)) return { action: "refuse", reason: "sensitive", candidates: [] };
 
   const exact = exactRoleMatches(input.roles, input.query);
   if (exact.length > 1) return { action: "refuse", reason: "ambiguous", candidates: exact.slice(0, 5) };
   if (exact.length === 1) {
     const role = exact[0];
-    if (isSensitiveRole(role)) return { action: "refuse", reason: "sensitive", candidates: [] };
+    if (isSensitiveRole(role) || !input.allows(role)) return { action: "refuse", reason: "sensitive", candidates: [] };
     if (!assignableByBot(role, input.botTopPosition)) return { action: "refuse", reason: "not_assignable", candidates: [] };
     return input.memberRoleIds.includes(role.id) ? { action: "already", role } : { action: "assign", role };
   }
 
-  const suggestions = suggestRoleMatches(input.roles, input.query, 5);
+  const suggestions = suggestRoleMatches(input.roles.filter(input.allows), input.query, 5);
   if (suggestions.length > 0) return { action: "refuse", reason: "ambiguous", candidates: suggestions };
   if (!input.canCreate) return { action: "refuse", reason: "creation_forbidden", candidates: [] };
   if (input.roles.length >= (input.maxGuildRoles ?? DEFAULT_MAX_GUILD_ROLES)) {

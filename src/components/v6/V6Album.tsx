@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Modal } from "@/components/cartes/Modal";
 import { TcgCard } from "@/components/cartes/TcgCard";
-import { boostersFill, type AlbumGame } from "@/lib/tcg/album-game-rules";
+import type { AlbumGame } from "@/lib/tcg/album-game-rules";
 import { plural } from "@/lib/plural";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
 import type { OwnedCard } from "@/lib/tcg/screen-reads";
 import { type AlbumChoice, V6GamePicker } from "./V6GamePicker";
 
 /** Une seule grille dense. Ce qui manque reste un NOMBRE : ni nom, ni image, ni emplacement vide. */
-export function V6Album({ game, choices, cards, won }: { game: AlbumGame; choices: AlbumChoice[]; cards: OwnedCard[]; won: boolean }) {
+export function V6Album({ game, choices, cards, cardsAvailable, won }: { game: AlbumGame; choices: AlbumChoice[]; cards: OwnedCard[]; cardsAvailable: boolean; won: boolean }) {
   const [rarity, setRarity] = useState<OwnedCard["rarity"] | null>(null);
   const [doubles, setDoubles] = useState(false);
   const [open, setOpen] = useState<OwnedCard | null>(null);
@@ -35,7 +35,7 @@ export function V6Album({ game, choices, cards, won }: { game: AlbumGame; choice
         </div>
       </section>
       <div className="v6-filters"><button type="button" aria-pressed={!doubles} onClick={() => setDoubles(false)}>Toutes</button><button type="button" aria-pressed={doubles} onClick={() => setDoubles(true)}>Mes doublons</button><span role="status">{shown.length} {plural(shown.length, "carte affichée", "cartes affichées")}</span></div>
-      {shown.length === 0 && <p className="v6-empty">Aucune carte ici pour l’instant.{boostersFill(game) && <> <Link href="/cartes">Ouvrir un booster</Link></>}</p>}
+      {shown.length === 0 && <p className="v6-empty">Aucune carte ici pour l’instant.{cardsAvailable && <> <Link href="/cartes">Ouvrir un booster</Link></>}</p>}
       {current.length > 0 && <CardGrid cards={current} onOpen={setOpen} />}
       {retired.length > 0 && (
         <section aria-labelledby="cartes-retirees" className="v6-stack">

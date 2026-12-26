@@ -1,6 +1,7 @@
+import { enqueueLateRankRoleErasures, enqueueRankRoleErasures, readRankRoleErasures } from "@/lib/discord-rank-roles";
 import { externalSignal } from "@/lib/external-timeout";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
-import { dissolveEmptiedTeams, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
+import { dissolveEmptiedTeams, handOverDeletedCaptaincies, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
 import { del, list } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
@@ -20,6 +21,7 @@ import {
   tombstoneDiscordId,
   tombstoneUserData,
 } from "@/lib/account-deletion-plan";
+import { assertWritable } from "@/lib/read-only";
 
 /**
  * Suppression de compte (ACCOUNT_DELETION_ENABLED, docs/SUPPRESSION_COMPTE.md) : exécuteur du classement
@@ -28,9 +30,10 @@ import {
  * les communautés) et ne touche aucune ligne d'un autre membre, hors neutralisation de son pseudo dans le texte
  * d'autres lignes. Aucun appel Discord : les messages déjà publiés restent hors de contrôle de l'application.
  *
- * Ordre : (1) refus si dernier OWNER, (2) fichiers Blob (échec = refus, rien n'a changé en base), (3) une seule
- * transaction : livraisons, données personnelles, neutralisation des textes, anonymisation de la ligne User,
- * journal. Un échec de transaction annule tout ; relancer est sans danger.
+ * Ordre : (1) refus si dernier OWNER, (2) une seule transaction : verrous (compte, communautés possédées, autres
+ * propriétaires), contrôle autoritaire du dernier OWNER, fichiers Blob (échec = tout est annulé), puis livraisons,
+ * données personnelles, neutralisation des textes, anonymisation de la ligne User, journal. Les verrous sont pris
+ * AVANT les fichiers : aucun refus n'arrive après leur effacement (#1153). Relancer est sans danger.
  */
 
 /** Remplace un texte effacé là où une contrainte de base impose une valeur (défi soumis = preuve non nulle). */
@@ -70,15 +73,41 @@ export const defaultAccountBlobOps: AccountBlobOps = {
     return urls;
   },
   async deletePublic(urls) {
+    assertWritable("fichier");
     if (urls.length > 0) await del(urls, { abortSignal: externalSignal() });
   },
   async deletePrivate(pathnames) {
     if (pathnames.length === 0) return;
     const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
     if (!token) throw new AccountBlobUnavailableError("SESSION_MEDIA_BLOB_TOKEN absent : les médias de galerie ne peuvent pas être supprimés.");
+    assertWritable("fichier");
     await del(pathnames, { token, abortSignal: externalSignal() });
   },
 };
+
+/** La base est en retard sur le code (migration en cours, ou retour arrière SQL) : rien n'a été touché. */
+export class AccountSchemaOutdatedError extends Error {
+  constructor(readonly missing: string[]) {
+    super(`Base en retard sur le code, suppression de compte refusée : ${missing.slice(0, 5).join(", ")}`);
+    this.name = "AccountSchemaOutdatedError";
+  }
+}
+
+/**
+ * Toutes les tables et colonnes attendues par le code existent. Sinon la transaction échouerait APRÈS la suppression des fichiers,
+ * irréversible : le compte resterait, sans sa bannière ni ses photos.
+ */
+async function assertSchemaUpToDate(): Promise<void> {
+  const rows = await prisma.$queryRaw<{ name: string }[]>`SELECT table_name || '.' || column_name AS "name" FROM information_schema.columns WHERE table_schema = current_schema()`;
+  const present = new Set(rows.map((row) => row.name));
+  const missing = Prisma.dmmf.datamodel.models.flatMap((model) =>
+    model.fields
+      .filter((field) => field.kind === "scalar" || field.kind === "enum")
+      .map((field) => `${model.dbName ?? model.name}.${field.dbName ?? field.name}`)
+      .filter((name) => !present.has(name))
+  );
+  if (missing.length > 0) throw new AccountSchemaOutdatedError(missing);
+}
 
 type DeleteManyDelegate = { deleteMany(args: { where: Record<string, unknown> }): Promise<{ count: number }> };
 
@@ -138,8 +167,7 @@ export async function deleteAccount(
   const lastMemberTeams = await listLastMemberTeams(user.id);
   let dissolvedTeams: LastMemberTeam[] = [];
 
-  // Migration du journal absente : l'erreur Prisma remonte ICI, avant toute suppression de fichier.
-  await prisma.accountDeletionLog.findFirst({ select: { id: true } });
+  await assertSchemaUpToDate();
 
   // Annonces « recherche de joueurs » relayées sur le forum (D3) : leurs fils sont SUPPRIMÉS par la file (événement portant le fil, la ligne
   // disparaît juste après). Aucun appel Discord ici. Échec RÉESSAYABLE de la mise en file = refus, base intacte ; échec PERMANENT (aucun
@@ -148,11 +176,10 @@ export async function deleteAccount(
     throw new AccountBlobUnavailableError("Suppression des fils du forum impossible pour le moment : réessaie dans un instant.");
   }
 
-  // Fichiers d'abord : un échec ici laisse la base intacte (la personne peut réessayer). Les fichiers déjà supprimés
-  // ne gênent pas une nouvelle tentative.
+  // Rôles Discord de rang et de grade (E04) à retirer : lus ici, jamais dans la transaction (un journal illisible l'annulerait).
+  const rankRoleErasures = await readRankRoleErasures(user.id);
+
   const blobs = await collectBlobs(user, blobOps);
-  await blobOps.deletePublic(blobs.publicUrls);
-  await blobOps.deletePrivate(blobs.privatePaths);
 
   const needles = scrubNeedles(user);
   const tombstoneId = tombstoneDiscordId(user.id);
@@ -164,18 +191,38 @@ export async function deleteAccount(
         if (count > 0) counts[key] = (counts[key] ?? 0) + count;
       };
 
-      // Verrou des communautés où la personne est OWNER, puis contrôle autoritaire (deux OWNER qui se suppriment en même temps).
+      // Double envoi : le second attend ici puis voit le compte déjà anonymisé (ni fichiers, ni seconde ligne au journal).
+      const [locked] = await tx.$queryRaw<Array<{ discordId: string }>>`SELECT "discordId" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`;
+      if (isTombstoneDiscordId(locked.discordId)) return null;
+
+      // Verrou des communautés où la personne est OWNER et de leurs propriétaires, puis contrôle autoritaire : un autre
+      // OWNER qui se supprime ou qui part attend la fin de cette suppression.
       const ownerRows = await tx.membership.findMany({ where: { userId: user.id, role: "OWNER", status: "ACTIVE" }, select: { communityId: true } });
       if (ownerRows.length > 0) {
-        await tx.$queryRaw`SELECT "id" FROM "Community" WHERE "id" IN (${Prisma.join(ownerRows.map((row) => row.communityId))}) FOR UPDATE`;
+        const owned = Prisma.join(ownerRows.map((row) => row.communityId));
+        await tx.$queryRaw`SELECT "id" FROM "Community" WHERE "id" IN (${owned}) FOR NO KEY UPDATE`;
+        await tx.$queryRaw`SELECT "id" FROM "Membership" WHERE "communityId" IN (${owned}) AND "role" = 'OWNER' ORDER BY "id" FOR UPDATE`;
         const sole = await soleOwnerCommunities(tx, user.id);
         if (sole.length > 0) throw new RefusedLastOwner(sole);
       }
+
+      // Fichiers : irréversibles, donc seulement une fois les refus écartés. Un échec annule la transaction (base intacte).
+      await blobOps.deletePublic(blobs.publicUrls);
+      await blobOps.deletePrivate(blobs.privatePaths);
 
       // D5 : verrou de la ligne d'équipe, recomptage des autres membres actifs et des blocages ; jamais de refus (droit à l'effacement).
       const emptied = await dissolveEmptiedTeams(tx, user.id, lastMemberTeams);
       dissolvedTeams = emptied.dissolved;
       add("CommunityTeamMember.dissolved", emptied.removed);
+      add("CommunityTeam.captainId", await handOverDeletedCaptaincies(tx, user.id, now));
+
+      // Verrou des appartenances AVANT toute suppression : sans lui, un échange de cartes accepté au même instant s'interbloquait avec
+      // l'effacement (et c'est parfois la suppression du compte qui échouait). L'autre écriture finit d'abord, les suivantes ne voient plus la personne.
+      await tx.$queryRaw`SELECT "userId" FROM "Membership" WHERE "userId" = ${user.id} FOR UPDATE`;
+
+      // Verrou des appartenances AVANT toute suppression : sans lui, un échange de cartes accepté au même instant s'interbloquait avec
+      // l'effacement (et c'est parfois la suppression du compte qui échouait). L'autre écriture finit d'abord, les suivantes ne voient plus la personne.
+      await tx.$queryRaw`SELECT "userId" FROM "Membership" WHERE "userId" = ${user.id} FOR UPDATE`;
 
       // Livraisons Discord en file ou passées vers la personne (identifiants de MP), jamais envoyées au compte anonymisé.
       add("NotificationDelivery.recipientKey", (await tx.notificationDelivery.deleteMany({ where: { recipientKey: `user:${user.id}` } })).count);
@@ -220,10 +267,13 @@ export async function deleteAccount(
       add("XpAdjustment.adminName", await tx.$executeRaw`UPDATE "XpAdjustment" SET "adminName" = ${ANONYMOUS_NAME} WHERE "adminId" = ${user.id}`);
 
       // Pseudo et identifiant Discord cités dans les textes d'AUTRES lignes (notifications reçues par d'autres membres, etc.).
-      for (const { table, columns } of TEXT_SCRUB_COLUMNS) {
+      for (const { table, columns, max } of TEXT_SCRUB_COLUMNS) {
         for (const column of columns) {
           for (const needle of needles) {
-            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME}) WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
+            const replaced = Prisma.sql`replace(${Prisma.raw(`"${column}"`)}, ${needle}, ${ANONYMOUS_NAME})`;
+            const limit = max?.[column];
+            const value = limit ? Prisma.sql`left(${replaced}, ${limit}::int)` : replaced;
+            const count = await tx.$executeRaw`UPDATE ${Prisma.raw(`"${table}"`)} SET ${Prisma.raw(`"${column}"`)} = ${value} WHERE position(${needle} in ${Prisma.raw(`"${column}"`)}) > 0`;
             add(`${table}.${column}`, count);
           }
         }
@@ -243,6 +293,10 @@ export async function deleteAccount(
         }
       }
 
+      // Rôles Discord de rang et de grade (E04) : retrait mis en file tant que l'identifiant Discord est connu ; annulé avec la transaction. Placé
+      // après la neutralisation des JSON : cet événement garde l'identifiant jusqu'au retrait (30 jours au plus), puis l'efface. Aucune lecture du journal ici.
+      add("NotificationEvent.rankRoleErasure", await enqueueRankRoleErasures(user, rankRoleErasures, tx));
+
       // La ligne User devient un compte anonymisé : jamais supprimée (les contenus collectifs conservés la référencent).
       await tx.user.update({ where: { id: user.id }, data: tombstoneUserData(user.id, now) });
 
@@ -255,7 +309,9 @@ export async function deleteAccount(
     throw error;
   });
 
+  if (summary === null) return { status: "already_deleted" };
   if (summary instanceof RefusedLastOwner) return { status: "refused", reason: "last_owner", communities: summary.communities };
+  await enqueueLateRankRoleErasures(user, rankRoleErasures);
   // Équipes réellement dissoutes : journal puis suppression des salons par la file (jamais d'appel Discord ici ; échecs journalisés, rattrapés par le balayage).
   await recordAndRequestDissolvedTeams(user.id, dissolvedTeams);
   logger.info("account-deletion", "Account anonymized.", { userId: user.id, tables: Object.keys(summary).length });

@@ -21,7 +21,7 @@ describe("AuraLayer", () => {
       unmount();
       return shape;
     });
-    expect(new Set(drawings).size).toBe(24); // des formes différentes, pas seulement des couleurs
+    expect(new Set(drawings).size).toBe(AURAS.length); // des formes différentes, pas seulement des couleurs
   });
 
   it.each([null, undefined, "", "frame-champion", "aura-inconnue"])("%s : ne rend rien", (id) => {
