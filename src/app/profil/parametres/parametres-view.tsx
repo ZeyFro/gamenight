@@ -75,11 +75,11 @@ const UPLOAD_FEEDBACK: Record<string, { text: string; className: string }> = {
     className: "bg-destructive/10 text-destructive",
   },
   desactive: {
-    text: "Upload désactivé : BLOB_READ_WRITE_TOKEN n'est pas configuré côté serveur. Contacte l'admin, ou utilise l'onglet URL.",
+    text: "L’envoi de fichiers n’est pas disponible pour l’instant. Colle plutôt le lien d’une image, ou préviens un administrateur.",
     className: "bg-warning/10 text-warning",
   },
   echec: {
-    text: "Une erreur est survenue pendant l'enregistrement, réessaie.",
+    text: "L’enregistrement n’a pas marché. Recharge la page puis réessaie.",
     className: "bg-destructive/10 text-destructive",
   },
 };

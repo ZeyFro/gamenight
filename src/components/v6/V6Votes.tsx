@@ -28,7 +28,7 @@ export function V6Votes({ proposals, open }: { proposals: HomeProposal[]; open: 
       form.set("voted", String(voted));
       try {
         const result = await toggleVote(form);
-        if (!result.ok) toast.error(result.error === RATE_LIMIT_ERROR_KEY ? RATE_LIMIT_MESSAGE : "Une erreur est survenue.");
+        if (!result.ok) toast.error(result.error === RATE_LIMIT_ERROR_KEY ? RATE_LIMIT_MESSAGE : "Ça n’a pas marché. Recharge la page puis réessaie.");
         // L'action refuse en silence un vote clos entre-temps : l'écran reprend l'état du serveur. Pas après une panne : hors ligne,
         // `refresh` recharge toute la page et la perd.
         startTransition(() => router.refresh());

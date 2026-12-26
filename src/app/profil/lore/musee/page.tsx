@@ -38,7 +38,7 @@ export default async function CommunityMuseumPage({ searchParams }: { searchPara
     {result.canModerate && <Card><h2 className="mb-3 font-semibold">Ajouter un souvenir</h2><form action={saveHighlightAction} className="flex flex-col gap-3">
       <input type="hidden" name="communityId" value={result.communityId} /><input type="hidden" name="creationKey" value={randomUUID()} /><Fields /><Button type="submit">Publier</Button>
     </form></Card>}
-    {result.items.length === 0 && <p className="text-sm text-muted">Aucun souvenir sur cette page. À vous d’écrire le premier !</p>}
+    {result.items.length === 0 && <p className="text-sm text-muted">Aucun souvenir sur cette page. À toi d’écrire le premier !</p>}
     {result.items.map(item => <Card key={item.id} className="flex flex-col gap-3">
       <h2 className="font-semibold">{item.kind === "FAME" ? "🏆" : "🙈"} {item.title}</h2>
       <p className="whitespace-pre-wrap text-sm text-muted">{item.description}</p>

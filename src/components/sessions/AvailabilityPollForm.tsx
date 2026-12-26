@@ -63,7 +63,7 @@ export function AvailabilityPollForm({ participants, minDate }: { participants: 
     <section className="flex flex-col gap-3" aria-labelledby="poll-options-title">
       <div>
         <h2 id="poll-options-title" className="font-semibold">Créneaux à comparer</h2>
-        <p className="text-xs text-muted">Les disponibilités enregistrées peuvent guider votre choix, mais elles ne répondent jamais à la place des participants.</p>
+        <p className="text-xs text-muted">Les disponibilités enregistrées peuvent guider ton choix, mais elles ne répondent jamais à la place des participants.</p>
       </div>
       {options.map((option, index) => <fieldset key={option.id} className="grid grid-cols-1 gap-2 rounded-xl border border-border p-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
         <legend className="px-1 text-xs text-muted">Option {index + 1}</legend>
