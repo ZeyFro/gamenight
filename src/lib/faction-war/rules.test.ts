@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  countContributions, FACTION_DAILY_CAP, factionRewards, factionScore, factionTier, factionWarPeriod, livingFactions, rankFactions, ropePosition, winningFactions,
+  countContributions, FACTION_DAILY_CAP, factionDaysLeft, factionRewards, factionScore, factionTier, factionWarPeriod, livingFactions, rankFactions, ropePosition, winningFactions,
   type FactionEvent, type FactionSource, type FactionStint,
 } from "./rules";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
@@ -163,4 +163,12 @@ describe("une famille de 10 ne bat pas d'office une famille de 3", () => {
     expect(result.small).toBeGreaterThan(95);
     expect(result.bigByTotal).toBeGreaterThan(50);
   }, 60_000);
+});
+
+describe("compteur de jours", () => {
+  it("#1081 : 31 jours le 1er octobre juste après minuit (le mois du passage à l'heure d'hiver), 1 le dernier soir", () => {
+    const { endAt } = factionWarPeriod(at("2026-10-15T12:00:00Z"));
+    expect(factionDaysLeft(endAt, at("2026-09-30T22:30:00Z"))).toBe(31); // 1er octobre, 0 h 30 à Paris
+    expect(factionDaysLeft(endAt, at("2026-10-31T22:30:00Z"))).toBe(1); // 31 octobre, 23 h 30 à Paris
+  });
 });

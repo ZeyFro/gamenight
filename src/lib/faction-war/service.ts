@@ -9,7 +9,7 @@ import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
 import { computeFactionWar } from "./activity";
 import { isFactionWarEnabled } from "./config";
-import { factionWarPeriod, type Faction, type FactionSource, type FactionStanding } from "./rules";
+import { factionDaysLeft, factionWarPeriod, type Faction, type FactionSource, type FactionStanding } from "./rules";
 
 /** Joueurs nommés dans le classement d'un camp. */
 export const FACTION_CAMP_LIMIT = 5;
@@ -70,7 +70,7 @@ export async function readFactionWar({ userId, communityId }: { userId: string; 
   if (!current) return screen;
 
   const { contributions, standings } = await computeFactionWar(prisma, communityId, current, now);
-  screen.war = { name: period.name, endAt: current.endAt, daysLeft: Math.ceil((current.endAt.getTime() - now.getTime()) / 86_400_000), standings };
+  screen.war = { name: period.name, endAt: current.endAt, daysLeft: factionDaysLeft(current.endAt, now), standings };
   screen.me = {
     points: contributions.byMember.get(userId) ?? 0, today: contributions.onDay(userId, getTowerParisDayKey(now)),
     campPoints: 0, rank: null,
