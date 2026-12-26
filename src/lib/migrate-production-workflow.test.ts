@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
@@ -22,6 +22,15 @@ describe("workflow Migrations Production", () => {
 
   it("sérialise les exécutions sans annuler celle en cours", () => {
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  });
+
+  it("aucun workflow de la même file ne peut remplacer une migration en attente (#1091)", () => {
+    const shared = readdirSync(".github/workflows")
+      .map((file) => ({ file, concurrency: require("js-yaml").load(readFileSync(`.github/workflows/${file}`, "utf8")).concurrency }))
+      .filter(({ concurrency }) => concurrency?.group === "migrate-production");
+    expect(shared.length).toBeGreaterThanOrEqual(2);
+    // Sans `queue: max`, GitHub ne garde qu'un run en attente par groupe et annule le précédent.
+    expect(shared.filter(({ concurrency }) => concurrency.queue !== "max").map(({ file }) => file)).toEqual([]);
   });
 
   it("lit le secret dédié et refuse l'URL poolée", () => {
