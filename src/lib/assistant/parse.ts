@@ -34,6 +34,11 @@ const QUESTION = /\b(comment|pourquoi|c est quoi|qu est ce|a quoi (sert|servent)
 /** Modifier ou annuler n'est jamais une création. */
 const MANAGE = /\b(annul|supprim|quitt|modifi|deplac|report|decal|chang)\w*/;
 const LISTING = /\b(voir|liste|mes|prochaines?|affiche\w*) (mes |les |des )?(soirees?|sessions?)\b/;
+/** « avec tout le monde », « invite mes potes » : personne n'est coché tout seul, il faut le dire. */
+const WHOLE_GROUP = /\b(tout le monde|toute l equipe|toute la (team|famille|bande)|(avec|invite\w*) (tous|toutes|l equipe|la team|la famille|la bande|(les|mes|nos) (potes|amis|copains|membres|joueurs|autres|gens)))\b/;
+/** « ne crée pas de soirée », « pas de soirée » : la demande est refusée, rien ne doit être créé. */
+const MAKE = "(?:cree\\w*|organis\\w+|planifi\\w+|prepar\\w+|programm\\w+|prevoi\\w*|lance\\w*)";
+const DO_NOT_CREATE = new RegExp(String.raw`\b(?:pas|aucune) (?:de |d )?(?:nouvelle )?(?:soiree|session)\b|\b(?:ne|n) (?:surtout )?(?:(?:pas|rien|jamais) (?:\w+ )?${MAKE}|${MAKE} (?:surtout )?(?:pas|rien|jamais|aucune?))\b`);
 const CREATE = /\b(soirees?|sessions?|parties?|organis\w+|planifi\w+|prevo\w+|prepar\w+|programm\w+|cree\w*|invit\w+|on joue|jouer|on fait)\b/;
 
 export function parseRequest(raw: string, now: Date, games: readonly AssistantGame[], members: readonly AssistantMember[]): ParsedRequest {
@@ -84,6 +89,8 @@ export function parseRequest(raw: string, now: Date, games: readonly AssistantGa
   if (people.unknown.length) notes.push(`Je ne trouve pas ${people.unknown.map((name) => `« ${name.slice(0, 32)} »`).join(", ")} parmi les joueurs de ton serveur.`);
   questions.push(...when.questions.map((question) => ({ kind: "when" as const, ...question })));
   notes.push(...when.notes);
+  if (WHOLE_GROUP.test(text)) notes.push("Je ne sais pas inviter tout un groupe : choisis les personnes une à une.");
+  if (DO_NOT_CREATE.test(text)) notes.push("Tu as écrit de ne pas créer : je ne crée rien.");
   return { intent, playerCount, unknownNames: people.unknown, excludedIds: people.excludedIds, excludedGameIds: [...refusedGames.keys()], text, draft: { gameId, date: when.date, time: when.time, guestIds: people.ids, questions, notes } };
 }
 
