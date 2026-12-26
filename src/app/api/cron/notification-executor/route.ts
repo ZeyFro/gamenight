@@ -7,7 +7,7 @@ import { verifyCronRequest } from "@/lib/cron-auth";
 import { runExecutorBatch } from "@/lib/notification-executor";
 import { DISPATCH_RESOLVER } from "@/lib/notification-dispatch";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
-import { isExclusiveUnlockEnabled } from "@/lib/tcg/exclusive-unlocks";
+import { isExclusiveUnlockEnabled } from "@/lib/tcg/config";
 
 /**
  * `maxDuration` EXPLICITE de 60s, volontairement plus bas que le défaut
