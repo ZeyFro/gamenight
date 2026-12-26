@@ -25,6 +25,7 @@ export const SENSITIVE_OPERATIONS = [
   "discord.rank_roles_sync", "discord.rank_roles_rollback", "discord.rank_role_member",
   "team.dissolve",
   "idea.status", "idea.hide",
+  "cards.trade_report_close",
   "admin.badges", "admin.game_roles", "admin.free_games", "admin.game_stats", "admin.messages", "admin.superlatives",
   "tower.admin_assign", "tower.admin_retire",
   "tower.irregular_grant", "tower.irregular_revoke", "tower.participant_confirm",
