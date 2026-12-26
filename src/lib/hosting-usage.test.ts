@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { DEFAULT_STORAGE_LIMIT_BYTES, evaluateHostingUsage, isHostingAlertEnabled, levelForPercent } from "./hosting-usage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_STORAGE_LIMIT_BYTES,
+  evaluateHostingUsage,
+  isComputeMeasureEnabled,
+  isHostingAlertEnabled,
+  levelForPercent,
+  readNeonComputeSeconds,
+} from "./hosting-usage";
 
 describe("HOSTING_ALERT_ENABLED", () => {
   it("n'est actif que pour la valeur exacte « true »", () => {
@@ -43,5 +50,55 @@ describe("evaluateHostingUsage", () => {
   });
   it("rappelle que le temps de calcul Neon se relève à la main", () => {
     expect(evaluateHostingUsage({ storageBytes: 1 }, {}).manual.join(" ")).toContain("Temps de calcul Neon");
+  });
+});
+
+describe("temps de calcul Neon", () => {
+  const env = { HOSTING_COMPUTE_ENABLED: "true", NEON_API_URL: "https://api.exemple.invalid/v2/", NEON_API_KEY: "CLE-FICTIVE", NEON_PROJECT_ID: "projet-fictif-123" };
+  afterEach(() => vi.unstubAllGlobals());
+  const repondre = (status: number, body: unknown) => {
+    const appel = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal("fetch", appel);
+    return appel;
+  };
+
+  it("éteint par défaut, incomplet sans chacune des variables, et jamais sur le serveur maison", () => {
+    expect(isComputeMeasureEnabled(env)).toBe(true);
+    for (const autre of [{}, { ...env, HOSTING_COMPUTE_ENABLED: "1" }, { ...env, NEON_API_URL: "" }, { ...env, NEON_API_KEY: "" }, { ...env, NEON_PROJECT_ID: "" }, { ...env, DATABASE_DRIVER: "native" }]) {
+      expect(isComputeMeasureEnabled(autre)).toBe(false);
+    }
+    expect(evaluateHostingUsage({ storageBytes: 1 }, {}).metrics).toHaveLength(1);
+  });
+  it("lit compute_time_seconds du projet, avec la clé en en-tête seulement", async () => {
+    const appel = repondre(200, { project: { compute_time_seconds: 4321 } });
+    expect(await readNeonComputeSeconds(env)).toBe(4321);
+    const [url, init] = appel.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.exemple.invalid/v2/projects/projet-fictif-123");
+    expect(init.method ?? "GET").toBe("GET");
+    expect(init.signal).toBeDefined();
+  });
+  it("refus ou réponse inattendue : erreur sans la clé", async () => {
+    for (const [status, body] of [[401, {}], [200, {}], [200, { project: { compute_time_seconds: "12" } }]] as const) {
+      repondre(status, body);
+      await expect(readNeonComputeSeconds(env)).rejects.toThrow(/^API Neon/);
+    }
+  });
+  it("adresse sans https ou projet mal formé : la clé n'est envoyée nulle part", async () => {
+    const appel = repondre(200, {});
+    await expect(readNeonComputeSeconds({ ...env, NEON_API_URL: "http://api.exemple.invalid" })).rejects.toThrow("https");
+    await expect(readNeonComputeSeconds({ ...env, NEON_PROJECT_ID: "../x" })).rejects.toThrow("mal formé");
+    expect(appel).not.toHaveBeenCalled();
+  });
+  // #1154 : fetch recopiait la clé dans son message d'erreur.
+  it("clé mal collée : refusée sans être recopiée ni envoyée", async () => {
+    const appel = repondre(200, {});
+    const erreur = await readNeonComputeSeconds({ ...env, NEON_API_KEY: "CLE-FIC\nTIVE" }).catch((e: Error) => e.message);
+    expect(erreur).toContain("NEON_API_KEY mal formée");
+    expect(erreur).not.toContain("CLE-FIC");
+    expect(appel).not.toHaveBeenCalled();
+  });
+  it("la limite se corrige par variable", () => {
+    const report = evaluateHostingUsage({ storageBytes: 1, computeSeconds: 3600 }, { ...env, HOSTING_COMPUTE_LIMIT_CU_HOURS: "2" });
+    expect(report.metrics[1]).toMatchObject({ limit: 7200, percent: 50 });
   });
 });
