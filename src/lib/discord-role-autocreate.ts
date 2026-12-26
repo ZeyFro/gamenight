@@ -1,3 +1,4 @@
+import { reservedSystemRoleIds } from "@/lib/discord-role-reserved-ids";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { scopedPrisma } from "@/lib/community-scoped-client";
@@ -14,6 +15,7 @@ import {
 import {
   DEFAULT_MAX_GUILD_ROLES,
   exactRoleMatches,
+  isReservedRoleName,
   isSensitiveRole,
   queryKey,
   type GuildRoleSummary,
@@ -370,6 +372,7 @@ export async function runRoleCreationAction(
     if (!request) return definitive("Demande de rôle introuvable.");
     if (request.status === "FAILED") return done;
 
+    if (isReservedRoleName(request.name)) return fail("sensitive", "Nom de rôle réservé : jamais créé ni attribué.");
     let roleId = request.roleId;
     if (!roleId) {
       const listed = await api.listRoles(request.guildId);
@@ -377,7 +380,7 @@ export async function runRoleCreationAction(
       const roles = listed.data.roles;
       const existing = exactRoleMatches(roles, request.name);
       if (existing.length > 0) {
-        if (isSensitiveRole(existing[0])) return fail("sensitive", "Rôle existant sensible : jamais attribué.");
+        if (isSensitiveRole(existing[0]) || (await reservedSystemRoleIds(input.communityId)).has(existing[0].id)) return fail("sensitive", "Rôle existant sensible : jamais attribué.");
         roleId = existing[0].id;
       } else {
         if (roleCapacity(roles.length, roleCreationCap()) === "full") {
