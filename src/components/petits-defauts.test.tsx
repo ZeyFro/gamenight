@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/potes/friends-actions", () => ({ cancelFriendRequestAction: vi.fn(), respondFriendRequestAction: vi.fn(), sendFriendRequestAction: vi.fn() }));
+vi.mock("@/app/potes/friends-actions", () => ({ cancelFriendRequestAction: vi.fn(), removeFriendAction: vi.fn(), respondFriendRequestAction: vi.fn(), sendFriendRequestAction: vi.fn() }));
 vi.mock("@/app/potes/favorites-actions", () => ({ addPoteFavoriteAction: vi.fn() }));
 vi.mock("@/app/sessions/actions/results", () => ({ submitSessionResultsAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/wishlist" }));
@@ -22,9 +22,9 @@ describe("quatre petits défauts (#1206)", () => {
     expect(screen.getByRole("navigation").scrollLeft).toBe(539 + 50 - 195);
   });
 
-  it("un ami porte « Ami » sur le bouton, pas « Ajouter »", () => {
+  it("un ami est marqué « Déjà ami », pas « Ajouter »", () => {
     render(<FriendsPanel incoming={[]} outgoing={[]} directory={{ query: "Me", page: 1, pageCount: 1, pageSize: 20, total: 1, hits: [{ id: "u", name: "Melah", avatar: null, discordId: "d", relation: "friend", favorite: false }] }} />);
-    expect(screen.getByRole("button", { name: "Ami" })).toHaveProperty("disabled", true);
+    expect(screen.getByText("Déjà ami")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ajouter" })).toBeNull();
   });
 
