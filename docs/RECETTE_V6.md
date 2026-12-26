@@ -12,13 +12,13 @@
 
 **État au 26 décembre 2026.** La base est bloquée jusqu'au 1er janvier et aucune PR n'est fusionnée. Les essais commencent donc après le retour de la base. « Sur main » veut dire que le code est déjà fusionné : il reste à vérifier l'interrupteur dans Vercel. Un interrupteur s'allume avec la valeur `true`, puis un redéploiement. Les écrans V6 demandent toujours `V6_ENABLED` et `NEW_DESIGN_ENABLED`.
 
-**Colonne « Où ».** « déjà simulé dans Docker » : une partie est rejouée automatiquement avec de fausses données, ton essai reste à faire. « à voir sur le vrai site » : la simulation ne prouve rien (vrai Discord, vrai Steam, téléphone, goût visuel, ou ton serveur pour le bloc H). **[à confirmer]** : l'environnement Docker est encore en construction, cette simulation n'est pas encore prouvée.
+**Colonne « Où ».** « déjà simulé dans Docker » : une partie est rejouée automatiquement avec de fausses données, ton essai reste à faire. « à voir sur le vrai site » : la simulation ne prouve rien (vrai Discord, vrai Steam, téléphone, goût visuel, ou ton serveur pour le bloc H). **[à confirmer]** : l'essai automatique n'est pas encore écrit, donc rien n'est prouvé.
 
 ## Les 44 lignes en un coup d'œil
 
 | Ligne | Mode | Où | PR nécessaire | Interrupteur | Résultat |
 |---|---|---|---|---|---|
-| E01 Deux compteurs d'XP | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `PROFILE_CUSTOMIZATION_ENABLED` | ☐ |
+| E01 Deux compteurs d'XP | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `PROFILE_CUSTOMIZATION_ENABLED` | ☐ |
 | E02 Rangs de la Tour (étages) | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `TOWER_CHALLENGES_ENABLED` | ☐ |
 | E03 Grades GameNight (XP) | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `V6_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
 | E04 Affichage Discord des rangs et grades | Sur Discord | à voir sur le vrai site | #1041 | `DISCORD_RANK_ROLES_ENABLED`, `DISCORD_RANK_ROLES_MODE`, `DISCORD_RANK_ROLES_MAP` | ☐ |
@@ -26,41 +26,41 @@
 | R01 XP en jouant seul | En jouant vraiment | à voir sur le vrai site | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R02 Partie détectée (Steam) | En jouant vraiment | à voir sur le vrai site | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R03 Partie détectée (vocal Discord) | En jouant vraiment | à voir sur le vrai site | #1057 | `VOICE_PRESENCE_ENABLED` + `VOICE_PARTY_ENABLED` | ☐ |
-| R04 Soirée validée = bonus | À deux comptes | [à confirmer] déjà simulé dans Docker | aucune (sur main) | aucun | ☐ |
+| R04 Soirée validée = bonus | À deux comptes | déjà simulé dans Docker | aucune (sur main) | aucun | ☐ |
 | R05 Anti-abus | En jouant vraiment | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R06 Confidentialité | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `STEAM_PLAY_XP_ENABLED` | ☐ |
 | R07 Notifications | Sur Discord | à voir sur le vrai site | aucune (sur main) | `DISCORD_NOTIFS_COMMAND_ENABLED` ; pour l'accueil : `TOWER_ONBOARDING_PANEL_ENABLED` | ☐ |
-| R08 Missions | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `MISSIONS_ENABLED` + `V6_ENABLED` ; coffres : `TCG_ENABLED` | ☐ |
-| R09 Affinité entre potes | À deux comptes | [à confirmer] déjà simulé dans Docker | #1062 (après #1049) | `POTE_AFFINITY_ENABLED` ; `FRIEND_CARD_ENABLED` + `POTES_FRIENDS_ENABLED` | ☐ |
-| R10 Chatbot GameNight | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1046 | `ASSISTANT_ENABLED` + `V6_ENABLED` | ☐ |
-| R11 Équipe devient Famille | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `DISCORD_FAMILLE_COMMAND_ENABLED` pour Discord | ☐ |
+| R08 Missions | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `MISSIONS_ENABLED` + `V6_ENABLED` ; coffres : `TCG_ENABLED` | ☐ |
+| R09 Affinité entre potes | À deux comptes | déjà simulé dans Docker | #1062 (après #1049) | `POTE_AFFINITY_ENABLED` ; `FRIEND_CARD_ENABLED` + `POTES_FRIENDS_ENABLED` | ☐ |
+| R10 Chatbot GameNight | Seul, au navigateur | déjà simulé dans Docker | #1046 | `ASSISTANT_ENABLED` + `V6_ENABLED` | ☐ |
+| R11 Équipe devient Famille | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `DISCORD_FAMILLE_COMMAND_ENABLED` pour Discord | ☐ |
 | T01 26 jeux, 30 cartes par jeu | Seul, au navigateur (hors périmètre) | à voir sur le vrai site | #1036 pour Minecraft, en tout dernier | `TCG_ENABLED` | ☐ |
 | T02 6 raretés | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `TCG_ENABLED` + `V6_ENABLED` | ☐ |
 | T03 Design des cartes | Seul, au navigateur (hors périmètre) | à voir sur le vrai site | aucune | aucun | ☐ |
-| T04 Obtenir des cartes | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1042, puis #1044 | `TCG_ENABLED` + `V6_ENABLED` | ☐ |
-| T05 Doublons | À deux comptes | [à confirmer] déjà simulé dans Docker | #1042, #1044 et #1058 | `TCG_ENABLED` ; échanges : `CARD_TRADES_ENABLED` + `POTES_FRIENDS_ENABLED` | ☐ |
-| T06 Usages des cartes | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `TCG_ENABLED` + `TCG_USAGES_ENABLED` | ☐ |
+| T04 Obtenir des cartes | Seul, au navigateur | déjà simulé dans Docker | #1042, puis #1044 | `TCG_ENABLED` + `V6_ENABLED` | ☐ |
+| T05 Doublons | À deux comptes | déjà simulé dans Docker | #1042, #1044 et #1058 | `TCG_ENABLED` ; échanges : `CARD_TRADES_ENABLED` + `POTES_FRIENDS_ENABLED` | ☐ |
+| T06 Usages des cartes | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `TCG_ENABLED` + `TCG_USAGES_ENABLED` | ☐ |
 | T07 Ouverture de booster | Seul, au navigateur | à voir sur le vrai site | #1060 | `TCG_ENABLED` + `BOOSTER_SPECTACLE_ENABLED` | ☐ |
 | T08 Cartes sur Discord | Sur Discord | à voir sur le vrai site | aucune (sur main) | `TCG_ENABLED` + `DISCORD_CARTES_COMMAND_ENABLED` ; annonce : `TCG_RARE_PULL_ANNOUNCE_ENABLED` | ☐ |
 | T09 Contenu du catalogue | Seul, au navigateur (hors périmètre) | à voir sur le vrai site | aucune | aucun | ☐ |
-| V01 Les nouveautés | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1037 pour l'annonce Discord | `WHATS_NEW_WINDOW_ENABLED` + `V6_ENABLED` ; annonce : `APP_UPDATE_ANNOUNCE_ENABLED` | ☐ |
-| V02 Boîte à idées | À deux comptes | [à confirmer] déjà simulé dans Docker | #1034 | `IDEA_BOX_ENABLED` + `V6_ENABLED` | ☐ |
-| V03 Boutique tournante | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `SHOP_ROTATION_ENABLED` + `V6_ENABLED` | ☐ |
-| V04 Cabine d'essayage | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `PROFILE_CUSTOMIZATION_ENABLED` + `V6_ENABLED` | ☐ |
-| V05 Cosmétiques de profil | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1061 | `PROFILE_HIGHLIGHTS_ENABLED` + `V6_ENABLED` | ☐ |
+| V01 Les nouveautés | Seul, au navigateur | déjà simulé dans Docker | #1037 pour l'annonce Discord | `WHATS_NEW_WINDOW_ENABLED` + `V6_ENABLED` ; annonce : `APP_UPDATE_ANNOUNCE_ENABLED` | ☐ |
+| V02 Boîte à idées | À deux comptes | déjà simulé dans Docker | #1034 | `IDEA_BOX_ENABLED` + `V6_ENABLED` | ☐ |
+| V03 Boutique tournante | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `SHOP_ROTATION_ENABLED` + `V6_ENABLED` | ☐ |
+| V04 Cabine d'essayage | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `PROFILE_CUSTOMIZATION_ENABLED` + `V6_ENABLED` | ☐ |
+| V05 Cosmétiques de profil | Seul, au navigateur | déjà simulé dans Docker | #1061 | `PROFILE_HIGHLIGHTS_ENABLED` + `V6_ENABLED` | ☐ |
 | V06 Thèmes de l'app | Seul, au navigateur | à voir sur le vrai site | #1060 | `APP_THEMES_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
 | V07 Récompenses de la Tour | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1049 | `TOWER_COSMETICS_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` + `TOWER_CHALLENGES_ENABLED` + `NOTIFICATION_EXECUTOR_ENABLED` | ☐ |
 | V08 Grades XP qui ouvrent la boutique | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1054 (après #1049) | `GRADE_SHELVES_ENABLED` + `PROFILE_CUSTOMIZATION_ENABLED` | ☐ |
 | V09 Progression plus rapide | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `V6_ENABLED` + `NEW_DESIGN_ENABLED` | ☐ |
-| S01 Pass de saison gratuit | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1049 pour les objets de la saison 1 | `SEASON_PASS_ENABLED` + `V6_ENABLED` | ☐ |
-| S02 Guerre des factions | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | #1047 (et #1048 si tout tourne sur le serveur maison) | `FACTION_WAR_ENABLED` + `V6_ENABLED` | ☐ |
-| S03 Wrapped annuel | Seul, au navigateur | [à confirmer] déjà simulé dans Docker | aucune (sur main) | `YEAR_RECAP_ENABLED` + `V6_ENABLED` | ☐ |
-| J01 Onglet Jeux | À deux comptes | [à confirmer] déjà simulé dans Docker | #1055 | `MINI_GAMES_ENABLED` ; duel : `TCG_ENABLED` | ☐ |
+| S01 Pass de saison gratuit | Seul, au navigateur | déjà simulé dans Docker | #1049 pour les objets de la saison 1 | `SEASON_PASS_ENABLED` + `V6_ENABLED` | ☐ |
+| S02 Guerre des factions | Seul, au navigateur | déjà simulé dans Docker | #1047 (et #1048 si tout tourne sur le serveur maison) | `FACTION_WAR_ENABLED` + `V6_ENABLED` | ☐ |
+| S03 Wrapped annuel | Seul, au navigateur | déjà simulé dans Docker | aucune (sur main) | `YEAR_RECAP_ENABLED` + `V6_ENABLED` | ☐ |
+| J01 Onglet Jeux | À deux comptes | déjà simulé dans Docker | #1055 | `MINI_GAMES_ENABLED` ; duel : `TCG_ENABLED` | ☐ |
 | J02 Achats en argent réel | Seul, au navigateur (hors périmètre) | à voir sur le vrai site | aucune, rien n'est codé | aucun | ☐ |
 | H01 Revue serveur maison | Sur le serveur | à voir sur le vrai site | #1052 et #1053 | aucun | ☐ |
 | H02 Tâches automatiques optimisées | Sur le serveur | à voir sur le vrai site | #1048 (après #1041, #1043 et #1047) | `TACHES_SERVEUR_ENABLED` | ☐ |
 | H03 Configuration du serveur maison | Sur le serveur | à voir sur le vrai site | #1045, #1052 et #1053 | `READ_ONLY_MODE` (sur Vercel) | ☐ |
-| H04 Audit rétroactif | Sur le serveur | [à confirmer] déjà simulé dans Docker | audit sur main ; #1052 et #1053 pour l'essai | aucun | ☐ |
+| H04 Audit rétroactif | Sur le serveur | déjà simulé dans Docker | audit sur main ; #1052 et #1053 pour l'essai | aucun | ☐ |
 | H05 Alerte Telegram en cas de panne | Sur le serveur | à voir sur le vrai site | #1052 et #1053 | aucun (réglages dans le fichier `/opt/gn/sonde.env`) | ☐ |
 
 ## Ordre de passage conseillé
@@ -90,7 +90,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (un achat, puis solde et niveau relus)
+**Où :** déjà simulé dans Docker (un achat débite le solde ; la fin de saison remet la progression à zéro et garde le solde)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `PROFILE_CUSTOMIZATION_ENABLED`. Avoir de quoi payer le plus petit objet de la boutique. Pas encore acheté cet objet.
 
@@ -246,7 +246,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** À deux comptes
 
-**Où :** [à confirmer] déjà simulé dans Docker (une soirée votée par deux joueurs et son bonus)
+**Où :** déjà simulé dans Docker (une soirée votée puis terminée, et ses gains d'XP comptés)
 
 **Avant :** PR : aucune (sur main). Interrupteur : aucun. Deux comptes membres du serveur. Note l'XP des deux.
 
@@ -323,7 +323,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (missions, coffres et passage au lendemain)
+**Où :** déjà simulé dans Docker (missions, coffre ouvert une seule fois et passage au lendemain)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `MISSIONS_ENABLED` + `V6_ENABLED` ; coffres : `TCG_ENABLED`.
 
@@ -343,7 +343,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** À deux comptes
 
-**Où :** [à confirmer] déjà simulé dans Docker (deux amis, leurs jeux en commun et leur carte)
+**Où :** déjà simulé dans Docker (une demande d'ami acceptée et la carte d'amitié)
 
 **Avant :** PR : #1062 (après #1049). Interrupteur : `POTE_AFFINITY_ENABLED` ; `FRIEND_CARD_ENABLED` + `POTES_FRIENDS_ENABLED`. Deux comptes, chacun avec des jeux dans sa bibliothèque.
 
@@ -363,7 +363,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (une question puis un brouillon, sans création)
+**Où :** déjà simulé dans Docker (une question, un brouillon puis la soirée créée)
 
 **Avant :** PR : #1046. Interrupteur : `ASSISTANT_ENABLED` + `V6_ENABLED`.
 
@@ -383,7 +383,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (les textes des pages, pas la commande Discord)
+**Où :** déjà simulé dans Docker (les pages et boutons « famille », pas la commande Discord)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `DISCORD_FAMILLE_COMMAND_ENABLED` pour Discord.
 
@@ -459,7 +459,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (achat et ouverture avec de fausses cartes)
+**Où :** déjà simulé dans Docker (achat et ouverture avec de fausses cartes)
 
 **Avant :** PR : #1042, puis #1044. Interrupteur : `TCG_ENABLED` + `V6_ENABLED`. Au moins un jeu de cartes importé, sinon le bouton reste bloqué et dit « Les cartes arrivent bientôt ». Au moins 150 XP de solde.
 
@@ -480,7 +480,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** À deux comptes
 
-**Où :** [à confirmer] déjà simulé dans Docker (recyclage, fabrication et échange entre deux joueurs)
+**Où :** déjà simulé dans Docker (recyclage, fabrication et échange entre deux joueurs)
 
 **Avant :** PR : #1042, #1044 et #1058. Interrupteur : `TCG_ENABLED` ; échanges : `CARD_TRADES_ENABLED` + `POTES_FRIENDS_ENABLED`. Des cartes importées. Deux comptes amis, chacun avec une carte en double.
 
@@ -501,7 +501,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (vitrine et boost avec de fausses cartes)
+**Où :** déjà simulé dans Docker (un boost activé avec de fausses cartes, pas la vitrine)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `TCG_ENABLED` + `TCG_USAGES_ENABLED`. Au moins une carte. Un doublon ou plus pour le boost.
 
@@ -580,7 +580,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (la fenêtre et sa fermeture, pas le message Discord)
+**Où :** déjà simulé dans Docker (la fenêtre reportée par un nouveau membre, pas le message Discord)
 
 **Avant :** PR : #1037 pour l'annonce Discord. Interrupteur : `WHATS_NEW_WINDOW_ENABLED` + `V6_ENABLED` ; annonce : `APP_UPDATE_ANNOUNCE_ENABLED`. La date de la mise à jour doit être réglée dans le code le jour de l'allumage (Claude s'en charge).
 
@@ -599,7 +599,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** À deux comptes
 
-**Où :** [à confirmer] déjà simulé dans Docker (une idée, un soutien, puis la suppression)
+**Où :** déjà simulé dans Docker (une idée, un soutien, puis l'acceptation par l'administrateur)
 
 **Avant :** PR : #1034. Interrupteur : `IDEA_BOX_ENABLED` + `V6_ENABLED`.
 
@@ -618,7 +618,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (le changement du lundi avec une date simulée)
+**Où :** déjà simulé dans Docker (le changement du lundi avec une date simulée)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `SHOP_ROTATION_ENABLED` + `V6_ENABLED`.
 
@@ -636,7 +636,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (un essayage sans achat, rien d'enregistré)
+**Où :** déjà simulé dans Docker (un essayage sans achat, rien d'enregistré)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `PROFILE_CUSTOMIZATION_ENABLED` + `V6_ENABLED`.
 
@@ -652,7 +652,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (statut et badges en vedette)
+**Où :** déjà simulé dans Docker (le statut vu par un ami, pas les badges en vedette)
 
 **Avant :** PR : #1061. Interrupteur : `PROFILE_HIGHLIGHTS_ENABLED` + `V6_ENABLED`.
 
@@ -750,7 +750,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (paliers récupérés et fin de saison simulée)
+**Où :** déjà simulé dans Docker (paliers récupérés et fin de saison simulée)
 
 **Avant :** PR : #1049 pour les objets de la saison 1. Interrupteur : `SEASON_PASS_ENABLED` + `V6_ENABLED`.
 
@@ -770,7 +770,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (une guerre d'un mois avec une date simulée)
+**Où :** déjà simulé dans Docker (une guerre d'un mois avec une date simulée)
 
 **Avant :** PR : #1047 (et #1048 si tout tourne sur le serveur maison). Interrupteur : `FACTION_WAR_ENABLED` + `V6_ENABLED`. Les familles ouvertes sur le serveur. La tâche automatique `faction-war` programmée : sans elle, aucune guerre ne démarre.
 
@@ -788,7 +788,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Seul, au navigateur
 
-**Où :** [à confirmer] déjà simulé dans Docker (une année de soirées et son bilan)
+**Où :** déjà simulé dans Docker (le bilan d'une année simulée)
 
 **Avant :** PR : aucune (sur main). Interrupteur : `YEAR_RECAP_ENABLED` + `V6_ENABLED`.
 
@@ -808,7 +808,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** À deux comptes
 
-**Où :** [à confirmer] déjà simulé dans Docker (le quiz et un duel entre deux joueurs)
+**Où :** déjà simulé dans Docker (le quiz et un duel entre deux joueurs)
 
 **Avant :** PR : #1055. Interrupteur : `MINI_GAMES_ENABLED` ; duel : `TCG_ENABLED`. Pour le duel : deux comptes amis, 3 cartes différentes chacun.
 
@@ -906,7 +906,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 
 **Mode :** Sur le serveur
 
-**Où :** [à confirmer] déjà simulé dans Docker (l'application lancée sans Vercel ni Neon)
+**Où :** déjà simulé dans Docker (l'application lancée sans Vercel ni Neon)
 
 **Avant :** PR : audit sur main ; #1052 et #1053 pour l'essai. Interrupteur : aucun. Application d'essai démarrée sur le serveur (étape 29 du guide).
 
