@@ -14,7 +14,13 @@ const frDate = (value: Date) => new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris",
 }).format(value);
 
-export default async function TowerAppealsPage() {
+const DECIDED: Record<string, string> = {
+  APPEAL_UPHELD: "Refus confirmé, décision enregistrée.",
+  APPEAL_OVERTURNED: "Refus renversé, décision enregistrée sans double récompense.",
+};
+
+export default async function TowerAppealsPage({ searchParams }: { searchParams?: Promise<{ resultat?: string }> }) {
+  const decided = DECIDED[(await searchParams)?.resultat ?? ""];
   const user = await getCurrentUser({ recordActivity: false });
   if (!user) redirect("/");
   const communityId = await resolveActiveCommunityId(user.id);
@@ -37,6 +43,8 @@ export default async function TowerAppealsPage() {
       <h1 className="mt-1 text-3xl font-bold text-foreground">Modération des défis Tower</h1>
       <p className="mt-2 text-sm text-muted">Les dossiers restent conservés. Une preuve en attente peut être archivée à J+30 sans suppression ni récompense automatique.</p>
     </header>
+
+    {decided && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{decided}</p>}
 
     {configuration?.status === "ARBITER_CONFIGURATION" && <Card>
       <h2 className="text-xl font-semibold">Configuration de l’arbitre fixe</h2>
