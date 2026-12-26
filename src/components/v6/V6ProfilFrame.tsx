@@ -17,6 +17,11 @@ const TITLES: Record<string, string> = {
   "/profil/saisons": "Mes saisons",
   "/profil/historique": "Mon historique",
   "/profil/compte": "Mon compte et mes données",
+  "/profil/jeux": "Jeux et rôles",
+  "/profil/roles": "Mes rôles de jeu",
+  "/profil/tierlist": "Mon classement de jeux",
+  "/profil/superlatifs": "Mes récompenses",
+  "/profil/defis": "Mes défis",
 };
 
 interface V6ProfilFrameProps {
