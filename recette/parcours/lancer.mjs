@@ -26,12 +26,14 @@ try {
   for (const largeur of largeurs) for (const theme of themes) {
     console.log(`── ${largeur} px, ${theme}${args.includes("--lent") ? ", connexion lente et processeur ralenti" : ""} ──`);
     redemarrer();
-    for (const { nom, jouer, besoin = [], ...scenario } of choisis) {
+    for (const { nom, jouer, besoin = [], besoins = {}, ...scenario } of choisis) {
       const eteints = besoin.filter((b) => !allume(b));
       if (eteints.length || scenario.si?.() === false) { sans++; console.log(`··  ${nom} : sans objet (${eteints.length ? `${eteints.join(", ")} éteint` : "tout est allumé"})`); continue; }
       semer();
       const atelier = new Atelier(navigateur, { largeur, theme, lent: args.includes("--lent"), continuer: args.includes("--continuer") });
-      atelier.scenario = nom;
+      Object.assign(atelier, { scenario: nom, besoins });
+      const inconnues = Object.keys(besoins).filter((e) => !String(jouer).includes(`"${e}"`));
+      if (inconnues.length) throw new Error(`besoins de « ${nom} » : étapes inconnues ${inconnues.join(", ")}`);
       try { await jouer(atelier); await atelier.etape("les comptes tombent juste en base", async () => egal(await ecarts(), [], "invariants")); } finally { await atelier.fermer(); ok += atelier.bilan.ok; sans += atelier.bilan.sans; ko.push(...atelier.bilan.ko.map((t) => `${largeur} ${theme} : ${t}`)); }
     }
   }

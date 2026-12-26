@@ -110,7 +110,7 @@ export default [
       await jusqua(() => db.tournamentParticipant.findFirst({ where: { tournamentId: t.id, userId: id("melodie") } }), "inscription de Mélodie");
     });
   } },
-  { nom: "tournoi de familles créé par le formulaire", async jouer(a) {
+  { nom: "tournoi de familles créé par le formulaire", besoin: ["TOURNAMENT_TEAMS_ENABLED"], async jouer(a) {
     await a.etape("créer un tournoi de familles", async () => {
       const p = await a.aller("zephyr", "/tournois/equipes");
       await p.locator("#tt-name").fill("Tournoi des clans");

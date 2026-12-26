@@ -60,7 +60,10 @@ export default [
     });
   } },
 
-  { nom: "soirée publique, candidature, annulation", async jouer(a) {
+  { nom: "soirée publique, candidature, annulation", besoins: {
+    "rejoindre une soirée publique depuis la liste": ["SESSION_VISIBILITY_ENABLED"],
+    "candidater puis être accepté": ["SESSION_VISIBILITY_ENABLED"],
+  }, async jouer(a) {
     await a.etape("rejoindre une soirée publique depuis la liste", async () => {
       const p = await a.aller("nox", "/sessions");
       await p.getByRole("button", { name: "Rejoindre" }).first().click();

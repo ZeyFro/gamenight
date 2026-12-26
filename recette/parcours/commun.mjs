@@ -57,6 +57,7 @@ export class Atelier {
     this.pages = new Map();
     this.incidents = [];
     this.attendus = [];
+    this.besoins = {};
     this.bilan = { ok: 0, sans: 0, ko: [] };
     this.scenario = "";
   }
@@ -99,6 +100,8 @@ export class Atelier {
     const reponse = await page.goto(BASE + adresse);
     await page.waitForLoadState("networkidle", { timeout: this.lent ? 30_000 : 6_000 }).catch(() => {});
     if (statut !== null) egal(reponse?.status(), statut, `statut de ${adresse}`);
+    // Une page « introuvable » peut répondre 200 : son écran d'attente est déjà parti.
+    if (statut === 200) verifier(!/a rage quit/.test(await page.locator("body").innerText()), `${adresse} : page introuvable`);
     return page;
   }
 
@@ -125,11 +128,11 @@ export class Atelier {
 
   /**
    * Une étape = une ligne OK/KO. L'étape rend ce qu'elle a constaté (texte court).
-   * `besoin` : interrupteurs sans lesquels l'étape n'a pas d'objet. Éteints, elle est comptée « sans objet », jamais OK ;
+   * `besoins` du scénario : interrupteurs sans lesquels une étape n'a pas d'objet. Éteints, elle est comptée « sans objet », jamais OK ;
    * c'est 09-eteint.mjs qui vérifie alors que rien ne se voit, ne s'écrit ni ne part.
    */
-  async etape(nom, faire, { besoin = [] } = {}) {
-    const titre = `${this.scenario} › ${nom}`, eteints = besoin.filter((b) => !allume(b));
+  async etape(nom, faire) {
+    const titre = `${this.scenario} › ${nom}`, eteints = (this.besoins[nom] ?? []).filter((b) => !allume(b));
     if (eteints.length) { this.bilan.sans++; console.log(`··  ${titre} : sans objet (${eteints.join(", ")} éteint)`); return; }
     let constat, erreur;
     try { constat = await faire(); } catch (e) { erreur = e.message.replace(/\u001b\[\d+m/g, "").split("\n").filter(Boolean).slice(0, 5).join(" | ").slice(0, 600); }
