@@ -1,5 +1,5 @@
 import { isMemberOfCommunity } from "@/lib/community-isolation";
-import { rouletteCancelReason } from "@/lib/roulette-draw";
+import { loadRouletteCancelReason } from "@/lib/roulette-cancel";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resolveAbsoluteUrl } from "@/lib/app-url";
@@ -153,7 +153,7 @@ export const rouletteDmResolver: DeliveryResolver = {
         ...(url ? { fields: [{ name: "Lien", value: url }] } : {}),
       };
     } else if (isEdit && roulette.status === "DONE") {
-      content = `🎰 Roulette annulée — ${rouletteCancelReason(new Set(roulette.entries.map((entry) => entry.userId)).size, roulette.scheduledAt <= wallClockNow())}`;
+      content = `🎰 Roulette annulée — ${await loadRouletteCancelReason(roulette, new Set(roulette.entries.map((entry) => entry.userId)).size)}`;
       embed = { title: content, description: formatDateTimeFr(roulette.scheduledAt), color: 0xef4444 };
     } else {
       content = kind === "reminder" ? "⏰ Roulette du gambling — dernier rappel" : "🎰 Roulette du gambling";
