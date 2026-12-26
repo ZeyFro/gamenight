@@ -69,7 +69,7 @@ export function V6Ideas({ screen, sort, page }: { screen: IdeasScreen; sort: Ide
       )}
       <div className="v6-ideas">
         <aside className="gn-card v6-card v6-idea-pitch" aria-labelledby="idea-pitch">
-          <h2>Une idée pour GameNight ?</h2>
+          <h2 id="idea-pitch">Une idée pour GameNight ?</h2>
           <p className="v6-muted">Tout le serveur peut la lire et la soutenir. Tu es prévenu dans l’application quand elle avance.</p>
           <Button variant="primary" onClick={() => open({ kind: "create" })}>Proposer une idée</Button>
           <small>{DAILY_IDEA_LIMIT} idées par jour au maximum</small>
