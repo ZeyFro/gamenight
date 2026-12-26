@@ -70,6 +70,7 @@ beforeEach(() => {
   vi.stubEnv("DISCORD_ROLE_AUTOCREATE_ENABLED", "");
   vi.stubEnv("TOWER_SEASON_CHAMPION_ROLE_ID", "");
   vi.stubEnv("TOWER_IRREGULAR_DISCORD_ROLE_ID", "");
+  vi.stubEnv("DISCORD_RANK_ROLES_MAP", "");
   vi.stubGlobal("fetch", vi.fn(async (input: unknown, init?: { method?: string }) => {
     const path = new URL(String(input)).pathname.replace("/api/v10", "");
     const method = (init?.method ?? "GET").toUpperCase();
@@ -129,6 +130,7 @@ describe("/role : rôles de rang, de grade et de prestige (#1098, #1099)", () =>
   it.each([
     ["champion de saison (variable)", () => vi.stubEnv("TOWER_SEASON_CHAMPION_ROLE_ID", renamed.id), renamed],
     ["Irregular renommé (variable)", () => vi.stubEnv("TOWER_IRREGULAR_DISCORD_ROLE_ID", renamed.id), renamed],
+    ["rang ou grade renommé (DISCORD_RANK_ROLES_MAP)", () => vi.stubEnv("DISCORD_RANK_ROLES_MAP", JSON.stringify({ [GUILD]: { rangs: { Souverain: renamed.id } } })), renamed],
     ["soutien booster", () => mocks.support.mockResolvedValue({ roleId: renamed.id }), renamed],
     ["équipe", () => mocks.teams.mockResolvedValue([{ roleId: team.id }]), team],
   ])("refuse le rôle réservé par identifiant : %s", async (_label, arrange, role) => {

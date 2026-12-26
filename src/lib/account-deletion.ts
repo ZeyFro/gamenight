@@ -1,3 +1,4 @@
+import { enqueueLateRankRoleErasures, enqueueRankRoleErasures, readRankRoleErasures } from "@/lib/discord-rank-roles";
 import { externalSignal } from "@/lib/external-timeout";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 import { dissolveEmptiedTeams, handOverDeletedCaptaincies, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
@@ -174,6 +175,9 @@ export async function deleteAccount(
     throw new AccountBlobUnavailableError("Suppression des fils du forum impossible pour le moment : réessaie dans un instant.");
   }
 
+  // Rôles Discord de rang et de grade (E04) à retirer : lus ici, jamais dans la transaction (un journal illisible l'annulerait).
+  const rankRoleErasures = await readRankRoleErasures(user.id);
+
   // Fichiers d'abord : un échec ici laisse la base intacte (la personne peut réessayer). Les fichiers déjà supprimés
   // ne gênent pas une nouvelle tentative.
   const blobs = await collectBlobs(user, blobOps);
@@ -273,6 +277,10 @@ export async function deleteAccount(
         }
       }
 
+      // Rôles Discord de rang et de grade (E04) : retrait mis en file tant que l'identifiant Discord est connu ; annulé avec la transaction. Placé
+      // après la neutralisation des JSON : cet événement garde l'identifiant jusqu'au retrait (30 jours au plus), puis l'efface. Aucune lecture du journal ici.
+      add("NotificationEvent.rankRoleErasure", await enqueueRankRoleErasures(user, rankRoleErasures, tx));
+
       // La ligne User devient un compte anonymisé : jamais supprimée (les contenus collectifs conservés la référencent).
       await tx.user.update({ where: { id: user.id }, data: tombstoneUserData(user.id, now) });
 
@@ -286,6 +294,7 @@ export async function deleteAccount(
   });
 
   if (summary instanceof RefusedLastOwner) return { status: "refused", reason: "last_owner", communities: summary.communities };
+  await enqueueLateRankRoleErasures(user, rankRoleErasures);
   // Équipes réellement dissoutes : journal puis suppression des salons par la file (jamais d'appel Discord ici ; échecs journalisés, rattrapés par le balayage).
   await recordAndRequestDissolvedTeams(user.id, dissolvedTeams);
   logger.info("account-deletion", "Account anonymized.", { userId: user.id, tables: Object.keys(summary).length });

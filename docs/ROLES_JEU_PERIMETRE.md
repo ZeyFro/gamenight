@@ -10,3 +10,4 @@ Effet visible : un ancien rôle sans lien avec un jeu (ambiance, alias) n'est pl
 coche-le dans `/admin/roles-de-jeu`.
 
 Les rôles déjà pris à tort ne sont pas retirés automatiquement : vérifie sur Discord qui porte les rôles réservés.
+Les rôles déclarés dans `DISCORD_RANK_ROLES_MAP` sont réservés par leur identifiant, même renommés.
