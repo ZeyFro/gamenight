@@ -248,6 +248,9 @@ export function buildPlan(cards, existing, ownedIds) {
     if (ownedIds.has(current.id)) {
       if (current.rarity !== row.rarity) errors.push(`rareté ${current.rarity} → ${row.rarity} refusée : des joueurs possèdent déjà cette carte`);
       if ((before.exclusive === true) !== (row.metadata.exclusive === true)) errors.push("changement d'exclusivité refusé : des joueurs possèdent déjà cette carte");
+      // Un nom qui passe d'une carte à une autre = numéros échangés ou décalés : le joueur changerait de carte sans le savoir.
+      const source = current.name !== row.name && existing.find((other) => other.code !== row.code && other.name === row.name);
+      if (source) errors.push(`des joueurs possèdent cette carte et « ${row.name} » est le nom de ${source.code} : ne pas renuméroter ni échanger les cartes`);
     }
     if (errors.length) {
       plan.problems.push({ label: row.code, errors });
@@ -264,6 +267,8 @@ export function buildPlan(cards, existing, ownedIds) {
     const kept = Object.fromEntries(Object.entries(before).filter(([key]) => !MANAGED_METADATA.includes(key)));
     plan.update.push({
       id: current.id, code: row.code, changed,
+      owned: ownedIds.has(current.id),
+      renamed: current.name === row.name ? null : [current.name, row.name],
       data: { name: row.name, rarity: row.rarity, setCode: row.setCode, metadata: { ...kept, ...row.metadata } },
     });
   }
@@ -318,7 +323,8 @@ export function formatPlan(plan, { execute }) {
   const lines = [`${done ? "Créées" : "À créer"} : ${plan.create.length}${plan.create.length ? ` (${plural(plan.create.length, "inactive")})` : ""}`];
   lines.push(...plan.create.map((card) => `  + ${card.code} (${card.rarity}) ${card.name}`));
   lines.push(`${done ? "Mises à jour" : "À mettre à jour"} : ${plan.update.length}`);
-  lines.push(...plan.update.map((card) => `  ~ ${card.code} : ${card.changed.join(", ")}`));
+  lines.push(...plan.update.map(({ code, changed, renamed, owned }) =>
+    `  ~ ${code} : ${changed.join(", ")}${renamed ? ` (« ${renamed[0]} » → « ${renamed[1]} »)` : ""}${owned ? " — ATTENTION : des joueurs possèdent cette carte" : ""}`));
   lines.push(`Inchangées : ${plan.unchanged.length}`);
   if (plan.absent.length) {
     lines.push(`En base mais ${plural(plan.absent.length, "absente")} du fichier (${plural(plan.absent.length, "conservée")}, rien n'est supprimé) : ${plan.absent.join(", ")}`);

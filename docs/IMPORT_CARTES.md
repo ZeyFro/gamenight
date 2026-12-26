@@ -84,6 +84,7 @@ Le rapport liste les cartes créées, mises à jour (avec les champs changés), 
 - Un modèle non rempli : chaque carte est listée avec ce qui lui manque.
 - Un champ inconnu (faute de frappe) ou le champ `active`.
 - Un code déjà pris par un autre jeu.
+- Sur une carte possédée, un nom qui était celui d'une autre carte (numéros échangés ou décalés). Tout autre changement est marqué « ATTENTION » dans le rapport, avec l'ancien et le nouveau nom : le lire avant d'importer.
 - Un code mal formé, un code ou un numéro en double, une rareté inconnue, un texte trop long.
 - Une image absente, hors de `public/cartes/`, trop lourde, qui n'est pas un WebP ou pas au format 5:7.
 - Un changement de rareté ou d'exclusivité sur une carte dont un joueur possède au moins un exemplaire.

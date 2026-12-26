@@ -233,4 +233,31 @@ describe.skipIf(!TEST_DATABASE_URL)("cards-production : script réel (Postgres l
       expect(result.output).toContain("AVERTISSEMENT : mc-002 : numéro 77 différent de celui du code");
     });
   }, 60_000);
+
+  it("carte possédée : noms échangés refusés ; simple correction signalée avec l'ancien et le nouveau nom (#1130)", async () => {
+    expect(load().status).toBe(0);
+    const card = await db.card.findUnique({ where: { code: "mc-001" }, select: { id: true, name: true } });
+    await db.user.create({ data: { id: "joueur", discordId: "joueur", discordName: "Joueur fictif" } });
+    await db.community.create({ data: { id: "c", slug: "default", name: "Default", status: "ACTIVE" } });
+    await db.cardInventory.create({ data: { communityId: "c", userId: "joueur", cardId: card.id, quantity: 1 } });
+    const importer = { CARDS_ACTION: "importer", CARDS_CONFIRM_DATABASE: label, CARDS_CONFIRM_ACTION: "IMPORTER MINECRAFT" };
+
+    await withFile((cards) => {
+      for (const field of ["name", "imageAlt"]) [cards[0][field], cards[1][field]] = [cards[1][field], cards[0][field]];
+    }, async (root) => {
+      const before = await versions("minecraft");
+      for (const env of [{}, importer]) {
+        const result = run(env, root);
+        expect(result.status, result.output).toBe(2);
+        expect(result.output).toContain("mc-001 : des joueurs possèdent cette carte et « Mauvaise surprise » est le nom de mc-002");
+      }
+      expect(await versions("minecraft")).toEqual(before);
+    });
+
+    await withFile((cards) => { cards[0].name = "Dernier bloc !"; }, async (root) => {
+      const result = run({}, root);
+      expect(result.status, result.output).toBe(0);
+      expect(result.output).toContain("~ mc-001 : name (« Dernier bloc » → « Dernier bloc ! ») — ATTENTION : des joueurs possèdent cette carte");
+    });
+  }, 60_000);
 });

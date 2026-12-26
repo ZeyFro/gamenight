@@ -33,6 +33,8 @@ node scripts/preparer-cartes.mjs a-importer/gta-5
 
 Regarde chaque carte : image entière et nette, nom et citation identiques à l'image. Une correction ? Change le dossier et relance. Quand tout est bon, demande à Claude de mettre les cartes en ligne (une PR, à fusionner par toi), puis attends la fin du déploiement.
 
+Une fois les cartes dans le jeu, **ne change plus les numéros** : un joueur garderait le numéro et changerait de carte.
+
 ## 4. Mettre dans le jeu
 
 Sur GitHub : **Actions** → **Cartes Production** → **Run workflow**. Choisis le jeu, puis l'action. Avant ta première écriture de la journée, fais la sauvegarde Neon ([détail](IMPORT_CARTES.md#avant--la-sauvegarde)).
