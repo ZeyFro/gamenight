@@ -241,3 +241,17 @@ Rien n'est fusionné dans `main` (`054120d5`). Base Neon bloquée jusqu'au 1er j
 | libre | #1034, #1037, #1043, #1050, #1057, #1058, #1059 | | |
 
 Reste à faire : lot 19 incomplet (pas deux passes de suite sans nouveau bug) ; deux défauts relevés dans « Récompenses » (badges « Légende »/« LÉGENDE », récompenses de soirée en double).
+
+## Reprise : mission « il ne reste que les cartes et les visuels » (26/12)
+Règles : rien dans `main`, rien sur Neon, Vercel, cron-job.org ou le serveur, aucun envoi Discord réel, PR en Draft, nouvelle fonction éteinte. Branche de test : `claude/tout-reuni` (`2191cac2` au départ). Issues de recette « [Recette] » : les bloquantes passent en premier ; commenter la PR et le commit, ne pas fermer. Lots 1 à 4 verts → commenter « PRÊT POUR RÉPÉTITION » sur #1069.
+
+| Lot | Sujet | Branche ou PR | État |
+|---|---|---|---|
+| 1 | menu validé | #1066 | en cours |
+| 2 | défauts connus | #1071, #1074, #1062 et nouvelles | en cours |
+| 3 | relecture des 44 lignes | une PR par ligne à compléter | en cours |
+| 4 | import des cartes en un dépôt | #1036 | en cours |
+| 5 | serveur maison (H03, alerte, guide) | #1045, #1052, #1053 et nouvelles | en cours |
+| 6 | qualité | nouvelles PR | en cours |
+| 7 | lancement (ALLUMAGES, nouveautés, rôles) | nouvelle PR | en cours |
+| 8 | visuels à valider | `claude/visuels` (jamais fusionnée) | après les lots 1 à 7 |
