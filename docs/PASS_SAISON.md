@@ -76,8 +76,9 @@ Dans `data/pass-saisons.json`, nom exact de la saison, puis le palier (10, 20 ou
 (`src/lib/profile-cosmetics.ts`) :
 
 ```json
-{ "S2 · 2027": { "10": "banner-season" } }
+{ "S2 · 2027": { "10": "identifiant-de-ta-piece" } }
 ```
 
 La pièce choisie remplace celle du thème à ce palier. Prends une pièce faite pour le pass (jamais en vente, obtenue seulement au palier).
-Pour une pièce neuve, demande-la : il faut l'ajouter au catalogue.
+Une pièce qui se gagne aussi ailleurs (par exemple en terminant une saison de la Tour) ne donnerait rien à qui l’a déjà.
+`identifiant-de-ta-piece` est à remplacer : pour une pièce neuve, demande-la, il faut l’ajouter au catalogue.
