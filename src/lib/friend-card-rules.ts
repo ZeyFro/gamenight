@@ -31,10 +31,13 @@ const HOUR = 60 * 60 * 1000;
 const EARLY_ENTRY_MS = 2 * HOUR;
 /** Saisie « à temps » : le soir même ou le lendemain, au plus ce délai après l'heure prévue. */
 const ON_TIME_MS = 24 * HOUR;
+/** Soirée effacée : les résultats d'une même soirée sont enregistrés par la même action, donc à quelques instants près. */
+const SAME_SUBMIT_MS = 5 * 60 * 1000;
 
 /**
  * Jours (heure de Paris) où les deux ont un résultat à la MÊME soirée. Soirée effacée par le nettoyage (`sessionId` nul) :
- * reconnue par sa date et son jeu. Contre la fabrication de soirées, choix prudent :
+ * reconnue par sa date, son jeu et un
+ * enregistrement des deux résultats à 5 min près (deux soirées séparées à la même heure ne se confondent pas). Contre la fabrication de soirées, choix prudent :
  * - un résultat saisi plus de 2 h avant l'heure prévue ne compte pas ;
  * - saisies en retard (plus de 24 h après) : au plus un jour compté par jour de saisie (le plus récent) ;
  * - un jour de soirée compte une fois.
@@ -43,11 +46,11 @@ export function sharedEveningDays(mine: readonly PlayedResult[], theirs: readonl
   const played = (rows: readonly PlayedResult[]) => rows.flatMap((row) => {
     const entered = toWallClock(row.enteredAt);
     if (!row.at || row.at.getTime() - entered.getTime() > EARLY_ENTRY_MS) return [];
-    return [{ key: row.sessionId ?? `${row.at.getTime()}:${row.gameId}`, at: row.at, entered }];
+    return [{ purged: !row.sessionId, key: row.sessionId ?? `${row.at.getTime()}:${row.gameId}`, at: row.at, entered }];
   });
-  const other = new Map(played(theirs).map((row) => [row.key, row.entered]));
-  const shared = played(mine).flatMap(({ key, at, entered }) => {
-    const theirEntry = other.get(key);
+  const other = played(theirs);
+  const shared = played(mine).flatMap(({ purged, key, at, entered }) => {
+    const theirEntry = other.find((row) => row.key === key && (!purged || Math.abs(row.entered.getTime() - entered.getTime()) <= SAME_SUBMIT_MS))?.entered;
     if (!theirEntry) return [];
     // La plus tardive des deux saisies : les deux amis obtiennent ainsi le même compte.
     const last = theirEntry > entered ? theirEntry : entered;

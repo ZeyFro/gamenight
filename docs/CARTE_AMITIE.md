@@ -9,7 +9,9 @@ sans les annoncer). Indépendant de `POTE_AFFINITY_ENABLED`. Sans migration.
 
 ## Ce qui est compté
 Les jours (heure de Paris) où les deux ont un résultat confirmé (`SessionResult`, saisi par l'organisateur) à la même
-soirée, dans la communauté affichée. Une soirée effacée par le nettoyage reste reconnue par sa date et son jeu. Une
+soirée, dans la communauté affichée. Une soirée effacée par le nettoyage reste reconnue par sa date, son jeu et l'enregistrement des deux
+résultats à 5 minutes près (deux soirées séparées à la même heure ne se confondent pas, sauf si elles sont saisies dans
+ces 5 minutes). Une
 soirée sans résultats saisis, annulée, ou d'un autre serveur ne compte pas. Plusieurs soirées le même jour : une seule.
 
 Contre la fabrication de soirées (choix prudent, à valider par Maxime), dates comparées à l'heure de Paris :

@@ -53,6 +53,16 @@ describe("carte d'amitié (R09)", () => {
     expect(sharedEveningDays(early, early)).toEqual(["2026-01-09"]);
   });
 
+  it("#1076 : deux soirées séparées puis effacées (même jeu, même heure) ne font pas une soirée commune", () => {
+    const days = ["2026-01-09", "2026-01-10", "2026-01-11"];
+    const mine = days.map((day) => result(null, `${day}T21:00:00Z`, "g", `${day}T22:00:00Z`));
+    const theirs = days.map((day) => result(null, `${day}T21:00:00Z`, "g", `${day}T22:30:00Z`));
+    expect(sharedEveningDays(mine, theirs)).toEqual([]);
+    // Même soirée : les deux lignes naissent du même enregistrement, à quelques secondes près.
+    const together = days.map((day) => result(null, `${day}T21:00:00Z`, "g", `${day}T22:00:30Z`));
+    expect(sharedEveningDays(mine, together)).toEqual(days);
+  });
+
   it("date future à la saisie = 0, jugée à l'heure de Paris", () => {
     const rows = (at: string, entered: string) => [result("s", at, "g", entered)];
     const count = (at: string, entered: string) => sharedEveningDays(rows(at, entered), rows(at, entered)).length;
