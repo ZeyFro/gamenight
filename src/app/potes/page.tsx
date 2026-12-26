@@ -39,7 +39,7 @@ import { formatSteamActivityLabel } from "@/lib/steam";
 import { activeNowPlaying, isNowPlayingEnabled } from "@/lib/steam-now-playing";
 import { NowPlayingBadge } from "@/components/NowPlayingBadge";
 import { pageMetadata } from "@/lib/page-title";
-import { getProfileVisibility, isProfileVisibilityEnabled, profileVisibilityWhere } from "@/lib/profile-visibility";
+import { getProfileVisibility, isProfileVisibilityEnabled, profileVisibilityText, profileVisibilityWhere } from "@/lib/profile-visibility";
 import { Button } from "@/components/ui/Button";
 import { setProfileVisibilityAction } from "./visibility-actions";
 import { gameLevelUserWhere, levelKey, loadVisibleLevels, parseGameLevelFilter } from "@/lib/game-level-filter";
@@ -212,11 +212,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
       {visibility && (
         <Card>
           <form action={setProfileVisibilityAction} className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-foreground">
-              {visibility === "HIDDEN"
-                ? "Ton profil est masqué : les autres membres ne le trouvent pas dans Potes et ne peuvent pas ouvrir ta fiche."
-                : "Ton profil est visible par les membres de ta communauté."}
-            </p>
+            <p className="min-w-0 flex-1 basis-64 text-sm text-foreground">{profileVisibilityText(visibility)}</p>
             <input type="hidden" name="visibility" value={visibility === "HIDDEN" ? "COMMUNITY" : "HIDDEN"} />
             <Button type="submit" size="sm">{visibility === "HIDDEN" ? "Rendre mon profil visible" : "Masquer mon profil"}</Button>
           </form>
