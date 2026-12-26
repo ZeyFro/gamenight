@@ -43,8 +43,8 @@ export type SeasonPassReward =
   | { kind: "BOOSTER"; amount: 1 }
   | { kind: "FRAGMENTS"; amount: number; rarity: CraftableRarity }
   | { kind: "XP"; amount: number }
-  /** Place réservée : le cosmétique n'est pas encore validé par Maxime. Bloquée : ni récupérable, ni donnée en fin de saison. */
-  | { kind: "COSMETIC" };
+  /** Sans `itemId`, place réservée : cosmétique pas encore choisi par Maxime. Bloquée : ni récupérable, ni donnée en fin de saison. */
+  | { kind: "COSMETIC"; itemId?: string };
 
 const booster: SeasonPassReward = { kind: "BOOSTER", amount: 1 };
 const cosmetic: SeasonPassReward = { kind: "COSMETIC" };
@@ -61,16 +61,27 @@ export const SEASON_PASS_REWARDS: readonly SeasonPassReward[] = [
   booster, fragments("EPIC", 50), xp(100), booster, fragments("EPIC", 50), xp(100), booster, fragments("EPIC", 100), xp(150), cosmetic,
 ];
 
-/** Récompense d'un palier, `null` s'il n'existe pas. */
-export function rewardOfTier(tier: number): SeasonPassReward | null {
-  return SEASON_PASS_REWARDS[tier - 1] ?? null;
+/** Cosmétiques choisis par Maxime (24/12/2026), par nom de saison puis par palier. Identifiants de `PROFILE_COSMETICS`, jamais en vente. */
+export const SEASON_PASS_COSMETICS: Readonly<Record<string, Readonly<Record<number, string>>>> = {
+  "S1 · 2026-2027": { 10: "aura-compagnon", 20: "fx-confetti", 30: "aura-comete" },
+};
+
+/** Les 30 récompenses d'une saison : les mêmes partout, sauf les cosmétiques. */
+export function seasonPassRewards({ name }: Pick<TowerSchoolSeason, "name">): readonly SeasonPassReward[] {
+  return SEASON_PASS_REWARDS.map((reward, index) => (reward.kind === "COSMETIC" ? { ...reward, itemId: SEASON_PASS_COSMETICS[name]?.[index + 1] } : reward));
 }
 
-export type GrantableReward = Exclude<SeasonPassReward, { kind: "COSMETIC" }>;
+/** Récompense d'un palier, `null` s'il n'existe pas. */
+export function rewardOfTier(tier: number, rewards: readonly SeasonPassReward[]): SeasonPassReward | null {
+  return rewards[tier - 1] ?? null;
+}
 
-/** Un cosmétique attend sa validation ; un booster ou des fragments attendent que le jeu de cartes soit ouvert. */
+export type GrantableReward = Exclude<SeasonPassReward, { kind: "COSMETIC" }> | { kind: "COSMETIC"; itemId: string };
+
+/** Un cosmétique attend d'être choisi ; un booster ou des fragments attendent que le jeu de cartes soit ouvert. */
 export function isGrantable(reward: SeasonPassReward, tcgEnabled: boolean): reward is GrantableReward {
-  return reward.kind === "XP" || (reward.kind !== "COSMETIC" && tcgEnabled);
+  if (reward.kind === "COSMETIC") return Boolean(reward.itemId);
+  return reward.kind === "XP" || tcgEnabled;
 }
 
 export type SeasonPassTierState = "LOCKED" | "BLOCKED" | "CLAIMABLE" | "CLAIMED";
@@ -83,9 +94,9 @@ export interface SeasonPassTierView {
   state: SeasonPassTierState;
 }
 
-export function seasonPassTiers(points: number, perTier: number, claimedTiers: ReadonlySet<number>, tcgEnabled: boolean): SeasonPassTierView[] {
+export function seasonPassTiers(points: number, perTier: number, claimedTiers: ReadonlySet<number>, tcgEnabled: boolean, rewards: readonly SeasonPassReward[]): SeasonPassTierView[] {
   const reached = reachedTier(points, perTier);
-  return SEASON_PASS_REWARDS.map((reward, index) => {
+  return rewards.map((reward, index) => {
     const tier = index + 1;
     const state = claimedTiers.has(tier) ? "CLAIMED" : !isGrantable(reward, tcgEnabled) ? "BLOCKED" : tier <= reached ? "CLAIMABLE" : "LOCKED";
     return { tier, pointsRequired: tier * perTier, reward, state };
