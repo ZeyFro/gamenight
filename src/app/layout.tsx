@@ -4,6 +4,7 @@ import { DM_Sans, Space_Grotesk, Geist_Mono } from "next/font/google";
 import { MotionConfig } from "framer-motion";
 import { after } from "next/server";
 import { getOnboardingProgress, missingOnboardingSteps } from "@/lib/onboarding";
+import { isCardRarityFxActive } from "@/lib/tcg/config";
 import { enqueueOnboardingReminder } from "@/lib/onboarding-reminder";
 import { OnboardingPrompt } from "@/components/onboarding/OnboardingPrompt";
 import { logger } from "@/lib/logger";
@@ -106,6 +107,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang="fr"
       className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased${pseudoFonts()}${appearance ? " gn-v5" : ""}`}
+      data-gn-card-fx={isCardRarityFxActive() ? "on" : undefined}
       data-gn-mode={appearance?.mode}
       data-gn-appearance={appearance ? serializeAppearance(appearance) : undefined}
       style={appearance ? appearanceVariables(appearance) : undefined}

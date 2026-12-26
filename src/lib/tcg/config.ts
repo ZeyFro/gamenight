@@ -45,3 +45,8 @@ export const XP_BOOST_MAX_PERCENT = 25;
 
 /** Consommations par membre, par communauté et par jour civil Europe/Paris. */
 export const XP_BOOST_DAILY_CAP = 2;
+
+/** Effet visuel propre à chaque rareté (T02), ÉTEINT par défaut : `CARD_RARITY_FX_ENABLED=true` (exactement) et `TCG_ENABLED`. CSS seulement. */
+export function isCardRarityFxActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_RARITY_FX_ENABLED === "true" && isTcgEnabled();
+}
