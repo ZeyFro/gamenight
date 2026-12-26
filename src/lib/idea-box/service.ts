@@ -1,4 +1,4 @@
-import type { IdeaStatus, Prisma } from "@prisma/client";
+import { Prisma, type IdeaStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { effectiveCommunityRole } from "@/lib/community-staff-role";
@@ -9,7 +9,7 @@ import { isIdeaBoxEnabled } from "./config";
 import { DAILY_IDEA_LIMIT, ideaStatusMessage, parseIdea, parseStatusChange, type IdeaSort } from "./rules";
 
 /**
- * Boîte à idées (V02) : lecture et écritures. Aucune page ni action serveur : la maquette n'est pas arrivée.
+ * Boîte à idées (V02) : lecture et écritures. Écran : `/idees` (V6).
  *
  * Toute fonction part d'un membre ACTIF d'un serveur ACTIF et ne touche que les idées de ce serveur : une idée d'ailleurs, supprimée ou masquée
  * répond toujours `not_found`. Éteint (`IDEA_BOX_ENABLED`), aucune requête.
@@ -54,22 +54,36 @@ export interface IdeaView {
   hidden: boolean;
 }
 
-export async function listIdeas(member: IdeaMember, sort: IdeaSort = "top", page = 1): Promise<{ ideas: IdeaView[]; hasMore: boolean; isAdmin: boolean } | Denied> {
+export interface IdeaList {
+  ideas: IdeaView[];
+  hasMore: boolean;
+  isAdmin: boolean;
+  /** L'idée demandée en plus de la liste, quelle que soit sa page ; `null` si elle est introuvable, `undefined` si aucune n'est demandée. */
+  focus?: IdeaView | null;
+}
+
+/** « top » : idées faites et refusées après toutes les autres, puis par soutiens. */
+export async function listIdeas(member: IdeaMember, sort: IdeaSort = "top", page = 1, focusId?: string): Promise<IdeaList | Denied> {
   const { userId, communityId } = member;
   const skip = (Math.max(1, Math.trunc(page) || 1) - 1) * IDEAS_PER_PAGE;
-  return asMember(member, async (scopedDb, isAdmin) => {
+  return asMember(member, async (scopedDb, isAdmin, tx) => {
+    // Prisma ne sait pas trier sur « close ou non » : l'ordre vient de SQL, le contenu du client limité au serveur.
+    const top = Prisma.sql`(idea.status IN ('DONE', 'REFUSED')), (SELECT count(*) FROM "IdeaSupport" support WHERE support."ideaId" = idea.id) DESC,`;
+    const order = await tx.$queryRaw<{ id: string }[]>`
+      SELECT idea.id FROM "Idea" idea
+      WHERE idea."communityId" = ${communityId} ${isAdmin ? Prisma.empty : Prisma.sql`AND idea."hiddenAt" IS NULL`}
+      ORDER BY ${sort === "top" ? top : Prisma.empty} idea."createdAt" DESC, idea.id DESC
+      LIMIT ${IDEAS_PER_PAGE + 1} OFFSET ${skip}`;
+    const pageIds = order.slice(0, IDEAS_PER_PAGE).map(({ id }) => id);
     const rows = await scopedDb.idea.findMany({
-      where: { communityId, ...(isAdmin ? {} : { hiddenAt: null }) },
-      orderBy: [...(sort === "top" ? [{ supports: { _count: "desc" as const } }] : []), { createdAt: "desc" }, { id: "desc" }],
-      skip,
-      take: IDEAS_PER_PAGE + 1,
+      where: { communityId, id: { in: focusId ? [...pageIds, focusId] : pageIds }, ...(isAdmin ? {} : { hiddenAt: null }) },
       include: {
         author: { select: { discordName: true, discordAvatar: true } },
         supports: { where: { userId }, select: { userId: true } },
         _count: { select: { supports: true } },
       },
     });
-    const ideas = rows.slice(0, IDEAS_PER_PAGE).map((row): IdeaView => ({
+    const views = new Map(rows.map((row): [string, IdeaView] => [row.id, {
       id: row.id, title: row.title, body: row.body, status: row.status, refusalReason: row.refusalReason, createdAt: row.createdAt,
       author: { name: row.author.discordName, discordAvatar: row.author.discordAvatar },
       isMine: row.authorId === userId,
@@ -77,8 +91,13 @@ export async function listIdeas(member: IdeaMember, sort: IdeaSort = "top", page
       supports: row._count.supports,
       supportedByMe: row.supports.length > 0,
       hidden: row.hiddenAt !== null,
-    }));
-    return { ideas, hasMore: rows.length > IDEAS_PER_PAGE, isAdmin };
+    }]));
+    return {
+      ideas: pageIds.flatMap((id) => views.get(id) ?? []),
+      hasMore: order.length > IDEAS_PER_PAGE,
+      isAdmin,
+      ...(focusId ? { focus: views.get(focusId) ?? null } : {}),
+    };
   });
 }
 
@@ -153,8 +172,9 @@ export async function setIdeaStatus(
     if (idea.status === next.status && idea.refusalReason === next.refusalReason) return "unchanged";
     await scopedDb.idea.update({ where: { id: ideaId, communityId }, data: next });
     if (idea.status !== next.status) {
+      // `relatedSessionId` est un identifiant libre : ici celui de l'idée, lu par `notificationHref` pour ce type seulement.
       await scopedDb.notification.create({
-        data: { communityId, userId: idea.authorId, type: "IDEA_STATUS", title: "💡 Ton idée a avancé", message: ideaStatusMessage(idea.title, next.status, next.refusalReason) },
+        data: { communityId, userId: idea.authorId, type: "IDEA_STATUS", title: "💡 Ton idée a avancé", message: ideaStatusMessage(idea.title, next.status, next.refusalReason), relatedSessionId: ideaId },
       });
     }
     await journal(tx, member, "idea.status", ideaId, next.status.toLowerCase());
