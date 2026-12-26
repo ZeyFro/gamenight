@@ -1087,7 +1087,11 @@ export async function getTowerChallengeStaffQueue(input: unknown) {
         )
       ORDER BY appeal."createdAt", appeal.id LIMIT 50
     `;
-    if (!isStaff && appeals.length === 0) return { status: "FORBIDDEN" } as const;
+    // L'arbitre garde la page après sa décision (liste vide), au lieu d'un « introuvable ».
+    if (!isStaff && appeals.length === 0
+      && !await scopedDb.towerChallengeAppeal.findFirst({ where: { communityId, arbiterUserId: userId }, select: { id: true } })) {
+      return { status: "FORBIDDEN" } as const;
+    }
     return { status: "STAFF_QUEUE" as const, isStaff, viewerRole: membership?.role ?? "MEMBER", proofs, appeals };
   });
 }
