@@ -67,7 +67,7 @@ fi
 occupe=$(df -P "$DISQUE" | awk 'NR == 2 { sub("%", "", $5); print $5 }')
 [ "$occupe" -lt "$disque_max" ] || problemes+=("disque rempli à $occupe %")
 if command -v "$SYSTEMCTL" >/dev/null; then
-  if unites=$("$SYSTEMCTL" list-units --state=failed --plain --no-legend 'gamenight-tache@*'); then
+  if unites=$("$SYSTEMCTL" list-units --state=failed --plain --no-legend 'gamenight-tache@*' 'gamenight-sauvegarde.service'); then
     taches=$(awk '{ print $1 }' <<<"$unites" | sed -E 's/^gamenight-tache@//; s/\.service$//' | tr '\n' ' ')
     [ -z "${taches// /}" ] || problemes+=("tâches en échec : ${taches% }")
   else

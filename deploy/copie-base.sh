@@ -53,8 +53,21 @@ fi
 [ "$confirmation" = "$phrase" ] || refus "confirmation attendue : --confirmation=\"$phrase\""
 [ "$tables_cible" = 0 ] || [ "$remplacer" = oui ] || refus "la cible contient $tables_cible table(s) ; ajoute --remplacer pour l'effacer"
 
-# Remplacer efface la base du serveur : jamais tant qu'une application l'utilise (après la bascule, des membres y écrivent).
+# Sans visiteur, l'application n'a aucune connexion ouverte : on regarde aussi si elle est allumée. Sur le réseau de compose, le
+# nom « app » n'existe que si son conteneur est en marche ; hors conteneur, on essaie le port publié sur la machine.
+refuser_si_appli_allumee() {
+  local cible h p
+  for cible in ${GN_APPLI:-app:3000 127.0.0.1:${GN_PORT:-3000}}; do
+    h=${cible%:*} p=${cible##*:}
+    if { [ "$h" != 127.0.0.1 ] && getent hosts "$h" >/dev/null; } || timeout 3 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$h" "$p" 2>/dev/null; then
+      refus "l'application tourne ($cible). Rien n'a été effacé. Après la bascule, ne relance jamais la copie. Avant : arrête-la (docker compose -f deploy/compose.yaml stop app)."
+    fi
+  done
+}
+
+# Remplacer efface la base du serveur : jamais tant qu'une application tourne ou l'utilise (après la bascule, des membres y écrivent).
 if [ "$remplacer" = oui ] && [ "$existe" != 0 ]; then
+  refuser_si_appli_allumee
   for essai in 1 2 3 4 5; do # nos propres lectures mettent un instant à se fermer
     ouvertes=$(admin CIB "select count(*) from pg_stat_activity where datname = '$CIB_BASE' and backend_type = 'client backend'")
     [ "$ouvertes" != 0 ] || break
@@ -76,6 +89,7 @@ if [ "$remplacer" = oui ] && [ "$tables_cible" != 0 ]; then
   echo "Ancienne base du serveur enregistrée avant effacement : $ancienne"
 fi
 # Sans « with (force) » : si une connexion est apparue entre-temps, PostgreSQL refuse et la base reste.
+[ "$remplacer" = non ] || [ "$existe" = 0 ] || refuser_si_appli_allumee # la copie a pu durer : on revérifie juste avant
 [ "$remplacer" = non ] || admin CIB "drop database if exists \"$CIB_BASE\""
 [ "$(admin CIB "select count(*) from pg_database where datname = '$CIB_BASE'")" != 0 ] || admin CIB "create database \"$CIB_BASE\""
 restaurer CIB "$fichier"
