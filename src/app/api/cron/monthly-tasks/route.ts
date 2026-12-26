@@ -11,7 +11,7 @@ import { verifyCronRequest } from "@/lib/cron-auth";
  * quotidien pour les deux tâches "mensuelles" du sprint, plutôt que deux
  * routes séparées : les deux ne font quelque chose qu'à une date précise
  * du mois (`finalizeSeasonIfDue` vérifie `endDate`, `generateMonthlyRecapIfDue`
- * vérifie "on est le 1er") et sont chacune un no-op silencieux le reste du
+ * agit du 1er au 7) et sont chacune un no-op silencieux le reste du
  * temps — inutile de payer deux appels externes cron-job.org par jour pour
  * ça. Même protection `CRON_SECRET` que les autres crons du projet.
  */
