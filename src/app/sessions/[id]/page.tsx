@@ -386,6 +386,13 @@ export default async function SessionDetailPage({
         : `Toi + ${activeInvites.map((i) => i.user.discordName).join(", ")}`;
   }
 
+  // Même règle que la clôture : des jeux proposés mais aucun jouable (ni vétoé) = soirée annulée, sans retour.
+  const closingCancels =
+    session.proposals.length > 0 &&
+    !session.proposals.some(
+      (p) => availability.get(p.gameId)?.jouable && !vetoes.some((v) => v.proposalId === p.id)
+    );
+
   // Sprint 5 (Chat in-app) — canal dédié à cette soirée.
   const chatMessages = await getChatMessages(session.id, user.id);
 
@@ -693,9 +700,18 @@ export default async function SessionDetailPage({
           )}
           <form action={closeSessionAction}>
             <input type="hidden" name="sessionId" value={session.id} />
-            <Button type="submit" size="sm">
-              Clôturer le vote maintenant
-            </Button>
+            {closingCancels ? (
+              <ConfirmSubmitButton
+                variant="primary"
+                message="Aucun jeu proposé n'a assez de joueurs, disponibles à ce créneau, qui le possèdent. Clôturer le vote annulera définitivement la soirée. Continuer ?"
+              >
+                Clôturer le vote maintenant
+              </ConfirmSubmitButton>
+            ) : (
+              <Button type="submit" size="sm">
+                Clôturer le vote maintenant
+              </Button>
+            )}
           </form>
           {/* V2 — remplace l'ancien lien vers le formulaire générique de
               création d'une roulette (bug remonté en test réel : obligeait
