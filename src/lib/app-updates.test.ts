@@ -8,7 +8,7 @@ const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "
 const light = (...on: string[]) => { for (const name of FLAGS) vi.stubEnv(name, on.includes(name) ? "true" : ""); };
 const WINDOW = FLAGS.slice(0, 3);
 const OLD = new Date("2026-01-01T00:00:00Z");
-const hrefs = () => getAppUpdates(OLD)?.updates[0].cards.map(({ href }) => href);
+const hrefs = (familiesOpen = true) => getAppUpdates(OLD, familiesOpen)?.updates[0].cards.map(({ href }) => href);
 
 describe("interrupteur", () => {
   it("exige exactement `true` et la V6 allumée", () => {
@@ -37,6 +37,12 @@ describe("cartes affichées", () => {
     light(...FLAGS);
     expect(hrefs()).toEqual(["/apparence", "/cartes", "/cartes/atelier", "/missions", "/profil/boutique", "/profil", "/pass", "/idees",
       "/cartes/echanges", "/mini-jeux", "/factions", "/assistant", "/profil#trophees", "/potes", "/apparence#themes", "/bilan"]);
+  });
+  it("« guerre des factions » : jamais sur un serveur aux familles fermées (#1165)", () => {
+    light(...WINDOW, "FACTION_WAR_ENABLED");
+    expect(hrefs()).toContain("/factions");
+    expect(hrefs(false)).not.toContain("/factions");
+    expect(getAppUpdates(OLD)?.updates[0].cards.map(({ href }) => href)).not.toContain("/factions");
   });
   it("une carte qui en exige deux reste cachée s'il en manque une", () => {
     light(...WINDOW, "CARD_TRADES_ENABLED", "TCG_ENABLED");

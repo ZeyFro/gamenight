@@ -14,6 +14,7 @@ import { isNavTowerEnabled } from "@/lib/launch-texts";
 import type { CommunityProgress } from "@/lib/member-stats";
 import { hasMissionChestReady } from "@/lib/missions/mission-service";
 import { isMissionsEnabled } from "@/lib/missions/config";
+import { prisma } from "@/lib/prisma";
 import { getUnreadNotificationCount, groupNotifications, listRecentNotifications } from "@/lib/notifications";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
 import { SKIP_LINK_TARGET_ID, isSkipLinkEnabled } from "@/lib/skip-link";
@@ -71,8 +72,17 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
     </V6Shell>
   );
   // Fenêtre « Les nouveautés » (V01) : éteinte, le cadre est rendu tel quel.
-  const updates = getAppUpdates(user.createdAt);
+  const updates = getAppUpdates(user.createdAt, await familiesOpen(user.id));
   return updates ? <V6Updates {...updates}>{shell}</V6Updates> : shell;
+}
+
+/** Familles ouvertes sur le serveur affiché : lu seulement si la guerre des factions est allumée. */
+async function familiesOpen(userId: string): Promise<boolean> {
+  if (process.env.FACTION_WAR_ENABLED !== "true") return false;
+  const communityId = await writeCommunityIdForUser(userId);
+  if (communityId === null) return false;
+  const community = await prisma.community.findUnique({ where: { id: communityId }, select: { communityTeamsEnabled: true } });
+  return community?.communityTeamsEnabled ?? false;
 }
 
 async function chestReady(userId: string): Promise<boolean> {
