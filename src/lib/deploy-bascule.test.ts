@@ -5,14 +5,18 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Recu = { methode: string; chemin: string; corps: string; entetes: IncomingHttpHeaders };
-type Faux = { serveur: Server; port: number; recus: Recu[]; statut: number; lenteur: number; redirection?: string };
+type Faux = { serveur: Server; port: number; recus: Recu[]; statut: number; lenteur: number; redirection?: string; appli?: boolean; lectureSeule: boolean };
 
 async function faux(nom: string, port = 0): Promise<Faux> {
-  const f = { recus: [], statut: 200, lenteur: 0 } as unknown as Faux;
+  const f = { recus: [], statut: 200, lenteur: 0, lectureSeule: nom === "vercel" } as unknown as Faux;
   f.serveur = createServer((req, res) => {
     let corps = "";
     req.on("data", (d) => (corps += d));
     req.on("end", () => {
+      if (f.lectureSeule) res.setHeader("x-gn-lecture-seule", "1");
+      if (f.appli) res.setHeader("x-gn-app", "1");
+      // La vérification « le secours est-il en lecture seule ? » n'est pas une demande d'un visiteur.
+      if (req.method === "HEAD" && req.url === "/favicon.ico") return void res.writeHead(200).end();
       f.recus.push({ methode: req.method!, chemin: req.url!, corps, entetes: req.headers });
       setTimeout(() => {
         if (f.redirection) return void res.writeHead(303, { location: `http://127.0.0.1:${f.port}${f.redirection}` }).end();
@@ -127,6 +131,63 @@ describe("panne puis retour", () => {
   it("fichier inconnu du serveur maison (page venue du secours) : cherché sur Vercel", async () => {
     maison.statut = 404;
     expect((await appeler("/_next/static/chunks/x.js")).texte).toBe("vercel");
+  });
+
+  // #1149 : une erreur 502 de l'application (IGDB en panne) n'est pas une panne du serveur.
+  it.each([502, 504])("l'application répond elle-même %s : sa réponse est gardée, personne ne bascule", async (statut) => {
+    env.PAUSE_SECONDES = "60";
+    Object.assign(maison, { statut, appli: true });
+    await appeler("/api/igdb/search?q=a");
+    expect(await appeler("/api/igdb/search?q=a")).toMatchObject({ statut, texte: "maison" });
+    maison.statut = 200;
+    expect((await appeler("/")).texte).toBe("maison");
+    expect(vercel.recus).toHaveLength(0);
+  });
+
+  it("deux pages lentes n'envoient pas tout le monde sur le secours", async () => {
+    env.PAUSE_SECONDES = "60";
+    maison.lenteur = 600;
+    await appeler("/a");
+    await appeler("/b");
+    maison.lenteur = 0;
+    expect((await appeler("/c")).texte).toBe("maison");
+  });
+
+  it("serveur figé pour de bon : après cinq attentes, il n'est plus attendu", async () => {
+    env.PAUSE_SECONDES = "60";
+    maison.lenteur = 2000;
+    for (let i = 0; i < 6; i++) await appeler("/");
+    expect(maison.recus).toHaveLength(5);
+  });
+
+  // #1152 : sans READ_ONLY_MODE, Vercel écrirait dans l'autre base.
+  it.each(["/sessions", "/api/discord/interactions"])("secours qui n'est pas en lecture seule (%s) : pause, rien ne lui est envoyé", async (chemin) => {
+    maison.statut = 530;
+    vercel.lectureSeule = false;
+    const r = await appeler(chemin, chemin === "/sessions" ? {} : post());
+    expect(r).toMatchObject({ statut: 503, secours: "pause" });
+    expect(vercel.recus).toHaveLength(0);
+  });
+
+  // #1148 : « //autre-site/x » changeait l'hôte appelé, avec le cookie de la personne.
+  it.each(["//pirate.invalid/x", "/\\pirate.invalid/x"])("%s reste sur le secours, cookie compris", async (chemin) => {
+    const bascule = (await import("../../deploy/cloudflare/bascule.js")).default;
+    const appels: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL) => {
+      appels.push(new URL(url).host);
+      if (new URL(url).host === "maison.test") return new Response(null, { status: 530 });
+      return new Response("ok", { headers: { "x-gn-lecture-seule": "1" } });
+    });
+    await bascule.fetch(new Request(`https://domaine.test${chemin}`, { headers: { cookie: "session=abc" } }), { BASCULE_ENABLED: "true", PRINCIPAL_URL: "http://maison.test", SECOURS_URL: "https://vercel.test" });
+    vi.unstubAllGlobals();
+    expect(new Set(appels)).toEqual(new Set(["maison.test", "vercel.test"]));
+  });
+
+  // #1150 : la réponse peut se perdre après que l'action a été enregistrée.
+  it("écriture sans réponse : « peut-être pas enregistrée, vérifie »", async () => {
+    maison.statut = 524;
+    const r = await appeler("/sessions", post("x", { accept: "text/html" }));
+    expect(r.texte).toContain("n'a peut-être pas été enregistrée : vérifie avant de recommencer");
   });
 
   it("Vercel injoignable aussi : page de pause, jamais une erreur brute", async () => {

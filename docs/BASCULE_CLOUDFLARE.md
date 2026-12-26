@@ -8,11 +8,12 @@ Chaque demande essaie d'abord le serveur maison. Le retour est donc automatique.
 | Demande, serveur maison injoignable | Réponse |
 |---|---|
 | Page ou fichier (`GET`, `HEAD`) | Vercel (bandeau « GameNight est en pause ») |
+| Vercel sans l'en-tête `x-gn-lecture-seule` | « en pause », **rien ne lui est envoyé** |
 | Commande ou bouton Discord (`/api/discord/interactions`) | Vercel, qui répond « en pause » en privé |
 | Toute autre écriture | « en pause », **sans atteindre Vercel** |
 | `/api/health`, `/api/cron`, `/api/backfill` | jamais de secours : la surveillance voit la panne |
 
-« Injoignable » : pas de connexion, ou code 502, 504, 520 à 527, 530 (ce que Cloudflare renvoie quand le tunnel ou l'application est arrêté), ou aucune réponse en 8 s (page) ou 2 s (Discord). Un 500 ou un 503 de l'application est gardé tel quel. Une écriture n'est jamais coupée au bout d'un délai. Après deux échecs de suite, le serveur maison n'est plus attendu pendant 20 s.
+« Injoignable » : pas de connexion, ou code 502, 504, 520 à 527, 530 (ce que Cloudflare renvoie quand le tunnel ou l'application est arrêté), ou aucune réponse en 8 s (page) ou 2 s (Discord). Une réponse signée par l'application (`x-gn-app`) est gardée telle quelle, même en 502 (service voisin en panne). Une écriture n'est jamais coupée au bout d'un délai. Après deux échecs de suite, ou cinq réponses trop lentes, le serveur maison n'est plus attendu pendant 20 s. Une écriture dont la réponse se perd est annoncée « peut-être pas enregistrée ».
 
 ## Réglages du Worker
 | Variable | Valeur |
@@ -23,7 +24,8 @@ Chaque demande essaie d'abord le serveur maison. Le retour est donc automatique.
 | `PRINCIPAL_URL` | **vide sur Cloudflare** (essai local seulement) |
 
 ## Ce que le secours montre, et ses limites
-- Vercel doit garder `READ_ONLY_MODE=true` en permanence.
+- Vercel doit garder `READ_ONLY_MODE=true` en permanence, et être redéployé après ce réglage : la bascule le vérifie (une fois par minute) avant de lui envoyer quoi que ce soit.
+- **Suppression de compte, à trancher avant de mettre en service** (#1151) : Neon n'est plus mis à jour, donc un compte supprimé (ou un membre exclu) après le jour J reste lisible sur le secours pendant une panne. Choix : rejouer les suppressions dans Neon, limiter la durée du secours, ou le dire sur la page de confidentialité.
 - Neon n'est pas mis à jour après la bascule : le secours montre **les données du jour J**. Un compte créé depuis n'y est pas connecté.
 - Rester connecté suppose le même `AUTH_SECRET` sur le serveur et sur Vercel. On ne peut pas se connecter pendant la pause.
 - Une commande Discord que le serveur maison traiterait en plus de 2 s serait annoncée « en pause » alors qu'elle a pu être faite.
