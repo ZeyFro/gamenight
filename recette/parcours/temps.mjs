@@ -25,6 +25,7 @@ const versLundi = ((8 - new Date(Date.UTC(annee, mois - 1, aujourdhui[2])).getUT
 const finTour = [[annee, 4], [annee, 7], [annee, 9], [annee, 12], [annee + 1, 4]].map(([a, m]) => `${a}-${String(m).padStart(2, "0")}-01`).find((d) => d > premier(1));
 
 async function regler(quand) {
+  if (quand.endsWith("maintenant")) return;
   lancer("temps.sh", quand);
   const [{ t }] = await db.$queryRaw`SELECT now() AS t`;
   horloge.avance = t.getTime() - Date.now();
@@ -32,7 +33,21 @@ async function regler(quand) {
 }
 const missions = (cle, periodKey) => db.missionAssignment.findMany({ where: { userId: id(cle), periodKey } });
 
+let soiree;
 const etapes = [
+  { quand: `${jour(0)} maintenant`, nom: "créer une soirée demain à 21 h : annonce et fil sur le faux Discord", async faire(a) {
+    const n = await dernier(), p = await a.aller("zephyr", "/sessions"), f = p.locator("form:has(input[name=notifyUserId])").first();
+    await f.locator("input[name=date]").first().fill(jour(1));
+    await f.locator("input[name=time]").first().fill("21:00");
+    for (const nom of ["Mélodie", "Slime"]) await f.locator("label").filter({ hasText: nom }).locator("input[name=notifyUserId]").first().check({ force: true });
+    const avant = new Set((await db.session.findMany({ select: { id: true } })).map((s) => s.id));
+    await f.getByRole("button", { name: "Créer la soirée" }).click();
+    soiree = await jusqua(async () => (await db.session.findMany()).find((s) => !avant.has(s.id)), "soirée créée");
+    verifier(soiree.announceViaBot, "la soirée n'est pas annoncée par le bot");
+    tache("notification-executor");
+    const l = await jusqua(async () => { const x = await journal(/./, n); return x.length >= 2 && x; }, "annonce au journal Discord", 20_000);
+    return `${l.length} appels Discord`;
+  } },
   { quand: `${jour(1)} 00:03`, nom: "minuit : nouvelles missions et nouveau quiz", async faire(a) {
     await a.aller("zephyr", "/missions");
     const m = await jusqua(async () => { const l = await missions("zephyr", jour(1)); return l.length && l; }, "missions du nouveau jour");
@@ -44,7 +59,7 @@ const etapes = [
   { quand: `${jour(1)} 19:10`, nom: "rappel deux heures avant la soirée, une seule fois", async faire() {
     const n = await dernier();
     tache("reminders"); tache("notification-executor");
-    const recus = await jusqua(async () => { const l = await journal(/Rappel|Forage de demain|⏰/, n); return l.length && l; }, "rappel au journal Discord", 20_000);
+    const recus = await jusqua(async () => { const l = await journal(/Rappel|⏰/, n); return l.length && l; }, "rappel au journal Discord", 20_000);
     await new Promise((ok) => setTimeout(ok, 2500));
     const premierTour = (await journal(/Rappel|⏰/, n)).length, m = await dernier();
     tache("reminders"); tache("notification-executor");
@@ -53,7 +68,7 @@ const etapes = [
     return `${Math.max(premierTour, recus.length)} message(s)`;
   } },
   { quand: `${jour(versLundi)} 00:05`, nom: "lundi : la boutique change", async faire(a) {
-    const semaine = cleSemaine(new Date(Date.now() + horloge.avance)), avant = await db.shopOffer.findMany({ where: { weekKey: { not: semaine } }, orderBy: { weekKey: "desc" } });
+    const semaine = cleSemaine(jour(versLundi)), avant = await db.shopOffer.findMany({ where: { weekKey: { not: semaine } }, orderBy: { weekKey: "desc" } });
     await a.aller("zephyr", "/profil/boutique");
     const offres = await jusqua(async () => { const l = await db.shopOffer.findMany({ where: { weekKey: semaine } }); return l.length && l; }, `offres de la semaine ${semaine}`);
     const passees = new Set(avant.filter((o) => o.weekKey === avant[0]?.weekKey).map((o) => o.itemId));
@@ -75,7 +90,7 @@ const etapes = [
     const n = await dernier();
     tache("faction-war");
     const close = await jusqua(() => db.factionWar.findFirst({ where: { closedAt: { not: null } } }), "guerre close");
-    verifier(await db.factionWar.count({ where: { closedAt: null } }) === 1, "la guerre du nouveau mois n'est pas ouverte");
+    egal(await db.factionWar.count({ where: { closedAt: null, communityId: await serveur() } }), 1, "guerres ouvertes pour le nouveau mois");
     const primes = await db.factionWarReward.count(), xp = await db.xpEvent.count(), boosters = await db.boosterLedger.count();
     tache("faction-war");
     egal([await db.factionWarReward.count(), await db.xpEvent.count(), await db.boosterLedger.count()], [primes, xp, boosters], "récompenses versées deux fois");
@@ -103,7 +118,7 @@ const etapes = [
     const p = await a.aller("zephyr", "/bilan");
     verifier(!/introuvable|rage quit/.test(await texte(p, "body")), "le bilan proposé est introuvable");
   } },
-  { quand: `${finTour} 00:30`, nom: "fin de la saison de la Tour : le pass repart, les paliers gagnés sont versés", async faire(a) {
+  { quand: `${finTour} 01:10`, nom: "fin de la saison de la Tour : le pass repart, les paliers gagnés sont versés", async faire(a) {
     tache("notification-executor");
     const n = await jusqua(async () => { const k = await db.seasonPassClaim.count({ where: { userId: id("zephyr") } }); return k >= 20 && k; }, "paliers de l'ancienne saison versés", 20_000);
     const p = await a.aller("zephyr", "/pass");

@@ -39,6 +39,8 @@ async function semer() {
   const tables = await db.$queryRaw`SELECT quote_ident(tablename) AS nom FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
   if (!tables.length) throw new Error("Base sans table : lancer d'abord `prisma migrate deploy`.");
   await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => t.nom).join(", ")} RESTART IDENTITY CASCADE`);
+  // Verrous des tâches planifiées, créés une fois par les migrations : sans eux, les rappels sont refusés.
+  await creer("cronLock", ["reminders", "retention-cleanup", "wishlist-price-alerts"].map((name) => ({ name })));
 
   // ── Serveurs et joueurs ────────────────────────────────────────────────────────────────────────────────────────
   await creer("community", [
