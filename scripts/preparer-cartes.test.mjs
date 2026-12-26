@@ -8,7 +8,7 @@ import { findGame } from "./cards-games.mjs";
 import { RefusalError } from "./db-migrate-lib.mjs";
 import { IMAGE_MAX_BYTES, readWebp, validateCards } from "./import-cards-lib.mjs";
 import { fakeGame } from "./preparer-cartes-fixtures.mjs";
-import { convertImage, decodeTable, parseCsv, prepare } from "./preparer-cartes-lib.mjs";
+import { convertImage, decodeTable, parseCsv, prepare, unwrapGlobal } from "./preparer-cartes-lib.mjs";
 
 const temp = mkdtempSync(join(tmpdir(), "preparer-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
@@ -19,6 +19,21 @@ const workspace = () => {
   return { folder: join(dir, "gta-5"), root: join(dir, "depot") };
 };
 const solid = (width, height, color = "#c33") => sharp({ create: { width, height, channels: 3, background: color } }).png().toBuffer();
+
+describe("feuille de style de la planche", () => {
+  it("ne garde aucun :global, même sous @media ou sur plusieurs lignes", () => {
+    const css = [
+      ":global(html[data-ambient-motion=\"off\"]) .holo::before { animation: none; }",
+      "@media (prefers-reduced-motion: reduce) { :global(html[data-gn-card-fx]) .card::after { animation: none; } }",
+      ":global(html[data-a]) .show .glint,\n  :global(:is(.b, .c)) .d { opacity: 0; }",
+    ].join("\n");
+    expect(unwrapGlobal(css)).toBe([
+      "html[data-ambient-motion=\"off\"] .holo::before { animation: none; }",
+      "@media (prefers-reduced-motion: reduce) { html[data-gn-card-fx] .card::after { animation: none; } }",
+      "html[data-a] .show .glint,\n  :is(.b, .c) .d { opacity: 0; }",
+    ].join("\n"));
+  });
+});
 
 describe("tableau", () => {
   it("point-virgule, virgule, guillemets, lignes vides et encodage Windows", () => {
