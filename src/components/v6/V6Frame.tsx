@@ -17,7 +17,6 @@ import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import type { CommunityProgress } from "@/lib/member-stats";
 import { hasMissionChestReady } from "@/lib/missions/mission-service";
 import { isMissionsEnabled } from "@/lib/missions/config";
-import { prisma } from "@/lib/prisma";
 import { getUnreadNotificationCount, groupNotifications, listRecentNotifications } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
