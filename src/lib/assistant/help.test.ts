@@ -25,6 +25,20 @@ describe("aide de l'assistant", () => {
     }
   });
 
+  it("connaît les échanges de cartes seulement quand ils sont ouverts", () => {
+    const trades = ["TCG_ENABLED", "POTES_FRIENDS_ENABLED", "V6_ENABLED", "NEW_DESIGN_ENABLED", "CARD_TRADES_ENABLED"];
+    trades.forEach((name) => vi.stubEnv(name, "true"));
+    for (const question of ["comment échanger des cartes ?", "comment échanger mes doublons", "c'est quoi les échanges", "je veux faire un troc"]) {
+      expect(answerHelp(question, open).map(({ title }) => title), question).toContain("Échanger des cartes");
+    }
+    expect(answerHelp("échange de cartes", open)).toHaveLength(1);
+    for (const off of trades) {
+      vi.stubEnv(off, "");
+      expect(answerHelp("comment échanger des cartes ?", open).map(({ title }) => title), off).not.toContain("Échanger des cartes");
+      vi.stubEnv(off, "true");
+    }
+  });
+
   it("ne répond pas à côté", () => { flags("true"); expect(answerHelp("quelle est la capitale du Pérou", open)).toEqual([]); });
 
   it("mène toujours à une page qui existe", () => {
