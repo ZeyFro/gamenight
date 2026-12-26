@@ -395,6 +395,31 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     const intacte = () => expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
     const basesDeTravail = () => psql("postgres", `select count(*) from pg_database where datname like '${CIBLE}\\_%'`);
 
+    // #1187 : une ancienne base restée après une coupure n'était jamais signalée.
+    it("l'essai signale une ancienne base restée de côté et la place nécessaire", () => {
+      const restee = `${CIBLE}_ancienne_20260101000000`;
+      psql("postgres", `create database ${restee}`);
+      try {
+        const { sortie } = restaurer([`--fichier=${bonne}`]);
+        expect(sortie).toContain(restee);
+        expect(sortie).toContain(`drop database ${restee}`);
+        expect(sortie).toMatch(/Place libre nécessaire : au moins \d+ Mo/);
+      } finally {
+        psql("postgres", `drop database ${restee}`);
+      }
+    });
+
+    // #1187 : PostgreSQL arrêté en route, code 2 sans « REFUS » : aucune phrase ne concluait.
+    it("échec en code 2 pendant la restauration : « ÉCHEC » est quand même écrit", () => {
+      const bin = outilsAvec("");
+      const restore = path.join(bin, "pg_restore");
+      writeFileSync(restore, readFileSync(restore, "utf8").replace("\n", '\ncase "$*" in *--dbname=*) echo "Connection refused" >&2; exit 2;; esac\n'));
+      const { code, sortie } = restaurer([`--fichier=${bonne}`, "--executer", phrase], { GN_PG_BIN: bin });
+      expect(code, sortie).not.toBe(0);
+      expect(sortie).toContain("ÉCHEC");
+      intacte();
+    });
+
     // #1155 : la copie de la base actuelle échouait et la base était quand même effacée.
     it("copie de la base actuelle impossible : elle n'est pas touchée", () => {
       const avant = fichiers("avant-restauration-");
