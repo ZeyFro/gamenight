@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
  * 3. Aucun texte d'administration ne prétend que tout le monde peut gérer une liste.
  */
 const files = execFileSync("git", ["ls-files", "src"], { encoding: "utf8" }).split("\n").filter(Boolean);
-const ACTION_FILES = files.filter((file) => /^src\/app\/admin\/(badges|communautes|jeux-gratuits|jeux-stats|joueurs|messages|nettoyage|reglages|superlatifs)\/actions\.ts$/.test(file));
+const ACTION_FILES = files.filter((file) => /^src\/app\/admin\/(badges|communautes|jeux-gratuits|jeux-stats|joueurs|messages|nettoyage|nouveautes|reglages|superlatifs)\/actions\.ts$/.test(file));
 
 function exportedFunctions(source: string): { name: string; body: string }[] {
   return source.split(/(?=^export (?:async )?function )/m).flatMap((part) => {
@@ -21,8 +21,8 @@ function exportedFunctions(source: string): { name: string; body: string }[] {
 }
 
 describe("actions d'administration : requireAdmin avant tout accès aux données", () => {
-  it("les neuf fichiers d'actions existent", () => {
-    expect(ACTION_FILES).toHaveLength(9);
+  it("les dix fichiers d'actions existent", () => {
+    expect(ACTION_FILES).toHaveLength(10);
   });
   for (const file of ACTION_FILES) {
     it(`${file} : chaque action appelle requireAdmin avant prisma ou toute écriture`, () => {
