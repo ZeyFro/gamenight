@@ -74,7 +74,7 @@ export function MiniMonthCalendar({
         >
           ‹
         </Link>
-        <p className="text-sm font-medium capitalize text-foreground">
+        <p className="text-sm font-medium first-letter:uppercase text-foreground">
           {MONTH_YEAR_FMT.format(selectedDate)}
         </p>
         <div className="flex items-center gap-1">
