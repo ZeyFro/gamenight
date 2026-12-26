@@ -11,14 +11,14 @@ BASE=postgres sql -c 'drop database if exists gamenight_recette with (force)' -c
 curl -fsS -X DELETE "$FAUX/__etat" >/dev/null
 dire "Migrations"
 if [ ! -f "$RECETTE/donnees/semer.mjs" ]; then
-  dc run --rm -T --no-deps appli bash /recette/demarrer.sh migrer | tail -n 2
+  dc run --rm -T --no-deps appli bash /recette/demarrer.sh migrer
   echo "Pas de jeu de données (recette/donnees/semer.mjs absent) : base vide."
 elif [ "${GN_SEMEUR:-}" = hote ]; then
-  dc run --rm -T --no-deps appli bash /recette/demarrer.sh migrer | tail -n 2
+  dc run --rm -T --no-deps appli bash /recette/demarrer.sh migrer
   URL=postgresql://recette:recette@127.0.0.1:$GN_PORT_BASE/gamenight_recette
   DATABASE_URL=$URL TEST_DATABASE_URL=$URL FAUX_URL=$FAUX node "$RECETTE/donnees/semer.mjs"
 else
-  dc run --rm -T --no-deps appli bash /recette/demarrer.sh semer | tail -n 25
+  dc run --rm -T --no-deps appli bash /recette/demarrer.sh semer5
 fi
 curl -fsS -X DELETE "$FAUX/__journal" >/dev/null
 [ -z "$APPLI_ALLUMEE" ] || dc up -d --wait appli

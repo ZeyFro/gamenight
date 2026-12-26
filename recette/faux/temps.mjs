@@ -30,7 +30,8 @@ else if (absolu) {
   // Deux passes : l'avance de Paris dépend de l'instant cherché (heure d'été).
   let instant = mur - avanceParis(mur);
   instant = mur - avanceParis(instant);
-  ecrire((instant - Date.now()) / 1000);
+  // Arrondi vers le haut : jamais une fraction de seconde AVANT l'heure demandée.
+  ecrire(Math.ceil((instant - Date.now()) / 1000));
 } else if (demande) {
   console.error('Attendu : "AAAA-MM-JJ HH:MM" (Paris), +1j, -2h, +30min, +1sem ou reel');
   process.exit(1);

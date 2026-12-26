@@ -53,6 +53,7 @@ services:
     environment:
       <<: *temps
       HOTES: *hotes
+      APPLI_URL: http://appli:${GN_PORT:-3400}
     volumes: [./faux:/faux:ro, ./donnees:/donnees:ro, secrets:/secrets, temps:/temps]
     networks:
       interne:
@@ -106,7 +107,8 @@ services:
       # Comme sur Vercel en Production ; l'adresse publique est fictive (domaine .test, réservé).
       VERCEL_ENV: production
       VERCEL_PROJECT_PRODUCTION_URL: gamenight.recette.test
-      AUTH_URL: http://127.0.0.1:${GN_PORT:-3400}
+      PORT: ${GN_PORT:-3400}
+      AUTH_URL: http://localhost:${GN_PORT:-3400}
       AUTH_SECRET: recette-secret-de-session-sans-valeur
       AUTH_TRUST_HOST: "true"
       DATABASE_URL: postgresql://recette:recette@base:5432/gamenight_recette
@@ -116,7 +118,6 @@ services:
       HEALTH_CHECK_SECRET: recette-sante
       FORCE_RELOGIN_SECRET: recette-reconnexion
       DISCORD_COMMAND_REGISTRATION_SECRET: recette-commandes
-      DISCORD_TOKEN_ENCRYPTION_KEY: cmVjZXR0ZS1yZWNldHRlLXJlY2V0dGUtcmVjZXR0ZS0= # 32 octets de texte, sans valeur
       DISCORD_CLIENT_ID: "900000000000000100"
       DISCORD_CLIENT_SECRET: recette-client
       DISCORD_BOT_TOKEN: recette-bot
@@ -163,7 +164,7 @@ services:
       base: { condition: service_healthy }
       faux: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health',{headers:{authorization:'Bearer recette-sante'}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health',{headers:{authorization:'Bearer recette-sante'}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 3s
       timeout: 8s
       retries: 60
@@ -172,7 +173,7 @@ services:
   relais:
     image: gn-recette-faux:local
     init: true
-    command: ["node", "/recette/relais.mjs", "0.0.0.0:3400>appli:3000", "0.0.0.0:55600>base:5432", "0.0.0.0:3490>faux:3490", "0.0.0.0:3491>faux:443"]
+    command: ["node", "/recette/relais.mjs", "0.0.0.0:3400>appli:${GN_PORT:-3400}", "0.0.0.0:55600>base:5432", "0.0.0.0:3490>faux:3490", "0.0.0.0:3491>faux:443"]
     volumes: [./appli:/recette:ro]
     networks: [interne, dehors]
     ports:

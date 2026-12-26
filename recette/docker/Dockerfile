@@ -23,7 +23,7 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN --mount=type=bind,from=ca,target=/ca \
     if [ -f /ca/ca-bundle.crt ]; then export NODE_EXTRA_CA_CERTS=/ca/ca-bundle.crt; fi; \
-    npm ci --no-audit --no-fund
+    npm ci --no-audit --no-fund && npm cache clean --force 2>/dev/null
 COPY . .
 # Mêmes étapes que `npm run build` sans la garde des migrations de Vercel (il n'y a pas de base pendant la construction).
 # Seule valeur figée dans le code envoyé au navigateur : l'identifiant public de l'application Discord, fictif.

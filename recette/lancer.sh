@@ -37,7 +37,7 @@ for cible in base faux; do
 done
 if [ -n "$RECONSTRUIRE" ] || [ "$(empreinte_de gn-recette-appli:local)" != "$OUTILS-$CODE-$MODIFS" ]; then
   LIBRE=$(($(df -Pk "$RECETTE" | awk 'NR==2 {print $4}') / 1048576))
-  [ "$LIBRE" -ge 5 ] || arret "Il reste $LIBRE Go de disque ; il en faut au moins 5 pour construire. Libère de la place (docker builder prune)."
+  [ "$LIBRE" -ge 4 ] || arret "Il reste $LIBRE Go de disque ; il en faut au moins 4 pour construire. Libère de la place (docker builder prune)."
   dire "Construction de l'application (${CODE:0:8}, $GN_CODE) : 3 à 10 minutes"
   construire appli --label "gn.empreinte=$OUTILS-$CODE-$MODIFS" --label "gn.code=$CODE" "$GN_CODE"
   docker image prune -f --filter label=gn.code >/dev/null # anciennes images de l'application de recette seulement
@@ -68,7 +68,7 @@ dc up -d --wait appli || { dc logs --tail 40 appli; arret "L'application n'a pas
 cat <<FIN
 
 ✓ Prêt.
-  Application     $APPLI
+  Application     http://localhost:$GN_PORT
   Base            postgresql://recette:recette@127.0.0.1:$GN_PORT_BASE/gamenight_recette
   Faux services   $FAUX/__journal   (certificats : https sur 127.0.0.1:$GN_PORT_FAUX_TLS)
   Heure simulée   $("$RECETTE/temps.sh")
