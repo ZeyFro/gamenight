@@ -69,11 +69,29 @@ it("profil neuf : aucun nombre invalide, la suite de l'aperçu est là", () => {
 });
 
 it("récompenses : obtenu, compteur réel, ou simple état sans compteur", () => {
-  const reward = (id: string, unlocked: boolean, progress: { done: number; total: number } | null) => ({ id, name: id, how: "", unlocked, progress });
+  const reward = (id: string, unlocked: boolean, progress: { done: number; total: number } | null) => ({ id, name: id, how: "", unlocked, open: true, progress });
   const host = open("Récompenses", { rewards: [reward("a", true, null), reward("b", false, { done: 5, total: 5 }), reward("c", false, null)] });
   expect([...host.querySelectorAll(".v6-ring")].map((ring) => ring.textContent)).toEqual(["✓Obtenu", "5/5", "–Pas encore obtenu"]);
   expect(host.textContent).toContain("1 sur 3");
   expect(host.textContent).toContain("GAGNÉES");
+});
+
+it("salle des trophées : un badge obtenu n’est listé qu’une fois, puis seulement ceux qui restent à gagner", () => {
+  const reward = (id: string, unlocked: boolean, open_ = true) => ({ id, name: id, how: "", unlocked, open: open_, progress: null });
+  const highlights = { status: null, editor: null, trophies: <p>SALLE déjà-eu</p> };
+  const host = open("Récompenses", { highlights, rewards: [reward("déjà-eu", true), reward("restant", false), reward("retiré", false, false)] });
+  expect([...host.querySelectorAll(".v6-rewards b")].map((b) => b.textContent)).toEqual(["restant"]);
+  expect(host.textContent).toContain("Badges à gagner");
+  expect(host.textContent).toContain("1 à gagner");
+  // Les récompenses de soirée sont dans la salle : le second panneau ne s’affiche plus.
+  expect(host.textContent).not.toContain("GAGNÉES");
+  expect(host.textContent!.split("déjà-eu")).toHaveLength(2);
+});
+
+it("salle des trophées : tout gagné", () => {
+  const rewards = [{ id: "a", name: "a", how: "", unlocked: true, open: true, progress: null }];
+  const host = open("Récompenses", { highlights: { status: null, editor: null, trophies: null }, rewards });
+  expect(host.textContent).toContain("Tu as gagné tous les badges ouverts.");
 });
 
 it("historique : même jeu le même jour sans clé en double, joueurs et XP absents si inconnus", () => {

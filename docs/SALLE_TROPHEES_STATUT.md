@@ -7,6 +7,9 @@ et `NEW_DESIGN_ENABLED` ne sont pas allumés.
 ## Salle des trophées
 - Mon profil, onglet « Récompenses » ; fiche d'un pote, onglet « Dispos ».
 - Contenu : les badges obtenus dans le serveur affiché et les récompenses de soirée, avec leur nombre. Rien à gagner en plus, aucun avantage.
+- Sur mon profil, une seule liste : la salle montre les badges obtenus, puis « Badges à gagner » ne montre que les badges ouverts non obtenus. Les récompenses
+  de soirée ne sont affichées qu’une fois, dans la salle.
+- Le badge des 100 soirées (`LÉGENDE` en base) s’affiche « Immortel » (`badgeLabel`), même interrupteur éteint : la clé ne change pas, aucune migration.
 - « En vedette » : la vitrine de badges existante (`ProfileCustomization.showcaseBadgeIds`), mêmes règles : aucun ou 3 à 6 badges obtenus.
   Choisie ici ou dans la personnalisation, c'est le même choix.
 

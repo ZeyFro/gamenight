@@ -8,6 +8,7 @@ import { awardXp } from "@/lib/xp-actions";
 import { announceBadgeUnlocked } from "@/lib/discord-badge-unlocked";
 import { createNotification } from "@/lib/notifications";
 import { countRewardedTournamentWins } from "@/lib/tournament-wins";
+import { badgeLabel } from "@/lib/visible-labels";
 export { BADGE_XP_BY_RARITY, RARITY_LABELS, CATEGORY_LABELS } from "@/lib/badge-rarity";
 
 /**
@@ -152,7 +153,7 @@ async function unlockBadge(userId: string, communityId: string, badge: Badge): P
   if (!unlocked) return false;
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (user) await announceBadgeUnlocked(user, badge, communityId);
-  await createNotification({ userId, communityId, type: "BADGE", title: badge.icon + " " + badge.name, message: badge.description, relatedBadgeId: badge.id });
+  await createNotification({ userId, communityId, type: "BADGE", title: badge.icon + " " + badgeLabel(badge.name), message: badge.description, relatedBadgeId: badge.id });
   return true;
 }
 
