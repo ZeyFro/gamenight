@@ -83,7 +83,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
 
 /** Familles ouvertes sur le serveur affiché : lu seulement si la guerre des factions est allumée. */
 async function familiesOpen(userId: string): Promise<boolean> {
-  if (process.env.FACTION_WAR_ENABLED !== "true") return false;
+  if (process.env["FACTION_WAR_ENABLED"] !== "true") return false;
   const communityId = await writeCommunityIdForUser(userId);
   if (communityId === null) return false;
   const community = await prisma.community.findUnique({ where: { id: communityId }, select: { communityTeamsEnabled: true } });
