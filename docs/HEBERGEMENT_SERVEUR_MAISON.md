@@ -76,6 +76,7 @@ Trois protections : refus poli à l'entrée, tâches coupées, puis client Prism
 - Domaine et Cloudflare Tunnel.
 - Surveillance extérieure « serveur injoignable ».
 - Réplication vers Neon. Le mode lecture seule est codé (ci-dessus), jamais essayé sur Vercel.
+- Bascule automatique : codée et essayée en local, jamais posée sur Cloudflare ([BASCULE_CLOUDFLARE.md](BASCULE_CLOUDFLARE.md)).
 
 ## À prévoir avant la migration
 1. **Accès internet** : nom de domaine + HTTPS (exigé par Discord) via **Cloudflare Tunnel** (aucun port ouvert sur la box).
