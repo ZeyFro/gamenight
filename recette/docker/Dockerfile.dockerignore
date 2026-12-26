@@ -1,0 +1,23 @@
+# Lu à la place du .dockerignore du code testé : les secrets et les dépendances de la machine ne partent jamais.
+**/.env*
+.git
+.github
+.claude
+.codex-worktrees
+node_modules
+.next
+out
+build
+coverage
+.vercel
+*.tsbuildinfo
+logs
+scratch
+scratchpad
+*.log
+docs
+recette
+e2e
+**/*.test.ts
+**/*.test.tsx
+**/*.test.mjs
