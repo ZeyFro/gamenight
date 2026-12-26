@@ -8,6 +8,7 @@ Rien n'est installé ni allumé par ces fichiers. Pas à pas : `GUIDE_JOUR_J.md`
 | `deploy/app-env.modele` | modèle de `/opt/gn/app.env`, sans valeur secrète |
 | `deploy/copie-base.sh` | copie Neon vers la base du serveur |
 | `deploy/essai-restauration.sh` | prouve qu'une sauvegarde se restaure |
+| `deploy/restaurer.sh` | remet une sauvegarde dans la base du serveur (essai par défaut) |
 | `deploy/sauvegarde.sh`, `deploy/sauvegarde/` | sauvegarde de la base chaque nuit et effacement des anciennes |
 | `deploy/essai-charge.mjs` | mémoire et temps de réponse, adresse locale seulement |
 | `deploy/sonde/` | sonde et alerte Telegram |
@@ -17,7 +18,7 @@ Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/bas
 ## Copie de la base
 - Essai par défaut. L'écriture exige `--executer` et la phrase exacte (`ECRIRE DANS gamenight`, ou `EFFACER ET ECRIRE DANS gamenight` avec `--remplacer`).
 - La source est lue dans des transactions en lecture seule ; la base écrite doit être sur le serveur (`db` ou `127.0.0.1`).
-- Avec `--remplacer`, le script refuse si l'application tourne (conteneur `app` en marche, même sans visiteur) ou si une connexion est ouverte sur la base du serveur, puis en garde une sauvegarde `avant-remplacement-*.dump` avant de l'effacer. La remettre en place se fait avec Claude.
+- Avec `--remplacer`, le script refuse si l'application tourne (conteneur `app` en marche, même sans visiteur) ou si une connexion est ouverte sur la base du serveur, puis en garde une sauvegarde `avant-remplacement-*.dump` avant de l'effacer. La remettre en place : `restaurer.sh`.
 - L'adresse source doit être l'adresse directe (sans `-pooler`).
 - Seul le schéma `public` est copié. Contrôles : lignes par table, séquences, nombre d'index et de contraintes. Si la source change pendant la copie, le script échoue.
 - Le contenu des lignes n'est pas comparé une à une.

@@ -318,6 +318,58 @@ describe.skipIf(!BASE)("copie et restauration de base", { timeout: 60_000 }, () 
     expect(sortie).not.toContain("pg_dump est en");
   });
 
+  // #1117 : remettre une sauvegarde dans la vraie base.
+  describe("restaurer.sh", () => {
+    const phrase = `--confirmation=REMPLACER ${CIBLE}`;
+    const restaurer = (args: string[] = [], env: Record<string, string> = {}) => lancer("restaurer.sh", args, env);
+    let bonne: string;
+
+    it("remet la sauvegarde, après essai et copie de la base actuelle", () => {
+      expect(remplacer().code).toBe(0);
+      bonne = lancer("sauvegarde.sh").sortie.match(/Sauvegarde OK : (.+\.dump)/)![1];
+      psql(CIBLE, "delete from avis; delete from jeu");
+      expect(restaurer().sortie).toContain(bonne);
+      const essai = restaurer([`--fichier=${bonne}`]);
+      expect(essai.sortie).toContain("ESSAI : rien n'a été écrit");
+      expect(restaurer([`--fichier=${bonne}`, "--executer", "--confirmation=oui"]).code).toBe(2);
+      expect(psql(CIBLE, "select count(*) from jeu")).toBe("0");
+      const { code, sortie } = restaurer([`--fichier=${bonne}`, "--executer", phrase]);
+      expect(code, sortie).toBe(0);
+      expect(sortie).toContain("BASE RESTAURÉE : 3 tables, 33 lignes");
+      expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+      expect(fichiers("avant-restauration-")).toHaveLength(1);
+      expect(psql("postgres", `select count(*) from pg_database where datname='${CIBLE}_restauration'`)).toBe("0");
+    });
+
+    it("base entièrement perdue : elle est recréée", () => {
+      psql("postgres", `drop database ${CIBLE} with (force)`);
+      const { code, sortie } = restaurer([`--fichier=${bonne}`, "--executer", phrase]);
+      expect(code, sortie).toBe(0);
+      expect(psql(CIBLE, "select count(*) from jeu")).toBe("25");
+    });
+
+    it("fichier tronqué ou application allumée : la base actuelle reste intacte", async () => {
+      psql(CIBLE, "insert into jeu (nom) values ('à garder')");
+      const tronque = path.join(dossier, "tronque.dump");
+      writeFileSync(tronque, readFileSync(bonne).subarray(0, 900));
+      const abime = restaurer([`--fichier=${tronque}`, "--executer", phrase]);
+      expect(abime.code, abime.sortie).toBe(2);
+      expect(abime.sortie).toContain("abîmée");
+      const application = createServer();
+      await new Promise<void>((ok) => application.listen(0, "127.0.0.1", ok));
+      try {
+        const GN_APPLI = `127.0.0.1:${(application.address() as AddressInfo).port}`;
+        const allumee = restaurer([`--fichier=${bonne}`, "--executer", phrase], { GN_APPLI });
+        expect(allumee.code, allumee.sortie).toBe(2);
+        expect(allumee.sortie).toContain("l'application tourne");
+      } finally {
+        application.close();
+      }
+      expect(psql(CIBLE, "select count(*) from jeu")).toBe("26");
+      rmSync(tronque);
+    });
+  });
+
   it("un fichier abîmé fait échouer l'essai", () => {
     const { code } = lancer("essai-restauration.sh", ["--executer", "--confirmation=TESTER LA RESTAURATION", `--fichier=${path.join(DEPLOY, "lib-base.sh")}`]);
     expect(code).not.toBe(0);

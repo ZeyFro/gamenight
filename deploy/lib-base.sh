@@ -47,6 +47,29 @@ exiger_locale() {
 
 exiger_nom_simple() { [[ $1 =~ ^[a-z0-9_]+$ ]] || refus "nom de base inattendu : $1"; }
 
+# Sans visiteur, l'application n'a aucune connexion ouverte : on regarde aussi si elle est allumée. Sur le réseau de compose, le
+# nom « app » n'existe que si son conteneur est en marche ; hors conteneur, on essaie le port publié sur la machine.
+refuser_si_appli_allumee() {
+  local cible h p
+  for cible in ${GN_APPLI:-app:3000 127.0.0.1:${GN_PORT:-3000}}; do
+    h=${cible%:*} p=${cible##*:}
+    if { [ "$h" != 127.0.0.1 ] && getent hosts "$h" >/dev/null; } || timeout 3 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$h" "$p" 2>/dev/null; then
+      refus "l'application tourne ($cible). Rien n'a été effacé. Après la bascule, ne relance jamais la copie. Avant : arrête-la (docker compose -f deploy/compose.yaml stop app)."
+    fi
+  done
+}
+
+# exiger_sans_connexion <préfixe> : refuse si quelqu'un utilise la base.
+exiger_sans_connexion() {
+  local b=${1}_BASE essai ouvertes
+  for essai in 1 2 3 4 5; do # nos propres lectures mettent un instant à se fermer
+    ouvertes=$(admin "$1" "select count(*) from pg_stat_activity where datname = '${!b}' and backend_type = 'client backend'")
+    [ "$ouvertes" != 0 ] || break
+    sleep 1
+  done
+  [ "$ouvertes" = 0 ] || refus "$ouvertes connexion(s) ouverte(s) sur ${!b} : une application l'utilise. Rien n'a été écrit. Après la bascule, ne relance jamais la copie. Avant : arrête l'application (docker compose -f deploy/compose.yaml stop app)."
+}
+
 # Une ligne par contrôle : lignes de chaque table, séquences, nombre d'index et de contraintes (schéma public).
 empreinte() {
   sql "$1" "
