@@ -242,6 +242,57 @@ Rien n'est fusionné dans `main` (`054120d5`). Base Neon bloquée jusqu'au 1er j
 
 Reste à faire : lot 19 incomplet (pas deux passes de suite sans nouveau bug) ; deux défauts relevés dans « Récompenses » (badges « Légende »/« LÉGENDE », récompenses de soirée en double).
 
+## Relecture du cahier REATSU, ligne par ligne (26/12, lot 3)
+
+Code lu : `claude/tout-reuni` à 2191cac2. « Fait » = le code existe et a ses tests ; l'allumage et l'essai réel restent à part (docs/ALLUMAGES.md).
+
+| Ligne | État | Preuve | Reste |
+|---|---|---|---|
+| E01 | Fait | `prisma/schema.prisma:2291`, `src/lib/seasons.ts:48` (la saison ne remet à zéro que `xpTotal`) | — |
+| E02 | Fait | `src/lib/tower-ranks.ts:7` | — |
+| E03 | Fait | `src/lib/xp.ts:154` | — |
+| E04 | Fait (#1041) | `src/lib/discord-rank-roles-rules.ts:16` | Rôles à valider par Maxime (lot 7) |
+| E05 | Fait | `src/lib/steam-play-xp-rules.ts:9` | — |
+| R01 | Fait | `src/lib/steam-play-xp.ts:43` | — |
+| R02 | Fait | `src/lib/steam-play-xp-rules.ts:127` | « Potes » lu comme membres de la communauté |
+| R03 | **Partiel** (#1057) | `src/lib/voice-party.ts` | Seulement pendant une soirée, avec accord par soirée, sans XP. Hors soirée, rien n'est enregistré : demande le bot permanent (après le serveur maison, comme le dit la ligne) |
+| R04 | Fait | `src/lib/session-validated-bonus.ts:15` | — |
+| R05 | Fait | `src/lib/steam-play-xp-rules.ts:25` (plafond et contrôle `playtime_forever`) | — |
+| R06 | Fait | `src/app/profil/parametres/parametres-view.tsx:354` | Vocal : accord par soirée seulement |
+| R07 | Fait | `src/lib/discord-community-commands.ts:63`, `tower-onboarding-panel.ts` | — |
+| R08 | Fait | `src/lib/missions/catalog.ts:14`, `missions/chest-rules.ts:14` | — |
+| R09 | Fait (#1062) | `src/lib/pote-affinity.ts:10`, `friend-card-rules.ts:9` | — |
+| R10 | Fait par #1139 | `src/lib/discord-assistant-command.ts:74` | Créer depuis Discord : `creer: Oui`, commande à réenregistrer |
+| R11 | Fait par #1083 | `src/app/tournois/page.tsx`, `discord-tournament-commands.ts` | « /tower equipe » : lot 2. Forum « recrutement-équipes » (`tower-forums.ts:21`) non renommé : question ouverte |
+| T01 | Hors lot | — | Cartes : à créer par Maxime (import : lot 4) |
+| T02 | Fait ; effets par #1128 | `src/components/tcg/TcgCard.module.css` | Effets à valider à l'œil |
+| T03 | Hors lot | — | Design |
+| T04 | Fait ; cartes d'exploit par #1105 | `src/lib/tcg/exclusive-unlocks.ts` | Remplir `data/cartes/exclusives.json` |
+| T05 | Fait | `src/lib/tcg/duplicate-rules.ts:13`, `tcg/friends.ts` ; blocage/signalement #1042 | — |
+| T06 | Fait | `src/lib/tcg/profile-rules.ts:12` | — |
+| T07 | Fait (#1060) | case « animation » | Animation à valider |
+| T08 | Fait | `src/lib/discord-cards-command.ts:34`, `tcg/rare-pull-announce.ts:18` | — |
+| T09 | Hors lot | — | Contenu |
+| V01 | Fait (#1037) | fenêtre des nouveautés | Contenu : lot 7 |
+| V02 | Fait (#1034) | `src/lib/idea-box/service.ts:66` | — |
+| V03 | Fait | `src/components/shop/WeeklyShop.tsx` | — |
+| V04 | Fait | `src/components/v6/V6Studio.tsx` (« Essayage ») | — |
+| V05 | Fait (main, #1061) | `src/lib/profile-cosmetics.ts` | Cadres holographiques : écartés (décision « pas de cadre ») |
+| V06 | Fait (#1060) | `src/app/profil/apparence/AppearanceForm.tsx`, `CelebrationConfetti.tsx` | — |
+| V07 | **Partiel** (#1049) | `src/lib/profile-cosmetics.ts:105` | Récompenses jusqu'à l'étage 100 seulement ; au-delà : à coder |
+| V08 | Fait | `src/lib/grade-shelves.ts` | Décision du 25/12 : Diamant et Légende n'ouvrent pas de rayon de plus |
+| V09 | Fait | `src/lib/xp.ts:154` | — |
+| S01 | **Partiel** | `src/lib/season-pass/rules.ts:65` | Pas de thème de saison, pas de pièces exclusives ajoutables à la main : à coder |
+| S02 | Fait (#1047) | `src/lib/faction-war/service.ts` | — |
+| S03 | Fait | `src/app/bilan/[year]/page.tsx` | — |
+| J01 | Fait (#1055) | `src/app/mini-jeux/page.tsx` | Onglet : lot 1 |
+| J02 | Hors lot | — | Argent réel |
+| H01 | Lot 5 | `deploy/essai-charge.mjs` (#1052) | Voir lot 5 |
+| H02 | Lot 5 | `deploy/taches` (#1048) | Voir lot 5 |
+| H03 | Lot 5 | `docs/HEBERGEMENT_SERVEUR_MAISON.md` (#1045, #1052, #1053) | Bascule : lot 5 |
+| H04 | Fait | `docs/AUDIT_SERVEUR_MAISON_20261220.md` §8 | — |
+| H05 | Lot 5 | `deploy/sonde/sonde.sh` (#1052) | Essai réel sur le serveur |
+
 ## Reprise : mission « il ne reste que les cartes et les visuels » (26/12)
 Règles : rien dans `main`, rien sur Neon, Vercel, cron-job.org ou le serveur, aucun envoi Discord réel, PR en Draft, nouvelle fonction éteinte. Branche de test : `claude/tout-reuni` (`2191cac2` au départ). Issues de recette « [Recette] » : les bloquantes passent en premier ; commenter la PR et le commit, ne pas fermer. Lots 1 à 4 verts → commenter « PRÊT POUR RÉPÉTITION » sur #1069.
 
