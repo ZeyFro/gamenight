@@ -72,6 +72,11 @@ describe("journal des opérations sensibles : aucune action d'administration n'y
     expect(source).toContain('action: "tower.participant_confirm"');
   });
 
+  it("la décision sur une proposition de défi, rangée hors de src/app/admin, est journalisée (#1172)", () => {
+    const actions = topLevelFunctions(readFileSync("src/app/tower/propositions/actions.ts", "utf8"));
+    expect(journals(actions.find((fn) => fn.name === "decideTowerProposalAction")!, actions)).toBe(true);
+  });
+
   it("la passation automatique d'un capitaine inactif (décision du 26/11) est journalisée dans sa transaction", () => {
     const source = readFileSync("src/lib/community-team-handover.ts", "utf8");
     expect(source).toContain('action: "team.captain_handover"');
