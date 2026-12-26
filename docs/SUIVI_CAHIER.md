@@ -1,6 +1,6 @@
 # Suivi : tout vert dans les cahiers
 
-## Point du 26/12/2026, 19 h 55 UTC
+## Point du 26/12/2026, 21 h 20 UTC
 
 Le reste de cette page date du 25/12 : ses SHA sont dépassés, les têtes à jour sont celles des PR. Rien n’est fusionné.
 
@@ -15,9 +15,9 @@ Le reste de cette page date du 25/12 : ses SHA sont dépassés, les têtes à jo
 | 7 Lancement | codé, rien publié | #1094 #1102 |
 | 8 Visuels | à valider par Maxime | #1200 (ne pas fusionner) |
 
-Répétition de Claude Code A (#1180, toutes les PR réunies) : CI verte sur b685ece2.
+Répétition de Claude Code A (#1180, toutes les PR réunies) : verte sur 9a9e8090 ; #1232 et les derniers commits de #1204 et #1128 sont à réintégrer.
 
-En cours : issues [Recette] #1205, #1206, #1216, #1217, #1218.
+Issues [Recette] : au dernier relevé, aucune ouverte sans réponse ; Claude Code A les ferme après vérification. 94 PR ouvertes, aucun contrôle en échec.
 
 À décider par Maxime : #1151 (avant d’allumer la bascule), #1173 (comportement gardé).
 
