@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/app/sessions/actions/proposals-votes", () => ({ toggleVote: vi.fn() }));
 
 import { V6Home, type HomeSession, type V6HomeProps } from "./V6Home";
@@ -23,6 +23,14 @@ const html = (props: Partial<V6HomeProps> = {}) => renderToStaticMarkup(<V6Home 
 const text = (props: Partial<V6HomeProps> = {}) => html(props).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 describe("accueil V6", () => {
+  it("la barre « Que veux-tu faire ? » suit la bannière, seulement avec l'assistant", () => {
+    expect(html()).not.toContain("v6-askbar");
+    const page = html({ assistant: true });
+    expect(page).toContain("Que veux-tu faire ?");
+    expect(page.indexOf("v6-askbar")).toBeGreaterThan(page.indexOf("On joue à quoi ?"));
+    expect(page.indexOf("v6-askbar")).toBeLessThan(page.indexOf("Prochaine soirée"));
+  });
+
   it("tout est vide : aucune valeur de la maquette, aucun panneau sans donnée", () => {
     const page = text();
     for (const part of ["Personne n’est encore dispo ce soir", "Aucune soirée prévue", "Préparer une soirée", "Moi aussi", "0 joueur"]) expect(page).toContain(part);

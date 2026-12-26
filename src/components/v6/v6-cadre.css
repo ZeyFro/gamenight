@@ -21,6 +21,11 @@ html.gn-v5 .v6-more { position: fixed; z-index: 60; inset: auto 0 0; max-height:
 html.gn-v5 .v6-more .v6-head { margin-bottom: 4px; font-size: 19px; }
 html.gn-v5 .v6-more nav > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; margin-top: 10px; }
 html.gn-v5 .v6-more .gn-eyebrow { grid-column: 1 / -1; padding: 0 12px; }
+/* Sur téléphone, les entrées sans place dans la barre sont de gros boutons. */
+html.gn-v5 .v6-more .v6-more-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+html.gn-v5 .v6-more .v6-more-main a { position: relative; flex-direction: column; justify-content: center; gap: 6px; min-height: 76px; border-color: var(--gn-edge); text-align: center; }
+html.gn-v5 .v6-more .v6-more-main a[aria-current="true"] { color: var(--accent); border-color: var(--gn-brand); }
+html.gn-v5 .v6-more .v6-more-main .v6-dot { position: absolute; top: 10px; right: 12px; }
 @media (min-width: 1024px) {
   html.gn-v5 .v6-bottom { display: none; }
   html.gn-v5 .v6-foot { margin-left: 218px; }

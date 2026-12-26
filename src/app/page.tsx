@@ -40,6 +40,7 @@ import { V6Home } from "@/components/v6/V6Home";
 import { loadHomeFriends, loadHomeMissions, loadHomeNews, loadHomeSession } from "@/lib/home-v6";
 import { isNewDesignEnabled } from "@/lib/appearance";
 import { isV6Enabled } from "@/lib/v6";
+import { isAssistantEnabled } from "@/lib/assistant/config";
 import { PullToRefresh } from "@/components/PullToRefresh";
 
 // Fix bug remonté (certains utilisateurs ne peuvent pas se connecter,
@@ -271,6 +272,7 @@ async function HomeContent({
     return (
       <PullToRefresh>
         <V6Home
+          assistant={isAssistantEnabled()}
           viewerId={user.id}
           identity={identity}
           session={session}

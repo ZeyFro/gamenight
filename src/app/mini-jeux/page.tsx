@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { LibraryTabs } from "@/components/LibraryTabs";
 import { MiniGamesFrame } from "@/components/mini-jeux/MiniGamesFrame";
 import { getCurrentUser } from "@/lib/current-user";
 import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import { pageMetadata } from "@/lib/page-title";
+import { isV6Enabled } from "@/lib/v6";
 
 export const metadata = pageMetadata("Mini-jeux");
 
@@ -17,6 +19,8 @@ export default async function MiniGamesPage() {
   if (!(await getCurrentUser())) redirect("/");
   return (
     <MiniGamesFrame title="Mini-jeux">
+      {/* Onglet de « Jeux » dans le menu V6. */}
+      {isV6Enabled() && <LibraryTabs active="mini-jeux" />}
       <p className="text-sm text-muted">Juste pour le plaisir : ces jeux ne rapportent ni XP ni récompense.</p>
       <ul className="grid gap-4 sm:grid-cols-2">
         {GAMES.map((game) => (
