@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import { haptics } from "@/lib/haptics";
+import { parseAppStyle } from "@/lib/app-style";
+import { playVictory } from "@/lib/victory";
 
 const CELEBRATE_KINDS = new Set(["levelup", "badge", "win", "achievement"]);
 
@@ -28,7 +30,10 @@ export function CelebrationConfetti({ soundEnabled }: { soundEnabled: boolean })
     const celebrate = searchParams.get("celebrate");
     if (!celebrate || !CELEBRATE_KINDS.has(celebrate)) return;
 
-    confetti({
+    // V06 : l'attribut n'est posé que si `APP_THEMES_ENABLED` est allumé ; absent, les confettis d'origine.
+    const victory = document.documentElement.dataset.gnVictory;
+    if (victory) playVictory(parseAppStyle(`..${victory}`).victory);
+    else confetti({
       particleCount: 140,
       spread: 75,
       origin: { y: 0.6 },
