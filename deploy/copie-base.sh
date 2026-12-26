@@ -27,8 +27,8 @@ exiger_nom_simple "$CIB_BASE"
 [ "$CIB_BASE" != postgres ] || refus "la cible ne peut pas être la base « postgres »"
 [ "$SRC_HOTE:$SRC_PORT/$SRC_BASE" != "$CIB_HOTE:$CIB_PORT/$CIB_BASE" ] || refus "la source et la cible sont la même base"
 
-v_src=$(majeure SRC)
-v_cib=$(CIB_BASE=postgres; majeure CIB)
+v_src=$(version_base SRC) || exit 2
+v_cib=$(CIB_BASE=postgres; version_base CIB) || exit 2
 [ "$v_cib" -ge "$v_src" ] \
   || refus "la source est en PostgreSQL $v_src, plus récente que le serveur ($v_cib). Rien n'a été écrit. Il faut changer l'image postgres de deploy/compose.yaml avant de créer la base : arrête-toi et préviens Claude."
 choisir_outils "$v_cib"
@@ -53,39 +53,21 @@ fi
 [ "$confirmation" = "$phrase" ] || refus "confirmation attendue : --confirmation=\"$phrase\""
 [ "$tables_cible" = 0 ] || [ "$remplacer" = oui ] || refus "la cible contient $tables_cible table(s) ; ajoute --remplacer pour l'effacer"
 
-# Sans visiteur, l'application n'a aucune connexion ouverte : on regarde aussi si elle est allumée. Sur le réseau de compose, le
-# nom « app » n'existe que si son conteneur est en marche ; hors conteneur, on essaie le port publié sur la machine.
-refuser_si_appli_allumee() {
-  local cible h p
-  for cible in ${GN_APPLI:-app:3000 127.0.0.1:${GN_PORT:-3000}}; do
-    h=${cible%:*} p=${cible##*:}
-    if { [ "$h" != 127.0.0.1 ] && getent hosts "$h" >/dev/null; } || timeout 3 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$h" "$p" 2>/dev/null; then
-      refus "l'application tourne ($cible). Rien n'a été effacé. Après la bascule, ne relance jamais la copie. Avant : arrête-la (docker compose -f deploy/compose.yaml stop app)."
-    fi
-  done
-}
-
 # Remplacer efface la base du serveur : jamais tant qu'une application tourne ou l'utilise (après la bascule, des membres y écrivent).
 if [ "$remplacer" = oui ] && [ "$existe" != 0 ]; then
   refuser_si_appli_allumee
-  for essai in 1 2 3 4 5; do # nos propres lectures mettent un instant à se fermer
-    ouvertes=$(admin CIB "select count(*) from pg_stat_activity where datname = '$CIB_BASE' and backend_type = 'client backend'")
-    [ "$ouvertes" != 0 ] || break
-    sleep 1
-  done
-  [ "$ouvertes" = 0 ] || refus "$ouvertes connexion(s) ouverte(s) sur $CIB_BASE : une application l'utilise. Rien n'a été écrit. Après la bascule, ne relance jamais la copie. Avant : arrête l'application (docker compose -f deploy/compose.yaml stop app)."
+  exiger_sans_connexion CIB
 fi
 
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
 mkdir -p "$dossier"
 fichier=$dossier/copie-$(date +%Y%m%d-%H%M%S).dump
-lecture SRC pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$fichier"
+exporter SRC "$fichier"
 echo "Copie de la source enregistrée : $fichier"
 
 if [ "$remplacer" = oui ] && [ "$tables_cible" != 0 ]; then
   ancienne=$dossier/avant-remplacement-$(date +%Y%m%d-%H%M%S-%N).dump
-  lecture CIB pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$ancienne"
-  pg_restore --list "$ancienne" >/dev/null
+  exporter CIB "$ancienne"
   echo "Ancienne base du serveur enregistrée avant effacement : $ancienne"
 fi
 # Sans « with (force) » : si une connexion est apparue entre-temps, PostgreSQL refuse et la base reste.

@@ -3,8 +3,14 @@
 #   docker compose -f deploy/compose.yaml up -d db app
 name: gamenight
 
+# Sans limite, les journaux de Docker grossissent jusqu'à remplir le disque : 3 fichiers de 10 Mo par service.
+x-journaux: &journaux
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   db:
+    logging: *journaux
     image: postgres:18-bookworm # même version majeure que Neon
     restart: unless-stopped
     shm_size: 256mb
@@ -23,6 +29,7 @@ services:
       retries: 20
 
   app:
+    logging: *journaux
     build:
       context: ..
       dockerfile: docker/voice-worker/Dockerfile # construit toute l'application
@@ -45,6 +52,7 @@ services:
 
   # Copie et essai de restauration : docker compose -f deploy/compose.yaml run --rm outils /outils/copie-base.sh
   outils:
+    logging: *journaux
     profiles: [outils]
     image: postgres:18-bookworm
     env_file:
@@ -63,6 +71,7 @@ services:
 
   # Cloudflare Tunnel, démarré seulement le jour de la bascule.
   tunnel:
+    logging: *journaux
     profiles: [tunnel]
     image: cloudflare/cloudflared:latest
     restart: unless-stopped

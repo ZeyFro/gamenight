@@ -25,7 +25,8 @@ exiger_locale TMP
 [ "$SRC_BASE" != "$TMP_BASE" ] || refus "la base à sauvegarder ne peut pas être la base d'essai"
 [ -z "$fichier" ] || [ -r "$fichier" ] || refus "fichier illisible : $fichier"
 dossier=${GN_SAUVEGARDES:-/opt/gn/sauvegardes}
-choisir_outils "$(TMP_BASE=postgres; majeure TMP)"
+version=$(TMP_BASE=postgres; version_base TMP) || exit 2
+choisir_outils "$version"
 
 if [ "$executer" = non ]; then
   echo "Base du serveur : $SRC_HOTE/$SRC_BASE : $(resume "$(empreinte SRC)")"
@@ -41,7 +42,7 @@ if [ -z "$fichier" ]; then
   mkdir -p "$dossier"
   fichier=$dossier/sauvegarde-$(date +%Y%m%d-%H%M%S).dump
   attendu=$(empreinte SRC)
-  lecture SRC pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$fichier"
+  exporter SRC "$fichier"
   [ "$attendu" = "$(empreinte SRC)" ] || { echo "Note : la base a changé pendant la sauvegarde, comparaison exacte impossible."; attendu=; }
   echo "Sauvegarde : $fichier"
 fi
