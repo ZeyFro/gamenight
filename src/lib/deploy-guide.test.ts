@@ -130,6 +130,12 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     expect(partie).toContain("`ÉCHEC`");
   });
 
+  // #1178 : sur un serveur neuf, /opt/gn n'existe pas encore.
+  it("le dossier /opt/gn est créé avant le nom fixe du code", () => {
+    const etape = guide.split("### 3. ")[1].split("### 4. ")[0];
+    expect(etape).toContain("`sudo mkdir -p /opt/gn`");
+  });
+
   it("retour A : prévient des messages Discord en double, avant de réouvrir Vercel", () => {
     expect(rang(retourA, "deux fois")).toBeLessThan(rang(retourA, "Réouvrir Vercel"));
     const passage = retourA.match(/ont pu partir du serveur \(étape (\d+)\)/)![1];
