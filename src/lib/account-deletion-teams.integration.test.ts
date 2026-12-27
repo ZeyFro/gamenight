@@ -56,7 +56,8 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte : dernier membre d'un
   const newTeam = async (name: string, members: string[]) => {
     const team = await db.communityTeam.create({ data: { communityId: ids.community, gameId: ids.game, createdById: ids[members[0]], captainId: ids[members[0]],
       name, description: "Équipe de test D5.", platform: "PC", maxMembers: 4 } });
-    for (const m of members) await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: team.id, userId: ids[m] } });
+    // Ancienneté datée : deux créations dans la même milliseconde départageraient par identifiant, pas par ordre d’arrivée.
+    for (const [rank, m] of members.entries()) await db.communityTeamMember.create({ data: { communityId: ids.community, teamId: team.id, userId: ids[m], joinedAt: new Date(Date.UTC(2026, 0, 1 + rank)) } });
     await db.discordTeamSpace.create({ data: { teamId: team.id, communityId: ids.community, guildId: GUILD, channelId: `${name}-chan`, voiceChannelId: `${name}-voice` } });
     return team;
   };
@@ -64,6 +65,24 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte : dernier membre d'un
   const deleteEvents = (teamId: string) => db.notificationEvent.count({ where: { eventType: "TEAM_SPACE_SYNC", sourceId: teamId } });
   const openReport = (channelId: string) => db.moderationReport.create({ data: { communityId: ids.community, guildId: GUILD, channelId, messageId: "m1", authorDiscordId: "a", reporterDiscordId: "r",
     messageUrl: `https://discord.com/channels/${GUILD}/${channelId}/m1`, excerpt: "message signalé" } });
+
+  it("#1170 : le capitaine qui supprime son compte passe la main tout de suite (recruteur, sinon plus ancien membre)", async () => {
+    const plain = await newTeam("Trio", ["solo", "mate", "other"]);
+    await db.membership.create({ data: { userId: ids.late, communityId: (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE", discordGuildId: "444444444444444444" } })).id, status: "ACTIVE" } });
+    expect((await api.deleteAccount(ids.solo, { blobOps })).status).toBe("deleted");
+    const after = await db.communityTeam.findUniqueOrThrow({ where: { id: plain.id } });
+    expect(after).toMatchObject({ captainId: ids.mate, createdById: ids.solo });
+    expect(await db.sensitiveOperationLog.findMany({ where: { action: "team.captain_handover" }, select: { actorId: true, target: true, outcome: true } }))
+      .toEqual([{ actorId: null, target: plain.id, outcome: `oldest_member:${ids.mate}` }]);
+  });
+
+  it("#1170 : le recruteur passe avant le plus ancien ; capitaine implicite (créateur) compris", async () => {
+    const team = await newTeam("Quatuor", ["solo", "mate", "other"]);
+    await db.communityTeam.update({ where: { id: team.id }, data: { captainId: null } });
+    await db.communityTeamRecruiter.create({ data: { communityId: ids.community, teamId: team.id, userId: ids.other, namedById: ids.solo } });
+    expect((await api.deleteAccount(ids.solo, { blobOps })).status).toBe("deleted");
+    expect((await db.communityTeam.findUniqueOrThrow({ where: { id: team.id } })).captainId).toBe(ids.other);
+  });
 
   it("I2 : un signalement ouvert NE REFUSE PAS la suppression du compte : l'équipe reste non dissoute (salons intacts), puis le balayage la dissout quand le blocage tombe", async () => {
     const team = await newTeam("Solitaire", ["solo"]);
