@@ -24,14 +24,12 @@ describe.skipIf(!TEST_DATABASE_URL)("bail expiré pendant une coupure de base", 
   let coordination: typeof import("./voice-presence-coordination");
   let presence: typeof import("./session-voice-presence");
   let config: typeof import("./session-voice-config");
-  let wallclock: typeof import("./wallclock");
 
   beforeAll(async () => {
     db = (await import("@/lib/prisma")).prisma as unknown as typeof db;
     coordination = await import("./voice-presence-coordination");
     presence = await import("./session-voice-presence");
     config = await import("./session-voice-config");
-    wallclock = await import("./wallclock");
   });
   afterAll(async () => { await db.$disconnect(); });
 
@@ -67,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bail expiré pendant une coupure de base", 
   });
 
   it("rejette l'écriture d'un collecteur au bail expiré, ouvre une lacune rétroactive à la reprise et ne compte pas le temps manquant", async () => {
-    const leaseStart = new Date(wallclock.wallClockNow().getTime() - 100_000); // bail 45 s : expiré depuis 55 s
+    const leaseStart = new Date(Date.now() - 100_000); // bail 45 s : expiré depuis 55 s
     expect(await coordination.claimSessionVoicePresenceLease(SESSION_ID, WORKER, leaseStart)).toMatchObject({ claimed: true, generation: 1 });
 
     // Coupure : le collecteur encore actif ferme un intervalle, sa transaction voit le bail expiré.
@@ -75,7 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bail expiré pendant une coupure de base", 
     expect(await db.sessionVoicePresenceInterval.count({ where: { sessionId: SESSION_ID } })).toBe(0);
 
     // La base revient : le poll suivant réclame le bail (même worker, bail expiré = reprise).
-    const takeover = await coordination.claimSessionVoicePresenceLease(SESSION_ID, WORKER, wallclock.wallClockNow());
+    const takeover = await coordination.claimSessionVoicePresenceLease(SESSION_ID, WORKER, new Date());
     expect(takeover).toMatchObject({ claimed: true, generation: 2, gapDetected: true });
     expect(await db.sessionVoicePresenceGap.findMany({ where: { sessionId: SESSION_ID } }))
       .toMatchObject([{ generation: 2, startedAt: leaseStart, resumedAt: null }]);
@@ -84,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bail expiré pendant une coupure de base", 
     expect(await presence.storeSessionVoiceInterval(cfg(1), interval(15_000, 5_000))).toBe(false);
 
     // Le nouveau collecteur confirme un état frais : la lacune se referme sans créer de durée.
-    const recoveredAt = wallclock.wallClockNow();
+    const recoveredAt = new Date();
     await coordination.markSessionVoicePresenceGapRecovered(SESSION_ID, WORKER, 2, recoveredAt);
     expect(await db.sessionVoicePresenceGap.findMany({ where: { sessionId: SESSION_ID } }))
       .toMatchObject([{ startedAt: leaseStart, resumedAt: recoveredAt }]);
