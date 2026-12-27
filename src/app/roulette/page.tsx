@@ -176,7 +176,7 @@ async function EnCoursTab({ userId }: { userId: string }) {
             <Link href={`/roulette/${r.id}`}>
               <Card className="card-glow flex flex-col gap-2 transition-all duration-200">
                 <div className="flex items-center justify-between">
-                  <p className="font-medium text-foreground capitalize">
+                  <p className="font-medium text-foreground first-letter:uppercase">
                     {formatDateTimeFr(r.scheduledAt)}
                   </p>
                   <span className="shrink-0 rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-accent">
@@ -315,7 +315,7 @@ async function HistoriqueTab({ userId }: { userId: string }) {
             <Link href={`/sessions/${session.id}`}>
               <div className="card-glow flex items-center gap-3 rounded-xl border border-border bg-surface p-4 transition-all duration-200">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-foreground capitalize">
+                  <p className="truncate font-medium text-foreground first-letter:uppercase">
                     {formatDateTimeFr(session.date)}
                   </p>
                   <p className="truncate text-sm text-muted">

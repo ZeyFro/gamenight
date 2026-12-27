@@ -259,7 +259,7 @@ export default async function DisponibilitesPage() {
                 className="flex items-center justify-between rounded-lg border border-border bg-surface p-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-foreground capitalize">
+                  <p className="text-sm font-medium text-foreground first-letter:uppercase">
                     {formatDateFr(o.date)}
                   </p>
                   <p
