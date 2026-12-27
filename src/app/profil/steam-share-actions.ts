@@ -34,8 +34,8 @@ export async function claimSteamSharePrompt() {
 
 /** « Partager mon activité » (même effet que le réglage du profil) ou « Non merci » (plus jamais redemandé). */
 export async function answerSteamShare(choice: "share" | "refuse"): Promise<boolean> {
-  if (choice !== "share" && choice !== "refuse") return false;
   const user = await askableUser();
+  if (choice !== "share" && choice !== "refuse") return false;
   if (!user || !checkRateLimit(user.id, "answerSteamShare")) return false;
   if (choice === "share" && !user.steamPublic) return false;
   await prisma.user.update({
