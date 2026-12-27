@@ -27,3 +27,13 @@ export function readMigration(name: string): string {
 export function sqlStatements(sql: string): string[] {
   return sql.replace(/--.*$/gm, "").split(/;\s*$/m).map(statement => statement.trim()).filter(Boolean);
 }
+
+/** Lignes « -- rejouer : <nom> » : migrations plus tardives que le retour arrière défait aussi (docs/MIGRATIONS.md, R1 et R2). */
+export function replayNames(sql: string): string[] {
+  return [...sql.matchAll(/^-- rejouer : (\S+)\s*$/gm)].map((match) => match[1]);
+}
+
+/** Lignes « -- puis : <SQL>; » : requêtes à exécuter après les migrations rejouées (R4). */
+export function thenStatements(sql: string): string[] {
+  return [...sql.matchAll(/^-- puis : (.+);\s*$/gm)].map((match) => match[1]);
+}

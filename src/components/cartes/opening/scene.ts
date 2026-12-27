@@ -1,4 +1,5 @@
 import { RARITY_DISPLAY, RARITY_ORDER } from "@/lib/tcg/rarity-display";
+import { summitPainter, type SummitPainter } from "./summit";
 import { clamp, ease, type OpeningRoute } from "./timeline";
 
 /**
@@ -8,7 +9,12 @@ import { clamp, ease, type OpeningRoute } from "./timeline";
 export interface Scene {
   draw(t: number, k: number, b: number, settled?: boolean): void;
   resize(scale?: number): void;
-  /** Acte du Sommet (`t` en secondes, `p` de 0 à 1) : la montagne, l'aurore, l'étoile, puis l'éclair qui mène à la révélation. */
+  /**
+   * Calcule le relief avant la première image. Appelé pour TOUTE rareté quand le spectacle est allumé (même attente, rien ne
+   * trahit la carte) ; la montagne n'est ensuite peinte que pour une carte Sommet, pendant l'acte puis derrière les cartes.
+   */
+  prepareSummit(): void;
+  /** Acte du Sommet (`t` en secondes, `p` de 0 à 1) : la nuit, l'aurore, l'aube sur la montagne, puis l'éclair qui mène à la révélation. */
   summit(t: number, p: number): void;
   intro(elapsed: number, length: number, route: OpeningRoute): { label: string; lock: number; turn: number; out: number; rise: number };
 }
@@ -27,12 +33,15 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
     h = 0,
     u = 0;
   let resolution = 1;
+  let mountain: SummitPainter | null = null;
+  let summitAct = 0;
   function resize(scale = resolution) {
     resolution = scale;
     const factor = resolution * Math.min(devicePixelRatio || 1.25, 1.5, Math.sqrt(900000 / (innerWidth * innerHeight)));
     w = canvas.width = Math.round(innerWidth * factor);
     h = canvas.height = Math.round(innerHeight * factor);
     u = Math.min(w * 0.77, h) * 0.29;
+    if (mountain) mountain = summitPainter(w, h);
   }
   resize();
   function glow(x: number, y: number, a: number, b: number, color: string, p = 1, angle = 0) {
@@ -222,16 +231,19 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#060510";
     g.fillRect(0, 0, w, h);
+    if (r === 5) paintMountain(summitAct + t, 1, true);
     g.translate(w / 2, h * 0.484);
     g.scale(u, u);
     g.globalCompositeOperation = "lighter";
     const shade = k < 0.3 ? "#9474ff" : ink;
-    glow(0, -0.18, 3.8, 2.6, shade, 0.64);
-    glow(0, -1.9, 1.8, 3.1, light, 0.16);
-    gallery(t, k, shade);
     const hit = Math.sin(clamp(b) * Math.PI);
-    if (k > 0.21) sigil(t, k, b);
-    glow(0, 0, 1.48 + k * 0.3, 1.7, shade, 0.38 + 0.39 * k);
+    if (r !== 5 || !mountain) {
+      glow(0, -0.18, 3.8, 2.6, shade, 0.64);
+      glow(0, -1.9, 1.8, 3.1, light, 0.16);
+      gallery(t, k, shade);
+      if (k > 0.21) sigil(t, k, b);
+      glow(0, 0, 1.48 + k * 0.3, 1.7, shade, 0.38 + 0.39 * k);
+    }
     if (r === 5 && b > 0 && b < 1) fractures(t, b);
     // Éclats de verre et poussière en profondeur
     if (r >= 3) {
@@ -497,52 +509,19 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
                   : "Étage " + String(1 + Math.max(0, Math.floor(travel))).padStart(2, "0");
     return { label, lock, turn, out, rise };
   }
-  function summit(t: number, p: number) {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = "#020108";
-    g.fillRect(0, 0, w, h);
-    g.translate(w / 2, h * 0.484);
-    g.scale(u, u);
-    g.globalCompositeOperation = "lighter";
-    const dawn = ease(p / 0.45),
-      rise = ease((p - 0.2) / 0.55),
-      flash = ease((p - 0.82) / 0.18),
-      peak = 0.45 - rise * 0.55;
-    // Aurore : sept rubans qui se lèvent derrière la montagne.
-    for (let i = 0; i < 7; i++) {
-      const points: number[] = [];
-      for (let x = -3.2; x <= 3.21; x += 0.4) points.push(x, -0.35 - i * 0.16 + Math.sin(x * 1.3 + t * 1.4 + i) * 0.14 + (1 - dawn) * 1.4);
-      stroke(points, rainbow[i], 0.07, 0.2 * dawn);
-      stroke(points, rainbow[i], 0.012, 0.65 * dawn);
-    }
-    // Poussière d'étoiles qui converge vers la cime.
-    for (let i = 0; i < 90; i++) {
-      const a = noise(i) * tau,
-        d = (1 - ((noise(i + 9) + t * 0.22) % 1)) * 2.8;
-      star(Math.cos(a) * d, peak - 0.5 + Math.sin(a) * d * 0.7, 0.012 + noise(i + 3) * 0.02, rainbow[i % 7], dawn * 0.8);
-    }
-    // La cime, noire, découpée sur la lueur.
-    g.globalCompositeOperation = "source-over";
-    g.beginPath();
-    const ridge = [-3.4, 6, -1.7, 0.85, -1.1, 1.05, -0.45, peak + 0.38, 0, peak, 0.35, peak + 0.42, 0.95, 0.78, 1.5, 0.62, 3.4, 6];
-    for (let i = 0; i < ridge.length; i += 2) g.lineTo(ridge[i], ridge[i + 1]);
-    g.fillStyle = "#05030f";
-    g.fill();
-    g.globalCompositeOperation = "lighter";
-    stroke(ridge, "#d9ccff", 0.011, 0.7 * dawn);
-    if (rise > 0) {
-      const top = peak - 0.5;
-      glow(0, top, 1.9 * rise, 0.05, "#fff8e8", rise);
-      glow(0, top, 0.05, 2.4 * rise, "#fff8e8", rise * 0.8);
-      glow(0, top, 0.9, 0.9, "#c68fff", rise * 0.75);
-      star(0, top, 0.09 + 0.2 * rise, "#ffffff", rise);
-      for (let i = 0; i < 3; i++) {
-        const q = (t * 0.55 + i / 3) % 1;
-        ellipse(0, top, q * 2.6, q * 2.6, rainbow[(i * 2) % 7], 0.012, rise * (1 - q) * 0.8);
-      }
-    }
-    if (flash > 0) glow(0, peak - 0.5, 4.6 * flash, 4.6 * flash, "#fff4ff", flash);
-    g.globalCompositeOperation = "source-over";
+  function paintMountain(t: number, p: number, revealed = false) {
+    if (!mountain) return;
+    g.save();
+    g.setTransform(w / mountain.width, 0, 0, h / mountain.height, 0, 0);
+    mountain.paint(g, t, p, revealed);
+    g.restore();
   }
-  return { draw, resize, intro, summit };
+  function prepareSummit() {
+    mountain ??= summitPainter(w, h);
+  }
+  function summit(t: number, p: number) {
+    summitAct = t;
+    paintMountain(t, p);
+  }
+  return { draw, resize, intro, prepareSummit, summit };
 }

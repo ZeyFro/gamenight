@@ -115,7 +115,7 @@ Rôles, seulement après un aperçu sans rouge : `DISCORD_RANK_ROLES_MAP` rempli
 
 ### Groupe 11 — annonce aux membres (en dernier)
 
-1. La mise à jour est datée du 1er janvier 2027 (#1102). Pour un autre jour, demander à Claude de changer la date (`publishedAt`, voir [NOUVEAUTES.md](NOUVEAUTES.md)).
+1. `WHATS_NEW_LAUNCH_DATE` : le jour du vrai lancement, `AAAA-MM-JJ` (#1102, voir [NOUVEAUTES.md](NOUVEAUTES.md)). Sans elle, la mise à jour du lancement n’est publiée nulle part.
 2. `WHATS_NEW_WINDOW_ENABLED`. Essai : la fenêtre « Les nouveautés » s'ouvre une fois ; chaque carte mène à une page qui s'ouvre.
 3. `APP_UPDATE_ANNOUNCE_ENABLED` (exige `NOTIFICATION_EXECUTOR_ENABLED`, `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`, le jeton du bot et le salon des soirées). `/admin/nouveautes` : relire l'aperçu, puis « Annoncer ». **Un message envoyé ne se corrige pas** depuis le site.
 
@@ -825,12 +825,13 @@ La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditio
 
 - Éteinte : aucun changement à l'écran, aucune lecture de plus.
 - Allumée : la fenêtre présente la dernière mise à jour de l'app, une fois par appareil, puis reste accessible dans « Plus » et depuis l'accueil. Affichage seul : aucune écriture en base, aucun message Discord, sans migration.
-- Avant d'allumer : régler `publishedAt` de la mise à jour sur le jour de l'allumage (`src/lib/app-updates.ts`), et allumer d'abord les fonctions à annoncer (`TCG_ENABLED`, `MISSIONS_ENABLED`, `SHOP_ROTATION_ENABLED`, `SEASON_PASS_ENABLED`, `IDEA_BOX_ENABLED`) : une fonction éteinte n'a pas de carte.
+- **Date du lancement** : poser `WHATS_NEW_LAUNCH_DATE` (`AAAA-MM-JJ`, le jour du vrai lancement, jour de Paris) en même temps que l'interrupteur, puis redéployer. Absente ou mal écrite : la mise à jour du lancement n'est publiée nulle part. La variable n'est pas un secret.
+- Avant d'allumer : poser cette date et allumer d'abord les fonctions à annoncer (`TCG_ENABLED`, `MISSIONS_ENABLED`, `SHOP_ROTATION_ENABLED`, `SEASON_PASS_ENABLED`, `IDEA_BOX_ENABLED`) : une fonction éteinte n'a pas de carte.
 - Ordre de fusion : #1032 (`/pass`) et #1034 (`/idees`) d'abord, sinon ces deux cartes mèneraient à une page introuvable une fois leurs interrupteurs allumés.
 - À vérifier : la fenêtre s'ouvre une fois, ne revient pas après rechargement, et chaque carte mène à une page ouverte.
 - Retour arrière : supprimer la variable et redéployer.
 
-Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). La ligne `WHATS_NEW_WINDOW_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). Les lignes `WHATS_NEW_WINDOW_ENABLED=` et `WHATS_NEW_LAUNCH_DATE=` restent à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
 
 ## Variable ajoutée le 24/12/2026 (rien n’est allumé)
 
@@ -920,3 +921,11 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 
 ### Partie détectée en vocal (R03) — 24 décembre 2026
 - `VOICE_PARTY_ENABLED` : exactement `true`, ÉTEINT par défaut ; demande aussi `VOICE_PRESENCE_ENABLED=true` et le worker vocal. Affichage seul (aucune collecte, écriture, XP ni migration en plus). Détail : [PARTIE_VOCALE.md](PARTIE_VOCALE.md).
+
+### Fenêtre « Partager mon activité Steam » (R06, 27/12)
+
+`STEAM_SHARE_PROMPT_ENABLED` : exactement `true`, ÉTEINT par défaut (éteint = site identique). Exige `STEAM_API_KEY` (sans elle, rien n'est montré) et la migration `20261227100000_steam_share_prompt` (retour arrière : `prisma/rollbacks/20261227100000_steam_share_prompt.sql`).
+
+Allumé : à sa prochaine visite, un joueur qui a lié Steam et ne partage pas voit **une seule fois** la question (mémoire par compte), et de nouveau juste après une liaison. « Non merci », ou couper le partage dans le profil, n'est plus redemandé. Fermer sans choisir n'active rien. Profil Steam privé : la fenêtre explique comment le rendre public.
+
+Le texte suit les autres interrupteurs : l'XP n'est annoncée qu'avec `STEAM_PLAY_XP_ENABLED` (et pour les membres de la communauté par défaut), les défis Tower validés seuls qu'avec `TOWER_CHALLENGES_ENABLED` et `TOWER_STEAM_AUTOVALIDATE_ENABLED`, le « jeu en cours » qu'avec `STEAM_NOW_PLAYING_ENABLED`. Ces effets dépendent aussi des tâches planifiées Steam ([CRONS.md](CRONS.md)). Ligne à ajouter à `.env.example` : `STEAM_SHARE_PROMPT_ENABLED=`.

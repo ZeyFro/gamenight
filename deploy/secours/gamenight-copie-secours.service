@@ -1,0 +1,10 @@
+[Unit]
+Description=GameNight : recopie de la base vers le secours (suppressions et exclusions comprises)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# root : nécessaire pour appeler Docker. Le script écrase la base du SECOURS seulement (deploy/copie-secours.sh).
+ExecStart=/usr/bin/bash /opt/gn/depot/deploy/copie-secours.sh
+TimeoutStartSec=3600

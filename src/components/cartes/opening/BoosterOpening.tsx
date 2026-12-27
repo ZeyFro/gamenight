@@ -91,6 +91,7 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
     const duration = REVEAL_MS[rank];
     const lead = suspenseMs(rank);
     const scene = canvas.current && createScene(canvas.current, rank);
+    if (spectacle) scene?.prepareSummit();
     const portrait = window.matchMedia("(max-aspect-ratio: 1/1)");
     let frame = 0;
     let playing = !calm;

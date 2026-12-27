@@ -21,6 +21,7 @@ import { isSessionDirectMessageEnabled, isRouletteDirectMessageEnabled } from "@
 import { resolveSessionAnnounceConfig } from "@/lib/community-channels";
 import { countGamePingOptIns, isNotificationCenterEnabled } from "@/lib/game-ping-optin";
 import { sessionVisibilityEnabled } from "@/lib/session-visibility";
+import { gameRoleFilter } from "@/lib/discord-role-scope";
 import { buildGameRolePing } from "@/lib/notification-policy";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import { listGuildRoles } from "@/lib/discord-rest";
@@ -534,7 +535,8 @@ async function resolveGamePing(session: SessionWithVotes, config: { guildId: str
   if (optedInCount <= 0) return { eligible: false, reason: "preference_declined" };
   const listed = await listGuildRoles({ guildId: config.guildId, deadline: new Date(Date.now() + 2_500) });
   if (!listed.ok) return { eligible: false, reason: "configuration_unavailable" };
-  const ping = buildGameRolePing({ gameName: game.name, roles: listed.data.roles, optedInCount });
+  const allows = await gameRoleFilter(config.guildId, listed.data.roles);
+  const ping = buildGameRolePing({ gameName: game.name, roles: listed.data.roles, optedInCount, allows });
   if (!ping) return { eligible: false, reason: "not_configured" };
   const action: ResolvedAction = {
     kind: "send_channel_message",

@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BannerFx } from "@/components/ProfileCosmetics";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -65,6 +68,17 @@ describe("catalogue", () => {
       // Bannières de thème (S01) : une règle par thème, l'année ne change pas le dessin.
       expect(css, item.id).toContain(item.id.startsWith("theme-banniere-") ? `[class*="pc-${item.id.replace(/\d{4}$/, "")}"]` : `.pc-${item.id}`);
     }
+  });
+
+  it("S01 : chaque bannière de thème a son décor dessiné, sans image ni ressource externe, différent d'un thème à l'autre", () => {
+    const drawn = PROFILE_COSMETICS.filter((item) => item.id.startsWith("theme-banniere-")).map((item) => renderToStaticMarkup(createElement(BannerFx, { id: item.id })));
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const html of drawn) {
+      expect(html).toContain('class="pc-scene"');
+      expect(html).not.toMatch(/<image|<img|url\(|href=| id="/);
+    }
+    expect(new Set(drawn.map((html) => html.replace(/theme-banniere-[a-z]+-\d{4}/, ""))).size).toBe(4);
+    expect(renderToStaticMarkup(createElement(BannerFx, { id: "banner-aurora" }))).not.toContain("<svg");
   });
 
   it("garde l'obtention gagnée et boosters hors de la boutique (jamais achetable)", () => {
@@ -159,8 +173,9 @@ describe("catalogue", () => {
     expect(gated).toHaveLength(8);
     // Au-delà du centième, jusqu'à l'étage 400 : un titre à chaque dizaine, au seuil exact.
     for (let floor = 110; floor <= 400; floor += 10) {
-      expect(names(floor), String(floor)).toContain(`Étage ${floor}`);
-      expect(names(floor - 1), String(floor)).not.toContain(`Étage ${floor}`);
+      const title = getProfileCosmetic(`ptitle-etage-${floor}`)!.name;
+      expect(names(floor), String(floor)).toContain(title);
+      expect(names(floor - 1), String(floor)).not.toContain(title);
       expect(getPurchasableItem(`ptitle-etage-${floor}`)).toBeNull();
     }
     for (const item of gated) {
@@ -169,6 +184,19 @@ describe("catalogue", () => {
       expect(profileRotationItems().some(({ id }) => id === item.id), item.id).toBe(false);
     }
     expect(getProfileCosmetic("name-engraved")!.acquisition).toMatchObject({ hint: "Étage 40 de la Tour" });
+  });
+
+  it("V07 : les titres d'étage portent de vrais noms, tous différents, du plus modeste au plus légendaire", () => {
+    const titles = PROFILE_COSMETICS.filter((item) => item.kind === "PROFILE_TITLE");
+    expect(titles.filter((item) => item.id.startsWith("ptitle-etage-")).map((item) => item.name)).toEqual([
+      "Premier de cordée", "Souffle d’altitude", "Franchisseur de brumes", "Chevaucheur de vents", "Dompteur de vertige",
+      "Gravisseur d’orages", "Sentinelle des cimes", "Porteur de foudre", "Funambule du vide", "Conquérant des nuées",
+      "Éclaireur du firmament", "Veilleur d’aurores", "Héraut du zénith", "Tisseur d’horizons", "Pèlerin des étoiles",
+      "Forgeur de constellations", "Passeur de galaxies", "Cœur de comète", "Dévoreur d’éclipses", "Astre vivant",
+      "Flamme immortelle", "Colosse céleste", "Phénix des hauteurs", "Titan aux mille marches", "Mythe en marche",
+      "Régent de l’infini", "Architecte des cieux", "Par-delà les dieux", "Au seuil de l’éternité", "Apothéose de la Tour",
+    ]);
+    expect(new Set(titles.map((item) => item.name)).size).toBe(titles.length);
   });
 
   it("dessins SVG : visibles et immobiles quand les animations sont coupées, contrairement aux couches CSS", () => {

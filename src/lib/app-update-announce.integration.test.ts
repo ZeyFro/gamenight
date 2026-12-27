@@ -52,6 +52,7 @@ describe.skipIf(!TEST_DATABASE_URL)("annonce des nouveautés : action → execut
     await db.$executeRawUnsafe('TRUNCATE "NotificationEvent", "Community", "User", "SensitiveOperationLog", "RateLimitWindow" CASCADE');
     for (const name of ["APP_UPDATE_ANNOUNCE_ENABLED", "V6_ENABLED", "NEW_DESIGN_ENABLED", "COMMUNITY_CHANNELS_ENABLED", "DISCORD_BOT_SESSION_ANNOUNCE_ENABLED", "NOTIFICATION_EXECUTOR_ENABLED"]) vi.stubEnv(name, "true");
     vi.stubEnv("DISCORD_BOT_TOKEN", "bot-simule");
+    vi.stubEnv("WHATS_NEW_LAUNCH_DATE", "2027-01-01"); // date du lancement (#1102)
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "gamenight.example");
     // Un admin par test : la limite en mémoire est gardée d'un test à l'autre.

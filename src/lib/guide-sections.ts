@@ -6,28 +6,26 @@ import { isTournamentPredictionsEnabled } from "@/lib/tournament-prediction-rule
 
 export type GuideSection = { icon: string; title: string; lines: string[] };
 
+/** Ordre du guide : ce qu’on veut faire, du plus courant au plus rare. */
+const ORDER = [
+  "Organiser une soirée", "Trouver à quoi jouer", "Dire quand je suis dispo", "Demander à l’assistant", "Jouer tout de suite", "Monter un tournoi",
+  "Gagner des cartes", "Gagner de l’XP et des badges", "Dépenser mon XP", "Jouer entre deux soirées", "Soigner mon profil", "Être prévenu",
+  "Proposer une idée", "Revoir les souvenirs du serveur", "Parler comme les joueurs",
+];
+
 /**
- * Le glossaire est toujours disponible dans le guide. « Jouer maintenant »
- * et les tournois restent derrière `GUIDE_V2_ENABLED`.
+ * « Jouer maintenant » et les tournois restent derrière `GUIDE_V2_ENABLED`.
  */
 const EXTRA_SECTIONS: GuideSection[] = [
   {
-    icon: "🎮",
-    title: "Jouer maintenant",
-    lines: [
-      "Lance une soirée spontanée : choisis un jeu et les potes à prévenir.",
-      "Les autres rejoignent librement, sans invitation préalable.",
-      "La soirée se termine seule au bout de sa durée (3 h maximum).",
-    ],
+    icon: "⚡",
+    title: "Jouer tout de suite",
+    lines: ["Lance une partie spontanée : choisis le jeu et les potes à prévenir. Ils rejoignent sans invitation ; elle se ferme seule (3 h maximum)."],
   },
   {
     icon: "⚔️",
-    title: "Tournois",
-    lines: [
-      "Crée un tournoi sur un jeu et invite tes potes.",
-      "Le créateur lance le tournoi, puis saisit les résultats.",
-      "Le résultat final est annoncé et rapporte de l'XP.",
-    ],
+    title: "Monter un tournoi",
+    lines: ["Crée un tournoi sur un jeu, invite tes potes, lance-le puis saisis les résultats. Le résultat final est annoncé et rapporte de l’XP."],
   },
 ];
 
@@ -37,73 +35,68 @@ const ROULETTE_VETO_LINE = "Roulette : tant que la soirée n'a pas eu lieu, chaq
 const ROULETTE_FILTER_LINE = "Roulette : seuls les jeux qui acceptent le nombre de joueurs sont tirés (sinon, tous les jeux).";
 const GLOSSARY_SECTION: GuideSection = {
   icon: "📖",
-  title: "Glossaire débutants",
+  title: "Parler comme les joueurs",
   lines: [
-    "Aggro : l’attention d’un ennemi. Prendre l’aggro, c’est devenir sa cible : préviens les potes si ça chauffe !",
-    "Tank : le rôle qui encaisse et protège l’équipe. Reste près de lui quand les ennemis débarquent.",
-    "GG : « Good game », ou « bien joué ». Un petit GG pour saluer la partie, même après une défaite.",
-    "Carry : porter l’équipe vers la victoire grâce à une grosse performance. Pense à remercier les potes qui t’ont aidé !",
+    "Aggro : l’attention d’un ennemi, sa cible du moment.",
+    "Tank : le rôle qui encaisse et protège l’équipe.",
+    "GG : « bien joué », à dire même après une défaite.",
+    "Carry : porter l’équipe vers la victoire.",
   ],
 };
 
 type Env = Record<string, string | undefined>;
 
 /**
- * Une rubrique par nouveauté, montrée seulement quand ses interrupteurs sont allumés (mêmes conditions que la page).
+ * Les nouveautés, montrées seulement quand leurs interrupteurs sont allumés (mêmes conditions que la page).
  * L'environnement est lu par paramètre : la rubrique peut arriver avant ou après sa fonction dans `main`.
+ * Deux entrées de même titre sont réunies en une rubrique par `guideSections`.
  */
 export function featureSections(env: Env = process.env): GuideSection[] {
   const on = (...names: string[]) => names.every((name) => env[name] === "true");
   const v6 = on("V6_ENABLED", "NEW_DESIGN_ENABLED");
-  const cards = on("TCG_ENABLED") && v6;
-  const sections: (GuideSection | false)[] = [
-    on("ASSISTANT_ENABLED") && { icon: "✨", title: "Assistant", lines: [
-      "Écris ce que tu veux faire avec tes mots : « à quoi on joue à 4 ce soir ? », « soirée vendredi 21h avec Paul ».",
-      "Sur le site, rien n’est créé tant que tu n’as pas appuyé sur le bouton de confirmation.",
-    ] },
-    cards && { icon: "🃏", title: "Cartes", lines: [
-      "Ouvre tes boosters dans Cartes, puis complète ton album jeu par jeu.",
-      "Une carte que tu n’as pas reste cachée.",
-      "Dans l’atelier, recycle tes doublons en fragments pour fabriquer les cartes qui te manquent.",
-      ...(on("CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED") ? ["Échange avec tes amis : une carte contre une carte de même rareté."] : []),
-      ...(on("CARD_EXTRAS_ENABLED") ? ["L’onglet « À venir » annonce les prochains jeux."] : []),
-    ] },
-    on("MISSIONS_ENABLED") && { icon: "🎯", title: "Missions", lines: [
-      "Des petits objectifs chaque jour et chaque semaine. Une mission manquée ne te retire rien.",
-    ] },
-    on("SEASON_PASS_ENABLED") && v6 && { icon: "🎟️", title: "Pass de saison", lines: [
-      "Gratuit. Tu avances avec ce que tu fais déjà : missions, soirées validées, étages de la Tour.",
-      "Aucune série à tenir, aucune pénalité si tu t’absentes.",
-    ] },
-    on("SHOP_ROTATION_ENABLED") && { icon: "🛍️", title: "Boutique de la semaine", lines: [
-      "Une sélection change chaque lundi. Tout s’achète avec ton XP, sans aucun argent réel.",
-      ...(on("GRADE_SHELVES_ENABLED") ? ["Ton grade ouvre de nouveaux rayons. Ce que tu possèdes déjà reste à toi."] : []),
-    ] },
-    on("MINI_GAMES_ENABLED") && { icon: "🧠", title: "Mini-jeux", lines: [
+  const section = (shown: boolean, icon: string, title: string, ...lines: string[]): GuideSection | false => shown && { icon, title, lines };
+  const sections = [
+    section(on("ASSISTANT_ENABLED"), "✨", "Demander à l’assistant",
+      "Écris par exemple « soirée vendredi 21h avec Paul ». Sur le site, rien n’est créé sans ta confirmation."),
+    section(on("TCG_ENABLED") && v6, "🃏", "Gagner des cartes",
+      "Ouvre tes boosters dans Cartes et complète ton album. Une carte que tu n’as pas reste cachée.",
+      "Dans l’atelier, recycle tes doublons pour fabriquer les cartes qui manquent.",
+      ...(on("CARD_TRADES_ENABLED", "POTES_FRIENDS_ENABLED") ? ["Échange avec tes amis, à rareté égale."] : []),
+      ...(on("CARD_EXTRAS_ENABLED") ? ["L’onglet « À venir » annonce les prochains jeux."] : [])),
+    section(on("MISSIONS_ENABLED"), "🎯", "Gagner de l’XP et des badges",
+      "Des missions chaque jour et chaque semaine ; en manquer une ne retire rien."),
+    section(on("SEASON_PASS_ENABLED") && v6, "🎟️", "Gagner de l’XP et des badges",
+      "Le pass de saison, gratuit, avance avec tes missions, soirées validées et étages de la Tour."),
+    section(on("FACTION_WAR_ENABLED") && v6, "🚩", "Gagner de l’XP et des badges",
+      "Guerre des factions : chaque mois, les familles s’affrontent avec ce que font leurs membres."),
+    section(on("SHOP_ROTATION_ENABLED"), "🛍️", "Dépenser mon XP",
+      "La boutique de la semaine change chaque lundi : tout s’achète avec ton XP, sans argent réel.",
+      ...(on("GRADE_SHELVES_ENABLED") ? ["Ton grade ouvre de nouveaux rayons."] : [])),
+    section(on("MINI_GAMES_ENABLED"), "🧠", "Jouer entre deux soirées",
       "Un quiz de 5 questions par jour, le même pour tout le serveur.",
-      ...(on("TCG_ENABLED") ? ["Défie un pote en duel avec trois cartes de ta collection."] : []),
-    ] },
-    on("FACTION_WAR_ENABLED") && v6 && { icon: "🚩", title: "Guerre des factions", lines: [
-      "Chaque mois, les familles s’affrontent avec les missions, soirées et étages de leurs membres.",
-    ] },
-    on("IDEA_BOX_ENABLED") && v6 && { icon: "💡", title: "Boîte à idées", lines: [
-      "Propose une idée pour GameNight et soutiens celles des autres.",
-    ] },
-    on("YEAR_RECAP_ENABLED") && v6 && { icon: "📼", title: "Bilan de l’année", lines: [
-      "Revois ton année carte par carte, puis celle du serveur.",
-    ] },
-    on("PROFILE_HIGHLIGHTS_ENABLED") && v6 && { icon: "🏅", title: "Trophées et statut", lines: [
-      "Ta salle des trophées rassemble tes badges et récompenses de soirée.",
-      "Écris un statut du moment : il disparaît tout seul après la durée choisie.",
-    ] },
-    on("FRIEND_CARD_ENABLED", "POTES_FRIENDS_ENABLED") && { icon: "🤝", title: "Carte d’amitié", lines: [
-      "Sur la fiche d’un ami, une carte évolue avec les soirées que vous avez jouées ensemble.",
-    ] },
-    on("VOICE_PARTY_ENABLED", "VOICE_PRESENCE_ENABLED") && { icon: "🎙️", title: "Parties en vocal", lines: [
-      "Après une soirée, les parties jouées en vocal s’affichent, seulement avec les membres qui ont donné leur accord.",
-    ] },
+      ...(on("TCG_ENABLED") ? ["Défie un pote en duel avec trois de tes cartes."] : [])),
+    section(on("PROFILE_HIGHLIGHTS_ENABLED") && v6, "🏅", "Soigner mon profil",
+      "La salle des trophées réunit badges et récompenses ; un statut du moment s’efface tout seul."),
+    section(on("FRIEND_CARD_ENABLED", "POTES_FRIENDS_ENABLED"), "🤝", "Soigner mon profil",
+      "Sur la fiche d’un ami, votre carte d’amitié évolue avec vos soirées communes."),
+    section(on("YEAR_RECAP_ENABLED") && v6, "📼", "Soigner mon profil",
+      "Revois ton année carte par carte, puis celle du serveur."),
+    section(on("IDEA_BOX_ENABLED") && v6, "💡", "Proposer une idée",
+      "Propose une idée pour GameNight et soutiens celles des autres."),
+    section(on("VOICE_PARTY_ENABLED", "VOICE_PRESENCE_ENABLED"), "🎙️", "Organiser une soirée",
+      "Après une soirée, les parties jouées en vocal s’affichent, avec les seuls membres d’accord."),
   ];
-  return sections.filter((section): section is GuideSection => section !== false);
+  return sections.filter((s): s is GuideSection => s !== false);
+}
+
+/** Réunit les rubriques de même titre puis les range selon `ORDER`. */
+function byIntent(sections: GuideSection[]): GuideSection[] {
+  const merged = new Map<string, GuideSection>();
+  for (const s of sections) {
+    const known = merged.get(s.title);
+    merged.set(s.title, known ? { ...known, lines: [...known.lines, ...s.lines] } : s);
+  }
+  return [...merged.values()].sort((x, y) => ORDER.indexOf(x.title) - ORDER.indexOf(y.title));
 }
 
 export function guideSections(input: GuideSection[], env: Env = process.env): GuideSection[] {
@@ -115,24 +108,24 @@ export function guideSections(input: GuideSection[], env: Env = process.env): Gu
     ...(isRoulettePlayerFilterEnabled() ? [ROULETTE_FILTER_LINE] : []),
   ];
   const base = soireesLines.length
-    ? input.map((s) => (s.title === "Soirées" ? { ...s, lines: [...s.lines, ...soireesLines] } : s))
+    ? input.map((s) => (s.title === "Organiser une soirée" ? { ...s, lines: [...s.lines, ...soireesLines] } : s))
     : input;
   const withCalendar = process.env.CALENDAR_SUBSCRIPTIONS_ENABLED === "true"
-    ? base.map((section) => section.title === "Calendrier" ? { ...section, lines: [...section.lines, "Crée un lien privé d’abonnement iCal pour les soirées à venir du serveur choisi. Ajoute-le par URL dans ton application calendrier. Tu peux renouveler ou révoquer le lien depuis le calendrier; garde-le secret, et pense au cache conservé par ton application."] } : section)
+    ? base.map((section) => section.title === "Dire quand je suis dispo" ? { ...section, lines: [...section.lines, "Crée un lien privé d’abonnement iCal pour les soirées à venir du serveur choisi. Ajoute-le par URL dans ton application calendrier. Tu peux renouveler ou révoquer le lien depuis le calendrier; garde-le secret, et pense au cache conservé par ton application."] } : section)
     : base;
   const withGlossary = [...withCalendar, ...featureSections(env), GLOSSARY_SECTION,
-    ...(process.env.COMMUNITY_HIGHLIGHTS_ENABLED === "true" ? [{ icon: "🏆", title: "Exploits et fails", lines: ["Dans Profil → Lore du groupe → Exploits et fails, consulte les souvenirs du serveur. Seuls les administrateurs et propriétaires de la communauté peuvent les publier, les modifier ou les supprimer, avec une description et un lien HTTPS facultatif vers une image ou un clip."] }] : []),
+    ...(process.env.COMMUNITY_HIGHLIGHTS_ENABLED === "true" ? [{ icon: "🏆", title: "Revoir les souvenirs du serveur", lines: ["Profil → Lore du groupe → Exploits et fails. Seuls les administrateurs et propriétaires de la communauté peuvent les publier, les modifier ou les supprimer."] }] : []),
   ];
-  if (process.env.GUIDE_V2_ENABLED !== "true") return withGlossary;
-  return [
+  if (process.env.GUIDE_V2_ENABLED !== "true") return byIntent(withGlossary);
+  return byIntent([
     ...withGlossary,
     ...EXTRA_SECTIONS.map((s) =>
-      s.title === "Tournois"
+      s.title === "Monter un tournoi"
         ? { ...s, lines: [...s.lines,
           ...(isTournamentScoresEnabled() ? ["Tu peux ajouter le score du match (facultatif) : il s'affiche dans le bracket."] : []),
           ...(isTournamentPredictionsEnabled() ? ["Pronostique le champion avant le lancement, puis chaque match dont les deux joueurs sont connus avant son résultat. Un choix définitif par cible, sans mise ni gain d’XP."] : []),
         ] }
         : s
     ),
-  ];
+  ]);
 }

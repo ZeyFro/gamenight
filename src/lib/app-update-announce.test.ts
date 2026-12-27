@@ -5,6 +5,7 @@ import { evaluateDeliveryPolicy } from "./notification-kinds";
 
 const FEATURES = ["TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED", "SEASON_PASS_ENABLED", "IDEA_BOX_ENABLED"];
 const setup = (on: string[], host = "gamenight.example") => {
+  vi.stubEnv("WHATS_NEW_LAUNCH_DATE", "2027-01-01"); // date du lancement (#1102) : sans elle, rien à annoncer
   for (const name of FEATURES) vi.stubEnv(name, on.includes(name) ? "true" : "");
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", host);

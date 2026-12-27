@@ -38,7 +38,7 @@ export const isFactionCardPossible = () => FEATURES.factions();
 export interface AppUpdate {
   /** Stable et unique. */
   id: string;
-  /** Instant de mise en ligne, UTC. Unique et croissant : c'est lui qui est comparé à la dernière consultation. */
+  /** Instant de mise en ligne, UTC, ou `AT_LAUNCH`. Unique et croissant : c'est lui qui est comparé à la dernière consultation. */
   publishedAt: string;
   title: string;
   intro: string;
@@ -46,11 +46,23 @@ export interface AppUpdate {
   cards: readonly (AppUpdateCard & { requires?: AppUpdateFeature })[];
 }
 
+/** Mise à jour datée du vrai lancement : la date vient de `WHATS_NEW_LAUNCH_DATE` (voir `launchInstant`). */
+export const AT_LAUNCH = "lancement";
+
+/** `WHATS_NEW_LAUNCH_DATE` au format AAAA-MM-JJ. Absente ou invalide : `null`, la mise à jour du lancement n'est pas publiée. */
+export function launchInstant(env: Record<string, string | undefined> = process.env): string | null {
+  const day = env.WHATS_NEW_LAUNCH_DATE ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  // Minuit UTC : le même jour à Paris. La relecture écarte les jours qui n'existent pas (30 février).
+  const date = new Date(`${day}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day) ? date.toISOString() : null;
+}
+
 /** La plus récente en premier. */
 export const APP_UPDATES: readonly AppUpdate[] = [
   {
     id: "2026-12-v6",
-    publishedAt: "2027-01-01T08:00:00.000Z",
+    publishedAt: AT_LAUNCH,
     title: "GameNight fait peau neuve",
     intro: "Un nouveau design, et plein de choses à découvrir.",
     cards: [
@@ -85,7 +97,9 @@ const LABEL = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", 
 
 /** Mises à jour à montrer, la plus récente en premier. Celle dont toutes les cartes sont fermées disparaît. */
 export function visibleAppUpdates(updates: readonly AppUpdate[], isOpen: (feature: AppUpdateFeature) => boolean): AppUpdateView[] {
-  return updates.flatMap(({ id, publishedAt, title, intro, cards }) => {
+  return updates.flatMap(({ id, publishedAt: planned, title, intro, cards }) => {
+    const publishedAt = planned === AT_LAUNCH ? launchInstant() : planned;
+    if (publishedAt === null) return [];
     const date = new Date(publishedAt);
     const open = cards.filter(({ requires }) => !requires || isOpen(requires)).map(({ title, text, href, icon }) => ({ title, text, href, icon }));
     return open.length === 0 ? [] : [{ id, publishedAt, day: DAY.format(date), dateLabel: LABEL.format(date).replace(/^1 /, "1er "), title, intro, cards: open }];

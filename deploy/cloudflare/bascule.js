@@ -3,7 +3,8 @@
 //
 // Chaque demande essaie d'abord le serveur maison : le retour est donc automatique. S'il ne répond pas, les lectures
 // et les commandes Discord partent vers Vercel, seulement s'il annonce READ_ONLY_MODE=true ; tout le reste reçoit
-// « en pause » sans atteindre Vercel. Jamais deux bases qui écrivent.
+// « en pause » sans atteindre Vercel. Les lectures exigent en plus une copie récente de la base du serveur
+// (deploy/copie-secours.sh) : sans elle, un compte supprimé ou exclu y serait encore (#1151). Jamais deux bases qui écrivent.
 //
 // L'application signe ses réponses (next.config.ts) : « x-gn-app » partout, « x-gn-lecture-seule » en pause.
 //
@@ -11,6 +12,8 @@
 //   BASCULE_ENABLED=true     sinon le Worker laisse tout passer au serveur maison (éteint par défaut)
 //   SECOURS_URL              adresse Vercel, par exemple https://gamenight.vercel.app
 //   PRINCIPAL_URL            essai local seulement ; vide sur Cloudflare (le serveur est l'origine du domaine)
+//   HEALTH_CHECK_SECRET      (variable chiffrée) le même que sur Vercel : sans lui, aucune page du secours n'est montrée
+//   AGE_MAX_COPIE_HEURES (48) âge au-delà duquel le secours n'est plus montré
 //   DELAI_PAGE_MS (8000), DELAI_DISCORD_MS (2000), PAUSE_SECONDES (20)
 
 const MESSAGE = "GameNight est en pause, retour bientôt.";
@@ -26,6 +29,7 @@ let echecs = 0;
 let lenteurs = 0;
 let ecarteJusqua = 0;
 let secoursVerifieJusqua = 0;
+let copieVerifieeJusqua = 0;
 
 const nombre = (valeur, defaut) => (Number(valeur) > 0 ? Number(valeur) : defaut);
 
@@ -85,6 +89,21 @@ async function secoursEnLectureSeule(base) {
   return true;
 }
 
+/** La base du secours est-elle une copie récente de celle du serveur ? Sans preuve, aucune page n'en est montrée. */
+async function copieRecente(base, env) {
+  if (Date.now() < copieVerifieeJusqua) return true;
+  const url = new URL("/api/secours/copie", base);
+  const demande = new Request(url, { headers: { authorization: `Bearer ${env.HEALTH_CHECK_SECRET ?? ""}` } });
+  const reponse = await envoyer(url, demande, { delai: 10000 });
+  const faite = reponse.ok ? Date.parse((await reponse.json()).copie) : NaN;
+  if (!(Date.now() - faite < nombre(env.AGE_MAX_COPIE_HEURES, 48) * 3_600_000)) {
+    console.error("bascule : la copie du secours manque ou est trop ancienne, aucune page n'en est montrée (deploy/copie-secours.sh)");
+    return false;
+  }
+  copieVerifieeJusqua = Date.now() + 60_000;
+  return true;
+}
+
 function pause(request) {
   const html = (request.headers.get("accept") ?? "").includes("text/html");
   // Une simple lecture n'a rien à « perdre » : on n'avertit qu'après un envoi.
@@ -103,6 +122,9 @@ async function secours(request, env, corps) {
   const url = cible(request, env.SECOURS_URL);
   try {
     if (!(await secoursEnLectureSeule(env.SECOURS_URL))) return pause(request);
+    // Une commande Discord ne montre rien (le secours répond « en pause ») : pas d'attente de plus dans ses 3 secondes.
+    const lecture = request.method === "GET" || request.method === "HEAD";
+    if (lecture && !(await copieRecente(env.SECOURS_URL, env))) return pause(request);
     const reponse = await envoyer(url, request, { corps, delai: 15000 });
     const entetes = new Headers(reponse.headers);
     // Une redirection vers l'adresse de Vercel doit rester sur le domaine public.

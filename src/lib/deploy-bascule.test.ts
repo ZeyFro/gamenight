@@ -5,10 +5,10 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Recu = { methode: string; chemin: string; corps: string; entetes: IncomingHttpHeaders };
-type Faux = { serveur: Server; port: number; recus: Recu[]; statut: number; lenteur: number; redirection?: string; appli?: boolean; lectureSeule: boolean };
+type Faux = { serveur: Server; port: number; recus: Recu[]; statut: number; lenteur: number; redirection?: string; appli?: boolean; lectureSeule: boolean; copie: string | null };
 
 async function faux(nom: string, port = 0): Promise<Faux> {
-  const f = { recus: [], statut: 200, lenteur: 0, lectureSeule: nom === "vercel" } as unknown as Faux;
+  const f = { recus: [], statut: 200, lenteur: 0, lectureSeule: nom === "vercel", copie: new Date().toISOString() } as unknown as Faux;
   f.serveur = createServer((req, res) => {
     let corps = "";
     req.on("data", (d) => (corps += d));
@@ -17,6 +17,8 @@ async function faux(nom: string, port = 0): Promise<Faux> {
       if (f.appli) res.setHeader("x-gn-app", "1");
       // La vérification « le secours est-il en lecture seule ? » n'est pas une demande d'un visiteur.
       if (req.method === "HEAD" && req.url === "/favicon.ico") return void res.writeHead(200).end();
+      if (req.url === "/api/secours/copie" && req.headers.authorization !== "Bearer jeton-de-sonde") return void res.writeHead(401).end();
+      if (req.url === "/api/secours/copie") return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ copie: f.copie }));
       f.recus.push({ methode: req.method!, chemin: req.url!, corps, entetes: req.headers });
       setTimeout(() => {
         if (f.redirection) return void res.writeHead(303, { location: `http://127.0.0.1:${f.port}${f.redirection}` }).end();
@@ -42,6 +44,7 @@ beforeEach(async () => {
   vercel = await faux("vercel");
   env = {
     BASCULE_ENABLED: "true",
+    HEALTH_CHECK_SECRET: "jeton-de-sonde",
     PRINCIPAL_URL: `http://127.0.0.1:${maison.port}`,
     SECOURS_URL: `http://127.0.0.1:${vercel.port}`,
     DELAI_PAGE_MS: "300",
@@ -169,6 +172,41 @@ describe("panne puis retour", () => {
     expect(vercel.recus).toHaveLength(0);
   });
 
+  // #1151 : un compte supprimé ou exclu resterait lisible sur une base qui n'est plus recopiée.
+  it.each([
+    ["aucune copie annoncée", null],
+    ["copie trop ancienne", new Date(Date.now() - 49 * 3_600_000).toISOString()],
+    ["date illisible", "hier"],
+  ])("%s : aucune page du secours n'est montrée", async (_cas, copie) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    maison.statut = 530;
+    vercel.copie = copie;
+    expect(await appeler("/sessions")).toMatchObject({ statut: 503, secours: "pause" });
+    expect(vercel.recus).toHaveLength(0);
+  });
+
+  it.each([undefined, "faux"])("Worker sans le bon secret (%s) : la copie n'est pas prouvée, pause", async (secret) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    maison.statut = 530;
+    if (secret === undefined) delete env.HEALTH_CHECK_SECRET;
+    else env.HEALTH_CHECK_SECRET = secret;
+    expect(await appeler("/sessions")).toMatchObject({ statut: 503, secours: "pause" });
+    expect(vercel.recus).toHaveLength(0);
+  });
+
+  it("sans copie, une commande Discord atteint quand même le secours (il répond « en pause », sans rien montrer)", async () => {
+    maison.statut = 530;
+    vercel.copie = null;
+    expect((await appeler("/api/discord/interactions", post())).texte).toBe("vercel");
+  });
+
+  it("l'âge toléré de la copie se règle (AGE_MAX_COPIE_HEURES)", async () => {
+    maison.statut = 530;
+    env.AGE_MAX_COPIE_HEURES = "72";
+    vercel.copie = new Date(Date.now() - 49 * 3_600_000).toISOString();
+    expect((await appeler("/sessions")).texte).toBe("vercel");
+  });
+
   // #1148 : « //autre-site/x » changeait l'hôte appelé, avec le cookie de la personne.
   it.each(["//pirate.invalid/x", "/\\pirate.invalid/x"])("%s reste sur le secours, cookie compris", async (chemin) => {
     const bascule = (await import("../../deploy/cloudflare/bascule.js")).default;
@@ -176,7 +214,7 @@ describe("panne puis retour", () => {
     vi.stubGlobal("fetch", async (url: URL) => {
       appels.push(new URL(url).host);
       if (new URL(url).host === "maison.test") return new Response(null, { status: 530 });
-      return new Response("ok", { headers: { "x-gn-lecture-seule": "1" } });
+      return Response.json({ copie: new Date().toISOString() }, { headers: { "x-gn-lecture-seule": "1" } });
     });
     await bascule.fetch(new Request(`https://domaine.test${chemin}`, { headers: { cookie: "session=abc" } }), { BASCULE_ENABLED: "true", PRINCIPAL_URL: "http://maison.test", SECOURS_URL: "https://vercel.test" });
     vi.unstubAllGlobals();

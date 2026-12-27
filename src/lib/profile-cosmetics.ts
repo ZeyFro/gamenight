@@ -117,9 +117,18 @@ const SEASON_THEME_COSMETICS: readonly ProfileCosmetic[] = THEMED_SEASONS.flatMa
 });
 
 /** V07 « tous les 10 étages » après le centième : un titre par dizaine jusqu'au dernier rang (Grande Famille, étage 400). Jamais en vente. */
-const TOWER_FLOOR_TITLES: readonly ProfileCosmetic[] = Array.from({ length: 30 }, (_, index) => 110 + index * 10).map((floor) => ({
-  id: `ptitle-etage-${floor}`, kind: "PROFILE_TITLE", name: `Étage ${floor}`, description: `Titre gagné à l'étage ${floor} de la Tour.`, acquisition: towerReward(floor),
-}));
+const TOWER_FLOOR_NAMES = [
+  "Premier de cordée", "Souffle d’altitude", "Franchisseur de brumes", "Chevaucheur de vents", "Dompteur de vertige",
+  "Gravisseur d’orages", "Sentinelle des cimes", "Porteur de foudre", "Funambule du vide", "Conquérant des nuées",
+  "Éclaireur du firmament", "Veilleur d’aurores", "Héraut du zénith", "Tisseur d’horizons", "Pèlerin des étoiles",
+  "Forgeur de constellations", "Passeur de galaxies", "Cœur de comète", "Dévoreur d’éclipses", "Astre vivant",
+  "Flamme immortelle", "Colosse céleste", "Phénix des hauteurs", "Titan aux mille marches", "Mythe en marche",
+  "Régent de l’infini", "Architecte des cieux", "Par-delà les dieux", "Au seuil de l’éternité", "Apothéose de la Tour",
+];
+const TOWER_FLOOR_TITLES: readonly ProfileCosmetic[] = TOWER_FLOOR_NAMES.map((name, index) => {
+  const floor = 110 + index * 10;
+  return { id: `ptitle-etage-${floor}`, kind: "PROFILE_TITLE" as const, name, description: `Titre gagné à l'étage ${floor} de la Tour.`, acquisition: towerReward(floor) };
+});
 
 /** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
 const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");

@@ -7,7 +7,7 @@ Interrupteur : `WHATS_NEW_WINDOW_ENABLED` (exactement `true`), en plus de `V6_EN
 ## Ajouter une mise à jour
 Dans `src/lib/app-updates.ts`, en tête de `APP_UPDATES` :
 - `id` unique, jamais réutilisé ;
-- `publishedAt` : instant de mise en ligne en UTC, plus récent que tous les autres. Il donne la date affichée (heure de Paris), rouvre la fenêtre une fois et dit qui est nouveau. **À régler sur le jour où les membres voient vraiment la nouveauté** ;
+- `publishedAt` : instant de mise en ligne en UTC, plus récent que tous les autres (la mise à jour du lancement fait exception : voir « Date du lancement »). Il donne la date affichée (heure de Paris), rouvre la fenêtre une fois et dit qui est nouveau. **À régler sur le jour où les membres voient vraiment la nouveauté** ;
 - titre court, une phrase d'introduction, puis des cartes : titre, une phrase, page, icône ;
 - `requires` si la fonction a son interrupteur (la liste est `FEATURES` dans le même fichier ; en ajouter un = une ligne). Éteinte, sa carte n'est pas envoyée au navigateur. Sans carte visible, la mise à jour n'existe pas.
 
@@ -16,6 +16,9 @@ Les cartes des échanges, mini-jeux, factions, assistant, trophées, amitié et 
 Les cartes « Le pass de saison » (`/pass`, `SEASON_PASS_ENABLED`) et « La boîte à idées » (`/idees`, `IDEA_BOX_ENABLED`) mènent aux pages de #1032 et #1034, à fusionner avant cette fenêtre : sans elles, ces liens donneraient une page introuvable une fois les interrupteurs allumés.
 
 Corriger un texte ne rouvre rien : seul `publishedAt` compte.
+
+## Date du lancement
+La mise à jour du lancement n’a pas de date écrite dans le code : elle vient de la variable `WHATS_NEW_LAUNCH_DATE` (`AAAA-MM-JJ`, le jour où les membres voient vraiment la nouveauté, jour de Paris). Absente ou mal écrite : la mise à jour n’est publiée nulle part (ni fenêtre, ni « Plus », ni annonce). La changer rouvre la fenêtre si la nouvelle date est plus récente que la dernière consultation.
 
 ## Quand elle s'ouvre
 - Seule, une fois par mise à jour, peu après l'arrivée sur une page. Plusieurs mises à jour manquées : une seule ouverture, la plus récente en tête, les autres dessous.
@@ -35,7 +38,7 @@ Rien n’est publié. Avec `APP_UPDATE_ANNOUNCE_ENABLED`, la page `/admin/nouvea
 
 > **GameNight fait peau neuve**
 >
-> Mise à jour du 1er janvier 2027
+> Mise à jour du *(date du lancement, ajoutée par le site)*
 >
 > • **Ton ambiance** : Passe en clair ou en sombre et choisis ta couleur.
 >

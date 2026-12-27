@@ -62,8 +62,8 @@ describe("rayons de la boutique V6", () => {
   it("titres d'étage : après les autres titres, et seul le prochain à gagner est annoncé (#1158)", () => {
     const titles = (owned: string[] = []) => build({ ownedIds: new Set(owned) }).items.filter((item) => item.kind === "PROFILE_TITLE");
     const floors = (owned?: string[]) => titles(owned).filter((item) => item.id.startsWith("ptitle-etage-")).map((item) => [item.name, item.status]);
-    expect(floors()).toEqual([["Étage 110", "earn"]]);
-    expect(floors(["ptitle-etage-110", "ptitle-etage-120"])).toEqual([["Étage 110", "owned"], ["Étage 120", "owned"], ["Étage 130", "earn"]]);
+    expect(floors()).toEqual([["Premier de cordée", "earn"]]);
+    expect(floors(["ptitle-etage-110", "ptitle-etage-120"])).toEqual([["Premier de cordée", "owned"], ["Souffle d’altitude", "owned"], ["Franchisseur de brumes", "earn"]]);
     expect(titles().at(-1)?.id).toBe("ptitle-etage-110");
     expect(titles().find(({ id }) => !id.startsWith("theme-"))?.id).toBe("ptitle-climber");
   });

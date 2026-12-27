@@ -68,17 +68,18 @@ export async function submitPronosticAction(formData: FormData): Promise<ToggleV
  * bornes réelles (10-50% du solde, tranches de 10) vit dans `placeBet`
  * (src/lib/xp-bets.ts) — zod ne garantit ici que la forme.
  */
-export async function placeBetAction(formData: FormData) {
+export async function placeBetAction(formData: FormData): Promise<ToggleVoteResult> {
   const user = await getCurrentUser();
   if (!user) redirect("/");
-  if (!checkRateLimit(user.id, "placeBet")) return;
+  if (!checkRateLimit(user.id, "placeBet")) return { ok: false, error: RATE_LIMIT_ERROR_KEY };
+  const refused = { ok: false, error: "refused" };
 
   const input = xpBetSchema.safeParse({
     sessionId: String(formData.get("sessionId") ?? ""),
     targetUserId: String(formData.get("targetUserId") ?? ""),
     amount: String(formData.get("amount") ?? ""),
   });
-  if (!input.success) return;
+  if (!input.success) return refused;
   const { sessionId, targetUserId, amount } = input.data;
 
   const scopedDb = await getScopedPrisma(user.id);
@@ -86,15 +87,17 @@ export async function placeBetAction(formData: FormData) {
     where: { id: sessionId },
     select: { status: true, decidedGameId: true },
   });
-  if (!session || session.status !== "SCHEDULED" || !session.decidedGameId) return;
-  if (!(await canAccessSession(user.id, sessionId))) return;
+  if (!session || session.status !== "SCHEDULED" || !session.decidedGameId) return refused;
+  if (!(await canAccessSession(user.id, sessionId))) return refused;
 
   const eligible = await getPronosticEligibleUsers(sessionId, session.decidedGameId);
   const eligibleIds = new Set(eligible.map((u) => u.id));
-  if (!eligibleIds.has(user.id) || !eligibleIds.has(targetUserId)) return;
-  if (targetUserId === user.id) return;
+  if (!eligibleIds.has(user.id) || !eligibleIds.has(targetUserId)) return refused;
+  if (targetUserId === user.id) return refused;
 
-  await placeBet(sessionId, user.id, targetUserId, amount);
+  // Revalidation même en cas de refus : la page montre alors le pari déjà posé ou le solde à jour.
+  const placed = await placeBet(sessionId, user.id, targetUserId, amount);
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath("/profil");
+  return placed ? { ok: true } : refused;
 }

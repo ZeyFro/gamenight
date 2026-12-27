@@ -78,9 +78,20 @@ describe("effet par rareté (T02, CARD_RARITY_FX_ENABLED)", () => {
     const inner = container.querySelector<HTMLElement>("[data-rarity] > span")!;
     expect(inner.style.getPropertyValue("--card-art")).toBe(`url("${card.image}")`);
     const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
-    expect(css).toMatch(/\.printed\.holo::before, [^{]*\.printed::before, [^{]*\.printed::after \{[^}]*mask: var\(--card-art\) center \/ 100% 100% no-repeat;/);
+    expect(css).toMatch(/\.printed\.holo::before, [^{]*\.printed::before, [^{]*\.printed::after[^{]*\{[^}]*mask: var\(--card-art\) center \/ 100% 100% no-repeat;/);
     // Jamais sur la carte elle-même : une image absente cacherait tout, texte de remplacement compris.
     expect(css).not.toMatch(/\.printed \{[^}]*mask/);
+  });
+
+  it("les braises du Mythique bougent dans un parent fixe, seul masqué (#1234)", () => {
+    const { container } = render(<TcgCard card={{ ...card, rarity: "MYTHIC" }} />);
+    expect(container.querySelector("[data-embers]")).not.toBeNull();
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    expect(css).toMatch(/\.printed \.embers \{[^}]*mask: var\(--card-art\)/);
+    // Le calque qui bouge n'a pas de masque : il se déplacerait avec lui.
+    expect(css).toMatch(/\.embers::after \{[^}]*animation: fx-embers/);
+    expect(css).not.toMatch(/\.embers::after \{[^}]*mask/);
+    expect(css).not.toMatch(/MYTHIC"\] \.printed::after/);
   });
 
   it("n'anime que transform et opacity : aucune carte repeinte à chaque image (#1168)", () => {

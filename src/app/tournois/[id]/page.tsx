@@ -35,6 +35,7 @@ export const metadata = pageMetadata("Tournoi");
 const TOURNAMENT_ERROR_MESSAGES: Record<string, string> = {
   prediction: "Pronostic refusé : la cible est fermée, déjà choisie ou inaccessible. Actualise la page.",
   rate_limited: RATE_LIMIT_MESSAGE,
+  declare_rate: "Trop de résultats envoyés d’un coup : attends une minute, puis clique de nouveau.",
   scores: "Scores refusés : renseigne les deux scores, entre 0 et 999, avec le score le plus élevé pour le gagnant.",
   launch_min: "Lancement impossible : il n'y a pas assez d'inscrits pour ce tableau. Le minimum est indiqué sous les inscriptions.",
 };

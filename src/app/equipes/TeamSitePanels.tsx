@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { displayTeamTitle, TEAM_TITLE_MAX } from "@/lib/community-team-command-rules";
+import { TEAM_SITE_INVITE_MESSAGES } from "@/lib/community-team-site-rules";
 import type { ReceivedTeamInvitation } from "@/lib/community-team-site";
 import { answerTeamInvitationAction, dissolveCommunityTeamAction, inviteToTeamAction, setTeamMemberTitleAction } from "./actions";
 
@@ -70,7 +71,9 @@ export function TeamMembersList({ teamId, members, leaderId, viewerIsCreator }: 
 }
 
 /** Invitation par un membre quelconque de l'équipe : choix d'un membre actif de la communauté sans équipe. */
-export function TeamInviteForm({ candidates }: { candidates: Array<{ id: string; discordName: string }> }) {
+export function TeamInviteForm({ candidates, dmAvailable }: { candidates: Array<{ id: string; discordName: string }>; dmAvailable: boolean }) {
+  // Sans message privé, l'action refuse toute invitation : on le dit au lieu d'afficher un bouton sans effet.
+  if (!dmAvailable) return <p className="border-t border-border pt-3 text-xs text-muted">{TEAM_SITE_INVITE_MESSAGES.delivery_off}</p>;
   return (
     <form action={inviteToTeamAction} className="grid min-w-0 gap-2 border-t border-border pt-3">
       <label className="grid min-w-0 grid-cols-1 gap-1 text-sm text-foreground">
