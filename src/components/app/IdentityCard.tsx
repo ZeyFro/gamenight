@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { IdentityBanner } from "@/components/app/IdentityBanner";
-import { ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
+import { BannerFx, ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
 import { auraColor } from "@/lib/auras";
 import type { Identity } from "@/lib/identity";
 import { levelTierLabel } from "@/lib/level-tier-label";
@@ -19,7 +19,7 @@ export function IdentityCard({ identity, mini = false, photo, children }: { iden
       view={presentation && mini ? { ...presentation, entrance: null } : presentation}
       className={`gn-identity${mini ? " gn-identity-mini" : ""}${bannerUrl && !mini ? " gn-identity-own" : ""}`}
     >
-      {!mini && !bannerUrl && presentation?.bannerFx && <div aria-hidden="true" className={`pc-banner pc-${presentation.bannerFx.id} gn-identity-banner`} />}
+      {!mini && !bannerUrl && presentation?.bannerFx && <BannerFx id={presentation.bannerFx.id} className="gn-identity-banner" />}
       {!mini && <IdentityBanner url={bannerUrl} still={identity.stillBannerUrl} />}
       <div className="gn-portrait" style={color && !auraColor(frame) ? { "--accent": color } as React.CSSProperties : undefined}>
         {legacyFrame && <span aria-hidden="true" className={`pc-frame pc-${legacyFrame}`} />}
