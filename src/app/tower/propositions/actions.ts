@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { recordSensitiveOperation, sensitiveTarget } from "@/lib/sensitive-operation-log";
 import { decideTowerProposal, getTowerProposalsCommunityId, proposeTowerChallenge } from "@/lib/tower-challenge-proposals";
 
 function done(path: string, result: string): never {
@@ -38,5 +39,9 @@ export async function decideTowerProposalAction(formData: FormData): Promise<voi
     communityId, userId: user.id,
     decision: { proposalId: formData.get("proposalId"), approve: formData.get("decision") === "approve", note: String(formData.get("note") ?? "") || undefined },
   });
+  // Journal §19.1 (#1172) : décision prise ou refusée après le contrôle du rôle ; jamais la note saisie.
+  if (!["FORBIDDEN", "DISABLED", "INVALID"].includes(result.status)) {
+    await recordSensitiveOperation({ actorId: user.id, action: "tower.proposal_decide", communityId, target: sensitiveTarget(formData, "proposalId"), outcome: result.status.toLowerCase() });
+  }
   done("/admin/tower-propositions", result.status);
 }

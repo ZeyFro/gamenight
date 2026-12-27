@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  getCurrentUser: vi.fn(), communityId: vi.fn(), propose: vi.fn(), decide: vi.fn(), rateLimit: vi.fn(),
+  getCurrentUser: vi.fn(), communityId: vi.fn(), propose: vi.fn(), decide: vi.fn(), rateLimit: vi.fn(), journal: vi.fn(),
 }));
+vi.mock("@/lib/sensitive-operation-log", () => ({ recordSensitiveOperation: mocks.journal, sensitiveTarget: (data: FormData, field: string) => data.get(field) }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/tower-challenge-proposals", () => ({
   getTowerProposalsCommunityId: mocks.communityId, proposeTowerChallenge: mocks.propose, decideTowerProposal: mocks.decide,
@@ -58,6 +59,16 @@ describe("actions de proposition de défi", () => {
     mocks.decide.mockResolvedValue({ status: "REJECTED" });
     await expect(decideTowerProposalAction(form({ proposalId: "p", decision: "reject", note: "Doublon" }))).rejects.toThrow("result=REJECTED");
     expect(mocks.decide).toHaveBeenLastCalledWith({ communityId: "community-1", userId: "player", decision: { proposalId: "p", approve: false, note: "Doublon" } });
+  });
+
+  it("journalise la décision du staff, sans la note ; ni le refus de droit ni le dépôt d'un joueur (#1172)", async () => {
+    await expect(decideTowerProposalAction(form({ proposalId: "p1", decision: "reject", note: "Doublon" }))).rejects.toThrow("REDIRECT:");
+    expect(mocks.journal.mock.calls).toEqual([[{ actorId: "player", action: "tower.proposal_decide", communityId: "community-1", target: "p1", outcome: "approved" }]]);
+    mocks.journal.mockClear();
+    mocks.decide.mockResolvedValue({ status: "FORBIDDEN" });
+    await expect(decideTowerProposalAction(form({ proposalId: "p1", decision: "approve" }))).rejects.toThrow("result=FORBIDDEN");
+    await expect(proposeTowerChallengeAction(form({ title: "T" }))).rejects.toThrow("result=SUBMITTED");
+    expect(mocks.journal).not.toHaveBeenCalled();
   });
 
   it("applique la limite de débit", async () => {
