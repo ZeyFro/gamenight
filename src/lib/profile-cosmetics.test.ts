@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BannerFx } from "@/components/ProfileCosmetics";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -61,7 +64,21 @@ describe("catalogue", () => {
 
   it("définit une classe CSS pour chaque identifiant (rendu par classe, jamais par valeur libre)", () => {
     // Les titres sont du texte et les auras un dessin SVG (`AURA_ART`, un par identifiant imposé par le type) : aucune classe.
-    for (const item of PROFILE_COSMETICS.filter((entry) => entry.kind !== "PROFILE_TITLE" && !entry.id.startsWith("aura-"))) expect(css, item.id).toContain(`.pc-${item.id}`);
+    for (const item of PROFILE_COSMETICS.filter((entry) => entry.kind !== "PROFILE_TITLE" && !entry.id.startsWith("aura-"))) {
+      // Bannières de thème (S01) : une règle par thème, l'année ne change pas le dessin.
+      expect(css, item.id).toContain(item.id.startsWith("theme-banniere-") ? `[class*="pc-${item.id.replace(/\d{4}$/, "")}"]` : `.pc-${item.id}`);
+    }
+  });
+
+  it("S01 : chaque bannière de thème a son décor dessiné, sans image ni ressource externe, différent d'un thème à l'autre", () => {
+    const drawn = PROFILE_COSMETICS.filter((item) => item.id.startsWith("theme-banniere-")).map((item) => renderToStaticMarkup(createElement(BannerFx, { id: item.id })));
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const html of drawn) {
+      expect(html).toContain('class="pc-scene"');
+      expect(html).not.toMatch(/<image|<img|url\(|href=| id="/);
+    }
+    expect(new Set(drawn.map((html) => html.replace(/theme-banniere-[a-z]+-\d{4}/, ""))).size).toBe(4);
+    expect(renderToStaticMarkup(createElement(BannerFx, { id: "banner-aurora" }))).not.toContain("<svg");
   });
 
   it("garde l'obtention gagnée et boosters hors de la boutique (jamais achetable)", () => {
@@ -152,7 +169,7 @@ describe("catalogue", () => {
       expect(names(floor), name).toContain(name);
       expect(names(floor - 1), name).not.toContain(name);
     }
-    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate);
+    const gated = PROFILE_COSMETICS.filter((item) => item.acquisition.mode === "EARNED" && item.acquisition.gate && !item.id.startsWith("theme-"));
     expect(gated).toHaveLength(8);
     for (const item of gated) {
       expect(item.id).not.toMatch(/^(frame|banner)-/);

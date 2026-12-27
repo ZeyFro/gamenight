@@ -1,3 +1,4 @@
+import { isSeasonThemeEnabled, seasonTheme } from "@/lib/season-pass/theme";
 import { prisma } from "@/lib/prisma";
 import { isMemberOfCommunity } from "@/lib/community-isolation";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
@@ -30,7 +31,7 @@ export type SeasonPassScreen =
   | { state: "not_member" }
   | {
       state: "ok";
-      season: { name: string; startAt: Date; endAt: Date; daysLeft: number };
+      season: { name: string; startAt: Date; endAt: Date; daysLeft: number; theme?: { name: string; colors: readonly [string, string] } };
       points: number;
       tier: number;
       activity: SeasonPassActivity;
@@ -40,6 +41,11 @@ export type SeasonPassScreen =
 /** Récompenses de la saison. Personnalisation du profil éteinte : un cosmétique ne pourrait pas être porté, sa place reste donc bloquée. */
 export function openSeasonPassRewards(season: Pick<TowerSchoolSeason, "name">): readonly SeasonPassReward[] {
   return isProfileCustomizationEnabled() ? seasonPassRewards(season) : SEASON_PASS_REWARDS;
+}
+
+function themeOf(season: string) {
+  const theme = isSeasonThemeEnabled() ? seasonTheme(season) : null;
+  return theme ? { theme: { name: theme.name, colors: theme.colors } } : {};
 }
 
 async function memberActivity({ userId, communityId }: SeasonPassMember, season: TowerSchoolSeason): Promise<SeasonPassActivity> {
@@ -60,7 +66,7 @@ export async function readSeasonPass(member: SeasonPassMember, now: Date = new D
   const perTier = pointsPerTier(season);
   return {
     state: "ok",
-    season: { name: season.name, startAt: season.startAt, endAt: season.endAt, daysLeft: getTowerSeasonProgress(now).daysLeft },
+    season: { name: season.name, startAt: season.startAt, endAt: season.endAt, daysLeft: getTowerSeasonProgress(now).daysLeft, ...themeOf(season.name) },
     points,
     tier: reachedTier(points, perTier),
     activity,

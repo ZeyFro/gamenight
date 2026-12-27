@@ -1,4 +1,5 @@
 import { AURA_SHOP_PRICES, AURAS, type AuraId, type AuraRarity } from "./auras";
+import { seasonTheme, THEMED_SEASONS } from "./season-pass/theme";
 import { compareTowerRanks, TOWER_STEPS, type TowerPersonalRank } from "./tower-ranks";
 /**
  * Catalogue de personnalisation du profil (PROFILE_CUSTOMIZATION_ENABLED).
@@ -104,6 +105,15 @@ const towerReward = (floor: number): Acquisition => ({ mode: "EARNED", rule: { t
 /** S01 : cosmétique d'un palier du pass de la saison 1 (`SEASON_PASS_COSMETICS`, season-pass/rules.ts). */
 const passReward = (tier: number): Acquisition => ({ mode: "EARNED", rule: { type: "seasonPass" }, hint: `Palier ${tier} du pass, saison\u00a01`, gate: "seasonPass" });
 
+/** S01 : titre et bannière du thème de chaque saison à venir ; cachés tant que `SEASON_THEME_ENABLED` est éteint ou hors de leur saison. */
+const SEASON_THEME_COSMETICS: readonly ProfileCosmetic[] = THEMED_SEASONS.flatMap((season) => {
+  const theme = seasonTheme(season)!;
+  return Object.entries(theme.pieces).map(([tier, piece]) => ({
+    ...piece, preview: [...theme.colors],
+    acquisition: { mode: "EARNED" as const, rule: { type: "seasonPass" as const }, hint: `Palier ${tier} du pass ${season}`, gate: "seasonPass" as const },
+  }));
+});
+
 /** Récompense d'un jeu complet (titre et aura), attribuée par `tcg/album-reward-service.ts`. */
 const albumReward = earned({ type: "completedAlbums", min: 1 }, "Compléter à 100 % l'album d'un jeu, cartes exclusives comprises.");
 
@@ -184,6 +194,7 @@ export const PROFILE_COSMETICS: readonly ProfileCosmetic[] = [
   { id: "frame-champion", kind: "FRAME_FX", name: "Champion", description: "Anneau doré, gagné en remportant un tournoi.", acquisition: earned({ type: "tournamentWins", min: 1 }, "Remporter un tournoi."), },
   { id: "frame-nitro", kind: "FRAME_FX", name: "Cadre Soutien", description: "Anneau rose et or, exclusif aux boosters.", acquisition: { mode: "BOOSTER", hint: "Réservé aux membres qui boostent le serveur." } },
   ...AURA_COSMETICS,
+  ...SEASON_THEME_COSMETICS,
 
   // Bannières animées (dégradés CSS : aucune URL, aucun média). Plus aucune en vente (décision de Maxime, décembre 2026) :
   // les joueurs importent la leur ; les acheteurs gardent celles-ci.
