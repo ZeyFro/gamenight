@@ -6,7 +6,7 @@ import { canAccessSession, listAllInvites } from "@/lib/session-access";
 import { getSessionInviteSyncStatuses, getSessionThreadReadiness, type SessionThreadReadiness } from "@/lib/session-announce";
 import { isSessionAnnounceViaBotEnabledFor } from "@/lib/community-channels";
 import { communityMemberUserWhere } from "@/lib/community-isolation";
-import { formatDateTimeFr } from "@/lib/wallclock";
+import { formatDateTimeFr, formatInstantFr } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
@@ -362,7 +362,7 @@ export default async function SessionInvitesPage({
                   <div className="min-w-0 text-sm text-muted">
                     <p>
                       {invite.user.discordName} — retiré
-                      {invite.revokedAt ? ` le ${formatDateTimeFr(invite.revokedAt)}` : ""}. Ses messages et votes
+                      {invite.revokedAt ? ` le ${formatInstantFr(invite.revokedAt)}` : ""}. Ses messages et votes
                       déjà envoyés restent visibles aux autres invités.
                     </p>
                     {syncLabel && (
