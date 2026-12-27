@@ -38,12 +38,12 @@ export default async function PlayerClassifiedsPage({
   const communityId = await getPlayerClassifiedCommunityId(user.id);
   if (!communityId) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="text-xl font-semibold text-foreground">🔎 Chercher un joueur</h1>
         <Card className="text-sm text-muted">Les annonces ne sont pas disponibles dans ta communauté.</Card>
         <Link href="/jouer-maintenant" className="text-sm font-medium text-accent">Jouer maintenant →</Link>
         <Link href="/equipes" className="text-sm font-medium text-accent">Créer une famille durable →</Link>
-      </main>
+      </div>
     );
   }
 
@@ -77,7 +77,7 @@ export default async function PlayerClassifiedsPage({
   const admin = isAdminUser(user, await getEffectiveAdminDiscordIds());
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground sm:text-2xl">🔎 Chercher un joueur</h1>
@@ -254,6 +254,6 @@ export default async function PlayerClassifiedsPage({
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }
