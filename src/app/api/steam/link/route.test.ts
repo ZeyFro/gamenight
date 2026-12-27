@@ -41,6 +41,19 @@ describe("GET /api/steam/link", () => {
     expect(response.headers.get("set-cookie") ?? "").toMatch(/;\s*Secure/i);
   });
 
+  // #1137 : sur le serveur maison, request.url vaut localhost:3000 derrière le tunnel.
+  it("serveur maison : Steam et les redirections reviennent vers l'adresse publique (AUTH_URL)", async () => {
+    vi.stubEnv("AUTH_URL", "https://gamenight.recette.test");
+    getSteamAuthUrl.mockReturnValue("https://steamcommunity.com/openid/login?fake=1");
+    getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
+    const response = await GET(new NextRequest("https://localhost:3000/api/steam/link"));
+    expect(getSteamAuthUrl.mock.calls[0][0]).toMatch(/^https:\/\/gamenight\.recette\.test\/api\/steam\/callback\?state=/);
+    expect(response.headers.get("set-cookie") ?? "").toMatch(/;\s*Secure/i);
+    getValidSession.mockResolvedValue(null);
+    expect((await GET(new NextRequest("https://localhost:3000/api/steam/link"))).headers.get("location")).toBe("https://gamenight.recette.test/");
+    vi.unstubAllEnvs();
+  });
+
   it("session valide → redirection vers l'URL d'auth Steam", async () => {
     getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
     getSteamAuthUrl.mockReturnValue("https://steamcommunity.com/openid/login?fake=1");
