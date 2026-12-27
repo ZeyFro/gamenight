@@ -24,7 +24,10 @@ vi.mock("@/lib/tower-challenges", () => ({
   getTowerTeamDailyStates: vi.fn().mockResolvedValue({ status: "DISABLED" }),
 }));
 vi.mock("@/lib/tower-challenge-replacement", () => ({ getTowerReplacementOffer: vi.fn().mockResolvedValue({ status: "NONE" }) }));
-vi.mock("./actions", () => ({ replaceTowerChallengeAction: vi.fn() }));
+vi.mock("@/lib/tower-proof-review", () => ({ getTowerReviewState: vi.fn().mockResolvedValue({ status: "DISABLED" }) }));
+vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: vi.fn().mockResolvedValue({ status: "DISABLED" }) }));
+vi.mock("./actions", () => ({ replaceTowerChallengeAction: vi.fn(), addTowerProofImageAction: vi.fn(), removeTowerProofImageAction: vi.fn(), sendTowerProofAction: vi.fn() }));
+vi.mock("@/app/tower/actions", () => ({ addTowerProofImageAction: vi.fn(), removeTowerProofImageAction: vi.fn(), sendTowerProofAction: vi.fn() }));
 vi.mock("@/components/tower/TowerChallengeAppealForm", () => ({ TowerChallengeAppealForm: () => null }));
 
 import TowerPage from "./page";
@@ -65,5 +68,18 @@ describe("/tower : un défi solo ASSIGNED dont l'échéance est dépassée n'est
     expect(html).not.toContain("Déposer une preuve");
     expect(html).toContain("Ton prochain défi est disponible");
     expect(html).toContain("plus aucune preuve ne peut être déposée");
+  });
+});
+
+// #1195 : sans colonne `minmax(0, 1fr)` ni `min-w-0`, le champ de fichier d'un défi en cours élargissait la page (392 px).
+describe("/tower sur téléphone avec un défi en cours", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.stubEnv("TOWER_CHALLENGES_ENABLED", "true"); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+  it("la grille et ses cartes peuvent rétrécir, le champ de fichier aussi", async () => {
+    const html = await renderAt(new Date(expiresAt.getTime() - 1000).toISOString());
+    expect(html).toMatch(/class="grid grid-cols-1 [^"]*" aria-label="Défis en cours"/);
+    expect(html.split('aria-label="Défis en cours"')[1]).toContain("min-w-0 flex-col gap-3");
+    expect(html).toMatch(/<input type="file"[^>]*class="[^"]*w-full min-w-0/);
   });
 });
