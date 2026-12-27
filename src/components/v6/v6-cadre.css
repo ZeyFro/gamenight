@@ -21,6 +21,11 @@ html.gn-v5 .v6-more { position: fixed; z-index: 60; inset: auto 0 0; max-height:
 html.gn-v5 .v6-more .v6-head { margin-bottom: 4px; font-size: 19px; }
 html.gn-v5 .v6-more nav > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; margin-top: 10px; }
 html.gn-v5 .v6-more .gn-eyebrow { grid-column: 1 / -1; padding: 0 12px; }
+/* Sur téléphone, les entrées sans place dans la barre sont de gros boutons. */
+html.gn-v5 .v6-more .v6-more-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+html.gn-v5 .v6-more .v6-more-main a { position: relative; flex-direction: column; justify-content: center; gap: 6px; min-height: 76px; border-color: var(--gn-edge); text-align: center; }
+html.gn-v5 .v6-more .v6-more-main a[aria-current="true"] { color: var(--accent); border-color: var(--gn-brand); }
+html.gn-v5 .v6-more .v6-more-main .v6-dot { position: absolute; top: 10px; right: 12px; }
 @media (min-width: 1024px) {
   html.gn-v5 .v6-bottom { display: none; }
   html.gn-v5 .v6-foot { margin-left: 218px; }
@@ -44,3 +49,5 @@ html.gn-v5 .v6-topbar .v6-icon { flex-shrink: 0; }
 html.gn-v5:has(.v6-main) { scroll-padding: 84px 0 calc(76px + env(safe-area-inset-bottom)); }
 html.gn-v5 .v6-main [id] { scroll-margin-top: 0; }
 @media (min-width: 1024px) { html.gn-v5:has(.v6-main) { scroll-padding-bottom: 16px; } }
+/* Écran bas : la liste seule défile (barre fine visible), « Plus » et la carte du membre restent à l'écran. Marge et retrait : le halo de la page courante n'est pas rogné. */
+html.gn-v5 .v6-sidebar .v6-nav { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; margin: 0 -15px; padding: 0 15px; }
