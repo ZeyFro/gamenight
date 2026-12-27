@@ -101,6 +101,8 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "MissionAssignment.userId": del("missions du jour et de la semaine de la personne"),
   "ShopPurchase.userId": del("achats de la boutique tournante de la personne"),
   "SeasonPassClaim.userId": del("récompenses du pass de saison de la personne"),
+  "FactionWarDeparture.userId": del("familles quittées par la personne pendant une guerre des factions"),
+  "FactionWarReward.userId": del("distinctions de guerre des factions de la personne"),
   "LevelUpEvent.userId": del("historique de niveaux de la personne"),
   "UserLifetimeStats.userId": del("statistiques à vie de la personne"),
   "CommunityMemberStats.userId": del("progression de la personne (elle quitte les classements en cours)"),
