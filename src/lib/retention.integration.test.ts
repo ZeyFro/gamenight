@@ -57,7 +57,10 @@ describe.skipIf(!TEST_DATABASE_URL)("retention (intégration Postgres isolée + 
     await db.$executeRawUnsafe(
       `TRUNCATE "NotificationDelivery", "NotificationEvent", "ChatReaction", "ChatMessage", "SessionInvite", "Vote", "Proposal", "Session", "Notification", "SeasonSnapshot", "Season", "Tournament", "Game", "User", "GroupAchievement", "GroupActiveWeek", "GroupSessionStats", "GroupGameStat", "Community" CASCADE`
     );
-    await db.$executeRawUnsafe(`UPDATE "CronLock" SET "lockedAt" = NULL, "token" = NULL WHERE name = 'retention-cleanup'`);
+    // La ligne de verrou vient d'une migration ; d'autres suites la vident (#1252). Sans elle, un passage réel s'arrête.
+    await db.$executeRawUnsafe(
+      `INSERT INTO "CronLock" ("name", "lockedAt", "token") VALUES ('retention-cleanup', NULL, NULL) ON CONFLICT ("name") DO UPDATE SET "lockedAt" = NULL, "token" = NULL`
+    );
     // GroupSessionStats est un singleton SANS FK vers Session/Game/User —
     // jamais nettoyé par le TRUNCATE ci-dessus (contrairement à
     // GroupGameStat, dont la FK CASCADE vers "Game" le vide déjà) : remis
