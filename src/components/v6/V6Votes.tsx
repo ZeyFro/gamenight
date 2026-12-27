@@ -20,10 +20,12 @@ export function V6Votes({ proposals, open }: { proposals: HomeProposal[]; open: 
   function vote(id: string) {
     if (pending) return;
     haptics.medium();
+    const voted = !shown.find((p) => p.id === id)?.mine;
     startTransition(async () => {
       flip(id);
       const form = new FormData();
       form.set("proposalId", id);
+      form.set("voted", String(voted));
       try {
         const result = await toggleVote(form);
         if (!result.ok) toast.error(result.error === RATE_LIMIT_ERROR_KEY ? RATE_LIMIT_MESSAGE : "Une erreur est survenue.");
