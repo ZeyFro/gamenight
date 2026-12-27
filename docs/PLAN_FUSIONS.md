@@ -1,6 +1,6 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 à 20 h 50 UTC ; elles sont relues au moment de fusionner.
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 le 27/12 à 16 h UTC ; elles sont relues au moment de fusionner.
 
 ## Avant de commencer
 
@@ -9,7 +9,7 @@
 3. Maxime a noté l'heure de restauration possible dans la console Neon, et vérifié que l'environnement GitHub `production-migrations` n'accepte que `main`.
 4. Aucun interrupteur n'est allumé pendant les fusions.
 
-**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 89 PR demandent donc environ 52 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
+**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 90 PR demandent donc environ 53 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
 
 ## Pour chaque PR
 
@@ -219,6 +219,7 @@ Accueil, guide, confidentialité, au clavier et sur téléphone.
 | 13.17 | [#1229](https://github.com/ZeyFro/gamenight/pull/1229) fix(tower): une famille sans défi possible n'est plus une panne | `main` | — |
 | 13.18 | [#1230](https://github.com/ZeyFro/gamenight/pull/1230) fix(dates): heures réelles affichées à l'heure de Paris | `main` | — |
 | 13.19 | [#1231](https://github.com/ZeyFro/gamenight/pull/1231) fix(accueil): annonces de joueurs datées à la bonne heure | `main` | — |
+| 13.20 | [#1232](https://github.com/ZeyFro/gamenight/pull/1232) fix(ui): quatre petits défauts de recette | `main` | — |
 
 ### Vague 14 : Documents et recette Docker
 
