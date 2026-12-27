@@ -364,12 +364,12 @@ export async function closeSessionAction(formData: FormData) {
   });
   if (!session || session.createdById !== user.id) return;
 
-  const result = await closeSession(sessionId);
+  const result = await closeSession(sessionId, { confirmCancel: formData.get("confirmAnnulation") === "1" });
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath("/sessions");
 
-  // `result.discord === null` : clôture silencieuse (0 votant, cf.
-  // `closeSession`) — pas un échec d'envoi, rien à signaler.
+  // #1235 : rien n'a été décidé, la page dit quoi faire.
+  if (result?.pending) redirect(`/sessions/${sessionId}?cloture=${result.pending}`);
   if (result?.discord && isRealDiscordFailure(result.discord)) {
     redirect(`/sessions/${sessionId}?discord=echec`);
   }

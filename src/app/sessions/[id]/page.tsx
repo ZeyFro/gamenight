@@ -109,7 +109,7 @@ export default async function SessionDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ discord?: string; deadline?: string; error?: string; chronicle?: string; gallery?: string; voice?: string }>;
+  searchParams: Promise<{ discord?: string; deadline?: string; error?: string; chronicle?: string; gallery?: string; voice?: string; cloture?: string }>;
 }) {
   const { id } = await params;
   const returnTo = `/sessions/${encodeURIComponent(id)}`;
@@ -117,7 +117,7 @@ export default async function SessionDetailPage({
   if (!user) redirect(`/?redirect=${encodeURIComponent(returnTo)}`);
   await requireCommunityChosen(user.id, returnTo);
 
-  const { discord, deadline, error, chronicle, gallery, voice } = await searchParams;
+  const { discord, deadline, error, chronicle, gallery, voice, cloture } = await searchParams;
   const discordMessage = discord ? DISCORD_MESSAGES[discord] : null;
   const deadlineAdjusted = deadline === "ajustee";
   const errorMessage = error ? SESSION_SCHEDULE_ERROR_MESSAGES[error] : null;
@@ -387,11 +387,17 @@ export default async function SessionDetailPage({
   }
 
   // Même règle que la clôture : des jeux proposés mais aucun jouable (ni vétoé) = soirée annulée, sans retour.
-  const closingCancels =
-    session.proposals.length > 0 &&
-    !session.proposals.some(
-      (p) => availability.get(p.gameId)?.jouable && !vetoes.some((v) => v.proposalId === p.id)
-    );
+  const candidates = session.proposals.filter(
+    (p) => availability.get(p.gameId)?.jouable && !vetoes.some((v) => v.proposalId === p.id)
+  );
+  const closingCancels = session.proposals.length > 0 && candidates.length === 0;
+  // B03 / #1235 : l'organisateur choisit après la fin du vote, ou dès qu'il a demandé la clôture.
+  const votingOver = session.status === "VOTING" && votingClosesAt(session) <= wallClockNow();
+  const mustChoose =
+    session.status === "VOTING" &&
+    isCreator &&
+    candidates.every((p) => p.votes.length === 0) &&
+    (votingOver || (cloture === "choose_game" && candidates.length > 1) || (cloture === "confirm_cancel" && session.proposals.length === 0));
 
   // Sprint 5 (Chat in-app) — canal dédié à cette soirée.
   const chatMessages = await getChatMessages(session.id, user.id);
@@ -661,20 +667,25 @@ export default async function SessionDetailPage({
       )}
 
       {/* B03 : à 0 vote, le jeu unique n'est retenu que s'il est jouable ; aucun jeu jouable annule avec motif. */}
-      {session.status === "VOTING" && isCreator && votingClosesAt(session) <= wallClockNow() &&
-        session.proposals.every((proposal) => proposal.votes.length === 0) && (
+      {cloture === "cancel_unconfirmed" && session.status === "VOTING" && isCreator && (
+        <p role="status" className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
+          Rien n&apos;a changé : depuis l&apos;ouverture de la page, plus aucun jeu n&apos;a assez de joueurs. Clôture de nouveau pour confirmer l&apos;annulation de la soirée.
+        </p>
+      )}
+
+      {mustChoose && (
         <Card className="flex flex-col gap-3">
           {session.proposals.length === 0 ? (
-            <p className="text-sm text-muted">
-              Le vote est terminé et aucun jeu n&apos;a été proposé. La soirée n&apos;est pas annulée automatiquement : propose un jeu, ou annule-la toi-même.
+            <p role="status" className="text-sm text-muted">
+              {votingOver ? "Le vote est terminé et aucun jeu n’a été proposé." : "Aucun jeu n’est proposé : le vote reste ouvert."} La soirée n&apos;est pas annulée automatiquement : propose un jeu, ou annule-la toi-même.
             </p>
           ) : (
             <>
-              <p className="text-sm text-muted">
-              Le vote est terminé sans aucun vote. Un seul jeu jouable est retenu automatiquement. S&apos;il en reste plusieurs, choisis celui à retenir ; si aucun n&apos;est jouable, la soirée est annulée avec son motif.
+              <p role="status" className="text-sm text-muted">
+              {votingOver ? "Le vote est terminé sans aucun vote." : "Personne n’a encore voté."} Un seul jeu jouable est retenu automatiquement. S&apos;il en reste plusieurs, choisis celui à retenir ; si aucun n&apos;est jouable, la soirée est annulée avec son motif.
               </p>
               <div className="flex flex-wrap gap-3">
-                {session.proposals.map((proposal) => (
+                {candidates.map((proposal) => (
                   <form key={proposal.id} action={chooseSessionGameAction}>
                     <input type="hidden" name="sessionId" value={session.id} />
                     <input type="hidden" name="gameId" value={proposal.gameId} />
@@ -700,6 +711,7 @@ export default async function SessionDetailPage({
           )}
           <form action={closeSessionAction}>
             <input type="hidden" name="sessionId" value={session.id} />
+            {closingCancels && <input type="hidden" name="confirmAnnulation" value="1" />}
             {closingCancels ? (
               <ConfirmSubmitButton
                 variant="primary"
