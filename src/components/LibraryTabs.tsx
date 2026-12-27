@@ -1,5 +1,7 @@
 import { TabLink } from "@/components/ui/TabLink";
+import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import { plural } from "@/lib/plural";
+import { isV6Enabled } from "@/lib/v6";
 
 /** Sens du badge de l'onglet « À vérifier » (infobulle et lecteur d'écran) : un nouveau ne sait pas ce qu'il doit vérifier. */
 export const TO_VERIFY_HELP = "Jeux dont le mode de jeu (solo, coop, en ligne) n'est pas encore confirmé : ouvre l'onglet pour les valider en quelques clics.";
@@ -15,13 +17,14 @@ const TABS = [
   // hors de `/bibliotheque/*`) : cohérent avec le reste des onglets ici,
   // qui mélangent déjà routes imbriquées et top-level.
   { href: "/wishlist", label: "🛒 À acheter", key: "wishlist" },
+  { href: "/mini-jeux", label: "Mini-jeux", key: "mini-jeux" },
 ] as const;
 
 export function LibraryTabs({
   active,
   toVerifyCount,
 }: {
-  active: "perso" | "groupe" | "tierlist" | "a-verifier" | "wishlist" | "suggestions";
+  active: (typeof TABS)[number]["key"];
   /**
    * Compteur affiché sur l'onglet "À vérifier" (PR 32.6, Bloc B) — optionnel :
    * seules `/bibliotheque` et `/bibliotheque/a-verifier` chargent déjà les
@@ -31,13 +34,15 @@ export function LibraryTabs({
    */
   toVerifyCount?: number;
 }) {
+  // Menu V6 : « Mini-jeux » n'est plus une entrée, c'est un onglet de « Jeux ».
+  const miniGames = isV6Enabled() && isMiniGamesEnabled();
   return (
     // Mobile (phase 2) : six vues ne tiennent pas à 320 px. La barre défile
     // déjà, on y ajoute un nom accessible, un défilement par onglet et un
     // espacement plus serré pour que la coupure signale la suite.
     <nav aria-label="Vues de la bibliothèque" className="gn-scroll-x flex gap-3 border-b border-border sm:gap-4">
       {/* « À vérifier » n'est plus dans le menu : l'onglet n'apparaît que sur sa page, ouverte par son adresse. */}
-      {TABS.filter((tab) => tab.key !== "a-verifier" || active === "a-verifier").map((tab) => (
+      {TABS.filter((tab) => (tab.key !== "a-verifier" || active === "a-verifier") && (tab.key !== "mini-jeux" || miniGames)).map((tab) => (
         <TabLink key={tab.key} href={tab.href} active={active === tab.key} layoutId="library-tabs-underline" className="snap-start">
           {tab.label}
           {tab.key === "a-verifier" && !!toVerifyCount && toVerifyCount > 0 && (

@@ -29,3 +29,9 @@ html.gn-v5 .v6-together small { display: block; font-size: 13.5px; color: var(--
 @media (max-width: 860px) {
   html.gn-v5 .v6-home-more > section > .gn-card { padding: 18px; }
 }
+
+/* Barre de l'assistant, sous la bannière : ajout de l'app, absente de la maquette. */
+html.gn-v5 .v6-askbar { display: flex; flex-direction: column; gap: 8px; }
+html.gn-v5 .v6-askbar label { font-weight: 700; }
+html.gn-v5 .v6-askbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+html.gn-v5 .v6-askbar input { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 12px; font-size: 16px; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: 10px; }
