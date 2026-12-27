@@ -6,7 +6,9 @@ import { persistServerError } from "@/lib/error-log";
 import { verifyCronRequest } from "@/lib/cron-auth";
 import { runExecutorBatch } from "@/lib/notification-executor";
 import { DISPATCH_RESOLVER } from "@/lib/notification-dispatch";
+import { isTowerCosmeticsEnabled } from "@/lib/tower-cosmetics-flag";
 import { isSeasonPassEnabled } from "@/lib/season-pass/config";
+import { isExclusiveUnlockEnabled } from "@/lib/tcg/config";
 
 /**
  * `maxDuration` EXPLICITE de 60s, volontairement plus bas que le défaut
@@ -107,6 +109,24 @@ export async function GET(request: Request) {
           logger.error("cron:tower-awards", error, { owner });
         }
       }
+      if (isExclusiveUnlockEnabled()) {
+        try {
+          const { grantExclusiveCards } = await import("@/lib/tcg/exclusive-unlocks");
+          logger.info("cron:notification-executor", "Cartes exclusives.", await grantExclusiveCards(undefined, new Date(startedAt + 35000)));
+        } catch (error) {
+          persistServerError("cron:tcg-exclusive", error, { route: "cron/notification-executor" });
+          logger.error("cron:tcg-exclusive", error, { owner });
+        }
+      }
+      if (towerEnabled && isTowerCosmeticsEnabled()) {
+        try {
+          const { grantTowerCosmetics } = await import("@/lib/tower-cosmetics");
+          logger.info("cron:notification-executor", "Cosmétiques de la Tour.", await grantTowerCosmetics());
+        } catch (error) {
+          persistServerError("cron:tower-cosmetics", error, { route: "cron/notification-executor" });
+          logger.error("cron:tower-cosmetics", error, { owner });
+        }
+      }
       const seasonPassEnabled = isSeasonPassEnabled();
       if (seasonPassEnabled) {
         try {
@@ -121,7 +141,7 @@ export async function GET(request: Request) {
       // Le travail Tower, le pass de saison et les livraisons partagent le budget existant de 50 s.
       const summary = await runExecutorBatch({
         resolver: DISPATCH_RESOLVER, owner,
-        ...(towerEnabled || seasonPassEnabled ? { batchBudgetMs: Math.max(0, 50000 - (Date.now() - startedAt)) } : {}),
+        ...(towerEnabled || seasonPassEnabled || isExclusiveUnlockEnabled() ? { batchBudgetMs: Math.max(0, 50000 - (Date.now() - startedAt)) } : {}),
       });
       logger.info("cron:notification-executor", "Batch fin.", {
         ...summary,

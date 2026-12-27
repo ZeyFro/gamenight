@@ -4,6 +4,7 @@ import { DM_Sans, Space_Grotesk, Geist_Mono } from "next/font/google";
 import { MotionConfig } from "framer-motion";
 import { after } from "next/server";
 import { getOnboardingProgress, missingOnboardingSteps } from "@/lib/onboarding";
+import { isCardRarityFxActive } from "@/lib/tcg/config";
 import { enqueueOnboardingReminder } from "@/lib/onboarding-reminder";
 import { OnboardingPrompt } from "@/components/onboarding/OnboardingPrompt";
 import { logger } from "@/lib/logger";
@@ -27,7 +28,9 @@ import { MotionBackground } from "@/components/app/MotionBackground";
 import { SkyBackground } from "@/components/app/SkyBackground";
 import { isV6Enabled } from "@/lib/v6";
 import { appearanceVariables, serializeAppearance } from "@/lib/appearance";
-import { readAppearance } from "@/lib/appearance-server";
+import { readAppearance, readAppStyle } from "@/lib/appearance-server";
+import { appStyleAttributes } from "@/lib/app-style";
+import "./app-themes.css";
 import { navFeatures } from "@/lib/nav-features";
 import { V6Frame } from "@/components/v6/V6Frame";
 import "./globals.css";
@@ -98,6 +101,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   }
   const skipLink = isSkipLinkEnabled();
   const appearance = await readAppearance();
+  const appStyle = await readAppStyle();
   // Nouveau design : la couleur du joueur prime, la couleur de saison est proposée dans Apparence.
   const seasonalTheme = appearance ? null : getSeasonalTheme(new Date());
   // V6 : cadre des membres connectés seulement, la page de connexion ne change pas.
@@ -108,9 +112,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang="fr"
       className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased${pseudoFonts()}${appearance ? " gn-v5" : ""}`}
+      data-gn-card-fx={isCardRarityFxActive() ? "on" : undefined}
       data-gn-mode={appearance?.mode}
       data-gn-appearance={appearance ? serializeAppearance(appearance) : undefined}
       style={appearance ? appearanceVariables(appearance) : undefined}
+      {...(appStyle ? appStyleAttributes(appStyle) : {})}
     >
       <body className={`flex min-h-full flex-col bg-background text-foreground ${user ? "gn-authenticated" : ""} ${seasonalTheme ? `gn-theme-${seasonalTheme}` : ""}`}>
         <MotionConfig reducedMotion="user">

@@ -11,6 +11,7 @@ import { hasDrawableCard } from "@/lib/tcg/drawable-cards";
 import { grantBoosterInTx, grantCardInTx, type GrantBoosterResult, type GrantCardResult } from "@/lib/tcg/shop-grant-service";
 import { isShopLockTimeout, spendXpBalance } from "@/lib/xp-shop";
 import { isShopRotationEnabled, weeklyPurchaseLimit } from "./config";
+import { closedShelfForItem } from "./grade-shelves";
 import { isShopCosmeticId } from "./rotation-catalogue";
 import { isEligibleWeeklyCard } from "./rotation-draw";
 import { SHOP_BOOSTER_ITEM_ID } from "./rotation-rules";
@@ -41,6 +42,7 @@ export type PurchaseShopOfferStatus =
   | "already_owned"
   | "limit_reached"
   | "insufficient"
+  | "grade_locked" // rayon fermé par le grade (V08)
   | "not_current"
   | "no_cards" // booster : aucune carte tirable, il ne pourrait pas s'ouvrir
   | "disabled"
@@ -119,6 +121,8 @@ export async function purchaseShopOffer(userId: string, communityId: string, off
         // Possédé = acheté (boutique permanente ou rotation), gagné ou attribué : jamais de second paiement.
         const owned = resolveOwnedIds({ purchasedIds: cosmetics.map((row) => row.itemId), entitlements, now });
         if (owned.has(itemId) || cosmetics.some((row) => row.itemId === itemId)) return "already_owned" as const;
+        const { xpLifetime } = await scopedDb.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } }, select: { xpLifetime: true } });
+        if (closedShelfForItem(itemId, xpLifetime)) return "grade_locked" as const;
       }
 
       // Carte déjà possédée : l'achat reste possible, c'est un exemplaire de plus. `itemId` est `Card.id`, l'octroi attend `Card.code`.

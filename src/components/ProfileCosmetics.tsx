@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { ProfilePresentation } from "@/lib/profile-customization";
+import { EffectArt, hasEffectArt, LiftDoors } from "@/components/cosmetic-art";
+import { SeasonBannerArt } from "@/components/season-banner-art";
 import { badgeLabel } from "@/lib/visible-labels";
 
 /**
@@ -35,7 +37,10 @@ export function ProfileCosmeticsRoot({
   return (
     <div className={classes} data-pc-effects={view.effectsEnabled ? "on" : "off"}>
       {view.effect && LAYER_EFFECTS.has(view.effect.id) && <span aria-hidden className="pc-layer" />}
+      {/* Dessin SVG : il reste visible, immobile, quand les animations sont coupées. */}
+      {view.effect && hasEffectArt(view.effect.id) && <span aria-hidden className="pc-layer pc-layer-art"><EffectArt id={view.effect.id} /></span>}
       {children}
+      {view.entrance?.id === "entrance-lift" && <LiftDoors />}
     </div>
   );
 }
@@ -46,9 +51,14 @@ export function StyledName({ name, view }: { name: string; view: ProfilePresenta
   return <span className={`pc-name${view.nameStyle ? ` pc-${view.nameStyle.id}` : ""}${view.nameFont ? ` pc-${view.nameFont.id}` : ""}`}>{name}</span>;
 }
 
+/** Bannière animée du catalogue : dégradé en CSS, et le décor dessiné des bannières de saison. */
+export function BannerFx({ id, className = "" }: { id: string; className?: string }) {
+  return <div aria-hidden="true" className={`pc-banner pc-${id}${className && ` ${className}`}`}><SeasonBannerArt id={id} /></div>;
+}
+
 export function ProfileBanner({ view, tall = false }: { view: ProfilePresentation | null; tall?: boolean }) {
   if (!view?.bannerFx) return null;
-  return <div aria-hidden className={`pc-banner mt-2 pc-${view.bannerFx.id}${tall ? " pc-banner-tall" : ""}`} />;
+  return <BannerFx id={view.bannerFx.id} className={tall ? "mt-2 pc-banner-tall" : "mt-2"} />;
 }
 
 export function ProfileTitle({ view }: { view: ProfilePresentation | null }) {

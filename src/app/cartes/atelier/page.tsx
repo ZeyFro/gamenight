@@ -9,6 +9,7 @@ import { V6CardsPage } from "@/components/v6/V6CardsPage";
 import { V6Workshop } from "@/components/v6/V6Workshop";
 import { getCurrentUser } from "@/lib/current-user";
 import { pageMetadata } from "@/lib/page-title";
+import { isCardExtrasActive } from "@/lib/tcg/config";
 import { isV6Enabled } from "@/lib/v6";
 import { getMyProfileCardsScreen, getWorkshopScreen, getXpBoostScreen } from "../reads";
 
@@ -24,7 +25,7 @@ export default async function WorkshopPage() {
   if (isV6Enabled()) {
     return (
       <V6CardsPage title="Atelier" active="/cartes/atelier">
-        <V6Workshop screen={workshop} boost={boost.state === "ok" ? boost : null} profile={profile.state === "ok" ? profile : null} member={member} renderedAt={new Date()} />
+        <V6Workshop screen={workshop} boost={boost.state === "ok" ? boost : null} profile={profile.state === "ok" ? profile : null} member={member} renderedAt={new Date()} gauge={isCardExtrasActive()} />
       </V6CardsPage>
     );
   }

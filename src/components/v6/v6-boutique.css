@@ -5,6 +5,11 @@ html.gn-v5 .v6-try:focus-visible { outline: 2px solid var(--accent); outline-off
 /* content-visibility sur la case rognerait sa bordure, son halo et son focus : il porte sur l'image, déjà fermée par overflow et de hauteur fixe */
 html.gn-v5 .v6-shop-item { position: relative; content-visibility: visible; }
 html.gn-v5 .v6-shop-item .v6-object { content-visibility: auto; }
+/* Rayon fermé par le grade (V08) : cadenas sur l'onglet, phrase au-dessus des objets */
+html.gn-v5 .v6-shelf .v6-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+html.gn-v5 .v6-shop-lock { flex: none; width: 13px; height: 13px; }
+html.gn-v5 .v6-shop-locked { padding: 11px 14px; border: 1px solid var(--v6-line); border-radius: 13px; }
+html.gn-v5 .v6-shop-locked b { color: var(--foreground); }
 /* Rayon trop étroit pour les six onglets sur une ligne : rangées de trois, sans défilement */
 html.gn-v5 .v6-shelf { container-type: inline-size; }
 @container (width < 524px) {
@@ -38,6 +43,10 @@ html.gn-v5 .v6-shop-badges input { flex: none; width: 18px; height: 18px; accent
 /* Cartes miniatures : la vraie bannière en bandeau, le thème reste visible dessous */
 html.gn-v5 .v6-object-card > .gn-identity-banner { position: absolute; inset: 0 0 auto; width: 100%; height: 46px; object-fit: cover; opacity: 1; mask-image: none; }
 html.gn-v5 .v6-object-card > :is(.aura-portrait, b) { position: relative; z-index: 1; }
+/* Ascenseur : dans la vignette, les portes s'ouvrent en boucle ; sans animation elles restent entrouvertes, pour qu'on reconnaisse l'objet */
+html.gn-v5 .v6-loop-entrance-lift .pc-doors i { animation-duration: 3.4s; animation-iteration-count: infinite; animation-direction: alternate; }
+html.gn-v5 .v6-object .pc-doors i { transform: translateX(-62%); }
+html.gn-v5 .v6-object .pc-doors i + i { transform: translateX(62%); }
 /* Petits téléphones : le bouton passe sous la carte, sur toute la largeur, pour garder le prix sur une ligne */
 @media (max-width: 860px) {
   html.gn-v5 .v6-action .gn-button { padding-inline: 4px; }
