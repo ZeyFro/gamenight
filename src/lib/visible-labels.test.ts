@@ -34,6 +34,13 @@ describe("libellés affichés (A16)", () => {
     expect(badgeLabel("Star")).toBe("Étoile");
   });
 
+  it("le badge des 100 soirées s’affiche « Immortel », celui des 50 reste « Légende », la clé en base ne change pas", () => {
+    expect(badgeLabel("LÉGENDE")).toBe("Immortel");
+    expect(badgeLabel("GOAT")).toBe("Légende");
+    // Renommer la clé ferait recréer un badge par le seed, et le premier ne serait plus lié à la règle.
+    expect(readFileSync("src/lib/seed-badges.ts", "utf8")).toContain('name: "LÉGENDE"');
+  });
+
   it("ne touche jamais aux grades The Tower (thème Tower of God, volontairement en anglais)", () => {
     for (const grade of ["Ranker", "High Ranker", "Irregular", "Régulars"]) expect(badgeLabel(grade)).toBe(grade);
   });
