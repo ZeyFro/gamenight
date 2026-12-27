@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, featureLinks, isNavLinkActive, sectionTabsFor, visibleNavLinks } from "./nav-links";
+import { NAV_LINKS, PLUS_LINKS, plusLinks, SECTION_TABS, featureLinks, isNavLinkActive, sectionTabsFor, visibleNavLinks } from "./nav-links";
 import { SIDEBAR_GROUPS, activeSidebarHref, sidebarGroups } from "./app/Sidebar";
+import { v6More } from "./v6/v6-nav";
 
 function pageFile(href: string) {
   return join(process.cwd(), href === "/" ? "src/app/page.tsx" : `src/app${href.replace(/\/$/, "")}/page.tsx`);
@@ -31,7 +32,7 @@ describe("cohérence de la navigation", () => {
   it("le tiroir reprend les mêmes entrées que la barre basse, puis « Plus »", () => {
     expect(SIDEBAR_GROUPS.map(({ label }) => label)).toEqual(["Menu", "Plus"]);
     expect(sidebarGroups(true)[0].links.map(({ href }) => href)).toEqual(NAV_LINKS.map(({ href }) => href));
-    expect(sidebarGroups(true)[1].links.map(({ href }) => href)).toEqual(PLUS_LINKS.map(({ href }) => href));
+    expect(sidebarGroups(true)[1].links.map(({ href }) => href)).toEqual(plusLinks().map(({ href }) => href));
   });
 
   it("ne met ni « À vérifier » ni « Jeux gratuits » dans le menu", () => {
@@ -102,5 +103,18 @@ describe("liens derrière un interrupteur", () => {
     expect(groups.map(({ label }) => label)).toEqual(["Menu", "Mon univers", "Plus"]);
     expect(activeSidebarHref("/profil/boutique", groups)).toBe("/profil/boutique");
     expect(activeSidebarHref("/cartes/album", groups)).toBe("/cartes");
+  });
+});
+
+describe("lien « Soutiens » (#1199)", () => {
+  const hrefs = (boosters: boolean) => ({
+    plus: plusLinks(boosters).map(({ href }) => href),
+    sidebar: sidebarGroups(false, { boosters }).flatMap(({ links }) => links.map(({ href }) => href)),
+    v6: v6More({ tower: true, cards: true, missions: true, pass: true, notifications: true, boosters }).flatMap(({ links }) => links.map(({ href }) => href)),
+  });
+
+  it("disparaît des trois menus quand la page est éteinte, et revient allumée", () => {
+    for (const links of Object.values(hrefs(false))) expect(links).not.toContain("/soutiens");
+    for (const links of Object.values(hrefs(true))) expect(links).toContain("/soutiens");
   });
 });
