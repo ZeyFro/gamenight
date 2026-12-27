@@ -1172,6 +1172,34 @@
     ]
   },
   {
+    "name": "assistant",
+    "type": 1,
+    "description": "Demande un jeu, une soirée ou de l’aide avec une phrase simple",
+    "default_member_permissions": null,
+    "integration_types": [
+      0
+    ],
+    "contexts": [
+      0
+    ],
+    "options": [
+      {
+        "type": 3,
+        "name": "demande",
+        "description": "Ex. : soirée Valheim vendredi 21h avec Paul",
+        "required": true,
+        "min_length": 2,
+        "max_length": 300
+      },
+      {
+        "type": 5,
+        "name": "creer",
+        "description": "Oui : créer la soirée tout de suite, si ta phrase dit la date et l’heure",
+        "required": false
+      }
+    ]
+  },
+  {
     "name": "Signaler",
     "type": 3,
     "default_member_permissions": null,

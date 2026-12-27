@@ -38,10 +38,13 @@ const percent = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const number = new Intl.NumberFormat("fr-FR");
 const plural = (count: number, word: string) => `${number.format(count)} ${word}${count > 1 ? "s" : ""}`;
 
-export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: BoosterScreen; renderedAt: Date; soundEnabled: boolean }) {
+export function BoosterRoom({ screen, renderedAt, soundEnabled, spectacle = false }: { screen: BoosterScreen; renderedAt: Date; soundEnabled: boolean; spectacle?: boolean }) {
   const router = useRouter();
   const sound = useBoosterPreference("sound", soundEnabled);
   const shake = useBoosterPreference("shake", true);
+  const anim = useBoosterPreference("anim", true);
+  /** Sans le réglage (interrupteur éteint), une ancienne préférence gardée sur l'appareil ne compte pas. */
+  const still = spectacle && !anim;
   const [opening, setOpening] = useState<Opening | null>(null);
   const [busy, setBusy] = useState<"open" | "buy" | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -80,7 +83,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
   async function open(torn: boolean, again = false) {
     if (status.current !== (again ? "showing" : "idle")) return;
     status.current = "pending";
-    const next = sound ? createAudio() : null;
+    const next = sound && !still ? createAudio() : null;
     setBusy("open");
     setOpenError(null);
     setBuyMessage(null);
@@ -171,6 +174,7 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
           {openBlocker ? <p className={styles.blocked}>{openBlocker.message}</p> : <p className={styles.tip}>Ou glisse sur le sachet pour le déchirer.</p>}
           <p role="alert" className={styles.error}>{opening ? null : openError}</p>
           <div className={styles.toggles}>
+            {spectacle && <PreferenceToggle name="anim" label="Animation" checked={anim} />}
             <PreferenceToggle name="sound" label="Sons" checked={sound} />
             <PreferenceToggle name="shake" label="Secousses" checked={shake} />
           </div>
@@ -219,6 +223,8 @@ export function BoosterRoom({ screen, renderedAt, soundEnabled }: { screen: Boos
           torn={opening.torn}
           audio={opening.audio}
           shake={shake}
+          spectacle={spectacle}
+          still={still}
           pending={waiting}
           error={openError}
           onAgain={() => void open(false, true)}

@@ -252,6 +252,11 @@ model User {
   cardGrants            CardGrantLedger[]
   boosterOpenings       BoosterOpening[]
   cardXpBoosts          CardXpBoost[]
+  cardTradesSent        CardTrade[] @relation("CardTradeInitiator")
+  cardTradesReceived    CardTrade[] @relation("CardTradePartner")
+  cardTradeReports      CardTradeReport[]
+  blocksMade            UserBlock[] @relation("UserBlocker")
+  blocksReceived        UserBlock[] @relation("UserBlocked")
   fragmentBalances      FragmentBalance[]
   missionAssignments    MissionAssignment[]
   shopPurchases         ShopPurchase[]
@@ -4751,6 +4756,20 @@ model PoteFavorite {
   @@index([targetId])
 }
 
+// Blocage entre deux personnes, global comme `Friendship` : aucun échange de cartes possible dans un sens ni dans l'autre. La personne
+// bloquée n'en est jamais informée.
+model UserBlock {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
 // ─── TCG GameNight (T04/T05) : moteur économique générique, sans dépendre du contenu final des cartes ───
 // Interrupteur TCG_ENABLED (éteint par défaut) : voir src/lib/tcg/config.ts. Mythique et Sommet (T02) : migration
 // 20261222120000_card_rarity_mythic_summit (ADD VALUE, additive).
@@ -4791,8 +4810,10 @@ model Card {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  inventories CardInventory[]
-  grants      CardGrantLedger[]
+  inventories     CardInventory[]
+  grants          CardGrantLedger[]
+  tradesOffered   CardTrade[]       @relation("CardTradeOffered")
+  tradesRequested CardTrade[]       @relation("CardTradeRequested")
 
   @@index([active, rarity])
 }
@@ -4913,6 +4934,69 @@ model FragmentBalance {
 
   @@id([communityId, userId, rarity])
   @@index([userId])
+}
+
+enum CardTradeStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+// Offre d'échange entre amis (T05), carte contre carte de même rareté. En attente et non expirée, elle ENGAGE un doublon de l'initiateur
+// (src/lib/tcg/trade-engagement.ts). Une offre dépassée (`expiresAt`) reste PENDING en base et compte comme expirée.
+model CardTrade {
+  id              String          @id @default(cuid())
+  communityId     String
+  initiatorId     String
+  partnerId       String
+  // Cédée par l'initiateur.
+  offeredCardId   String
+  // Cédée par le partenaire.
+  requestedCardId String
+  rarity          CardRarity
+  status          CardTradeStatus @default(PENDING)
+  createdAt       DateTime        @default(now())
+  expiresAt       DateTime
+  respondedAt     DateTime?
+
+  initiator     User              @relation("CardTradeInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  partner       User              @relation("CardTradePartner", fields: [partnerId], references: [id], onDelete: Cascade)
+  offeredCard   Card              @relation("CardTradeOffered", fields: [offeredCardId], references: [id], onDelete: Restrict)
+  requestedCard Card              @relation("CardTradeRequested", fields: [requestedCardId], references: [id], onDelete: Restrict)
+  reports       CardTradeReport[]
+
+  @@index([communityId, initiatorId, status])
+  @@index([communityId, partnerId, status])
+  @@index([initiatorId])
+  @@index([partnerId])
+  @@index([offeredCardId])
+  @@index([requestedCardId])
+}
+
+enum CardTradeReportReason {
+  PRESSURE
+  UNFAIR
+  OTHER
+}
+
+// Signalement privé d'un échange, lu sur /admin/echanges seulement. Un par personne et par échange.
+model CardTradeReport {
+  id          String                @id @default(cuid())
+  communityId String
+  tradeId     String
+  reporterId  String
+  reason      CardTradeReportReason
+  note        String?               @db.VarChar(300)
+  createdAt   DateTime              @default(now())
+  closedAt    DateTime?
+
+  trade    CardTrade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  reporter User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([tradeId, reporterId])
+  @@index([closedAt, createdAt])
+  @@index([reporterId])
 }
 
 // ─── Missions (R08) : attributions par membre et par période ───

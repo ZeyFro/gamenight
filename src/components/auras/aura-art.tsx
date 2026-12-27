@@ -360,6 +360,86 @@ const brasier: AuraArt = (color) => (
   </>
 );
 
+/** Secteur d'anneau, de `from` à `to` degrés, entre deux rayons. */
+const sector = (inner: number, outer: number, from: number, to: number) =>
+  `M${xy(inner, from)}L${xy(outer, from)}A${outer} ${outer} 0 0 1 ${xy(outer, to)}L${xy(inner, to)}A${inner} ${inner} 0 0 0 ${xy(inner, from)}Z`;
+
+/** Douze marches qui s'élargissent et s'éclairent jusqu'à la porte, en haut. */
+const derniereMarche: AuraArt = (color, uid) => (
+  <>
+    <defs>
+      <linearGradient id={`${uid}-door`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fffdf2" /><stop offset="1" stopColor={color} /></linearGradient>
+    </defs>
+    {range(12).map((i) => {
+      const from = 26 + i * 25.4;
+      const outer = 55 + i * 1.7;
+      const fill = ["#4d4574", "#5a5082", "#685c8f", "#776a9a", "#87789f", "#9886a0", "#aa959d", "#bba497", "#ccb28f", "#dcc08a", "#ebcd88", color][i];
+      return (
+        <Move key={i} by="twinkle" time={6} lag={6 - i * 0.4}>
+          <path d={sector(49, outer, from, from + 23)} fill={fill} />
+          <path d={`M${xy(outer, from)}A${round(outer)} ${round(outer)} 0 0 1 ${xy(outer, from + 23)}`} fill="none" stroke="#fff6df" strokeWidth="2.4" opacity={round(0.3 + i * 0.06)} />
+        </Move>
+      );
+    })}
+    <Move by="pulse" time={4} origin="80px 18px">
+      {[-52, -26, 0, 26, 52].map((deg) => <path key={deg} transform={`rotate(${deg} 80 20)`} d="M80 9V1.5" stroke="#fff3cf" strokeWidth="2.6" strokeLinecap="round" />)}
+    </Move>
+    <path d="M69.5 34V20A10.5 10.5 0 0 1 90.5 20V34Z" fill={`url(#${uid}-door)`} stroke="#fff8e2" strokeWidth="2.4" strokeLinejoin="round" />
+  </>
+);
+
+/** Petite créature de neige perchée sur la photo, et ses traces de pas tout autour. */
+const compagnon: AuraArt = (color) => (
+  <>
+    {range(10).map((i) => {
+      const deg = 86 + i * 26;
+      const [x, y] = at(i % 2 ? 66 : 58, deg);
+      return (
+        <Move key={i} by="twinkle" time={5} lag={5 - i * 0.5}>
+          <g transform={`translate(${x} ${y}) rotate(${deg - 90})`} fill={i % 3 ? color : "#fff"} opacity={round(0.95 - i * 0.05)}>
+            <ellipse cx="0" cy="2.4" rx="3.6" ry="3" />
+            <circle cx="-4" cy="-2" r="1.6" /><circle cx="0" cy="-3.6" r="1.7" /><circle cx="4" cy="-2" r="1.6" />
+          </g>
+        </Move>
+      );
+    })}
+    <Move by="sway" time={5} origin="118px 52px">
+      <path d="M107 32L107.5 13.5L121 24ZM137 32L137.5 15L125 24Z" fill="#dff2ff" stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M110.5 27L110.8 19L117 24ZM133.5 27L133.8 20L128.5 24Z" fill="#ffb3cd" />
+      <circle cx="122" cy="38" r="17" fill="#f7fcff" stroke={color} strokeWidth="1.8" />
+      <path d="M107 44Q122 54 137.5 44L136 50.5Q122 60 109 50.5Z" fill="#ff6f91" />
+      <path d="M131 51L137 62L130.5 62.5L126.5 53.5Z" fill="#e2527a" />
+      <ellipse cx="115.5" cy="35.5" rx="2.5" ry="3.2" fill="#1d2340" /><ellipse cx="128.5" cy="35.5" rx="2.5" ry="3.2" fill="#1d2340" />
+      <circle cx="116.4" cy="34.3" r="0.9" fill="#fff" /><circle cx="129.4" cy="34.3" r="0.9" fill="#fff" />
+      <path d="M119.3 40Q120.7 42 122 40Q123.3 42 124.7 40" fill="none" stroke="#1d2340" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="111.3" cy="40.5" r="2.3" fill="#ffc4d6" /><circle cx="132.7" cy="40.5" r="2.3" fill="#ffc4d6" />
+    </Move>
+  </>
+);
+
+/** Traîne effilée le long du cercle : `length` degrés derrière la tête, `width` à la tête. */
+function tail(length: number, width: number): string {
+  const side = (sign: number) => range(25).map((i) => xy(63 + (sign * width * (1 - i / 24)) / 2, -(i / 24) * length));
+  return `M${side(1).join("L")}L${side(-1).reverse().join("L")}Z`;
+}
+const comete: AuraArt = (color) => (
+  <>
+    {[[22, 58], [71, 74], [118, 54], [163, 73], [214, 55], [262, 74], [309, 56], [338, 75]].map(([deg, r], i) => (
+      <Move key={deg} by="twinkle" time={3 + (i % 3)} lag={i * 0.9}><Spark x={at(r, deg)[0]} y={at(r, deg)[1]} r={i % 2 ? 3 : 4.2} fill="#e8efff" /></Move>
+    ))}
+    <Move by="spin" time={11}>
+      <g transform={turn(58)}>
+        <path d={tail(250, 17)} fill={color} opacity="0.4" />
+        <path d={tail(170, 12)} fill="#7fe6ff" opacity="0.75" />
+        <path d={tail(95, 6)} fill="#fff" />
+        <circle cx="80" cy="17" r="12" fill={color} opacity="0.5" />
+        <circle cx="80" cy="17" r="8" fill="#fff" />
+        <circle cx="82" cy="15.5" r="4" fill="#cfe6ff" />
+      </g>
+    </Move>
+  </>
+);
+
 /** Un dessin par aura : le type impose que chaque identifiant du catalogue en ait un. */
 export const AURA_ART: Record<AuraId, AuraArt> = {
   "aura-respiration": respiration,
@@ -386,4 +466,7 @@ export const AURA_ART: Record<AuraId, AuraArt> = {
   "aura-champ-de-force": champ,
   "aura-sceau-arcanique": sceau,
   "aura-brasier-spectral": brasier,
+  "aura-derniere-marche": derniereMarche,
+  "aura-compagnon": compagnon,
+  "aura-comete": comete,
 };
