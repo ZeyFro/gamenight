@@ -1,8 +1,8 @@
 import { BagIcon, CalendarIcon, CardsIcon, HomeIcon, LibraryIcon, TargetIcon, TowerIcon, TrophyIcon, UserIcon, UsersIcon } from "@/components/icons";
-import { NAV_LINKS, PLUS_LINKS, SECTION_TABS, pathMatches } from "@/components/nav-links";
+import { NAV_LINKS, SECTION_TABS, pathMatches, plusLinks } from "@/components/nav-links";
 
 /** Ce que les interrupteurs ouvrent, lu côté serveur : une page fermée n'a pas d'entrée. */
-export interface V6Features { tower: boolean; cards: boolean; missions: boolean; pass: boolean; notifications: boolean; recap: boolean; factions: boolean; miniGames: boolean; ideas: boolean }
+export interface V6Features { tower: boolean; cards: boolean; missions: boolean; pass: boolean; notifications: boolean; recap: boolean; factions: boolean; miniGames: boolean; ideas: boolean; boosters?: boolean }
 export interface V6Link {
   href: string;
   label: string;
@@ -69,7 +69,7 @@ export function v6More(features: V6Features): { label: string; links: { href: st
     // Les onglets « Jeux » ne sont pas dans `SECTION_TABS` (`LibraryTabs`).
     { label: "Jeux", links: features.miniGames ? [{ href: "/mini-jeux", label: "Mini-jeux" }] : [] },
     ...sections,
-    { label: "Aide et réglages", links: [...PLUS_LINKS, ...(features.ideas ? [{ href: "/idees", label: "Boîte à idées" }] : []), { href: "/apparence", label: "Apparence" }] },
+    { label: "Aide et réglages", links: [...plusLinks(features.boosters), ...(features.ideas ? [{ href: "/idees", label: "Boîte à idées" }] : []), { href: "/apparence", label: "Apparence" }] },
   ].map(({ label, links }) => ({ label, links: links.filter(({ href }) => !seen.has(href) && seen.add(href)).map(({ href, label }) => ({ href, label })) }))
     .filter(({ links }) => links.length > 0);
 }

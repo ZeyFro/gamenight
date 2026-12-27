@@ -8,7 +8,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getScopedPrisma, scopedTransactionPrisma, withCommunity } from "@/lib/community-scoped-client";
 import { getIsolationScope, creationMemberUserWhere, isCommunityIsolationEnabled } from "@/lib/community-isolation";
-import { pickCreationCommunityId } from "@/lib/community-channels";
+import { isSessionAnnounceViaBotEnabledFor, pickCreationCommunityId } from "@/lib/community-channels";
+import { announcementRefusal, requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { enqueueRouletteDirectMessages } from "@/lib/roulette-dm";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
@@ -26,7 +27,7 @@ import { checkSessionsCreatedBadges } from "@/lib/badges";
 import { announceSessionResult } from "@/lib/discord-announce";
 import { isRealDiscordFailure, type PostToDiscordResult } from "@/lib/discord";
 import { announceRouletteCreated } from "@/lib/discord-roulette";
-import { isRouletteProposalOpen, spinRoulette } from "@/lib/roulette";
+import { cancelRoulette, isRouletteProposalOpen, spinRoulette } from "@/lib/roulette";
 import { createRouletteResultSession } from "@/lib/sessions";
 import { resolveNotifiedUserIds } from "@/lib/notify-recipients";
 import { vetoRouletteGame, type RouletteVetoResult } from "@/lib/roulette-veto-db";
@@ -112,7 +113,7 @@ export async function createSessionFromRouletteAction(formData: FormData) {
 
   const date = parseDateAndTime(dateStr, timeStr);
 
-  const { session, announceViaBot, proposalId, replayed } = await createRouletteResultSession({
+  const outcome = await createRouletteResultSession({
     creationKey: creationKey(formData.get("creationKey"), true),
     date,
     decidedGameId: gameId,
@@ -122,8 +123,10 @@ export async function createSessionFromRouletteAction(formData: FormData) {
     enforceDailyLimit: true,
   }).catch((error: unknown) => {
     if (error instanceof DailyCreationLimitError) redirect(`/roulette?error=${SESSION_QUOTA_ERROR_KEY}`);
-    throw error;
+    return announcementRefusal(error);
   });
+  if ("error" in outcome) return outcome;
+  const { session, announceViaBot, proposalId, replayed } = outcome;
 
   const xpResult = await awardXp(user.id, session.communityId,
     "CREATE_SESSION",
@@ -198,6 +201,12 @@ export async function createRouletteAction(formData: FormData) {
 
   const communityId = await pickCreationCommunityId(user.id);
   if (isCommunityIsolationEnabled() && communityId === null) redirect("/roulette?tab=creer&error=donnees_invalides");
+  // Sans salon d'annonce, le tirage ne pourrait jamais devenir une soirée : refus dès la création, avant tout envoi.
+  try {
+    await requireCommunityBotAnnouncement(communityId, await isSessionAnnounceViaBotEnabledFor(communityId));
+  } catch (error) {
+    return announcementRefusal(error);
+  }
   const { result: roulette, replayed } = await createOnce(user.id, "ROULETTE", creationKey(formData.get("creationKey"), true), async (tx) => {
   await lockCreationMembers(tx, communityId, finalParticipantIds);
   const scopedDb = scopedTransactionPrisma(tx, await getIsolationScope(user.id, tx));
@@ -293,7 +302,27 @@ export async function forceSpinRouletteAction(formData: FormData) {
   });
   if (!roulette || roulette.createdById !== user.id || roulette.status !== "OPEN") return;
 
-  await spinRoulette(rouletteId);
+  const spin = await spinRoulette(rouletteId);
+  if (spin?.blocked) redirect(`/roulette/${rouletteId}?error=sans_salon`);
+
+  revalidatePath(`/roulette/${rouletteId}`);
+  revalidatePath("/roulette");
+}
+
+/** Annulation par le créateur (#1113) : proposée sur la page quand le tirage est bloqué faute de salon d'annonce. */
+export async function cancelRouletteAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  if (!checkRateLimit(user.id, "forceSpinRoulette")) return;
+
+  const rouletteId = String(formData.get("rouletteId") ?? "");
+  if (!rouletteId) return;
+
+  const scopedDb = await getScopedPrisma(user.id);
+  const roulette = await scopedDb.roulette.findUnique({ where: { id: rouletteId }, select: { createdById: true } });
+  if (!roulette || roulette.createdById !== user.id) return;
+
+  await cancelRoulette(rouletteId);
 
   revalidatePath(`/roulette/${rouletteId}`);
   revalidatePath("/roulette");

@@ -3,10 +3,10 @@
 import { useActionState } from "react";
 import Image from "next/image";
 import { addTowerProofImageAction, removeTowerProofImageAction, sendTowerProofAction, type TowerProofFormState } from "@/app/tower/actions";
-import { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH } from "@/lib/tower-proof-images-shared";
+import { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH } from "@/lib/tower-proof-limits";
 
 const idle: TowerProofFormState = { status: "IDLE" };
-const bigButton = "min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-white disabled:opacity-60";
+const bigButton = "min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-accent-foreground disabled:opacity-60";
 
 /** Étape 3 du parcours : « Envoyer ma preuve ». Jusqu'à 3 images (une par ajout), un texte court facultatif, un gros bouton. */
 export function TowerProofSender({ communityId, attemptId, images }: { communityId: string; attemptId: string; images: { path: string }[] }) {
@@ -32,7 +32,7 @@ export function TowerProofSender({ communityId, attemptId, images }: { community
       <label className="flex min-w-0 flex-col gap-1 text-sm font-medium text-foreground">
         {full ? "3 images ajoutées : retire-en une pour en changer." : "Ajouter une image"}
         <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" disabled={full || adding} required={!full}
-          className="min-h-11 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-surface-hover file:px-3 file:py-2" />
+          className="min-h-11 w-full min-w-0 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-surface-hover file:px-3 file:py-2" />
       </label>
       {!full && <button type="submit" disabled={adding} className="min-h-11 self-start rounded-xl border-2 border-border px-4 text-sm font-semibold text-foreground disabled:opacity-60">
         {adding ? "Envoi de l’image…" : "Ajouter l’image"}

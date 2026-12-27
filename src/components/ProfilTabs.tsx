@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TabLink } from "@/components/ui/TabLink";
@@ -14,15 +13,6 @@ import { PROFIL_ONGLETS, profilOngletForPath } from "@/lib/profil-onglets";
  */
 export function ProfilTabs({ showCustomization = false, showAccount = false }: { showCustomization?: boolean; showAccount?: boolean }) {
   const pathname = usePathname();
-  const bar = useRef<HTMLDivElement>(null);
-  // Sur téléphone la barre défile : l'onglet de la page ouverte doit être visible sans geste.
-  // Seule la barre défile, jamais la page : `scrollIntoView` faisait aussi descendre /profil et cachait la bannière sous l'en-tête.
-  useEffect(() => {
-    const tab = bar.current?.querySelector("[aria-current=page]");
-    if (!bar.current || !tab) return;
-    const [box, target] = [bar.current.getBoundingClientRect(), tab.getBoundingClientRect()];
-    bar.current.scrollLeft += target.left + target.width / 2 - (box.left + box.width / 2);
-  }, [pathname]);
   const activeId = profilOngletForPath(pathname);
   const active = PROFIL_ONGLETS.find((onglet) => onglet.id === activeId);
   const sousPages = (active?.sousPages ?? []).filter((page) => (page.flag === "customization" ? showCustomization : page.flag === "account" ? showAccount : true));
@@ -30,7 +20,7 @@ export function ProfilTabs({ showCustomization = false, showAccount = false }: {
   return (
     <div className="flex flex-col gap-2">
       <nav aria-label="Onglets du profil">
-        <div ref={bar} className="flex gap-1 overflow-x-auto border-b border-border sm:gap-4">
+        <div className="flex gap-1 overflow-x-auto border-b border-border sm:gap-4">
           {PROFIL_ONGLETS.map((onglet) => (
             <TabLink key={onglet.id} href={onglet.href} active={onglet.id === activeId} layoutId="profil-tabs-underline">
               {onglet.label}

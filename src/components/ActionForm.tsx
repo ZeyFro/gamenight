@@ -52,17 +52,22 @@ export function ActionForm({
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    // Le bouton cliqué est grisé le temps de l'envoi : un second clic partirait en double (#1218).
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (submitter) submitter.disabled = true;
     startTransition(async () => {
       let result: ActionFormResult;
       try {
         result = await action(formData);
       } catch {
-        toast.error("Une erreur est survenue.");
+        toast.error("Ça n’a pas marché. Recharge la page puis réessaie.");
         return;
+      } finally {
+        if (submitter) submitter.disabled = false;
       }
       if (result && result.ok === false) {
         toast.error(
-          errorMessages?.[result.error ?? ""] ?? "Une erreur est survenue."
+          errorMessages?.[result.error ?? ""] ?? "Ça n’a pas marché. Recharge la page puis réessaie."
         );
         return;
       }

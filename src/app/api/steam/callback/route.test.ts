@@ -84,6 +84,23 @@ describe("GET /api/steam/callback", () => {
     expect(awardXp).toHaveBeenCalledWith("user-1", "community-active", "STEAM_LINK_FIRST", "user-1", expect.any(Number));
   });
 
+  it("R06 : une nouvelle liaison repose la question seulement si l'interrupteur est allumé", async () => {
+    getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
+    verifySteamOpenId.mockResolvedValue("76561197960287930");
+    userFindUnique.mockResolvedValue({ id: "user-1", steamId64: null });
+    userUpdate.mockResolvedValue({ id: "user-1", steamId64: "76561197960287930" });
+    importSteamLibrary.mockResolvedValue({ status: "prive" });
+
+    await GET(withCookie(URL_OK, "abc"));
+    expect(userUpdate.mock.calls[0][0].data).toEqual({ steamId64: "76561197960287930" });
+
+    vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "true");
+    vi.stubEnv("STEAM_API_KEY", "factice");
+    await GET(withCookie(URL_OK, "abc"));
+    vi.unstubAllEnvs();
+    expect(userUpdate.mock.calls[1][0].data).toEqual({ steamId64: "76561197960287930", steamSharePromptShownAt: null });
+  });
+
   it("cookie state absent → erreur, Steam jamais appelé, rien lié", async () => {
     getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
 

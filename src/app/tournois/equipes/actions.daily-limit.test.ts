@@ -34,6 +34,7 @@ function form(): FormData {
   fd.set("name", "Coupe d'équipes");
   fd.set("gameId", "game-1");
   fd.set("maxTeams", "4");
+  fd.set("creationKey", "tentative-de-test-0001");
   return fd;
 }
 
@@ -53,5 +54,27 @@ describe("createTeamTournamentAction — plafond de tournois par jour", () => {
   it("sous le plafond : comportement inchangé (tournoi créé)", async () => {
     mocks.createTeamTournament.mockResolvedValue({ result: "created", tournamentId: "t9" });
     await expect(createTeamTournamentAction(form())).rejects.toThrow("REDIRECT:/tournois/equipes/t9?result=created");
+  });
+});
+
+describe("createTeamTournamentAction — fin des inscriptions saisie à l’heure de Paris (#1238)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getCurrentUser.mockResolvedValue({ id: "organizer" });
+    mocks.getCommunityId.mockResolvedValue("c1");
+    mocks.checkRateLimit.mockReturnValue(true);
+    mocks.createTeamTournament.mockResolvedValue({ result: "created", tournamentId: "t9" });
+  });
+
+  // La tâche compare `registrationClosesAt` à `new Date()` : c'est un vrai instant qui doit être enregistré.
+  it.each([
+    ["été (UTC+2)", "2027-07-14", "2027-07-14T19:14:00.000Z"],
+    ["hiver (UTC+1)", "2027-01-14", "2027-01-14T20:14:00.000Z"],
+  ])("%s : 21:14 à Paris est enregistré comme l’instant réel", async (_saison, closesDate, expected) => {
+    const fd = form();
+    fd.set("closesDate", closesDate);
+    fd.set("closesTime", "21:14");
+    await expect(createTeamTournamentAction(fd)).rejects.toThrow("result=created");
+    expect(mocks.createTeamTournament.mock.calls[0][2].registrationClosesAt.toISOString()).toBe(expected);
   });
 });

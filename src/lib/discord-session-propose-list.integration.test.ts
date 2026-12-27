@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/soiree creer puis /soiree liste : le jeu p
     vi.stubEnv("COMMUNITY_PICKER_ENABLED", "true");
     await db.$executeRawUnsafe('TRUNCATE "User", "Game", "Community" CASCADE');
     (await import("./default-community")).resetDefaultCommunityIdCache();
-    ids.community = (await db.community.create({ data: { slug: "tower", name: "The Tower", status: "ACTIVE", discordGuildId: "guild-tower" } })).id;
+    ids.community = (await db.community.create({ data: { slug: "default", name: "The Tower", status: "ACTIVE", discordGuildId: "guild-tower" } })).id;
     ids.me = (await db.user.create({ data: { discordId: "me", discordName: "moi" } })).id;
     await db.membership.create({ data: { userId: ids.me, communityId: ids.community, status: "ACTIVE" } });
     await db.user.update({ where: { id: ids.me }, data: { activeCommunityId: ids.community } });

@@ -12,6 +12,8 @@ import { Toaster } from "sonner";
 import { pseudoFontVariables } from "@/app/pseudo-fonts";
 import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { getCurrentUser } from "@/lib/current-user";
+import { SteamSharePrompt } from "@/components/SteamSharePrompt";
+import { canAskSteamShare, isSteamSharePromptEnabled } from "@/lib/steam-share-prompt";
 import { Header } from "@/components/Header";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { BottomNav } from "@/components/BottomNav";
@@ -149,6 +151,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {/* V6 : le Guide est dans le menu « Plus » ; la maquette n'a pas de bouton flottant. */}
           {user && !v6User && <GuideFab />}
           {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}
+          {/* Toujours monté quand l'interrupteur est allumé : la fenêtre ouverte survit à un rafraîchissement. */}
+          {user && isSteamSharePromptEnabled() && <SteamSharePrompt pending={canAskSteamShare(user) && !user.steamSharePromptShownAt} />}
           {user && <CelebrationConfetti soundEnabled={user.soundEnabled} />}
           <Toaster theme={appearance?.mode ?? "dark"} position="bottom-center" richColors />
           <CursorTrail />
