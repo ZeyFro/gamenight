@@ -45,7 +45,7 @@ export default async function TowerAppealsPage() {
       <ul className="text-sm text-muted">{configuration.history.map((entry,index)=><li key={index}>{frDate(entry.createdAt)} · {entry.previousArbiterUserId ?? "Non configuré"} → {entry.arbiterUserId} · par {entry.changedByUserId}</li>)}</ul>
     </Card>}
     {queue.isStaff && <section className="flex flex-col gap-3" aria-labelledby="tower-pending-title">
-      <h2 id="tower-pending-title" className="text-xl font-semibold text-foreground">Preuves signalées à la famille</h2>
+      <h2 id="tower-pending-title" className="text-xl font-semibold text-foreground">Preuves signalées à l’équipe de modération</h2>
       {queue.proofs.length ? queue.proofs.map(proof => {
         const url = proofUrl(proof.proofChannelId, proof.proofMessageId);
         return <Card key={proof.id} className="flex flex-col gap-2">
@@ -57,7 +57,7 @@ export default async function TowerAppealsPage() {
           {url && <a href={url} target="_blank" rel="noreferrer" className="text-sm text-accent underline">Ouvrir la preuve dans Discord</a>}
           <p className="text-xs text-muted">Soumise le {frDate(proof.submittedAt)}{proof.archivedAt ? ` · Archivée le ${frDate(proof.archivedAt)}` : " · En attente de décision"}. Aucun étage n’est attribué par ce signalement ou par l’archivage.</p>
         </Card>;
-      }) : <Card><p className="text-sm text-muted">Aucune preuve sans quorum signalée à la famille.</p></Card>}
+      }) : <Card><p className="text-sm text-muted">Aucune preuve sans quorum signalée à l’équipe de modération.</p></Card>}
     </section>}
 
     <section className="flex flex-col gap-3" aria-labelledby="tower-appeals-title">
