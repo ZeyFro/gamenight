@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import Image from "next/image";
 import { addTowerProofImageAction, removeTowerProofImageAction, sendTowerProofAction, type TowerProofFormState } from "@/app/tower/actions";
-import { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH } from "@/lib/tower-proof-images-shared";
+import { TOWER_PROOF_IMAGE_MAX_COUNT, TOWER_PROOF_TEXT_MAX_LENGTH } from "@/lib/tower-proof-limits";
 
 const idle: TowerProofFormState = { status: "IDLE" };
 const bigButton = "min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-accent-foreground disabled:opacity-60";
