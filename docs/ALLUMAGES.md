@@ -762,3 +762,11 @@ Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRA
 
 ### Partie détectée en vocal (R03) — 24 décembre 2026
 - `VOICE_PARTY_ENABLED` : exactement `true`, ÉTEINT par défaut ; demande aussi `VOICE_PRESENCE_ENABLED=true` et le worker vocal. Affichage seul (aucune collecte, écriture, XP ni migration en plus). Détail : [PARTIE_VOCALE.md](PARTIE_VOCALE.md).
+
+### Fenêtre « Partager mon activité Steam » (R06, 27/12)
+
+`STEAM_SHARE_PROMPT_ENABLED` : exactement `true`, ÉTEINT par défaut (éteint = site identique). Exige `STEAM_API_KEY` (sans elle, rien n'est montré) et la migration `20261227100000_steam_share_prompt` (retour arrière : `prisma/rollbacks/20261227100000_steam_share_prompt.sql`).
+
+Allumé : à sa prochaine visite, un joueur qui a lié Steam et ne partage pas voit **une seule fois** la question (mémoire par compte), et de nouveau juste après une liaison. « Non merci », ou couper le partage dans le profil, n'est plus redemandé. Fermer sans choisir n'active rien. Profil Steam privé : la fenêtre explique comment le rendre public.
+
+Le texte suit les autres interrupteurs : l'XP n'est annoncée qu'avec `STEAM_PLAY_XP_ENABLED` (et pour les membres de la communauté par défaut), les défis Tower validés seuls qu'avec `TOWER_CHALLENGES_ENABLED` et `TOWER_STEAM_AUTOVALIDATE_ENABLED`, le « jeu en cours » qu'avec `STEAM_NOW_PLAYING_ENABLED`. Ces effets dépendent aussi des tâches planifiées Steam ([CRONS.md](CRONS.md)). Ligne à ajouter à `.env.example` : `STEAM_SHARE_PROMPT_ENABLED=`.
