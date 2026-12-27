@@ -1,11 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APP_UPDATES, getAppUpdates, isWhatsNewWindowEnabled, visibleAppUpdates, type AppUpdate } from "./app-updates";
+import { APP_UPDATES, AT_LAUNCH, getAppUpdates, launchInstant, isWhatsNewWindowEnabled, visibleAppUpdates, type AppUpdate } from "./app-updates";
 
 afterEach(() => vi.unstubAllEnvs());
 const FLAGS = ["NEW_DESIGN_ENABLED", "V6_ENABLED", "WHATS_NEW_WINDOW_ENABLED", "TCG_ENABLED", "MISSIONS_ENABLED", "SHOP_ROTATION_ENABLED", "SEASON_PASS_ENABLED", "IDEA_BOX_ENABLED",
   "POTES_FRIENDS_ENABLED", "CARD_TRADES_ENABLED", "MINI_GAMES_ENABLED", "FACTION_WAR_ENABLED", "ASSISTANT_ENABLED", "PROFILE_HIGHLIGHTS_ENABLED", "FRIEND_CARD_ENABLED", "APP_THEMES_ENABLED", "YEAR_RECAP_ENABLED"];
-const light = (...on: string[]) => { for (const name of FLAGS) vi.stubEnv(name, on.includes(name) ? "true" : ""); };
+const light = (...on: string[]) => {
+  vi.stubEnv("WHATS_NEW_LAUNCH_DATE", "2027-03-15");
+  for (const name of FLAGS) vi.stubEnv(name, on.includes(name) ? "true" : "");
+};
 const WINDOW = FLAGS.slice(0, 3);
 const OLD = new Date("2026-01-01T00:00:00Z");
 const hrefs = (familiesOpen = true) => getAppUpdates(OLD, familiesOpen)?.updates[0].cards.map(({ href }) => href);
@@ -62,7 +65,7 @@ describe("cartes affichées", () => {
 
 it("compte créé le jour de la mise à jour ou après : la fenêtre ne s'impose pas", () => {
   light(...WINDOW);
-  const { publishedAt } = APP_UPDATES[0];
+  const publishedAt = launchInstant()!;
   const day = 24 * 60 * 60 * 1000;
   expect(getAppUpdates(new Date(Date.parse(publishedAt) - day))?.newcomer).toBe(false);
   expect(getAppUpdates(new Date(publishedAt))?.newcomer).toBe(true);
@@ -71,7 +74,7 @@ it("compte créé le jour de la mise à jour ou après : la fenêtre ne s'impose
 
 it("liste : identifiants et dates uniques, de la plus récente à la plus ancienne, une page par carte", () => {
   expect(new Set(APP_UPDATES.map(({ id }) => id)).size).toBe(APP_UPDATES.length);
-  const dates = APP_UPDATES.map(({ publishedAt }) => publishedAt);
+  const dates = APP_UPDATES.map(({ publishedAt }) => publishedAt).filter((date) => date !== AT_LAUNCH);
   expect(dates.map((date) => new Date(date).toISOString())).toEqual(dates);
   expect([...new Set(dates)].sort().reverse()).toEqual(dates);
   for (const { cards } of APP_UPDATES) expect(new Set(cards.map(({ href }) => href)).size).toBe(cards.length);
@@ -90,7 +93,17 @@ it("aucun appel Discord ni lecture en base", () => {
   }
 });
 
-it("la mise à jour V6 est datée du 1er janvier 2027, jour du lancement", () => {
+it("la mise à jour du lancement porte la date du vrai lancement (« 1er » compris)", () => {
   light(...WINDOW);
-  expect(getAppUpdates(OLD)?.updates.find(({ id }) => id === "2026-12-v6")).toMatchObject({ day: "2027-01-01", dateLabel: "1er janvier 2027" });
+  expect(getAppUpdates(OLD)?.updates[0]).toMatchObject({ id: "2026-12-v6", day: "2027-03-15", dateLabel: "15 mars 2027" });
+  vi.stubEnv("WHATS_NEW_LAUNCH_DATE", "2027-02-01");
+  expect(getAppUpdates(OLD)?.updates[0]).toMatchObject({ day: "2027-02-01", dateLabel: "1er février 2027" });
+});
+
+it("date de lancement inconnue ou invalide : rien n'est publié", () => {
+  light(...WINDOW);
+  for (const value of ["", "demain", "15/03/2027", "2027-02-30", "2027-13-01", "2027-03-15T10:00:00Z"]) {
+    vi.stubEnv("WHATS_NEW_LAUNCH_DATE", value);
+    expect(getAppUpdates(OLD)).toBeNull();
+  }
 });
