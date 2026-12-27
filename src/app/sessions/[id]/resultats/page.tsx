@@ -13,6 +13,7 @@ import {
 } from "@/components/SessionResultsForm";
 import { pageMetadata } from "@/lib/page-title";
 import { getWinningProposalParticipants } from "@/lib/superlative-voting";
+import { isSessionTooEarly, SESSION_TOO_EARLY_MESSAGE } from "@/lib/session-finish";
 
 export const metadata = pageMetadata("Résultats de la soirée");
 
@@ -112,6 +113,10 @@ export default async function SessionResultsPage({
                 </li>
               ))}
           </ul>
+        </Card>
+      ) : isSessionTooEarly(session.date) ? (
+        <Card>
+          <p className="text-sm text-muted">{SESSION_TOO_EARLY_MESSAGE}</p>
         </Card>
       ) : participants.length === 0 ? (
         <Card>
