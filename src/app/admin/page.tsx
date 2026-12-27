@@ -15,6 +15,7 @@ import { pageMetadata } from "@/lib/page-title";
 import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import Link from "next/link";
 import { adminDashboardV2Enabled } from "@/lib/admin-dashboard-v2";
+import { isAppUpdateAnnounceEnabled } from "@/lib/app-update-announce";
 import { isTowerIrregularGrantsEnabled } from "@/lib/tower-irregular-rules";
 
 export const metadata = pageMetadata("Admin");
@@ -68,6 +69,11 @@ export default async function AdminPage({
         <Link href="/admin/sante" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
           État technique →
         </Link>
+        {isAppUpdateAnnounceEnabled() && (
+          <Link href="/admin/nouveautes" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
+            Annoncer les nouveautés →
+          </Link>
+        )}
         {isTowerIrregularGrantsEnabled() && (
           <Link href="/admin/tower-irregular" className="mt-2 mr-4 inline-block text-sm font-medium text-accent hover:underline">
             Grade Irregular →
