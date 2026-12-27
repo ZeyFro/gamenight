@@ -1,6 +1,7 @@
 import "server-only";
 import { readAsMember, type ScreenState } from "@/lib/session-member";
-import { isCardTradesActive, isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
+import { boosterDayKey } from "@/lib/tcg/booster-rules";
+import { isCardExtrasActive, isCardPityActive, isCardTradesActive, isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
 import {
   readAlbumGame,
   readAlbumGames,
@@ -19,6 +20,8 @@ import {
   type WorkshopScreen,
   type XpBoostScreen,
 } from "@/lib/tcg/screen-reads";
+import { readPity, type PityScreen } from "@/lib/tcg/pity-service";
+import { CARD_RELEASES, upcomingReleases, type UpcomingRelease } from "@/lib/tcg/release-calendar";
 import { readTrades, type TradeScreen } from "@/lib/tcg/trade-service";
 import { albumGameKeySchema, memberIdSchema } from "@/lib/validations";
 
@@ -74,4 +77,16 @@ export async function getXpBoostScreen(): Promise<ScreenState<XpBoostScreen>> {
 
 export async function getTradeScreen(): Promise<ScreenState<TradeScreen>> {
   return readAsMember(isCardTradesActive(), (member) => readTrades(member));
+}
+
+/** Un jeu qui a déjà des cartes au catalogue n'est plus « à venir ». */
+export async function getReleaseScreen(): Promise<ScreenState<{ releases: UpcomingRelease[] }>> {
+  return readAsMember(isCardExtrasActive(), async (member) => {
+    const { games } = await readAlbumGames(member);
+    return { releases: upcomingReleases(CARD_RELEASES, games.map((game) => game.name), boosterDayKey(new Date())) };
+  });
+}
+
+export async function getPityScreen(): Promise<ScreenState<PityScreen>> {
+  return readAsMember(isCardPityActive(), readPity);
 }

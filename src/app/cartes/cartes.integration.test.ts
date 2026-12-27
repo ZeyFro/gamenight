@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     vi.stubEnv("TCG_ENABLED", "true");
     vi.stubEnv("TCG_USAGES_ENABLED", "true");
     vi.stubEnv("MISSIONS_ENABLED", "");
-    vi.stubEnv("CARD_TRADES_ENABLED", "true");
+    for (const name of ["CARD_TRADES_ENABLED", "CARD_EXTRAS_ENABLED", "CARD_PITY_ENABLED"]) vi.stubEnv(name, "true");
     vi.stubEnv("POTES_FRIENDS_ENABLED", "true");
     communityId = (await db.community.create({ data: { slug: "default", name: "Default", status: "ACTIVE" } })).id;
     otherCommunityId = (await db.community.create({ data: { slug: "autre", name: "Autre", status: "ACTIVE" } })).id;
@@ -127,7 +127,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     blockPlayerAction: () => trades.blockPlayerAction({ playerId: "membre" }),
     unblockPlayerAction: () => trades.unblockPlayerAction({ playerId: "membre" }),
   };
-  const ALL_CALLS = { ...TCG_CALLS, ...USAGE_CALLS, ...TRADE_CALLS };
+  const EXTRA_CALLS = { getReleaseScreen: () => reads.getReleaseScreen(), getPityScreen: () => reads.getPityScreen() };
+  const ALL_CALLS = { ...EXTRA_CALLS, ...TCG_CALLS, ...USAGE_CALLS, ...TRADE_CALLS };
   type Call = () => Promise<{ state: string } | { ok: boolean }>;
   const refusal = (name: string, reason: string) => (name.endsWith("Action") ? { ok: false, reason, error: expect.any(String) } : { state: reason });
 
@@ -153,6 +154,13 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
     it.each(Object.entries<Call>(TRADE_CALLS))("%s : CARD_TRADES_ENABLED éteint, ni session ni base touchées", async (name, call) => {
       vi.stubEnv("CARD_TRADES_ENABLED", "");
       expect(await call()).toEqual(refusal(name, "disabled"));
+      expect(mocks.auth).not.toHaveBeenCalled();
+      expect(mocks.database).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.entries<Call>(EXTRA_CALLS))("%s : son interrupteur éteint, ni session ni base touchées", async (name, call) => {
+      vi.stubEnv(name === "getPityScreen" ? "CARD_PITY_ENABLED" : "CARD_EXTRAS_ENABLED", "");
+      expect(await call()).toEqual({ state: "disabled" });
       expect(mocks.auth).not.toHaveBeenCalled();
       expect(mocks.database).not.toHaveBeenCalled();
     });
@@ -184,6 +192,43 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes : actions et lectures des écrans (P
       expect(await db.boosterLedger.count()).toBe(0);
       expect(await db.boosterOpening.count()).toBe(0);
       expect(await db.profileCustomization.count()).toBe(0);
+    });
+  });
+
+  describe("compléments", () => {
+    const open = (minutesAgo: number, rarities: CardRarity[], owner = userId, cid = communityId) => db.boosterOpening.create({
+      data: { communityId: cid, userId: owner, createdAt: new Date(Date.now() - minutesAgo * 60_000), cards: rarities.map((rarity) => ({ cardId: "c", code: "c", rarity })) },
+    });
+
+    it.each(["LEGENDARY", "MYTHIC", "SUMMIT"] as const)("garantie : compte les boosters depuis la dernière %s, par joueur et par serveur", async (top) => {
+      expect(ok(await reads.getPityScreen()).since).toBe(0);
+      await open(50, ["COMMON"]);
+      await open(40, ["EPIC", "RARE"]);
+      expect(ok(await reads.getPityScreen()).since).toBe(2);
+      await open(30, ["COMMON", top]);
+      expect(ok(await reads.getPityScreen()).since).toBe(0);
+      await open(20, ["COMMON"]);
+      await open(10, ["LEGENDARY"], await makeUser());
+      await open(10, ["LEGENDARY"], userId, otherCommunityId);
+      expect(ok(await reads.getPityScreen()).since).toBe(1);
+    });
+
+    it("garantie allumée, repère dépassé : le tirage reste le même, sans Légendaire forcée", async () => {
+      await makeCard("COMMON");
+      await makeCard("LEGENDARY");
+      await giveBoosters(1);
+      for (let i = 0; i < 40; i += 1) await open(100 - i, ["COMMON"]);
+      const { openBooster } = await import("@/lib/tcg/booster-service");
+      const result = await openBooster(userId, communityId, () => 0);
+      expect(result.ok && result.cards.map((card) => card.rarity)).toEqual(Array(BOOSTER_SIZE).fill("COMMON"));
+      expect(ok(await reads.getPityScreen()).since).toBe(41);
+    });
+
+    it("calendrier : un jeu qui a des cartes n'est plus annoncé", async () => {
+      const titles = async () => ok(await reads.getReleaseScreen()).releases.map((release) => release.title);
+      expect(await titles()).toContain("Valheim");
+      await db.card.create({ data: { code: "valheim-1", name: "Secret", rarity: "COMMON", setCode: "valheim", metadata: { game: "Valheim" } } });
+      expect(await titles()).not.toContain("Valheim");
     });
   });
 
