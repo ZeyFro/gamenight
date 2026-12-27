@@ -15,6 +15,18 @@ const build = (input: Partial<StudioInput> = {}) => {
 };
 
 describe("rayons de la boutique V6", () => {
+  it("rayon fermé par le grade : plus de prix ni d'offre, l'essai reste ; ce qui est à soi ne change pas", () => {
+    const closedShelf = (kind: string) => (kind === "NAME_STYLE" || kind === "FRAME_FX" ? { grade: "Or", level: 10 } : null);
+    const { items, get } = build({ closedShelf, week: week(offer("aura-prisme")), ownedIds: new Set(["name-aurora"]), equipped: { NAME_STYLE: "name-aurora" } });
+    for (const id of ["name-lagoon", "aura-prisme", "aura-aube"]) expect(get(id), id).toMatchObject({ status: "locked", price: null, offer: null, milestone: "Grade Or" });
+    expect(get("name-lagoon")?.hint).toBe("S’ouvre au grade Or (niveau 10). Tu peux déjà l’essayer.");
+    expect(get("name-aurora")).toMatchObject({ status: "worn" });
+    expect(get("font-arcade")).toMatchObject({ status: "sale", price: 550 });
+    expect(get("aura-orage")).toMatchObject({ status: "earn" });
+    expect(studioTabs(items, closedShelf).filter((tab) => tab.locked).map((tab) => tab.id)).toEqual(["auras", "pseudos"]);
+    expect(studioTabs(items).every((tab) => tab.locked === null)).toBe(true);
+  });
+
   it("article permanent : en vente à son prix ; possédé puis porté, plus aucun prix", () => {
     expect(build().get("name-lagoon")).toMatchObject({ status: "sale", price: 400, offer: null });
     expect(build({ ownedIds: new Set(["name-lagoon"]) }).get("name-lagoon")).toMatchObject({ status: "owned", price: null, canEquip: true });
