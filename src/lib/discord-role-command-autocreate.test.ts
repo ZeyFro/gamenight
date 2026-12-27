@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Réservations par identifiant : vérifiées dans discord-role-reserved.test.ts.
+vi.mock("@/lib/discord-role-reserved-ids", () => ({ reservedSystemRoleIds: async () => new Set<string>() }));
+vi.mock("@/lib/discord-role-created", () => ({ createdGameRoleIds: async () => [], recordCreatedGameRole: vi.fn() }));
+
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   communityFindFirst: vi.fn(),
@@ -48,7 +52,7 @@ beforeEach(() => {
     { id: "100000000000000011", name: "Zelda : Breath of the Wild", position: 3, permissions: "0", managed: false },
   ];
   mocks.findUnique.mockResolvedValue({ id: "user-1", memberships: [{ id: "m1" }] });
-  mocks.communityFindFirst.mockResolvedValue({ id: "community-1" });
+  mocks.communityFindFirst.mockResolvedValue({ id: "community-1", gameRoleIds: ["100000000000000011"] });
   vi.stubEnv("DISCORD_BOT_TOKEN", "bot-token");
   vi.stubEnv("DISCORD_ROLE_COMMAND_ENABLED", "true");
   vi.stubEnv("DISCORD_ROLE_AUTOCREATE_ENABLED", "true");
