@@ -6,6 +6,9 @@ import { clamp, ease } from "./timeline";
  * crête et sapins au premier plan, neige qui tombe. `p` de 0 à 1 déroule l'acte ; `p = 1` avec `revealed` sert de fond aux cartes.
  */
 export interface SummitPainter {
+  /** Taille pour laquelle le décor a été composé : la scène l'étire si son canvas change de résolution. */
+  width: number;
+  height: number;
   paint(g: CanvasRenderingContext2D, t: number, p: number, revealed?: boolean): void;
 }
 
@@ -51,9 +54,17 @@ function curtain(color: string) {
   return s.canvas;
 }
 
-export function createSummitPainter(w: number, h: number): SummitPainter | null {
+let kept: SummitPainter | null = null;
+
+/** Le relief est gardé d'une ouverture à l'autre : il n'est recalculé que si la forme de l'écran change. */
+export function summitPainter(w: number, h: number): SummitPainter | null {
+  if (!kept || Math.abs(kept.width / kept.height - w / h) > 0.03) kept = createSummitPainter(w, h);
+  return kept;
+}
+
+function createSummitPainter(w: number, h: number): SummitPainter | null {
   // Le relief est calculé à une taille bornée, puis agrandi : le téléphone n'a jamais plus d'un million de points à éclairer.
-  const scale = Math.min(1, 1000 / w);
+  const scale = Math.min(1, (w < h ? 480 : 900) / w);
   const lw = Math.round(w * scale),
     lh = Math.round(h * scale);
   const view = summitView(lw, lh);
@@ -80,14 +91,16 @@ export function createSummitPainter(w: number, h: number): SummitPainter | null 
     warm = blob("#ffd9a0"),
     white = blob("#fff6ea", "ff");
   const curtains = ["#3dffb0", "#39d6ff", "#b36bff"].map(curtain);
-  // L'aurore est peinte en petit puis agrandie : ses rayons se fondent en voiles.
-  const aw = Math.ceil(w / 5),
-    ah = Math.ceil(h / 5);
+  // Ciel, aurore, lueurs et rayons sont peints en petit puis agrandis en une fois : tout y est flou par nature.
+  const aw = Math.ceil(w / 4),
+    ah = Math.ceil(h / 4);
   const veils = surface(aw, ah);
   if (!farNight || !farDawn || !night || !dawn || !sweep || !near || !mist || !rose || !flake || !warm || !white || !veils || curtains.some((c) => !c)) return null;
   paintForeground(near.context, lw, lh);
 
   const peak = { x: w / 2, y: screenY(view, MAIN.height(SUMMIT_TOP.x, SUMMIT_TOP.z), SUMMIT_TOP.z) / scale };
+  /** Au-dessus : ciel seul dans les plans de montagne. */
+  const top = Math.max(0, peak.y / h - 0.04);
 
   function puff(g: CanvasRenderingContext2D, image: HTMLCanvasElement, x: number, y: number, rx: number, ry: number, alpha: number) {
     g.globalAlpha = clamp(alpha);
@@ -95,14 +108,15 @@ export function createSummitPainter(w: number, h: number): SummitPainter | null 
     g.globalAlpha = 1;
   }
 
-  /** Un plan agrandi autour de la cime : plus il est proche, plus il grandit vite. */
-  function plane(g: CanvasRenderingContext2D, image: HTMLCanvasElement, zoom: number, alpha = 1, shift = 0) {
+  /** Un plan agrandi autour de la cime : plus il est proche, plus il grandit vite. `from` : haut de la bande occupée (0 à 1). */
+  function plane(g: CanvasRenderingContext2D, image: HTMLCanvasElement, zoom: number, alpha = 1, from = 0, shift = 0) {
     g.globalAlpha = clamp(alpha);
-    g.drawImage(image, peak.x * (1 - zoom), peak.y * (1 - zoom) + shift, w * zoom, h * zoom);
+    g.drawImage(image, 0, from * lh, lw, (1 - from) * lh, peak.x * (1 - zoom), peak.y * (1 - zoom) + shift + from * h * zoom, w * zoom, (1 - from) * h * zoom);
     g.globalAlpha = 1;
   }
 
   function sky(g: CanvasRenderingContext2D, stops: string[], alpha: number) {
+    if (alpha <= 0) return;
     const v = g.createLinearGradient(0, 0, 0, h * 0.72);
     stops.forEach((color, i) => v.addColorStop(i / (stops.length - 1), color));
     g.globalAlpha = clamp(alpha);
@@ -119,66 +133,65 @@ export function createSummitPainter(w: number, h: number): SummitPainter | null 
       push = ease(p),
       unit = Math.min(w, h);
     g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    // Le fond, en coordonnées de l'écran dans une toile quatre fois plus petite.
+    const v = veils!.context;
+    v.setTransform(aw / w, 0, 0, ah / h, 0, 0);
+    v.globalCompositeOperation = "source-over";
+    if (sunrise < 1) sky(v, ["#01020c", "#070d2e", "#132053", "#26336b"], 1);
+    sky(v, ["#090a2c", "#2c1d62", "#7a3a80", "#f0787a", "#ffc27d"], sunrise);
+
+    // Aurore : trois rideaux de rayons qui ondulent derrière la montagne.
+    v.globalCompositeOperation = "screen";
+    const column = w / aw;
+    curtains.forEach((image, n) => {
+      for (let i = 0; i < aw; i++) {
+        const u = i / aw;
+        const base = h * (0.21 + n * 0.075) + Math.sin(u * (5 + n * 2) + t * 0.55 + n * 2) * h * 0.06 + Math.sin(u * 13 - t * 0.9) * h * 0.018;
+        const tall = h * (0.2 + 0.1 * Math.sin(u * 7 + t * 0.4 + n)) * (0.4 + 0.6 * aurora);
+        const ray = 0.6 + 0.4 * Math.sin(u * 47 + n * 5 + t * 2.1) * Math.sin(u * 19 - t * 1.3);
+        v.globalAlpha = clamp(aurora * ray * (0.85 - n * 0.16) * (1 - sunrise * 0.4));
+        v.drawImage(image!, i * column, base - tall, column, tall);
+      }
+    });
+    v.globalAlpha = 1;
+
+    // Soleil levant, hors champ à gauche : c'est lui qui éclaire les faces.
+    puff(v, warm!, w * -0.02, h * 0.6, unit * 0.85, unit * 0.55, sunrise * 0.85);
+    // Rayons qui jaillissent derrière la cime : la montagne les découpe.
+    if (blaze > 0) {
+      const length = Math.max(w, h);
+      for (let i = 0; i < 18; i++) {
+        const angle = (i / 18) * tau + t * 0.11,
+          width = 0.035 + noise(i + 5) * 0.06;
+        const beam = v.createRadialGradient(peak.x, peak.y, 0, peak.x, peak.y, length * (0.45 + 0.4 * noise(i + 9)));
+        beam.addColorStop(0, "#fff3d8");
+        beam.addColorStop(0.35, "#ffc78a66");
+        beam.addColorStop(1, "#ffc78a00");
+        v.fillStyle = beam;
+        v.globalAlpha = blaze * (0.22 + 0.16 * Math.sin(t * 2 + i * 3));
+        v.beginPath();
+        v.moveTo(peak.x, peak.y);
+        v.arc(peak.x, peak.y, length, angle - width, angle + width);
+        v.closePath();
+        v.fill();
+      }
+      v.globalAlpha = 1;
+      puff(v, white!, peak.x, peak.y, unit * 0.42 * blaze, unit * 0.42 * blaze, blaze * 0.9);
+    }
     g.globalCompositeOperation = "source-over";
-    sky(g, ["#01020c", "#070d2e", "#132053", "#26336b"], 1);
-    sky(g, ["#090a2c", "#2c1d62", "#7a3a80", "#f0787a", "#ffc27d"], sunrise);
+    g.drawImage(veils!.canvas, 0, 0, w, h);
 
     for (let i = 0; i < 260; i++) {
       const size = (noise(i + 2) ** 3 * 2.2 + 0.6) * (unit / 700);
       g.globalAlpha = (0.35 + 0.65 * Math.abs(Math.sin(t * 1.7 + i))) * (1 - sunrise * 0.65) * between(p, 0, 0.12);
       g.fillStyle = "#eef2ff";
-      g.fillRect(noise(i) * w, noise(i + 1) ** 1.4 * h * 0.6, size, size);
+      g.fillRect(noise(i) * w, noise(i + 1) ** 1.4 * h * 0.45, size, size);
     }
     g.globalAlpha = 1;
 
-    // Aurore : trois rideaux de rayons qui ondulent derrière la montagne.
-    const v = veils!.context;
-    v.clearRect(0, 0, aw, ah);
-    v.globalCompositeOperation = "lighter";
-    curtains.forEach((image, n) => {
-      for (let x = 0; x < aw; x++) {
-        const u = x / aw;
-        const base = ah * (0.21 + n * 0.075) + Math.sin(u * (5 + n * 2) + t * 0.55 + n * 2) * ah * 0.06 + Math.sin(u * 13 - t * 0.9) * ah * 0.018;
-        const tall = ah * (0.2 + 0.1 * Math.sin(u * 7 + t * 0.4 + n)) * (0.4 + 0.6 * aurora);
-        const ray = 0.6 + 0.4 * Math.sin(u * 47 + n * 5 + t * 2.1) * Math.sin(u * 19 - t * 1.3);
-        v.globalAlpha = clamp(aurora * ray * (0.85 - n * 0.16) * (1 - sunrise * 0.4));
-        v.drawImage(image!, x, base - tall, 1, tall);
-      }
-    });
-    g.globalCompositeOperation = "screen";
-    g.drawImage(veils!.canvas, 0, 0, w, h);
-
-    // Soleil levant, hors champ à gauche : c'est lui qui éclaire les faces.
-    puff(g, warm!, w * -0.02, h * 0.6, unit * 0.85, unit * 0.55, sunrise * 0.85);
-    // Rayons qui jaillissent derrière la cime : la montagne les découpe.
-    if (blaze > 0) {
-      g.save();
-      g.translate(peak.x, peak.y + unit * 0.02);
-      const length = Math.max(w, h);
-      for (let i = 0; i < 18; i++) {
-        const angle = (i / 18) * tau + t * 0.11,
-          width = 0.035 + noise(i + 5) * 0.06;
-        const v = g.createRadialGradient(0, 0, 0, 0, 0, length * (0.45 + 0.4 * noise(i + 9)));
-        v.addColorStop(0, "#fff3d8");
-        v.addColorStop(0.35, "#ffc78a66");
-        v.addColorStop(1, "#ffc78a00");
-        g.fillStyle = v;
-        g.globalAlpha = blaze * (0.22 + 0.16 * Math.sin(t * 2 + i * 3));
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.arc(0, 0, length, angle - width, angle + width);
-        g.closePath();
-        g.fill();
-      }
-      g.restore();
-      puff(g, white!, peak.x, peak.y, unit * 0.42 * blaze, unit * 0.42 * blaze, blaze * 0.9);
-    }
-    g.globalCompositeOperation = "source-over";
-
     const farZoom = 1 + push * 0.035;
-    plane(g, farNight!, farZoom);
-    plane(g, farDawn!, farZoom, sunrise);
+    if (sunrise < 1) plane(g, farNight!, farZoom, 1, top);
+    plane(g, farDawn!, farZoom, sunrise, top);
     // Mer de nuages entre la chaîne lointaine et la montagne.
     for (let i = 0; i < 9; i++) {
       const x = ((noise(i + 30) + t * 0.012 * (1 + noise(i))) % 1.3) * w - w * 0.15;
@@ -188,8 +201,9 @@ export function createSummitPainter(w: number, h: number): SummitPainter | null 
 
     // La montagne : de nuit, puis l'aube qui descend de la cime vers la vallée.
     const zoom = 1 + push * 0.085;
-    plane(g, night!, zoom);
-    if (sunrise > 0) {
+    if (sunrise < 1) plane(g, night!, zoom, 1, top);
+    if (sunrise >= 1) plane(g, dawn!, zoom, 1, top);
+    else if (sunrise > 0) {
       const s = sweep!.context;
       s.globalCompositeOperation = "source-over";
       s.clearRect(0, 0, lw, lh);
@@ -201,14 +215,14 @@ export function createSummitPainter(w: number, h: number): SummitPainter | null 
       s.globalCompositeOperation = "destination-in";
       s.fillStyle = v;
       s.fillRect(0, 0, lw, lh);
-      plane(g, sweep!.canvas, zoom);
+      plane(g, sweep!.canvas, zoom, 1, top);
     }
 
     for (let i = 0; i < 7; i++) {
       const x = ((noise(i + 60) - t * 0.02 * (0.6 + noise(i))) % 1.4) * w;
       puff(g, mist!, (x + w * 1.4) % (w * 1.4) - w * 0.2, h * (0.74 + noise(i + 61) * 0.07), unit * 0.5, unit * 0.075, 0.42);
     }
-    plane(g, near!.canvas, 1 + push * 0.17, 1, h * 0.025 * (1 - push));
+    plane(g, near!.canvas, 1 + push * 0.17, 1, 0.68, h * 0.025 * (1 - push));
 
     // La cime s'embrase : étoile, reflet horizontal, ondes.
     if (blaze > 0) {
@@ -255,7 +269,7 @@ export function createSummitPainter(w: number, h: number): SummitPainter | null 
     g.restore();
   }
 
-  return { paint };
+  return { width: w, height: h, paint };
 }
 
 /** Premier plan : deux crêtes enneigées dans l'ombre et leurs sapins en contre-jour. */

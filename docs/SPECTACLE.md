@@ -9,7 +9,7 @@ L'ouverture existante ne change pas : une seule animation par booster, plus long
 
 - un acte réservé à la carte Sommet (5,6 s), entre le suspense et la révélation, sans aucune carte dans la page : nuit sur une montagne en relief
   calculée dans le navigateur (aucune image), aurore, aube qui descend sur la neige, neige qui tombe, cime qui s'embrase, éclair ;
-  la montagne reste ensuite derrière les cartes. Relief calculé une fois à l'ouverture (`opening/terrain.ts`), décor dans `opening/summit.ts` ;
+  la montagne reste ensuite derrière les cartes. Relief calculé à la première ouverture puis gardé, quelle que soit la rareté pour que l'attente ne trahisse rien (`opening/terrain.ts`), décor dans `opening/summit.ts` ;
 - une case « Animation » à côté de « Sons » et « Secousses » : décochée, l'éventail est posé directement, sans son. Gardée sur l'appareil.
 
 Les chances de tirage ne changent pas : l'animation ne fait que montrer des cartes déjà acquises.

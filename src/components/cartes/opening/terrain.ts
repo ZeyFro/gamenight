@@ -62,7 +62,7 @@ export const MAIN: Land = {
   x1: 7.5,
   z0: 6,
   z1: 14.6,
-  cell: 0.024,
+  cell: 0.032,
   height(x, z) {
     // Déformation nulle à la cime : elle reste au centre, et reste le point le plus haut.
     const away = clamp(Math.hypot(x, z - 10) / 1.2);
@@ -84,7 +84,7 @@ export const FAR: Land = {
   x1: 28,
   z0: 16,
   z1: 34,
-  cell: 0.11,
+  cell: 0.15,
   height(x, z) {
     const range = Math.max(0, 1 - Math.abs(z - 24) / 8);
     return (0.4 + ridged(x * 0.17 + 9, z * 0.17, 6) * 4.6) * smooth(range) * (0.75 + 0.25 * clamp(Math.abs(x) / 9));

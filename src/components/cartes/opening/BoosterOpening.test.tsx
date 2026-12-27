@@ -8,8 +8,8 @@ import { OPENING_TOTAL_MS, SUMMIT_ACT_MS, suspenseMs } from "./timeline";
 
 // Le décor du Sommet (relief calculé) a ses propres tests : ici, seulement QUAND il est préparé et peint.
 const summitPaint = vi.hoisted(() => vi.fn());
-const summitPrepare = vi.hoisted(() => vi.fn(() => ({ paint: summitPaint })));
-vi.mock("./summit", () => ({ createSummitPainter: summitPrepare }));
+const summitPrepare = vi.hoisted(() => vi.fn(() => ({ width: 800, height: 600, paint: summitPaint })));
+vi.mock("./summit", () => ({ summitPainter: summitPrepare }));
 
 const card = (i: number, rarity: OpenedCard["rarity"] = "COMMON"): OpenedCard => ({
   cardId: `id-secret-${i}`, code: `zz-00${i}`, name: `Nom secret ${i}`, rarity, setCode: "zz", game: "Jeu secret", number: i,
@@ -237,12 +237,17 @@ describe("spectacle (BOOSTER_SPECTACLE_ENABLED)", () => {
     expect(phase()).toBe("ready");
   });
 
-  it("la montagne n'est calculée que pour une carte Sommet avec le spectacle", () => {
+  it("le relief se prépare à toute rareté (rien ne trahit la carte), la montagne n'est peinte que pour le Sommet", () => {
     show(booster("SUMMIT")).unmount();
-    show(booster("LEGENDARY"), { spectacle: true }).unmount();
-    expect(summitPrepare).not.toHaveBeenCalled();
-    show(booster("SUMMIT"), { spectacle: true });
+    expect(summitPrepare).not.toHaveBeenCalled(); // spectacle éteint : rien
+    show(booster("LEGENDARY"), { spectacle: true });
     expect(summitPrepare).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Passer/ }));
+    expect(summitPaint).not.toHaveBeenCalled();
+    cleanup();
+    show(booster("SUMMIT"), { spectacle: true });
+    fireEvent.click(screen.getByRole("button", { name: /Passer/ }));
+    expect(summitPaint).toHaveBeenCalled();
   });
 
   it("l'acte du Sommet se passe d'un clic", () => {

@@ -1,5 +1,5 @@
 import { RARITY_DISPLAY, RARITY_ORDER } from "@/lib/tcg/rarity-display";
-import { createSummitPainter, type SummitPainter } from "./summit";
+import { summitPainter, type SummitPainter } from "./summit";
 import { clamp, ease, type OpeningRoute } from "./timeline";
 
 /**
@@ -9,7 +9,10 @@ import { clamp, ease, type OpeningRoute } from "./timeline";
 export interface Scene {
   draw(t: number, k: number, b: number, settled?: boolean): void;
   resize(scale?: number): void;
-  /** Calcule le relief avant la première image : ensuite la montagne sert aussi de fond à la révélation. */
+  /**
+   * Calcule le relief avant la première image. Appelé pour TOUTE rareté quand le spectacle est allumé (même attente, rien ne
+   * trahit la carte) ; la montagne n'est ensuite peinte que pour une carte Sommet, pendant l'acte puis derrière les cartes.
+   */
   prepareSummit(): void;
   /** Acte du Sommet (`t` en secondes, `p` de 0 à 1) : la nuit, l'aurore, l'aube sur la montagne, puis l'éclair qui mène à la révélation. */
   summit(t: number, p: number): void;
@@ -38,7 +41,7 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
     w = canvas.width = Math.round(innerWidth * factor);
     h = canvas.height = Math.round(innerHeight * factor);
     u = Math.min(w * 0.77, h) * 0.29;
-    if (mountain) mountain = createSummitPainter(w, h);
+    if (mountain) mountain = summitPainter(w, h);
   }
   resize();
   function glow(x: number, y: number, a: number, b: number, color: string, p = 1, angle = 0) {
@@ -228,13 +231,13 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#060510";
     g.fillRect(0, 0, w, h);
-    mountain?.paint(g, summitAct + t, 1, true);
+    if (r === 5) paintMountain(summitAct + t, 1, true);
     g.translate(w / 2, h * 0.484);
     g.scale(u, u);
     g.globalCompositeOperation = "lighter";
     const shade = k < 0.3 ? "#9474ff" : ink;
     const hit = Math.sin(clamp(b) * Math.PI);
-    if (!mountain) {
+    if (r !== 5 || !mountain) {
       glow(0, -0.18, 3.8, 2.6, shade, 0.64);
       glow(0, -1.9, 1.8, 3.1, light, 0.16);
       gallery(t, k, shade);
@@ -506,12 +509,19 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
                   : "Étage " + String(1 + Math.max(0, Math.floor(travel))).padStart(2, "0");
     return { label, lock, turn, out, rise };
   }
+  function paintMountain(t: number, p: number, revealed = false) {
+    if (!mountain) return;
+    g.save();
+    g.setTransform(w / mountain.width, 0, 0, h / mountain.height, 0, 0);
+    mountain.paint(g, t, p, revealed);
+    g.restore();
+  }
   function prepareSummit() {
-    mountain ??= createSummitPainter(w, h);
+    mountain ??= summitPainter(w, h);
   }
   function summit(t: number, p: number) {
     summitAct = t;
-    mountain?.paint(g, t, p);
+    paintMountain(t, p);
   }
   return { draw, resize, intro, prepareSummit, summit };
 }
