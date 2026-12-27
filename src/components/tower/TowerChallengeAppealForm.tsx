@@ -5,7 +5,7 @@ import { submitTowerChallengeAppealAction, type TowerAppealFormState } from "@/a
 
 const initialState: TowerAppealFormState = { status: "" };
 const messages: Record<string, string> = {
-  APPEAL_SUBMITTED: "Ta contestation est transmise à la famille de modération.",
+  APPEAL_SUBMITTED: "Ta contestation est transmise à l’équipe de modération.",
   ARBITER_NOT_CONFIGURED: "Un arbitre indépendant doit être configuré avant une contestation du staff.",
   ARBITER_INELIGIBLE: "L’arbitre configuré est indisponible ou impliqué dans ce dossier. Aucun remplacement automatique n’est effectué.",
   ALREADY_APPEALED: "Une contestation existe déjà pour cette preuve.",
