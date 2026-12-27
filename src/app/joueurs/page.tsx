@@ -11,7 +11,7 @@ import { getPlayerClassifiedCommunityId, listPlayerClassifieds } from "@/lib/pla
 import { equivalentGameIds, uniqueGameOptions } from "@/lib/game-search";
 import { formatDateTimeFr, formatDurationFr, wallClockNow } from "@/lib/wallclock";
 import { isAdminUser } from "@/lib/admin-rules";
-import { Button } from "@/components/ui/Button";
+import { Button, SubmitButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { createPlayerClassifiedAction, deletePlayerClassifiedAction } from "./actions";
@@ -216,7 +216,7 @@ export default async function PlayerClassifiedsPage({
                     {(listing.createdBy.id === user.id || admin) && (
                       <form action={deletePlayerClassifiedAction}>
                         <input type="hidden" name="id" value={listing.id} />
-                        <button type="submit" className="text-xs text-destructive underline">Supprimer</button>
+                        <SubmitButton className="text-xs text-destructive underline">Supprimer</SubmitButton>
                       </form>
                     )}
                   </div>
