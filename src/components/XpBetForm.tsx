@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ActionForm } from "@/components/ActionForm";
+import { RATE_LIMIT_ERROR_KEY, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { placeBetAction } from "@/app/sessions/actions/predictions";
 import { XP_BET_MIN, XP_BET_STEP, maxBetAmount } from "@/lib/xp-bet-rules";
 
@@ -25,16 +27,27 @@ export function XpBetForm({
   voterId,
   xpBalance,
   targets,
+  placedBet,
 }: {
   sessionId: string;
   voterId: string;
   xpBalance: number;
   targets: XpBetTarget[];
+  /** #1236 : le pari déjà posé (un seul par personne et par soirée) remplace le formulaire. */
+  placedBet?: { amount: number; targetName: string } | null;
 }) {
   const candidates = targets.filter((t) => t.id !== voterId);
   const max = maxBetAmount(xpBalance);
   const [targetUserId, setTargetUserId] = useState(candidates[0]?.id ?? "");
   const [amount, setAmount] = useState(Math.min(XP_BET_MIN, max));
+
+  if (placedBet) {
+    return (
+      <p role="status" className="text-sm text-accent">
+        Pari enregistré : {placedBet.amount} XP sur {placedBet.targetName}.
+      </p>
+    );
+  }
 
   if (max < XP_BET_MIN || candidates.length === 0) {
     return (
@@ -45,7 +58,14 @@ export function XpBetForm({
   }
 
   return (
-    <form action={placeBetAction} className="flex flex-col gap-3">
+    <ActionForm
+      action={placeBetAction}
+      errorMessages={{
+        [RATE_LIMIT_ERROR_KEY]: RATE_LIMIT_MESSAGE,
+        refused: "Pari refusé : un seul pari par soirée, et au plus la moitié de ton solde.",
+      }}
+      className="flex flex-col gap-3"
+    >
       <input type="hidden" name="sessionId" value={sessionId} />
       <input type="hidden" name="amount" value={amount} />
 
@@ -84,6 +104,6 @@ export function XpBetForm({
       <Button type="submit" variant="primary" size="sm" fullWidthOnMobile>
         Parier {amount} XP sur {candidates.find((t) => t.id === targetUserId)?.discordName}
       </Button>
-    </form>
+    </ActionForm>
   );
 }
