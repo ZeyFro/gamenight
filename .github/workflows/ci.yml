@@ -37,7 +37,7 @@ jobs:
       postgres:
         # Variante alpine déjà utilisée pour les tests Postgres locaux, plus légère
         # pour éviter d'épuiser le quota de transfert du miroir ECR Public.
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_PASSWORD: test
           POSTGRES_DB: gamenight_test
