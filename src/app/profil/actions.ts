@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
+import { isSteamSharePromptEnabled } from "@/lib/steam-share-prompt";
 import { bannerUrlSchema, userColorSchema } from "@/lib/validations";
 import {
   BANNER_MIME_TO_EXT,
@@ -86,7 +87,11 @@ export async function toggleSteamPlayXp() {
   if (enable && (!user.steamId64 || !user.steamPublic)) return;
   await prisma.user.update({
     where: { id: user.id },
-    data: enable ? { steamPlayXpEnabled: true } : { steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null },
+    data: enable ? { steamPlayXpEnabled: true } : {
+      steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null,
+      // R06 : couper le partage vaut refus, la fenêtre ne le redemande pas.
+      ...(isSteamSharePromptEnabled() ? { steamShareRefusedAt: new Date() } : {}),
+    },
   });
 
   revalidatePath("/profil/parametres");
