@@ -1,0 +1,10 @@
+[Unit]
+Description=GameNight : horaire de tower-team-daily
+
+[Timer]
+OnCalendar=*-*-* 18:05:00 Europe/Paris
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

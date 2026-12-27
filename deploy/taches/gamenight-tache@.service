@@ -1,0 +1,22 @@
+[Unit]
+Description=GameNight : tâche planifiée %i
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+# oneshot : systemd ne relance jamais une tâche tant que la précédente n'a pas rendu la main.
+Type=oneshot
+# Copie installée par minuteurs.sh : une mise à jour du dépôt ne change rien sans réinstallation.
+ExecStart=/usr/bin/bash /usr/local/lib/gamenight/appeler.sh %i
+# Utilisateur jetable sans droits : systemd lit app.env (root, 600) et ne lui en donne qu'une copie en lecture.
+DynamicUser=yes
+LoadCredential=app.env:/opt/gn/app.env
+Environment=GN_ENV=%d/app.env
+# Attente de l'application (300 s) puis l'appel (320 s).
+TimeoutStartSec=660s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
