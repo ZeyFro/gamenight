@@ -666,12 +666,13 @@ La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditio
 
 - Éteinte : aucun changement à l'écran, aucune lecture de plus.
 - Allumée : la fenêtre présente la dernière mise à jour de l'app, une fois par appareil, puis reste accessible dans « Plus » et depuis l'accueil. Affichage seul : aucune écriture en base, aucun message Discord, sans migration.
-- Avant d'allumer : régler `publishedAt` de la mise à jour sur le jour de l'allumage (`src/lib/app-updates.ts`), et allumer d'abord les fonctions à annoncer (`TCG_ENABLED`, `MISSIONS_ENABLED`, `SHOP_ROTATION_ENABLED`, `SEASON_PASS_ENABLED`, `IDEA_BOX_ENABLED`) : une fonction éteinte n'a pas de carte.
+- **Date du lancement** : poser `WHATS_NEW_LAUNCH_DATE` (`AAAA-MM-JJ`, le jour du vrai lancement, jour de Paris) en même temps que l'interrupteur, puis redéployer. Absente ou mal écrite : la mise à jour du lancement n'est publiée nulle part. La variable n'est pas un secret.
+- Avant d'allumer : poser cette date et allumer d'abord les fonctions à annoncer (`TCG_ENABLED`, `MISSIONS_ENABLED`, `SHOP_ROTATION_ENABLED`, `SEASON_PASS_ENABLED`, `IDEA_BOX_ENABLED`) : une fonction éteinte n'a pas de carte.
 - Ordre de fusion : #1032 (`/pass`) et #1034 (`/idees`) d'abord, sinon ces deux cartes mèneraient à une page introuvable une fois leurs interrupteurs allumés.
 - À vérifier : la fenêtre s'ouvre une fois, ne revient pas après rechargement, et chaque carte mène à une page ouverte.
 - Retour arrière : supprimer la variable et redéployer.
 
-Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). La ligne `WHATS_NEW_WINDOW_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). Les lignes `WHATS_NEW_WINDOW_ENABLED=` et `WHATS_NEW_LAUNCH_DATE=` restent à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
 
 ## Variables ajoutées le 30/11/2026
 
