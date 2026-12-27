@@ -53,9 +53,27 @@ describe("missions : tirage pondéré pur", () => {
 
   it("drawTarget : extrêmes du générateur = première et dernière cible ; null si le type n'a pas cette portée", () => {
     const steam = getMissionType("STEAM_PLAY_MINUTES")!;
-    expect(drawTarget(steam, "DAILY", () => 0)).toBe(30);
-    expect(drawTarget(steam, "DAILY", () => 0.999999)).toBe(120);
-    expect(drawTarget(getMissionType("CARD_CRAFTED")!, "DAILY", () => 0)).toBeNull();
+    expect(drawTarget(steam, "DAILY", ALL, () => 0)).toBe(30);
+    expect(drawTarget(steam, "DAILY", ALL, () => 0.999999)).toBe(120);
+    expect(drawTarget(getMissionType("CARD_CRAFTED")!, "DAILY", ALL, () => 0)).toBeNull();
+  });
+
+  it("recyclage : sans carte tirable, la cible ne dépasse jamais les doublons du joueur ; avec des cartes, toute la plage reste ouverte", () => {
+    const recycle = getMissionType("CARD_RECYCLED")!;
+    const highest = (scope: "DAILY" | "WEEKLY", recyclableCopies: number, cardsAvailable = false) =>
+      drawTarget(recycle, scope, { ...ALL, cardsAvailable, recyclableCopies }, () => 0.999999);
+    expect([2, 3, 4, 5, 6, 50].map(copies => highest("DAILY", copies))).toEqual([2, 2, 4, 4, 6, 6]);
+    expect([6, 7, 13, 20, 50].map(copies => highest("WEEKLY", copies))).toEqual([6, 6, 12, 20, 20]);
+    expect(highest("DAILY", 2, true)).toBe(6);
+    expect(highest("WEEKLY", 6, true)).toBe(20);
+    for (let copies = 0; copies <= 21; copies++) {
+      for (const scope of ["DAILY", "WEEKLY"] as const) {
+        for (let seed = 1; seed <= 50; seed++) {
+          const drawn = drawMissions(scope, { ...NONE, tcgUsable: true, recyclableCopies: copies }, seeded(seed)).find(d => d.missionType === "CARD_RECYCLED");
+          expect(drawn?.target ?? 0).toBeLessThanOrEqual(copies);
+        }
+      }
+    }
   });
 
   it("déterministe : même graine, mêmes missions", () => {

@@ -7,7 +7,6 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { pageMetadata } from "@/lib/page-title";
-import { boostersFill } from "@/lib/tcg/album-game-rules";
 import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { V6AlbumPage, defaultAlbumGame } from "@/components/v6/V6AlbumPage";
 import { V6CardsPage } from "@/components/v6/V6CardsPage";
@@ -28,7 +27,7 @@ export default async function AlbumPage() {
     if (!screen || screen.state !== "ok" || !screen.game) {
       return <V6CardsPage title="Album" active="/cartes/album"><p className="v6-empty">Aucune carte à collectionner pour l’instant. Reviens bientôt.</p></V6CardsPage>;
     }
-    return <V6AlbumPage game={screen.game} games={album.games} cards={screen.cards} rewards={rewards.state === "ok" ? rewards : null} />;
+    return <V6AlbumPage game={screen.game} games={album.games} cards={screen.cards} cardsAvailable={screen.cardsAvailable} rewards={rewards.state === "ok" ? rewards : null} />;
   }
   const panel = rewards.state === "ok" && <AlbumRewards rewards={rewards} customizationOpen={isProfileCustomizationEnabled()} />;
   const won = rewards.state === "ok" && rewards.completedGames.length > 0;
@@ -43,7 +42,7 @@ export default async function AlbumPage() {
         <>
           <AlbumHero title="Ta collection" completion={album.overall} missingExclusive={album.missingExclusive} />
           {album.overall.owned === 0 && (
-            <EmptyState icon="🃏" {...(boostersFill({ completion: album.overall, missingExclusive: album.missingExclusive })
+            <EmptyState icon="🃏" {...(album.cardsAvailable
               ? { title: "Ton album est vide : ouvre un premier booster.", action: <ButtonLink href="/cartes" variant="primary">Voir mes boosters</ButtonLink> }
               : { title: "Ton album est vide pour l'instant." })} />
           )}
