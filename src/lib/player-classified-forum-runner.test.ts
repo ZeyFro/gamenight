@@ -27,6 +27,7 @@ vi.mock("@/lib/discord-rest", async (importOriginal) => ({
   archiveThread: mocks.archive,
 }));
 vi.mock("@/lib/game-ping-optin", () => ({ countGamePingOptIns: mocks.optIns }));
+vi.mock("@/lib/discord-role-scope", () => ({ gameRoleFilter: async () => () => true }));
 vi.mock("@/lib/notification-policy", () => ({ buildGameRolePing: mocks.ping }));
 
 import { runPlayerClassifiedForumAction } from "./player-classified-forum-runner";

@@ -673,6 +673,7 @@ describe("discord-rest", () => {
         gameName: "Valorant",
         roles: [{ id: "9", name: "Valorant", permissions: "0", managed: false, position: 1 } as never],
         optedInCount: 2,
+        allows: () => true,
       });
       expect(ping).not.toBeNull();
       await sendChannelMessage({ channelId: "c1", content: ping!.content, allowedMentions: ping!.allowedMentions, deadline: FAR_FUTURE, now: NOW });
