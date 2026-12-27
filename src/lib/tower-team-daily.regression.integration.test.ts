@@ -115,6 +115,20 @@ describe.skipIf(!url)("#396 — contre-tests du lot, des reprises et du budget",
     expect(last).toBe(1);
   }, 30_000);
 
+  it.each([["la définition du serveur", false], ["le repli catalogue", true]])(
+    "#1242 : deux attributions simultanées (%s) réussissent toutes les deux avec un seul défi par famille",
+    async (_label, catalogue) => {
+      await seedTeams(10);
+      if (catalogue) await db.towerChallengeDefinition.deleteMany({ where: { communityId } });
+      const { getTeamDailyTowerChallenge } = await import("./tower-challenges");
+      for (let index = 0; index < 10; index++) {
+        const input = { communityId, userId: userId(index), teamId: teamId(index) };
+        const results = await Promise.all([getTeamDailyTowerChallenge(input), getTeamDailyTowerChallenge(input)]);
+        expect(results.map(result => result.status)).toEqual(["TEAM_CHALLENGE", "TEAM_CHALLENGE"]);
+        expect(await db.towerChallengeAttempt.count({ where: { communityId, teamId: teamId(index) } })).toBe(1);
+      }
+    }, 30_000);
+
   it("borne une attribution qui attend un verrou et ne laisse pas d'écriture continuer après le budget", async () => {
     await seedTeams(1);
     const [selectedMember] = await db.communityTeamMember.findMany({
