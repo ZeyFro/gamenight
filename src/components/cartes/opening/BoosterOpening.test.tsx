@@ -8,7 +8,7 @@ import { OPENING_TOTAL_MS, SUMMIT_ACT_MS, suspenseMs } from "./timeline";
 
 // Le décor du Sommet (relief calculé) a ses propres tests : ici, seulement QUAND il est préparé et peint.
 const summitPaint = vi.hoisted(() => vi.fn());
-const summitPrepare = vi.hoisted(() => vi.fn(() => ({ width: 800, height: 600, paint: summitPaint })));
+const summitPrepare = vi.hoisted(() => vi.fn(() => ({ width: 800, height: 600, buildMs: 0, paint: summitPaint })));
 vi.mock("./summit", () => ({ summitPainter: summitPrepare }));
 
 const card = (i: number, rarity: OpenedCard["rarity"] = "COMMON"): OpenedCard => ({
@@ -23,11 +23,11 @@ let reduced = false;
 const preloaded: string[] = [];
 let listeners = { added: 0, removed: 0 };
 
-/** Fait avancer l'horloge image par image (20 ms, soit 50 images par seconde). */
-function play(ms: number) {
+/** Fait avancer l'horloge image par image (20 ms par défaut, soit 50 images par seconde). */
+function play(ms: number, step = 20) {
   act(() => {
     for (const end = clock + ms; clock < end;) {
-      clock += 20;
+      clock += step;
       const due = [...frames.values()];
       frames = new Map();
       for (const frame of due) frame(clock);
@@ -275,5 +275,58 @@ describe("spectacle (BOOSTER_SPECTACLE_ENABLED)", () => {
     show(booster("SUMMIT"), { spectacle: true, still: true });
     expect(phase()).toBe("ready");
     expect(screen.queryByRole("button", { name: /Passer/ })).toBeNull();
+  });
+});
+
+describe("Sommet allégé sur appareil lent (automatique)", () => {
+  const rank = RARITY_ORDER.indexOf("SUMMIT");
+  const slowRelief = () => summitPrepare.mockReturnValueOnce({ width: 800, height: 600, buildMs: 900, paint: summitPaint }).mockReturnValueOnce({ width: 800, height: 600, buildMs: 900, paint: summitPaint });
+  /** Cinquième argument de la peinture : version allégée. */
+  const painted = () => new Set(summitPaint.mock.calls.map((call) => (call as unknown[])[4]));
+
+  /** Joue jusqu'au milieu de l'acte, images espacées de `step` ms. */
+  function toAct(step = 20) {
+    play(suspenseMs(rank) + 80, step);
+    expect(phase()).toBe("summit");
+  }
+
+  it("appareil rapide : version complète, inchangée", () => {
+    show(booster("SUMMIT"), { spectacle: true });
+    toAct();
+    expect(painted()).toEqual(new Set([false]));
+    expect(dialog().dataset.lite).toBeUndefined();
+  });
+
+  it.each([
+    ["relief long à calculer", () => { slowRelief(); return 20; }],
+    ["premières images lentes", () => 40],
+    ["peu de mémoire", () => { vi.stubGlobal("navigator", { deviceMemory: 2, hardwareConcurrency: 8 }); return 20; }],
+    ["économie de données", () => { vi.stubGlobal("navigator", { connection: { saveData: true } }); return 20; }],
+  ])("%s : version allégée, même déroulé et mêmes durées", (_, arrange) => {
+    const step = arrange();
+    show(booster("SUMMIT"), { spectacle: true });
+    toAct(step);
+    expect(painted()).toEqual(new Set([true]));
+    expect(dialog().dataset.lite).toBe("");
+    play(SUMMIT_ACT_MS, step);
+    expect(phase()).toBe("reveal");
+  });
+
+  it("rien ne change avant l'acte, ni pour les autres raretés : la lenteur ne trahit pas la carte", () => {
+    for (const rarity of ["COMMON", "LEGENDARY", "SUMMIT"] as const) {
+      slowRelief();
+      show(booster(rarity), { spectacle: true });
+      play(suspenseMs(RARITY_ORDER.indexOf(rarity)) - 80, 40);
+      expect(phase()).toBe("suspense");
+      expect(dialog().dataset.lite).toBeUndefined();
+      expect(summitPaint).not.toHaveBeenCalled();
+      if (rarity !== "SUMMIT") {
+        play(4000, 40);
+        expect(dialog().dataset.lite).toBeUndefined();
+      }
+      cleanup();
+      clock = 0;
+      frames = new Map();
+    }
   });
 });
