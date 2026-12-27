@@ -99,7 +99,7 @@ export function AvailabilityView({
               <StaggerItem key={o.id}>
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3">
                   <div>
-                    <p className="text-sm font-medium text-foreground capitalize">
+                    <p className="text-sm font-medium text-foreground first-letter:uppercase">
                       {formatDateFr(o.date)}
                     </p>
                     <p className="text-xs text-muted">

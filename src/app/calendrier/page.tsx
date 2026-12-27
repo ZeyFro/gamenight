@@ -207,7 +207,7 @@ async function CalendrierContent({
 
           <p className="text-center text-xs text-faint">
             Besoin de régler tes créneaux hebdo ou une exception ponctuelle ?{" "}
-            <Link href="/disponibilites" className="text-accent hover:underline">
+            <Link href="/disponibilites" className="text-accent underline">
               Configuration détaillée
             </Link>
           </p>

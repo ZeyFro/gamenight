@@ -13,6 +13,7 @@ import { XP_AMOUNTS } from "@/lib/xp";
 import { logger } from "@/lib/logger";
 import { pauseRedirect } from "@/lib/read-only";
 import { requestOrigin } from "@/lib/app-url";
+import { isSteamSharePromptEnabled } from "@/lib/steam-share-prompt";
 
 const STEAM_STATE_COOKIE = "steam_link_state";
 
@@ -70,7 +71,8 @@ export async function GET(request: NextRequest) {
   try {
     user = await prisma.user.update({
       where: { discordId: session.user.discordId },
-      data: { steamId64 },
+      // R06 : juste après une liaison, la question est reposée (sauf refus). Éteint : rien d'écrit en plus.
+      data: { steamId64, ...(isSteamSharePromptEnabled() ? { steamSharePromptShownAt: null } : {}) },
     });
   } catch (error) {
     // `steamId64` est unique : ce Steam est déjà lié à un autre compte.

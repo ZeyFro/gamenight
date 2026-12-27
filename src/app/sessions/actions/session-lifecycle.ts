@@ -16,7 +16,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { prisma } from "@/lib/prisma";
-import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
+import { announcementRefusal, requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { getCurrentUser } from "@/lib/current-user";
 import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
 import { requireAdmin } from "@/lib/admin";
@@ -141,7 +141,12 @@ export async function createSession(formData: FormData) {
   // Figé une seule fois ici, jamais relu depuis l'env ensuite — voir le
   // commentaire du champ dans schema.prisma (chantier annonces bot).
   const announceViaBot = await isSessionAnnounceViaBotEnabledFor(communityId);
-  await requireCommunityBotAnnouncement(communityId, announceViaBot);
+  // Refus renvoyé, pas levé ni redirigé : la page reste en place et le formulaire garde sa saisie.
+  try {
+    await requireCommunityBotAnnouncement(communityId, announceViaBot);
+  } catch (error) {
+    return announcementRefusal(error);
+  }
   measure("validation");
 
   // Création de la session ET enqueue de l'intention de notification bot
@@ -365,12 +370,12 @@ export async function closeSessionAction(formData: FormData) {
   });
   if (!session || session.createdById !== user.id) return;
 
-  const result = await closeSession(sessionId);
+  const result = await closeSession(sessionId, { confirmCancel: formData.get("confirmAnnulation") === "1" });
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath("/sessions");
 
-  // `result.discord === null` : clôture silencieuse (0 votant, cf.
-  // `closeSession`) — pas un échec d'envoi, rien à signaler.
+  // #1235 : rien n'a été décidé, la page dit quoi faire.
+  if (result?.pending) redirect(`/sessions/${sessionId}?cloture=${result.pending}`);
   if (result?.discord && isRealDiscordFailure(result.discord)) {
     redirect(`/sessions/${sessionId}?discord=echec`);
   }

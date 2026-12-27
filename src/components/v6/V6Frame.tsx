@@ -5,6 +5,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { getAppUpdates, isFactionCardPossible } from "@/lib/app-updates";
 import type { Appearance } from "@/lib/appearance";
+import { boostersEnabled } from "@/lib/booster-support";
 import { getChatMessages } from "@/lib/chat";
 import { getActiveCommunityState, isCommunityPickerEnabled, listPickableCommunities } from "@/lib/community-picker";
 import { withCommunityReadContext } from "@/lib/community-read-context";
@@ -61,7 +62,7 @@ async function renderFrame({ user, appearance, whatsNewLatestAt, footer, childre
       identity={{ name: user.discordName, avatar: user.discordAvatar, level: levelForXp(user.xpLifetime) }}
       balance={user.xpBalance}
       missionsReady={missionsReady}
-      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled(), recap: isYearRecapEnabled(), factions, miniGames: isMiniGamesEnabled(), ideas: isIdeaBoxEnabled() }}
+      features={{ tower: isNavTowerEnabled(), cards: isTcgEnabled(), missions: isMissionsEnabled(), pass: isSeasonPassEnabled(), notifications: isNotificationCenterEnabled(), recap: isYearRecapEnabled(), factions, miniGames: isMiniGamesEnabled(), ideas: isIdeaBoxEnabled(), boosters: boostersEnabled() }}
       appearance={appearance}
       whatsNewLatestAt={whatsNewLatestAt}
       switcher={pickerEnabled ? <CommunitySwitcher communities={communities} currentId={communityId} /> : undefined}

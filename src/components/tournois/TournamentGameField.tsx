@@ -98,7 +98,7 @@ export function TournamentGameField({
       setIgdbResults(data.results);
     } catch {
       if (seq !== searchSeqRef.current) return;
-      setSearchError("La recherche IGDB a échoué. Les jeux déjà dans l'appli restent utilisables.");
+      setSearchError("La recherche de jeux n’a pas répondu. Les jeux déjà dans l'appli restent utilisables.");
       setIgdbResults([]);
     } finally {
       if (seq === searchSeqRef.current) setSearching(false);

@@ -10,6 +10,7 @@ import { XP_AMOUNTS } from "@/lib/xp";
 import { creationKey } from "@/lib/creation-intent";
 import { resumeCreation } from "@/lib/creation-resume";
 import { logger } from "@/lib/logger";
+import { AnnouncementRequiredError } from "@/lib/community-announcement-required";
 import { AvailabilityPollError } from "@/lib/session-availability-poll-data";
 import { DailyCreationLimitError, SESSION_QUOTA_ERROR_KEY } from "@/lib/creation-quota";
 import {
@@ -96,6 +97,7 @@ export async function chooseAvailabilityPollSlotAction(formData: FormData) {
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
     if (error instanceof DailyCreationLimitError) redirect(`/sessions/sondages/${pollId}?error=${SESSION_QUOTA_ERROR_KEY}`);
+    if (error instanceof AnnouncementRequiredError) redirect(`/sessions/sondages/${pollId}?error=sans_salon`);
     if (!(error instanceof AvailabilityPollError)) logger.error("availability-poll-choose", error, { userId: user.id, pollId });
     redirect(`/sessions/sondages/${pollId}?error=unavailable`);
   }

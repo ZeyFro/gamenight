@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { formatDateTimeFr } from "@/lib/wallclock";
 import { ForceReloginCard } from "@/components/admin/ForceReloginCard";
 import { revokeAdminAction } from "@/app/admin/reglages/actions";
 
@@ -12,14 +11,16 @@ const REVOKE_MESSAGES: Record<string, string> = {
 
 /** Onglet "Réglages" du hub /admin — actions globales exceptionnelles (pour l'instant, une seule : reconnexion forcée). */
 export async function ReglagesTab({ revoke }: { revoke?: string } = {}) {
-  const lastTriggered = await prisma.user.findFirst({
-    where: { forceReloginAt: { not: null } },
-    orderBy: { forceReloginAt: "desc" },
-    select: { forceReloginAt: true },
+  // Seul le journal distingue la reconnexion globale : `forceReloginAt` est aussi écrit par une suppression de compte
+  // ou une révocation (#1205). C'est un instant réel, affiché à l'heure de Paris.
+  const lastTriggered = await prisma.sensitiveOperationLog.findFirst({
+    where: { action: "auth.force_relogin", outcome: "ok" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
   });
 
-  const lastTriggeredLabel = lastTriggered?.forceReloginAt
-    ? formatDateTimeFr(lastTriggered.forceReloginAt)
+  const lastTriggeredLabel = lastTriggered
+    ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(lastTriggered.createdAt)
     : null;
 
   return (
