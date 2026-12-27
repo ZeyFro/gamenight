@@ -1,5 +1,11 @@
 # Suivi : tout vert dans les cahiers
 
+## Point du 27/12/2026, 18 h 45 UTC
+
+- Corrections demandées : faites, « CORRECTIONS PRÊTES » posté sur #1180 (liste des PR à réunir et des conflits).
+- Ajouts : fenêtre de partage Steam (#1250, éteinte), date des nouveautés (`WHATS_NEW_LAUNCH_DATE`, #1102), copie du secours après suppression (#1135), visuels 13, 14, 27, 31 et 52 refaits (#1200).
+- Reste à Maxime : valider ces 5 visuels, lignes de `.env.example`, `HEALTH_CHECK_SECRET` dans le Worker, rôles de jeu cochés avant la mise en ligne.
+
 ## Point du 26/12/2026, 21 h 20 UTC
 
 Le reste de cette page date du 25/12 : ses SHA sont dépassés, les têtes à jour sont celles des PR. Rien n’est fusionné.
