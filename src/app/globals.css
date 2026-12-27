@@ -342,6 +342,9 @@ button:active {
     transform 400ms ease;
 }
 
+/* Étiquettes de jeu : la couleur du tag sert de texte (mode clair : v5.css la fonce). */
+.gn-tag { color: var(--tag); }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

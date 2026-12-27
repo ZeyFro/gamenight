@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { buyShopItemAction, equipShopItemAction } from "@/app/profil/boutique/actions";
 import { buyShopOfferAction, equipShopCosmeticAction, unequipShopCosmeticAction } from "@/app/profil/boutique/rotation-actions";
@@ -24,6 +24,10 @@ import { rarityStyle } from "@/lib/tcg/rarity-display";
 import type { StudioItem, StudioItemKind } from "./studio-items";
 import { V6PortraitPhoto } from "./V6Photo";
 import "./v6-boutique.css";
+
+/** Où l'essayage se colle sur téléphone (`top` de v6.css) et sa hauteur une fois réduit. */
+const TRY_TOP = 72;
+const TRY_COMPACT = 72;
 
 export type StudioFilter = "week" | "all" | "mine";
 const FILTERS: { id: StudioFilter; label: string }[] = [{ id: "all", label: "Tout" }, { id: "week", label: "Cette semaine" }, { id: "mine", label: "À moi" }];
@@ -87,6 +91,28 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
   const busy = useRef(false);
   const awaiting = useRef(true);
   const panel = useRef<HTMLElement>(null);
+
+  // Téléphone : une fois l'essayage collé en haut et dépassé, il se réduit (photo, pseudo, bouton). La hauteur libérée
+  // est rendue au rayon (`--v6-try-freed`) : la page ne saute pas, et le seuil ne peut pas osciller.
+  const [compact, setCompact] = useState(false);
+  const fullHeight = useRef(0);
+  useEffect(() => {
+    const update = () => {
+      const aside = panel.current;
+      if (!aside?.parentElement) return;
+      if (!aside.hasAttribute("data-compact")) fullHeight.current = aside.offsetHeight;
+      setCompact(window.matchMedia("(max-width: 860px)").matches && fullHeight.current > TRY_COMPACT
+        && aside.parentElement.getBoundingClientRect().top < TRY_TOP - (fullHeight.current - TRY_COMPACT));
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => { window.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
+  }, []);
+  useLayoutEffect(() => {
+    const aside = panel.current;
+    aside?.parentElement?.style.setProperty("--v6-try-freed", `${compact ? Math.max(0, fullHeight.current - aside.offsetHeight) : 0}px`);
+  });
 
   const byId = new Map(items.map((item) => [item.id, item]));
   const last = (lastId && byId.get(lastId)) || null;
@@ -192,11 +218,15 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
     <div className="v6-page" aria-busy={pending}>
       {weekEndsAt !== null && <RefreshAtReset resetsAt={weekEndsAt} />}
       <header className="v6-title">
-        <div><h1>Boutique</h1><p>Clique sur un objet pour l’essayer. Rien n’est payé avant que tu confirmes.</p></div>
+        <div>
+          <h1>Boutique</h1><p>Clique sur un objet pour l’essayer. Rien n’est payé avant que tu confirmes.</p>
+          {/* Hors du rayon : sur téléphone, l’essayage collé en haut recouvre tout ce qui défile sous lui. */}
+          {weekEndsAt !== null && <p>Nouvelle sélection dans <ResetCountdown resetsAt={weekEndsAt} renderedAt={renderedAt} /></p>}
+        </div>
         <p className="v6-balance"><b>{number.format(balance)}</b> XP à dépenser</p>
       </header>
       <div className="v6-studio">
-        <aside ref={panel} id="essayage" tabIndex={-1} className="v6-try gn-card v6-card" aria-label="Essayage">
+        <aside ref={panel} id="essayage" tabIndex={-1} className="v6-try gn-card v6-card" aria-label="Essayage" data-compact={compact || undefined}>
           <div className="v6-try-card" key={last?.kind === "ENTRANCE" ? replay : "card"}><IdentityCard identity={preview} photo={<V6PortraitPhoto src={identity.avatar} name={identity.name} size={96} />} /></div>
           <div className="v6-try-side" aria-live="polite">
             {last ? <Action item={last} balance={balance} pending={pending} hidden={hidden} onBuy={setConfirming} onWear={wear} /> : <p className="v6-muted">Essaie une aura, une couleur, une police… tout se cumule ici.</p>}
@@ -207,7 +237,6 @@ export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedA
           {tabs.length > 0 && <div className="v6-tabs" role="group" aria-label="Type d’objet">{tabs.map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>}
           <div className="v6-filters" role="group" aria-label="Filtrer">
             {filters.map((f) => <button key={f.id} type="button" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.label}</button>)}
-            {weekEndsAt !== null && <span>Nouvelle sélection dans <ResetCountdown resetsAt={weekEndsAt} renderedAt={renderedAt} /></span>}
           </div>
           {shown.length === 0
             ? <p className="v6-empty">{filter === "mine" ? "Tu n’as encore rien ici." : filter === "week" ? "Rien dans cette catégorie cette semaine." : "Rien à montrer pour le moment."}</p>
