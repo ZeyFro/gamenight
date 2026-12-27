@@ -40,6 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)("pass de saison (Postgres local)", () => {
     vi.stubEnv("SEASON_PASS_ENABLED", "true");
     vi.stubEnv("TCG_ENABLED", "true");
     vi.stubEnv("MISSIONS_ENABLED", "");
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "");
     vi.stubEnv("COMMUNITY_ISOLATION_ENABLED", "true");
     announceLevelUp.mockClear();
     await db.$executeRawUnsafe('TRUNCATE "SeasonPassSeason", "Community", "User" CASCADE');
@@ -186,6 +187,23 @@ describe.skipIf(!TEST_DATABASE_URL)("pass de saison (Postgres local)", () => {
     expect(await svc.readSeasonPass({ userId, communityId }, DURING)).toEqual({ state: "not_member" });
     expect(await claims()).toHaveLength(1);
   });
+
+  it("saison 1 : cosmétiques donnés une fois, même en cinq clics, sur ce serveur seulement ; bloqués si la personnalisation est éteinte", async () => {
+    const january = new Date("2027-01-10T12:00:00Z");
+    await db.missionAssignment.createMany({ data: Array.from({ length: 30 }, () => ({
+      communityId, userId, scope: "WEEKLY" as const, periodKey: "p" + sequence++, slot: 0, missionType: "TEST", target: 1, status: "COMPLETED" as const, completedAt: january,
+    })) });
+    expect(await claim(10, january)).toEqual({ status: "blocked" });
+    vi.stubEnv("PROFILE_CUSTOMIZATION_ENABLED", "true");
+    const results = await Promise.all(Array.from({ length: 5 }, () => claim(10, january)));
+    expect(results.filter(({ status }) => status === "claimed")).toEqual([{ status: "claimed", reward: { kind: "COSMETIC", itemId: "aura-compagnon" } }]);
+    await settle(january);
+    await settle(new Date("2027-04-02T12:00:00Z"));
+    const rights = await db.profileEntitlement.findMany({ orderBy: { key: "asc" }, select: { key: true, source: true, communityId: true, userId: true } });
+    expect(rights).toEqual(["aura-comete", "aura-compagnon", "fx-confetti"].map((key) => ({ key, source: "EARNED", communityId, userId })));
+    expect((await claims()).filter(({ kind }) => kind === "COSMETIC").map(({ tier, amount, automatic }) => [tier, amount, automatic])).toEqual([[10, 1, false], [20, 1, true], [30, 1, true]]);
+    expect(await claim(10)).toEqual({ status: "blocked" }); // saison 2 : cosmétique pas encore choisi
+  }, 30_000);
 
   it("deux serveurs : points et récompenses séparés, XP du même palier dans chacun", async () => {
     await reach(3);
