@@ -426,6 +426,9 @@ model User {
   memberships Membership[]
   gameStyleProfiles GameStyleProfile[]
 
+  gameQuizAnswers GameQuizAnswer[]
+  gameDuelsSent   GameDuel[]       @relation("GameDuelChallenger")
+  gameDuelsGot    GameDuel[]       @relation("GameDuelOpponent")
   @@index([xpTotal])
   friendshipsSent     Friendship[] @relation("FriendshipRequester")
   friendshipsReceived Friendship[] @relation("FriendshipAddressee")
@@ -3328,6 +3331,8 @@ model Community {
   sessionAttendances SessionAttendance[]
   tournaments    Tournament[]
 
+  gameQuizAnswers GameQuizAnswer[]
+  gameDuels       GameDuel[]
   @@index([status])
 
   // Multi-communautés, PR7 : lignes rattachées aux modèles collectifs racines.
@@ -5160,4 +5165,59 @@ model FactionWarReward {
 
   @@unique([communityId, userId, warStartAt])
   @@index([userId])
+}
+
+// ─── J01 : mini-jeux (MINI_GAMES_ENABLED) ───
+// Quiz du jour : une ligne par réponse, la clé primaire interdit de répondre deux fois à la même question.
+model GameQuizAnswer {
+  communityId String
+  userId      String
+  dayKey      String   @db.VarChar(10)
+  position    Int
+  questionId  String   @db.VarChar(40)
+  choice      Int
+  correct     Boolean
+  createdAt   DateTime @default(now())
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId, dayKey, position])
+  @@index([communityId, dayKey])
+  @@index([userId])
+}
+
+enum GameDuelStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+// Duel de cartes : mains tirées à la création, ordre choisi en secret par chacun. Rien n'est mis en jeu, les inventaires ne bougent pas.
+// Raretés figées au tirage, en texte : aucune dépendance au type des cartes (son retour arrière reste possible).
+// openKey : « communauté:paire » tant que le duel est en cours (un seul duel ouvert par paire), null ensuite.
+model GameDuel {
+  id                 String         @id @default(cuid())
+  communityId        String
+  challengerId       String
+  opponentId         String
+  challengerHand     String[]
+  opponentHand       String[]
+  challengerRarities String[]
+  opponentRarities   String[]
+  challengerOrder    Int[]
+  opponentOrder      Int[]
+  status             GameDuelStatus @default(PENDING)
+  openKey            String?        @unique @db.VarChar(200)
+  createdAt          DateTime       @default(now())
+  finishedAt         DateTime?
+
+  community  Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  challenger User      @relation("GameDuelChallenger", fields: [challengerId], references: [id], onDelete: Cascade)
+  opponent   User      @relation("GameDuelOpponent", fields: [opponentId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, challengerId, createdAt])
+  @@index([communityId, opponentId, createdAt])
+  @@index([challengerId])
+  @@index([opponentId])
 }
