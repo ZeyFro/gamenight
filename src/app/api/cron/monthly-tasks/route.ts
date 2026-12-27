@@ -4,6 +4,7 @@ import { generateMonthlyRecapIfDue } from "@/lib/monthly-recap";
 import { logger } from "@/lib/logger";
 import { purgeSteamPlayDays } from "@/lib/steam-play-xp";
 import { persistServerError, purgeServerErrors } from "@/lib/error-log";
+import { purgeRankRoleErasures } from "@/lib/discord-rank-roles";
 import { verifyCronRequest } from "@/lib/cron-auth";
 
 /**
@@ -51,6 +52,14 @@ export async function GET(request: Request) {
   } catch (error) {
     persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
     logger.error("cron:monthly-tasks", error, { task: "purgeSteamPlayDays" });
+  }
+
+  // Identifiant Discord d'un compte supprimé, gardé le temps de retirer ses rôles (E04) : 30 jours au plus, même file éteinte ou en échec.
+  try {
+    await purgeRankRoleErasures();
+  } catch (error) {
+    persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
+    logger.error("cron:monthly-tasks", error, { task: "purgeRankRoleErasures" });
   }
 
   return NextResponse.json({ ok: true });

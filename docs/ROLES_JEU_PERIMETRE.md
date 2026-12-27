@@ -10,3 +10,4 @@ Effet visible : un rôle existant qui n'est ni coché ni rangé sous « ━━ J
 s'il porte le nom d'un jeu. Pour l'ouvrir, range-le sous le séparateur ou coche-le dans `/admin/roles-de-jeu`.
 
 Les rôles déjà pris à tort ne sont pas retirés automatiquement : vérifie sur Discord qui porte les rôles réservés.
+Les rôles déclarés dans `DISCORD_RANK_ROLES_MAP` sont réservés par leur identifiant, même renommés.
