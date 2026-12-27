@@ -266,6 +266,10 @@ describe.skipIf(!TEST_DATABASE_URL)("présence vocale : borne de 12 h, lecture D
         endedAt: new Date(startedAt.getTime() + 60_000), durationSeconds: 60, expiresAt: new Date(Date.now() - HOUR),
       } });
       const { runRetentionCleanup } = await import("./retention-runner");
+      // Le passage réel prend ce verrou, créé par une migration et vidé par d'autres suites (#1252).
+      await db.$executeRawUnsafe(
+        `INSERT INTO "CronLock" ("name", "lockedAt", "token") VALUES ('retention-cleanup', NULL, NULL) ON CONFLICT ("name") DO UPDATE SET "lockedAt" = NULL, "token" = NULL`
+      );
 
       const preview = await runRetentionCleanup({ dryRun: true });
       expect(preview.errors.filter(error => error.startsWith("voicePresence"))).toEqual([]);
