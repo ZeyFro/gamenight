@@ -373,7 +373,8 @@ describe("POST /api/admin/discord-commands : mode bulk (tout enregistrer d’un 
 
   it("tout est déjà à jour : aucune écriture", async () => {
     const { default: manifest } = await import("../../../../../scripts/discord-commands.json");
-    const installed = (manifest as { name: string; type?: number; description?: string; options?: object[]; default_member_permissions?: string | null }[]).map((c, i) => ({ id: String(i), ...c }));
+    const installed = (manifest as { name: string; type?: number; description?: string; options?: object[]; default_member_permissions?: string | null }[])
+      .filter(({ name }) => name !== "assistant").map((c, i) => ({ id: String(i), ...c }));
     fetchMock.mockResolvedValue(new Response(JSON.stringify(installed), { status: 200 }));
     const response = await call({ mode: "bulk" });
     expect(response.status).toBe(200);

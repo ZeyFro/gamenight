@@ -87,10 +87,17 @@ export const TRADE_DAILY_CAP = 3;
 /** Exemplaires qu'on garde toujours : on ne recycle ni n'échange jamais la dernière copie. */
 export const KEPT_COPIES = 1;
 
-/** Exemplaires disponibles (doublons) pour une quantité possédée. */
-export function spareCopies(quantity: number): number {
-  return Math.max(0, quantity - KEPT_COPIES);
+/**
+ * Exemplaires disponibles (doublons) pour une quantité possédée : règle UNIQUE de la « carte engagée », partagée par le recyclage, le boost
+ * d'XP et l'échange. Le dernier exemplaire ne part jamais (c'est lui qui tient l'avatar et la vitrine) et `engaged` retire les doublons
+ * promis dans une offre d'échange en attente (`trade-engagement.ts`).
+ */
+export function spareCopies(quantity: number, engaged: number = 0): number {
+  return Math.max(0, quantity - KEPT_COPIES - engaged);
 }
+
+/** Refus quand tous les doublons sont promis dans des offres d'échange. */
+export const ENGAGED_REFUSAL = "Tes doublons de cette carte sont promis dans une offre d'échange. Annule l'offre pour les récupérer.";
 
 /**
  * Carte exclusive (liée aux exploits et aux étages de la Tour, cahier T04) : `metadata.exclusive === true`.

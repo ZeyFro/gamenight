@@ -6,8 +6,8 @@ import { isTcgEnabled } from "@/lib/tcg/config";
 import { getTowerSchoolSeason } from "@/lib/tower-challenge-seasons";
 import { readSeasonPassActivity } from "./activity";
 import { isSeasonPassEnabled } from "./config";
-import { isGrantable, pointsPerTier, reachedTier, SEASON_PASS_REWARDS, seasonPassPoints } from "./rules";
-import { grantTier } from "./service";
+import { isGrantable, pointsPerTier, reachedTier, seasonPassPoints } from "./rules";
+import { grantTier, openSeasonPassRewards } from "./service";
 
 /** Marge après la fin : une mission ou un étage gagné à 23 h 59 a le temps d'être enregistré. */
 const SETTLEMENT_DELAY_MS = 60 * 60 * 1000;
@@ -31,7 +31,6 @@ export async function settleSeasonPasses(deadline: Date, now: Date = new Date())
   const summary: SeasonPassSettlement = { granted: 0, failed: 0, complete: true };
   if (!isSeasonPassEnabled()) return summary;
   const current = getTowerSchoolSeason(now);
-  const grantable = SEASON_PASS_REWARDS.flatMap((reward, index) => (isGrantable(reward, isTcgEnabled()) ? [{ tier: index + 1, reward }] : []));
 
   for (const communityId of await listCronCommunityIds()) {
     const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
@@ -43,7 +42,7 @@ export async function settleSeasonPasses(deadline: Date, now: Date = new Date())
     for (const { seasonStartAt, settledTiers } of seasons) {
       const season = getTowerSchoolSeason(seasonStartAt);
       if (now.getTime() < season.endAt.getTime() + SETTLEMENT_DELAY_MS) continue;
-      const due = grantable.filter(({ tier }) => !settledTiers.includes(tier));
+      const due = openSeasonPassRewards(season).flatMap((reward, index) => (isGrantable(reward, isTcgEnabled()) && !settledTiers.includes(index + 1) ? [{ tier: index + 1, reward }] : []));
       if (due.length === 0) continue;
 
       const [activity, claims] = await Promise.all([

@@ -674,6 +674,17 @@ La file contient **215 livraisons FAILED** au total (139 envois salon, 5 éditio
 
 Détail et ajout d'une mise à jour : [NOUVEAUTES.md](NOUVEAUTES.md). Les lignes `WHATS_NEW_WINDOW_ENABLED=` et `WHATS_NEW_LAUNCH_DATE=` restent à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
 
+## Variable ajoutée le 24/12/2026 (rien n’est allumé)
+
+**Rayons par grade (V08)** : `GRADE_SHELVES_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Voir `isGradeShelvesEnabled` dans `src/lib/shop/grade-shelves.ts`.
+
+- Éteinte : boutique inchangée. Allumée : titres et couleurs dès Bronze, auras Argent, polices et effets Or, thèmes Platine ; l’achat d’un rayon fermé est refusé avant tout débit, ce qui est déjà acquis reste portable. Sans migration.
+- Répartition choisie par Maxime (25/12) : [RAYONS_PAR_GRADE.md](RAYONS_PAR_GRADE.md).
+- À vérifier : cadenas sur les rayons au-dessus de son grade, aucun bouton « Acheter » dedans.
+- Retour arrière : supprimer la variable et redéployer. Aucune donnée à défaire.
+
+La ligne `GRADE_SHELVES_ENABLED=` reste à ajouter dans `.env.example`.
+
 ## Variables ajoutées le 30/11/2026
 
 **Synchro du grade Irregular depuis Discord (C008)** : `TOWER_IRREGULAR_DISCORD_ROLE_ID` (vide par défaut, identifiant non secret du rôle « Irregular » de The Tower : Paramètres du serveur → Rôles → clic droit sur Irregular → Copier l'identifiant). Le cron `/api/cron/booster-sync` (toutes les 30 minutes, déjà actif) lit les rôles de chaque membre actif et tient le grade à jour : rôle présent = grade Irregular (source Discord), rôle retiré = grade Discord retiré ; les attributions de `/admin/tower-irregular` restent prioritaires et ne sont jamais retirées. **Vide** : repli sur le seul rôle non géré nommé exactement « Irregular » (aucun ou plusieurs homonymes = aucune synchro). Exige aussi `TOWER_CHALLENGES_ENABLED`, `TOWER_IRREGULAR_GRANTS_ENABLED`, `DISCORD_BOOSTERS_ENABLED` et le jeton du bot (déjà en place). Aucune écriture Discord, sans migration. Ne pas publier la valeur dans `.env.example`.
@@ -710,3 +721,33 @@ S07 : comparaison sans divulgation de l'URL de test du diff du commit 9952f525 :
 Cause (logs Vercel, ChatGPT) : un formulaire resté ouvert dans le navigateur avant un redeploy référence un identifiant de Server Action devenu obsolète ; le rejeu manuel a réussi juste après. Comportement documenté de Next.js App Router (chaque déploiement change l'identifiant de ses Server Actions, au plus tard tous les 14 jours même sans changement de code) : `src/components/DeleteAccountForm.tsx` affiche désormais un message dédié et ne retente jamais la suppression automatiquement (`src/lib/server-action-skew.ts`).
 
 Vercel propose « Skew Protection » (en-tête `x-deployment-id` et détection serveur) : d'après la documentation Vercel, elle est liée aux « Rolling Releases », qui exigent un plan **Pro ou Enterprise** (CLAUDE.md et ce document situent ce projet sur Vercel **Hobby**, notamment pour la rétention des journaux à 1 h). Elle n'est donc pas disponible gratuitement ici : le correctif applicatif (message clair + pas de nouvelle tentative automatique) est le filet de sécurité réel, pas une activation d'interrupteur.
+
+## Échanges de cartes entre amis (T04, T05) : rien n'est allumé
+
+`CARD_TRADES_ENABLED`, **éteint par défaut**, allumé seulement si la valeur vaut exactement `true`. Voir `isCardTradesActive` dans `src/lib/tcg/config.ts`.
+
+- Éteint : ni page ni onglet, aucune offre lue ni proposée, aucun doublon engagé, et la mission « Réaliser un échange » n'est plus tirée. Retirer un ami ne touche pas la table des offres.
+- Allumé : `/cartes/echanges` (offres, « Ça colle », blocage, signalement) et `/admin/echanges` (signalements, administrateurs seulement).
+- Dépendances : `TCG_ENABLED` et `POTES_FRIENDS_ENABLED`, et la V6 pour l'écran (`V6_ENABLED` et `NEW_DESIGN_ENABLED`).
+- Migration : `20261224100000_card_trades`, additive. **Attendre son run vert avant d'allumer**, et avant tout export ou toute suppression de compte : ces deux fonctions lisent toutes les tables du plan, interrupteur allumé ou non, comme pour les autres lots. Aucun cron.
+- Retour arrière : supprimer la variable et redéployer ; offres et cartes restent en base. Pour retirer les tables, revenir d'abord au code précédent, puis lancer `prisma/rollbacks/20261224100000_card_trades.sql`.
+
+Détail : [CARTES_ECHANGES.md](CARTES_ECHANGES.md). La ligne `CARD_TRADES_ENABLED=` reste à ajouter dans `.env.example` ; la variable rejoindra alors l'inventaire ci-dessus, qui n'accepte que les variables présentes dans ce fichier.
+
+## Compléments des cartes (T04, T05) : rien n'est allumé
+
+Deux interrupteurs, **éteints par défaut**, allumés seulement si la valeur vaut exactement `true`. Tous deux demandent `TCG_ENABLED` et la V6 (`V6_ENABLED` et `NEW_DESIGN_ENABLED`). Aucune migration, aucune écriture, aucun cron.
+
+- `CARD_EXTRAS_ENABLED` : page `/cartes/calendrier` (onglet « À venir ») et jauge de recyclage dans l'atelier. Éteint : ni page, ni onglet, ni jauge.
+- `CARD_PITY_ENABLED` : compteur des boosters ouverts depuis la dernière Légendaire, Mythique ou Sommet, sous les boosters. Éteint : rien n'est lu ni affiché. **Aucune chance de tirage ne change, allumé ou non.**
+- Retour arrière : supprimer la variable et redéployer.
+
+Détail : [CARTES_COMPLEMENTS.md](CARTES_COMPLEMENTS.md). Les lignes `CARD_EXTRAS_ENABLED=` et `CARD_PITY_ENABLED=` restent à ajouter dans `.env.example`.
+
+### Le spectacle — 25 décembre 2026 (T07, V06)
+
+`BOOSTER_SPECTACLE_ENABLED` (acte du Sommet et case « Animation » des boosters) et `APP_THEMES_ENABLED` (packs de thème, barre d'XP, animations de victoire ; exige `NEW_DESIGN_ENABLED`) : éteints par défaut, sans migration. Détail : [SPECTACLE.md](SPECTACLE.md). Pièces à valider une par une par Maxime avant allumage.
+
+## Variable ajoutée le 25/12/2026 (rien n'est allumé)
+
+**Carte d'amitié et titres en duo (R09)** : `FRIEND_CARD_ENABLED`, **éteinte par défaut**, allumée seulement si la valeur vaut exactement `true`. Exige `POTES_FRIENDS_ENABLED=true` ; les titres en duo demandent aussi `PROFILE_CUSTOMIZATION_ENABLED=true`. Sans migration ni message Discord. Détail : [CARTE_AMITIE.md](CARTE_AMITIE.md). La ligne `FRIEND_CARD_ENABLED=` reste à ajouter dans `.env.example`.
