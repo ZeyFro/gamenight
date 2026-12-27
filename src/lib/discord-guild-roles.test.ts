@@ -91,7 +91,7 @@ describe("recherche et variantes", () => {
 });
 
 describe("décision d'attribution", () => {
-  const base = { roles: ROLES, botTopPosition: 7, canCreate: false, memberRoleIds: [] as string[] };
+  const base = { roles: ROLES, botTopPosition: 7, canCreate: false, memberRoleIds: [] as string[], allows: () => true };
 
   it("attribue un rôle existant autorisé", () => {
     expect(planRoleGrant({ ...base, query: "deep rock galactic" })).toEqual({

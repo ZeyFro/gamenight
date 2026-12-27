@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Réservations par identifiant : vérifiées dans discord-role-reserved.test.ts.
+vi.mock("@/lib/discord-role-reserved-ids", () => ({ reservedSystemRoleIds: async () => new Set<string>() }));
+const created = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock("@/lib/discord-role-created", () => ({
+  createdGameRoleIds: async () => created.ids,
+  recordCreatedGameRole: async ({ roleId }: { roleId: string }) => void created.ids.push(roleId),
+}));
+
 const prismaMocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   communityFindFirst: vi.fn(),
@@ -54,6 +62,7 @@ function json(status: number, payload?: unknown) {
 
 beforeEach(() => {
   calls = [];
+  created.ids = [];
   override = {};
   guildRoles = [
     rolePayload(BOT_ROLE, "GameNight", 10, { permissions: MANAGE_ROLES }),
@@ -62,7 +71,7 @@ beforeEach(() => {
   ];
   memberRoles = [];
   prismaMocks.findUnique.mockResolvedValue({ id: "user-1", memberships: [{ id: "membership-1" }] });
-  prismaMocks.communityFindFirst.mockResolvedValue({ id: "community-1" });
+  prismaMocks.communityFindFirst.mockResolvedValue({ id: "community-1", gameRoleIds: ["100000000000000011"] });
   // Catalogue GameNight minimal : seuls ces jeux peuvent recevoir un rôle.
   prismaMocks.gameFindMany.mockResolvedValue([{ name: "Deep Rock Galactic" }, { name: "Hades II" }]);
   prismaMocks.tagUpsert.mockResolvedValue({ id: "tag-1" });

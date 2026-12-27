@@ -1,3 +1,4 @@
+import { reservedSystemRoleIds } from "@/lib/discord-role-reserved-ids";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/discord-rest";
 import {
   assignableByBot,
+  isReservedRoleName,
   isSensitiveRole,
   normalizeRoleKey,
   topRolePosition,
@@ -53,7 +55,7 @@ export function isSeparatorRole(role: GuildRoleSummary): boolean {
 /** Rôle sans permission, non géré, non sensible, ni séparateur ni prestige/booster : seul candidat possible. */
 export function isProposableGameRole(role: GuildRoleSummary): boolean {
   if (!/^\d+$/.test(role.permissions) || BigInt(role.permissions) !== BigInt(0)) return false;
-  if (isSensitiveRole(role) || isSeparatorRole(role)) return false;
+  if (isSensitiveRole(role) || isSeparatorRole(role) || isReservedRoleName(role.name)) return false;
   if (EXTRA_RESERVED_NAME.test(normalizeRoleKey(role.name))) return false;
   return role.name.trim().length > 0;
 }
@@ -177,7 +179,8 @@ export async function loadGameRolesView(userId: string): Promise<GameRolesView> 
   if (!bot.ok) return { status: "unavailable", message: describeGameRoleFailure(bot) };
   const botTop = topRolePosition(listed.data.roles, bot.data.roles);
   const owned = new Set(member.data.roles);
-  const rows = computeGameRoleWhitelist(listed.data.roles, context.configuredIds).map((role) => ({
+  const reserved = await reservedSystemRoleIds(context.communityId);
+  const rows = computeGameRoleWhitelist(listed.data.roles, context.configuredIds).filter((role) => !reserved.has(role.id)).map((role) => ({
     id: role.id,
     name: role.name,
     owned: owned.has(role.id),
@@ -229,7 +232,8 @@ export async function applyGameRoleChoices(input: {
   if (!bot.ok) return { ok: false, error: describeGameRoleFailure(bot) };
 
   const botTop = topRolePosition(roles.data.roles, bot.data.roles);
-  const whitelist = new Map(computeGameRoleWhitelist(roles.data.roles, context.configuredIds).map((role) => [role.id, role]));
+  const reserved = await reservedSystemRoleIds(context.communityId);
+  const whitelist = new Map(computeGameRoleWhitelist(roles.data.roles, context.configuredIds).filter((role) => !reserved.has(role.id)).map((role) => [role.id, role]));
   const owned = new Set(member.data.roles);
   const results: GameRoleResult[] = [];
 
