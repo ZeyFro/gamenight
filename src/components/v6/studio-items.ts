@@ -4,6 +4,7 @@ import {
   type ProfileCosmetic, type ProfileCosmeticKind,
 } from "@/lib/profile-cosmetics";
 import type { ShopCurrentOffer, WeeklyShopScreen } from "@/lib/shop/screen-reads";
+import { shelfOpensAt, type ClosedShelf, type ShelfKind } from "@/lib/shop/grade-shelves";
 import { XP_SHOP_ITEMS, type CosmeticKind } from "@/lib/xp-shop";
 import { cosmeticRarity, STUDIO_TABS } from "./cosmetic-rarity";
 
@@ -24,6 +25,7 @@ export type StudioStatus =
   | "sold" // booster ou carte : limite de la semaine atteinte
   | "soon" // booster : aucune carte tirable, l'achat est fermé
   | "later" // aura absente de la semaine : s'essaie, ne s'achète pas
+  | "locked" // en vente, mais le rayon n'est pas ouvert à ce grade (V08) : s'essaie, ne s'achète pas
   | "earn" // se gagne, avec une condition réelle
   | "unavailable"; // aucun moyen de l'obtenir aujourd'hui : rien n'est promis
 
@@ -42,7 +44,7 @@ export interface StudioItem {
   price: number | null;
   /** Condition d'obtention, ou raison pour laquelle rien ne peut être fait. */
   hint: string | null;
-  /** Étage de la Tour ou palier du pass, écrit sur la vignette à la place de « À gagner ». */
+  /** Étage de la Tour, palier du pass ou grade requis, écrit sur la vignette à la place de « À gagner ». */
   milestone?: string;
   /** Dans la sélection de la semaine, possédé ou non. */
   inWeek: boolean;
@@ -62,6 +64,8 @@ export interface StudioInput {
   equipped: Partial<Record<StudioKind, string | null>>;
   /** Récompense fermée pour l'instant : album, Tour, pass (`isClosedReward`, reward-gates.ts, qui lit les interrupteurs côté serveur). */
   isClosedReward: (item: ProfileCosmetic) => boolean;
+  /** Rayon fermé au grade du membre (`closedShelf`, grade-shelves.ts, qui lit l'interrupteur côté serveur). Absent : tout est ouvert. */
+  closedShelf?: (kind: ShelfKind) => ClosedShelf | null;
 }
 
 export const UNAVAILABLE_HINT = "Tu peux l’essayer, mais rien ne permet encore de l’obtenir.";
@@ -78,7 +82,7 @@ const LEGACY: Record<CosmeticKind, { tab: string; label: string; description: st
 /** Les bannières ne sont pas dans la maquette : elles rejoignent les thèmes de carte. */
 const tabOf = (kind: ProfileCosmeticKind) => (STUDIO_TABS.find(({ kinds }) => kinds.includes(kind)) ?? STUDIO_TABS[STUDIO_TABS.length - 1]).id;
 
-export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, isClosedReward }: StudioInput): StudioItem[] {
+export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, isClosedReward, closedShelf }: StudioInput): StudioItem[] {
   const offers = new Map((week?.current.offers ?? []).map((offer) => [offer.itemId, offer]));
   const offerOf = (id: string) => {
     const offer = offers.get(id);
@@ -139,10 +143,17 @@ export function buildStudioItems({ customizationOpen, week, ownedIds, equipped, 
       image: offer.card?.image ?? null, canEquip: false,
     });
   }
-  return items;
+  // Rayon fermé : ce qui était à vendre (ou devait le redevenir) perd son prix et son offre. Ce qui est à soi n'est pas touché.
+  return items.map((item) => {
+    const shelf = (item.status === "sale" || item.status === "later") && item.kind !== "WEEKLY_EXTRA" ? closedShelf?.(item.kind) : null;
+    return shelf ? { ...item, status: "locked" as const, price: null, offer: null, hint: `${shelfOpensAt(shelf)} Tu peux déjà l’essayer.`, milestone: `Grade ${shelf.grade}` } : item;
+  });
 }
 
-/** Rayons à montrer : ceux qui contiennent quelque chose. */
-export function studioTabs(items: readonly StudioItem[]) {
-  return STUDIO_TABS.filter(({ id }) => items.some((item) => item.tab === id)).map(({ id, label }) => ({ id, label }));
+/** Rayons à montrer : ceux qui contiennent quelque chose. `locked` : la phrase d'ouverture d'un rayon fermé. */
+export function studioTabs(items: readonly StudioItem[], closedShelf?: (kind: ShelfKind) => ClosedShelf | null) {
+  return STUDIO_TABS.filter(({ id }) => items.some((item) => item.tab === id)).map(({ id, label, kinds }) => {
+    const shelf = closedShelf?.(kinds[0]);
+    return { id, label, locked: shelf ? shelfOpensAt(shelf) : null };
+  });
 }

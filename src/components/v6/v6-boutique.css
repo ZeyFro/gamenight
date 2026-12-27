@@ -5,6 +5,11 @@ html.gn-v5 .v6-try:focus-visible { outline: 2px solid var(--accent); outline-off
 /* content-visibility sur la case rognerait sa bordure, son halo et son focus : il porte sur l'image, déjà fermée par overflow et de hauteur fixe */
 html.gn-v5 .v6-shop-item { position: relative; content-visibility: visible; }
 html.gn-v5 .v6-shop-item .v6-object { content-visibility: auto; }
+/* Rayon fermé par le grade (V08) : cadenas sur l'onglet, phrase au-dessus des objets */
+html.gn-v5 .v6-shelf .v6-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+html.gn-v5 .v6-shop-lock { flex: none; width: 13px; height: 13px; }
+html.gn-v5 .v6-shop-locked { padding: 11px 14px; border: 1px solid var(--v6-line); border-radius: 13px; }
+html.gn-v5 .v6-shop-locked b { color: var(--foreground); }
 /* Rayon trop étroit pour les six onglets sur une ligne : rangées de trois, sans défilement */
 html.gn-v5 .v6-shelf { container-type: inline-size; }
 @container (width < 524px) {
