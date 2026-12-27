@@ -69,6 +69,11 @@ export function visibleAppUpdates(updates: readonly AppUpdate[], isOpen: (featur
   });
 }
 
+/** Mises à jour montrables maintenant, d'après les vrais interrupteurs. */
+export function openAppUpdates(): AppUpdateView[] {
+  return visibleAppUpdates(APP_UPDATES, (feature) => FEATURES[feature]());
+}
+
 export interface AppUpdatesProps {
   updates: AppUpdateView[];
   /** Compte créé le jour de la dernière mise à jour ou après : pour lui rien n'est nouveau, la fenêtre ne s'ouvre qu'à sa demande. */
@@ -78,6 +83,6 @@ export interface AppUpdatesProps {
 /** `null` : interrupteur éteint ou rien à annoncer, le cadre reste alors exactement le même. */
 export function getAppUpdates(joinedAt: Date): AppUpdatesProps | null {
   if (!isWhatsNewWindowEnabled()) return null;
-  const updates = visibleAppUpdates(APP_UPDATES, (feature) => FEATURES[feature]());
+  const updates = openAppUpdates();
   return updates.length === 0 ? null : { updates, newcomer: DAY.format(joinedAt) >= updates[0].day };
 }
