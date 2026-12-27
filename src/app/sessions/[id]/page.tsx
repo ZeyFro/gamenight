@@ -239,6 +239,7 @@ export default async function SessionDetailPage({
     isParticipant: boolean;
     alreadySubmitted: boolean;
     submittedCount: number;
+    placedBet: { amount: number; targetName: string } | null;
   } | null = null;
   let revealData: {
     pronostics: { voterName: string; predictedName: string; correct: boolean | null }[];
@@ -249,11 +250,16 @@ export default async function SessionDetailPage({
     const participants = await getPronosticEligibleUsers(session.id, session.decidedGameId);
     const isParticipant = participants.some((p) => p.id === user.id);
     if (isParticipant) {
-      const [ownPronostic, submittedCount] = await Promise.all([
+      const scopedDb = await getScopedPrisma(user.id);
+      const [ownPronostic, submittedCount, ownBet] = await Promise.all([
         prisma.pronostic.findUnique({
           where: { sessionId_voterId: { sessionId: session.id, voterId: user.id } },
         }),
         prisma.pronostic.count({ where: { sessionId: session.id } }),
+        scopedDb.xpBet.findFirst({
+          where: { sessionId: session.id, voterId: user.id },
+          select: { amount: true, target: { select: { discordName: true } } },
+        }),
       ]);
       pronosticData = {
         participants: participants.map((p) => ({
@@ -264,6 +270,7 @@ export default async function SessionDetailPage({
         isParticipant,
         alreadySubmitted: ownPronostic !== null,
         submittedCount,
+        placedBet: ownBet && { amount: ownBet.amount, targetName: ownBet.target.discordName },
       };
     }
   }
@@ -546,6 +553,7 @@ export default async function SessionDetailPage({
               voterId={user.id}
               xpBalance={sessionProgress.xpBalance}
               targets={pronosticData.participants}
+              placedBet={pronosticData.placedBet}
             />
           </div>
         </Card>
