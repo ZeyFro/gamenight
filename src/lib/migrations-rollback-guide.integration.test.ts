@@ -45,7 +45,8 @@ describe.skipIf(!url)("retour arrière : remettre la fonction en suivant le guid
     await db?.$disconnect();
     await admin?.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
     await admin?.$disconnect();
-  });
+  }, 120_000); // supprimer la base force un point de contrôle : plus de 10 s sur la CI
+
 
   const tables = async () => (await db.$queryRaw<{ t: string }[]>`
     SELECT table_name || '.' || column_name AS t FROM information_schema.columns WHERE table_schema = 'public' ORDER BY t`).map((row) => row.t);
