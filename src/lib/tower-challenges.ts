@@ -1398,7 +1398,8 @@ export async function getTowerChallengeState(input: unknown) {
     const [progress, attempts] = await Promise.all([
       scopedDb.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId, userId } } }),
       scopedDb.towerChallengeAttempt.findMany({
-        where: { communityId, userId, ...(attemptId ? { id: attemptId } : {}) },
+        // Défis SOLO seulement : un défi de famille porte aussi le `userId` de son responsable.
+        where: { communityId, userId, teamId: null, ...(attemptId ? { id: attemptId } : {}) },
         orderBy: [{ assignedAt: "desc" }, { id: "desc" }], take: 5,
         select: { id: true, title: true, instructions: true, status: true, rewardFloors: true,
           assignedAt: true, expiresAt: true, submittedAt: true, proofChannelId: true, proofMessageId: true, proofImages: true,
