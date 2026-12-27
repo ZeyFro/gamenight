@@ -137,8 +137,13 @@ describe.skipIf(!TEST_DATABASE_URL)("drapeau vocal éteint sur un schéma sans t
   }, 60_000);
 
   it("exécute la rétention (dry-run et réel) sans passer par les tables vocales", async () => {
+    // Sans la ligne de verrou (créée par une migration, vidée par d'autres suites), le passage réel s'arrête sans rien faire (#1252).
+    await db.$executeRawUnsafe(
+      `INSERT INTO "CronLock" ("name", "lockedAt", "token") VALUES ('retention-cleanup', NULL, NULL) ON CONFLICT ("name") DO UPDATE SET "lockedAt" = NULL, "token" = NULL`
+    );
     for (const dryRun of [true, false]) {
       const report = await retention.runRetentionCleanup({ dryRun });
+      expect(report.stoppedReason).toBe("completed");
       expect(report.errors.filter(error => error.startsWith("voicePresence"))).toEqual([]);
       expect(report.voicePresence).toBeNull();
     }

@@ -49,10 +49,21 @@ describe.skipIf(!url)("fenêtre « Partager mon activité Steam » (actions)", (
     await seed();
     const offers = await Promise.all([actions.claimSteamSharePrompt(), actions.claimSteamSharePrompt()]);
     expect(offers.filter(Boolean)).toHaveLength(1);
-    // Pas membre de la communauté par défaut : aucune XP annoncée, même interrupteur allumé.
+    // Membre d'aucune communauté : aucune XP annoncée, même interrupteur allumé.
     expect(offers.find(Boolean)).toMatchObject({ xp: false, isPublic: true, privacyUrl: "https://steamcommunity.com/profiles/76561198000000888/edit/settings" });
     expect(await actions.claimSteamSharePrompt()).toBeNull();
     expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: expect.any(Date) });
+  });
+
+  it("XP annoncée à un membre d'une autre communauté que celle par défaut", async () => {
+    await seed();
+    const community = await db.community.create({ data: { name: "The Tower", slug: "steam-share-tower", discordGuildId: "g-steam-share", status: "ACTIVE" } });
+    await db.membership.create({ data: { userId, communityId: community.id, status: "ACTIVE" } });
+    try {
+      expect(await actions.claimSteamSharePrompt()).toMatchObject({ xp: true });
+    } finally {
+      await db.community.delete({ where: { id: community.id } });
+    }
   });
 
   it("« Partager » active le même réglage que le profil", async () => {

@@ -9,7 +9,10 @@ export interface SummitPainter {
   /** Taille pour laquelle le décor a été composé : la scène l'étire si son canvas change de résolution. */
   width: number;
   height: number;
-  paint(g: CanvasRenderingContext2D, t: number, p: number, revealed?: boolean): void;
+  /** Temps mis à calculer le relief et à composer le décor, en millisecondes : mesure la vitesse de l'appareil. */
+  buildMs?: number;
+  /** `lite` : version allégée pour un appareil lent, même déroulé avec moins de couches. */
+  paint(g: CanvasRenderingContext2D, t: number, p: number, revealed?: boolean, lite?: boolean): void;
 }
 
 const tau = Math.PI * 2;
@@ -58,7 +61,11 @@ let kept: SummitPainter | null = null;
 
 /** Le relief est gardé d'une ouverture à l'autre : il n'est recalculé que si la forme de l'écran change. */
 export function summitPainter(w: number, h: number): SummitPainter | null {
-  if (!kept || Math.abs(kept.width / kept.height - w / h) > 0.03) kept = createSummitPainter(w, h);
+  if (!kept || Math.abs(kept.width / kept.height - w / h) > 0.03) {
+    const start = performance.now();
+    kept = createSummitPainter(w, h);
+    if (kept) kept.buildMs = performance.now() - start;
+  }
   return kept;
 }
 
@@ -125,7 +132,7 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
     g.globalAlpha = 1;
   }
 
-  function paint(g: CanvasRenderingContext2D, t: number, p: number, revealed = false) {
+  function paint(g: CanvasRenderingContext2D, t: number, p: number, revealed = false, lite = false) {
     const sunrise = between(p, 0.2, 0.7),
       aurora = between(p, 0.02, 0.4),
       blaze = between(p, 0.5, 0.82),
@@ -143,14 +150,15 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
     // Aurore : trois rideaux de rayons qui ondulent derrière la montagne.
     v.globalCompositeOperation = "screen";
     const column = w / aw;
+    const step = lite ? 2 : 1;
     curtains.forEach((image, n) => {
-      for (let i = 0; i < aw; i++) {
+      for (let i = 0; i < aw; i += step) {
         const u = i / aw;
         const base = h * (0.21 + n * 0.075) + Math.sin(u * (5 + n * 2) + t * 0.55 + n * 2) * h * 0.06 + Math.sin(u * 13 - t * 0.9) * h * 0.018;
         const tall = h * (0.2 + 0.1 * Math.sin(u * 7 + t * 0.4 + n)) * (0.4 + 0.6 * aurora);
         const ray = 0.6 + 0.4 * Math.sin(u * 47 + n * 5 + t * 2.1) * Math.sin(u * 19 - t * 1.3);
         v.globalAlpha = clamp(aurora * ray * (0.85 - n * 0.16) * (1 - sunrise * 0.4));
-        v.drawImage(image!, i * column, base - tall, column, tall);
+        v.drawImage(image!, i * column, base - tall, column * step, tall);
       }
     });
     v.globalAlpha = 1;
@@ -160,8 +168,9 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
     // Rayons qui jaillissent derrière la cime : la montagne les découpe.
     if (blaze > 0) {
       const length = Math.max(w, h);
-      for (let i = 0; i < 18; i++) {
-        const angle = (i / 18) * tau + t * 0.11,
+      const beams = lite ? 9 : 18;
+      for (let i = 0; i < beams; i++) {
+        const angle = (i / beams) * tau + t * 0.11,
           width = 0.035 + noise(i + 5) * 0.06;
         const beam = v.createRadialGradient(peak.x, peak.y, 0, peak.x, peak.y, length * (0.45 + 0.4 * noise(i + 9)));
         beam.addColorStop(0, "#fff3d8");
@@ -181,7 +190,7 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
     g.globalCompositeOperation = "source-over";
     g.drawImage(veils!.canvas, 0, 0, w, h);
 
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < (lite ? 80 : 260); i++) {
       const size = (noise(i + 2) ** 3 * 2.2 + 0.6) * (unit / 700);
       g.globalAlpha = (0.35 + 0.65 * Math.abs(Math.sin(t * 1.7 + i))) * (1 - sunrise * 0.65) * between(p, 0, 0.12);
       g.fillStyle = "#eef2ff";
@@ -191,18 +200,19 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
 
     const farZoom = 1 + push * 0.035;
     if (sunrise < 1) plane(g, farNight!, farZoom, 1, top);
-    plane(g, farDawn!, farZoom, sunrise, top);
+    if (sunrise > 0) plane(g, farDawn!, farZoom, sunrise, top);
     // Mer de nuages entre la chaîne lointaine et la montagne.
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (lite ? 4 : 9); i++) {
       const x = ((noise(i + 30) + t * 0.012 * (1 + noise(i))) % 1.3) * w - w * 0.15;
       puff(g, mist!, x, h * (0.65 + noise(i + 31) * 0.05), unit * 0.42, unit * 0.07, 0.34);
-      if (sunrise > 0) puff(g, rose!, x + unit * 0.1, h * (0.645 + noise(i + 31) * 0.05), unit * 0.3, unit * 0.045, 0.4 * sunrise);
+      if (sunrise > 0 && !lite) puff(g, rose!, x + unit * 0.1, h * (0.645 + noise(i + 31) * 0.05), unit * 0.3, unit * 0.045, 0.4 * sunrise);
     }
 
     // La montagne : de nuit, puis l'aube qui descend de la cime vers la vallée.
     const zoom = 1 + push * 0.085;
     if (sunrise < 1) plane(g, night!, zoom, 1, top);
-    if (sunrise >= 1) plane(g, dawn!, zoom, 1, top);
+    // Allégé : l'aube remplace la nuit par un fondu, sans la toile intermédiaire qui la fait descendre de la cime.
+    if (sunrise >= 1 || (lite && sunrise > 0)) plane(g, dawn!, zoom, sunrise, top);
     else if (sunrise > 0) {
       const s = sweep!.context;
       s.globalCompositeOperation = "source-over";
@@ -218,7 +228,7 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
       plane(g, sweep!.canvas, zoom, 1, top);
     }
 
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (lite ? 3 : 7); i++) {
       const x = ((noise(i + 60) - t * 0.02 * (0.6 + noise(i))) % 1.4) * w;
       puff(g, mist!, (x + w * 1.4) % (w * 1.4) - w * 0.2, h * (0.74 + noise(i + 61) * 0.07), unit * 0.5, unit * 0.075, 0.42);
     }
@@ -242,7 +252,7 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
       { count: w < 700 ? 9 : 18, size: 0.017, speed: 0.19, alpha: 0.4 },
     ];
     layers.forEach((layer, n) => {
-      for (let i = 0; i < layer.count; i++) {
+      for (let i = 0; i < layer.count / (lite ? 3 : 1); i++) {
         const seed = i + n * 500;
         const y = ((noise(seed + 1) + t * layer.speed * (0.7 + 0.6 * noise(seed + 2))) % 1) * (h * 1.1) - h * 0.05;
         const x = ((noise(seed) + t * 0.012 * (n + 1) + Math.sin(t * 1.3 + seed) * 0.006) % 1) * w;

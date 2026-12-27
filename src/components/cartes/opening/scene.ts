@@ -13,13 +13,16 @@ export interface Scene {
    * Calcule le relief avant la première image. Appelé pour TOUTE rareté quand le spectacle est allumé (même attente, rien ne
    * trahit la carte) ; la montagne n'est ensuite peinte que pour une carte Sommet, pendant l'acte puis derrière les cartes.
    */
-  prepareSummit(): void;
+  prepareSummit(): number;
+  /** Appareil lent : toile plus petite et montagne allégée. Appelé au début de l'acte, sous son voile noir : rien ne saute. */
+  lighten(): void;
   /** Acte du Sommet (`t` en secondes, `p` de 0 à 1) : la nuit, l'aurore, l'aube sur la montagne, puis l'éclair qui mène à la révélation. */
   summit(t: number, p: number): void;
   intro(elapsed: number, length: number, route: OpeningRoute): { label: string; lock: number; turn: number; out: number; rise: number };
 }
 
 const tau = Math.PI * 2;
+const LITE_RESOLUTION = 0.6;
 const rainbow = ["#5bfff7", "#688bff", "#c68fff", "#ff78bc", "#ffb478", "#fbff9c", "#7affc3"];
 const noise = (i: number) => Math.abs(Math.sin(973.13 * i + 1.23) * 3542.9) % 1;
 export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null {
@@ -35,6 +38,7 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
   let resolution = 1;
   let mountain: SummitPainter | null = null;
   let summitAct = 0;
+  let lite = false;
   function resize(scale = resolution) {
     resolution = scale;
     const factor = resolution * Math.min(devicePixelRatio || 1.25, 1.5, Math.sqrt(900000 / (innerWidth * innerHeight)));
@@ -513,15 +517,20 @@ export function createScene(canvas: HTMLCanvasElement, r: number): Scene | null 
     if (!mountain) return;
     g.save();
     g.setTransform(w / mountain.width, 0, 0, h / mountain.height, 0, 0);
-    mountain.paint(g, t, p, revealed);
+    mountain.paint(g, t, p, revealed, lite);
     g.restore();
   }
   function prepareSummit() {
     mountain ??= summitPainter(w, h);
+    return mountain?.buildMs ?? 0;
+  }
+  function lighten() {
+    lite = true;
+    resize(Math.min(resolution, LITE_RESOLUTION));
   }
   function summit(t: number, p: number) {
     summitAct = t;
     paintMountain(t, p);
   }
-  return { draw, resize, intro, prepareSummit, summit };
+  return { draw, resize, intro, prepareSummit, lighten, summit };
 }

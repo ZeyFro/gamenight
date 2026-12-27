@@ -27,7 +27,7 @@ add("membership-writer", core, "membre absent ou révoqué", [edits(lib("member-
 add("suspension-writer", core, "serveur suspendu", [edits(lib("member-stats"), 'if (communities[0].status !== "ACTIVE") return false;', "if (false) return false;")]);
 add("membership-reader", views, "droits :", [edits(lib("member-stats"), 'return isMember ? stats ?? { ...ZERO_MEMBER_STATS } : { ...ZERO_MEMBER_STATS };', 'return stats ?? { ...ZERO_MEMBER_STATS };')]);
 add("xp-idempotence", core, "réessais simultanés", [edits(lib("xp-actions"), 'await scopedDb.xpEvent.create({ data: { communityId: id, userId, reason, sourceId, amount } });', 'await scopedDb.xpEvent.createMany({ data: { communityId: id, userId, reason, sourceId, amount }, skipDuplicates: true });')]);
-add("xp-historical-replay", core, "replay live :", [edits(lib("xp-actions"), 'if (id !== defaultId && reason !== "BADGE_UNLOCKED" && await tx.user.findFirst({', 'if (false && id !== defaultId && reason !== "BADGE_UNLOCKED" && await tx.user.findFirst({')]);
+add("xp-historical-replay", core, "replay live :", [edits(lib("xp-actions"), 'if (id !== defaultId && reason !== "BADGE_UNLOCKED" && reason !== "STEAM_PLAY" && await tx.user.findFirst({', 'if (false && id !== defaultId && reason !== "BADGE_UNLOCKED" && reason !== "STEAM_PLAY" && await tx.user.findFirst({')]);
 add("xp-first-global", core, "premier geste global", [edits(lib("xp-actions"), 'if (reason === "STEAM_LINK_FIRST" || reason === "AVAILABILITY_FIRST") {', 'if (false) {')]);
 add("backfill-first-global", core, "backfill Steam :", [edits(lib("backfill-xp"), 'if (reason === "STEAM_LINK_FIRST" || reason === "AVAILABILITY_FIRST") {', 'if (false) {')]);
 const reward = integration("reward-notifications");

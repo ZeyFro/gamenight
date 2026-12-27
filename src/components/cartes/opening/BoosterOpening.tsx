@@ -8,6 +8,7 @@ import { isMotionReduced } from "@/lib/booster-preferences";
 import type { OpenedCard } from "@/lib/tcg/booster-service";
 import { rarityLabel, rarityRank, rarityStyle } from "@/lib/tcg/rarity-display";
 import { createScene } from "./scene";
+import { FRAME_SAMPLES, SLOW_FRAME_MS, SLOW_FRAMES_MAX, SLOW_RELIEF_MS, hintsSlow } from "./slow-device";
 import { playOpeningSound } from "./sound";
 import { CENTER, OPENING_TOTAL_MS, REVEAL_MS, SPREAD_MS, SUMMIT_ACT_MS, SUMMIT_RANK, arrangeHand, clamp, ease, pickRoute, suspenseMs } from "./timeline";
 import styles from "./BoosterOpening.module.css";
@@ -91,7 +92,9 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
     const duration = REVEAL_MS[rank];
     const lead = suspenseMs(rank);
     const scene = canvas.current && createScene(canvas.current, rank);
-    if (spectacle) scene?.prepareSummit();
+    // Décidé sans regarder la rareté ; ne sert qu'à l'acte du Sommet.
+    const reliefMs = spectacle ? (scene?.prepareSummit() ?? 0) : 0;
+    let slow = reliefMs > SLOW_RELIEF_MS || hintsSlow(navigator);
     const portrait = window.matchMedia("(max-aspect-ratio: 1/1)");
     let frame = 0;
     let playing = !calm;
@@ -150,6 +153,10 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
       if (!scene || !rip.current || !caption.current) return;
       if (!acting) {
         acting = true;
+        if (slow) {
+          scene.lighten();
+          if (dialog.current) dialog.current.dataset.lite = "";
+        }
         rip.current.style.opacity = "0";
         caption.current.textContent = "Le Sommet";
         caption.current.style.opacity = "1";
@@ -222,10 +229,13 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
       if (!document.hidden) {
         // Une pause du navigateur ne doit jamais avaler la dernière étape.
         elapsed += Math.min(dt, 60);
-        if (dt > 0 && elapsed < lead - 600 && samples < 24) {
+        if (dt > 0 && elapsed < lead - 600 && samples < FRAME_SAMPLES) {
           samples++;
-          if (dt > 24) slowFrames++;
-          if (samples === 24 && slowFrames > 6) scene?.resize(0.74);
+          if (dt > SLOW_FRAME_MS) slowFrames++;
+          if (samples === FRAME_SAMPLES && slowFrames > SLOW_FRAMES_MAX) {
+            scene?.resize(0.74);
+            slow = true;
+          }
         }
         if (elapsed < lead) suspense();
         else if (elapsed < lead + act) summit(elapsed - lead);
