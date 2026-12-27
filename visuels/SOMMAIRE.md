@@ -116,7 +116,7 @@ Clique une vignette pour l'ouvrir en grand.
 
 <a href="26-booster-suspense-390-clair.jpg"><img src="26-booster-suspense-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="26-booster-suspense-390-sombre.jpg"><img src="26-booster-suspense-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="26-booster-suspense-1440-clair.jpg"><img src="26-booster-suspense-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="26-booster-suspense-1440-sombre.jpg"><img src="26-booster-suspense-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
-## 27. Spectacle : l’acte du Sommet : la montagne et l’aurore (réservé à la carte Sommet) : oui / non
+## 27. Spectacle : l’acte du Sommet : montagne en relief, neige, aube et aurore (réservé à la carte Sommet) : oui / non
 
 <a href="27-booster-sommet-390-clair.jpg"><img src="27-booster-sommet-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="27-booster-sommet-390-sombre.jpg"><img src="27-booster-sommet-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="27-booster-sommet-1440-clair.jpg"><img src="27-booster-sommet-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="27-booster-sommet-1440-sombre.jpg"><img src="27-booster-sommet-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
@@ -132,7 +132,7 @@ Clique une vignette pour l'ouvrir en grand.
 
 <a href="30-themes-apparence-390-clair.jpg"><img src="30-themes-apparence-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="30-themes-apparence-390-sombre.jpg"><img src="30-themes-apparence-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="30-themes-apparence-1440-clair.jpg"><img src="30-themes-apparence-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="30-themes-apparence-1440-sombre.jpg"><img src="30-themes-apparence-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
-## 31. Animation de victoire « Feux d’artifice » : une image de l’essai : oui / non
+## 31. Animation de victoire « Feux d’artifice » : fusées qui montent et gerbes qui retombent : oui / non
 
 <a href="31-victoire-390-clair.jpg"><img src="31-victoire-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="31-victoire-390-sombre.jpg"><img src="31-victoire-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="31-victoire-1440-clair.jpg"><img src="31-victoire-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="31-victoire-1440-sombre.jpg"><img src="31-victoire-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
