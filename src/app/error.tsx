@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { logger } from "@/lib/logger";
+import { READ_ONLY_DIGEST, READ_ONLY_MESSAGE } from "@/lib/read-only";
 
 /**
  * Error boundary racine (Sprint 1 v2, fiabilisation) — Next impose un
@@ -28,6 +29,9 @@ export default function ErrorPage({
     logger.error("error-boundary", error, { digest: error.digest });
   }, [error]);
 
+  // Mode lecture seule (H03) : une écriture a été arrêtée, ce n'est pas une panne.
+  const paused = error.digest === READ_ONLY_DIGEST;
+
   return (
     <div className="bg-hero-gradient flex flex-1 flex-col items-center justify-center gap-6 px-4 py-16 text-center sm:px-6">
       <motion.div
@@ -42,13 +46,13 @@ export default function ErrorPage({
           animate={{ opacity: [1, 0.4, 1] }}
           transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
         >
-          💀
+          {paused ? "⏸️" : "💀"}
         </motion.span>
         <div>
           <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-            500 — Le serveur a crash
+            {paused ? READ_ONLY_MESSAGE : "500 — Le serveur a crash"}
           </h1>
-          <p className="mt-2 text-muted">On respawn bientôt. Réessaie dans un instant.</p>
+          <p className="mt-2 text-muted">{paused ? "Tu peux lire le site, mais rien ne s’enregistre pour le moment." : "On respawn bientôt. Réessaie dans un instant."}</p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Button variant="primary" fullWidthOnMobile onClick={reset}>

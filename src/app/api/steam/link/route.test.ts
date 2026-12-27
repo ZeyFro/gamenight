@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 
 const { getValidSession, getSteamAuthUrl } = vi.hoisted(() => ({
   getValidSession: vi.fn(),
@@ -41,6 +41,19 @@ describe("GET /api/steam/link", () => {
     expect(response.headers.get("set-cookie") ?? "").toMatch(/;\s*Secure/i);
   });
 
+  // #1137 : sur le serveur maison, request.url vaut localhost:3000 derrière le tunnel.
+  it("serveur maison : Steam et les redirections reviennent vers l'adresse publique (AUTH_URL)", async () => {
+    vi.stubEnv("AUTH_URL", "https://gamenight.recette.test");
+    getSteamAuthUrl.mockReturnValue("https://steamcommunity.com/openid/login?fake=1");
+    getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
+    const response = await GET(new NextRequest("https://localhost:3000/api/steam/link"));
+    expect(getSteamAuthUrl.mock.calls[0][0]).toMatch(/^https:\/\/gamenight\.recette\.test\/api\/steam\/callback\?state=/);
+    expect(response.headers.get("set-cookie") ?? "").toMatch(/;\s*Secure/i);
+    getValidSession.mockResolvedValue(null);
+    expect((await GET(new NextRequest("https://localhost:3000/api/steam/link"))).headers.get("location")).toBe("https://gamenight.recette.test/");
+    vi.unstubAllEnvs();
+  });
+
   it("session valide → redirection vers l'URL d'auth Steam", async () => {
     getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
     getSteamAuthUrl.mockReturnValue("https://steamcommunity.com/openid/login?fake=1");
@@ -51,7 +64,7 @@ describe("GET /api/steam/link", () => {
     expect(response.headers.get("location")).toBe(
       "https://steamcommunity.com/openid/login?fake=1"
     );
-    const state = response.cookies.get("steam_link_state")?.value;
+    const state = (response as NextResponse).cookies.get("steam_link_state")?.value;
     expect(state).toMatch(/^[0-9a-f]{32}$/);
     expect(getSteamAuthUrl).toHaveBeenCalledWith(
       `http://localhost/api/steam/callback?state=${state}`

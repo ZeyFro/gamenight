@@ -12,6 +12,7 @@ import {
   registrationHttpStatus,
   runCommandRegistration,
 } from "@/lib/discord-command-registration";
+import { pauseResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,6 +29,8 @@ const respond = (body: object, status: number) => NextResponse.json(body, { stat
  * ne peut pas être déclenché depuis un autre site. Jamais de suppression ni de PUT global (docs/SOIREE_ACTIVATION.md § 9 sexies).
  */
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   if (isVercelPreview() || !isCommandRegistrationEnabled()) return respond({ error: "not_found" }, 404);
   const expectedSecret = process.env.DISCORD_COMMAND_REGISTRATION_SECRET;
   // Fonction non configurée (secret absent) : même réponse que « éteinte », jamais ouverte par défaut.

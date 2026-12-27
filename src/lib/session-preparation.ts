@@ -5,6 +5,7 @@ import { getIsolationScope, communityMemberUserWhere } from "@/lib/community-iso
 import { accessibleSessionWhere } from "@/lib/session-access";
 import { lockCreationMembers } from "@/lib/creation-intent";
 import { isSessionPreparationEnabled } from "@/lib/session-preparation-config";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 export const preparationInput = z.object({
   sessionId: z.string().min(1).max(128),
@@ -20,7 +21,7 @@ async function withPreparation(userId: string, sessionId: string, change?: { fie
     const scopedDb = scopedTransactionPrisma(tx, scope);
     const where = { id: sessionId, ...accessibleSessionWhere(userId, scope) };
     if (!await scopedDb.session.findFirst({ where, select: { id: true } })) return null;
-    await scopedDb.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
+    if (change || !isReadOnlyMode()) await scopedDb.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`;
     await scopedDb.$queryRaw`SELECT id FROM "SessionInvite" WHERE "sessionId" = ${sessionId} ORDER BY id FOR SHARE`;
     const session = await scopedDb.session.findFirst({ where, include: {
       seats: { where: { status: "CONFIRMED" }, select: { userId: true } },

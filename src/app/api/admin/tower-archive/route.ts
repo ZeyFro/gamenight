@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { getCurrentUser } from "@/lib/current-user";
 import { requireAdmin } from "@/lib/admin";
 import plan from "@/lib/tower-discord-layout.json";
+import { pauseResponse } from "@/lib/read-only";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,6 +114,8 @@ export async function GET() {
   }
 }
 export async function POST(_req: NextRequest) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   if (isVercelPreview()) return NextResponse.json({ error: "preview_disabled" }, { status: 503, headers: HEADERS });
   // User requested a fresh audit before any further archiving or destructive cleanup.
   return NextResponse.json({ error: "Archivage suspendu : vérification des systèmes déjà actifs requise." }, { status: 423, headers: HEADERS });

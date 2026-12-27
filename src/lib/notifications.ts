@@ -1,5 +1,7 @@
 import { isVercelPreview } from "@/lib/preview-safety";
+import { isIdeaBoxEnabled } from "@/lib/idea-box/config";
 import { logger } from "@/lib/logger";
+import { isV6Enabled } from "@/lib/v6";
 import type { Notification, NotificationType } from "@prisma/client";
 import { getActiveScopedPrisma, scopedPrismaForCommunity } from "@/lib/community-scoped-client";
 import { sendUserWebPush } from "@/lib/web-push-delivery";
@@ -154,6 +156,11 @@ export function notificationHref(
   // `/jouer-maintenant/<id>` plutôt que `/sessions/<id>`.
   if (notification.type === "INSTANT_SESSION_INVITE" && notification.relatedSessionId) {
     return `/jouer-maintenant/${notification.relatedSessionId}`;
+  }
+  // Boîte à idées (V02) : même champ libre, qui porte l'id de l'idée. L'écran n'existe qu'en V6 ; sans lui, aucun lien mort.
+  if (notification.type === "IDEA_STATUS") {
+    if (!isIdeaBoxEnabled() || !isV6Enabled()) return null;
+    return notification.relatedSessionId ? `/idees?idee=${notification.relatedSessionId}` : "/idees";
   }
   if (notification.relatedSessionId) return `/sessions/${notification.relatedSessionId}`;
   if (notification.relatedBadgeId) return "/profil/badges";

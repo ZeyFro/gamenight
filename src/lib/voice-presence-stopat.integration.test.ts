@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)("fin de soirée et collecte vocale : stopAt 
     const { getDefaultCommunityId } = await import("@/lib/default-community");
     const communityId = await getDefaultCommunityId();
     const session = await db.session.create({
-      data: { date: new Date("2026-10-24T18:00:00.000Z"), status: "SCHEDULED", createdById: user.id, communityId },
+      data: { date: new Date("2026-07-01T18:00:00.000Z"), status: "SCHEDULED", createdById: user.id, communityId },
     });
     return { user, session };
   }

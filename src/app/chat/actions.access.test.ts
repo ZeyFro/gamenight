@@ -79,7 +79,7 @@ describe("actions de chat — canal de soirée réservé aux invités actifs", (
     const result = await getChatMessagesAction(null);
 
     expect(canAccessSession).not.toHaveBeenCalled();
-    expect(getCurrentUser).toHaveBeenCalledWith({ recordActivity: false });
+    expect(getCurrentUser).toHaveBeenCalledWith({ recordActivity: false, readOnlyAction: true });
     expect(result).toEqual([]);
   });
 

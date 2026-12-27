@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de hosting-usage
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

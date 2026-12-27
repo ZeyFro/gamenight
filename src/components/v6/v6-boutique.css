@@ -44,6 +44,23 @@ html.gn-v5 .v6-object-card > :is(.aura-portrait, b) { position: relative; z-inde
   /* Au clavier, en remontant : l’objet s’arrête sous l’essayage, collé en haut (environ 210 px). */
   html.gn-v5 .v6-shelf button { scroll-margin-top: 212px; }
 }
+/* Téléphone, essayage collé en haut et dépassé (data-compact posé par V6Studio) : une seule ligne, photo, pseudo, bouton. */
+@media (max-width: 860px) {
+  html.gn-v5 .v6-try.v6-card[data-compact] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+  /* L'ancrage de défilement retirait les pixels libérés : l'essayage se redépliait et la page revenait en boucle. */
+  html.gn-v5 .v6-studio { overflow-anchor: none; }
+  html.gn-v5 .v6-try[data-compact] ~ .v6-shelf { margin-top: var(--v6-try-freed); }
+  html.gn-v5 .v6-try[data-compact] .v6-try-card { float: none; width: auto; margin: 0; }
+  html.gn-v5 .v6-try[data-compact] .gn-identity { flex-direction: row; justify-content: flex-start; gap: 8px; height: 56px; padding: 0 6px; }
+  /* Marges : la place réservée à l'aura (le double de la photo) ne compte plus dans la ligne. */
+  html.gn-v5 .v6-try[data-compact] .gn-portrait { flex: none; zoom: .46; margin: -48px; }
+  html.gn-v5 .v6-try[data-compact] .gn-identity-name { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  html.gn-v5 .v6-try[data-compact] .gn-identity > p:not(.gn-identity-name) { display: none; }
+  html.gn-v5 .v6-try[data-compact] .v6-try-side { align-self: center; max-width: 150px; padding: 0; }
+  html.gn-v5 .v6-try[data-compact] :is(.v6-try-side > :not(.v6-action), .v6-action > p:not(.v6-hint), .v6-action > .v6-hint:not(:last-child)) { display: none; }
+  html.gn-v5 .v6-try[data-compact] .v6-action { display: block; }
+  html.gn-v5 .v6-try[data-compact] .v6-action .gn-button { clear: none; width: auto; margin: 0; }
+}
 @media (max-width: 374px) {
   html.gn-v5 .v6-try { display: flow-root; }
   html.gn-v5 .v6-try-card { float: left; width: 148px; margin-right: 12px; }

@@ -135,20 +135,20 @@ describe.skipIf(!TEST_DATABASE_URL)("présence vocale : borne de 12 h, lecture D
       await consentFor(stale, USERS.creator.id);
       await consentFor(edge, USERS.creator.id);
 
-      expect(await coordination.claimSessionVoicePresenceLease(stale, WORKER, wallNow)).toEqual({ claimed: false });
+      expect(await coordination.claimSessionVoicePresenceLease(stale, WORKER, wall.wallClockToInstant(wallNow))).toEqual({ claimed: false });
       expect(await db.sessionVoicePresenceControl.count({ where: { sessionId: stale } })).toBe(0);
-      expect(await coordination.claimSessionVoicePresenceLease(edge, WORKER, wallNow)).toMatchObject({ claimed: true });
+      expect(await coordination.claimSessionVoicePresenceLease(edge, WORKER, wall.wallClockToInstant(wallNow))).toMatchObject({ claimed: true });
     });
 
     it("la validation du bail avant construction du collecteur échoue passé la borne même avec un bail encore valide", async () => {
       const date = new Date("2026-10-24T18:00:00.000Z");
       const sessionId = await seedSession({ date });
       await consentFor(sessionId, USERS.creator.id);
-      const claimAt = new Date(date.getTime() + HOUR);
+      const claimAt = wall.wallClockToInstant(new Date(date.getTime() + HOUR));
       expect(await coordination.claimSessionVoicePresenceLease(sessionId, WORKER, claimAt, 13 * HOUR)).toMatchObject({ claimed: true, generation: 1 });
 
-      expect(await coordination.validateSessionVoicePresenceLease(sessionId, WORKER, 1, new Date(date.getTime() + 12 * HOUR))).toBe(true);
-      expect(await coordination.validateSessionVoicePresenceLease(sessionId, WORKER, 1, new Date(date.getTime() + 12 * HOUR + 1_000))).toBe(false);
+      expect(await coordination.validateSessionVoicePresenceLease(sessionId, WORKER, 1, wall.wallClockToInstant(new Date(date.getTime() + 12 * HOUR)))).toBe(true);
+      expect(await coordination.validateSessionVoicePresenceLease(sessionId, WORKER, 1, wall.wallClockToInstant(new Date(date.getTime() + 12 * HOUR + 1_000)))).toBe(false);
     });
 
     it("n'écrit aucun intervalle débutant après la borne, et plafonne à la borne un intervalle qui la chevauche (partiel)", async () => {
@@ -216,7 +216,7 @@ describe.skipIf(!TEST_DATABASE_URL)("présence vocale : borne de 12 h, lecture D
     it("la découverte du worker ne retient pas une soirée de plus de 12 h : revendication impossible malgré l'accord", async () => {
       const stale = await seedSession({ date: new Date(wall.wallClockNow().getTime() - 12 * HOUR - 60_000) });
       await consentFor(stale, USERS.creator.id);
-      expect(await coordination.claimSessionVoicePresenceLease(stale, WORKER, wall.wallClockNow())).toEqual({ claimed: false });
+      expect(await coordination.claimSessionVoicePresenceLease(stale, WORKER, new Date())).toEqual({ claimed: false });
     });
   });
 
@@ -236,13 +236,13 @@ describe.skipIf(!TEST_DATABASE_URL)("présence vocale : borne de 12 h, lecture D
       const boundPlus30 = date.getTime() + 12 * HOUR + 30 * DAY;
 
       const before = new Date(boundPlus30 - 1_000);
-      const early = await retention.purgeExpiredVoicePresenceBatch({ now: before, leaseNow: before, dryRun: false });
+      const early = await retention.purgeExpiredVoicePresenceBatch({ now: before, wallNow: before, dryRun: false });
       expect(early).toMatchObject({ consentsDeleted: 0, gapsDeleted: 0, controlsDeleted: 0 });
 
       const at = new Date(boundPlus30);
-      const preview = await retention.purgeExpiredVoicePresenceBatch({ now: at, leaseNow: at, dryRun: true });
+      const preview = await retention.purgeExpiredVoicePresenceBatch({ now: at, wallNow: at, dryRun: true });
       expect(preview).toMatchObject({ expiredConsents: 1, expiredGaps: 1, expiredControls: 1, consentsDeleted: 0 });
-      const purged = await retention.purgeExpiredVoicePresenceBatch({ now: at, leaseNow: at, dryRun: false });
+      const purged = await retention.purgeExpiredVoicePresenceBatch({ now: at, wallNow: at, dryRun: false });
       expect(purged).toMatchObject({ consentsDeleted: 1, gapsDeleted: 1, controlsDeleted: 1 });
 
       expect(await db.sessionVoicePresenceConsent.count({ where: { sessionId: stale } })).toBe(0);
@@ -282,7 +282,7 @@ describe.skipIf(!TEST_DATABASE_URL)("présence vocale : borne de 12 h, lecture D
       const sessionId = await seedSession({ date });
       const at = new Date(date.getTime() + 12 * HOUR + 30 * DAY);
       await db.sessionVoicePresenceControl.create({ data: { sessionId, leaseOwner: WORKER, generation: 1, leaseExpiresAt: new Date(at.getTime() + 60_000) } });
-      const purged = await retention.purgeExpiredVoicePresenceBatch({ now: at, leaseNow: at, dryRun: false });
+      const purged = await retention.purgeExpiredVoicePresenceBatch({ now: at, wallNow: at, dryRun: false });
       expect(purged.controlsDeleted).toBe(0);
       expect(await db.sessionVoicePresenceControl.count({ where: { sessionId } })).toBe(1);
     });
@@ -302,7 +302,7 @@ describe.skipIf(!TEST_DATABASE_URL)("présence vocale : borne de 12 h, lecture D
       await db.sessionVoicePresenceGap.create({ data: { sessionId, generation: 1, startedAt: new Date("2026-10-20T19:30:00.000Z"), resumedAt: new Date("2026-10-20T19:31:00.000Z"), expiresAt: at } });
       await db.sessionVoicePresenceGap.create({ data: { sessionId, generation: 2, startedAt: new Date("2026-10-20T20:30:00.000Z"), expiresAt: new Date(at.getTime() + 1) } });
 
-      const purged = await retention.purgeExpiredVoicePresenceBatch({ now: at, leaseNow: at, dryRun: false });
+      const purged = await retention.purgeExpiredVoicePresenceBatch({ now: at, wallNow: at, dryRun: false });
       expect(purged).toMatchObject({ intervalsDeleted: 1, consentsDeleted: 1, gapsDeleted: 1 });
       expect(await db.sessionVoicePresenceConsent.count({ where: { sessionId } })).toBe(1);
       expect(await db.sessionVoicePresenceInterval.count({ where: { sessionId } })).toBe(1);

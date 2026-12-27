@@ -1,6 +1,9 @@
 import { plural } from "@/lib/plural";
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { isAdminUser } from "@/lib/admin-rules";
+import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { steamPrivacySettingsUrl } from "@/lib/steam";
 import { reimportSteamLibrary } from "@/app/actions";
 import { resyncSteamFamilyAction } from "@/app/profil/family-import-actions";
@@ -147,6 +150,8 @@ export const JEUX_PARAM_KEYS = ["steam", "count", "family", "new", "gouts", "mat
 export async function ParametresView({ params, group }: { params: ParametresParams; group: "jeux" | "reglages" }) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
+  // Même règle que `requireAdmin` : les pages /admin répondent 404 à tous les autres.
+  const isAdmin = isAdminUser(user, await getEffectiveAdminDiscordIds());
 
   const { steam, count, upload, family, new: newCount, notifications, gouts, materiel, habitudes, identifiants, connexions, niveaux, q, style, pcConfig: pcConfigFeedback } = params;
   const connectionsEnabled = isDiscordConnectionsScopeEnabled();
@@ -440,14 +445,14 @@ export async function ParametresView({ params, group }: { params: ParametresPara
                   <button
                     type="submit"
                     aria-pressed={active}
-                    className="rounded-full border px-3 py-1.5 text-xs font-medium transition-colors"
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${active ? "gn-tag" : ""}`}
                     style={
                       active
                         ? {
                             backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`,
                             borderColor: color,
-                            color,
-                          }
+                            "--tag": color,
+                          } as CSSProperties
                         : { borderColor: "var(--border)", color: "var(--muted)" }
                     }
                   >
@@ -524,15 +529,17 @@ export async function ParametresView({ params, group }: { params: ParametresPara
             D’autres notifications de récompense (comme les superlatifs) et récapitulatifs seront ajoutées lorsque
             tous leurs chemins d’envoi appliqueront réellement ces préférences.
           </p>
-          <ButtonLink href="/admin?tab=messages" variant="ghost" size="sm">
-            Gérer les messages de rappel →
-          </ButtonLink>
-          <ButtonLink href="/admin?tab=superlatifs" variant="ghost" size="sm">
-            Gérer les récompenses →
-          </ButtonLink>
-          <ButtonLink href="/admin?tab=badges" variant="ghost" size="sm">
-            Gérer les badges →
-          </ButtonLink>
+          {isAdmin && <>
+            <ButtonLink href="/admin?tab=messages" variant="ghost" size="sm">
+              Gérer les messages de rappel →
+            </ButtonLink>
+            <ButtonLink href="/admin?tab=superlatifs" variant="ghost" size="sm">
+              Gérer les récompenses →
+            </ButtonLink>
+            <ButtonLink href="/admin?tab=badges" variant="ghost" size="sm">
+              Gérer les badges →
+            </ButtonLink>
+          </>}
         </Card>
       </StaggerItem>
 

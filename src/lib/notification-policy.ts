@@ -55,17 +55,19 @@ export function isApprovedRolePing(mentions: object): boolean {
 
 /**
  * Ping du rôle de jeu pour un jeu donné. Retourne `null` (donc aucun ping) sauf si le jeu a au
- * moins un abonné opt-in dans la communauté ET qu'un seul rôle non sensible correspond au nom du
- * jeu (jamais de devinette en cas d'ambiguïté). Seul ce rôle précis est mentionnable.
+ * moins un abonné opt-in dans la communauté ET qu'un seul rôle non sensible, dans la portée des rôles de
+ * jeu, correspond au nom du jeu (jamais de devinette en cas d'ambiguïté). Seul ce rôle précis est mentionnable.
  */
 export function buildGameRolePing(input: {
   gameName: string;
   roles: readonly GuildRoleSummary[];
   optedInCount: number;
+  /** Portée des rôles de jeu (`discord-role-scope.ts`), la même que `/role`. */
+  allows: (role: GuildRoleSummary) => boolean;
 }): GameRolePing | null {
   if (input.optedInCount <= 0) return null;
   const matches = exactRoleMatches([...input.roles], input.gameName).filter((role) => !isSensitiveRole(role));
-  if (matches.length !== 1) return null;
+  if (matches.length !== 1 || !input.allows(matches[0])) return null;
   const role = matches[0];
   const allowedMentions: GameRolePing["allowedMentions"] = { parse: [], roles: [role.id] };
   APPROVED_ROLE_MENTIONS.add(allowedMentions);

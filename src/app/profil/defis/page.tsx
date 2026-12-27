@@ -14,7 +14,7 @@ export const metadata = pageMetadata("Mes défis");
 
 const LINKS = [
   { href: "/tower", label: "The Tower", description: "Tes défis en cours et le tirage du jour." },
-  { href: "/tower/palmares", label: "Palmarès Tower", description: "Podium de la saison, classement des équipes et récapitulatif de la semaine." },
+  { href: "/tower/palmares", label: "Palmarès Tower", description: "Podium de la saison, classement des familles et récapitulatif de la semaine." },
   { href: "/equipes", label: "Mes familles", description: "Tes familles, leurs candidatures et leurs défis communs." },
 ];
 

@@ -39,6 +39,8 @@ import { resolveAppOrigin } from "@/lib/app-url";
 import { siteMetadata } from "@/lib/site-metadata";
 import { latestWhatsNewAt } from "@/lib/home-whats-new";
 import { wallClockNow } from "@/lib/wallclock";
+import { isReadOnlyMode } from "@/lib/read-only";
+import { ReadOnlyBanner } from "@/components/ReadOnlyBanner";
 
 const geistSans = DM_Sans({
   variable: "--font-geist-sans",
@@ -88,7 +90,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // affichés par-dessus l'écran de connexion après un déclenchement.
   const user = await getCurrentUser();
   const onboarding = user ? await getOnboardingProgress(user.id) : null;
-  if (user && onboarding && missingOnboardingSteps(onboarding).length) {
+  if (user && !isReadOnlyMode() && onboarding && missingOnboardingSteps(onboarding).length) {
     after(async () => {
       try { await enqueueOnboardingReminder(user.id); }
       catch (error) { logger.error("onboarding-reminder", error, { userId: user.id }); }
@@ -112,6 +114,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body className={`flex min-h-full flex-col bg-background text-foreground ${user ? "gn-authenticated" : ""} ${seasonalTheme ? `gn-theme-${seasonalTheme}` : ""}`}>
         <MotionConfig reducedMotion="user">
+          {/* En V6, la barre du haut est fixe et cacherait le bandeau : il s'affiche juste dessous, dans le contenu. */}
+          {isReadOnlyMode() && !(v6User && appearance) && <ReadOnlyBanner />}
           {/* C095 : la traduction passe par le bouton du navigateur ; ce garde évite le plantage React quand Google Traduction déplace les nœuds de texte. */}
           <TranslationGuard />
           <ServiceWorkerRegistration />
@@ -119,6 +123,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {skipLink && <SkipLink />}
           {v6User && appearance ? (
           <V6Frame user={v6User} appearance={appearance} whatsNewLatestAt={whatsNewLatestAt} footer={<LegalFooter raised />}>
+            {isReadOnlyMode() && <ReadOnlyBanner />}
             <PageTransition>{children}</PageTransition>
           </V6Frame>
           ) : (<>

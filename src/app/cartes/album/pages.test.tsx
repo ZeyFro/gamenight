@@ -37,7 +37,7 @@ it("l'album lit toujours les récompenses : c'est là qu'une récompense due est
 });
 
 it("jeu inconnu : page introuvable", async () => {
-  mocks.game.mockResolvedValue({ state: "ok", game: null, cards: [] });
+  mocks.game.mockResolvedValue({ state: "ok", game: null, cards: [], cardsAvailable: true });
   await expect(gamePage("inconnu")).rejects.toThrow("NOT_FOUND");
 });
 
@@ -65,7 +65,7 @@ describe("V6", () => {
 
   it("l'album ouvre un jeu et propose les autres ; une récompense due est toujours donnée", async () => {
     mocks.games.mockResolvedValue({ state: "ok", games: [game("a"), game("b")], overall: completion, missingExclusive: 0 });
-    mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [] });
+    mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [], cardsAvailable: true });
     const html = renderToString(await AlbumPage());
     expect(mocks.game).toHaveBeenCalledWith("a");
     expect(mocks.rewards).toHaveBeenCalledTimes(1);
@@ -75,7 +75,7 @@ describe("V6", () => {
 
   it("la page d'un jeu garde le choix des autres jeux", async () => {
     mocks.games.mockResolvedValue({ state: "ok", games: [game("a"), game("b")], overall: completion, missingExclusive: 0 });
-    mocks.game.mockResolvedValue({ state: "ok", game: game("b"), cards: [] });
+    mocks.game.mockResolvedValue({ state: "ok", game: game("b"), cards: [], cardsAvailable: true });
     const html = renderToString(await gamePage("b"));
     expect(html).toContain('href="/cartes/album/a"');
     expect(html).toContain("v6-album");
@@ -87,9 +87,31 @@ describe("V6", () => {
     expect(mocks.game).not.toHaveBeenCalled();
   });
 
+  it("éteinte, album vide : invite à ouvrir un booster seulement si une carte est tirable", async () => {
+    vi.stubEnv("V6_ENABLED", "");
+    const page = async (cardsAvailable: boolean) => {
+      mocks.games.mockResolvedValue({ state: "ok", games: [game("a")], overall: { ...completion, owned: 0 }, missingExclusive: 0, cardsAvailable });
+      return renderToString(await AlbumPage());
+    };
+    expect(await page(true)).toContain("ouvre un premier booster");
+    const none = await page(false);
+    expect(none).toContain("Ton album est vide pour l");
+    expect(none).not.toContain("Voir mes boosters");
+  });
+
+  it("éteinte, jeu sans carte possédée : « Voir mes boosters » seulement si une carte est tirable", async () => {
+    vi.stubEnv("V6_ENABLED", "");
+    const page = async (cardsAvailable: boolean) => {
+      mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [], cardsAvailable });
+      return renderToString(await gamePage("a"));
+    };
+    expect(await page(true)).toContain("Voir mes boosters");
+    expect(await page(false)).not.toContain("Voir mes boosters");
+  });
+
   it("éteinte : l'écran actuel", async () => {
     vi.stubEnv("V6_ENABLED", "");
-    mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [] });
+    mocks.game.mockResolvedValue({ state: "ok", game: game("a"), cards: [], cardsAvailable: true });
     expect(renderToString(await gamePage("a"))).not.toContain("v6-");
   });
 });

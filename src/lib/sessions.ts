@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { getProposalAvailability } from "@/lib/proposal-availability";
 import { wallClockNow } from "@/lib/wallclock";
+import { latestFinishableDate } from "@/lib/session-finish";
 import { getWeekStart } from "@/lib/calendar-dates";
 import { announceSessionResult } from "@/lib/discord-announce";
 import {
@@ -42,6 +43,7 @@ import { isVoicePresenceEnabled } from "@/lib/session-voice-config";
 import { isWithinDoneSessionHistoryWindow, isWithinHistoryWindow } from "@/lib/history-visibility";
 import type { PostToDiscordResult } from "@/lib/discord";
 import type { GroupAchievement, Prisma, Session, SessionStatus } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Bug remonté (production, après activation de `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`)
@@ -645,6 +647,7 @@ export async function chooseSessionGame(
  * `postToDiscord`.
  */
 export async function closeSessionIfDue(sessionId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // pause : la page se lit, l’échéance attend la reprise
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
     select: { status: true, date: true, votingDeadline: true },
@@ -685,7 +688,7 @@ export async function cancelSession(sessionId: string): Promise<void> {
       select: { announceViaBot: true, id: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     // stopAt = instant réel (comparé aux horodatages Gateway), pas l'heure murale de wallClockNow().
-    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "PURGE", new Date(), wallClockNow());
+    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "PURGE", new Date());
     if (updated.announceViaBot) {
       await enqueueSessionAnnounceUpdate(sessionId, tx);
     }
@@ -738,7 +741,7 @@ export async function cancelRecurringSessions(sessionId: string, userId: string)
       select: { id: true, announceViaBot: true, date: true, communityId: true, createdById: true, createdViaRoulette: true },
     });
     for (const session of canceled) {
-      if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, session.id, "PURGE", new Date(), wallClockNow());
+      if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, session.id, "PURGE", new Date());
       if (session.announceViaBot) await enqueueSessionAnnounceUpdate(session.id, tx);
     }
     return canceled;
@@ -777,11 +780,12 @@ export async function markSessionDone(
   const defaultCommunityId = await getDefaultCommunityId();
   const decided = await prisma.$transaction(async (tx) => {
     const result = await tx.session.updateMany({
-      where: { id: sessionId, status: "SCHEDULED" },
+      // Jamais une soirée prévue plus de 2 h plus tard : aucune récompense avant qu'elle ait pu avoir lieu.
+      where: { id: sessionId, status: "SCHEDULED", date: { lte: latestFinishableDate() } },
       data: { status: "DONE" },
     });
     if (result.count === 0) return null;
-    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "FINALIZE", new Date(), wallClockNow());
+    if (isVoicePresenceEnabled()) await requestSessionVoicePresenceStop(tx, sessionId, "FINALIZE", new Date());
 
     const updated = await tx.session.findUnique({
       where: { id: sessionId },

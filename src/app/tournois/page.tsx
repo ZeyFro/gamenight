@@ -128,7 +128,7 @@ export default async function TournoisPage({
                       )}
                       {t.teamSettings ? (
                         <p className="mt-1 text-xs text-muted">
-                          {t.teamEntries.length}/{t.teamSettings.maxTeams} équipes{t.teamSettings.roundRobin ? " · poule unique" : ""}
+                          {t.teamEntries.length}/{t.teamSettings.maxTeams} familles{t.teamSettings.roundRobin ? " · poule unique" : ""}
                         </p>
                       ) : !(t.status === "DONE" && (t.champion || t.championTeam)) ? (
                         <p className="mt-1 text-xs text-muted">{t.participants.length}/{t.maxPlayers} {plural(t.maxPlayers, "joueur")}</p>
