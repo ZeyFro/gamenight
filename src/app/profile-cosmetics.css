@@ -193,11 +193,33 @@
 .pc-banner-aurora { background-image: linear-gradient(120deg, #064e3b, #0e7490, #1e3a8a, #064e3b); }
 .pc-banner-nebula { background-image: linear-gradient(120deg, #3b0764, #831843, #1e1b4b, #3b0764); }
 .pc-banner-season { background-image: linear-gradient(120deg, #78350f, #b45309, #713f12, #78350f); }
-/* S01 : bannières de thème (une par saison et par année, couleurs du thème). */
-.pc-banner[class*="pc-theme-banniere-givre-"] { background-image: linear-gradient(120deg, #0c4a6e, #1e3a8a, #155e75, #0c4a6e); }
-.pc-banner[class*="pc-theme-banniere-floraison-"] { background-image: linear-gradient(120deg, #831843, #14532d, #9d174d, #831843); }
-.pc-banner[class*="pc-theme-banniere-solstice-"] { background-image: linear-gradient(120deg, #9a3412, #a16207, #7c2d12, #9a3412); }
-.pc-banner[class*="pc-theme-banniere-braise-"] { background-image: linear-gradient(120deg, #7f1d1d, #9a3412, #450a0a, #7f1d1d); }
+/* S01 : bannières de thème (une par saison et par année). Ici le ciel ; le décor est dessiné dans season-banner-art.tsx. */
+.pc-banner[class*="pc-theme-banniere-"] { position: relative; overflow: hidden; background-size: 100% 100%; animation: none; }
+.pc-banner[class*="pc-theme-banniere-givre-"] { background-image: linear-gradient(#06182f, #174a78 55%, #7fbbe0); }
+.pc-banner[class*="pc-theme-banniere-floraison-"] { background-image: linear-gradient(#35215c, #a8447e 55%, #ffb8a0); }
+.pc-banner[class*="pc-theme-banniere-solstice-"] { background-image: linear-gradient(#3b1760, #c92a2a 45%, #f76707 70%, #ffd43b); }
+.pc-banner[class*="pc-theme-banniere-braise-"] { background-image: linear-gradient(#0d0508, #3d0a0c 50%, #b83a0c); }
+.pc-scene { display: block; position: absolute; inset: 0; pointer-events: none; }
+.pc-scene > svg { position: absolute; display: block; left: 0; width: 100%; }
+.pc-scene > .pc-scene-air { top: 0; height: 100%; }
+.pc-scene > .pc-scene-ground { bottom: 0; height: 58%; }
+.pc-scene > .pc-scene-top { top: 0; height: 20%; max-height: 2.5rem; }
+.pc-scene > .pc-scene-corner { top: 0; width: 46%; height: 82%; max-height: 11rem; }
+.pc-scene > .pc-scene-right { left: auto; right: 0; }
+.pc-snow { animation: pc-snow var(--art-time) linear var(--art-lag) infinite; }
+.pc-petal { animation: pc-petal var(--art-time) linear var(--art-lag) infinite; }
+.pc-ember { animation: pc-ember var(--art-time) linear var(--art-lag) infinite; }
+.pc-glint { animation: pc-glint var(--art-time) ease-in-out var(--art-lag) infinite; }
+.pc-rays { animation: pc-spin 60s linear infinite; }
+.pc-blaze { transform-box: fill-box; transform-origin: bottom; animation: pc-blaze var(--art-time) ease-in-out var(--art-lag) infinite; }
+@keyframes pc-snow { 0% { opacity: 0; transform: translate(0, -24px); } 15%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, 40px); } }
+@keyframes pc-petal { 0% { opacity: 0; transform: translate(-18px, -20px) rotate(0); } 15%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(34px, 36px) rotate(220deg); } }
+@keyframes pc-ember { 0% { opacity: 0; transform: translate(0, 30px); } 20%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -36px); } }
+@keyframes pc-glint { 0%, 100% { opacity: 0.2; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes pc-blaze { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.94, 1.14); } }
+/* Le décor reste, immobile (la bannière peut être hors de .pc-root). */
+.pc-root[data-pc-effects="off"] .pc-scene * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .pc-scene * { animation: none !important; } }
 @keyframes pc-drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* ── Effets décoratifs : flammes et particules (couches non interactives) ──── */
@@ -277,7 +299,7 @@
 
 @media (forced-colors: active) {
   .pc-name { background: none !important; -webkit-text-fill-color: currentColor; color: CanvasText; forced-color-adjust: auto; }
-  .pc-frame, .pc-layer { display: none; }
+  .pc-frame, .pc-layer, .pc-scene { display: none; }
 }
 
 /* Carte d'identité : un effet (rafales, confettis, particules) ou la Salle des coffres passe derrière le texte. Chaque ligne

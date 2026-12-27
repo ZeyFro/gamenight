@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { IdentityBanner } from "@/components/app/IdentityBanner";
 import { TcgCard } from "@/components/cartes/TcgCard";
-import { ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
+import { BannerFx, ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
 import { ButtonLink } from "@/components/ui/Button";
 import { auraColor } from "@/lib/auras";
 import type { Identity } from "@/lib/identity";
@@ -48,7 +48,7 @@ export function V6Profile({ identity, xpLifetime, showcase, stats, topGames, rew
   return (
     <div className="v6-page">
       <ProfileCosmeticsRoot view={presentation} className="v6-cover-card">
-        <div className="v6-cover-back" aria-hidden="true">{!bannerUrl && presentation?.bannerFx && <div className={`pc-banner pc-${presentation.bannerFx.id} gn-identity-banner`} />}<IdentityBanner url={bannerUrl} still={stillBannerUrl} /></div>
+        <div className="v6-cover-back" aria-hidden="true">{!bannerUrl && presentation?.bannerFx && <BannerFx id={presentation.bannerFx.id} className="gn-identity-banner" />}<IdentityBanner url={bannerUrl} still={stillBannerUrl} /></div>
         <div className="gn-portrait v6-cover-portrait" style={color && !auraColor(frame) ? { "--accent": color } as React.CSSProperties : undefined}>
           {legacyFrame && <span aria-hidden="true" className={`pc-frame pc-${legacyFrame}`} />}
           <AuraPortrait src={avatar} photo={<V6PortraitPhoto src={avatar} name={name} size={118} />} name={name} size={118} auraId={frame} xpProgress={xp.fraction} reserveAura decorative />
