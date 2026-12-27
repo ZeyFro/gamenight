@@ -20,7 +20,7 @@ beforeEach(() => {
 describe("réparation des badges sans recréditer les gains existants", () => {
   it("répare seulement le crédit manquant du serveur courant", async () => {
     await checkSessionsCreatedBadges("user", "tower");
-    expect(awardXp).toHaveBeenCalledExactlyOnceWith("user", "tower", "BADGE_UNLOCKED", "missing", 10);
+    expect(awardXp).toHaveBeenCalledExactlyOnceWith("user", "tower", "BADGE_UNLOCKED", "missing", 10, { announceOnDiscord: false });
     expect(ledger).toHaveBeenCalledWith({ where: { communityId: "tower", userId: "user", reason: "BADGE_UNLOCKED", sourceId: { in: ["done", "missing"] } }, select: { sourceId: true } });
   });
   it("100 badges déjà récompensés : une lecture groupée et aucune attribution XP", async () => {
