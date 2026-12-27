@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** Réglages de l'ouverture des boosters, mémorisés sur l'appareil (`localStorage`). Cosmétiques : jamais envoyés au serveur. */
-export type BoosterPreference = "sound" | "shake";
+export type BoosterPreference = "sound" | "shake" | "anim";
 
 const EVENT = "gamenight:booster-preference-change";
 const storageKey = (name: BoosterPreference) => `gamenight:booster-${name}`;
