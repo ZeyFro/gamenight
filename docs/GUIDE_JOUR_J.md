@@ -13,7 +13,7 @@ Sauf mention contraire, les commandes se tapent dans un terminal de la VM Debian
 ## Ce qu'il faut savoir avant
 - **Ne crée pas `/opt/gn/GO`.** L'ancien démarrage automatique lancerait une deuxième application. Ce guide utilise `deploy/compose.yaml`.
 - Jamais deux bases qui écrivent : Vercel passe en lecture seule **avant** la copie finale, et y reste.
-- Neon n'est pas mis à jour après la bascule : le secours Vercel montre les données du jour J.
+- Après la bascule, Neon n'est plus la base du site : c'est la copie du secours. Tant que la dernière partie du guide n'est pas faite, elle garde les données du jour J.
 - La VM : **8 Go de RAM au moins** pour construire l'application (elle en a 18). La construction fixe elle-même la mémoire de Node à 4 Go.
 - Le cache de construction Docker grossit à chaque mise à jour : il a atteint 86 Go, rempli le disque et fait échouer la sauvegarde. L'étape 87 le limite à 10 Go.
 - Les parties 1 et 2 ne touchent pas à la production. La partie 3 se fait après le « GO » écrit de la session principale.
@@ -68,7 +68,7 @@ sudo git -C /opt/gn/depot pull --ff-only
 ls /opt/gn/depot/deploy
 ```
 
-**Tu dois voir :** `app-env.modele compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh restaurer.sh sauvegarde sauvegarde.sh sonde taches`.
+**Tu dois voir :** `app-env.modele cloudflare compose.yaml copie-base.sh essai-charge.mjs essai-restauration.sh lib-base.sh restaurer.sh sauvegarde sauvegarde.sh sonde taches`.
 
 **Si ça échoue :** un nom manque ou `No such file or directory` : le dossier n'est pas le bon ou pas à jour. Arrête-toi, ne continue pas.
 
@@ -761,6 +761,8 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop tunnel app
 
 ### 74. Réouvrir Vercel
 
+Si la copie vers le secours a été installée (étape 109), coupe-la d'abord : `sudo systemctl disable --now gamenight-copie-secours.timer`.
+
 Dans Vercel, **Settings > Environment Variables**, supprime `READ_ONLY_MODE`. Discord refuse l'adresse de Vercel tant qu'il est en pause.
 
 **Tu dois voir :** la variable absente de la liste.
@@ -831,7 +833,7 @@ sudo systemctl disable --now gamenight-sauvegarde.timer
 
 ### B. Après utilisation du serveur
 
-Revenir à Vercel ferait perdre tout ce qui a été écrit depuis la bascule, et aucun script ne recopie vers Neon. **Ne le fais pas seul.** Fige la situation avec les trois étapes ci-dessous, puis appelle la session principale.
+Revenir à Vercel ferait perdre tout ce qui a été écrit depuis la bascule, et aucun script ne recopie vers Neon. **Ne le fais pas seul.** Si la copie vers le secours est installée, coupe-la d'abord : `sudo systemctl disable --now gamenight-copie-secours.timer`. Fige la situation avec les trois étapes ci-dessous, puis appelle la session principale.
 
 ### 82. Ouvrir les réglages
 
@@ -1050,3 +1052,203 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
 **Tu dois voir :** `Started`. Ce qui a été écrit après la sauvegarde choisie est perdu : préviens le groupe.
 
 **Si ça échoue :** le site ne répond pas après 2 minutes : lis le journal (étape 32) et envoie-le à Claude.
+
+## Plus tard : la bascule automatique vers Vercel
+
+Seulement quand le serveur maison tourne bien depuis quelques jours. Ce qu'elle fait et ses limites : [BASCULE_CLOUDFLARE.md](BASCULE_CLOUDFLARE.md). Pour l'éteindre à tout moment : supprime la route, ou mets `BASCULE_ENABLED` à `false`.
+
+### 103. Vérifier la pause de Vercel
+
+```sh
+curl -sI https://ADRESSE.vercel.app/favicon.ico
+```
+
+**Tu dois voir :** une ligne `x-gn-lecture-seule: 1`. Remplace `ADRESSE.vercel.app` par l'adresse Vercel du site.
+
+**Si ça échoue :** pas cette ligne : `READ_ONLY_MODE=true` manque sur Vercel, ou Vercel n'a pas été redéployé depuis. Arrête-toi : la bascule n'enverrait rien à Vercel.
+
+Avant le Worker, le serveur doit recopier sa base vers le secours : sans cela, un compte supprimé ou exclu y resterait, et la bascule n'en montre aucune page. **Cette copie efface puis remplace la base de Neon** ; à ne faire qu'après le jour J, avec Vercel en pause.
+
+### 104. Créer le fichier du secours
+
+```sh
+sudo sh -c 'set -C; umask 077; : > /opt/gn/secours.env'
+```
+
+**Tu dois voir :** rien. `cannot create … File exists` : il existe déjà, garde-le.
+
+**Si ça échoue :** `Permission denied` : tu as oublié `sudo`. Relance la commande entière.
+
+### 105. Y mettre les deux adresses
+
+Deux lignes : `SECOURS_URL=` suivi de l'adresse `https://….vercel.app`, et `SECOURS_DATABASE_URL=` suivi, entre apostrophes, de l'adresse **directe** de Neon (**Connect**, **Connection pooling** décoché).
+
+```sh
+sudo nano /opt/gn/secours.env
+```
+
+**Tu dois voir :** l'éditeur, puis les deux lignes enregistrées.
+
+**Si ça échoue :** l'adresse contient `-pooler` : décoche **Connection pooling** dans Neon et recopie-la.
+
+### 106. Demander la phrase de confirmation
+
+```sh
+sudo bash /opt/gn/depot/deploy/copie-secours.sh --premiere
+```
+
+**Tu dois voir :** `REFUS : confirmation attendue : --confirmation="ECRASER …/…"`. Rien n'a été écrit. Vérifie que l'adresse affichée est bien celle de Neon.
+
+**Si ça échoue :** `n'annonce pas la lecture seule` : refais l'étape 103. Autre `REFUS` : envoie-le à Claude.
+
+### 107. Faire la première copie
+
+Recopie la phrase exacte affichée à l'étape précédente à la place de `HOTE/BASE`.
+
+```sh
+sudo bash /opt/gn/depot/deploy/copie-secours.sh --premiere --confirmation="ECRASER HOTE/BASE"
+```
+
+**Tu dois voir :** `SECOURS À JOUR`, avec le nombre de comptes.
+
+**Si ça échoue :** ne continue pas : sans cette copie la bascule reste en pause. Envoie le message à Claude.
+
+### 108. Installer la copie automatique
+
+```sh
+sudo install -m 644 /opt/gn/depot/deploy/secours/gamenight-copie-secours.service /opt/gn/depot/deploy/secours/gamenight-copie-secours.timer /etc/systemd/system/
+```
+
+**Tu dois voir :** rien.
+
+**Si ça échoue :** `No such file` : mets le code à jour (étape 4).
+
+### 109. Activer la copie automatique
+
+```sh
+sudo systemctl enable --now gamenight-copie-secours.timer
+```
+
+**Tu dois voir :** `Created symlink …`.
+
+**Si ça échoue :** `does not exist` : refais l'étape 108, puis `sudo systemctl daemon-reload`.
+
+### 110. Vérifier ce que le secours annonce
+
+```sh
+sudo bash /opt/gn/depot/deploy/copie-secours.sh --verifier
+```
+
+**Tu dois voir :** `{"copie":"…"}` avec la date de l'étape 107 ou plus récente (heure UTC).
+
+**Si ça échoue :** `{"copie":null}` ou une erreur `401`/`503` (le `HEALTH_CHECK_SECRET` de `/opt/gn/app.env` doit être celui de Vercel) ou `404` : Vercel n'a pas la dernière version ou la copie a échoué. Arrête-toi.
+
+### 111. Créer le Worker
+
+Dans Cloudflare, **Workers & Pages > Create**, choisis le Worker de départ, nomme-le `gamenight-bascule` et clique sur **Deploy**.
+
+**Tu dois voir :** le Worker dans la liste.
+
+**Si ça échoue :** le menu a changé de nom : décris à Claude ce que tu vois.
+
+### 112. Afficher le code à coller
+
+```sh
+cat /opt/gn/depot/deploy/cloudflare/bascule.js
+```
+
+**Tu dois voir :** le code, qui commence par `// Bascule automatique`. Copie-le en entier.
+
+**Si ça échoue :** `No such file` : mets le code à jour (étape 4).
+
+### 113. Coller le code
+
+Dans le Worker, **Edit code** : remplace tout par le code copié, puis **Deploy**.
+
+**Tu dois voir :** le déploiement réussi, sans erreur rouge.
+
+**Si ça échoue :** une erreur s'affiche : copie-la à Claude, n'ajoute aucune route.
+
+### 114. Donner l'adresse de secours
+
+Dans le Worker, **Settings > Variables**, ajoute `SECOURS_URL` avec l'adresse `https://….vercel.app`, puis `HEALTH_CHECK_SECRET` en type **Secret**, avec la même valeur que sur Vercel.
+
+**Tu dois voir :** les deux variables dans la liste.
+
+**Si ça échoue :** tu ne connais pas l'adresse : elle est dans Vercel, onglet **Domains**.
+
+### 115. Allumer la bascule
+
+Au même endroit, ajoute `BASCULE_ENABLED` = `true`, puis enregistre.
+
+**Tu dois voir :** les trois variables dans la liste.
+
+**Si ça échoue :** la valeur doit être exactement `true`, en minuscules.
+
+### 116. Brancher le Worker sur le domaine
+
+Dans le Worker, **Settings > Domains & Routes**, ajoute la route `TON_DOMAINE/*` et choisis **Fail open**.
+
+**Tu dois voir :** la route dans la liste.
+
+**Si ça échoue :** le site ne répond plus : supprime la route, il revient comme avant.
+
+### 117. Vérifier que rien n'a changé
+
+```sh
+curl -sI https://TON_DOMAINE/
+```
+
+**Tu dois voir :** `HTTP/2 200`, sans ligne `x-gn-secours`.
+
+**Si ça échoue :** une ligne `x-gn-secours` : le serveur maison n'est pas joint. Supprime la route et préviens Claude.
+
+### 118. Simuler une panne
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml stop app
+```
+
+**Tu dois voir :** `Stopped`.
+
+**Si ça échoue :** le conteneur ne s'arrête pas : attends une minute et relance.
+
+### 119. Vérifier le secours
+
+```sh
+curl -sI https://TON_DOMAINE/
+```
+
+**Tu dois voir :** `x-gn-secours: vercel`.
+
+**Si ça échoue :** une erreur `502` ou `530` sans cette ligne : vérifie les variables et la route, puis redémarre l'application (étape suivante).
+
+### 120. Vérifier que la surveillance voit la panne
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://TON_DOMAINE/api/health
+```
+
+**Tu dois voir :** `502`, `503` ou `530` : surtout pas `200`.
+
+**Si ça échoue :** `200` : supprime la route et préviens Claude.
+
+### 121. Rallumer le serveur
+
+```sh
+sudo docker compose -f /opt/gn/depot/deploy/compose.yaml up -d app
+```
+
+**Tu dois voir :** `Started`.
+
+**Si ça échoue :** `error` : lis le journal (étape 32).
+
+### 122. Vérifier le retour
+
+```sh
+curl -sI https://TON_DOMAINE/
+```
+
+**Tu dois voir :** après une minute, `HTTP/2 200` sans ligne `x-gn-secours`.
+
+**Si ça échoue :** toujours `x-gn-secours` après 3 minutes : supprime la route (le site revient sur le serveur maison) et préviens Claude.
