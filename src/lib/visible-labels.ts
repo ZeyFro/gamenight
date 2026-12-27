@@ -25,6 +25,8 @@ const BADGE_LABELS: Record<string, string> = {
   // `Badge.name` en base — aucune migration de données, aucun renommage du seed.
   "First Blood": "Première soirée",
   GOAT: "Légende",
+  // 100 soirées : « LÉGENDE » se confondait avec « Légende » (50). La clé `Badge.name` ne change pas.
+  LÉGENDE: "Immortel",
   Challenger: "As des défis",
   "High Roller": "Gros parieur",
   "All In": "Tapis",
