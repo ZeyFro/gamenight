@@ -48,7 +48,7 @@ describe("V6Shell", () => {
 
   it("photo du menu : initiale si elle manque, version fixe si les animations sont réduites", () => {
     const me = (avatar: string | null) => { const html = render({ identity: { ...props.identity, avatar } }); return html.slice(html.indexOf("v6-side-me")).split("</a>")[0]; };
-    expect(me(null)).toContain(">J</div>");
+    expect(me(null)).toContain(">J</span>");
     const animated = decodeURIComponent(me("https://cdn.discordapp.com/avatars/1/a_2.gif"));
     expect(animated).toMatch(/<source[^>]*prefers-reduced-motion: reduce[^>]*a_2\.png/);
     expect(animated).toMatch(/<img[^>]*a_2\.gif/);
