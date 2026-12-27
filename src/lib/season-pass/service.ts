@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { isMemberOfCommunity } from "@/lib/community-isolation";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
+import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { creditBoosterInTx } from "@/lib/tcg/booster-service";
 import { isTcgEnabled } from "@/lib/tcg/config";
 import { addFragments } from "@/lib/tcg/duplicate-service";
@@ -10,8 +11,8 @@ import { awardXp } from "@/lib/xp-actions";
 import { readSeasonPassActivity } from "./activity";
 import { isSeasonPassEnabled } from "./config";
 import {
-  isGrantable, NO_ACTIVITY, pointsPerTier, reachedTier, rewardOfTier, seasonPassPoints, seasonPassTiers,
-  type GrantableReward, type SeasonPassActivity, type SeasonPassTierView,
+  isGrantable, NO_ACTIVITY, pointsPerTier, reachedTier, rewardOfTier, SEASON_PASS_REWARDS, seasonPassPoints, seasonPassRewards, seasonPassTiers,
+  type GrantableReward, type SeasonPassActivity, type SeasonPassReward, type SeasonPassTierView,
 } from "./rules";
 
 /**
@@ -36,6 +37,11 @@ export type SeasonPassScreen =
       tiers: SeasonPassTierView[];
     };
 
+/** Récompenses de la saison. Personnalisation du profil éteinte : un cosmétique ne pourrait pas être porté, sa place reste donc bloquée. */
+export function openSeasonPassRewards(season: Pick<TowerSchoolSeason, "name">): readonly SeasonPassReward[] {
+  return isProfileCustomizationEnabled() ? seasonPassRewards(season) : SEASON_PASS_REWARDS;
+}
+
 async function memberActivity({ userId, communityId }: SeasonPassMember, season: TowerSchoolSeason): Promise<SeasonPassActivity> {
   return (await readSeasonPassActivity(communityId, season, userId)).get(userId) ?? NO_ACTIVITY;
 }
@@ -58,7 +64,7 @@ export async function readSeasonPass(member: SeasonPassMember, now: Date = new D
     points,
     tier: reachedTier(points, perTier),
     activity,
-    tiers: seasonPassTiers(points, perTier, new Set(claims.map(({ tier }) => tier)), isTcgEnabled()),
+    tiers: seasonPassTiers(points, perTier, new Set(claims.map(({ tier }) => tier)), isTcgEnabled(), openSeasonPassRewards(season)),
   };
 }
 
@@ -67,7 +73,7 @@ export type GrantTierStatus = "claimed" | "already_claimed" | "not_member";
 /**
  * Donne la récompense d'un palier, une seule fois (clé unique de `SeasonPassClaim`). L'appelant a vérifié les points.
  *
- * Boosters et fragments : dans la transaction du registre. XP : `awardXp` a sa propre transaction, elle passe donc AVANT, avec sa propre clé
+ * Boosters, fragments et cosmétiques : dans la transaction du registre. XP : `awardXp` a sa propre transaction, elle passe donc AVANT, avec sa propre clé
  * unique ; une coupure entre les deux se rattrape au passage suivant, sans double gain.
  */
 export async function grantTier(
@@ -85,7 +91,7 @@ export async function grantTier(
     if (reward.kind === "XP" && (await scopedDb.xpEvent.count({ where: { communityId, userId, reason: "SEASON_PASS", sourceId } })) === 0) return "not_member";
     const { count } = await scopedDb.seasonPassClaim.createMany({
       data: [{
-        communityId, userId, seasonStartAt: season.startAt, tier, kind: reward.kind, amount: reward.amount,
+        communityId, userId, seasonStartAt: season.startAt, tier, kind: reward.kind, amount: reward.kind === "COSMETIC" ? 1 : reward.amount,
         rarity: reward.kind === "FRAGMENTS" ? reward.rarity : null, automatic,
       }],
       skipDuplicates: true,
@@ -93,23 +99,27 @@ export async function grantTier(
     if (count === 0) return "already_claimed";
     if (reward.kind === "BOOSTER") await creditBoosterInTx(tx, communityId, userId, "SEASON_PASS", sourceId, now);
     if (reward.kind === "FRAGMENTS") await addFragments(tx, communityId, userId, reward.rarity, reward.amount);
+    // Même droit que les objets gagnés ailleurs ; une ligne déjà là (révoquée comprise) n'est jamais réécrite.
+    if (reward.kind === "COSMETIC") await scopedDb.profileEntitlement.createMany({
+      data: [{ communityId, userId, key: reward.itemId, source: "EARNED", reason: `pass de saison, palier ${tier}`, startsAt: now }], skipDuplicates: true,
+    });
     return "claimed";
   }, { timeout: 15_000, maxWait: 10_000 });
 }
 
 export type ClaimTierResult =
   | { status: "claimed"; reward: GrantableReward }
-  /** `locked` : pas assez de points. `blocked` : cosmétique pas encore validé, ou jeu de cartes fermé. */
+  /** `locked` : pas assez de points. `blocked` : cosmétique pas encore choisi, personnalisation éteinte, ou jeu de cartes fermé. */
   | { status: "disabled" | "invalid" | "locked" | "blocked" | "already_claimed" | "not_member" };
 
 /** Récupère un palier de la saison EN COURS. Une saison finie est distribuée par `settleSeasonPasses`. */
 export async function claimSeasonPassTier(member: SeasonPassMember, tier: number, now: Date = new Date()): Promise<ClaimTierResult> {
   if (!isSeasonPassEnabled()) return { status: "disabled" };
-  const reward = rewardOfTier(tier);
+  const season = getTowerSchoolSeason(now);
+  const reward = rewardOfTier(tier, openSeasonPassRewards(season));
   if (!reward) return { status: "invalid" };
   if (!isGrantable(reward, isTcgEnabled())) return { status: "blocked" };
   if (!(await isMemberOfCommunity(member.userId, member.communityId))) return { status: "not_member" };
-  const season = getTowerSchoolSeason(now);
   if (tier > reachedTier(seasonPassPoints(await memberActivity(member, season)), pointsPerTier(season))) return { status: "locked" };
   const status = await grantTier(member, season, tier, reward, { automatic: false, now });
   return status === "claimed" ? { status, reward } : { status };
