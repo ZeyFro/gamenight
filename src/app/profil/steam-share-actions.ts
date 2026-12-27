@@ -11,8 +11,9 @@ import { canAskSteamShare, isSteamSharePromptEnabled, steamShareBenefits } from 
 
 /** R06 : chaque action relit l'interrupteur et ne touche que le compte de la session (aucun argument d'identité). */
 async function askableUser() {
-  if (!isSteamSharePromptEnabled()) return null;
+  // La session est lue en premier : c’est elle qui arrête une action pendant la pause, interrupteur allumé ou non.
   const user = await getCurrentUser();
+  if (!isSteamSharePromptEnabled()) return null;
   return user && canAskSteamShare(user) ? user : null;
 }
 
@@ -33,8 +34,8 @@ export async function claimSteamSharePrompt() {
 
 /** « Partager mon activité » (même effet que le réglage du profil) ou « Non merci » (plus jamais redemandé). */
 export async function answerSteamShare(choice: "share" | "refuse"): Promise<boolean> {
-  if (choice !== "share" && choice !== "refuse") return false;
   const user = await askableUser();
+  if (choice !== "share" && choice !== "refuse") return false;
   if (!user || !checkRateLimit(user.id, "answerSteamShare")) return false;
   if (choice === "share" && !user.steamPublic) return false;
   await prisma.user.update({
