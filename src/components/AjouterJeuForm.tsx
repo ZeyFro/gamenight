@@ -76,7 +76,7 @@ export function AjouterJeuForm({ initialName }: { initialName?: string }) {
                 setSelected(null);
               }}
               placeholder="ex. Minecraft, Valheim, ATM11…"
-              className="flex-1 rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground placeholder:text-faint focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             />
             <button
               type="button"
