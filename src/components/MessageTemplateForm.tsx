@@ -8,7 +8,7 @@ import {
   CATEGORY_VARIABLES,
   findInvalidCategoryVariables,
   variablesForCategories,
-} from "@/lib/message-templates";
+} from "@/lib/message-template-rules";
 import type { MessageCategory } from "@prisma/client";
 
 /**
