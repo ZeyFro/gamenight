@@ -216,7 +216,7 @@ Clique une vignette pour l'ouvrir en grand.
 
 <a href="51-nouveautes-annonce-390-clair.jpg"><img src="51-nouveautes-annonce-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="51-nouveautes-annonce-390-sombre.jpg"><img src="51-nouveautes-annonce-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="51-nouveautes-annonce-1440-clair.jpg"><img src="51-nouveautes-annonce-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="51-nouveautes-annonce-1440-sombre.jpg"><img src="51-nouveautes-annonce-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
-## 52. Guide : les textes et l’ordre des sections : oui / non
+## 52. Guide : plus court, classé par ce que tu veux faire : oui / non
 
 <a href="52-guide-390-clair.jpg"><img src="52-guide-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="52-guide-390-sombre.jpg"><img src="52-guide-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="52-guide-1440-clair.jpg"><img src="52-guide-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="52-guide-1440-sombre.jpg"><img src="52-guide-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
