@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   support: vi.fn(async (): Promise<{ roleId: string } | null> => null),
   teams: vi.fn(async (): Promise<Array<{ roleId: string }>> => []),
   list: vi.fn(),
+  requests: vi.fn(async (): Promise<Array<{ roleId: string }>> => []),
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -23,6 +24,7 @@ vi.mock("@/lib/community-scoped-client", () => ({
   scopedPrismaForCommunityId: async () => ({
     boosterSupportSpace: { findFirst: mocks.support },
     discordTeamSpace: { findMany: mocks.teams },
+    discordRoleRequest: { findMany: mocks.requests },
   }),
 }));
 
@@ -63,6 +65,8 @@ beforeEach(() => {
   mocks.gameFindMany.mockResolvedValue([...RESERVED, "Valheim", "Hades II", "Le Trône"].map((name) => ({ name })));
   mocks.support.mockResolvedValue(null);
   mocks.teams.mockResolvedValue([]);
+  mocks.requests.mockResolvedValue([]);
+  mocks.communityFindFirst.mockResolvedValue({ id: "community-1", gameRoleIds: [game.id] });
   vi.stubEnv("DISCORD_BOT_TOKEN", "bot-token");
   vi.stubEnv("DISCORD_CLIENT_ID", APP);
   vi.stubEnv("DISCORD_ROLE_COMMAND_ENABLED", "true");
@@ -117,11 +121,22 @@ describe("/role : rôles de rang, de grade et de prestige (#1098, #1099)", () =>
     expect(writes).toEqual([]);
   });
 
-  it("attribue un rôle du catalogue, coché par l'administration, ou rangé sous « ━━ JEUX ━━ »", async () => {
+  it("la portée se limite à la liste, au séparateur et aux rôles créés par /role", async () => {
     expect(await run("attribuer", "Valheim")).toContain("✅");
+    writes = [];
+    guildRoles = [bot, team];
+    for (const sub of ["attribuer", "creer"] as const) expect(await run(sub, team.name)).not.toContain("✅");
+    memberRoles = [team.id];
+    expect(await run("retirer", team.name)).not.toContain("✅");
+    expect(await run("chercher", team.name)).not.toContain("jeu:");
+    expect(writes).toEqual([]);
+    memberRoles = [];
+    mocks.requests.mockResolvedValue([{ roleId: team.id }]);
+    expect(await run("attribuer", team.name)).toContain("✅");
     guildRoles = [bot, unknown];
-    mocks.communityFindFirst.mockResolvedValueOnce({ id: "community-1", gameRoleIds: [] }).mockResolvedValueOnce({ id: "community-1", gameRoleIds: [unknown.id] });
+    mocks.communityFindFirst.mockResolvedValue({ id: "community-1", gameRoleIds: [unknown.id] });
     expect(await run("attribuer", "Cercle secret")).toContain("✅");
+    mocks.communityFindFirst.mockResolvedValue({ id: "community-1", gameRoleIds: [] });
     guildRoles = [bot, { ...unknown, position: 5 }, { id: id(61), name: "━━ JEUX ━━", position: 6, permissions: "0", managed: false }];
     expect(await run("attribuer", "Cercle secret")).toContain("✅");
   });

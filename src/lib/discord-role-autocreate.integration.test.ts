@@ -55,6 +55,15 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — demandes de rôle Dis
     expect(resolution).toEqual({ eligible: true, action: { kind: "create_game_role", requestId: row.id, communityId } });
   });
 
+  it("garde les rôles créés par la commande, par serveur", async () => {
+    const { createdGameRoleIds, recordCreatedGameRole } = await import("./discord-role-created");
+    const input = { guildId: GUILD, discordId: PLAYER, name: "Valheim", roleId: "300000000000000001" };
+    await Promise.all([recordCreatedGameRole(input), recordCreatedGameRole(input)]);
+    await request("Deep Rock Galactic", OTHER);
+    expect(await createdGameRoleIds(communityId, GUILD)).toEqual(["300000000000000001"]);
+    expect(await createdGameRoleIds(communityId, "100000000000000099")).toEqual([]);
+  });
+
   it("un joueur ne crée qu'un rôle par semaine, même sous deux demandes simultanées", async () => {
     const results = await Promise.all([request("Valheim"), request("Halo Infinite")]);
     expect(results.filter((result) => result.status === "queued")).toHaveLength(1);
