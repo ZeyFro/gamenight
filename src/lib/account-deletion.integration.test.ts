@@ -289,6 +289,31 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
     expect(await db.accountDeletionLog.count()).toBe(0);
   });
 
+  it("base pas encore migrée (une table manque) : refus AVANT de toucher aux fichiers, rien ne change", async () => {
+    // Une table effacée par la transaction : sans contrôle préalable, l'erreur arrivait après la suppression des fichiers.
+    await db.$executeRawUnsafe('ALTER TABLE "UserGame" RENAME TO "UserGame_absente"');
+    try {
+      await expect(api.deleteAccount(ids.alice, { blobOps })).rejects.toBeInstanceOf(api.AccountSchemaOutdatedError);
+    } finally {
+      await db.$executeRawUnsafe('ALTER TABLE "UserGame_absente" RENAME TO "UserGame"');
+    }
+    expect(blobOps.deletePublic).not.toHaveBeenCalled();
+    expect(blobOps.deletePrivate).not.toHaveBeenCalled();
+    expect((await db.user.findUniqueOrThrow({ where: { id: ids.alice } })).discordId).toBe(ALICE.discordId);
+    expect(await db.accountDeletionLog.count()).toBe(0);
+  });
+
+  it("efface le pseudo des idées des autres, même dans un texte déjà à sa longueur maximale", async () => {
+    const full = (size: number) => `${ALICE.discordName} a raison `.padEnd(size, "!");
+    const idea = await db.idea.create({ data: { communityId: ids.A, authorId: ids.bob, title: full(80), body: full(500), status: "REFUSED", refusalReason: full(300) } });
+    expect(await api.deleteAccount(ids.alice, { blobOps })).toMatchObject({ status: "deleted" });
+    const after = await db.idea.findUniqueOrThrow({ where: { id: idea.id } });
+    for (const [text, size] of [[after.title, 80], [after.body, 500], [after.refusalReason!, 300]] as const) {
+      expect(text).toMatch(/^Ancien membre a raison /);
+      expect(text).toHaveLength(size);
+    }
+  });
+
   it("conserve les contenus collectifs sans lien identifiant et efface le pseudo de leurs textes", async () => {
     await api.deleteAccount(ids.alice, { blobOps });
     expect(await db.session.findUnique({ where: { id: ids.s1 } })).toMatchObject({ createdById: ids.alice });
@@ -351,6 +376,41 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
 
     await db.membership.update({ where: { communityId_userId: { communityId: ids.A, userId: ids.alice } }, data: { role: "OWNER" } });
     expect((await api.deleteAccount(ids.bob, { blobOps })).status).toBe("deleted");
+  });
+
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
+  const makeAliceOwner = () => db.membership.update({ where: { communityId_userId: { communityId: ids.A, userId: ids.alice } }, data: { role: "OWNER" } });
+
+  it("deux propriétaires qui se suppriment ensemble : le refusé ne perd aucun fichier (#1153)", async () => {
+    await makeAliceOwner();
+    blobOps.deletePrivate.mockImplementation(pause);
+    const results = await Promise.all([api.deleteAccount(ids.alice, { blobOps }), api.deleteAccount(ids.bob, { blobOps })]);
+    expect(results.map(({ status }) => status).toSorted()).toEqual(["deleted", "refused"]);
+    expect(blobOps.deletePrivate).toHaveBeenCalledTimes(1);
+    expect(blobOps.deletePublic).toHaveBeenCalledTimes(1);
+  });
+
+  it("l'autre propriétaire ne peut pas partir pendant l'effacement des fichiers (#1153)", async () => {
+    await makeAliceOwner();
+    let left = false;
+    let leftDuringFiles: boolean | undefined;
+    let leaving: Promise<unknown> = Promise.resolve();
+    blobOps.deletePrivate.mockImplementation(async () => {
+      leaving = db.membership.update({ where: { communityId_userId: { communityId: ids.A, userId: ids.alice } }, data: { status: "LEFT" } }).then(() => { left = true; });
+      await pause();
+      leftDuringFiles = left;
+    });
+    expect((await api.deleteAccount(ids.bob, { blobOps })).status).toBe("deleted");
+    await leaving;
+    expect(leftDuringFiles).toBe(false);
+  });
+
+  it("double envoi : une seule ligne au journal, les fichiers effacés une seule fois (#1153)", async () => {
+    blobOps.deletePrivate.mockImplementation(pause);
+    const results = await Promise.all([api.deleteAccount(ids.alice, { blobOps }), api.deleteAccount(ids.alice, { blobOps })]);
+    expect(results.map(({ status }) => status).toSorted()).toEqual(["already_deleted", "deleted"]);
+    expect(await db.accountDeletionLog.count()).toBe(1);
+    expect(blobOps.deletePrivate).toHaveBeenCalledTimes(1);
   });
 
   it("un OWNER qui n'est plus actif ne compte pas comme successeur", async () => {
