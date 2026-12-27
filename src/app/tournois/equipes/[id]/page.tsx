@@ -52,7 +52,7 @@ export default async function TeamTournamentPage({ params, searchParams }: { par
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <Link href="/tournois/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Tournois de familles</Link>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">{view.name}{view.settings.isPrivate ? " 🔒" : ""}</h1>
@@ -125,6 +125,6 @@ export default async function TeamTournamentPage({ params, searchParams }: { par
           </Card>;
         })}
       </section>}
-    </main>
+    </div>
   );
 }

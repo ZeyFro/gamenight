@@ -43,14 +43,15 @@ export function Avatar({
     );
   }
 
+  // `span` : l’avatar s’affiche aussi dans un `<p>`, où un `div` casse l’hydratation (#1239).
   return (
-    <div
+    <span
       style={{ width: size, height: size, ...ringStyle }}
       title={alt}
       aria-hidden="true"
       className={`flex shrink-0 items-center justify-center rounded-full bg-surface-hover text-xs font-semibold text-muted ${className}`}
     >
       {alt.slice(0, 1).toUpperCase()}
-    </div>
+    </span>
   );
 }

@@ -7,7 +7,7 @@ import { getTonightBoard } from "@/lib/tonight";
 import { uniqueGameOptions } from "@/lib/game-search";
 import { TONIGHT_MAX_GAMES, TONIGHT_NOTE_MAX_LENGTH, instantSessionPrefillHref, isTonightEnabled } from "@/lib/tonight-rules";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
-import { Button } from "@/components/ui/Button";
+import { Button, SubmitButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { pageMetadata } from "@/lib/page-title";
@@ -33,11 +33,11 @@ export default async function TonightPage({
   const communityId = await getPlayerClassifiedCommunityId(user.id);
   if (!communityId) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="text-xl font-semibold text-foreground">🌙 Qui joue ce soir ?</h1>
         <Card className="text-sm text-muted">{ERRORS.unavailable}</Card>
         <Link href="/jouer-maintenant" className="text-sm font-medium text-accent">Jouer maintenant →</Link>
-      </main>
+      </div>
     );
   }
 
@@ -54,7 +54,7 @@ export default async function TonightPage({
   const games = uniqueGameOptions(gamesRaw);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <div>
         <h1 className="text-xl font-semibold text-foreground sm:text-2xl">🌙 Qui joue ce soir ?</h1>
         <p className="mt-1 text-sm text-muted">
@@ -90,7 +90,7 @@ export default async function TonightPage({
         {board.myGames.length > 0 && (
           <form action={clearTonightAction} className="mt-3 flex items-center justify-between gap-3 text-sm text-muted">
             <span>Tu es dispo pour : {board.myGames.join(", ")}</span>
-            <button type="submit" className="text-xs text-destructive underline">Je ne suis plus dispo</button>
+            <SubmitButton className="text-xs text-destructive underline">Je ne suis plus dispo</SubmitButton>
           </form>
         )}
       </Card>
@@ -158,6 +158,6 @@ export default async function TonightPage({
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }

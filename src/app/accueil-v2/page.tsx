@@ -101,7 +101,7 @@ export default async function AccueilV2Page() {
                     <div className="relative flex items-start justify-between gap-3 p-6 sm:p-8">
                       <div className="min-w-0">
                         <p className="text-sm text-muted">Prochaine soirée</p>
-                        <p className="mt-2 text-2xl font-semibold capitalize leading-tight text-foreground sm:text-3xl">
+                        <p className="mt-2 text-2xl font-semibold first-letter:uppercase leading-tight text-foreground sm:text-3xl">
                           {formatDateTimeFr(d.nextSession.date)}
                         </p>
                         <p className="mt-2 truncate text-base text-foreground">

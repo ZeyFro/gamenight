@@ -105,7 +105,7 @@ export default async function ProfilHistoriquePage() {
             <Card className="card-glow flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-medium text-foreground">{row.gameName}</p>
-                <p className="text-xs text-muted capitalize">{formatDateTimeFr(row.date)}</p>
+                <p className="text-xs text-muted first-letter:uppercase">{formatDateTimeFr(row.date)}</p>
               </div>
               {row.placement && <Badge tone="accent">{PLACEMENT_LABELS[row.placement]}</Badge>}
             </Card>

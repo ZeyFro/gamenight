@@ -93,6 +93,24 @@ describe.skipIf(!TEST_DATABASE_URL)("tournois par équipes inscrites : PostgreSQ
     await db.rateLimitWindow.deleteMany({ where: { key: `dailyCreateTournament:${ids.org}` } });
   });
 
+  it("double envoi de la même tentative (#1201) : un seul tournoi et une seule création décomptée", async () => {
+    const input = { name: "Coupe Melah", gameId: ids.game, maxTeams: 2, isPrivate: false, registrationClosesAt: null };
+    const key = `double-clic-${ids.org}`;
+    const [first, second] = await Promise.all([
+      tt.createTeamTournament(ids.org, ids.community, input, key),
+      tt.createTeamTournament(ids.org, ids.community, input, key),
+    ]);
+    expect(first).toEqual({ result: "created", tournamentId: expect.any(String) });
+    expect(second).toEqual(first);
+    expect(await db.tournament.count()).toBe(1);
+    expect((await db.rateLimitWindow.findFirstOrThrow({ where: { key: `dailyCreateTournament:${ids.org}` } })).count).toBe(1);
+    // Un refus ne garde aucun reçu : la même clé sert encore après correction.
+    const retry = `refus-${ids.org}`;
+    expect(await tt.createTeamTournament(ids.org, ids.community, { ...input, gameId: "inconnu" }, retry)).toEqual({ result: "invalid_game" });
+    expect(await tt.createTeamTournament(ids.org, ids.community, input, retry)).toMatchObject({ result: "created" });
+    await db.rateLimitWindow.deleteMany({ where: { key: `dailyCreateTournament:${ids.org}` } });
+  });
+
   it("deux équipes : lancement à la dernière place, confirmation par les deux capitaines, victoire et XP existants", async () => {
     await create(2);
     expect(await enter("A", "a2")).toBe("forbidden");

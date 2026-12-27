@@ -66,6 +66,13 @@ export function InstantSessionDetail({
   localGames: LocalGameOption[];
 }) {
   const [view, setView] = useState(initialView);
+  // Une action (« Terminer », « Changer de jeu »…) revalide la page : la vue reçue du serveur remplace la copie locale,
+  // sans attendre la relecture des 30 s.
+  const [serverView, setServerView] = useState(initialView);
+  if (serverView !== initialView) {
+    setServerView(initialView);
+    setView(initialView);
+  }
   const [pollError, setPollError] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Temps restant serveur + instant local de réception : le tick ne retire que

@@ -81,7 +81,7 @@ async function GameIgdbSection({ game }: { game: Game }) {
       )}
 
       {!details && error === "fetch_failed" && (
-        <ApiErrorBanner message="IGDB est injoignable pour l'instant. Réessaie plus tard avec « Rafraîchir les infos »." />
+        <ApiErrorBanner message="La fiche détaillée du jeu est indisponible pour l'instant. Réessaie plus tard avec « Rafraîchir les infos »." />
       )}
 
       {!details && error !== "fetch_failed" && (
