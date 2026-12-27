@@ -9,6 +9,7 @@ Chaque demande essaie d'abord le serveur maison. Le retour est donc automatique.
 |---|---|
 | Page ou fichier (`GET`, `HEAD`) | Vercel (bandeau « GameNight est en pause ») |
 | Vercel sans l'en-tête `x-gn-lecture-seule` | « en pause », **rien ne lui est envoyé** |
+| Page ou fichier, mais Vercel sans copie récente (`/api/secours/copie`) | « en pause » (voir plus bas) |
 | Commande ou bouton Discord (`/api/discord/interactions`) | Vercel, qui répond « en pause » en privé |
 | Toute autre écriture | « en pause », **sans atteindre Vercel** |
 | `/api/health`, `/api/cron`, `/api/backfill` | jamais de secours : la surveillance voit la panne |
@@ -20,19 +21,32 @@ Chaque demande essaie d'abord le serveur maison. Le retour est donc automatique.
 |---|---|
 | `BASCULE_ENABLED` | `true` pour allumer (toute autre valeur : tout va au serveur maison) |
 | `SECOURS_URL` | adresse Vercel de production (`https://….vercel.app`) |
+| `AGE_MAX_COPIE_HEURES` | facultatif : 48. Au-delà, la copie est trop vieille pour être montrée |
 | `DELAI_PAGE_MS`, `DELAI_DISCORD_MS`, `PAUSE_SECONDES` | facultatifs : 8000, 2000, 20 |
 | `PRINCIPAL_URL` | **vide sur Cloudflare** (essai local seulement) |
 
 ## Ce que le secours montre, et ses limites
 - Vercel doit garder `READ_ONLY_MODE=true` en permanence, et être redéployé après ce réglage : la bascule le vérifie (une fois par minute) avant de lui envoyer quoi que ce soit.
-- **Suppression de compte, à trancher avant de mettre en service** (#1151) : Neon n'est plus mis à jour, donc un compte supprimé (ou un membre exclu) après le jour J reste lisible sur le secours pendant une panne. Choix : rejouer les suppressions dans Neon, limiter la durée du secours, ou le dire sur la page de confidentialité.
-- Neon n'est pas mis à jour après la bascule : le secours montre **les données du jour J**. Un compte créé depuis n'y est pas connecté.
+- Le secours montre **la dernière copie** de la base du serveur (ci-dessous), pas les données du moment de la panne.
 - Rester connecté suppose le même `AUTH_SECRET` sur le serveur et sur Vercel. On ne peut pas se connecter pendant la pause.
 - Une commande Discord que le serveur maison traiterait en plus de 2 s serait annoncée « en pause » alors qu'elle a pu être faite.
 - Une courte bascule est possible pendant un redémarrage de l'application.
 - Offre gratuite des Workers : 100 000 demandes par jour (chaque fichier compte). Régler la route sur **Fail open** : au-delà, Cloudflare envoie tout droit au serveur maison, sans secours, au lieu d'une erreur.
 
+## Comptes supprimés et membres exclus (#1151)
+Après le jour J, seule la base du serveur change. Pour qu'un compte supprimé ou un membre exclu disparaisse aussi du secours, le serveur **recopie sa base dans Neon** (`deploy/copie-secours.sh`, minuteur `deploy/secours/`).
+
+- Le minuteur passe chaque minute. Il recopie dès qu'une suppression de compte, une exclusion (ou un départ), une communauté suspendue ou une coupure de session est enregistrée, et sinon toutes les 12 h (`SECOURS_COPIE_HEURES`). Le reste du temps, Neon n'est pas contacté.
+- Avant de recopier après un retrait, le secours est mis **en pause** ; il n'en sort qu'une fois la copie entière écrite, en une seule transaction. Une copie qui échoue le laisse en pause, et la sonde le signale.
+- **La bascule ne montre aucune page sans copie de moins de 48 h** : allumer `BASCULE_ENABLED` sans avoir installé la copie ne suffit pas. Conséquence : pendant une longue panne, le secours finit par afficher « en pause » (au plus tôt après 36 h, au plus tard après 48 h).
+- Rien n'est écrit si Vercel n'annonce pas la lecture seule, avant la première copie faite à la main, ou si la base du serveur a perdu plus de la moitié de ses comptes.
+- **Revenir en arrière** : `sudo systemctl disable --now gamenight-copie-secours.timer`, à faire **avant** de rouvrir Vercel en écriture.
+- Il reste une fenêtre : si le serveur tombe dans la minute ou deux qui suivent un retrait, avant la fin de la copie, le secours peut encore le montrer jusqu'au retour du serveur.
+- Une exclusion du serveur Discord n'est connue de GameNight qu'à la prochaine connexion de la personne (ou par un retrait fait dans la base) : le secours suit ce que sait le serveur, pas davantage.
+
 ## Essayé en local, sans Cloudflare
+`src/lib/deploy-secours.integration.test.ts` : deux bases PostgreSQL locales, un compte supprimé et un membre exclu après la copie, puis la copie suivante, un échec de copie et les refus.
+
 `src/lib/deploy-bascule.test.ts` : faux serveur maison coupé puis rallumé, faux Vercel, en vrai HTTP. À la main :
 
 ```sh
@@ -46,3 +60,5 @@ BASCULE_ENABLED=true PRINCIPAL_URL=http://127.0.0.1:3000 SECOURS_URL=http://127.
 4. Vérifier les codes réellement vus par le Worker quand le serveur est éteint, le tunnel coupé, ou l'application arrêtée.
 5. Vérifier qu'une action du site et une commande Discord passent à travers le Worker, puis les couper.
 6. Vérifier que Vercel accepte d'être appelé à son adresse `vercel.app` (protection de déploiement éteinte en production) et que la session reste ouverte.
+7. La copie vers **Neon** (#1151), jamais essayée contre Neon : droit d'effacer et recréer le schéma `public`, durée, compute et stockage consommés (quota gratuit), et l'historique de Neon (retour à un instant passé), qui garde quelques heures les données effacées.
+8. Le minuteur systemd et l'image `outils` (PostgreSQL 18) sur le serveur : la copie a été essayée en PostgreSQL 16, hors conteneur.

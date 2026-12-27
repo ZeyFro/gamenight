@@ -149,6 +149,15 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     expect(rang(s, "up -d app")).toBeGreaterThan(rang(s, "x-gn-secours: vercel"));
   });
 
+  // #1151 : sans copie de la base du serveur, le secours montrerait les comptes supprimés depuis le jour J.
+  it("la copie vers le secours est installée et vérifiée avant de créer le Worker ; coupée avant de rouvrir Vercel", () => {
+    const s = guide.slice(rang(guide, "## Plus tard : la bascule automatique"));
+    expect(rang(s, "copie-secours.sh --premiere")).toBeLessThan(rang(s, "enable --now gamenight-copie-secours.timer"));
+    expect(rang(s, "/api/secours/copie")).toBeLessThan(rang(s, "Créer le Worker"));
+    const retour = guide.slice(rang(guide, "## Retour arrière"));
+    expect(rang(retour, "disable --now gamenight-copie-secours.timer")).toBeLessThan(rang(retour, "supprime `READ_ONLY_MODE`"));
+  });
+
   it("le cache de construction est limité après la construction et avant la sauvegarde", () => {
     const maj = guide.slice(rang(guide, "## Plus tard"));
     const limite = rang(maj, "docker builder prune -af --max-used-space 10GB");
@@ -162,7 +171,7 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
     const creations = commandes.filter((c) => /^sudo sh -c '.*> \/opt\/gn\/[\w-]+\.env'$/.test(c));
     const dossier = mkdtempSync(path.join(tmpdir(), "gn-guide-"));
     const fichiers = creations.map((c) => c.match(/> \/opt\/gn\/([\w-]+\.env)'$/)![1]);
-    expect(fichiers.sort()).toEqual(["app.env", "base.env", "copie.env", "sonde.env", "tunnel.env"]);
+    expect(fichiers.sort()).toEqual(["app.env", "base.env", "copie.env", "secours.env", "sonde.env", "tunnel.env"]);
     for (const c of creations) {
       const script = c.slice("sudo sh -c '".length, -1).replaceAll("/opt/gn/depot", racine).replaceAll("/opt/gn", dossier);
       const cible = path.join(dossier, c.match(/> \/opt\/gn\/([\w-]+\.env)'$/)![1]);
