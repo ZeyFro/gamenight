@@ -1,4 +1,6 @@
 import { APPEARANCE_COOKIE, isNewDesignEnabled } from "@/lib/appearance";
+import { APP_STYLE_COOKIE } from "@/lib/app-style";
+import { isAppThemesEnabled, isBoosterSpectacleEnabled } from "@/lib/spectacle-flags";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LegalEmail, LegalPage, LegalValue } from "@/components/legal/LegalPage";
@@ -73,6 +75,7 @@ export default function ConfidentialitePage() {
             <tr><td><code>authjs.state</code>, <code>authjs.pkce.code_verifier</code></td><td>Échange avec Discord pendant la connexion (vérifie que le retour vient bien de ta demande).</td><td>Quelques minutes, supprimés dès la connexion terminée.</td></tr>
             <tr><td><code>steam_link_state</code></td><td>Cookie temporaire de liaison Steam : vérifie que le retour de Steam correspond à ta demande, sur <code>/api/steam</code> uniquement.</td><td>10 minutes, supprimé dès la liaison terminée.</td></tr>
             {isNewDesignEnabled() && <tr><td><code>{APPEARANCE_COOKIE}</code></td><td>Tes préférences d’affichage : mode clair ou sombre et couleur du site.</td><td>1 an après ton dernier changement.</td></tr>}
+            {isAppThemesEnabled() && <tr><td><code>{APP_STYLE_COOKIE}</code></td><td>Tes choix de pack de thème, de barre d’XP et d’animation de victoire.</td><td>1 an après ton dernier changement.</td></tr>}
           </tbody>
         </table>
         <p>Stockage local de ton navigateur (jamais envoyé à nos serveurs) :</p>
@@ -82,6 +85,7 @@ export default function ConfidentialitePage() {
             <tr><td><code>gamenight:ambient-motion</code> (localStorage)</td><td>Ta préférence pour le fond animé.</td><td>Jusqu’à ce que tu l’effaces.</td></tr>
             <tr><td><code>gamenight:cursor-trail-enabled</code> (localStorage)</td><td>Ta préférence pour la traînée de curseur.</td><td>Jusqu’à ce que tu l’effaces.</td></tr>
             <tr><td><code>gamenight:booster-sound</code> et <code>gamenight:booster-shake</code> (localStorage)</td><td>Tes préférences de sons et de secousses à l’ouverture des boosters.</td><td>Jusqu’à ce que tu les effaces.</td></tr>
+            {isBoosterSpectacleEnabled() && <tr><td><code>gamenight:booster-anim</code> (localStorage)</td><td>Ta préférence pour l’animation d’ouverture des boosters.</td><td>Jusqu’à ce que tu l’effaces.</td></tr>}
             <tr><td><code>gn:onboarding-snooze:&lt;ton identifiant&gt;</code> (localStorage)</td><td>Se souvient que tu as choisi « Plus tard » sur le rappel de profil.</td><td>3 jours, ou jusqu’à ce que tu l’effaces.</td></tr>
           </tbody>
         </table>

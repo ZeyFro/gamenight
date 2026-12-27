@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 import confetti from "canvas-confetti";
+import { parseAppStyle } from "@/lib/app-style";
+import { isMotionReduced } from "@/lib/booster-preferences";
+import { playVictory } from "@/lib/victory";
 
 /**
  * Confettis légers sur le podium du classement (amélioration classement)
@@ -15,10 +18,23 @@ import confetti from "canvas-confetti";
  * distinct de `CelebrationConfetti` (`?celebrate=`), qui est un vrai
  * burst pour une victoire ponctuelle, pas adapté à un effet d'ambiance
  * rejoué à chaque visite de la page.
+ *
+ * V06 : « Feux d’artifice » et « Pluie d’étoiles » remplacent cette pluie,
+ * « Aucune » la supprime, « Confettis » la garde.
  */
 export function PodiumConfetti() {
   useEffect(() => {
+    // L'attribut n'est posé que si `APP_THEMES_ENABLED` est allumé ; absent, la pluie d'origine.
+    const chosen = document.documentElement.dataset.gnVictory;
     const frame = requestAnimationFrame(() => {
+      if (chosen) {
+        const { victory } = parseAppStyle(`..${chosen}`);
+        if (victory !== "classique") {
+          playVictory(victory);
+          return;
+        }
+        if (isMotionReduced()) return;
+      }
       void confetti({
         particleCount: 40,
         spread: 90,
