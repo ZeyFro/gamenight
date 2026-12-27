@@ -51,6 +51,7 @@ const READING_ROUTES = new Set([
   "app/api/health/route.ts#GET",
   "app/api/igdb/search/route.ts#GET",
   "app/api/profile-banner/[userId]/route.ts#GET",
+  "app/api/secours/copie/route.ts#GET", // ne lit qu'une date ; n'existe que pendant la pause
   "app/api/sessions/[sessionId]/media/[mediaId]/route.ts#GET",
   "app/api/tower/proof-image/[communityId]/[attemptId]/[index]/route.ts#GET",
 ]);

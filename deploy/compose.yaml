@@ -59,6 +59,8 @@ services:
       - path: ${GN_DIR:-/opt/gn}/base.env
       - path: ${GN_DIR:-/opt/gn}/copie.env # SOURCE_DATABASE_URL, seulement le temps de la copie
         required: false
+      - path: ${GN_DIR:-/opt/gn}/secours.env # SECOURS_URL, SECOURS_DATABASE_URL (copie vers le secours)
+        required: false
     environment:
       GN_SAUVEGARDES: /sauvegardes
     volumes:
