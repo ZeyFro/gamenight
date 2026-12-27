@@ -25,7 +25,7 @@ export function RouletteVetoButton({ rouletteId }: { rouletteId: string }) {
     startTransition(async () => {
       const result = await vetoRouletteAction(formData);
       if (!result.ok) {
-        toast.error(ERRORS[result.error ?? ""] ?? "Une erreur est survenue.");
+        toast.error(ERRORS[result.error ?? ""] ?? "Ça n’a pas marché. Recharge la page puis réessaie.");
         return;
       }
       toast.success(result.playerFilterFallback ? "Nouveau jeu tiré (aucun ne convenait au nombre de joueurs)" : "Nouveau jeu tiré");

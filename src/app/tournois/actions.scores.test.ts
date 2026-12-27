@@ -53,6 +53,12 @@ describe("declareWinnerAction (scores)", () => {
 
   const withScores = { matchId: "m1", winnerId: "u1", score1: "3", score2: "1" };
 
+  it("limite de débit atteinte : la page le dit au lieu d’ignorer le clic (#1240)", async () => {
+    checkRateLimit.mockReturnValue(false);
+    await expect(declareWinnerAction(form(withScores))).rejects.toThrow("REDIRECT:/tournois/t1?error=declare_rate");
+    expect(declareWinner).not.toHaveBeenCalled();
+  });
+
   it("flag éteint : les scores sont ignorés", async () => {
     await declareWinnerAction(form(withScores));
     expect(declareWinner).toHaveBeenCalledWith("m1", "u1", "u1", undefined);

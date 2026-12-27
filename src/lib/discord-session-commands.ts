@@ -8,6 +8,8 @@ import { accessibleSessionWhereFor, getSessionAccessRole } from "@/lib/session-a
 import { applyToSession, decideSessionApplicationForDiscordMember, getDiscoverableSessionPreview, listDiscoverableSessions, requestSessionParticipation, withdrawSessionParticipation, type DiscoverableSession } from "@/lib/session-applications";
 import { createOnce } from "@/lib/creation-intent";
 import { createVotingSessionInTransaction } from "@/lib/session-creation";
+import { isSessionAnnounceViaBotEnabledFor } from "@/lib/community-channels";
+import { AnnouncementRequiredError, ANNOUNCEMENT_REQUIRED_MESSAGE, requireCommunityBotAnnouncement } from "@/lib/community-announcement-required";
 import { assertDailyCreationQuota, DailyCreationLimitError, SESSION_QUOTA_MESSAGE } from "@/lib/creation-quota";
 import { resolveSessionSchedule } from "@/lib/session-schedule";
 import { SESSION_STATUS_LABELS } from "@/lib/session-status";
@@ -370,6 +372,7 @@ export async function createSessionFromDiscord(input: {
   | { status: "TOO_CLOSE" }
   | { status: "INVALID_PLACES" }
   | { status: "DAILY_LIMIT" }
+  | { status: "NO_CHANNEL" }
   | { status: "UNAVAILABLE" }
 > {
   if (input.places !== null && (!Number.isInteger(input.places) || input.places < 2 || input.places > 20)) {
@@ -395,6 +398,8 @@ export async function createSessionFromDiscord(input: {
   if (!schedule.ok) return schedule.error === "session_trop_proche" ? { status: "TOO_CLOSE" } : { status: "INVALID_DATE" };
 
   try {
+    // Même garde que le site, avant toute écriture : sans salon d'annonce, ni soirée ni plafond du jour consommé.
+    await requireCommunityBotAnnouncement(input.communityId, await isSessionAnnounceViaBotEnabledFor(input.communityId));
     const { result: created } = await createOnce(input.userId, "DISCORD_SESSION", input.interactionId, async (tx) => {
       const scopedDb = scopedTransactionPrisma(tx, { communityIds: [input.communityId], includesDefault: false });
       // Plafond de soirées par jour (audit 1.14), le même compteur que le formulaire du site ; refus avant toute écriture.
@@ -425,6 +430,7 @@ export async function createSessionFromDiscord(input: {
     return { status: "CREATED", sessionId: created.id, date: created.date, game: game?.name ?? null };
   } catch (error) {
     if (error instanceof DailyCreationLimitError) return { status: "DAILY_LIMIT" };
+    if (error instanceof AnnouncementRequiredError) return { status: "NO_CHANNEL" };
     logger.warn("discord-session", "Création de soirée refusée.", {
       errorType: error instanceof Error ? error.name : "unknown",
     });
@@ -553,6 +559,8 @@ export function describeCreation(result: Awaited<ReturnType<typeof createSession
       return "Date ou heure invalide : utilise `date:2026-12-05` et `heure:21:00`.";
     case "DAILY_LIMIT":
       return SESSION_QUOTA_MESSAGE;
+    case "NO_CHANNEL":
+      return ANNOUNCEMENT_REQUIRED_MESSAGE;
     default:
       return "La soirée n’a pas pu être créée. Réessaie dans un instant.";
   }

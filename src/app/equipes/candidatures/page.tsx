@@ -38,7 +38,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
   if (!user) redirect("/");
   const communityId = await getTeamApplicationsCommunityId(user.id);
   if (!communityId) {
-    return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">📨 Candidatures de famille</h1><Card className="text-sm text-muted">Les candidatures ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/equipes">Voir les familles →</Link></main>;
+    return <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">📨 Candidatures de famille</h1><Card className="text-sm text-muted">Les candidatures ne sont pas disponibles dans ta communauté.</Card><Link className="text-sm text-accent" href="/equipes">Voir les familles →</Link></div>;
   }
   const recruiters = isTeamRecruitersEnabled();
   const [{ result, until }, teams, mine, received, guestInvitations] = await Promise.all([
@@ -54,7 +54,7 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
   const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <Link href="/equipes" className="text-sm text-accent underline-offset-4 hover:underline">← Familles et aventures</Link>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">📨 Candidatures de famille</h1>
@@ -113,6 +113,6 @@ export default async function TeamApplicationsPage({ searchParams }: { searchPar
           {item.status === "PENDING" && <form action={withdrawTeamApplicationAction}><input type="hidden" name="applicationId" value={item.id} /><Button type="submit" size="sm">Retirer ma candidature</Button></form>}
         </Card>)}
       </section>
-    </main>
+    </div>
   );
 }
