@@ -60,6 +60,20 @@ describe.skipIf(!TEST_DATABASE_URL)("boutique XP : PostgreSQL", () => {
     expect(await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).toMatchObject({ xpTotal: 2_000, xpBalance: 1_550, equippedTitleId: null });
   });
 
+  it("#1078 : un article attribué (droit actif) n'est jamais payé ; un droit révoqué n'empêche pas l'achat", async () => {
+    process.env.PROFILE_CUSTOMIZATION_ENABLED = "true";
+    try {
+      await db.profileEntitlement.create({ data: { communityId, userId, key: "font-arcade", source: "GRANT", startsAt: new Date("2026-01-01T00:00:00Z") } });
+      expect(await shop.buyShopItem(userId, communityId, "font-arcade")).toBe("owned");
+      expect(await db.xpEvent.count({ where: { userId } })).toBe(0);
+      expect(await db.communityMemberStats.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } })).toMatchObject({ xpBalance: 2_000 });
+      await db.profileEntitlement.updateMany({ where: { userId, key: "font-arcade" }, data: { revokedAt: new Date("2026-02-01T00:00:00Z") } });
+      expect(await shop.buyShopItem(userId, communityId, "font-arcade")).toBe("purchased");
+    } finally {
+      delete process.env.PROFILE_CUSTOMIZATION_ENABLED;
+    }
+  });
+
   it("refuse un achat trop cher sans changer le solde ni créer d'inventaire", async () => {
     await db.communityMemberStats.update({ where: { communityId_userId: { communityId, userId } }, data: { xpBalance: 100 } });
     expect(await shop.buyShopItem(userId, communityId, "title-strategist")).toBe("insufficient");
