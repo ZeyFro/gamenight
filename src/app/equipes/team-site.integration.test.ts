@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({ user: null as null | { id: string; discordId: 
 
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => true, RATE_LIMIT_MESSAGE: "limite" }));
+// Le bouton de confirmation est client : on garde seulement ce que la page lui demande (message et libellé).
+vi.mock("@/components/projets/ConfirmSubmitButton", async () => {
+  const { createElement } = await import("react");
+  return { ConfirmSubmitButton: ({ message, children }: { message: string; children: string }) => createElement("button", { "data-confirm": message }, children) };
+});
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("@/lib/notification-executor-kick", () => ({ kickNotificationExecutor: vi.fn() }));
@@ -343,6 +348,36 @@ describe.skipIf(!TEST_DATABASE_URL)("page Équipes : règles du site = règles d
       expect(siteRules.TEAM_SITE_RESULTS[result]).toContain("termine-le, ou demande à un arbitre");
       expect(siteRules.TEAM_SITE_RESULTS[result]).toBe(rules.teamLeaveBlockMessage("active_challenges"));
       expect(await memberIds()).toEqual([ids.creator]);
+    });
+  });
+
+  describe("page Familles (textes et départ)", () => {
+    const render = async () => {
+      const [{ default: Page }, { renderToStaticMarkup }] = await Promise.all([import("./page"), import("react-dom/server")]);
+      return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+    };
+
+    it("#1237 : « Quitter la famille » demande confirmation et annonce le délai de 7 jours, pour le responsable comme pour un membre", async () => {
+      await setupTeam("bob");
+      for (const who of ["creator", "bob"]) {
+        as(who);
+        const html = await render();
+        expect(html).toContain('data-confirm="Quitter la famille ? Tu ne pourras rejoindre ou créer une autre famille que dans 7 jours.">Quitter la famille</button>');
+        expect(html).not.toMatch(/type="submit"[^>]*>Quitter la famille</);
+      }
+    });
+
+    it("#1241 : une seule règle sur les messages, selon que les messages privés partent ou non", async () => {
+      await setupTeam("bob");
+      as("bob");
+      const on = await render();
+      expect(on).not.toContain("message Discord n’est envoyé");
+      expect(on).toContain("Aucun ping : seules les personnes concernées reçoivent un message privé Discord.");
+      expect(on).toContain("La personne reçoit un message privé");
+      vi.stubEnv("NOTIFICATION_EXECUTOR_ENABLED", "false");
+      const off = await render();
+      expect(off).toContain("Aucun ping ni message Discord n’est envoyé.");
+      expect(off).not.toContain("La personne reçoit un message privé");
     });
   });
 

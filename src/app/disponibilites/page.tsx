@@ -83,7 +83,7 @@ export default async function DisponibilitesPage() {
           return (
             <StaggerItem key={dayOfWeek}>
               <Card className="flex flex-col gap-3 p-4 sm:p-4">
-                <h3 className="font-semibold text-foreground">{label}</h3>
+                <h2 className="font-semibold text-foreground">{label}</h2>
 
                 <div className="flex flex-wrap gap-2">
                   {slotsForDay.length === 0 && (
@@ -153,7 +153,7 @@ export default async function DisponibilitesPage() {
                   <input type="hidden" name="endTime" value="00:00" />
                   <button
                     type="submit"
-                    className="text-sm text-muted underline underline-offset-2 hover:text-foreground"
+                    className="text-sm text-muted underline underline-offset-2 hover:text-foreground disabled:opacity-50"
                   >
                     + Dispo en soirée (20h–00h) en un clic
                   </button>
@@ -259,7 +259,7 @@ export default async function DisponibilitesPage() {
                 className="flex items-center justify-between rounded-lg border border-border bg-surface p-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-foreground capitalize">
+                  <p className="text-sm font-medium text-foreground first-letter:uppercase">
                     {formatDateFr(o.date)}
                   </p>
                   <p

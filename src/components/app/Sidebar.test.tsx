@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 describe("navigation complète desktop/mobile", () => {
   it("un seul lien actif : « Soirées » pour /calendrier, avec les entrées et « Plus » du menu", () => {
-    render(<Sidebar user={{ name: "Joueur", avatar: null, level: 4, xp: 650 }} />);
+    render(<Sidebar user={{ name: "Joueur", avatar: null, level: 4, xp: 650 }} features={{ boosters: true }} />);
     const nav = within(screen.getByRole("navigation", { name: "Navigation principale" }));
     expect(nav.getByRole("link", { name: "Soirées" }).getAttribute("aria-current")).toBe("page");
     expect(nav.getByRole("link", { name: "Moi" }).getAttribute("aria-current")).toBeNull();
