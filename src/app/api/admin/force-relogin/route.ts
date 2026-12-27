@@ -3,6 +3,7 @@ import { checkCronAuth } from "@/lib/cron-auth";
 import { triggerGlobalRelogin } from "@/lib/force-relogin";
 import { logger } from "@/lib/logger";
 import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
+import { pauseResponse } from "@/lib/read-only";
 
 /**
  * Déclenchement manuel/scripté de la reconnexion forcée globale (voir
@@ -16,6 +17,8 @@ import { recordSensitiveOperation } from "@/lib/sensitive-operation-log";
  * Cette route sert à un déclenchement manuel via `curl`/script, sans passer par l'UI.
  */
 export async function POST(request: Request) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   const access = checkCronAuth(process.env.FORCE_RELOGIN_SECRET, request.headers.get("authorization"));
   if (!access.ok) {
     if (access.status === 503) {

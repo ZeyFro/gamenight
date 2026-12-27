@@ -11,13 +11,17 @@ import {
 import { awardXp } from "@/lib/xp-actions";
 import { XP_AMOUNTS } from "@/lib/xp";
 import { logger } from "@/lib/logger";
+import { pauseRedirect } from "@/lib/read-only";
+import { requestOrigin } from "@/lib/app-url";
 
 const STEAM_STATE_COOKIE = "steam_link_state";
 
 export async function GET(request: NextRequest) {
+  const paused = pauseRedirect("/profil/parametres");
+  if (paused) return paused;
   const session = await getValidSession();
   if (!session?.user?.discordId) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL("/", requestOrigin(request)));
   }
 
   // `state` à usage unique (posé par `steam/link`) : le cookie doit exister
@@ -25,7 +29,7 @@ export async function GET(request: NextRequest) {
   // pas du flux démarré par CETTE session (login CSRF / rejeu). Le cookie
   // est supprimé dans tous les cas.
   const redirect = (path: string) => {
-    const res = NextResponse.redirect(new URL(path, request.url));
+    const res = NextResponse.redirect(new URL(path, requestOrigin(request)));
     res.cookies.set(STEAM_STATE_COOKIE, "", { path: "/api/steam", maxAge: 0 });
     return res;
   };
@@ -33,7 +37,7 @@ export async function GET(request: NextRequest) {
   if (!state || request.nextUrl.searchParams.get("state") !== state) {
     return redirect("/profil/parametres?steam=erreur");
   }
-  const expectedReturnTo = new URL("/api/steam/callback", request.nextUrl.origin);
+  const expectedReturnTo = new URL("/api/steam/callback", requestOrigin(request));
   expectedReturnTo.searchParams.set("state", state);
 
   // `verifySteamOpenId` fait un appel réseau vers Steam (vérification

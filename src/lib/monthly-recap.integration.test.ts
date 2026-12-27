@@ -95,9 +95,9 @@ describe.skipIf(!TEST_DATABASE_URL)("Wrapped mensuel : Postgres local", () => {
     });
   });
 
-  it("idempotent, jamais un autre jour que le 1er, et lecture bornée au serveur du lecteur", async () => {
+  it("idempotent, rien après le 7 du mois, et lecture bornée au serveur du lecteur", async () => {
     await seedSeptember();
-    await at("2026-10-15T09:00:00Z");
+    await at("2026-10-08T09:00:00Z");
     await recap.generateMonthlyRecapIfDue();
     expect(await db.monthlyRecap.count()).toBe(0);
     vi.restoreAllMocks();
@@ -108,6 +108,14 @@ describe.skipIf(!TEST_DATABASE_URL)("Wrapped mensuel : Postgres local", () => {
     expect((await recap.getMonthlyRecap(2026, 9, ids.carol))?.sessionsPlayed).toBe(1);
     expect((await recap.getMonthlyRecap(2026, 9, ids.alice))?.sessionsPlayed).toBe(3);
     expect(await recap.getMonthlyRecap(2026, 8, ids.alice)).toBeNull();
+  });
+
+  // #1120 : serveur éteint tout le 1er, rallumé ensuite.
+  it.each(["2026-10-02T09:00:00Z", "2026-10-07T21:00:00Z"])("rattrapage le %s : le récap du mois précédent part quand même", async (date) => {
+    await seedSeptember();
+    await at(date);
+    await recap.generateMonthlyRecapIfDue();
+    expect((await recap.getMonthlyRecap(2026, 9, ids.alice))?.sessionsPlayed).toBe(3);
   });
 
   it("aucune soirée jouée : pas de récap vide", async () => {

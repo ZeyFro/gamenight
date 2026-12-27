@@ -52,7 +52,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     session: { findUnique: sessionFindUnique },
     proposal: { findUnique: proposalFindUnique, create: proposalCreate },
-    vote: { findUnique: voteFindUnique, create: voteCreate, delete: vi.fn() },
+    vote: { findUnique: voteFindUnique, createMany: voteCreate, deleteMany: vi.fn() },
     // `proposeGame` verrouille la soirée, compte ses propositions puis insère, dans une transaction.
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({ $queryRaw: queryRaw, proposal: { count: proposalCount, create: proposalCreate } }),
@@ -178,13 +178,13 @@ describe("proposeGame / toggleVote — réservés au créateur et aux invités a
     });
     canAccessSession.mockResolvedValue(true);
     voteFindUnique.mockResolvedValue(null);
-    voteCreate.mockResolvedValue({});
+    voteCreate.mockResolvedValue({ count: 1 });
 
     const fd = new FormData();
     fd.set("proposalId", "proposal-1");
     await toggleVote(fd);
 
-    expect(voteCreate).toHaveBeenCalledWith({ data: { proposalId: "proposal-1", userId: "invite-actif" } });
+    expect(voteCreate).toHaveBeenCalledWith({ data: [{ proposalId: "proposal-1", userId: "invite-actif" }], skipDuplicates: true });
   });
 
   it("toggleVote : transmet la soirée à awardXp pour le plafond de gains VOTE par soirée", async () => {
@@ -196,7 +196,7 @@ describe("proposeGame / toggleVote — réservés au créateur et aux invités a
     });
     canAccessSession.mockResolvedValue(true);
     voteFindUnique.mockResolvedValue(null);
-    voteCreate.mockResolvedValue({});
+    voteCreate.mockResolvedValue({ count: 1 });
 
     const fd = new FormData();
     fd.set("proposalId", "proposal-1");

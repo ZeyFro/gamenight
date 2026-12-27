@@ -10,6 +10,23 @@ import { Skeleton } from "@/components/ui/Skeleton";
 /** Écrans complets : ils portent leur propre `.v6-page`. */
 const FULL_SCREENS: ReadonlySet<string> = new Set(["/profil", "/profil/boutique"]);
 
+/** Titre principal des sous-pages qui n’en ont pas : lu par les lecteurs d’écran, l’onglet actif le montre déjà à l’écran. */
+const TITLES: Record<string, string> = {
+  "/profil/badges": "Mes badges",
+  "/profil/parametres": "Réglages",
+  "/profil/saisons": "Mes saisons",
+  "/profil/historique": "Mon historique",
+  "/profil/compte": "Mon compte et mes données",
+  "/profil/lore": "Lore du groupe",
+  "/profil/lore/devine-jeu": "Devine le jeu",
+  "/profil/lore/sondages": "Sondages éclair",
+  "/profil/jeux": "Jeux et rôles",
+  "/profil/roles": "Mes rôles de jeu",
+  "/profil/tierlist": "Mon classement de jeux",
+  "/profil/superlatifs": "Mes récompenses",
+  "/profil/defis": "Mes défis",
+};
+
 interface V6ProfilFrameProps {
   name: string;
   rank: { name: string; colorClass: string };
@@ -45,6 +62,7 @@ export function V6ProfilFrame({ name, rank, showAccount, children }: V6ProfilFra
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${rank.colorClass}`}>{rank.name}</span>
       </div>
       <ProfilTabs showAccount={showAccount} />
+      {TITLES[pathname] && <h1 className="sr-only">{TITLES[pathname]}</h1>}
       {children}
     </div>
   );

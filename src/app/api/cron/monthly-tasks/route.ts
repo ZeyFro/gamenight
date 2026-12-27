@@ -4,6 +4,7 @@ import { generateMonthlyRecapIfDue } from "@/lib/monthly-recap";
 import { logger } from "@/lib/logger";
 import { purgeSteamPlayDays } from "@/lib/steam-play-xp";
 import { persistServerError, purgeServerErrors } from "@/lib/error-log";
+import { purgeRankRoleErasures } from "@/lib/discord-rank-roles";
 import { verifyCronRequest } from "@/lib/cron-auth";
 
 /**
@@ -11,7 +12,7 @@ import { verifyCronRequest } from "@/lib/cron-auth";
  * quotidien pour les deux tâches "mensuelles" du sprint, plutôt que deux
  * routes séparées : les deux ne font quelque chose qu'à une date précise
  * du mois (`finalizeSeasonIfDue` vérifie `endDate`, `generateMonthlyRecapIfDue`
- * vérifie "on est le 1er") et sont chacune un no-op silencieux le reste du
+ * agit du 1er au 7) et sont chacune un no-op silencieux le reste du
  * temps — inutile de payer deux appels externes cron-job.org par jour pour
  * ça. Même protection `CRON_SECRET` que les autres crons du projet.
  */
@@ -51,6 +52,14 @@ export async function GET(request: Request) {
   } catch (error) {
     persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
     logger.error("cron:monthly-tasks", error, { task: "purgeSteamPlayDays" });
+  }
+
+  // Identifiant Discord d'un compte supprimé, gardé le temps de retirer ses rôles (E04) : 30 jours au plus, même file éteinte ou en échec.
+  try {
+    await purgeRankRoleErasures();
+  } catch (error) {
+    persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
+    logger.error("cron:monthly-tasks", error, { task: "purgeRankRoleErasures" });
   }
 
   return NextResponse.json({ ok: true });

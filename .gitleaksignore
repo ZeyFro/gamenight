@@ -1,0 +1,2 @@
+# Clé factice de l'environnement de recette Docker (« recette » répété, en base64) : jamais un vrai secret.
+70bf6c25d774d79e3862293756e914181cc81564:recette/compose.yaml:generic-api-key:119

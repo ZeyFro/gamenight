@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import plan from "@/lib/tower-discord-layout.json";
 import { requireAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/current-user";
+import { pauseResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -96,6 +97,8 @@ export async function GET() {
   }
 }
 export async function POST(_req: NextRequest) {
+  const paused = pauseResponse();
+  if (paused) return paused;
   if (isVercelPreview()) return NextResponse.json({ error: "preview_disabled" }, { status: 503, headers });
   // Pause structure changes until existing Discord services and content have been audited.
   return NextResponse.json({ error: "Réorganisation suspendue : audit des salons et des systèmes existants requis." }, { status: 423, headers });

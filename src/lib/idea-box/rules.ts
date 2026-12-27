@@ -21,10 +21,10 @@ export function isIdeaStatus(value: unknown): value is IdeaStatus {
 
 export type IdeaSort = "top" | "recent";
 
-/** Espaces normalisés, au plus une ligne vide d'affilée. `null` si le texte est vide ou trop long. */
+/** Espaces normalisés, au plus une ligne vide d'affilée, sans caractère nul (PostgreSQL le refuse). `null` si le texte est vide ou trop long. */
 function cleanText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
-  const text = value.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = value.replace(/\0/g, "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   return text.length > 0 && text.length <= max ? text : null;
 }
 

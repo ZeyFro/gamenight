@@ -44,6 +44,7 @@ import {
   resendSessionAnnouncement,
   updateSessionSchedule,
 } from "@/lib/sessions";
+import { isSessionTooEarly } from "@/lib/session-finish";
 import { checkSessionsCreatedBadges } from "@/lib/badges";
 import { parseReminderTimingsFromFormData } from "@/lib/reminder-timings";
 import { parseNotifyRecipientsFromFormData } from "@/lib/notify-recipients";
@@ -569,9 +570,10 @@ export async function markSessionDoneAction(formData: FormData) {
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({
     where: { id: sessionId },
-    select: { createdById: true },
+    select: { createdById: true, date: true },
   });
   if (!session || session.createdById !== user.id) return;
+  if (isSessionTooEarly(session.date)) redirect(`/sessions/${sessionId}?error=soiree_a_venir`);
 
   const { unlockedAchievements } = await markSessionDone(sessionId, playedMinutes);
   revalidatePath(`/sessions/${sessionId}`);

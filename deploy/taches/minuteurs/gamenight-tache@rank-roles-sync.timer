@@ -1,0 +1,10 @@
+[Unit]
+Description=GameNight : horaire de rank-roles-sync
+
+[Timer]
+OnCalendar=*-*-* 05:50:00 Europe/Paris
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -139,7 +139,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "TeamChallenge.respondedById": keep(DECISION),
   "TeamChallenge.reportedById": keep(DECISION),
   "CommunityTeam.createdById": keep("famille avec d'autres membres : conservée, la relève du capitaine inactif s'applique"),
-  "CommunityTeam.captainId": keep("capitaine : la maintenance des capitaines inactifs reprend la main"),
+  "CommunityTeam.captainId": keep("capitaine : la main passe à la suppression (handOverDeletedCaptaincies)"),
   "CommunityTeamMember.userId": del("appartenance de la personne aux familles"),
   "TeamApplication.applicantId": del("candidatures de la personne"),
   "TeamApplication.decidedById": keep(DECISION),
@@ -236,15 +236,18 @@ export const NON_FK_PLAN: Record<string, NonFkRule> = {
   "Community.activatedById": { action: "KEEP", reason: "identifiant opaque du compte qui a activé la communauté" },
   "BoosterSupport.discordId": { action: "COVERED", reason: "ligne supprimée avec le soutien (BoosterSupport.userId)" },
   "SensitiveOperationLog.actorId": { action: "KEEP", reason: "journal des opérations sensibles : identifiant opaque de l'administrateur, sans texte saisi" },
+  "SensitiveOperationLog.target": { action: "KEEP", reason: "identifiant opaque ; seules les lignes discord.rank_role_member de la personne sont supprimées, une fois ses rôles Discord retirés" },
   "AccountDeletionLog.userId": { action: "KEEP", reason: "journal de suppression sans donnée personnelle (identifiant opaque + compteurs)" },
 };
 
 /** Textes libres où le pseudo ou l'identifiant d'une personne peut figurer dans les lignes d'AUTRES membres. */
-export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[] }> = [
+export const TEXT_SCRUB_COLUMNS: ReadonlyArray<{ model: string; table: string; columns: readonly string[]; max?: Record<string, number> }> = [
   { model: "Notification", table: "Notification", columns: ["title", "message"] },
   { model: "Debt", table: "Debt", columns: ["reason", "gage"] },
   { model: "NotificationDelivery", table: "NotificationDelivery", columns: ["lastError"] },
   { model: "ModerationReport", table: "ModerationReport", columns: ["excerpt"] },
+  // Colonnes VarChar : « Ancien membre » peut être plus long que le pseudo remplacé, d'où la coupe à la longueur de la colonne.
+  { model: "Idea", table: "Idea", columns: ["title", "body", "refusalReason"], max: { title: 80, body: 500, refusalReason: 300 } },
 ];
 
 /** Colonnes JSON libres où les chaînes sont réécrites (jamais les clés). */
