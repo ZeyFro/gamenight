@@ -1,6 +1,15 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 27/12/2026 à 16 h UTC ; elles sont relues au moment de fusionner.
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** 92 PR, en 8 lots : une branche et une seule PR par lot. Le résultat des 8 lots est identique, fichier par fichier, à la répétition complète [#1180](https://github.com/ZeyFro/gamenight/pull/1180).
+
+**Durée** : environ 20 minutes par lot, donc **2 h 30 à 3 h** en tout si rien ne casse. Compte 30 minutes de plus par incident. On peut s'arrêter après chaque lot : le site est stable et la suite peut attendre plusieurs jours.
+
+| Étape d'un lot | Temps mesuré |
+|---|---|
+| CI de la PR du lot | 7 à 11 min |
+| Déploiement Vercel | 1 min |
+| « Migrations Production » (lots 2 à 5), puis nouveau déploiement | 1 à 2 min, puis 1 min |
+| Branche, PR, bases, contrôles du site et des journaux | 5 à 8 min |
 
 ## Avant de commencer
 
@@ -8,245 +17,182 @@
 2. `/api/health` est vert et les journaux Vercel n'ont pas d'erreur nouvelle.
 3. Maxime a noté l'heure de restauration possible dans la console Neon, et vérifié que l'environnement GitHub `production-migrations` n'accepte que `main`.
 4. Aucun interrupteur n'est allumé pendant les fusions.
+5. **Têtes gelées** : plus personne ne pousse sur les PR d'origine. Une PR modifiée après la répétition oblige à la refaire.
 
-**Durée** : la CI prend environ 35 minutes par PR, et les PR passent une par une. Les 90 PR demandent donc environ 53 heures d'attente. On peut s'arrêter à la fin de chaque vague, sans rien laisser à moitié.
+## Pour chaque lot
 
-## Pour chaque PR
-
-1. **Base** : si elle n'est pas `main`, la remettre sur `main` une fois la PR précédente fusionnée.
-2. **Tête** : la relire. Si elle a changé depuis la répétition, relire la différence d'abord.
-3. **Mise à jour** : fusionner `main` dans la branche, jamais de rebase. En cas de conflit, suivre le tableau plus bas.
-4. **CI** : entièrement verte sur la nouvelle tête. Un test ignoré est signalé.
+1. **Préparer** : `git fetch origin`, puis `bash docs/fusions/lot.sh <lot> <répétition>`. Le commit `<répétition>` est écrit en haut de #1180. L'outil refait chaque merge commit avec la vraie tête de la PR et la solution déjà essayée. Il s'arrête si `main`, une tête ou le contenu diffère.
+2. **Ouvrir** : pousser `claude/fusion-<lot>` et ouvrir sa PR vers `main`.
+3. **CI** : entièrement verte. Un test ignoré est signalé.
+4. **PR empilées** : remettre leur base sur `main`. À faire avant la fusion : après, il n’y a plus de commits à comparer et GitHub peut refuser.
 5. **Fusion** : « merge commit », jamais « squash » ni « rebase ».
 6. **Déploiement** : réussi en production, sur le bon commit.
-7. **Contrôle** : accueil et `/api/health` répondent, aucune erreur nouvelle dans les journaux.
+7. **Contrôle** : accueil et `/api/health` répondent, aucune erreur nouvelle dans les journaux, page du lot ouverte.
+8. **PR d'origine** : toutes marquées « Merged ».
 
-**Arrêt au moindre écart** : on ne passe pas à la PR suivante, et Maxime est prévenu.
+**Arrêt au moindre écart** : on ne passe pas au lot suivant, et Maxime est prévenu.
 
-## Pour les quatre migrations (#1042, #1047, #1055, #1061)
+Le nom `claude/fusion-…` est voulu : la boucle roadmap a le droit de fusionner seule les PR `claude/lot[1-7]-*`.
 
-Une seule à la fois, dans cet ordre, avec en plus :
+## PR d'origine marquées « fusionnées »
+
+GitHub marque une PR « Merged » dès que sa tête est contenue dans sa branche de base, même par une autre PR ([documentation](https://docs.github.com/en/pull-requests/reference/pull-request-merges#indirect-merges)). C'est déjà arrivé ici : #995, #997, #999, #1000 et #1001 ont été marquées en 3 secondes par la fusion de #1002.
+
+- **PR basée sur `main`** : rien à faire.
+- **PR empilée** : sa base est une autre branche, donc elle resterait ouverte. Il faut remettre sa base sur `main` juste avant de fusionner le lot. #996 et #998 ont suivi ce chemin.
+- **Tête modifiée entre-temps** : la PR resterait ouverte, avec du travail non fusionné. D'où le gel des têtes.
+
+## Pour les lots 2 à 5 (une migration chacun)
 
 1. Avant : lancer « Précontrôle Production (lecture seule) », et attendre 0 inachevée, 0 doublon, 0 orphelin.
 2. Après la fusion : « Migrations Production » doit être vert (environ une minute).
 3. Le déploiement peut d'abord échouer, car il attend la migration. L'ancienne version reste en ligne. Une fois la migration verte, relancer ce déploiement (« Redeploy »).
 4. Ne lancer aucun import de cartes ni précontrôle pendant une migration.
 
-Répété sur PostgreSQL 18 avec 1 511 comptes et 150 048 lignes d'XP : les quatre migrations prennent 1,5 seconde et ne modifient aucune table existante. Les quatre retours arrière rendent des données et un schéma identiques.
+Répété lot par lot sur PostgreSQL 18 avec 1 511 comptes et 150 048 lignes d'XP : environ 1,2 seconde par migration, 9 tables ajoutées, aucune table existante modifiée.
 
-## Badges de tournoi : juste après le déploiement de #1043
+## Badges de tournoi : juste après le déploiement du lot 6
 
 Sinon, **Discord annoncera d'anciens badges** au prochain tournoi terminé.
 
-1. Fusionner #1043 quand aucun tournoi n'est sur le point de finir.
+1. Fusionner le lot 6 quand aucun tournoi n'est sur le point de finir.
 2. Essai, qui n'écrit rien : `POST /api/backfill/tournament-badges` avec `Authorization: Bearer <CRON_SECRET>`. Lire `missing`.
 3. Exécution : même appel avec `?execute=true`. Aucun message n'est envoyé.
-4. Refaire l'essai : `missing` vaut 0. Seulement ensuite, passer à #1067.
+4. Refaire l'essai : `missing` vaut 0. Seulement ensuite, passer au lot 7.
 
-## Vagues
+## Les 8 lots
 
-Après la dernière PR de chaque vague, le site est stable et tout peut attendre plusieurs jours.
+### Lot 1 : Garde-fous, serveur maison, corrections, rôles Discord
 
-### Vague 1 : Garde-fous de la CI
+**38 PR** · aucune migration
 
-CI plus fiable, migrations jamais annulées. Rien à voir à l'écran.
+- Garde-fous de la CI : [#1133](https://github.com/ZeyFro/gamenight/pull/1133) [#1056](https://github.com/ZeyFro/gamenight/pull/1056) [#1163](https://github.com/ZeyFro/gamenight/pull/1163) [#1110](https://github.com/ZeyFro/gamenight/pull/1110) [#1127](https://github.com/ZeyFro/gamenight/pull/1127)
+- Serveur maison et secours : [#1045](https://github.com/ZeyFro/gamenight/pull/1045) [#1048](https://github.com/ZeyFro/gamenight/pull/1048) [#1052](https://github.com/ZeyFro/gamenight/pull/1052) [#1053](https://github.com/ZeyFro/gamenight/pull/1053) [#1135](https://github.com/ZeyFro/gamenight/pull/1135) [#1182](https://github.com/ZeyFro/gamenight/pull/1182) [#1134](https://github.com/ZeyFro/gamenight/pull/1134) [#1142](https://github.com/ZeyFro/gamenight/pull/1142) [#1068](https://github.com/ZeyFro/gamenight/pull/1068) [#1125](https://github.com/ZeyFro/gamenight/pull/1125) [#1136](https://github.com/ZeyFro/gamenight/pull/1136)
+- Corrections et textes : [#1064](https://github.com/ZeyFro/gamenight/pull/1064) [#1140](https://github.com/ZeyFro/gamenight/pull/1140) [#1179](https://github.com/ZeyFro/gamenight/pull/1179) [#1184](https://github.com/ZeyFro/gamenight/pull/1184) [#1188](https://github.com/ZeyFro/gamenight/pull/1188) [#1058](https://github.com/ZeyFro/gamenight/pull/1058) [#1050](https://github.com/ZeyFro/gamenight/pull/1050) [#1037](https://github.com/ZeyFro/gamenight/pull/1037) [#1102](https://github.com/ZeyFro/gamenight/pull/1102) [#1034](https://github.com/ZeyFro/gamenight/pull/1034) [#1071](https://github.com/ZeyFro/gamenight/pull/1071) [#1073](https://github.com/ZeyFro/gamenight/pull/1073) [#1074](https://github.com/ZeyFro/gamenight/pull/1074) [#1124](https://github.com/ZeyFro/gamenight/pull/1124) [#1083](https://github.com/ZeyFro/gamenight/pull/1083) [#1181](https://github.com/ZeyFro/gamenight/pull/1181) [#1123](https://github.com/ZeyFro/gamenight/pull/1123) [#1144](https://github.com/ZeyFro/gamenight/pull/1144) [#1185](https://github.com/ZeyFro/gamenight/pull/1185) [#1186](https://github.com/ZeyFro/gamenight/pull/1186)
+- Rôles Discord : [#1122](https://github.com/ZeyFro/gamenight/pull/1122) [#1041](https://github.com/ZeyFro/gamenight/pull/1041)
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 1.1 | [#1133](https://github.com/ZeyFro/gamenight/pull/1133) chore(securite): ignorer une clé factice de la recette (gitleaks) | `main` | — |
-| 1.2 | [#1056](https://github.com/ZeyFro/gamenight/pull/1056) test(bilan): comptage des requêtes stable sous charge | `main` | — |
-| 1.3 | [#1163](https://github.com/ZeyFro/gamenight/pull/1163) test(migrations): sortie de db-migrate coupée en CI | `main` | — |
-| 1.4 | [#1110](https://github.com/ZeyFro/gamenight/pull/1110) fix(ci): un lancement de production n’annule plus une migration en attente | `main` | — |
-| 1.5 | [#1127](https://github.com/ZeyFro/gamenight/pull/1127) fix(migrations): retour arrière du TCG rejouable (#1096) | `main` | — |
+**À remettre sur `main` avant la fusion** : [#1048](https://github.com/ZeyFro/gamenight/pull/1048) [#1052](https://github.com/ZeyFro/gamenight/pull/1052) [#1053](https://github.com/ZeyFro/gamenight/pull/1053) [#1135](https://github.com/ZeyFro/gamenight/pull/1135) [#1182](https://github.com/ZeyFro/gamenight/pull/1182) [#1124](https://github.com/ZeyFro/gamenight/pull/1124).
 
-### Vague 2 : Serveur maison et secours
+**À vérifier après** : Ouvrir une soirée, voter, ouvrir son profil. Le serveur maison et les rôles Discord restent éteints.
 
-Tout reste éteint. Le site ne change pas.
+### Lot 2 : Échanges de cartes, cosmétiques, assistant
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 2.1 | [#1045](https://github.com/ZeyFro/gamenight/pull/1045) feat(hebergement): mode lecture seule READ_ONLY_MODE (H03) | `main` | — |
-| 2.2 | [#1048](https://github.com/ZeyFro/gamenight/pull/1048) feat(hebergement): tâches planifiées du serveur maison (H02, lot 16) | à remettre sur `main` après #1045 | — |
-| 2.3 | [#1052](https://github.com/ZeyFro/gamenight/pull/1052) feat(hebergement): copie de base, restauration, charge et sonde (lot 17) | à remettre sur `main` après #1048 | — |
-| 2.4 | [#1053](https://github.com/ZeyFro/gamenight/pull/1053) docs(hebergement): guide du jour J (lot 18) | à remettre sur `main` après #1052 | — |
-| 2.5 | [#1135](https://github.com/ZeyFro/gamenight/pull/1135) feat(hebergement): bascule automatique vers Vercel en lecture seule (H03, éteinte) | à remettre sur `main` après #1053 | — |
-| 2.6 | [#1182](https://github.com/ZeyFro/gamenight/pull/1182) fix(serveur): plus d'erreur 500 après un redémarrage de la base (#1176) | à remettre sur `main` après #1045 | — |
-| 2.7 | [#1134](https://github.com/ZeyFro/gamenight/pull/1134) feat(hebergement): alerte sur le temps de calcul Neon (éteint par défaut) | `main` | — |
-| 2.8 | [#1142](https://github.com/ZeyFro/gamenight/pull/1142) fix(hebergement): adresse publique sur le serveur maison (#1137) | `main` | conflit |
-| 2.9 | [#1068](https://github.com/ZeyFro/gamenight/pull/1068) fix(hebergement): mémoire de Node fixe pendant la construction Docker | `main` | — |
-| 2.10 | [#1125](https://github.com/ZeyFro/gamenight/pull/1125) fix(recap): rattrapage du récap mensuel jusqu'au 7 (#1120) | `main` | — |
-| 2.11 | [#1136](https://github.com/ZeyFro/gamenight/pull/1136) docs(confidentialite): sauvegardes du serveur conservées 30 jours | `main` | — |
+**12 PR** · migration `20261224100000_card_trades`
 
-### Vague 3 : Corrections et textes
+- Cartes : échanges : [#1042](https://github.com/ZeyFro/gamenight/pull/1042) [#1044](https://github.com/ZeyFro/gamenight/pull/1044) [#1105](https://github.com/ZeyFro/gamenight/pull/1105) [#1128](https://github.com/ZeyFro/gamenight/pull/1128)
+- Cosmétiques et boutique : [#1049](https://github.com/ZeyFro/gamenight/pull/1049) [#1054](https://github.com/ZeyFro/gamenight/pull/1054) [#1060](https://github.com/ZeyFro/gamenight/pull/1060) [#1143](https://github.com/ZeyFro/gamenight/pull/1143) [#1145](https://github.com/ZeyFro/gamenight/pull/1145) [#1062](https://github.com/ZeyFro/gamenight/pull/1062)
+- Assistant : [#1046](https://github.com/ZeyFro/gamenight/pull/1046) [#1139](https://github.com/ZeyFro/gamenight/pull/1139)
 
-Ouvrir une soirée, voter, ouvrir son profil.
+**À remettre sur `main` avant la fusion** : [#1044](https://github.com/ZeyFro/gamenight/pull/1044) [#1054](https://github.com/ZeyFro/gamenight/pull/1054) [#1060](https://github.com/ZeyFro/gamenight/pull/1060) [#1143](https://github.com/ZeyFro/gamenight/pull/1143) [#1145](https://github.com/ZeyFro/gamenight/pull/1145) [#1062](https://github.com/ZeyFro/gamenight/pull/1062) [#1139](https://github.com/ZeyFro/gamenight/pull/1139).
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 3.1 | [#1064](https://github.com/ZeyFro/gamenight/pull/1064) fix(soirees): refuser de terminer une soirée qui n'a pas commencé | `main` | — |
-| 3.2 | [#1140](https://github.com/ZeyFro/gamenight/pull/1140) fix(vocal): lacunes justes les nuits de changement d'heure (#1101) | `main` | — |
-| 3.3 | [#1179](https://github.com/ZeyFro/gamenight/pull/1179) fix(notifications): pas de message Discord en double après une coupure (#1175) | `main` | — |
-| 3.4 | [#1184](https://github.com/ZeyFro/gamenight/pull/1184) fix(soirees): vote en double envoi sans erreur 500 | `main` | — |
-| 3.5 | [#1188](https://github.com/ZeyFro/gamenight/pull/1188) fix(soirees): pas de débordement à 320 px | `main` | — |
-| 3.6 | [#1058](https://github.com/ZeyFro/gamenight/pull/1058) fix(cartes): finitions quand aucune carte n’est tirable | `main` | — |
-| 3.7 | [#1050](https://github.com/ZeyFro/gamenight/pull/1050) fix(v6): retouches téléphone V6 | `main` | — |
-| 3.8 | [#1037](https://github.com/ZeyFro/gamenight/pull/1037) feat(admin): annonce Discord des nouveautés (V01) | `main` | — |
-| 3.9 | [#1102](https://github.com/ZeyFro/gamenight/pull/1102) feat(nouveautes): cartes du lancement et brouillon de l’annonce | `main` | conflit |
-| 3.10 | [#1034](https://github.com/ZeyFro/gamenight/pull/1034) feat(idees): écran V6 de la boîte à idées (V02) | `main` | — |
-| 3.11 | [#1071](https://github.com/ZeyFro/gamenight/pull/1071) fix(soirees): garder les choix faits avant la fin du chargement | `main` | conflit |
-| 3.12 | [#1073](https://github.com/ZeyFro/gamenight/pull/1073) fix(profil): liens d'administration réservés aux administrateurs | `main` | — |
-| 3.13 | [#1074](https://github.com/ZeyFro/gamenight/pull/1074) fix(profil): titre principal sur les sous-pages du profil | `main` | — |
-| 3.14 | [#1124](https://github.com/ZeyFro/gamenight/pull/1124) fix(profil): titre principal sur les pages du Lore du groupe | à remettre sur `main` après #1074 | — |
-| 3.15 | [#1083](https://github.com/ZeyFro/gamenight/pull/1083) fix(familles): derniers « équipe » visibles (R11) | `main` | — |
-| 3.16 | [#1181](https://github.com/ZeyFro/gamenight/pull/1181) fix(familles): passation immédiate quand le capitaine supprime son compte | `main` | — |
-| 3.17 | [#1123](https://github.com/ZeyFro/gamenight/pull/1123) fix(boutique): un article déjà attribué n'est pas payé (#1078) | `main` | — |
-| 3.18 | [#1144](https://github.com/ZeyFro/gamenight/pull/1144) fix(compte): aucune perte de fichiers quand la base est en retard, et idées nettoyées | `main` | — |
-| 3.19 | [#1185](https://github.com/ZeyFro/gamenight/pull/1185) fix(admin): journaliser la décision sur une proposition de défi | `main` | — |
-| 3.20 | [#1186](https://github.com/ZeyFro/gamenight/pull/1186) fix(potes): dire que le masquage garde le nom dans les listes d'invitation | `main` | — |
+**À vérifier après** : Boutique, cartes et personnalisation s'ouvrent. Aucun échange ni assistant visible.
 
-### Vague 4 : Rôles Discord
+### Lot 3 : Guerre des factions
 
-#1122 toujours avant #1041, qui reste éteinte.
+**1 PR** · migration `20261224110000_faction_war`
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 4.1 | [#1122](https://github.com/ZeyFro/gamenight/pull/1122) fix(discord): /role ne manie que les rôles de jeu (#1098, #1099) | `main` | — |
-| 4.2 | [#1041](https://github.com/ZeyFro/gamenight/pull/1041) feat(discord): rang de la Tour et grade GameNight en rôles Discord (E04) | `main` | conflit |
+- Factions : [#1047](https://github.com/ZeyFro/gamenight/pull/1047)
 
-### Vague 5 : Cartes : échanges (MIGRATION 1)
+**À remettre sur `main` avant la fusion** : aucune.
 
-Boutique et cartes s'ouvrent ; aucun échange visible.
+**À vérifier après** : Aucune page nouvelle visible.
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 5.1 | [#1042](https://github.com/ZeyFro/gamenight/pull/1042) feat(cartes): échanges entre amis, « Ça colle », blocage et signalement | `main` | **migration**, conflit |
-| 5.2 | [#1044](https://github.com/ZeyFro/gamenight/pull/1044) feat(cartes): calendrier des sorties, jauge de recyclage et compteur de garantie | à remettre sur `main` après #1042 | — |
-| 5.3 | [#1105](https://github.com/ZeyFro/gamenight/pull/1105) feat(cartes): gagner les cartes exclusives (T04), éteint par défaut | `main` | — |
-| 5.4 | [#1128](https://github.com/ZeyFro/gamenight/pull/1128) feat(cartes): un effet par rareté (T02), éteint par défaut | `main` | — |
+### Lot 4 : Mini-jeux et menu
 
-### Vague 6 : Cosmétiques et boutique
+**2 PR** · migration `20261224120000_mini_games`
 
-Boutique et personnalisation s'ouvrent.
+- Mini-jeux et menu : [#1055](https://github.com/ZeyFro/gamenight/pull/1055) [#1066](https://github.com/ZeyFro/gamenight/pull/1066)
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 6.1 | [#1049](https://github.com/ZeyFro/gamenight/pull/1049) feat(cosmetiques): pièces gagnées de la Tour et du pass de la saison 1 (V07, S01) | `main` | conflit |
-| 6.2 | [#1054](https://github.com/ZeyFro/gamenight/pull/1054) feat(boutique): rayons ouverts par le grade (V08) | à remettre sur `main` après #1049 | conflit |
-| 6.3 | [#1060](https://github.com/ZeyFro/gamenight/pull/1060) feat(cartes): le spectacle, acte du Sommet et thèmes de l'app (T07, V06) | à remettre sur `main` après #1054 | conflit |
-| 6.4 | [#1143](https://github.com/ZeyFro/gamenight/pull/1143) feat(pass): thème de saison et pièces à la main (S01) | à remettre sur `main` après #1049 | ajouter `# SEASON_THEME_ENABLED=` au modèle |
-| 6.5 | [#1145](https://github.com/ZeyFro/gamenight/pull/1145) feat(tour): un titre tous les 10 étages après le centième (V07) | à remettre sur `main` après #1049 | conflit, petite retouche |
-| 6.6 | [#1062](https://github.com/ZeyFro/gamenight/pull/1062) feat(potes): carte d'amitié à paliers et titres en duo (R09) | à remettre sur `main` après #1049 | conflit |
+**À remettre sur `main` avant la fusion** : aucune.
 
-### Vague 7 : Assistant
+**À vérifier après** : Menu sur téléphone et ordinateur. Aucun mini-jeu visible.
 
-Aucune page visible.
+### Lot 5 : Profil et vocal
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 7.1 | [#1046](https://github.com/ZeyFro/gamenight/pull/1046) feat(assistant): assistant GameNight, site et Discord (R10) | `main` | — |
-| 7.2 | [#1139](https://github.com/ZeyFro/gamenight/pull/1139) feat(assistant): créer la soirée depuis Discord (R10) | à remettre sur `main` après #1046 | — |
+**2 PR** · migration `20261224140000_profile_status`
 
-### Vague 8 : Factions (MIGRATION 2)
+- Profil et vocal : [#1061](https://github.com/ZeyFro/gamenight/pull/1061) [#1057](https://github.com/ZeyFro/gamenight/pull/1057)
 
-Aucune page visible.
+**À remettre sur `main` avant la fusion** : aucune.
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 8.1 | [#1047](https://github.com/ZeyFro/gamenight/pull/1047) feat(factions): guerre des factions (S02), éteinte par défaut | `main` | **migration**, conflit |
+**À vérifier après** : Profil d'un pote.
 
-### Vague 9 : Mini-jeux (MIGRATION 3) et menu
+### Lot 6 : Badges de tournoi
 
-Menu sur téléphone et ordinateur.
+**1 PR** · aucune migration
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 9.1 | [#1055](https://github.com/ZeyFro/gamenight/pull/1055) feat(mini-jeux): quiz du jour et duel de cartes (J01) | `main` | **migration**, conflit |
-| 9.2 | [#1066](https://github.com/ZeyFro/gamenight/pull/1066) feat(menu): menu V6 à huit entrées, onglets et barre « Que veux-tu faire ? » | `main` | conflit, petite retouche |
+- Tournois : [#1043](https://github.com/ZeyFro/gamenight/pull/1043)
 
-### Vague 10 : Profil (MIGRATION 4) et vocal
+**À remettre sur `main` avant la fusion** : aucune.
 
-Profil d'un pote.
+**À vérifier après** : Puis le rattrapage des badges, avant le lot 7.
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 10.1 | [#1061](https://github.com/ZeyFro/gamenight/pull/1061) feat(profil): salle des trophées et statut du moment (V05) | `main` | **migration**, conflit |
-| 10.2 | [#1057](https://github.com/ZeyFro/gamenight/pull/1057) feat(vocal): partie détectée en vocal (R03), éteinte par défaut | `main` | conflit |
+### Lot 7 : Tournois, accessibilité, corrections de recette, documents
 
-### Vague 11 : Tournois
+**35 PR** · aucune migration
 
-Voir « Badges de tournoi » ci-dessous.
+- Tournois : [#1067](https://github.com/ZeyFro/gamenight/pull/1067)
+- Accessibilité, guide, vitesse : [#1114](https://github.com/ZeyFro/gamenight/pull/1114) [#1121](https://github.com/ZeyFro/gamenight/pull/1121) [#1126](https://github.com/ZeyFro/gamenight/pull/1126) [#1141](https://github.com/ZeyFro/gamenight/pull/1141) [#1147](https://github.com/ZeyFro/gamenight/pull/1147) [#1146](https://github.com/ZeyFro/gamenight/pull/1146)
+- Corrections trouvées pendant la recette : [#1208](https://github.com/ZeyFro/gamenight/pull/1208) [#1207](https://github.com/ZeyFro/gamenight/pull/1207) [#1204](https://github.com/ZeyFro/gamenight/pull/1204) [#1203](https://github.com/ZeyFro/gamenight/pull/1203) [#1209](https://github.com/ZeyFro/gamenight/pull/1209) [#1210](https://github.com/ZeyFro/gamenight/pull/1210) [#1211](https://github.com/ZeyFro/gamenight/pull/1211) [#1212](https://github.com/ZeyFro/gamenight/pull/1212) [#1213](https://github.com/ZeyFro/gamenight/pull/1213) [#1214](https://github.com/ZeyFro/gamenight/pull/1214) [#1215](https://github.com/ZeyFro/gamenight/pull/1215) [#1219](https://github.com/ZeyFro/gamenight/pull/1219) [#1220](https://github.com/ZeyFro/gamenight/pull/1220) [#1222](https://github.com/ZeyFro/gamenight/pull/1222) [#1223](https://github.com/ZeyFro/gamenight/pull/1223) [#1228](https://github.com/ZeyFro/gamenight/pull/1228) [#1229](https://github.com/ZeyFro/gamenight/pull/1229) [#1230](https://github.com/ZeyFro/gamenight/pull/1230) [#1231](https://github.com/ZeyFro/gamenight/pull/1231) [#1232](https://github.com/ZeyFro/gamenight/pull/1232) [#1243](https://github.com/ZeyFro/gamenight/pull/1243) [#1244](https://github.com/ZeyFro/gamenight/pull/1244)
+- Documents et recette Docker : [#1072](https://github.com/ZeyFro/gamenight/pull/1072) [#1094](https://github.com/ZeyFro/gamenight/pull/1094) [#1183](https://github.com/ZeyFro/gamenight/pull/1183) [#1104](https://github.com/ZeyFro/gamenight/pull/1104) [#1202](https://github.com/ZeyFro/gamenight/pull/1202) [#1138](https://github.com/ZeyFro/gamenight/pull/1138)
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 11.1 | [#1043](https://github.com/ZeyFro/gamenight/pull/1043) fix(tournois): compter les victoires en équipe (profil, badges, cosmétiques) | `main` | conflit, rattrapage juste après |
-| 11.2 | [#1067](https://github.com/ZeyFro/gamenight/pull/1067) fix(soirees): message clair au lieu d'une 500 sans salon d'annonce | `main` | conflit |
+**À remettre sur `main` avant la fusion** : [#1121](https://github.com/ZeyFro/gamenight/pull/1121) [#1126](https://github.com/ZeyFro/gamenight/pull/1126) [#1141](https://github.com/ZeyFro/gamenight/pull/1141) [#1147](https://github.com/ZeyFro/gamenight/pull/1147).
 
-### Vague 12 : Accessibilité, guide, vitesse
+**À vérifier après** : Accueil, guide, confidentialité, « Jouer maintenant », fiche d'un pote, page de la Tour, clôture d'un vote, tournoi de familles.
 
-Accueil, guide, confidentialité, au clavier et sur téléphone.
+### Lot 8 : Import des cartes
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 12.1 | [#1114](https://github.com/ZeyFro/gamenight/pull/1114) fix(a11y): un seul repère principal par page | `main` | — |
-| 12.2 | [#1121](https://github.com/ZeyFro/gamenight/pull/1121) fix(a11y): texte lisible sur les boutons à fond d'accent en thème sombre (#1103) | à remettre sur `main` après #1114 | — |
-| 12.3 | [#1126](https://github.com/ZeyFro/gamenight/pull/1126) fix(textes): tutoiement, erreurs claires, aucun nom technique | à remettre sur `main` après #1121 | — |
-| 12.4 | [#1141](https://github.com/ZeyFro/gamenight/pull/1141) fix(a11y): débordements et clavier sur cinq pages | à remettre sur `main` après #1126 | conflit |
-| 12.5 | [#1147](https://github.com/ZeyFro/gamenight/pull/1147) feat(guide): guide et « Bien démarrer » à jour des nouvelles fonctions | à remettre sur `main` après #1141 | — |
-| 12.6 | [#1146](https://github.com/ZeyFro/gamenight/pull/1146) perf(pages): moins de code envoyé, moins de lectures répétées | `main` | — |
+**1 PR** · aucune migration
 
-### Vague 13 : Corrections trouvées pendant la recette
+- Import des cartes : [#1036](https://github.com/ZeyFro/gamenight/pull/1036)
 
-« Jouer maintenant », fiche d'un pote, création d'un tournoi de familles, page de la Tour, liaison Steam, retrait d'un pote, menu, clôture d'un vote, contestations.
+**À remettre sur `main` avant la fusion** : aucune.
 
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 13.1 | [#1208](https://github.com/ZeyFro/gamenight/pull/1208) fix(jouer-maintenant): écran à jour après « Terminer » et « Changer de jeu » (#1189) | `main` | — |
-| 13.2 | [#1207](https://github.com/ZeyFro/gamenight/pull/1207) fix(cartes): avatar et vitrine visibles sur la fiche et le profil | `main` | conflit |
-| 13.3 | [#1204](https://github.com/ZeyFro/gamenight/pull/1204) fix(formulaires): pas de doublon au second clic (#1197, #1201, #1218) | `main` | — |
-| 13.4 | [#1203](https://github.com/ZeyFro/gamenight/pull/1203) fix(tour): le défi de famille n'est plus le défi solo du responsable | `main` | — |
-| 13.5 | [#1209](https://github.com/ZeyFro/gamenight/pull/1209) fix(tour): pas de débordement sur téléphone avec un défi en cours | `main` | — |
-| 13.6 | [#1210](https://github.com/ZeyFro/gamenight/pull/1210) fix(steam): liaison du compte Steam en un seul appel (#1198) | `main` | — |
-| 13.7 | [#1211](https://github.com/ZeyFro/gamenight/pull/1211) fix(potes): pouvoir retirer un ami | `main` | — |
-| 13.8 | [#1212](https://github.com/ZeyFro/gamenight/pull/1212) fix(soirees): rappels, dates et vote (#1190) | `main` | — |
-| 13.9 | [#1213](https://github.com/ZeyFro/gamenight/pull/1213) fix(accueil): fond plein pour le bouton « Compléter mon profil » | `main` | — |
-| 13.10 | [#1214](https://github.com/ZeyFro/gamenight/pull/1214) fix(textes): le staff reste une équipe, la roulette tire des camps | `main` | conflit |
-| 13.11 | [#1215](https://github.com/ZeyFro/gamenight/pull/1215) fix(menu): « Soutiens » caché quand la page est éteinte (#1199) | `main` | conflit, petite retouche |
-| 13.12 | [#1219](https://github.com/ZeyFro/gamenight/pull/1219) fix(tour): accès à la modération pour le propriétaire et l'arbitre (#1216) | `main` | — |
-| 13.13 | [#1220](https://github.com/ZeyFro/gamenight/pull/1220) fix(tour): contestation et décision visibles par le joueur (#1217) | `main` | conflit |
-| 13.14 | [#1222](https://github.com/ZeyFro/gamenight/pull/1222) fix(ui): quatre petits défauts de la recette (#1206) | `main` | conflit, petite retouche |
-| 13.15 | [#1223](https://github.com/ZeyFro/gamenight/pull/1223) fix(admin): date exacte du dernier « Forcer la reconnexion » (#1205) | `main` | — |
-| 13.16 | [#1228](https://github.com/ZeyFro/gamenight/pull/1228) fix(soirees): prévenir avant qu'une clôture du vote n'annule la soirée | `main` | — |
-| 13.17 | [#1229](https://github.com/ZeyFro/gamenight/pull/1229) fix(tower): une famille sans défi possible n'est plus une panne | `main` | — |
-| 13.18 | [#1230](https://github.com/ZeyFro/gamenight/pull/1230) fix(dates): heures réelles affichées à l'heure de Paris | `main` | — |
-| 13.19 | [#1231](https://github.com/ZeyFro/gamenight/pull/1231) fix(accueil): annonces de joueurs datées à la bonne heure | `main` | — |
-| 13.20 | [#1232](https://github.com/ZeyFro/gamenight/pull/1232) fix(ui): quatre petits défauts de recette | `main` | — |
-
-### Vague 14 : Documents et recette Docker
-
-Rien ne change à l'écran.
-
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 14.1 | [#1072](https://github.com/ZeyFro/gamenight/pull/1072) docs(suivi): suivi des deux cahiers (SUIVI_CAHIER.md) | `main` | — |
-| 14.2 | [#1094](https://github.com/ZeyFro/gamenight/pull/1094) docs(allumages): ordre de lancement par petits groupes | `main` | — |
-| 14.3 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) docs(allumages): interrupteurs des PR de jeu (#1162) | `main` | conflit |
-| 14.4 | [#1104](https://github.com/ZeyFro/gamenight/pull/1104) docs(recette): RECETTE_V6, un essai par ligne du cahier | `main` | — |
-| 14.5 | [#1202](https://github.com/ZeyFro/gamenight/pull/1202) docs(fusions): plan des fusions par vagues | `main` | — |
-| 14.6 | [#1138](https://github.com/ZeyFro/gamenight/pull/1138) chore(recette): environnement Docker complet avec faux Discord, Steam et Telegram | `main` | — |
-
-### Vague 15 : Import des cartes
-
-En tout dernier, décision de Maxime.
-
-| Ordre | PR | Base avant fusion | Attention |
-|---|---|---|---|
-| 15.1 | [#1036](https://github.com/ZeyFro/gamenight/pull/1036) feat(cartes): préparer et importer les cartes de n’importe quel jeu (planche, workflow par jeu) | `main` | — |
+**À vérifier après** : Rien ne change à l'écran. En tout dernier, décision de Maxime.
 
 **Hors du plan** : [#1200](https://github.com/ZeyFro/gamenight/pull/1200) (visuels, ne se fusionne pas), [#976](https://github.com/ZeyFro/gamenight/pull/976) (mise à jour de Prisma, à étudier à part), [#1059](https://github.com/ZeyFro/gamenight/pull/1059) (remplacée par #1140, à fermer) et la répétition #1180 (à fermer à la fin).
 
-## Conflits et solutions
+## Retour arrière
 
-Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit.
+**D'abord le site** : Vercel, « Instant Rollback » vers le déploiement précédent. Immédiat, aucune donnée perdue, valable pour les 8 lots. Le reste peut attendre.
+
+**Ensuite `main`**, seulement si le code doit en sortir. On annule toujours le dernier lot d'abord, par une PR avec CI verte :
+
+| Lot | Annulation | Base de données |
+|---|---|---|
+| 1, 7, 8 | `git revert -m 1 <fusion du lot>` | rien à faire |
+| 6 | le même geste | les badges rattrapés et leur XP restent : ils sont mérités |
+| 2, 3, 4, 5 | le même geste, puis remettre les fichiers de migration (ci-dessous) | laisser les tables : l'ancien code les ignore |
+
+Pour les lots 2 à 5, une annulation simple est refusée par le contrôle `immutable`, car elle efface une migration déjà appliquée :
+
+```
+git revert -m 1 --no-edit <fusion du lot>
+git checkout <fusion du lot> -- prisma/migrations prisma/rollbacks
+git commit --amend --no-edit
+```
+
+**Remettre un lot annulé** : annuler l'annulation (`git revert <commit d'annulation>`). Refusionner les PR ne ferait rien, car GitHub les croit déjà dans `main`.
+
+**Retirer aussi les tables**, seulement si la migration elle-même pose problème, et jamais avant d'être revenu à l'ancien code. Les données de la nouvelle fonction sont perdues :
+
+1. Exécuter `prisma/rollbacks/<nom>.sql` dans la console Neon, dans l'ordre inverse : `profile_status`, `mini_games`, `faction_war`, `card_trades`.
+2. Ne pas utiliser `prisma migrate resolve --rolled-back` : Prisma le refuse pour une migration réussie (P3012, [#1245](https://github.com/ZeyFro/gamenight/issues/1245)).
+3. Avant de remettre la fonction : `DELETE FROM "_prisma_migrations" WHERE migration_name = '<nom>';`, puis « Migrations Production ». Sans cette ligne, les tables ne reviennent pas.
+
+**Une migration échoue** : ne rien fusionner d'autre et lire le journal. PostgreSQL a annulé la modification, l'ancienne version reste en ligne. Voir [MIGRATIONS.md](MIGRATIONS.md).
+
+## Après le dernier lot
+
+1. Vérifier que toutes les PR d'origine sont marquées « Merged », puis fermer #1180 et #1059.
+2. Allumer les fonctions groupe par groupe, selon l'ordre de lancement d'[ALLUMAGES.md](ALLUMAGES.md).
+3. Faire les essais de `RECETTE_V6.md` (#1104).
+4. Avant d'activer des cartes : marquer les cartes exclusives. Au premier import, s'arrêter si « À mettre à jour » n'est pas à 0.
+5. Annonce aux membres en tout dernier.
+
+## Annexe : conflits et solutions
+
+Déjà résolus dans la répétition ; `lot.sh` les recopie. Cette liste ne sert que si la répétition doit être refaite. Les autres PR passent sans conflit.
 
 | En fusionnant | Fichiers | Solution |
 |---|---|---|
@@ -271,9 +217,11 @@ Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit
 | [#1207](https://github.com/ZeyFro/gamenight/pull/1207) | `potes/[id]/layout.tsx`, `V6Profile.tsx` | garder tous les imports ; la fonction reçoit à la fois `avatarCard` et `highlights` |
 | [#1214](https://github.com/ZeyFro/gamenight/pull/1214) | `confidentialite/page.tsx` | garder `main`, écrire « l’équipe de modération » |
 | [#1215](https://github.com/ZeyFro/gamenight/pull/1215) | `V6Frame.tsx`, `v6-nav.ts` et son test | garder le menu de `main`, ajouter `boosters` (facultatif) et `plusLinks(features.boosters)` ; 1 024 combinaisons dans le test |
+| [#1220](https://github.com/ZeyFro/gamenight/pull/1220) | `tower/page.tsx` | ajouter le bloc « Mes contestations », garder `min-w-0` (#1209) sur la carte des défis de famille ; dans les tests, garder ceux de #1209 |
+| [#1222](https://github.com/ZeyFro/gamenight/pull/1222) | `joueurs/page.tsx` | garder `<div>` au lieu de `<main>`, prendre les classes de #1222 pour la ligne du titre |
 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) | `ALLUMAGES.md` | garder les deux textes |
 
-**Six retouches sans conflit visible**, à faire pendant la mise à jour avec `main` :
+**Six retouches sans conflit visible**, regroupées dans un commit à la fin des lots 2, 4 et 7 :
 
 - #1143 : ajouter `# SEASON_THEME_ENABLED=` après `# SEASON_PASS_ENABLED=` dans `deploy/app-env.modele`.
 - #1145 : dans `studio-items.test.ts`, chercher le premier titre dont l'identifiant ne commence pas par `theme-`.
@@ -281,22 +229,3 @@ Rejoués depuis `main`, dans cet ordre exact. Les autres PR passent sans conflit
 - #1215 : dans `nav-links.test.ts`, ajouter `recap`, `factions`, `miniGames` et `ideas` à l’appel de `v6More`.
 - #1222 : dans `FriendsPanel.tsx`, réduire sa condition à `pending_sent` ; dans `petits-defauts.test.tsx`, simuler `removeFriendAction` et attendre « Déjà ami ».
 - #1222 : dans `CartesTabsBar.tsx`, retirer le calcul de défilement, que `TabLink` fait désormais.
-
-## Retour arrière
-
-| Situation | Geste | Effet |
-|---|---|---|
-| Une page casse après une fusion | Vercel, « Instant Rollback » vers le déploiement précédent | Immédiat, aucune donnée perdue |
-| Le code doit sortir de `main` | PR d'annulation du merge commit, avec CI verte | L'historique reste lisible |
-| Une migration échoue | Ne rien fusionner d'autre, lire le journal. PostgreSQL a annulé la modification | L'ancienne version reste en ligne |
-| Une migration pose problème après coup | D'abord revenir au code précédent. Seulement si nécessaire : `prisma/rollbacks/<nom>.sql`, voir [MIGRATIONS.md](MIGRATIONS.md) | Les données de la nouvelle fonction sont perdues |
-
-Les retours arrière SQL se font dans l'ordre inverse : `profile_status`, `mini_games`, `faction_war`, `card_trades`.
-
-## Après la dernière vague
-
-1. Fermer #1180 et #1059.
-2. Allumer les fonctions groupe par groupe, selon l'ordre de lancement d'[ALLUMAGES.md](ALLUMAGES.md).
-3. Faire les essais de `RECETTE_V6.md` (#1104).
-4. Avant d'activer des cartes : marquer les cartes exclusives. Au premier import, s'arrêter si « À mettre à jour » n'est pas à 0.
-5. Annonce aux membres en tout dernier.
