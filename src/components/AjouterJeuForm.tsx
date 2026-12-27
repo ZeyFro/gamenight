@@ -30,7 +30,7 @@ export function AjouterJeuForm({ initialName }: { initialName?: string }) {
       const data = (await res.json()) as { results: IgdbGameCandidate[] };
       setResults(data.results);
     } catch {
-      setSearchError("La recherche IGDB a échoué. Réessaie ou saisis à la main.");
+      setSearchError("La recherche de jeux n’a pas répondu. Réessaie ou saisis à la main.");
     } finally {
       setSearching(false);
     }
