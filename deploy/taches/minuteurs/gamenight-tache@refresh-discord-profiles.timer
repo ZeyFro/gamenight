@@ -1,0 +1,9 @@
+[Unit]
+Description=GameNight : horaire de refresh-discord-profiles
+
+[Timer]
+OnCalendar=*-*-* *:37:00 Europe/Paris
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
