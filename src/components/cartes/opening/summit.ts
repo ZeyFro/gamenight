@@ -150,7 +150,7 @@ function createSummitPainter(w: number, h: number): SummitPainter | null {
     // Aurore : trois rideaux de rayons qui ondulent derrière la montagne.
     v.globalCompositeOperation = "screen";
     const column = w / aw;
-    const step = lite ? 3 : 1;
+    const step = lite ? 2 : 1;
     curtains.forEach((image, n) => {
       for (let i = 0; i < aw; i += step) {
         const u = i / aw;
