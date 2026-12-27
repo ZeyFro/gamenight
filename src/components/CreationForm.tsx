@@ -11,10 +11,19 @@ function PendingFields({ children }: { children: ReactNode }) {
   </>;
 }
 
+/** React 19 vide le formulaire après chaque action : un refus effacerait la saisie. Écoute native, car React coupe ses
+ * propres événements pendant ce vidage (`onReset` ne serait jamais appelé). */
+function keepInput(form: HTMLFormElement) {
+  const stop = (event: Event) => event.preventDefault();
+  form.addEventListener("reset", stop);
+  return () => form.removeEventListener("reset", stop);
+}
+
 /** La clé reste identique lors d'une réponse perdue ou d'une nouvelle tentative
  * sur ce formulaire. Un nouveau formulaire représente un nouveau geste. */
 export function CreationForm({ action, children, className }: {
-  action: (data: FormData) => Promise<void>;
+  /** Un refus renvoyé (`{ error }`) s'affiche sous le bouton, sans rien vider. */
+  action: (data: FormData) => Promise<void | { error: string }>;
   children: ReactNode;
   className?: string;
 }) {
@@ -28,7 +37,8 @@ export function CreationForm({ action, children, className }: {
     data.set("creationKey", key.current);
     setError(null);
     try {
-      await action(data);
+      const refusal = await action(data);
+      if (refusal) setError(refusal.error);
     } catch (cause) {
       // Next traite cette exception pour naviguer, elle doit être propagée.
       if (cause && typeof cause === "object" && "digest" in cause &&
@@ -38,7 +48,7 @@ export function CreationForm({ action, children, className }: {
       busy.current = false;
     }
   }
-  return <form action={submit} className={className}>
+  return <form ref={keepInput} action={submit} className={className}>
     <PendingFields>{children}</PendingFields>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </form>;
