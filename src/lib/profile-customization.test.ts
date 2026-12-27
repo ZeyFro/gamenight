@@ -10,13 +10,14 @@ const mocks = vi.hoisted(() => ({
     communityMemberCosmetic: { findMany: vi.fn() },
     profileEntitlement: { findMany: vi.fn(), createMany: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
     userBadge: { findMany: vi.fn() },
-    tournament: { count: vi.fn() },
-  },
+      },
+  wins: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: { userProfileEffectsPreference: mocks.pref } }));
 vi.mock("@/lib/community-scoped-client", () => ({ scopedPrismaForCommunityId: async () => mocks.db }));
 vi.mock("@/lib/community-isolation", () => ({ canViewPote: mocks.canView }));
 vi.mock("@/lib/community-stats", () => ({ writeCommunityIdForUser: mocks.community }));
+vi.mock("@/lib/tournament-wins", () => ({ countAllTournamentWins: mocks.wins }));
 vi.mock("@/lib/tower-personal-progress", () => ({ getTowerPersonalProgress: mocks.tower }));
 
 import {
@@ -51,7 +52,7 @@ beforeEach(() => {
   mocks.db.communityMemberCosmetic.findMany.mockResolvedValue([]);
   mocks.db.profileEntitlement.findMany.mockResolvedValue([]);
   mocks.db.userBadge.findMany.mockResolvedValue([]);
-  mocks.db.tournament.count.mockResolvedValue(0);
+  mocks.wins.mockResolvedValue(0);
   mocks.tower.mockResolvedValue({ status: "DISABLED" });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -219,7 +220,7 @@ describe("saveCustomization", () => {
 describe("obtention par événement", () => {
   it("attribue les éléments gagnés selon la progression (étages, tournois), sans toucher XP ni étages", async () => {
     mocks.tower.mockResolvedValue({ status: "PROGRESS", floorsClimbed: "30", completedSeasons: 1, seasonChallenges: 0, rank: "Ranker" });
-    mocks.db.tournament.count.mockResolvedValue(1);
+    mocks.wins.mockResolvedValue(1);
     const keys = await syncEarnedEntitlements("u", "community", NOW);
     expect(keys).toEqual(expect.arrayContaining(["card-tower", "name-gold", "fx-flames-ranker", "banner-season", "frame-champion"]));
     expect(keys).not.toContain("name-crimson");
