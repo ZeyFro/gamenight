@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import type { CardView } from "@/lib/tcg/card-view";
 import { rarityLabel, rarityStyle } from "@/lib/tcg/rarity-display";
 import { CardBackArt, TowerSeal } from "./TowerArt";
@@ -38,7 +39,10 @@ export function TcgCard(props: TcgCardProps) {
   const { card, isNew = false, quantity, eager = false } = props;
   return (
     <span className={frame} style={rarityStyle(card.rarity)} data-rarity={card.rarity}>
-      <span className={`${styles.card} ${card.image ? styles.printed : ""} ${card.rarity === "SUMMIT" ? styles.holo : ""}`}>
+      <span
+        className={`${styles.card} ${card.image ? styles.printed : ""} ${card.rarity === "SUMMIT" ? styles.holo : ""}`}
+        style={card.image ? ({ "--card-art": `url("${card.image}")` } as CSSProperties) : undefined}
+      >
         {card.image ? (
           <Image src={card.image} alt={card.imageAlt} width={800} height={1120} unoptimized loading={eager ? "eager" : "lazy"} draggable={false} className={styles.image} />
         ) : (

@@ -191,3 +191,12 @@
 @keyframes fx-embers { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 @media (prefers-reduced-motion: reduce) { :global(html[data-gn-card-fx]) .frame[data-rarity] .card::after { animation: none; } }
 :global(html[data-ambient-motion="off"][data-gn-card-fx]) .frame[data-rarity] .card::after { animation: none; }
+
+/* Carte imprimée : les calques d'effet couvrent toute la carte, le dessin non (bords transparents). L'alpha de l'image les masque (#1234) ;
+   l'image elle-même n'est pas masquée : absente, la carte reste lisible. */
+.printed.holo::before, :global(html[data-gn-card-fx]) .frame[data-rarity] .printed::before, :global(html[data-gn-card-fx]) .frame[data-rarity] .printed::after {
+  -webkit-mask: var(--card-art) center / 100% 100% no-repeat;
+  mask: var(--card-art) center / 100% 100% no-repeat;
+}
+/* Les braises font deux cartes de haut : le masque se répète une fois par carte. */
+:global(html[data-gn-card-fx]) .frame[data-rarity="MYTHIC"] .printed::after { -webkit-mask-size: 100% 50%; mask-size: 100% 50%; -webkit-mask-repeat: repeat-y; mask-repeat: repeat-y; }
