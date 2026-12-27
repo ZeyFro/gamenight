@@ -10,6 +10,7 @@ import { XP_AMOUNTS } from "@/lib/xp";
 import { checkChallengeBadges } from "@/lib/badges";
 import { getDefaultCommunityId } from "@/lib/default-community";
 import type { WeeklyChallenge } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 /**
  * Défi hebdomadaire évalué automatiquement à la clôture des soirées.
@@ -141,5 +142,11 @@ export async function completeWeeklyChallenge(
 /** Défi du serveur actif ; aucun défi ni création sans appartenance active. */
 export async function getCurrentWeeklyChallengeForViewer(viewerId: string): Promise<WeeklyChallenge | null> {
   const communityId = await writeCommunityIdForUser(viewerId);
-  return communityId === null ? null : getCurrentWeeklyChallenge(communityId);
+  if (communityId === null) return null;
+  // Pause : le défi déjà tiré s'affiche, aucun nouveau n'est créé.
+  if (isReadOnlyMode()) {
+    const scopedDb = await scopedPrismaForCommunityId(communityId);
+    return scopedDb.weeklyChallenge.findUnique({ where: { communityId_weekStart: { communityId, weekStart: getWeekStart(wallClockNow()) } } });
+  }
+  return getCurrentWeeklyChallenge(communityId);
 }
