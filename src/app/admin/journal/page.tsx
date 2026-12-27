@@ -17,7 +17,7 @@ export default async function SensitiveOperationsPage() {
   if (!admin) redirect("/");
   const rows = await listSensitiveOperations();
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <Link href="/admin" className="text-sm text-accent underline-offset-4 hover:underline">← Administration</Link>
       <header>
         <h1 className="text-2xl font-semibold text-foreground">Journal des opérations sensibles</h1>
@@ -52,6 +52,6 @@ export default async function SensitiveOperationsPage() {
           </div>
         )}
       </Card>
-    </main>
+    </div>
   );
 }

@@ -25,7 +25,7 @@ const RESULTS: Record<string, string> = {
 };
 
 const Shell = ({ children }: { children: React.ReactNode }) => (
-  <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">{children}</main>
+  <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">{children}</div>
 );
 
 export default async function TeamInviteLinkPage({ params, searchParams }: {
