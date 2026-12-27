@@ -60,11 +60,11 @@ Clique une vignette pour l'ouvrir en grand.
 
 <a href="12-titres-gagnes-390-clair.jpg"><img src="12-titres-gagnes-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="12-titres-gagnes-390-sombre.jpg"><img src="12-titres-gagnes-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="12-titres-gagnes-1440-clair.jpg"><img src="12-titres-gagnes-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="12-titres-gagnes-1440-sombre.jpg"><img src="12-titres-gagnes-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
-## 13. Titres tous les 10 étages (110 à 400) : « Étage N » comme nom de titre : oui / non
+## 13. Titres tous les 10 étages (110 à 400) : les 30 noms : oui / non
 
 <a href="13-titres-etages-390-clair.jpg"><img src="13-titres-etages-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="13-titres-etages-390-sombre.jpg"><img src="13-titres-etages-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="13-titres-etages-1440-clair.jpg"><img src="13-titres-etages-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="13-titres-etages-1440-sombre.jpg"><img src="13-titres-etages-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
-## 14. Thèmes de saison (Givre, Floraison, Solstice, Braise) : titres et bannières 2027 : noms et couleurs : oui / non
+## 14. Bannières de saison (Givre, Floraison, Solstice, Braise), avec leur décor : oui / non
 
 <a href="14-themes-saison-390-clair.jpg"><img src="14-themes-saison-390-clair.jpg" width="110" alt="390 clair" title="390 px, clair"></a> <a href="14-themes-saison-390-sombre.jpg"><img src="14-themes-saison-390-sombre.jpg" width="110" alt="390 sombre" title="390 px, sombre"></a> <a href="14-themes-saison-1440-clair.jpg"><img src="14-themes-saison-1440-clair.jpg" width="260" alt="1440 clair" title="1440 px, clair"></a> <a href="14-themes-saison-1440-sombre.jpg"><img src="14-themes-saison-1440-sombre.jpg" width="260" alt="1440 sombre" title="1440 px, sombre"></a>
 
