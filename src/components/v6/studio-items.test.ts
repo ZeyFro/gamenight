@@ -65,7 +65,7 @@ describe("rayons de la boutique V6", () => {
     expect(floors()).toEqual([["Premier de cordée", "earn"]]);
     expect(floors(["ptitle-etage-110", "ptitle-etage-120"])).toEqual([["Premier de cordée", "owned"], ["Souffle d’altitude", "owned"], ["Franchisseur de brumes", "earn"]]);
     expect(titles().at(-1)?.id).toBe("ptitle-etage-110");
-    expect(titles()[0].id).toBe("ptitle-climber");
+    expect(titles().find(({ id }) => !id.startsWith("theme-"))?.id).toBe("ptitle-climber");
   });
 
   it("album fermé : la récompense est tue, sauf pour qui l'a déjà", () => {
