@@ -1,6 +1,6 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 26/12/2026 le 27/12 à 16 h UTC ; elles sont relues au moment de fusionner.
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** Répétition complète : [#1180](https://github.com/ZeyFro/gamenight/pull/1180). Têtes relevées le 27/12/2026 à 16 h UTC ; elles sont relues au moment de fusionner.
 
 ## Avant de commencer
 
