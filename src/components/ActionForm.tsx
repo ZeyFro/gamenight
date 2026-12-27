@@ -57,12 +57,12 @@ export function ActionForm({
       try {
         result = await action(formData);
       } catch {
-        toast.error("Une erreur est survenue.");
+        toast.error("Ça n’a pas marché. Recharge la page puis réessaie.");
         return;
       }
       if (result && result.ok === false) {
         toast.error(
-          errorMessages?.[result.error ?? ""] ?? "Une erreur est survenue."
+          errorMessages?.[result.error ?? ""] ?? "Ça n’a pas marché. Recharge la page puis réessaie."
         );
         return;
       }

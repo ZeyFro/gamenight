@@ -27,7 +27,7 @@ export default async function GuessTheGamePage() {
       {round ? (
         <CommunityGameQuiz round={round} />
       ) : (
-        <Card><p className="text-sm text-muted">Pas encore assez de fiches de jeux joués avec des indices disponibles. Revenez après l’enrichissement de quelques fiches IGDB.</p></Card>
+        <Card><p className="text-sm text-muted">Il n’y a pas encore assez de jeux joués avec des indices. Joue une soirée ou deux, puis reviens.</p></Card>
       )}
     </FadeInView>
   );

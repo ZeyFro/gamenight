@@ -60,7 +60,7 @@ export function EditGameDialog({ game }: { game: EditableGame }) {
         setOpen(false);
       } else {
         setError(
-          ERROR_MESSAGES[result.error ?? ""] ?? "Une erreur est survenue."
+          ERROR_MESSAGES[result.error ?? ""] ?? "Ça n’a pas marché. Recharge la page puis réessaie."
         );
       }
     });
