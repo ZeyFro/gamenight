@@ -24,13 +24,13 @@ export async function voicePresenceTablesExist(): Promise<boolean> {
 export async function purgeExpiredVoicePresenceBatch(opts: {
   now?: Date;
   limit?: number;
-  /** Horloge des baux (heure murale) ; défaut : `now` converti. */
-  leaseNow?: Date;
+  /** Heure murale, pour `Session.date` seulement ; défaut : `now` converti. */
+  wallNow?: Date;
   dryRun: boolean;
 }) {
-  // Les échéances (stopAt, expiresAt) sont des instants réels ; seuls les baux sont en heure murale.
+  // Échéances (stopAt, expiresAt) et baux sont des instants réels ; seule `Session.date` est en heure murale.
   const now = opts.now ?? new Date();
-  const wallNow = opts.leaseNow ?? toWallClock(now);
+  const wallNow = opts.wallNow ?? toWallClock(now);
   const limit = opts.limit ?? DEFAULT_BATCH_SIZE;
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Voice presence retention limit must be positive");
 
@@ -83,7 +83,7 @@ export async function purgeExpiredVoicePresenceBatch(opts: {
           OR: [
             { leaseOwner: null },
             { leaseExpiresAt: null },
-            { leaseExpiresAt: { lte: wallNow } },
+            { leaseExpiresAt: { lte: now } },
           ],
         },
         {
@@ -92,7 +92,7 @@ export async function purgeExpiredVoicePresenceBatch(opts: {
           OR: [
             { leaseOwner: null },
             { leaseExpiresAt: null },
-            { leaseExpiresAt: { lte: wallNow } },
+            { leaseExpiresAt: { lte: now } },
           ],
         },
       ],
