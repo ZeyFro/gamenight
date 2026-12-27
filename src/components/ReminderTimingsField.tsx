@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   DEFAULT_REMINDER_TIMINGS,
   MAX_REMINDERS_PER_SESSION,
@@ -29,6 +29,13 @@ export function ReminderTimingsField() {
   const [checked, setChecked] = useState<number[]>(DEFAULT_REMINDER_TIMINGS);
   const [customs, setCustoms] = useState<CustomRow[]>([]);
 
+  // Cases touchées avant que React soit prêt : reprises au montage.
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const ticked = root.current?.querySelectorAll<HTMLInputElement>('input[name="reminderPreset"]:checked');
+    if (ticked) setChecked([...ticked].map((input) => Number(input.value)));
+  }, []);
+
   const total = checked.length + customs.length;
   const atMax = total >= MAX_REMINDERS_PER_SESSION;
 
@@ -48,7 +55,7 @@ export function ReminderTimingsField() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={root} className="flex flex-col gap-2">
       <span className="text-xs text-muted">
         Rappels ({total}/{MAX_REMINDERS_PER_SESSION})
       </span>
