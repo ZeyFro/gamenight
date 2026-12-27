@@ -1,4 +1,5 @@
 import { plural } from "@/lib/plural";
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { steamPrivacySettingsUrl } from "@/lib/steam";
@@ -440,14 +441,14 @@ export async function ParametresView({ params, group }: { params: ParametresPara
                   <button
                     type="submit"
                     aria-pressed={active}
-                    className="rounded-full border px-3 py-1.5 text-xs font-medium transition-colors"
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${active ? "gn-tag" : ""}`}
                     style={
                       active
                         ? {
                             backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`,
                             borderColor: color,
-                            color,
-                          }
+                            "--tag": color,
+                          } as CSSProperties
                         : { borderColor: "var(--border)", color: "var(--muted)" }
                     }
                   >

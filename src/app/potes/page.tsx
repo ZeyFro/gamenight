@@ -13,7 +13,7 @@ import { isPoteFavoritesEnabled } from "@/lib/pote-favorites-rules";
 import { searchCommunityMembers } from "@/lib/pote-directory";
 import { listQuickInviteSessions } from "@/lib/pote-invites";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -363,11 +363,11 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                           {pote.userTags.map(({ tag }) => (
                             <span
                               key={tag.id}
-                              className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                              className="gn-tag rounded-full px-2 py-0.5 text-[10px] font-medium"
                               style={{
                                 backgroundColor: `color-mix(in srgb, ${tagColor(tag.name)} 18%, transparent)`,
-                                color: tagColor(tag.name),
-                              }}
+                                "--tag": tagColor(tag.name),
+                              } as CSSProperties}
                             >
                               {tag.name}
                             </span>
