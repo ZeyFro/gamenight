@@ -350,14 +350,17 @@ async function ensureCatalogueChallenge(
   const gameName = input.candidate.source === "GAME" && input.candidate.gameId
     ? (await scopedDb.game.findUnique({ where: { id: input.candidate.gameId }, select: { name: true } }))?.name ?? input.candidate.label
     : null;
-  const definition = await scopedDb.towerChallengeDefinition.upsert({
-    where: { id },
-    create: {
+  // Même course que sur l'attribution (#1242) : deux passages fabriquent la même ligne.
+  await scopedDb.towerChallengeDefinition.createMany({
+    data: [{
       id, communityId: input.communityId, mode: input.mode, title,
       instructions: candidateInstructions(input.candidate), rewardFloors: input.candidate.challenge.rewardFloors,
       gameId, active: true,
-    },
-    update: {},
+    }],
+    skipDuplicates: true,
+  });
+  const definition = await scopedDb.towerChallengeDefinition.findUniqueOrThrow({
+    where: { id },
     select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true },
   });
   return {
@@ -660,17 +663,20 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
       if (!chosen) return { status: "NO_CHALLENGE" } as const;
       const assignedAt = current;
       await setTowerStatementDeadline(transaction, deadline);
-      const result = await scopedDb.towerChallengeAttempt.upsert({
-        where: { communityId_teamId_requestKey: { communityId, teamId, requestKey } },
-        create: {
+      // #1242 : la tâche de 18 h, l'exécuteur et le bouton peuvent attribuer au même moment. `ON CONFLICT DO NOTHING`
+      // puis relecture : le second attend la validation du premier et reprend son défi, au lieu d'un conflit d'unicité.
+      await scopedDb.towerChallengeAttempt.createMany({
+        data: [{
           ...actor, teamId, requestKey, definitionId: chosen.id, title: chosen.attributedTitle,
           instructions: chosen.instructions, rewardFloors: chosen.rewardFloors,
           assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
-        },
-        update: {},
+        }],
+        skipDuplicates: true,
+      });
+      attempt = await scopedDb.towerChallengeAttempt.findUniqueOrThrow({
+        where: { communityId_teamId_requestKey: { communityId, teamId, requestKey } },
         select: { id: true, userId: true, title: true, instructions: true, rewardFloors: true, status: true, assignedAt: true, expiresAt: true, submittedAt: true },
       });
-      attempt = result;
     }
     await setTowerStatementDeadline(transaction, deadline);
     const metadata = await loadChallengeMeta(scopedDb, communityId, attempt.id);
