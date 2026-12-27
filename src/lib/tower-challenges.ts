@@ -350,14 +350,17 @@ async function ensureCatalogueChallenge(
   const gameName = input.candidate.source === "GAME" && input.candidate.gameId
     ? (await scopedDb.game.findUnique({ where: { id: input.candidate.gameId }, select: { name: true } }))?.name ?? input.candidate.label
     : null;
-  const definition = await scopedDb.towerChallengeDefinition.upsert({
-    where: { id },
-    create: {
+  // Même course que sur l'attribution (#1242) : deux passages fabriquent la même ligne.
+  await scopedDb.towerChallengeDefinition.createMany({
+    data: [{
       id, communityId: input.communityId, mode: input.mode, title,
       instructions: candidateInstructions(input.candidate), rewardFloors: input.candidate.challenge.rewardFloors,
       gameId, active: true,
-    },
-    update: {},
+    }],
+    skipDuplicates: true,
+  });
+  const definition = await scopedDb.towerChallengeDefinition.findUniqueOrThrow({
+    where: { id },
     select: { id: true, title: true, instructions: true, rewardFloors: true, gameId: true },
   });
   return {
@@ -660,17 +663,20 @@ export async function getTeamDailyTowerChallenge(input: unknown, deadline?: Date
       if (!chosen) return { status: "NO_CHALLENGE" } as const;
       const assignedAt = current;
       await setTowerStatementDeadline(transaction, deadline);
-      const result = await scopedDb.towerChallengeAttempt.upsert({
-        where: { communityId_teamId_requestKey: { communityId, teamId, requestKey } },
-        create: {
+      // #1242 : la tâche de 18 h, l'exécuteur et le bouton peuvent attribuer au même moment. `ON CONFLICT DO NOTHING`
+      // puis relecture : le second attend la validation du premier et reprend son défi, au lieu d'un conflit d'unicité.
+      await scopedDb.towerChallengeAttempt.createMany({
+        data: [{
           ...actor, teamId, requestKey, definitionId: chosen.id, title: chosen.attributedTitle,
           instructions: chosen.instructions, rewardFloors: chosen.rewardFloors,
           assignedAt, expiresAt: new Date(assignedAt.getTime() + 48 * 3600000),
-        },
-        update: {},
+        }],
+        skipDuplicates: true,
+      });
+      attempt = await scopedDb.towerChallengeAttempt.findUniqueOrThrow({
+        where: { communityId_teamId_requestKey: { communityId, teamId, requestKey } },
         select: { id: true, userId: true, title: true, instructions: true, rewardFloors: true, status: true, assignedAt: true, expiresAt: true, submittedAt: true },
       });
-      attempt = result;
     }
     await setTowerStatementDeadline(transaction, deadline);
     const metadata = await loadChallengeMeta(scopedDb, communityId, attempt.id);
@@ -1087,7 +1093,11 @@ export async function getTowerChallengeStaffQueue(input: unknown) {
         )
       ORDER BY appeal."createdAt", appeal.id LIMIT 50
     `;
-    if (!isStaff && appeals.length === 0) return { status: "FORBIDDEN" } as const;
+    // L'arbitre garde la page après sa décision (liste vide), au lieu d'un « introuvable ».
+    if (!isStaff && appeals.length === 0
+      && !await scopedDb.towerChallengeAppeal.findFirst({ where: { communityId, arbiterUserId: userId }, select: { id: true } })) {
+      return { status: "FORBIDDEN" } as const;
+    }
     return { status: "STAFF_QUEUE" as const, isStaff, viewerRole: membership?.role ?? "MEMBER", proofs, appeals };
   });
 }
@@ -1398,7 +1408,8 @@ export async function getTowerChallengeState(input: unknown) {
     const [progress, attempts] = await Promise.all([
       scopedDb.towerChallengeProgress.findUnique({ where: { communityId_userId: { communityId, userId } } }),
       scopedDb.towerChallengeAttempt.findMany({
-        where: { communityId, userId, ...(attemptId ? { id: attemptId } : {}) },
+        // Défis SOLO seulement : un défi de famille porte aussi le `userId` de son responsable.
+        where: { communityId, userId, teamId: null, ...(attemptId ? { id: attemptId } : {}) },
         orderBy: [{ assignedAt: "desc" }, { id: "desc" }], take: 5,
         select: { id: true, title: true, instructions: true, status: true, rewardFloors: true,
           assignedAt: true, expiresAt: true, submittedAt: true, proofChannelId: true, proofMessageId: true, proofImages: true,
@@ -1438,6 +1449,21 @@ export async function getTowerChallengeAppealableAttempts(input: unknown) {
   });
 }
 
+
+/** Contestations du joueur (#1217) : celles en cours, et les décisions des 14 derniers jours avec leur motif. */
+export async function getTowerChallengeOwnAppeals(input: unknown) {
+  const parsed = actorSchema.safeParse(input);
+  if (!parsed.success) return { status: "INVALID" } as const;
+  const { communityId, userId } = parsed.data;
+  return withTower({ communityId, userId }, async scopedDb => {
+    const appeals = await scopedDb.towerChallengeAppeal.findMany({
+      where: { communityId, authorUserId: userId, OR: [{ status: "OPEN" }, { decidedAt: { gt: new Date(now().getTime() - 14 * 86_400_000) } }] },
+      orderBy: { createdAt: "desc" }, take: 10,
+      select: { id: true, status: true, decisionReason: true, attempt: { select: { title: true } } },
+    });
+    return { status: "OWN_APPEALS" as const, appeals };
+  });
+}
 
 // Même déclencheur que la file de notifications ; aucun nouveau service à héberger.
 export async function settleDueTowerChallenges(deadline: Date) {

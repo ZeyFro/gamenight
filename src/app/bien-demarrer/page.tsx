@@ -45,6 +45,16 @@ const STEPS: readonly Step[] = [
   },
 ];
 
+/** Étapes des fonctions récentes : listées seulement quand leur interrupteur est allumé. */
+function extraSteps(env: Record<string, string | undefined> = process.env): Step[] {
+  const on = (name: string) => env[name] === "true";
+  return [
+    on("TCG_ENABLED") && { title: "Ouvrir tes boosters", icon: "🃏", text: "Des cartes à collectionner t’attendent. Ouvre un booster et commence ton album.", href: "/cartes", label: "Voir mes cartes" },
+    on("MISSIONS_ENABLED") && { title: "Suivre tes missions", icon: "🎯", text: "De petits objectifs chaque jour et chaque semaine. Rien à perdre si tu en manques une.", href: "/missions", label: "Voir mes missions" },
+    on("ASSISTANT_ENABLED") && { title: "Demander à l’assistant", icon: "✨", text: "Tu ne sais pas par où commencer ? Écris ce que tu veux faire, il te guide.", href: "/assistant", label: "Ouvrir l’assistant" },
+  ].filter((step): step is Step => step !== false);
+}
+
 const DISCORD_COMMANDS: readonly { command: string; text: string }[] = [
   { command: "/aide", text: "la liste complète des commandes disponibles sur le serveur." },
   { command: "/profil", text: "ton étage, ton niveau, tes badges et tes familles." },
@@ -53,7 +63,7 @@ const DISCORD_COMMANDS: readonly { command: string; text: string }[] = [
 
 export default function BienDemarrerPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <p className="gn-eyebrow text-sm font-medium text-accent">Nouveau sur GameNight ?</p>
         <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">Bien démarrer</h1>
@@ -63,7 +73,7 @@ export default function BienDemarrerPage() {
       </header>
 
       <ol className="flex flex-col gap-4">
-        {STEPS.map((step, index) => (
+        {[...STEPS, ...extraSteps()].map((step, index) => (
           <li key={step.title}>
             <Card className="flex flex-col gap-3">
               <div className="flex items-start gap-3">
@@ -101,6 +111,6 @@ export default function BienDemarrerPage() {
           ))}
         </ul>
       </Card>
-    </main>
+    </div>
   );
 }

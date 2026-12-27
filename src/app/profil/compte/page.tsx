@@ -39,7 +39,7 @@ const KEPT = [
 ];
 
 const LIMITS = [
-  "les messages et fils déjà publiés sur Discord (annonces, preuves, messages privés du bot) ne sont pas effacés par GameNight : demande leur retrait à la famille d’administration du serveur",
+  "les messages et fils déjà publiés sur Discord (annonces, preuves, messages privés du bot) ne sont pas effacés par GameNight : demande leur retrait à l’équipe d’administration du serveur",
   "ton compte Discord n’est pas touché : tu pourras te reconnecter plus tard, avec un compte neuf et vide",
   "la suppression est définitive : rien n’est récupérable",
 ];

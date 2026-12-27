@@ -41,7 +41,7 @@ export default async function AscensionPage() {
     : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <p className="text-sm font-medium text-accent">Ta progression XP</p>
         <h1 className="mt-1 text-2xl font-semibold text-foreground sm:text-3xl">{levelTierLabel(progress.level)}</h1>
@@ -185,6 +185,6 @@ export default async function AscensionPage() {
           </Link>
         ))}
       </section>
-    </main>
+    </div>
   );
 }

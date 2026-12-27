@@ -29,7 +29,7 @@ export default async function TowerProposalsPage({ searchParams }: { searchParam
   if (!communityId) notFound();
   const [{ result }, overview] = await Promise.all([searchParams, getTowerProposalOverview({ communityId, userId: user.id })]);
   if (overview.status !== "OVERVIEW") notFound();
-  return <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
     <Link href="/tower" className="text-sm text-accent underline-offset-4 hover:underline">← The Tower</Link>
     <header>
       <h1 className="text-2xl font-semibold text-foreground">Proposer un défi</h1>
@@ -71,5 +71,5 @@ export default async function TowerProposalsPage({ searchParams }: { searchParam
         </li>)}
       </ul> : <p className="mt-3 text-sm text-muted">Aucune proposition pour l’instant.</p>}
     </Card>
-  </main>;
+  </div>;
 }

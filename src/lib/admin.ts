@@ -39,16 +39,45 @@ export async function requireAdmin(): Promise<User | null> {
  * La page continue d'appeler `requireAdmin` : refus décidé deux fois.
  */
 export async function hasAdminAccess(): Promise<boolean> {
+  const viewer = await readProxyViewer();
+  if (!viewer) return false;
+  return isAdminUser(viewer, await getEffectiveAdminDiscordIds());
+}
+
+/** Session relue en lecture seule pour le proxy, reconnexion forcée comprise. */
+async function readProxyViewer() {
   // Le proxy charge Auth.js à la demande. Les gardes existantes passent par getCurrentUser.
   const { auth } = await import("@/auth");
   const session = await auth();
   const discordId = session?.user?.discordId;
-  if (!discordId) return false;
+  if (!discordId) return null;
   const user = await prisma.user.findUnique({
     where: { discordId },
-    select: { discordId: true, role: true, forceReloginAt: true },
+    select: { id: true, discordId: true, role: true, forceReloginAt: true },
   });
-  if (!user) return false;
-  if (shouldForceRelogin(user.forceReloginAt, session.user.sessionCreatedAt)) return false;
-  return isAdminUser(user, await getEffectiveAdminDiscordIds());
+  if (!user) return null;
+  return shouldForceRelogin(user.forceReloginAt, session.user.sessionCreatedAt) ? null : user;
+}
+
+/**
+ * Les deux pages de modération de la Tour ne sont pas réservées aux administrateurs de
+ * l'application (#1216) : le propriétaire et les administrateurs d'un serveur les traitent,
+ * et l'arbitre indépendant est seul à pouvoir trancher ses dossiers. Filtre grossier avant
+ * rendu ; la page et chaque action revérifient le rôle dans la communauté active.
+ */
+export async function hasTowerModerationAccess(pathname: string): Promise<boolean> {
+  const appeals = pathname === "/admin/tower-appeals";
+  if (!appeals && pathname !== "/admin/tower-propositions") return false;
+  const viewer = await readProxyViewer();
+  if (!viewer) return false;
+  return Boolean(await prisma.user.findFirst({
+    where: {
+      id: viewer.id,
+      OR: [
+        { memberships: { some: { status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] } } } },
+        ...(appeals ? [{ towerChallengeAppealsArbitrated: { some: {} } }] : []),
+      ],
+    },
+    select: { id: true },
+  }));
 }

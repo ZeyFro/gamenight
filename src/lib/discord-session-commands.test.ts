@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   applyToSession: vi.fn(),
 }));
 
+// Garde du salon d'annonce : couverte par community-installation-announcements.integration.test.ts.
+vi.mock("@/lib/community-channels", () => ({ isSessionAnnounceViaBotEnabledFor: async () => true }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     community: { findFirst: mocks.community },

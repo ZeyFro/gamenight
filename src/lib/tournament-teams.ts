@@ -3,6 +3,7 @@ import { getScopedPrisma, scopedPrisma, scopedTransactionPrisma } from "@/lib/co
 import { getCommunityTeamsCommunityId } from "@/lib/community-teams";
 import { prisma } from "@/lib/prisma";
 import { consumeDailyCreationQuota } from "@/lib/creation-quota";
+import { createOnce } from "@/lib/creation-intent";
 import { wallClockNow } from "@/lib/wallclock";
 import { advanceWinner, bracketSizeFor, declareWinner, resolveCascadingByes, totalRoundsFor } from "@/lib/tournaments";
 import { isTournamentScoresEnabled } from "@/lib/tournament-scores";
@@ -62,31 +63,43 @@ const activeMemberWhere = (communityId: string) => ({ user: { memberships: { som
 
 export type CreateTeamTournamentResult = { result: "created"; tournamentId: string } | { result: "invalid_game" | "unavailable" | "daily_limit" };
 
-/** Un membre actif crée un tournoi d'équipes (public ou privé) pour un jeu : il en est l'organisateur. Aucune annonce publique. */
+/** Refus annulant la transaction : aucun reçu de création n'est gardé, la même tentative reste possible. */
+class TeamTournamentRefused extends Error {
+  constructor(readonly result: "invalid_game" | "unavailable" | "daily_limit") { super(result); }
+}
+
+/** Un membre actif crée un tournoi d'équipes (public ou privé) pour un jeu : il en est l'organisateur. Aucune annonce publique.
+ * `creationKey` représente un geste : un double envoi rend le tournoi déjà créé, sans second décompte du plafond (#1201). */
 export async function createTeamTournament(userId: string, communityId: string, input: {
   name: string; gameId: string; maxTeams: number; isPrivate: boolean; registrationClosesAt: Date | null;
-}): Promise<CreateTeamTournamentResult> {
+}, creationKey?: string): Promise<CreateTeamTournamentResult> {
   if (await getTournamentTeamsCommunityId(userId) !== communityId) return { result: "unavailable" };
-  return prisma.$transaction(async (tx) => {
-    if (!await canUse(tx, userId, communityId)) return { result: "unavailable" as const };
-    const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-    const game = await scopedDb.game.findUnique({ where: { id: input.gameId }, select: { id: true } });
-    if (!game) return { result: "invalid_game" as const };
-    // Plafond de tournois par jour (audit 1.14), partagé avec le tournoi individuel : consommé dans cette transaction,
-    // après les contrôles, juste avant l'écriture (un refus n'écrit aucun tournoi).
-    if (!await consumeDailyCreationQuota("TOURNAMENT", userId, tx)) return { result: "daily_limit" as const };
-    const tournament = await scopedDb.tournament.create({
-      data: {
-        name: input.name, gameId: input.gameId, createdById: userId, communityId, format: "TEAMS",
-        maxPlayers: maxPlayersForTeams(input.maxTeams), announceViaBot: false,
-      },
-      select: { id: true },
-    });
-    await scopedDb.tournamentTeamSettings.create({
-      data: { tournamentId: tournament.id, communityId, isPrivate: input.isPrivate, maxTeams: input.maxTeams, registrationClosesAt: input.registrationClosesAt },
-    });
-    return { result: "created" as const, tournamentId: tournament.id };
-  });
+  try {
+    const { result: tournamentId } = await createOnce(userId, "TEAM_TOURNAMENT", creationKey, async (tx) => {
+      if (!await canUse(tx, userId, communityId)) throw new TeamTournamentRefused("unavailable");
+      const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
+      const game = await scopedDb.game.findUnique({ where: { id: input.gameId }, select: { id: true } });
+      if (!game) throw new TeamTournamentRefused("invalid_game");
+      // Plafond de tournois par jour (audit 1.14), partagé avec le tournoi individuel : consommé dans cette transaction,
+      // après les contrôles, juste avant l'écriture (un refus n'écrit aucun tournoi).
+      if (!await consumeDailyCreationQuota("TOURNAMENT", userId, tx)) throw new TeamTournamentRefused("daily_limit");
+      const tournament = await scopedDb.tournament.create({
+        data: {
+          name: input.name, gameId: input.gameId, createdById: userId, communityId, format: "TEAMS",
+          maxPlayers: maxPlayersForTeams(input.maxTeams), announceViaBot: false,
+        },
+        select: { id: true },
+      });
+      await scopedDb.tournamentTeamSettings.create({
+        data: { tournamentId: tournament.id, communityId, isPrivate: input.isPrivate, maxTeams: input.maxTeams, registrationClosesAt: input.registrationClosesAt },
+      });
+      return tournament.id;
+    }, (id) => id, async (_tx, id) => id);
+    return { result: "created", tournamentId };
+  } catch (error) {
+    if (error instanceof TeamTournamentRefused) return { result: error.result };
+    throw error;
+  }
 }
 
 export type InviteTeamResult = "invited" | "not_private" | "forbidden" | "closed" | "full" | "already" | "missing" | "unavailable";
