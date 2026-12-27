@@ -40,11 +40,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       </header>
       {result && RESULTS[result] && <p role="status" className="rounded-lg bg-accent/10 p-3 text-sm text-foreground">{RESULTS[result]}</p>}
 
-      <section aria-labelledby="projets-liste" className="grid gap-3">
+      <section aria-labelledby="projets-liste" className="grid grid-cols-1 gap-3">
         <h2 id="projets-liste" className="font-semibold text-foreground">En cours</h2>
         {projects.length === 0 && <EmptyState icon="🗂️" title="Aucun projet pour le moment." />}
         {projects.map((project) => (
-          <Card key={project.id} className="grid gap-1">
+          <Card key={project.id} className="grid grid-cols-1 gap-1">
             <Link href={`/projets/${project.id}`} className="font-semibold text-accent underline-offset-4 hover:underline">{project.name}</Link>
             <p className="text-sm text-muted">
               Organisé par {project.organizerName}{project.gameName ? ` · ${project.gameName}` : ""} · {project.acceptedCount}{project.maxEntries ? `/${project.maxEntries}` : ""} participant(s) · fin {formatDateTimeFr(project.endsAt)}
@@ -57,16 +57,16 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       </section>
 
       <Card>
-        <form action={createProjectAction} className="grid gap-3">
+        <form action={createProjectAction} className="grid grid-cols-1 gap-3">
           <h2 className="font-semibold text-foreground">Lancer un projet</h2>
           <p className="text-xs text-muted">Projet = objectif sur plusieurs jours.</p>
-          <label className="grid gap-1 text-sm text-foreground">Nom<input name="name" required minLength={3} maxLength={80} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
-          <label className="grid gap-1 text-sm text-foreground">Description et objectif<textarea name="description" required minLength={10} maxLength={1000} rows={3} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
-          <label className="grid gap-1 text-sm text-foreground">Jeu (facultatif)<input name="gameName" maxLength={80} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
-          <label className="grid gap-1 text-sm text-foreground">Participants maximum (facultatif, 2 à 200)<input name="maxEntries" type="number" min={2} max={200} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+          <label className="grid grid-cols-1 gap-1 text-sm text-foreground">Nom<input name="name" required minLength={3} maxLength={80} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+          <label className="grid grid-cols-1 gap-1 text-sm text-foreground">Description et objectif<textarea name="description" required minLength={10} maxLength={1000} rows={3} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+          <label className="grid grid-cols-1 gap-1 text-sm text-foreground">Jeu (facultatif)<input name="gameName" maxLength={80} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+          <label className="grid grid-cols-1 gap-1 text-sm text-foreground">Participants maximum (facultatif, 2 à 200)<input name="maxEntries" type="number" min={2} max={200} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="grid gap-1 text-sm text-foreground">Date de fin<input name="endDate" type="date" required min={min} className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
-            <label className="grid gap-1 text-sm text-foreground">Heure<input name="endTime" type="time" defaultValue="23:59" className="rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+            <label className="grid grid-cols-1 gap-1 text-sm text-foreground">Date de fin<input name="endDate" type="date" required min={min} className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
+            <label className="grid grid-cols-1 gap-1 text-sm text-foreground">Heure<input name="endTime" type="time" defaultValue="23:59" className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-3 text-base" /></label>
           </div>
           <Button type="submit" variant="primary" fullWidthOnMobile>Créer le projet</Button>
         </form>

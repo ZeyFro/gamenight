@@ -41,7 +41,7 @@ export default async function CommunityExpressionsPage({ searchParams }: { searc
     <div className="flex flex-col gap-4">
       <Link href="/profil/lore" className="min-h-11 self-start text-sm text-accent hover:underline">← Retour au Lore du groupe</Link>
       <header>
-        <h2 className="text-lg font-semibold text-foreground">Expressions et running gags</h2>
+        <h1 className="text-lg font-semibold text-foreground">Expressions et running gags</h1>
         {collection && <p className="mt-1 text-sm text-muted">Serveur : {collection.community.name}</p>}
       </header>
       {message && <p role="status" className="text-sm text-foreground">{message}</p>}
@@ -50,7 +50,7 @@ export default async function CommunityExpressionsPage({ searchParams }: { searc
       ) : (
         <>
           {canManage && <Card>
-            <h3 className="mb-3 font-semibold">Ajouter une expression</h3>
+            <h2 className="mb-3 font-semibold">Ajouter une expression</h2>
             <form action={saveCommunityExpressionAction} className="flex flex-col gap-2">
               <input type="hidden" name="communityId" value={collection.community.id} />
               <ExpressionFields id="new-expression" />
@@ -63,7 +63,7 @@ export default async function CommunityExpressionsPage({ searchParams }: { searc
               return (
                 <li key={entry.id}>
                   <Card className="flex flex-col gap-3">
-                    <h3 className="break-words font-semibold">{entry.title}</h3>
+                    <h2 className="break-words font-semibold">{entry.title}</h2>
                     <p className="whitespace-pre-wrap break-words text-sm text-muted">{entry.meaning}</p>
                     {canManage && (
                       <details>
