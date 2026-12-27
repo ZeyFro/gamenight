@@ -1,6 +1,6 @@
 # Plan des fusions
 
-**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** 92 PR, en 8 lots : une branche et une seule PR par lot. Le résultat des 8 lots est identique, fichier par fichier, à la répétition complète [#1180](https://github.com/ZeyFro/gamenight/pull/1180).
+**Rien ne commence sans « GO FUSIONS » écrit par Maxime.** 98 PR, en 8 lots : une branche et une seule PR par lot. Le résultat des 8 lots est identique, fichier par fichier, à la répétition complète [#1180](https://github.com/ZeyFro/gamenight/pull/1180).
 
 **Durée** : environ 20 minutes par lot, donc **2 h 30 à 3 h** en tout si rien ne casse. Compte 30 minutes de plus par incident. On peut s'arrêter après chaque lot : le site est stable et la suite peut attendre plusieurs jours.
 
@@ -8,7 +8,7 @@
 |---|---|
 | CI de la PR du lot | 7 à 11 min |
 | Déploiement Vercel | 1 min |
-| « Migrations Production » (lots 2 à 5), puis nouveau déploiement | 1 à 2 min, puis 1 min |
+| « Migrations Production » (lots 2, 3, 4, 5 et 7), puis nouveau déploiement | 1 à 2 min, puis 1 min |
 | Branche, PR, bases, contrôles du site et des journaux | 5 à 8 min |
 
 ## Avant de commencer
@@ -42,14 +42,14 @@ GitHub marque une PR « Merged » dès que sa tête est contenue dans sa branche
 - **PR empilée** : sa base est une autre branche, donc elle resterait ouverte. Il faut remettre sa base sur `main` juste avant de fusionner le lot. #996 et #998 ont suivi ce chemin.
 - **Tête modifiée entre-temps** : la PR resterait ouverte, avec du travail non fusionné. D'où le gel des têtes.
 
-## Pour les lots 2 à 5 (une migration chacun)
+## Pour les lots 2, 3, 4, 5 et 7 (une migration chacun)
 
 1. Avant : lancer « Précontrôle Production (lecture seule) », et attendre 0 inachevée, 0 doublon, 0 orphelin.
 2. Après la fusion : « Migrations Production » doit être vert (environ une minute).
 3. Le déploiement peut d'abord échouer, car il attend la migration. L'ancienne version reste en ligne. Une fois la migration verte, relancer ce déploiement (« Redeploy »).
 4. Ne lancer aucun import de cartes ni précontrôle pendant une migration.
 
-Répété lot par lot sur PostgreSQL 18 avec 1 511 comptes et 150 048 lignes d'XP : environ 1,2 seconde par migration, 9 tables ajoutées, aucune table existante modifiée.
+Répété lot par lot sur PostgreSQL 18 avec 1 511 comptes et 150 048 lignes d'XP : moins de 2 secondes par migration, 9 tables ajoutées. Seul le lot 7 touche une table existante : deux colonnes vides sur `User`, sans changer ses données.
 
 ## Badges de tournoi : juste après le déploiement du lot 6
 
@@ -64,14 +64,14 @@ Sinon, **Discord annoncera d'anciens badges** au prochain tournoi terminé.
 
 ### Lot 1 : Garde-fous, serveur maison, corrections, rôles Discord
 
-**38 PR** · aucune migration
+**40 PR** · aucune migration
 
-- Garde-fous de la CI : [#1133](https://github.com/ZeyFro/gamenight/pull/1133) [#1056](https://github.com/ZeyFro/gamenight/pull/1056) [#1163](https://github.com/ZeyFro/gamenight/pull/1163) [#1110](https://github.com/ZeyFro/gamenight/pull/1110) [#1127](https://github.com/ZeyFro/gamenight/pull/1127)
+- Garde-fous de la CI : [#1133](https://github.com/ZeyFro/gamenight/pull/1133) [#1056](https://github.com/ZeyFro/gamenight/pull/1056) [#1163](https://github.com/ZeyFro/gamenight/pull/1163) [#1110](https://github.com/ZeyFro/gamenight/pull/1110) [#1127](https://github.com/ZeyFro/gamenight/pull/1127) [#1251](https://github.com/ZeyFro/gamenight/pull/1251)
 - Serveur maison et secours : [#1045](https://github.com/ZeyFro/gamenight/pull/1045) [#1048](https://github.com/ZeyFro/gamenight/pull/1048) [#1052](https://github.com/ZeyFro/gamenight/pull/1052) [#1053](https://github.com/ZeyFro/gamenight/pull/1053) [#1135](https://github.com/ZeyFro/gamenight/pull/1135) [#1182](https://github.com/ZeyFro/gamenight/pull/1182) [#1134](https://github.com/ZeyFro/gamenight/pull/1134) [#1142](https://github.com/ZeyFro/gamenight/pull/1142) [#1068](https://github.com/ZeyFro/gamenight/pull/1068) [#1125](https://github.com/ZeyFro/gamenight/pull/1125) [#1136](https://github.com/ZeyFro/gamenight/pull/1136)
 - Corrections et textes : [#1064](https://github.com/ZeyFro/gamenight/pull/1064) [#1140](https://github.com/ZeyFro/gamenight/pull/1140) [#1179](https://github.com/ZeyFro/gamenight/pull/1179) [#1184](https://github.com/ZeyFro/gamenight/pull/1184) [#1188](https://github.com/ZeyFro/gamenight/pull/1188) [#1058](https://github.com/ZeyFro/gamenight/pull/1058) [#1050](https://github.com/ZeyFro/gamenight/pull/1050) [#1037](https://github.com/ZeyFro/gamenight/pull/1037) [#1102](https://github.com/ZeyFro/gamenight/pull/1102) [#1034](https://github.com/ZeyFro/gamenight/pull/1034) [#1071](https://github.com/ZeyFro/gamenight/pull/1071) [#1073](https://github.com/ZeyFro/gamenight/pull/1073) [#1074](https://github.com/ZeyFro/gamenight/pull/1074) [#1124](https://github.com/ZeyFro/gamenight/pull/1124) [#1083](https://github.com/ZeyFro/gamenight/pull/1083) [#1181](https://github.com/ZeyFro/gamenight/pull/1181) [#1123](https://github.com/ZeyFro/gamenight/pull/1123) [#1144](https://github.com/ZeyFro/gamenight/pull/1144) [#1185](https://github.com/ZeyFro/gamenight/pull/1185) [#1186](https://github.com/ZeyFro/gamenight/pull/1186)
-- Rôles Discord : [#1122](https://github.com/ZeyFro/gamenight/pull/1122) [#1041](https://github.com/ZeyFro/gamenight/pull/1041)
+- Rôles Discord : [#1122](https://github.com/ZeyFro/gamenight/pull/1122) [#1249](https://github.com/ZeyFro/gamenight/pull/1249) [#1041](https://github.com/ZeyFro/gamenight/pull/1041)
 
-**À remettre sur `main` avant la fusion** : [#1048](https://github.com/ZeyFro/gamenight/pull/1048) [#1052](https://github.com/ZeyFro/gamenight/pull/1052) [#1053](https://github.com/ZeyFro/gamenight/pull/1053) [#1135](https://github.com/ZeyFro/gamenight/pull/1135) [#1182](https://github.com/ZeyFro/gamenight/pull/1182) [#1124](https://github.com/ZeyFro/gamenight/pull/1124).
+**À remettre sur `main` avant la fusion** : [#1251](https://github.com/ZeyFro/gamenight/pull/1251) [#1048](https://github.com/ZeyFro/gamenight/pull/1048) [#1052](https://github.com/ZeyFro/gamenight/pull/1052) [#1053](https://github.com/ZeyFro/gamenight/pull/1053) [#1135](https://github.com/ZeyFro/gamenight/pull/1135) [#1182](https://github.com/ZeyFro/gamenight/pull/1182) [#1124](https://github.com/ZeyFro/gamenight/pull/1124) [#1249](https://github.com/ZeyFro/gamenight/pull/1249).
 
 **À vérifier après** : Ouvrir une soirée, voter, ouvrir son profil. Le serveur maison et les rôles Discord restent éteints.
 
@@ -127,13 +127,13 @@ Sinon, **Discord annoncera d'anciens badges** au prochain tournoi terminé.
 
 **À vérifier après** : Puis le rattrapage des badges, avant le lot 7.
 
-### Lot 7 : Tournois, accessibilité, corrections de recette, documents
+### Lot 7 : Tournois, accessibilité, corrections de recette, partage Steam, documents
 
-**35 PR** · aucune migration
+**39 PR** · migration `20261227100000_steam_share_prompt`
 
 - Tournois : [#1067](https://github.com/ZeyFro/gamenight/pull/1067)
 - Accessibilité, guide, vitesse : [#1114](https://github.com/ZeyFro/gamenight/pull/1114) [#1121](https://github.com/ZeyFro/gamenight/pull/1121) [#1126](https://github.com/ZeyFro/gamenight/pull/1126) [#1141](https://github.com/ZeyFro/gamenight/pull/1141) [#1147](https://github.com/ZeyFro/gamenight/pull/1147) [#1146](https://github.com/ZeyFro/gamenight/pull/1146)
-- Corrections trouvées pendant la recette : [#1208](https://github.com/ZeyFro/gamenight/pull/1208) [#1207](https://github.com/ZeyFro/gamenight/pull/1207) [#1204](https://github.com/ZeyFro/gamenight/pull/1204) [#1203](https://github.com/ZeyFro/gamenight/pull/1203) [#1209](https://github.com/ZeyFro/gamenight/pull/1209) [#1210](https://github.com/ZeyFro/gamenight/pull/1210) [#1211](https://github.com/ZeyFro/gamenight/pull/1211) [#1212](https://github.com/ZeyFro/gamenight/pull/1212) [#1213](https://github.com/ZeyFro/gamenight/pull/1213) [#1214](https://github.com/ZeyFro/gamenight/pull/1214) [#1215](https://github.com/ZeyFro/gamenight/pull/1215) [#1219](https://github.com/ZeyFro/gamenight/pull/1219) [#1220](https://github.com/ZeyFro/gamenight/pull/1220) [#1222](https://github.com/ZeyFro/gamenight/pull/1222) [#1223](https://github.com/ZeyFro/gamenight/pull/1223) [#1228](https://github.com/ZeyFro/gamenight/pull/1228) [#1229](https://github.com/ZeyFro/gamenight/pull/1229) [#1230](https://github.com/ZeyFro/gamenight/pull/1230) [#1231](https://github.com/ZeyFro/gamenight/pull/1231) [#1232](https://github.com/ZeyFro/gamenight/pull/1232) [#1243](https://github.com/ZeyFro/gamenight/pull/1243) [#1244](https://github.com/ZeyFro/gamenight/pull/1244)
+- Corrections trouvées pendant la recette : [#1208](https://github.com/ZeyFro/gamenight/pull/1208) [#1207](https://github.com/ZeyFro/gamenight/pull/1207) [#1204](https://github.com/ZeyFro/gamenight/pull/1204) [#1203](https://github.com/ZeyFro/gamenight/pull/1203) [#1209](https://github.com/ZeyFro/gamenight/pull/1209) [#1210](https://github.com/ZeyFro/gamenight/pull/1210) [#1211](https://github.com/ZeyFro/gamenight/pull/1211) [#1212](https://github.com/ZeyFro/gamenight/pull/1212) [#1213](https://github.com/ZeyFro/gamenight/pull/1213) [#1214](https://github.com/ZeyFro/gamenight/pull/1214) [#1215](https://github.com/ZeyFro/gamenight/pull/1215) [#1219](https://github.com/ZeyFro/gamenight/pull/1219) [#1220](https://github.com/ZeyFro/gamenight/pull/1220) [#1222](https://github.com/ZeyFro/gamenight/pull/1222) [#1223](https://github.com/ZeyFro/gamenight/pull/1223) [#1228](https://github.com/ZeyFro/gamenight/pull/1228) [#1229](https://github.com/ZeyFro/gamenight/pull/1229) [#1230](https://github.com/ZeyFro/gamenight/pull/1230) [#1231](https://github.com/ZeyFro/gamenight/pull/1231) [#1232](https://github.com/ZeyFro/gamenight/pull/1232) [#1243](https://github.com/ZeyFro/gamenight/pull/1243) [#1244](https://github.com/ZeyFro/gamenight/pull/1244) [#1246](https://github.com/ZeyFro/gamenight/pull/1246) [#1247](https://github.com/ZeyFro/gamenight/pull/1247) [#1248](https://github.com/ZeyFro/gamenight/pull/1248) [#1250](https://github.com/ZeyFro/gamenight/pull/1250)
 - Documents et recette Docker : [#1072](https://github.com/ZeyFro/gamenight/pull/1072) [#1094](https://github.com/ZeyFro/gamenight/pull/1094) [#1183](https://github.com/ZeyFro/gamenight/pull/1183) [#1104](https://github.com/ZeyFro/gamenight/pull/1104) [#1202](https://github.com/ZeyFro/gamenight/pull/1202) [#1138](https://github.com/ZeyFro/gamenight/pull/1138)
 
 **À remettre sur `main` avant la fusion** : [#1121](https://github.com/ZeyFro/gamenight/pull/1121) [#1126](https://github.com/ZeyFro/gamenight/pull/1126) [#1141](https://github.com/ZeyFro/gamenight/pull/1141) [#1147](https://github.com/ZeyFro/gamenight/pull/1147).
@@ -160,11 +160,11 @@ Sinon, **Discord annoncera d'anciens badges** au prochain tournoi terminé.
 
 | Lot | Annulation | Base de données |
 |---|---|---|
-| 1, 7, 8 | `git revert -m 1 <fusion du lot>` | rien à faire |
+| 1, 8 | `git revert -m 1 <fusion du lot>` | rien à faire |
 | 6 | le même geste | les badges rattrapés et leur XP restent : ils sont mérités |
-| 2, 3, 4, 5 | le même geste, puis remettre les fichiers de migration (ci-dessous) | laisser les tables : l'ancien code les ignore |
+| 2, 3, 4, 5, 7 | le même geste, puis remettre les fichiers de migration (ci-dessous) | laisser les tables et colonnes : l'ancien code les ignore |
 
-Pour les lots 2 à 5, une annulation simple est refusée par le contrôle `immutable`, car elle efface une migration déjà appliquée :
+Pour les lots 2, 3, 4, 5 et 7, une annulation simple est refusée par le contrôle `immutable`, car elle efface une migration déjà appliquée :
 
 ```
 git revert -m 1 --no-edit <fusion du lot>
@@ -176,9 +176,9 @@ git commit --amend --no-edit
 
 **Retirer aussi les tables**, seulement si la migration elle-même pose problème, et jamais avant d'être revenu à l'ancien code. Les données de la nouvelle fonction sont perdues :
 
-1. Exécuter `prisma/rollbacks/<nom>.sql` dans la console Neon, dans l'ordre inverse : `profile_status`, `mini_games`, `faction_war`, `card_trades`.
-2. Ne pas utiliser `prisma migrate resolve --rolled-back` : Prisma le refuse pour une migration réussie (P3012, [#1245](https://github.com/ZeyFro/gamenight/issues/1245)).
-3. Avant de remettre la fonction : `DELETE FROM "_prisma_migrations" WHERE migration_name = '<nom>';`, puis « Migrations Production ». Sans cette ligne, les tables ne reviennent pas.
+1. Exécuter `prisma/rollbacks/<nom>.sql` dans la console Neon, dans l'ordre inverse : `steam_share_prompt`, `profile_status`, `mini_games`, `faction_war`, `card_trades`.
+2. Ne pas utiliser `prisma migrate resolve --rolled-back` : Prisma le refuse pour une migration réussie (P3012).
+3. Avant de remettre la fonction : `DELETE FROM "_prisma_migrations" WHERE migration_name = '<nom>';`, puis « Migrations Production ». Sans cette ligne, les tables ne reviennent pas. Guide complet : [MIGRATIONS.md](MIGRATIONS.md).
 
 **Une migration échoue** : ne rien fusionner d'autre et lire le journal. PostgreSQL a annulé la modification, l'ancienne version reste en ligne. Voir [MIGRATIONS.md](MIGRATIONS.md).
 
@@ -214,15 +214,19 @@ Déjà résolus dans la répétition ; `lot.sh` les recopie. Cette liste ne sert
 | [#1043](https://github.com/ZeyFro/gamenight/pull/1043) | `badges.ts`, `profile-customization.ts` | garder les deux imports |
 | [#1067](https://github.com/ZeyFro/gamenight/pull/1067) | `roulette.ts`, `discord-session-commands.ts` | nouvelle signature, puis `if (isReadOnlyMode()) return;` en premier ; garder `requireCommunityBotAnnouncement`, puis `createOnce` à la place de `prisma.$transaction` |
 | [#1141](https://github.com/ZeyFro/gamenight/pull/1141) | `confidentialite/page.tsx` | garder le contenu de `main`, mettre chaque tableau dans `<Defilant nom="…">` ; ne perdre ni les sauvegardes, ni `APP_STYLE_COOKIE`, ni `gamenight:booster-anim` |
-| [#1207](https://github.com/ZeyFro/gamenight/pull/1207) | `potes/[id]/layout.tsx`, `V6Profile.tsx` | garder tous les imports ; la fonction reçoit à la fois `avatarCard` et `highlights` |
-| [#1214](https://github.com/ZeyFro/gamenight/pull/1214) | `confidentialite/page.tsx` | garder `main`, écrire « l’équipe de modération » |
+| [#1207](https://github.com/ZeyFro/gamenight/pull/1207) | `potes/[id]/layout.tsx`, `V6Profile.tsx` | garder tous les imports, dont `BannerFx` ; la fonction reçoit à la fois `avatarCard` et `highlights` |
+| [#1214](https://github.com/ZeyFro/gamenight/pull/1214) | `confidentialite/page.tsx`, `guide/page.tsx` | garder `main` ; écrire « l’équipe de modération » dans l’un, « configurable par l’équipe d’administration » dans l’autre |
 | [#1215](https://github.com/ZeyFro/gamenight/pull/1215) | `V6Frame.tsx`, `v6-nav.ts` et son test | garder le menu de `main`, ajouter `boosters` (facultatif) et `plusLinks(features.boosters)` ; 1 024 combinaisons dans le test |
 | [#1220](https://github.com/ZeyFro/gamenight/pull/1220) | `tower/page.tsx` | ajouter le bloc « Mes contestations », garder `min-w-0` (#1209) sur la carte des défis de famille ; dans les tests, garder ceux de #1209 |
 | [#1222](https://github.com/ZeyFro/gamenight/pull/1222) | `joueurs/page.tsx` | garder `<div>` au lieu de `<main>`, prendre les classes de #1222 pour la ligne du titre |
+| [#1248](https://github.com/ZeyFro/gamenight/pull/1248) | `equipes/page.tsx` | garder tous les imports ; prendre la phrase de #1248 avec `dmAvailable`, en écrivant « joue à ton rythme » |
+| [#1250](https://github.com/ZeyFro/gamenight/pull/1250) | `steam/callback/route.ts`, `ALLUMAGES.md` | garder tous les imports, et la ligne qui remet `steamSharePromptShownAt` à `null` ; garder les deux textes |
 | [#1183](https://github.com/ZeyFro/gamenight/pull/1183) | `ALLUMAGES.md` | garder les deux textes |
 
-**Six retouches sans conflit visible**, regroupées dans un commit à la fin des lots 2, 4 et 7 :
+**Huit retouches sans conflit visible**, regroupées dans un commit à la fin des lots 1, 2, 4 et 7 :
 
+- #1102 : ajouter `# WHATS_NEW_LAUNCH_DATE=` avant `# WHATS_NEW_WINDOW_ENABLED=` dans `deploy/app-env.modele`.
+- #1250 : ajouter `# STEAM_SHARE_PROMPT_ENABLED=` après `# STEAM_PLAY_XP_ENABLED=` dans le même fichier.
 - #1143 : ajouter `# SEASON_THEME_ENABLED=` après `# SEASON_PASS_ENABLED=` dans `deploy/app-env.modele`.
 - #1145 : dans `studio-items.test.ts`, chercher le premier titre dont l'identifiant ne commence pas par `theme-`.
 - #1066 : dans `V6Frame.tsx`, ne garder qu'un import `prisma`.
