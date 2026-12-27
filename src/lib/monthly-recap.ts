@@ -147,16 +147,20 @@ async function computeMonthlyRecapData(year: number, month: number, communityId:
   };
 }
 
+
+// Jours du mois où le récap peut encore partir (rattrapage d'un serveur éteint le 1er).
+const RECAP_CATCH_UP_DAYS = 7;
+
 /**
- * Génère le recap du mois précédent au premier passage du cron
- * `monthly-tasks` à partir du 1er du mois (`wallClockNow().getUTCDate()
- * === 1`) — idempotent via `@@unique([year, month])` sur `MonthlyRecap`,
- * un second appel le même mois (ou un jour après le 1er, si le cron a
- * loupé une exécution) ne recrée rien.
+ * Génère le recap du mois précédent au premier passage du cron quotidien
+ * `monthly-tasks` entre le 1er et le 7 du mois (heure de Paris) : un serveur
+ * éteint le 1er rattrape les jours suivants. Idempotent via
+ * `@@unique([communityId, year, month])` : un second appel ne recrée ni
+ * n'annonce rien.
  */
 export async function generateMonthlyRecapIfDue(): Promise<void> {
   const now = wallClockNow();
-  if (now.getUTCDate() !== 1) return;
+  if (now.getUTCDate() > RECAP_CATCH_UP_DAYS) return;
 
   const prevMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const year = prevMonthDate.getUTCFullYear();
