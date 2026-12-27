@@ -7,7 +7,7 @@ import { getTonightBoard } from "@/lib/tonight";
 import { uniqueGameOptions } from "@/lib/game-search";
 import { TONIGHT_MAX_GAMES, TONIGHT_NOTE_MAX_LENGTH, instantSessionPrefillHref, isTonightEnabled } from "@/lib/tonight-rules";
 import { formatDateTimeFr, wallClockNow } from "@/lib/wallclock";
-import { Button } from "@/components/ui/Button";
+import { Button, SubmitButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { pageMetadata } from "@/lib/page-title";
@@ -90,7 +90,7 @@ export default async function TonightPage({
         {board.myGames.length > 0 && (
           <form action={clearTonightAction} className="mt-3 flex items-center justify-between gap-3 text-sm text-muted">
             <span>Tu es dispo pour : {board.myGames.join(", ")}</span>
-            <button type="submit" className="text-xs text-destructive underline">Je ne suis plus dispo</button>
+            <SubmitButton className="text-xs text-destructive underline">Je ne suis plus dispo</SubmitButton>
           </form>
         )}
       </Card>
