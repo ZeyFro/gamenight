@@ -60,7 +60,12 @@ export const PLUS_LINKS: readonly { href: string; label: string; icon: typeof Ho
 ];
 
 /** Liens qui dépendent d'un interrupteur, lus côté serveur. Tout éteint = aucun lien ajouté. */
-export interface NavFeatures { cards?: boolean; missions?: boolean; newDesign?: boolean }
+export interface NavFeatures { cards?: boolean; missions?: boolean; newDesign?: boolean; boosters?: boolean }
+
+/** Menu « Plus » affiché : « Soutiens » seulement si sa page est ouverte (`DISCORD_BOOSTERS_ENABLED`, #1199). */
+export function plusLinks(boosters?: boolean) {
+  return boosters ? PLUS_LINKS : PLUS_LINKS.filter(({ href }) => href !== "/soutiens");
+}
 
 /** Cartes et Missions suivent leur propre interrupteur ; Boutique et Apparence arrivent avec le nouveau design. */
 export function featureLinks({ cards, missions, newDesign }: NavFeatures): { href: string; label: string; icon: typeof HomeIcon }[] {
