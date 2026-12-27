@@ -48,7 +48,7 @@ export function TcgCard(props: TcgCardProps) {
         ) : (
           <span className={styles.placeholder}><TowerSeal className={styles.placeholderSeal} /></span>
         )}
-        {card.rarity === "MYTHIC" && <span className={styles.embers} aria-hidden="true" data-embers />}
+        {["RARE", "LEGENDARY", "MYTHIC"].includes(card.rarity) && <span className={styles.motion} aria-hidden="true" data-motion />}
         <span className={`${styles.top} ${isNew || quantity !== undefined ? styles.badged : ""}`}>
           <span className={styles.game}>{card.game}</span>
           {card.number !== null && <span className={styles.number}><span className="sr-only">Numéro </span><span aria-hidden="true">N° </span>{card.number}</span>}
