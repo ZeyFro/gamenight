@@ -327,9 +327,9 @@ export async function launchTournamentAction(formData: FormData) {
   revalidatePath("/tournois");
 }
 
-async function redirectToScoreError(matchId: string): Promise<void> {
+async function redirectToMatchError(matchId: string, error: "scores" | "declare_rate"): Promise<void> {
   const match = await prisma.tournamentMatch.findUnique({ where: { id: matchId }, select: { tournamentId: true } });
-  if (match) redirect(`/tournois/${match.tournamentId}?error=scores`);
+  if (match) redirect(`/tournois/${match.tournamentId}?error=${error}`);
 }
 
 /**
@@ -343,7 +343,11 @@ async function redirectToScoreError(matchId: string): Promise<void> {
 export async function declareWinnerAction(formData: FormData) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
-  if (!checkRateLimit(user.id, "declareWinner")) return;
+  if (!checkRateLimit(user.id, "declareWinner")) {
+    // #1240 : sans message, l’organisateur croit que le bouton est cassé.
+    await redirectToMatchError(String(formData.get("matchId") ?? ""), "declare_rate");
+    return;
+  }
 
   // Drapeau éteint : les scores du formulaire sont ignorés (jamais lus).
   const scoresEnabled = isTournamentScoresEnabled();
@@ -355,7 +359,7 @@ export async function declareWinnerAction(formData: FormData) {
   });
   if (!input.success) {
     // Scores invalides : message sur la page du tournoi (sinon rejet silencieux historique).
-    if (scoresEnabled) await redirectToScoreError(matchId);
+    if (scoresEnabled) await redirectToMatchError(matchId, "scores");
     return;
   }
 
@@ -367,7 +371,7 @@ export async function declareWinnerAction(formData: FormData) {
     score1 !== undefined && score2 !== undefined ? { score1, score2 } : undefined
   );
   if (!result.ok) {
-    if (result.error) await redirectToScoreError(input.data.matchId);
+    if (result.error) await redirectToMatchError(input.data.matchId, "scores");
     return;
   }
 
