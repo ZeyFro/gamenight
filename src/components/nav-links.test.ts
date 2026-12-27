@@ -110,7 +110,7 @@ describe("lien « Soutiens » (#1199)", () => {
   const hrefs = (boosters: boolean) => ({
     plus: plusLinks(boosters).map(({ href }) => href),
     sidebar: sidebarGroups(false, { boosters }).flatMap(({ links }) => links.map(({ href }) => href)),
-    v6: v6More({ tower: true, cards: true, missions: true, pass: true, notifications: true, boosters }).flatMap(({ links }) => links.map(({ href }) => href)),
+    v6: v6More({ tower: true, cards: true, missions: true, pass: true, notifications: true, recap: true, factions: true, miniGames: true, ideas: true, boosters }).flatMap(({ links }) => links.map(({ href }) => href)),
   });
 
   it("disparaît des trois menus quand la page est éteinte, et revient allumée", () => {
