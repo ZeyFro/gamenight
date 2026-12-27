@@ -6,6 +6,11 @@ import { RARITY_ORDER, rarityLabel } from "@/lib/tcg/rarity-display";
 import BoosterOpening, { type BoosterOpeningProps } from "./BoosterOpening";
 import { OPENING_TOTAL_MS, SUMMIT_ACT_MS, suspenseMs } from "./timeline";
 
+// Le décor du Sommet (relief calculé) a ses propres tests : ici, seulement QUAND il est préparé et peint.
+const summitPaint = vi.hoisted(() => vi.fn());
+const summitPrepare = vi.hoisted(() => vi.fn(() => ({ paint: summitPaint })));
+vi.mock("./summit", () => ({ createSummitPainter: summitPrepare }));
+
 const card = (i: number, rarity: OpenedCard["rarity"] = "COMMON"): OpenedCard => ({
   cardId: `id-secret-${i}`, code: `zz-00${i}`, name: `Nom secret ${i}`, rarity, setCode: "zz", game: "Jeu secret", number: i,
   image: `/cartes/zz/secret-${i}.webp`, imageAlt: `Alt secret ${i}`, quote: `Citation secrète ${i}`, exclusive: false, isNew: i === 1,
@@ -52,6 +57,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  summitPrepare.mockClear();
+  summitPaint.mockClear();
 });
 
 function show(cards: OpenedCard[], props: Partial<BoosterOpeningProps> = {}) {
@@ -228,6 +235,14 @@ describe("spectacle (BOOSTER_SPECTACLE_ENABLED)", () => {
     expect(phase()).toBe("reveal");
     play(60);
     expect(phase()).toBe("ready");
+  });
+
+  it("la montagne n'est calculée que pour une carte Sommet avec le spectacle", () => {
+    show(booster("SUMMIT")).unmount();
+    show(booster("LEGENDARY"), { spectacle: true }).unmount();
+    expect(summitPrepare).not.toHaveBeenCalled();
+    show(booster("SUMMIT"), { spectacle: true });
+    expect(summitPrepare).toHaveBeenCalledTimes(1);
   });
 
   it("l'acte du Sommet se passe d'un clic", () => {
