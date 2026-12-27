@@ -1,0 +1,85 @@
+# Serveur maison : PostgreSQL local, application et outils (docs/SERVEUR_MAISON_OUTILS.md).
+# Aucune valeur secrète ici : elles sont dans des fichiers de /opt/gn, hors du dépôt.
+#   docker compose -f deploy/compose.yaml up -d db app
+name: gamenight
+
+# Sans limite, les journaux de Docker grossissent jusqu'à remplir le disque : 3 fichiers de 10 Mo par service.
+x-journaux: &journaux
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    logging: *journaux
+    image: postgres:18-bookworm # même version majeure que Neon
+    restart: unless-stopped
+    shm_size: 256mb
+    env_file: ${GN_DIR:-/opt/gn}/base.env # POSTGRES_PASSWORD
+    environment:
+      POSTGRES_USER: gamenight
+      POSTGRES_DB: gamenight
+      # Emplacement officiel de l'image 18 : le volume se monte sur /var/lib/postgresql, jamais sur …/data.
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - donnees:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "gamenight", "-d", "gamenight"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    logging: *journaux
+    build:
+      context: ..
+      dockerfile: docker/voice-worker/Dockerfile # construit toute l'application
+    image: gamenight-app:local
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 45s
+    env_file: ${GN_DIR:-/opt/gn}/app.env
+    environment:
+      GAMENIGHT_LISTEN_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${GN_PORT:-3000}:3000" # jamais sur toutes les interfaces
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - cache:/app/.next/cache
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Copie et essai de restauration : docker compose -f deploy/compose.yaml run --rm outils /outils/copie-base.sh
+  outils:
+    logging: *journaux
+    profiles: [outils]
+    image: postgres:18-bookworm
+    env_file:
+      - path: ${GN_DIR:-/opt/gn}/base.env
+      - path: ${GN_DIR:-/opt/gn}/copie.env # SOURCE_DATABASE_URL, seulement le temps de la copie
+        required: false
+    environment:
+      GN_SAUVEGARDES: /sauvegardes
+    volumes:
+      - ./:/outils:ro
+      - ${GN_DIR:-/opt/gn}/sauvegardes:/sauvegardes
+    entrypoint: ["bash"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Cloudflare Tunnel, démarré seulement le jour de la bascule.
+  tunnel:
+    logging: *journaux
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    env_file:
+      - path: ${GN_DIR:-/opt/gn}/tunnel.env # TUNNEL_TOKEN
+        required: false
+    command: tunnel --no-autoupdate run
+
+volumes:
+  donnees:
+  cache:
