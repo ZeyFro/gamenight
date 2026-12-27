@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
-import { getDefaultCommunityId } from "@/lib/default-community";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -27,7 +26,7 @@ export async function claimSteamSharePrompt() {
   });
   if (count === 0) return null;
   const membership = await prisma.membership.findFirst({
-    where: { userId: user.id, communityId: await getDefaultCommunityId(), status: "ACTIVE" }, select: { userId: true },
+    where: { userId: user.id, status: "ACTIVE", community: { status: "ACTIVE" } }, select: { userId: true },
   });
   return { ...steamShareBenefits(Boolean(membership)), isPublic: user.steamPublic, privacyUrl: steamPrivacySettingsUrl(user.steamId64) };
 }

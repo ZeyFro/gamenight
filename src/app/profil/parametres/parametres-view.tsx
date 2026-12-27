@@ -357,7 +357,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
               </form>
             )}
             {user.steamPlayXpEnabled && (
-              <p className="text-xs text-faint">Activé : ton activité Steam est partagée ; l’XP éventuelle est créditée sur la communauté par défaut.</p>
+              <p className="text-xs text-faint">Activé : ton activité Steam est partagée ; l’XP éventuelle est créditée sur chacun des serveurs dont tu es membre.</p>
             )}
           </div>
         </Card>

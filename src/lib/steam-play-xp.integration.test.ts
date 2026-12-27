@@ -165,19 +165,6 @@ describe.skipIf(!TEST_DATABASE_URL)("XP gagnée en jouant sur Steam (PostgreSQL 
     expect((await days())[0].paidHours).toBe(1); // l'heure est close même refusée : pas de reprise infinie
   });
 
-  it("isolation : le compteur vit dans la communauté par défaut, une autre communauté n'est jamais touchée", async () => {
-    const other = await db.community.create({ data: { name: "Autre", slug: "autre", discordGuildId: "g-other" } as never });
-    await db.membership.create({ data: { userId, communityId: other.id, status: "ACTIVE" } });
-    await db.steamPlayDay.create({ data: { communityId: other.id, userId, dayKey: "x", minutes: 7 } });
-    for (let t = 0; t <= 100; t += 15) await tick(t);
-    const rows = await days();
-    expect(rows.filter((r) => r.communityId === communityId)).toHaveLength(1);
-    const foreign = rows.find((r) => r.communityId === other.id)!;
-    expect([foreign.dayKey, foreign.minutes]).toEqual(["x", 7]);
-    expect(await db.xpEvent.count({ where: { communityId: other.id } })).toBe(0);
-    expect(await db.xpEvent.count({ where: { reason: "STEAM_PLAY", communityId } })).toBeGreaterThan(0);
-  });
-
   it("un joueur absent de la réponse Steam n'est jamais traité comme « plus en jeu »", async () => {
     await tick(0); await tick(15);
     await lib.recordSteamPlayAndAward([{ id: userId, steamId64: STEAM_ID }], Promise.resolve(new Map()), new Date(base.getTime() + 30 * MIN));
@@ -281,13 +268,109 @@ describe.skipIf(!TEST_DATABASE_URL)("XP gagnée en jouant sur Steam (PostgreSQL 
       expect(await db.xpEvent.count()).toBe(0);
     });
 
-    it("isolation : une autre communauté n'est jamais créditée ni lue", async () => {
-      const other = await db.community.create({ data: { name: "Autre", slug: "autre", discordGuildId: "g-other" } as never });
-      await db.membership.create({ data: { userId, communityId: other.id, status: "ACTIVE" } });
-      await db.membership.create({ data: { userId: userB, communityId: other.id, status: "ACTIVE" } });
-      await pass(0, [[A(), G], [B(), G]]);
-      expect(await db.xpEvent.count({ where: { communityId: other.id } })).toBe(0);
-      expect(await db.xpEvent.count({ where: { communityId, sourceId: { startsWith: "party:" } } })).toBe(2);
+  });
+
+  describe("plusieurs communautés (bug prod R01/R02/E05)", () => {
+    const ID_B = "76561190000000002";
+    const G = { name: "Jeu A", appid: 111 };
+    let tower: string;
+    const makeCommunity = async (slug: string) =>
+      (await db.community.create({ data: { name: slug, slug, discordGuildId: `g-${slug}`, status: "ACTIVE" } as never })).id;
+    const join = (user: string, community: string) => db.membership.create({ data: { userId: user, communityId: community, status: "ACTIVE" } });
+    const gainsIn = (community: string, user = userId) =>
+      db.xpEvent.findMany({ where: { communityId: community, userId: user, reason: "STEAM_PLAY" }, orderBy: { sourceId: "asc" } });
+    const lifetime = async (community: string, user = userId) =>
+      (await db.communityMemberStats.findUnique({ where: { communityId_userId: { communityId: community, userId: user } } }))?.xpLifetime ?? 0;
+    const play = async (from: number, to: number) => { for (let t = from; t <= to; t += 15) await tick(t); };
+    beforeEach(async () => { tower = await makeCommunity("the-tower"); await join(userId, tower); });
+
+    it("absent de la communauté par défaut, membre d'une autre : compté et payé dans celle-ci", async () => {
+      await db.membership.deleteMany({ where: { userId, communityId } });
+      const first = await tick(0);
+      expect([first.eligible, first.sampled]).toEqual([1, 1]);
+      await play(15, 75);
+      expect((await gainsIn(tower)).map((g) => g.amount)).toEqual([20]);
+      expect(await lifetime(tower)).toBe(20);
+      expect(await gainsIn(communityId)).toHaveLength(0);
+      expect(await db.steamPlayDay.count({ where: { communityId } })).toBe(0);
+    });
+
+    it("membre de deux communautés : plafond et heures payées dans chacune, jamais deux fois dans la même, sans appel Steam en plus", async () => {
+      await db.membership.deleteMany({ where: { userId, communityId: tower } });
+      await play(0, 400);
+      const callsAlone = steam.calls;
+      await db.$executeRawUnsafe('TRUNCATE "SteamPlayDay", "LevelUpEvent", "XpEvent", "Notification", "CommunityMemberStats" CASCADE');
+      await join(userId, tower);
+      steam.calls = 0;
+      await play(0, 400);
+      expect(steam.calls).toBe(callsAlone);
+      await tick(400); await tick(400); // rejeu du cron
+      for (const community of [communityId, tower]) {
+        expect((await gainsIn(community)).map((g) => g.sourceId.split(":h")[1])).toEqual(["1", "2", "3", "4"]);
+        expect(await lifetime(community)).toBe(70);
+      }
+    });
+
+    it("transition : les heures et parties déjà au registre de la communauté par défaut ne sont pas repayées, l'autre a les siennes", async () => {
+      const userB = await makeUser("b", { steamPlayXpEnabled: true, steamPublic: true }, ID_B);
+      await join(userB, tower);
+      const day = rules.steamPlayDayKey(base);
+      // Gains écrits par l'ancien code (clés inchangées) ; paidHours en retard, comme après un arrêt entre le gain et sa clôture.
+      for (const sourceId of [`${day}:h1`, rules.partySourceId(day, 111)]) {
+        await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId, amount: 10 } });
+      }
+      for (let t = 0; t <= 75; t += 15) {
+        steam.playtime = 1000 + t;
+        await lib.recordSteamPlayAndAward([{ id: userId, steamId64: STEAM_ID }, { id: userB, steamId64: ID_B }],
+          Promise.resolve(new Map([[STEAM_ID, G], [ID_B, G]])), new Date(base.getTime() + t * MIN));
+      }
+      expect((await gainsIn(communityId)).map((g) => g.sourceId)).toEqual([`${day}:h1`, rules.partySourceId(day, 111)]);
+      expect((await gainsIn(tower)).map((g) => g.sourceId)).toEqual([`${day}:h1`, rules.partySourceId(day, 111)]);
+      expect((await gainsIn(tower)).map((g) => g.amount)).toEqual([20, 10]);
+    });
+
+    it("communauté inactive ou adhésion retirée : rien n'y est compté", async () => {
+      const gone = await makeCommunity("partie");
+      await join(userId, gone);
+      await db.community.update({ where: { id: gone }, data: { status: "LEFT" } });
+      await db.membership.update({ where: { communityId_userId: { communityId, userId } }, data: { status: "REMOVED" } });
+      await play(0, 100);
+      expect(await gainsIn(tower)).toHaveLength(1);
+      for (const community of [communityId, gone]) {
+        expect(await gainsIn(community)).toHaveLength(0);
+        expect(await db.steamPlayDay.count({ where: { communityId: community } })).toBe(0);
+      }
+      await db.community.update({ where: { id: tower }, data: { status: "LEFT" } });
+      expect((await tick(115)).eligible).toBe(0);
+    });
+
+    it("parties détectées dans chaque communauté, seulement entre ses membres", async () => {
+      const userB = await makeUser("b", { steamPlayXpEnabled: true, steamPublic: true }, ID_B);
+      await db.membership.deleteMany({ where: { userId: userB } });
+      await join(userB, tower);
+      const both = (t: number) => lib.recordSteamPlayAndAward([{ id: userId, steamId64: STEAM_ID }, { id: userB, steamId64: ID_B }],
+        Promise.resolve(new Map([[STEAM_ID, G], [ID_B, G]])), new Date(base.getTime() + t * MIN));
+      const r = await both(0);
+      expect([r.eligible, r.parties, r.partyBonusPaid]).toEqual([2, 1, 2]);
+      expect(await gainsIn(communityId)).toHaveLength(0);
+      expect(await gainsIn(tower, userB)).toHaveLength(1);
+      await join(userB, communityId);
+      const next = await both(15);
+      expect([next.parties, next.partyBonusPaid]).toEqual([2, 2]); // la nouvelle communauté seulement
+      expect(await gainsIn(communityId, userB)).toHaveLength(1);
+      expect(await gainsIn(tower, userB)).toHaveLength(1);
+    });
+
+    it("jeu de cartes : le booster du jour Steam est donné dans la communauté jouée", async () => {
+      vi.stubEnv("TCG_ENABLED", "true");
+      await db.membership.deleteMany({ where: { userId, communityId } });
+      await play(0, 30);
+      expect((await db.boosterLedger.findMany({ where: { userId } })).map((l) => [l.communityId, l.source])).toEqual([[tower, "DAILY_PLAY"]]);
+    });
+
+    it("purge : les compteurs anciens de toutes les communautés", async () => {
+      await db.steamPlayDay.createMany({ data: [communityId, tower].map((community) => ({ communityId: community, userId, dayKey: "2000-01-01" })) });
+      expect(await lib.purgeSteamPlayDays()).toBe(2);
     });
   });
 });

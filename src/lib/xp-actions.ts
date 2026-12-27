@@ -60,7 +60,8 @@ export async function awardXp(
       if (!(await lockCommunityProgress(tx, id, userId))) return null;
       // Le backfill a gardé les gains historiques dans default. Un replay d'un
       // parent d'un autre serveur ne doit pas les créditer une deuxième fois.
-      if (id !== defaultId && reason !== "BADGE_UNLOCKED" && await tx.user.findFirst({
+      // STEAM_PLAY fait exception : sa clé (jour et heure, ou partie) vaut dans CHAQUE communauté, et le backfill ne le recrée jamais.
+      if (id !== defaultId && reason !== "BADGE_UNLOCKED" && reason !== "STEAM_PLAY" && await tx.user.findFirst({
         where: { id: userId, xpEvents: { some: { communityId: defaultId, reason, sourceId } } }, select: { id: true },
       })) return null;
       // Ces gestes portent sur le compte global : live et backfill se sérialisent

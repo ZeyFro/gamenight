@@ -10,10 +10,10 @@ export function isSteamSharePromptEnabled(env: Record<string, string | undefined
   return env.STEAM_SHARE_PROMPT_ENABLED === "true" && Boolean(env.STEAM_API_KEY);
 }
 
-/** Ce que la fenêtre a le droit d'annoncer. L'XP Steam n'est créditée qu'aux membres de la communauté par défaut. */
-export function steamShareBenefits(defaultCommunityMember: boolean, env: Record<string, string | undefined> = process.env) {
+/** Ce que la fenêtre a le droit d'annoncer. L'XP Steam demande d'être membre ACTIF d'au moins une communauté ACTIVE. */
+export function steamShareBenefits(activeMember: boolean, env: Record<string, string | undefined> = process.env) {
   return {
-    xp: isSteamPlayXpEnabled(env) && defaultCommunityMember,
+    xp: isSteamPlayXpEnabled(env) && activeMember,
     tower: env.TOWER_CHALLENGES_ENABLED === "true" && isTowerSteamAutovalidateEnabled(env),
     nowPlaying: isNowPlayingEnabled(env),
   };

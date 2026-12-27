@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
 import { scopedPrismaForCommunity, scopedTransactionPrisma } from "@/lib/community-scoped-client";
-import { getDefaultCommunityId } from "@/lib/default-community";
 import { awardXp } from "@/lib/xp-actions";
 import { grantDailyPlayBooster, runTcgHook } from "@/lib/tcg/booster-service";
 import { trackMissionProgress } from "@/lib/missions/hooks";
@@ -34,6 +33,9 @@ import {
  * (`GetPlayerSummaries`, appel partagé avec « En jeu maintenant ») ajoute le temps écoulé depuis l'échantillon précédent au
  * compteur du jour Paris (règles : `steam-play-xp-rules.ts`). Règlement par heure complète via `awardXp` (motif `STEAM_PLAY`,
  * `sourceId` = `<jour>:h<k>`) : le ledger rend un rejeu du cron sans effet.
+ *
+ * Communautés : chaque communauté ACTIVE dont le joueur est membre ACTIF est créditée à part (compteur, plafond du jour, parties,
+ * missions, booster du jour). Aucune n'est privilégiée ; la clé unique du ledger inclut la communauté.
  *
  * Recoupement : le temps compté est borné par l'écart `playtime_forever` du jeu observé depuis son premier échantillon du jour ;
  * si Steam n'a rien enregistré, rien n'est payé. Steam met `playtime_forever` à jour surtout à la fermeture du jeu : une heure
@@ -66,6 +68,19 @@ function readBaselines(value: Prisma.JsonValue | undefined): Baselines {
 
 const callOptions = () => ({ signal: AbortSignal.timeout(STEAM_ACTIVITY_CALL_TIMEOUT_MS) });
 
+type PlaytimeReader = (steamId64: string, appid: number) => ReturnType<typeof getGamePlaytimeMinutes>;
+
+/** Un seul appel Steam par joueur et par jeu à chaque passage, quel que soit le nombre de communautés. */
+function playtimeReader(): PlaytimeReader {
+  const seen = new Map<string, ReturnType<typeof getGamePlaytimeMinutes>>();
+  return (steamId64, appid) => {
+    const key = `${steamId64}:${appid}`;
+    const value = seen.get(key) ?? getGamePlaytimeMinutes(steamId64, appid, callOptions());
+    seen.set(key, value);
+    return value;
+  };
+}
+
 interface DayRow {
   dayKey: string; minutes: number; lastSampleAt: Date | null; lastGame: string | null; lastAppId: number | null;
   streakStartedAt: Date | null; paidHours: number; playtimeBaselines: Prisma.JsonValue; playtimeDeltaMinutes: number | null;
@@ -73,7 +88,7 @@ interface DayRow {
 }
 
 async function processUser(
-  user: { id: string; steamId64: string }, game: PlayerGame | null, now: Date, communityId: string,
+  user: { id: string; steamId64: string }, game: PlayerGame | null, now: Date, communityId: string, playtime: PlaytimeReader,
 ): Promise<number> {
   const dayKey = steamPlayDayKey(now);
   const scopedDb = scopedPrismaForCommunity(communityId);
@@ -85,7 +100,7 @@ async function processUser(
   const baselines = readBaselines(today?.playtimeBaselines);
   let newBaseline: { appid: string; minutes: number } | null = null;
   if (game?.appid && baselines[String(game.appid)] === undefined && Object.keys(baselines).length < STEAM_PLAY_MAX_TRACKED_GAMES) {
-    const base = await getGamePlaytimeMinutes(user.steamId64, game.appid, callOptions());
+    const base = await playtime(user.steamId64, game.appid);
     if (base.ok) newBaseline = { appid: String(game.appid), minutes: base.minutes };
   }
   let delta: { value: number | null; checkedAt: Date } | null = null;
@@ -95,7 +110,7 @@ async function processUser(
     let total = 0;
     let known = true;
     for (const [appid, base] of Object.entries(baselines)) {
-      const current = await getGamePlaytimeMinutes(user.steamId64, Number(appid), callOptions());
+      const current = await playtime(user.steamId64, Number(appid));
       if (!current.ok) { known = false; break; }
       total += Math.max(0, current.minutes - base);
     }
@@ -145,7 +160,7 @@ async function processUser(
 }
 
 /**
- * R02 « Partie détectée » : parmi les joueurs de CE passage (option activée, profil public, membre ACTIF de la communauté), ceux qui
+ * R02 « Partie détectée », communauté par communauté : parmi les joueurs de CE passage (option activée, profil public, membre ACTIF de la communauté), ceux qui
  * jouent au même jeu au même moment forment une partie. Représentation : aucune table, la partie EST le gain du ledger
  * (`XpEvent` motif `STEAM_PLAY`, `sourceId` = `party:<jour Paris>:<appid>`, unique par communauté, joueur, motif et source), donc
  * un rejeu du cron ne paie rien deux fois. Plafond : `STEAM_PARTY_MAX_PER_DAY` parties par joueur et par jour (comptées par préfixe
@@ -154,20 +169,12 @@ async function processUser(
 async function awardParties(samples: PartySample[], now: Date, communityId: string): Promise<{ parties: number; paid: number }> {
   const parties = detectParties(samples, now);
   if (parties.length === 0) return { parties: 0, paid: 0 };
-  const members = await prisma.membership.findMany({
-    where: { communityId, status: "ACTIVE", userId: { in: parties.flatMap((p) => p.userIds) } }, select: { userId: true },
-  });
-  const active = new Set(members.map((m) => m.userId));
   const scopedDb = scopedPrismaForCommunity(communityId);
   const dayKey = steamPlayDayKey(now);
-  let detected = 0;
   let paid = 0;
   for (const party of parties) {
-    const players = party.userIds.filter((id) => active.has(id));
-    if (players.length < 2) continue; // un « pote » hors communauté ne fait pas une partie
-    detected += 1;
     const sourceId = partySourceId(dayKey, party.appid);
-    for (const userId of players) {
+    for (const userId of party.userIds) {
       if (await scopedDb.xpEvent.findFirst({ where: { communityId, userId, reason: STEAM_PLAY_REASON, sourceId }, select: { id: true } })) continue;
       const today = await scopedDb.xpEvent.count({ where: { communityId, userId, reason: STEAM_PLAY_REASON, sourceId: { startsWith: partySourcePrefix(dayKey) } } });
       if (today >= STEAM_PARTY_MAX_PER_DAY) continue;
@@ -179,7 +186,7 @@ async function awardParties(samples: PartySample[], now: Date, communityId: stri
       }
     }
   }
-  return { parties: detected, paid };
+  return { parties: parties.length, paid };
 }
 
 /**
@@ -195,44 +202,56 @@ export async function recordSteamPlayAndAward(
   try {
     const linked = users.filter((u): u is { id: string; steamId64: string } => Boolean(u.steamId64));
     if (linked.length === 0) return { ...OFF, enabled: true };
-    const communityId = await getDefaultCommunityId();
-    // R06 : SEULS les joueurs qui ont activé le réglage, au profil public ET membres ACTIFS de la communauté créditée sont lus,
+    // R06 : SEULS les joueurs qui ont activé le réglage, au profil public ET membres ACTIFS d'au moins une communauté ACTIVE sont lus,
     // comptés (R01) et rapprochés (R02). Les autres ne sont ni échantillonnés, ni payés, ni pris en compte dans une partie.
     const optedIn = await prisma.user.findMany({
       where: {
         id: { in: linked.map((u) => u.id) }, steamPlayXpEnabled: true, steamPublic: true, steamId64: { not: null },
-        memberships: { some: { communityId, status: "ACTIVE" } },
+        memberships: { some: { status: "ACTIVE", community: { status: "ACTIVE" } } },
       },
-      select: { id: true, steamId64: true },
+      select: {
+        id: true, steamId64: true,
+        memberships: { where: { status: "ACTIVE", community: { status: "ACTIVE" } }, select: { communityId: true }, orderBy: { communityId: "asc" } },
+      },
     });
-    const eligible = optedIn.filter((u): u is { id: string; steamId64: string } => Boolean(u.steamId64));
+    const eligible = optedIn.flatMap((u) => (u.steamId64 ? [{ ...u, steamId64: u.steamId64 }] : []));
     if (eligible.length === 0) return { ...OFF, enabled: true };
 
     const games = sharedGames ? await sharedGames : await getPlayersGames(eligible.map((u) => u.steamId64), callOptions());
     const result: SteamPlayXpResult = { enabled: true, eligible: eligible.length, sampled: 0, hoursPaid: 0, parties: 0, partyBonusPaid: 0, errors: 0 };
-    const partySamples: PartySample[] = [];
+    const playtime = playtimeReader();
+    const partySamples = new Map<string, PartySample[]>(); // par communauté
     for (const user of eligible) {
       if (!games.has(user.steamId64)) continue; // absent de la réponse : jamais interprété comme « pas en jeu »
+      const game = games.get(user.steamId64) ?? null;
+      let sampled = false;
+      for (const { communityId } of user.memberships) {
+        try {
+          result.hoursPaid += await processUser(user, game, now, communityId, playtime);
+          sampled = true;
+          // T04 : du temps Steam compté aujourd'hui = « jour joué » du TCG (sans effet si TCG_ENABLED est éteint ; jamais bloquant).
+          await runTcgHook("daily-play-steam", false, () => grantDailyPlayBooster(user.id, communityId, "STEAM", now));
+          const samples = partySamples.get(communityId) ?? [];
+          samples.push({ userId: user.id, appid: game?.appid ?? null, observedAt: now });
+          partySamples.set(communityId, samples);
+        } catch (error) {
+          result.errors += 1;
+          persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-play-xp" });
+          logger.error("steam-play-xp", error, { userId: user.id, communityId });
+        }
+      }
+      if (sampled) result.sampled += 1;
+    }
+    for (const [communityId, samples] of partySamples) {
       try {
-        result.hoursPaid += await processUser(user, games.get(user.steamId64) ?? null, now, communityId);
-        result.sampled += 1;
-        // T04 : du temps Steam compté aujourd'hui = « jour joué » du TCG (sans effet si TCG_ENABLED est éteint ; jamais bloquant).
-        await runTcgHook("daily-play-steam", false, () => grantDailyPlayBooster(user.id, communityId, "STEAM", now));
-        partySamples.push({ userId: user.id, appid: games.get(user.steamId64)?.appid ?? null, observedAt: now });
+        const party = await awardParties(samples, now, communityId);
+        result.parties += party.parties;
+        result.partyBonusPaid += party.paid;
       } catch (error) {
         result.errors += 1;
-        persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-play-xp" });
-        logger.error("steam-play-xp", error, { userId: user.id });
+        persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-party-xp" });
+        logger.error("steam-party-xp", error, { communityId });
       }
-    }
-    try {
-      const party = await awardParties(partySamples, now, communityId);
-      result.parties = party.parties;
-      result.partyBonusPaid = party.paid;
-    } catch (error) {
-      result.errors += 1;
-      persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-party-xp" });
-      logger.error("steam-party-xp", error);
     }
     return result;
   } catch (error) {
@@ -242,10 +261,13 @@ export async function recordSteamPlayAndAward(
   }
 }
 
-/** Purge des compteurs journaliers anciens (`monthly-tasks`). */
+/** Purge des compteurs journaliers anciens (`monthly-tasks`), dans toutes les communautés, actives ou non. */
 export async function purgeSteamPlayDays(now: Date = new Date(), days = 30): Promise<number> {
   const cutoff = steamPlayDayKey(new Date(now.getTime() - days * 86_400_000));
-  const scopedDb = scopedPrismaForCommunity(await getDefaultCommunityId());
-  const result = await scopedDb.steamPlayDay.deleteMany({ where: { dayKey: { lt: cutoff } } });
-  return result.count;
+  let count = 0;
+  for (const { id } of await prisma.community.findMany({ select: { id: true } })) {
+    const scopedDb = scopedPrismaForCommunity(id);
+    count += (await scopedDb.steamPlayDay.deleteMany({ where: { dayKey: { lt: cutoff } } })).count;
+  }
+  return count;
 }
