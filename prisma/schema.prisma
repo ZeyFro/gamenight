@@ -261,6 +261,8 @@ model User {
   missionAssignments    MissionAssignment[]
   shopPurchases         ShopPurchase[]
   seasonPassClaims      SeasonPassClaim[]
+  factionWarDepartures  FactionWarDeparture[]
+  factionWarRewards     FactionWarReward[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
@@ -5111,4 +5113,51 @@ model SeasonPassSeason {
   settledTiers  Int[]    @default([])
 
   @@id([communityId, seasonStartAt])
+}
+
+// S02 : une guerre des factions (les familles) par communauté et par mois civil de Paris. Les contributions ne sont PAS stockées : elles se recalculent depuis
+// les missions, le ledger d'XP et les étages. Interrupteur FACTION_WAR_ENABLED éteint par défaut.
+// `countsFrom` : rien d'antérieur ne compte (guerre ouverte en cours de mois). `standings` : classement figé à la clôture, familles seulement, aucun joueur.
+model FactionWar {
+  communityId String
+  startAt     DateTime
+  endAt       DateTime
+  countsFrom  DateTime
+  closedAt    DateTime?
+  standings   Json?
+
+  @@id([communityId, startAt])
+}
+
+// S02 : passage terminé d'un membre dans une famille. `CommunityTeamMember` disparaît au départ : sans cette ligne, on ne saurait plus à quelle famille revient
+// ce qui a été gagné avant. Écrite seulement si la guerre est allumée, effacée à la clôture. `teamId` sans clé étrangère : une famille disparue ne compte plus.
+model FactionWarDeparture {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  teamId      String
+  joinedAt    DateTime
+  leftAt      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, leftAt])
+  @@index([userId])
+}
+
+// S02 : distinction honorifique reçue à la clôture (aucun XP, aucun objet). La clé unique garantit une seule attribution par guerre.
+model FactionWarReward {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  warStartAt  DateTime
+  points      Int
+  tier        Int
+  won         Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, warStartAt])
+  @@index([userId])
 }
