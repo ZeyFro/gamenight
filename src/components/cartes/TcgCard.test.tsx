@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isCardRarityFxActive } from "@/lib/tcg/config";
 import type { CardView } from "@/lib/tcg/card-view";
 import { RARITY_ORDER, rarityLabel } from "@/lib/tcg/rarity-display";
 import { BoosterPackArt } from "./TowerArt";
@@ -57,5 +59,56 @@ describe("TcgCard", () => {
   it("n'utilise que des éléments en ligne, pour rester valide dans un bouton", () => {
     const { container } = render(<TcgCard card={card} isNew quantity={2} />);
     expect(container.querySelector("div,p,h1,h2,h3,button,a")).toBeNull();
+  });
+});
+
+describe("effet par rareté (T02, CARD_RARITY_FX_ENABLED)", () => {
+  it("chaque carte porte sa rareté, que la CSS habille", () => {
+    for (const rarity of RARITY_ORDER) {
+      const { container } = render(<TcgCard card={{ ...card, rarity }} />);
+      expect(container.querySelector(`[data-rarity="${rarity}"]`)).not.toBeNull();
+      cleanup();
+    }
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    for (const rarity of RARITY_ORDER.filter((r) => r !== "SUMMIT")) expect(css).toContain(`[data-rarity="${rarity}"]`);
+  });
+
+  it("sur une carte imprimée, les effets s'arrêtent au dessin : les calques sont masqués par le dessin (#1234)", () => {
+    const { container } = render(<TcgCard card={card} />);
+    const inner = container.querySelector<HTMLElement>("[data-rarity] > span")!;
+    expect(inner.style.getPropertyValue("--card-art")).toBe(`url("${card.image}")`);
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    expect(css).toMatch(/\.printed\.holo::before, [^{]*\.printed::before, [^{]*\.printed::after[^{]*\{[^}]*mask: var\(--card-art\) center \/ 100% 100% no-repeat;/);
+    // Jamais sur la carte elle-même : une image absente cacherait tout, texte de remplacement compris.
+    expect(css).not.toMatch(/\.printed \{[^}]*mask/);
+  });
+
+  it("les braises du Mythique bougent dans un parent fixe, seul masqué (#1234)", () => {
+    const { container } = render(<TcgCard card={{ ...card, rarity: "MYTHIC" }} />);
+    expect(container.querySelector("[data-embers]")).not.toBeNull();
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    expect(css).toMatch(/\.printed \.embers \{[^}]*mask: var\(--card-art\)/);
+    // Le calque qui bouge n'a pas de masque : il se déplacerait avec lui.
+    expect(css).toMatch(/\.embers::after \{[^}]*animation: fx-embers/);
+    expect(css).not.toMatch(/\.embers::after \{[^}]*mask/);
+    expect(css).not.toMatch(/MYTHIC"\] \.printed::after/);
+  });
+
+  it("n'anime que transform et opacity : aucune carte repeinte à chaque image (#1168)", () => {
+    const css = readFileSync("src/components/cartes/TcgCard.module.css", "utf8");
+    const frames = [...css.matchAll(/@keyframes (fx-[a-z]+) \{((?:[^{}]*\{[^{}]*\})+) \}/g)];
+    expect(frames.map(([, name]) => name)).toEqual(["fx-sweep", "fx-breathe", "fx-embers"]);
+    for (const [, name, body] of frames) {
+      for (const [, property] of body.matchAll(/[{;]\s*([a-z-]+)\s*:/g)) expect(["transform", "opacity"], name).toContain(property);
+    }
+  });
+
+  it("éteint par défaut, et jamais sans les cartes", () => {
+    expect(isCardRarityFxActive({})).toBe(false);
+    vi.stubEnv("TCG_ENABLED", "");
+    expect(isCardRarityFxActive({ CARD_RARITY_FX_ENABLED: "true" })).toBe(false);
+    vi.stubEnv("TCG_ENABLED", "true");
+    expect(isCardRarityFxActive({ CARD_RARITY_FX_ENABLED: "true" })).toBe(true);
+    vi.unstubAllEnvs();
   });
 });
