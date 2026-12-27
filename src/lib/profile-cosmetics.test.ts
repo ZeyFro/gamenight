@@ -156,8 +156,9 @@ describe("catalogue", () => {
     expect(gated).toHaveLength(8);
     // Au-delà du centième, jusqu'à l'étage 400 : un titre à chaque dizaine, au seuil exact.
     for (let floor = 110; floor <= 400; floor += 10) {
-      expect(names(floor), String(floor)).toContain(`Étage ${floor}`);
-      expect(names(floor - 1), String(floor)).not.toContain(`Étage ${floor}`);
+      const title = getProfileCosmetic(`ptitle-etage-${floor}`)!.name;
+      expect(names(floor), String(floor)).toContain(title);
+      expect(names(floor - 1), String(floor)).not.toContain(title);
       expect(getPurchasableItem(`ptitle-etage-${floor}`)).toBeNull();
     }
     for (const item of gated) {
@@ -166,6 +167,19 @@ describe("catalogue", () => {
       expect(profileRotationItems().some(({ id }) => id === item.id), item.id).toBe(false);
     }
     expect(getProfileCosmetic("name-engraved")!.acquisition).toMatchObject({ hint: "Étage 40 de la Tour" });
+  });
+
+  it("V07 : les titres d'étage portent de vrais noms, tous différents, du plus modeste au plus légendaire", () => {
+    const titles = PROFILE_COSMETICS.filter((item) => item.kind === "PROFILE_TITLE");
+    expect(titles.filter((item) => item.id.startsWith("ptitle-etage-")).map((item) => item.name)).toEqual([
+      "Premier de cordée", "Souffle d’altitude", "Franchisseur de brumes", "Chevaucheur de vents", "Dompteur de vertige",
+      "Gravisseur d’orages", "Sentinelle des cimes", "Porteur de foudre", "Funambule du vide", "Conquérant des nuées",
+      "Éclaireur du firmament", "Veilleur d’aurores", "Héraut du zénith", "Tisseur d’horizons", "Pèlerin des étoiles",
+      "Forgeur de constellations", "Passeur de galaxies", "Cœur de comète", "Dévoreur d’éclipses", "Astre vivant",
+      "Flamme immortelle", "Colosse céleste", "Phénix des hauteurs", "Titan aux mille marches", "Mythe en marche",
+      "Régent de l’infini", "Architecte des cieux", "Par-delà les dieux", "Au seuil de l’éternité", "Apothéose de la Tour",
+    ]);
+    expect(new Set(titles.map((item) => item.name)).size).toBe(titles.length);
   });
 
   it("dessins SVG : visibles et immobiles quand les animations sont coupées, contrairement aux couches CSS", () => {
