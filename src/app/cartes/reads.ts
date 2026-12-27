@@ -1,6 +1,6 @@
 import "server-only";
 import { readAsMember, type ScreenState } from "@/lib/session-member";
-import { isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
+import { isCardTradesActive, isTcgEnabled, isTcgUsagesActive } from "@/lib/tcg/config";
 import {
   readAlbumGame,
   readAlbumGames,
@@ -19,6 +19,7 @@ import {
   type WorkshopScreen,
   type XpBoostScreen,
 } from "@/lib/tcg/screen-reads";
+import { readTrades, type TradeScreen } from "@/lib/tcg/trade-service";
 import { albumGameKeySchema, memberIdSchema } from "@/lib/validations";
 
 /**
@@ -69,4 +70,8 @@ export async function getMemberProfileCards(targetUserId: string): Promise<Scree
 
 export async function getXpBoostScreen(): Promise<ScreenState<XpBoostScreen>> {
   return readAsMember(isTcgUsagesActive(), (member) => readXpBoostScreen(member));
+}
+
+export async function getTradeScreen(): Promise<ScreenState<TradeScreen>> {
+  return readAsMember(isCardTradesActive(), (member) => readTrades(member));
 }
