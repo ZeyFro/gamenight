@@ -102,6 +102,40 @@ describe.skipIf(!TEST_DATABASE_URL)("boîte à idées (Postgres local)", () => {
     expect(await titles(fan, "recent", Number.NaN)).toHaveLength(20);
   });
 
+  it("les plus soutenues : les idées faites et refusées passent après toutes les autres, y compris d'une page à l'autre", async () => {
+    const done = await idea("faite", { status: "DONE" });
+    const refused = await idea("refusée", { status: "REFUSED", refusalReason: "Non" });
+    for (const who of [fan, admin]) await svc.setIdeaSupport(who, refused, true);
+    await svc.setIdeaSupport(fan, done, true);
+    const accepted = await idea("acceptée", { status: "ACCEPTED" });
+    await idea("à l'étude", { status: "REVIEWING" });
+    await idea("nouvelle");
+    await svc.setIdeaSupport(fan, accepted, true);
+    expect(await titles(fan, "top")).toEqual(["acceptée", "nouvelle", "à l'étude", "refusée", "faite"]);
+    expect(await titles(fan, "recent")).toEqual(["nouvelle", "à l'étude", "acceptée", "refusée", "faite"]);
+    for (let index = 0; index < 17; index += 1) await idea("n" + index);
+    expect(await titles(fan, "top", 1)).not.toContain("refusée");
+    expect(await titles(fan, "top", 2)).toEqual(["refusée", "faite"]);
+  });
+
+  it("l'idée d'une notification est rendue quelle que soit sa page, jamais masquée ni d'un autre serveur", async () => {
+    const id = await idea("cible", { status: "DONE" });
+    for (let index = 0; index < 20; index += 1) await idea("n" + index);
+    const focus = async (who: typeof fan, ideaId: string) => {
+      const result = await svc.listIdeas(who, "top", 1, ideaId);
+      if (typeof result === "string") throw new Error(result);
+      expect(result.ideas).toHaveLength(20);
+      return result.focus;
+    };
+    expect(await focus(author, id)).toMatchObject({ id, title: "cible", isMine: true });
+    expect(await focus(author, "inconnue")).toBeNull();
+    const elsewhere = await idea("ailleurs", { communityId: otherId });
+    expect(await focus(author, elsewhere)).toBeNull();
+    await svc.setIdeaHidden(admin, id, true);
+    expect(await focus(author, id)).toBeNull();
+    expect("focus" in (await list())).toBe(false);
+  });
+
   it("l'auteur seul modifie ou supprime, et seulement une idée « nouvelle »", async () => {
     const id = await idea();
     for (const who of [fan, admin]) {
@@ -129,7 +163,7 @@ describe.skipIf(!TEST_DATABASE_URL)("boîte à idées (Postgres local)", () => {
     const boss = await member("patron", "OWNER");
     const results = await Promise.all([admin, boss, admin, boss].map((who) => svc.setIdeaStatus(who, id, "REVIEWING")));
     expect(results.sort()).toEqual(["changed", "unchanged", "unchanged", "unchanged"]);
-    expect(await notifications()).toMatchObject([{ userId: author.userId, communityId, message: "« Tournoi » est maintenant : à l'étude." }]);
+    expect(await notifications()).toMatchObject([{ userId: author.userId, communityId, message: "« Tournoi » est maintenant : à l'étude.", relatedSessionId: id }]);
 
     expect(await svc.setIdeaStatus(admin, id, "REFUSED", "Trop cher")).toBe("changed");
     expect(await svc.setIdeaStatus(admin, id, "REFUSED", "Trop cher pour nous")).toBe("changed");
