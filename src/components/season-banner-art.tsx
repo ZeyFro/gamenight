@@ -65,7 +65,7 @@ const pine = (x: number, y: number, s: number) => (
 );
 const givre = (
   <>
-    <svg className="pc-scene-air"><circle cx="72%" cy="30%" r="17" fill="#f4fbff" opacity="0.95" /><circle cx="72%" cy="30%" r="27" fill="#f4fbff" opacity="0.16" /></svg>
+    <svg className="pc-scene-air"><circle cx="61%" cy="30%" r="17" fill="#f4fbff" opacity="0.95" /><circle cx="61%" cy="30%" r="27" fill="#f4fbff" opacity="0.16" /></svg>
     {ground(<>
       <path fill="#8fc3e6" d="M0 120V82Q100 30 220 68T430 62T660 76T880 52T1100 74T1340 56T1600 72V120Z" />
       {every(230, (i) => <>{pine(40 + (i % 2) * 30, 98, 1.15)}{pine(92, 102, 0.75)}{pine(178, 96, i % 2 ? 1 : 0.6)}</>)}
@@ -149,7 +149,7 @@ const solstice = (
       <path fill="none" stroke="#ffe066" strokeWidth="3" strokeLinecap="round" d="M770 98h86M786 105h54M800 112h28M812 118h12" />
       <path fill="#3d0f1f" d="M700 96Q760 82 830 92T940 96Z" />
       <g transform="translate(736 0)">{stones}</g>
-      {every(520, () => <g transform="translate(180 12) scale(0.7)">{stones}</g>)}
+      {[180, 1260].map((x) => <g key={x} transform={`translate(${x} 28) scale(0.7)`}>{stones}</g>)}
     </>)}
     {corner(sky)}{corner(<g transform="translate(20 0)">{sun}</g>, true)}
     {air((i) => <path fill="#fff3bf" opacity={i % 2 ? 0.9 : 0.55} d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z" />, "pc-glint", 3)}
@@ -187,7 +187,7 @@ const braise = (
   <>
     {ground(<>
       <path fill="#5c140f" d="M0 120V76L120 30L190 70L260 52L390 92L520 40L600 74L700 58L800 12L900 66L1000 50L1110 88L1240 34L1330 72L1450 44L1600 84V120Z" />
-      <path fill="#ff922b" d="M784 20L800 12L816 23L808 25L803 40L798 24L792 31Z" />
+      <path fill="none" stroke="#ff922b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" d="M786 20L800 12L815 22M795 17L788 34L791 46L780 64M808 19L814 38L826 52L830 74" />
       <path fill="#2a0a08" d="M0 120V98L140 72L300 104L470 80L640 108L800 84L980 106L1150 76L1320 104L1480 86L1600 100V120Z" />
       {every(210, (i) => <>{flame(46, i % 2 ? 0.95 : 0.7, i * 0.4)}{flame(78, 0.5, i * 0.9)}{flame(168, i % 2 ? 0.55 : 0.85, i * 0.6)}</>)}
       {every(106, () => coal)}
