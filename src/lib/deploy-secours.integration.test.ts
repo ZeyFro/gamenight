@@ -26,6 +26,7 @@ describe.skipIf(!BASE)("copie vers le secours (deux bases locales)", () => {
   let dossier: string;
   let vercel: Server;
   let enPause = true;
+  let recu = "";
   const ids = {} as Record<"alice" | "bob" | "carol", string>;
 
   const psql = (sql: string, base = "postgres") => execFileSync("psql", ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", adresse(base), "-c", sql], { stdio: "pipe" });
@@ -49,7 +50,8 @@ describe.skipIf(!BASE)("copie vers le secours (deux bases locales)", () => {
     vi.stubEnv("READ_ONLY_MODE", "true");
     branche.db = secours;
     const { GET } = await import("@/app/api/secours/copie/route");
-    const reponse = await GET();
+    vi.stubEnv("HEALTH_CHECK_SECRET", "jeton-de-sonde");
+    const reponse = await GET(new Request("http://secours.test/api/secours/copie", { headers: { authorization: "Bearer jeton-de-sonde" } }));
     branche.db = serveur;
     vi.unstubAllEnvs();
     return ((await reponse.json()) as { copie: string | null }).copie;
@@ -70,7 +72,10 @@ describe.skipIf(!BASE)("copie vers le secours (deux bases locales)", () => {
       await serveur.membership.create({ data: { communityId: communaute.id, userId: ids[cle], role: cle === "carol" ? "OWNER" : "MEMBER" } });
     }
 
-    vercel = createServer((_req, res) => void res.writeHead(200, enPause ? { "x-gn-lecture-seule": "1" } : {}).end());
+    vercel = createServer((req, res) => {
+      if (req.method === "GET") recu = `${req.method} ${req.url} ${req.headers.authorization}`;
+      res.writeHead(200, enPause ? { "x-gn-lecture-seule": "1" } : {}).end();
+    });
     await new Promise<void>((ok) => vercel.listen(0, "127.0.0.1", ok));
     writeFileSync(path.join(dossier, "secours.env"), `SECOURS_URL='http://127.0.0.1:${(vercel.address() as { port: number }).port}/'\n`);
   }, 180_000);
@@ -98,6 +103,13 @@ describe.skipIf(!BASE)("copie vers le secours (deux bases locales)", () => {
     enPause = true;
     const r = await lancer("copie-secours.sh", ["--premiere"], { GN_DOCKER: "echo" });
     expect(r).toMatchObject({ code: 0, sortie: expect.stringMatching(/SECOURS_EN_PAUSE=oui outils \/outils\/secours-miroir\.sh --premiere/) });
+  }, 60_000);
+
+  it("« --verifier » demande la date au secours avec le secret du serveur, sans rien copier", async () => {
+    writeFileSync(path.join(dossier, "app.env"), "HEALTH_CHECK_SECRET=jeton-de-sonde\n");
+    const r = await lancer("copie-secours.sh", ["--verifier"], { GN_DOCKER: "false" });
+    expect(r.code).toBe(0);
+    expect(recu).toBe("GET /api/secours/copie Bearer jeton-de-sonde");
   }, 60_000);
 
   it("compte supprimé et membre exclu après la copie : ils disparaissent du secours à la copie suivante", async () => {
@@ -146,8 +158,15 @@ describe.skipIf(!BASE)("copie vers le secours (deux bases locales)", () => {
     expect(await secours.user.count()).toBe(3);
   }, 60_000);
 
-  it("la route n'existe pas sur le site normal", async () => {
+  it("la route n'existe pas sur le site normal, et ne répond pas sans le secret", async () => {
     const { GET } = await import("@/app/api/secours/copie/route");
-    expect((await GET()).status).toBe(404);
+    const demande = new Request("http://secours.test/api/secours/copie", { headers: { authorization: "Bearer faux" } });
+    expect((await GET(demande)).status).toBe(404);
+    vi.stubEnv("READ_ONLY_MODE", "true");
+    vi.stubEnv("HEALTH_CHECK_SECRET", "jeton-de-sonde");
+    expect((await GET(demande)).status).toBe(401);
+    vi.stubEnv("HEALTH_CHECK_SECRET", "");
+    expect((await GET(demande)).status).toBe(503);
+    vi.unstubAllEnvs();
   });
 });

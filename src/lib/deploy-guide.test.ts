@@ -153,7 +153,7 @@ describe("guide du jour J : rien de perdu, rien d'écrasé", () => {
   it("la copie vers le secours est installée et vérifiée avant de créer le Worker ; coupée avant de rouvrir Vercel", () => {
     const s = guide.slice(rang(guide, "## Plus tard : la bascule automatique"));
     expect(rang(s, "copie-secours.sh --premiere")).toBeLessThan(rang(s, "enable --now gamenight-copie-secours.timer"));
-    expect(rang(s, "/api/secours/copie")).toBeLessThan(rang(s, "Créer le Worker"));
+    expect(rang(s, "copie-secours.sh --verifier")).toBeLessThan(rang(s, "Créer le Worker"));
     const retour = guide.slice(rang(guide, "## Retour arrière"));
     expect(rang(retour, "disable --now gamenight-copie-secours.timer")).toBeLessThan(rang(retour, "supprime `READ_ONLY_MODE`"));
   });

@@ -21,6 +21,7 @@ Chaque demande essaie d'abord le serveur maison. Le retour est donc automatique.
 |---|---|
 | `BASCULE_ENABLED` | `true` pour allumer (toute autre valeur : tout va au serveur maison) |
 | `SECOURS_URL` | adresse Vercel de production (`https://….vercel.app`) |
+| `HEALTH_CHECK_SECRET` | type **Secret**, le même que sur Vercel : le Worker le présente à `/api/secours/copie`. Sans lui, aucune page du secours |
 | `AGE_MAX_COPIE_HEURES` | facultatif : 48. Au-delà, la copie est trop vieille pour être montrée |
 | `DELAI_PAGE_MS`, `DELAI_DISCORD_MS`, `PAUSE_SECONDES` | facultatifs : 8000, 2000, 20 |
 | `PRINCIPAL_URL` | **vide sur Cloudflare** (essai local seulement) |

@@ -1136,12 +1136,12 @@ sudo systemctl enable --now gamenight-copie-secours.timer
 ### 110. Vérifier ce que le secours annonce
 
 ```sh
-curl -s https://ADRESSE.vercel.app/api/secours/copie
+sudo bash /opt/gn/depot/deploy/copie-secours.sh --verifier
 ```
 
 **Tu dois voir :** `{"copie":"…"}` avec la date de l'étape 107 ou plus récente (heure UTC).
 
-**Si ça échoue :** `{"copie":null}` ou une page d'erreur : Vercel n'a pas la dernière version ou la copie a échoué. Arrête-toi.
+**Si ça échoue :** `{"copie":null}` ou une erreur `401`/`503` (le `HEALTH_CHECK_SECRET` de `/opt/gn/app.env` doit être celui de Vercel) ou `404` : Vercel n'a pas la dernière version ou la copie a échoué. Arrête-toi.
 
 ### 111. Créer le Worker
 
@@ -1171,9 +1171,9 @@ Dans le Worker, **Edit code** : remplace tout par le code copié, puis **Deploy*
 
 ### 114. Donner l'adresse de secours
 
-Dans le Worker, **Settings > Variables**, ajoute `SECOURS_URL` avec l'adresse `https://….vercel.app`.
+Dans le Worker, **Settings > Variables**, ajoute `SECOURS_URL` avec l'adresse `https://….vercel.app`, puis `HEALTH_CHECK_SECRET` en type **Secret**, avec la même valeur que sur Vercel.
 
-**Tu dois voir :** la variable dans la liste.
+**Tu dois voir :** les deux variables dans la liste.
 
 **Si ça échoue :** tu ne connais pas l'adresse : elle est dans Vercel, onglet **Domains**.
 
@@ -1181,7 +1181,7 @@ Dans le Worker, **Settings > Variables**, ajoute `SECOURS_URL` avec l'adresse `h
 
 Au même endroit, ajoute `BASCULE_ENABLED` = `true`, puis enregistre.
 
-**Tu dois voir :** les deux variables dans la liste.
+**Tu dois voir :** les trois variables dans la liste.
 
 **Si ça échoue :** la valeur doit être exactement `true`, en minuscules.
 

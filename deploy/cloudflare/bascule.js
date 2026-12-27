@@ -12,6 +12,7 @@
 //   BASCULE_ENABLED=true     sinon le Worker laisse tout passer au serveur maison (éteint par défaut)
 //   SECOURS_URL              adresse Vercel, par exemple https://gamenight.vercel.app
 //   PRINCIPAL_URL            essai local seulement ; vide sur Cloudflare (le serveur est l'origine du domaine)
+//   HEALTH_CHECK_SECRET      (variable chiffrée) le même que sur Vercel : sans lui, aucune page du secours n'est montrée
 //   AGE_MAX_COPIE_HEURES (48) âge au-delà duquel le secours n'est plus montré
 //   DELAI_PAGE_MS (8000), DELAI_DISCORD_MS (2000), PAUSE_SECONDES (20)
 
@@ -92,7 +93,8 @@ async function secoursEnLectureSeule(base) {
 async function copieRecente(base, env) {
   if (Date.now() < copieVerifieeJusqua) return true;
   const url = new URL("/api/secours/copie", base);
-  const reponse = await envoyer(url, new Request(url), { delai: 10000 });
+  const demande = new Request(url, { headers: { authorization: `Bearer ${env.HEALTH_CHECK_SECRET ?? ""}` } });
+  const reponse = await envoyer(url, demande, { delai: 10000 });
   const faite = reponse.ok ? Date.parse((await reponse.json()).copie) : NaN;
   if (!(Date.now() - faite < nombre(env.AGE_MAX_COPIE_HEURES, 48) * 3_600_000)) {
     console.error("bascule : la copie du secours manque ou est trop ancienne, aucune page n'en est montrée (deploy/copie-secours.sh)");

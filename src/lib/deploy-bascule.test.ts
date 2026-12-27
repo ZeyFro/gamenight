@@ -17,6 +17,7 @@ async function faux(nom: string, port = 0): Promise<Faux> {
       if (f.appli) res.setHeader("x-gn-app", "1");
       // La vérification « le secours est-il en lecture seule ? » n'est pas une demande d'un visiteur.
       if (req.method === "HEAD" && req.url === "/favicon.ico") return void res.writeHead(200).end();
+      if (req.url === "/api/secours/copie" && req.headers.authorization !== "Bearer jeton-de-sonde") return void res.writeHead(401).end();
       if (req.url === "/api/secours/copie") return void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ copie: f.copie }));
       f.recus.push({ methode: req.method!, chemin: req.url!, corps, entetes: req.headers });
       setTimeout(() => {
@@ -43,6 +44,7 @@ beforeEach(async () => {
   vercel = await faux("vercel");
   env = {
     BASCULE_ENABLED: "true",
+    HEALTH_CHECK_SECRET: "jeton-de-sonde",
     PRINCIPAL_URL: `http://127.0.0.1:${maison.port}`,
     SECOURS_URL: `http://127.0.0.1:${vercel.port}`,
     DELAI_PAGE_MS: "300",
@@ -179,6 +181,15 @@ describe("panne puis retour", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     maison.statut = 530;
     vercel.copie = copie;
+    expect(await appeler("/sessions")).toMatchObject({ statut: 503, secours: "pause" });
+    expect(vercel.recus).toHaveLength(0);
+  });
+
+  it.each([undefined, "faux"])("Worker sans le bon secret (%s) : la copie n'est pas prouvée, pause", async (secret) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    maison.statut = 530;
+    if (secret === undefined) delete env.HEALTH_CHECK_SECRET;
+    else env.HEALTH_CHECK_SECRET = secret;
     expect(await appeler("/sessions")).toMatchObject({ statut: 503, secours: "pause" });
     expect(vercel.recus).toHaveLength(0);
   });
