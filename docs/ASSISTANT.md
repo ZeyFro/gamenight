@@ -20,6 +20,7 @@ La répétition (« tous les vendredis ») n’est pas gérée : une seule soir�
 
 ## Règles
 
+- **Sur Discord, `creer: Oui`** crée la soirée directement (même interrupteur d’écriture et même quota que `/soiree creer`) si la phrase dit la date et l’heure sans ambiguïté ; sinon rien n’est créé et le lien est donné. Aucun message Discord n’est envoyé aux invités. La commande doit être réenregistrée pour afficher l’option.
 - **Lecture seule.** La création passe par `createSession` : mêmes droits, quotas, validation et protection contre le double clic.
 - **Vie privée.** Uniquement le serveur affiché. Un joueur masqué, parti ou d'un autre serveur donne la même réponse qu'un inconnu. Les jeux viennent des bibliothèques des membres visibles.
 - **Rien n'est gardé.** La phrase n'est ni enregistrée, ni journalisée, ni mise dans l'adresse. 300 caractères au maximum, 20 demandes par minute et par personne (limite en mémoire, par instance).
