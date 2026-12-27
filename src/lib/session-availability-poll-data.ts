@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getScopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { getIsolationScope, isCommunityIsolationEnabled } from "@/lib/community-isolation";
@@ -12,6 +12,7 @@ import { availabilityPollAnswerSchema, parseAvailabilityPollInput } from "@/lib/
 import { formatDateTimeFr, toDateInputValue, toTimeInputValue, wallClockNow } from "@/lib/wallclock";
 import { resolveSessionSchedule, SESSION_SCHEDULE_ERROR_MESSAGES } from "@/lib/session-schedule";
 import { filterUsersByNotificationChannelPreference } from "@/lib/notification-channel-preferences";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 export class AvailabilityPollError extends Error {
   constructor(message = "Ce sondage n'est plus accessible.") {
@@ -33,7 +34,7 @@ async function lockPollAudience(tx: Prisma.TransactionClient, communityId: strin
     SELECT status, slug FROM "Community" WHERE id = ${communityId} FOR SHARE
   `;
   const users = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT id FROM "User" WHERE id = ANY(${userIds}::text[]) ORDER BY id FOR UPDATE
+    SELECT id FROM "User" WHERE id = ANY(${userIds}::text[]) ORDER BY id ${isReadOnlyMode() ? Prisma.empty : Prisma.sql`FOR UPDATE`}
   `;
   const members = await tx.$queryRaw<Array<{ userId: string; status: string }>>`
     SELECT "userId", status FROM "Membership" WHERE "communityId" = ${communityId}
@@ -112,7 +113,7 @@ export async function loadAvailabilityPoll(userId: string, pollId: string) {
   return prisma.$transaction(async tx => {
     const { poll, scopedDb } = await lockedPoll(tx, userId, pollId, false);
     if (!isAvailabilityPollDue(poll)) return poll;
-    await scopedDb.sessionAvailabilityPoll.update({ where: { id: poll.id }, data: { status: "CLOSED" } });
+    if (!isReadOnlyMode()) await scopedDb.sessionAvailabilityPoll.update({ where: { id: poll.id }, data: { status: "CLOSED" } });
     return { ...poll, status: "CLOSED" as const };
   }, { timeout: 15_000 });
 }
@@ -131,7 +132,7 @@ export async function listAvailabilityPolls(userId: string) {
   });
   return Promise.all(polls.map(async poll => {
     if (!isAvailabilityPollDue(poll)) return poll;
-    await scopedDb.sessionAvailabilityPoll.update({ where: { id: poll.id }, data: { status: "CLOSED" } });
+    if (!isReadOnlyMode()) await scopedDb.sessionAvailabilityPoll.update({ where: { id: poll.id }, data: { status: "CLOSED" } });
     return { ...poll, status: "CLOSED" as const };
   }));
 }

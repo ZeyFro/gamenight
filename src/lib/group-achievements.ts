@@ -5,6 +5,7 @@ import { levelForXp, rankForLevel } from "@/lib/xp";
 import { announceGroupAchievementUnlocked } from "@/lib/discord-group-achievement";
 import { logger } from "@/lib/logger";
 import type { GroupAchievement } from "@prisma/client";
+import { isReadOnlyMode } from "@/lib/read-only";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -273,6 +274,7 @@ export async function listGroupAchievements(viewerId: string) {
  * `seedGroupAchievements`, pour qu'une communauté nouvelle ait ses trophées.
  */
 export async function ensureGroupAchievements(communityId: string): Promise<void> {
+  if (isReadOnlyMode()) return; // appelée pendant l'affichage : les trophées manquants seront créés à la reprise
   const scopedDb = await scopedPrismaForCommunityId(communityId);
   await scopedDb.groupAchievement.createMany({
     data: GROUP_ACHIEVEMENT_DEFS.map((def) => ({ ...def, communityId })),

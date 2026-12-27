@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 
 const { getValidSession, getSteamAuthUrl } = vi.hoisted(() => ({
   getValidSession: vi.fn(),
@@ -51,7 +51,7 @@ describe("GET /api/steam/link", () => {
     expect(response.headers.get("location")).toBe(
       "https://steamcommunity.com/openid/login?fake=1"
     );
-    const state = response.cookies.get("steam_link_state")?.value;
+    const state = (response as NextResponse).cookies.get("steam_link_state")?.value;
     expect(state).toMatch(/^[0-9a-f]{32}$/);
     expect(getSteamAuthUrl).toHaveBeenCalledWith(
       `http://localhost/api/steam/callback?state=${state}`

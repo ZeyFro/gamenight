@@ -1,5 +1,7 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { isReadOnlyMode } from "@/lib/read-only";
+import { guardReadOnly } from "@/lib/read-only-prisma";
 
 // `next start` impose NODE_ENV=production : la recette navigatrice a donc
 // besoin d'une dérogation explicite pour viser son PostgreSQL jetable. Elle
@@ -34,7 +36,11 @@ const options: Prisma.PrismaClientOptions = testDatabaseUrl
   : process.env.DATABASE_DRIVER === "native"
     ? { datasourceUrl: withConnectionLimit(process.env.DATABASE_URL) }
     : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
-export const prisma = globalForPrisma.prisma ?? new PrismaClient(options);
+const createClient = () => {
+  const client = new PrismaClient(options);
+  return isReadOnlyMode() ? guardReadOnly(client) : client;
+};
+export const prisma = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

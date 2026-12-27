@@ -2,10 +2,13 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getValidSession } from "@/lib/valid-session";
 import { getSteamAuthUrl } from "@/lib/steam";
+import { pauseRedirect } from "@/lib/read-only";
 
 const STEAM_STATE_COOKIE = "steam_link_state";
 
 export async function GET(request: NextRequest) {
+  const paused = pauseRedirect("/profil/parametres");
+  if (paused) return paused;
   const session = await getValidSession();
   if (!session?.user?.discordId) {
     return NextResponse.redirect(new URL("/", request.url));
