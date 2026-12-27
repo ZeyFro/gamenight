@@ -147,6 +147,23 @@ Rôles, seulement après un aperçu sans rouge : `DISCORD_RANK_ROLES_MAP` rempli
 Les six couleurs gardent au moins 3:1 sur les fonds clair et sombre de Discord (calculé, pas regardé sur un vrai serveur).
 
 ---
+## Interrupteurs des PR de jeu, à verser dans l'inventaire (26/12/2026)
+
+Éteints par défaut. Ils rejoindront l'inventaire quand leur ligne sera dans `.env.example` (la garde l'exige). Lignes à y ajouter :
+
+```
+# SEASON_THEME_ENABLED="false"
+# ASSISTANT_ENABLED="false"
+# CARD_EXCLUSIVE_UNLOCK_ENABLED="false"
+# CARD_RARITY_FX_ENABLED="false"
+```
+
+| Variable | Rôle | Dépend de | PR |
+| --- | --- | --- | --- |
+| `SEASON_THEME_ENABLED` | thème de saison du pass (S01) : titres, bannière et pièces ajoutées à la main aux paliers des saisons à venir | `SEASON_PASS_ENABLED`, personnalisation du profil | #1143 |
+| `ASSISTANT_ENABLED` | assistant GameNight (R10) : page `/assistant` et commande Discord `/assistant` (à enregistrer après allumage), sans IA ni appel externe | — | #1046 |
+| `CARD_EXCLUSIVE_UNLOCK_ENABLED` | cartes exclusives gagnées (T04), données par le cron notification-executor | `TCG_ENABLED` | #1105 |
+| `CARD_RARITY_FX_ENABLED` | un effet visuel par rareté de carte (T02), CSS seulement | `TCG_ENABLED` | #1128 |
 
 ## Inventaire des interrupteurs — référence exhaustive
 
