@@ -115,7 +115,7 @@ Rôles, seulement après un aperçu sans rouge : `DISCORD_RANK_ROLES_MAP` rempli
 
 ### Groupe 11 — annonce aux membres (en dernier)
 
-1. La mise à jour est datée du 1er janvier 2027 (#1102). Pour un autre jour, demander à Claude de changer la date (`publishedAt`, voir [NOUVEAUTES.md](NOUVEAUTES.md)).
+1. `WHATS_NEW_LAUNCH_DATE` : le jour du vrai lancement, `AAAA-MM-JJ` (#1102, voir [NOUVEAUTES.md](NOUVEAUTES.md)). Sans elle, la mise à jour du lancement n’est publiée nulle part.
 2. `WHATS_NEW_WINDOW_ENABLED`. Essai : la fenêtre « Les nouveautés » s'ouvre une fois ; chaque carte mène à une page qui s'ouvre.
 3. `APP_UPDATE_ANNOUNCE_ENABLED` (exige `NOTIFICATION_EXECUTOR_ENABLED`, `DISCORD_BOT_SESSION_ANNOUNCE_ENABLED`, le jeton du bot et le salon des soirées). `/admin/nouveautes` : relire l'aperçu, puis « Annoncer ». **Un message envoyé ne se corrige pas** depuis le site.
 
