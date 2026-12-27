@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -47,5 +49,12 @@ describe("boutons hors `Button` (#1218)", () => {
     expect(action).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(submit.disabled).toBe(false);
+  });
+});
+
+describe("boutons nus restants (#1233)", () => {
+  it.each(["equipes/gestion", "tower", "ce-soir"])("/%s : aucun bouton d'envoi nu, qui partirait en double", (page) => {
+    const source = readFileSync(path.join(__dirname, "../../app", page, "page.tsx"), "utf8");
+    expect(source).not.toMatch(/<button type="submit"/);
   });
 });

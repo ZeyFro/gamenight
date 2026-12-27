@@ -1,4 +1,5 @@
 import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
+import { SubmitButton } from "@/components/ui/Button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
@@ -200,7 +201,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
             {!soloExpired && replacementOffer.status === "OFFER" && replacementOffer.attemptId === currentChallenge.id && <form action={replaceTowerChallengeAction} className="flex min-w-0 flex-col gap-2 rounded-lg bg-surface-hover p-3">
               <p className="min-w-0 break-words text-sm text-foreground">Ce défi demande {replacementOffer.gameName ? `« ${replacementOffer.gameName} »` : "un jeu"}, absent de ta bibliothèque. Aucun achat n’est obligatoire : tu peux le remplacer une fois par un défi équivalent, sans perdre ton quota.</p>
               <input type="hidden" name="attemptId" value={currentChallenge.id} />
-              <button type="submit" className="min-h-11 self-start rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface">Remplacer ce défi</button>
+              <SubmitButton className="min-h-11 self-start rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-surface">Remplacer ce défi</SubmitButton>
             </form>}
           </>}
         /> : community?.towerChallengesEnabled && process.env.TOWER_CHALLENGES_ENABLED === "true" && membership?.status === "ACTIVE"
