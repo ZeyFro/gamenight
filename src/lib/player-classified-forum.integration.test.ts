@@ -108,7 +108,7 @@ describe.skipIf(!url)("relais forum des annonces de joueurs", () => {
     (await import("./player-classified-forum-runner")).resetForumChannelCache();
     await cleanup();
     await db.user.createMany({ data: ["author", "other", "admin"].map((name, index) => ({ id: id(name), discordId: scope + index, discordName: name })) });
-    await db.community.create({ data: { id: communityId, name: communityId, slug: communityId, status: "ACTIVE", discordGuildId: GUILD, playerClassifiedsEnabled: true } });
+    await db.community.create({ data: { id: communityId, name: communityId, slug: communityId, status: "ACTIVE", discordGuildId: GUILD, playerClassifiedsEnabled: true, gameRoleIds: [ROLE.id] } });
     await db.community.create({ data: { id: otherCommunityId, name: otherCommunityId, slug: otherCommunityId, status: "ACTIVE", discordGuildId: "999999999999999999", playerClassifiedsEnabled: true } });
     // Communauté SANS serveur Discord relié : toute mise en file y est un échec PERMANENT.
     await db.community.create({ data: { id: bareCommunityId, name: bareCommunityId, slug: bareCommunityId, status: "ACTIVE", playerClassifiedsEnabled: true } });

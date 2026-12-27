@@ -12,6 +12,7 @@ import { scopedPrisma } from "@/lib/community-scoped-client";
 import { countGamePingOptIns } from "@/lib/game-ping-optin";
 import { logger } from "@/lib/logger";
 import { persistServerError } from "@/lib/error-log";
+import { gameRoleFilter } from "@/lib/discord-role-scope";
 import { buildGameRolePing } from "@/lib/notification-policy";
 import { isTonightMessage } from "@/lib/tonight-rules";
 import { consumePlayerClassifiedPing } from "@/lib/player-classified-pings";
@@ -184,7 +185,14 @@ export async function runPlayerClassifiedForumAction(
     listGuildRoles({ guildId: listing.community.discordGuildId, deadline }),
     countGamePingOptIns(listing.communityId, listing.game.id),
   ]);
-  const candidate = roles.ok ? buildGameRolePing({ gameName: listing.game.name, roles: roles.data.roles, optedInCount }) : null;
+  const candidate = roles.ok
+    ? buildGameRolePing({
+        gameName: listing.game.name,
+        roles: roles.data.roles,
+        optedInCount,
+        allows: await gameRoleFilter(listing.community.discordGuildId, roles.data.roles),
+      })
+    : null;
   let ping = null;
   if (candidate) {
     if (listing.pingedAt) {

@@ -29,7 +29,7 @@ describe.skipIf(!TEST_DATABASE_URL)("ping du rôle de jeu sur une nouvelle soir�
     vi.stubEnv("DISCORD_BOT_GUILD_ID", "111"); vi.stubEnv("NOTIFICATION_CENTER_ENABLED", "true"); vi.stubEnv("SESSION_VISIBILITY_ENABLED", "true");
     listGuildRoles.mockResolvedValue(roles());
     await db.$executeRawUnsafe('TRUNCATE "NotificationEvent", "Community", "User", "Game" CASCADE');
-    await db.community.create({ data: { id: "a", slug: "default", name: "A", status: "ACTIVE", discordGuildId: "111" } });
+    await db.community.create({ data: { id: "a", slug: "default", name: "A", status: "ACTIVE", discordGuildId: "111", gameRoleIds: [ROLE_ID, "900000000000000002"] } });
     await db.communityChannelConfig.create({ data: { communityId: "a", category: "SESSION", discordChannelId: "444", enabled: true } });
     await db.user.createMany({ data: ["host", "alice"].map((id, index) => ({ id, discordId: String(700 + index), discordName: id })) });
     await db.membership.createMany({ data: ["host", "alice"].map((userId) => ({ communityId: "a", userId, status: "ACTIVE" as const })) });
@@ -84,6 +84,14 @@ describe.skipIf(!TEST_DATABASE_URL)("ping du rôle de jeu sur une nouvelle soir�
     vi.stubEnv("SESSION_VISIBILITY_ENABLED", "false");
     await announce.enqueueSessionGamePing("s", db);
     expect(await deliveries()).toHaveLength(0);
+  });
+
+  it("le ping suit la portée des rôles de jeu", async () => {
+    await announce.enqueueSessionGamePing("s", db);
+    await db.community.update({ where: { id: "a" }, data: { gameRoleIds: [] } });
+    expect(await resolveGamePing()).toEqual({ eligible: false, reason: "not_configured" });
+    listGuildRoles.mockResolvedValue(roles([{ id: "900000000000000009", name: "━━ JEUX ━━", position: 2, permissions: "0", managed: false }]));
+    expect((await resolveGamePing()).eligible).toBe(true);
   });
 
   it("l'enqueue est idempotent (un seul message même rejoué)", async () => {
