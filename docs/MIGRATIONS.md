@@ -85,17 +85,40 @@ Une migration additive gêne rarement : l'ancien code ignore les colonnes en plu
 
 Pour `20261209110000_team_recruitment_modes`, le retour manuel `prisma/rollbacks/20261209110000_team_recruitment_modes.sql` retire uniquement la colonne de mode et son enum après retour au code antérieur. Les choix de recrutement enregistrés seront perdus; les équipes, membres et autres données restent en place. Les gardes `src/lib/migrations-rollback.test.ts` et `src/lib/migrations-criteres.test.ts` exigent ce fichier et le contrôle C061.
 
-Si Maxime décide de défaire une migration :
+Si Maxime décide de défaire une migration, suivre les étapes dans l'ordre. `<nom>` est le nom du dossier de la migration, par exemple `20261121100000_account_deletion_log`. Une étape qui ne donne pas le résultat attendu : **s'arrêter là**, garder une capture du message et demander de l'aide.
 
-| # | Étape | Qui | Preuve |
+### Défaire
+
+| # | Action (Maxime) | Résultat attendu | Si ça échoue |
 | --- | --- | --- | --- |
-| 1 | Éteindre l'interrupteur concerné, puis remettre en Production un déploiement **antérieur** à la migration (Vercel, Instant Rollback) | Maxime | Déploiement actif daté d'avant la fusion |
-| 2 | Noter l'heure UTC (point de restauration Neon, au cas où) | Maxime | Heure notée |
-| 3 | Exécuter le contenu de `prisma/rollbacks/<nom>.sql` dans la console SQL Neon, branche `production` | Maxime | Message « succès » de la console |
-| 4 | Marquer la migration comme annulée : `npx prisma migrate resolve --rolled-back <nom>` (même accès que le run « Migrations Production ») | Maxime | Sortie de la commande |
-| 5 | Vérifier `prisma migrate status` puis une page de l'application | Maxime | Capture |
+| 1 | Vercel → le projet → Settings → Environment Variables : éteindre l'interrupteur de la fonction concernée. | La variable ne vaut plus `true`. | Passer à l'étape 2 : elle retire aussi la fonction. |
+| 2 | Vercel → Deployments : sur un déploiement **d'avant** la fusion de la migration, « … » → **Instant Rollback**. | Ce déploiement est marqué comme celui de Production et le site s'ouvre. | Ne pas toucher à la base tant que le nouveau code est en ligne. |
+| 3 | Noter l'heure UTC (point de restauration Neon, au cas où). | Heure écrite quelque part. | — |
+| 4 | Console Neon → SQL Editor, branche `production` : coller tout le contenu de `prisma/rollbacks/<nom>.sql` et exécuter. | Message de succès, aucune ligne rouge. | Ne rien relancer au hasard : envoyer le message d'erreur. |
+| 5 | Ouvrir une page du site. | La page s'affiche sans erreur. | Envoyer la capture et l'heure de l'étape 3. |
 
-Les données écrites dans les colonnes supprimées depuis la migration sont **perdues** : c'est pourquoi l'étape 1 (revenir au code sans toucher à la base) suffit presque toujours.
+C'est fini. **Ne rien marquer dans la base** : la ligne de la migration reste dans `_prisma_migrations`, et c'est voulu. Elle évite que « Migrations Production » rejoue la migration tout seul. La commande `prisma migrate resolve --rolled-back` ne s'applique pas ici : Prisma la refuse (P3012), elle ne sert qu'à une migration **échouée** (voir « Échec d'une migration »).
+
+Tant que la fonction n'est pas remise, **ne rien fusionner dans `main` et ne rien redéployer** : la base dit que la migration est appliquée, la garde de build laisserait donc passer un site dont les tables manquent.
+
+### Remettre la fonction, plus tard
+
+Seulement pour remettre la **même** migration. Si c'est la migration elle-même qui était fautive, ne pas faire ces étapes : demander une PR avec une **nouvelle** migration corrigée, qui recrée ce dont le code a besoin.
+
+| # | Action (Maxime) | Résultat attendu | Si ça échoue |
+| --- | --- | --- | --- |
+| R1 | Ouvrir `prisma/rollbacks/<nom>.sql` et relever les lignes `-- rejouer : …` (souvent il n'y en a aucune). | La liste des noms : `<nom>`, plus ceux de ces lignes. | — |
+| R2 | Console Neon → SQL Editor, branche `production` : exécuter la requête ci-dessous, avec chaque nom de la liste entre apostrophes, séparés par des virgules. | La console affiche une ligne par nom de la liste. | Zéro ligne ou moins de lignes : un nom est mal recopié. Corriger et exécuter de nouveau. |
+| R3 | **Tout de suite après** : GitHub → Actions → « Migrations Production » → **Run workflow** sur `main`. | Run vert, qui finit par « Database schema is up to date ». | Ne pas passer à R4 : le site reste sur l'ancien code, qui fonctionne sans ces tables. Envoyer le journal du run. |
+| R4 | Seulement si le fichier a des lignes `-- puis : …` : exécuter chacune dans la console Neon (sans `-- puis : `). | Message de succès pour chacune. | Envoyer le message d'erreur, ne pas passer à R5. |
+| R5 | Vercel → Deployments : sur le déploiement le plus récent de `main`, « … » → **Promote to Production**. | Il est marqué comme celui de Production. | Relancer le déploiement (**Redeploy**), puis recommencer R5. |
+| R6 | Rallumer l'interrupteur, redéployer, ouvrir la page de la fonction. | La page s'affiche sans erreur. | Revenir à « Défaire », étape 1. |
+
+```sql
+DELETE FROM "_prisma_migrations" WHERE migration_name IN ('<nom>') RETURNING migration_name;
+```
+
+Les données écrites dans les colonnes supprimées depuis la migration sont **perdues** : c'est pourquoi l'étape 2 (revenir au code sans toucher à la base) suffit presque toujours.
 
 ## Procédure de fusion d'une PR avec migration (modèle : #370)
 
