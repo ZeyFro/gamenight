@@ -10,7 +10,7 @@ import { TEAM_NAME_MAX, TEAM_NAME_MIN, teamCapacity } from "@/lib/community-team
 import { TeamBadge } from "./TeamBadge";
 import { CopyInviteLink } from "./CopyInviteLink";
 import { createTeamInviteToken, teamInviteLinkUrl } from "@/lib/team-invite-link";
-import { cooldownResultMessage, parseCooldownParam, teamCooldownMessage } from "@/lib/team-cooldown";
+import { cooldownResultMessage, parseCooldownParam, teamCooldownMessage, TEAM_REJOIN_WAIT_MS } from "@/lib/team-cooldown";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -23,8 +23,13 @@ import { listTeamRecruitmentCriteria } from "@/lib/team-recruitment-criteria";
 import { TeamCriteriaSummary } from "./TeamCriteria";
 import { loadTeamSpaceNotices } from "@/lib/team-space-notice";
 import { TeamRecruitmentMode } from "@prisma/client";
+import { ConfirmSubmitButton } from "@/components/projets/ConfirmSubmitButton";
+import { teamInviteDeliveryAvailable } from "@/lib/team-invitation-notify";
 
 export const metadata = pageMetadata("Familles et aventures");
+
+/** #1237 : la règle des 7 jours est dite AVANT le départ, pas seulement après. */
+const LEAVE_CONFIRM = `Quitter la famille ? Tu ne pourras rejoindre ou créer une autre famille que dans ${TEAM_REJOIN_WAIT_MS / 86_400_000} jours.`;
 
 const RESULTS: Record<string, string> = {
   created: "Ta famille est créée.", joined: "Tu as rejoint la famille.", already: "Tu fais déjà partie de cette famille.",
@@ -46,6 +51,8 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
   if (!communityId) {
     return <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-8"><h1 className="text-2xl font-semibold">🧭 Familles et aventures</h1><Card className="text-sm text-muted">Les familles ne sont pas activées dans ta communauté.</Card><Link className="text-sm text-accent" href="/jouer-maintenant">Trouver une partie spontanée →</Link></main>;
   }
+  // Même condition que l'envoi : sans elle, aucun message privé ne part (invitation comme candidature).
+  const dmAvailable = teamInviteDeliveryAvailable();
   const [{ result, until }, teams, invitations] = await Promise.all([
     searchParams,
     listCommunityTeams(user.id, communityId),
@@ -62,7 +69,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header>
         <h1 className="text-2xl font-semibold text-foreground">🧭 Familles et aventures</h1>
-        <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et jouez à votre rythme. Aucun ping ni message Discord n’est envoyé.</p>
+        <p className="mt-2 text-sm text-muted">Monte un projet durable, recrute des compagnons et jouez à votre rythme. {dmAvailable ? "Aucun ping : seules les personnes concernées reçoivent un message privé Discord." : "Aucun ping ni message Discord n’est envoyé."}</p>
         {isTeamApplicationsEnabled() && <p className="mt-2 text-sm"><Link href="/equipes/candidatures" className="text-accent underline-offset-4 hover:underline">Candidatures de famille →</Link></p>}
       </header>
       {hasCaptainedTeam && <Link href="/equipes/gestion" className="text-sm font-medium text-accent hover:underline">
@@ -111,7 +118,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
               <p>Ta famille a un salon privé sur Discord.</p>
               <a href={spaceNotices.get(team.id)!.textUrl} target="_blank" rel="noopener noreferrer" className="break-words text-accent underline-offset-4 hover:underline">Ouvrir le salon →</a>
             </div>}
-            {isMember && <TeamInviteForm candidates={inviteCandidates} />}
+            {isMember && <TeamInviteForm candidates={inviteCandidates} dmAvailable={dmAvailable} />}
             {isLeader && (() => {
               const token = team.isRecruiting && team.recruitmentMode !== TeamRecruitmentMode.APPLICATION ? createTeamInviteToken(team.id) : null;
               return <div className="grid min-w-0 gap-2 border-t border-border pt-3">
@@ -153,7 +160,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
                 <input type="checkbox" name="confirm" value="dissolution" />
                 Confirmer la dissolution si je suis le dernier membre
               </label>
-              <Button type="submit" size="sm">Quitter la famille</Button>
+              <ConfirmSubmitButton variant="secondary" message={LEAVE_CONFIRM}>Quitter la famille</ConfirmSubmitButton>
             </form></div> : isMember ? <form action={leaveCommunityTeamAction} className="flex flex-col gap-2">
               <input type="hidden" name="teamId" value={team.id} />
               {/* D5 : le dernier membre ACTIF (capitaine ou non) doit pouvoir confirmer la dissolution,
@@ -162,7 +169,7 @@ export default async function CommunityTeamsPage({ searchParams }: { searchParam
                 <input type="checkbox" name="confirm" value="dissolution" />
                 Confirmer la dissolution si je suis le dernier membre
               </label>
-              <Button type="submit" size="sm">Quitter la famille</Button>
+              <ConfirmSubmitButton variant="secondary" message={LEAVE_CONFIRM}>Quitter la famille</ConfirmSubmitButton>
             </form> : team.isRecruiting && team.recruitmentMode === TeamRecruitmentMode.APPLICATION && team._count.members < team.maxMembers && isTeamApplicationsEnabled() ? <Link className="text-sm text-accent underline-offset-4 hover:underline" href="/equipes/candidatures">Candidater auprès du capitaine →</Link> : team.isRecruiting && team.recruitmentMode === TeamRecruitmentMode.OPEN && team._count.members < team.maxMembers ? <form action={joinCommunityTeamAction}>
               <input type="hidden" name="teamId" value={team.id} /><Button type="submit" size="sm" variant="primary">Rejoindre la famille</Button>
             </form> : null}
