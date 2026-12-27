@@ -33,7 +33,7 @@ Trois limites :
 
 10 boosters, 10 fragments, 7 XP, 3 cosmétiques. Quantités validées le 23/12/2026 : 600 XP au total (4 boosters au prix de la boutique) et 30 fragments communs, 150 rares, 200 épiques, soit 3 communes, 3 rares et 1 épique à fabriquer. Liste : `SEASON_PASS_REWARDS`.
 
-Les paliers 10, 20 et 30 sont **réservés et bloqués** tant que les cosmétiques ne sont pas validés. Boosters et fragments sont bloqués tant que `TCG_ENABLED` est éteint.
+Paliers 10, 20 et 30, saison 1 : Compagnon de saison, Confettis, Comète ([COSMETIQUES_GAGNES.md](COSMETIQUES_GAGNES.md)). Aux autres saisons, ces paliers restent **réservés et bloqués** tant que Maxime n'a pas choisi les objets. Boosters et fragments sont bloqués tant que `TCG_ENABLED` est éteint.
 
 ## Équilibrage
 
