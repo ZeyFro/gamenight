@@ -249,7 +249,7 @@ export interface CloseSessionResult {
    * `choose_game` : plusieurs jeux jouables à 0 vote, l'organisateur choisit (`chooseSessionGame`).
    * `confirm_cancel` : aucun jeu proposé, l'organisateur confirme l'annulation (`cancelSession`).
    */
-  pending?: "choose_game" | "confirm_cancel";
+  pending?: "choose_game" | "confirm_cancel" | "cancel_unconfirmed";
 }
 
 /**
@@ -285,7 +285,8 @@ type ClosingProposal = Prisma.ProposalGetPayload<{ include: { game: true; votes:
 async function claimSessionCloseWithAnnounce(
   session: Session,
   proposals: ClosingProposal[],
-  totalProposals: number
+  totalProposals: number,
+  confirmCancel: boolean
 ) {
   const sessionId = session.id;
   return prisma.$transaction(async (tx) => {
@@ -297,6 +298,8 @@ async function claimSessionCloseWithAnnounce(
     if (best !== null && best.votes.length === 0 && candidates.length > 1) return { kind: "pending" as const, reason: "choose_game" as const };
     if (candidates.length === 0 && totalProposals === 0) return { kind: "pending" as const, reason: "confirm_cancel" as const };
     const winner = best && (best.votes.length > 0 || candidates.length === 1) ? best : null;
+    // #1235 : la page ouverte n'avait pas prévenu (un vote a été retiré depuis) : rien n'est annulé.
+    if (!winner && !confirmCancel) return { kind: "pending" as const, reason: "cancel_unconfirmed" as const };
     const data = winner
       ? { status: "SCHEDULED" as const, decidedGameId: winner.gameId, decidedTime: session.date }
       : { status: "CANCELLED" as const };
@@ -355,7 +358,9 @@ async function claimSessionCloseWithAnnounce(
  * l'annulation par l'organisateur. Aucun changement de données dans ces cas pending.
  */
 export async function closeSession(
-  sessionId: string
+  sessionId: string,
+  /** `false` : clic de l'organisateur sans avertissement d'annulation affiché. */
+  { confirmCancel = true }: { confirmCancel?: boolean } = {}
 ): Promise<CloseSessionResult | null> {
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
@@ -378,7 +383,8 @@ export async function closeSession(
   const decision = await claimSessionCloseWithAnnounce(
     session,
     session.proposals.filter((p) => availability.get(p.gameId)?.jouable),
-    session.proposals.length
+    session.proposals.length,
+    confirmCancel
   );
   if (!decision) return null;
   if (decision.kind === "pending") return { discord: null, pending: decision.reason };
