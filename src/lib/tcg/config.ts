@@ -10,6 +10,11 @@ export function isTcgEnabled(): boolean {
   return process.env.TCG_ENABLED === "true";
 }
 
+/** Cartes exclusives (T04, docs/CARTES_EXCLUSIVES.md), ÉTEINT par défaut : `CARD_EXCLUSIVE_UNLOCK_ENABLED=true` et `TCG_ENABLED`. Sans Prisma (#1164). */
+export function isExclusiveUnlockEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_EXCLUSIVE_UNLOCK_ENABLED === "true" && isTcgEnabled();
+}
+
 /**
  * Interrupteur des USAGES des cartes (T06 : album, avatar / vitrine du profil, boosts d'XP temporaires), ÉTEINT par défaut :
  * `TCG_USAGES_ENABLED=true` (exactement) l'allume ; vide ou absent = éteint. Allumage dans Vercel par ChatGPT ou Maxime, jamais par un agent.
