@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Réservations par identifiant : vérifiées dans discord-role-reserved.test.ts.
-vi.mock("@/lib/discord-role-reserved-ids", () => ({ reservedSystemRoleIds: async () => new Set<string>() }));
 
 const mocks = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));

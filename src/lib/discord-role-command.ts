@@ -32,6 +32,7 @@ import {
 import { syncGameRoleToProfile, unsyncGameRoleFromProfile, type RoleProfileSync } from "@/lib/discord-role-sync";
 import { findCatalogGameName } from "@/lib/discord-role-catalog";
 import { gameRoleFilter } from "@/lib/discord-role-scope";
+import { recordCreatedGameRole } from "@/lib/discord-role-created";
 import { withRoleCreationLock } from "@/lib/discord-role-lock";
 import {
   requestRoleCreation,
@@ -305,6 +306,7 @@ async function createThenAssign(input: {
   }
   const created = await createGuildRole({ guildId: input.guildId, name: input.name, deadline: deadline() });
   if (!created.ok) return describeFailure(created);
+  await recordCreatedGameRole({ guildId: input.guildId, discordId: input.invokerId, name: input.name, roleId: created.data.id });
   return assignRole({
     guildId: input.guildId,
     invokerId: input.invokerId,

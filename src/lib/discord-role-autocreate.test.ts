@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Réservations par identifiant : vérifiées dans discord-role-reserved.test.ts.
-vi.mock("@/lib/discord-role-reserved-ids", () => ({ reservedSystemRoleIds: async () => new Set<string>() }));
+// Portée des rôles : vérifiée dans discord-role-reserved.test.ts.
+const inScope = vi.hoisted(() => vi.fn((role: { permissions: string }) => role.permissions === "0"));
+vi.mock("@/lib/discord-role-scope", () => ({ gameRoleFilter: async () => inScope }));
 
 const mocks = vi.hoisted(() => ({
   community: vi.fn(),
@@ -371,6 +372,15 @@ describe("runRoleCreationAction", () => {
     expect(result).toMatchObject({ ok: false, retryable: false });
     expect(api.added).toEqual([]);
     expect(mocks.request.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "FAILED", failureReason: "sensitive" }) }));
+  });
+
+  it("n'attribue pas un rôle existant hors de la portée", async () => {
+    inScope.mockReturnValueOnce(false);
+    const api = fakeApi([role("300000000000000001", "Deep Rock Galactic")]);
+    const result = await runRoleCreationAction({ requestId: "req-1", communityId: "c1" }, deadline, api, NOW);
+    expect(result).toMatchObject({ ok: false, retryable: false });
+    expect(api.created).toEqual([]);
+    expect(api.added).toEqual([]);
   });
 
   it("serveur plein : échec définitif, alerte, aucune création", async () => {
