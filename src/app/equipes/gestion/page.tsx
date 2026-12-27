@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/Button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
@@ -45,7 +46,7 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
   } : null] as const)));
   const criteriaByTeam = await listTeamRecruitmentCriteria(user.id, communityId, captained.map(team => team.id));
 
-  return <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
+  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
     <h1 className="text-2xl font-semibold">Gérer mes familles</h1>
     {result && RESULTS[result] && <p role="status">{RESULTS[result]}</p>}
     <p className="text-sm text-muted">La passation conserve le créateur historique. Une dissolution libère les membres, mais conserve les preuves et bloque une nouvelle adhésion pendant sept jours.</p>
@@ -53,50 +54,50 @@ export default async function CommunityTeamManagementPage({ searchParams }: { se
     {captained.map(team => <section key={team.id} className="rounded-lg border border-border p-4">
       <h2 className="font-semibold"><TeamBadge color={team.color} emblem={team.emblem} />{team.name}</h2>
       {extras.get(team.id) && <RecruiterAndGuestSections teamId={team.id} members={team.members.filter(member => member.userId !== user.id)} extra={extras.get(team.id)!} />}
-      <form action={setCommunityTeamIdentityAction} className="mt-4 grid gap-3 border-b border-border pb-4">
+      <form action={setCommunityTeamIdentityAction} className="mt-4 grid grid-cols-1 gap-3 border-b border-border pb-4">
         <input type="hidden" name="teamId" value={team.id} />
         <h3 className="font-medium">Couleur et emblème</h3>
         <p className="text-sm text-muted">Affichés à côté du nom de la famille. Seul le capitaine les choisit.</p>
         <div className="flex flex-wrap items-end gap-4">
-          <label className="grid gap-1">Couleur
+          <label className="grid grid-cols-1 gap-1">Couleur
             <input type="color" name="color" defaultValue={safeTeamColor(team.color) ?? "#6366f1"} className="h-11 w-20 rounded-lg border border-border bg-background p-1" />
           </label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="noColor" defaultChecked={!safeTeamColor(team.color)} /> Sans couleur</label>
-          <label className="grid gap-1">Emblème
-            <select name="emblem" defaultValue={team.emblem ?? ""} className="rounded-lg border border-border bg-background p-3">
+          <label className="grid grid-cols-1 gap-1">Emblème
+            <select name="emblem" defaultValue={team.emblem ?? ""} className="w-full min-w-0 rounded-lg border border-border bg-background p-3">
               <option value="">Aucun</option>
               {TEAM_EMBLEMS.map(emblem => <option key={emblem} value={emblem}>{emblem}</option>)}
             </select>
           </label>
         </div>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Enregistrer</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Enregistrer</SubmitButton>
       </form>
       {isTeamRecruitmentCriteriaEnabled() && <TeamCriteriaForm teamId={team.id} action={saveTeamRecruitmentCriteriaAction} criteria={criteriaByTeam.get(team.id)} />}
-      <form action={transferCommunityTeamCaptainAction} className="mt-4 grid gap-3">
+      <form action={transferCommunityTeamCaptainAction} className="mt-4 grid grid-cols-1 gap-3">
         <input type="hidden" name="teamId" value={team.id} />
-        <label className="grid gap-1">Transmettre le capitanat
-          <select name="successorId" required className="rounded-lg border border-border bg-background p-3">
+        <label className="grid grid-cols-1 gap-1">Transmettre le capitanat
+          <select name="successorId" required className="w-full min-w-0 rounded-lg border border-border bg-background p-3">
             <option value="">Choisir un membre actif</option>
             {team.members.filter(member => member.userId !== user.id).map(member =>
               <option key={member.userId} value={member.userId}>{member.user.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Transmettre</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Transmettre</SubmitButton>
       </form>
-      {team.createdById === user.id && <form action={dissolveCommunityTeamAction} className="mt-6 grid gap-3 border-t border-border pt-4">
+      {team.createdById === user.id && <form action={dissolveCommunityTeamAction} className="mt-6 grid grid-cols-1 gap-3 border-t border-border pt-4">
         <input type="hidden" name="teamId" value={team.id} />
         <p className="text-sm">Dissoudre la famille (réservé à son créateur) : impossible tant qu’un défi est en cours. Les anciennes récompenses restent conservées.</p>
-        <label className="grid gap-1">Pour confirmer, sélectionne Dissoudre
-          <select name="confirm" required className="rounded-lg border border-border bg-background p-3">
+        <label className="grid grid-cols-1 gap-1">Pour confirmer, sélectionne Dissoudre
+          <select name="confirm" required className="w-full min-w-0 rounded-lg border border-border bg-background p-3">
             <option value="">Ne rien faire</option>
             <option value="DISSOLVE">Dissoudre la famille</option>
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Confirmer la dissolution</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Confirmer la dissolution</SubmitButton>
       </form>}
     </section>)}
     <Link href="/equipes" className="text-accent underline">Retour aux familles</Link>
-  </main>;
+  </div>;
 }
 
 type Extra = {
@@ -109,47 +110,47 @@ function RecruiterAndGuestSections({ teamId, members, extra }: { teamId: string;
   const recruiterIds = new Set(extra.recruiters.map(recruiter => recruiter.userId));
   const candidates = members.filter(member => !recruiterIds.has(member.userId));
   return <>
-    <div className="mt-4 grid gap-3 border-b border-border pb-4">
+    <div className="mt-4 grid grid-cols-1 gap-3 border-b border-border pb-4">
       <h3 className="font-medium">Recruteurs ({extra.recruiters.length}/{MAX_TEAM_RECRUITERS})</h3>
       <p className="text-sm text-muted">Un recruteur accepte ou refuse les candidatures et reçoit, comme toi, les messages privés de candidature. Il n’a aucun autre pouvoir.</p>
       {extra.recruiters.map(recruiter => <form key={recruiter.userId} action={removeTeamRecruiterAction} className="flex items-center gap-3">
         <input type="hidden" name="teamId" value={teamId} /><input type="hidden" name="userId" value={recruiter.userId} />
-        <span>{recruiter.user.discordName}</span><button type="submit" className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</button>
+        <span>{recruiter.user.discordName}</span><SubmitButton className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</SubmitButton>
       </form>)}
-      {extra.recruiters.length < MAX_TEAM_RECRUITERS && candidates.length > 0 && <form action={addTeamRecruiterAction} className="grid gap-2">
+      {extra.recruiters.length < MAX_TEAM_RECRUITERS && candidates.length > 0 && <form action={addTeamRecruiterAction} className="grid grid-cols-1 gap-2">
         <input type="hidden" name="teamId" value={teamId} />
-        <label className="grid gap-1">Nommer un recruteur
-          <select name="userId" required className="rounded-lg border border-border bg-background p-3">
+        <label className="grid grid-cols-1 gap-1">Nommer un recruteur
+          <select name="userId" required className="w-full min-w-0 rounded-lg border border-border bg-background p-3">
             <option value="">Choisir un membre actif</option>
             {candidates.map(member => <option key={member.userId} value={member.userId}>{member.user.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Nommer</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Nommer</SubmitButton>
       </form>}
     </div>
-    <div className="mt-4 grid gap-3 border-b border-border pb-4">
+    <div className="mt-4 grid grid-cols-1 gap-3 border-b border-border pb-4">
       <h3 className="font-medium">Invités de tournoi</h3>
       <p className="text-sm text-muted">Invite un joueur d’une autre famille à jouer un tournoi pour la tienne. Il garde sa famille principale et doit accepter.</p>
       {extra.guests.map(guest => <form key={guest.id} action={revokeTeamGuestAction} className="flex flex-wrap items-center gap-3">
         <input type="hidden" name="guestId" value={guest.id} />
         <span>{guest.user.discordName} → {guest.tournament.name} ({guest.status === "ACCEPTED" ? "accepté" : "en attente"})</span>
-        <button type="submit" className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</button>
+        <SubmitButton className="rounded-lg border border-border px-3 py-1 text-sm">Retirer</SubmitButton>
       </form>)}
-      {extra.options.tournaments.length > 0 ? <form action={inviteTeamGuestAction} className="grid gap-2">
+      {extra.options.tournaments.length > 0 ? <form action={inviteTeamGuestAction} className="grid grid-cols-1 gap-2">
         <input type="hidden" name="teamId" value={teamId} />
-        <label className="grid gap-1">Tournoi
-          <select name="tournamentId" required className="rounded-lg border border-border bg-background p-3">
+        <label className="grid grid-cols-1 gap-1">Tournoi
+          <select name="tournamentId" required className="w-full min-w-0 rounded-lg border border-border bg-background p-3">
             <option value="">Choisir un tournoi ouvert</option>
             {extra.options.tournaments.map(tournament => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1">Joueur invité
-          <select name="userId" required className="rounded-lg border border-border bg-background p-3">
+        <label className="grid grid-cols-1 gap-1">Joueur invité
+          <select name="userId" required className="w-full min-w-0 rounded-lg border border-border bg-background p-3">
             <option value="">Choisir un joueur</option>
             {extra.options.players.map(player => <option key={player.id} value={player.id}>{player.discordName}</option>)}
           </select>
         </label>
-        <button type="submit" className="rounded-lg border border-border px-4 py-2">Inviter</button>
+        <SubmitButton className="rounded-lg border border-border px-4 py-2">Inviter</SubmitButton>
       </form> : <p className="text-sm text-muted">Aucun tournoi ouvert aux inscriptions.</p>}
     </div>
   </>;
