@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canAskSteamShare, isSteamSharePromptEnabled, steamShareBenefits } from "./steam-share-prompt";
+
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 describe("fenêtre de partage Steam (R06) : règles", () => {
   it("éteinte par défaut, et sans clé Steam même allumée", () => {
@@ -17,11 +19,11 @@ describe("fenêtre de partage Steam (R06) : règles", () => {
     expect(steamShareBenefits(true, { TOWER_STEAM_AUTOVALIDATE_ENABLED: "true" }).tower).toBe(false);
   });
 
-  it("ne s'allume que pour les comptes liés, sans partage et sans refus", () => {
-    const user = { steamId64: "76561198000000001", steamPlayXpEnabled: false, steamShareRefusedAt: null };
+  it("ne s'affiche que pour les comptes liés, sans refus, une seule fois, partage déjà allumé ou non", () => {
+    const user = { steamId64: "76561198000000001", steamShareRefusedAt: null, steamSharePromptShownAt: null };
     expect(canAskSteamShare(user)).toBe(true);
     expect(canAskSteamShare({ ...user, steamId64: null })).toBe(false);
-    expect(canAskSteamShare({ ...user, steamPlayXpEnabled: true })).toBe(false);
+    expect(canAskSteamShare({ ...user, steamSharePromptShownAt: new Date() })).toBe(false);
     expect(canAskSteamShare({ ...user, steamShareRefusedAt: new Date() })).toBe(false);
   });
 });

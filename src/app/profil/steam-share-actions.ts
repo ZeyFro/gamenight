@@ -17,14 +17,14 @@ async function linkedUser() {
 }
 
 /**
- * Partage actif par défaut (décision de Maxime, 28/12) : le partage s'allume au moment où la fenêtre qui l'explique s'ouvre, jamais
- * avant. Un seul appel gagne, sur tous les onglets et appareils. Jamais pour un compte qui a refusé ou coupé.
+ * Partage actif par défaut (décision de Maxime, 28/12) : la tâche Steam l'allume d'office (`enableSteamShareByDefault`) ; sinon il
+ * s'allume ici, à l'ouverture de la fenêtre. Un seul appel gagne, sur tous les onglets et appareils. Jamais après un refus ou une coupure.
  */
 export async function claimSteamSharePrompt() {
   const user = await linkedUser();
   if (!user?.steamId64 || !canAskSteamShare(user) || !checkRateLimit(user.id, "claimSteamSharePrompt")) return null;
   const { count } = await prisma.user.updateMany({
-    where: { id: user.id, steamId64: { not: null }, steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: null, ...STEAM_SHARE_NO_PAST_CUT_WHERE },
+    where: { id: user.id, steamId64: { not: null }, steamShareRefusedAt: null, steamSharePromptShownAt: null, OR: [{ steamPlayXpEnabled: true }, STEAM_SHARE_NO_PAST_CUT_WHERE] },
     data: { steamPlayXpEnabled: true, steamSharePromptShownAt: new Date() },
   });
   if (count === 0) return null;

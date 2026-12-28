@@ -111,6 +111,35 @@ describe.skipIf(!url)("fenêtre « Partager mon activité Steam » (actions)", (
     });
   });
 
+  it("allumé d'office sans visite, puis annoncé une fois ; jamais après un refus, une ancienne coupure ou hors communauté", async () => {
+    const { enableSteamShareByDefault } = await import("@/lib/steam-share-prompt");
+    await seed();
+    expect(await enableSteamShareByDefault()).toBe(0); // membre d'aucune communauté
+    await withCommunity(async (communityId) => {
+      await db.membership.create({ data: { userId, communityId, status: "ACTIVE" } });
+      vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "false");
+      expect(await enableSteamShareByDefault()).toBe(0);
+      vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "true");
+      expect(await enableSteamShareByDefault()).toBe(1);
+      expect(await row()).toMatchObject({ steamPlayXpEnabled: true, steamSharePromptShownAt: null });
+      expect(await enableSteamShareByDefault()).toBe(0);
+
+      // Déjà relevé avant sa visite : la fenêtre s'ouvre quand même, une seule fois.
+      await db.steamPlayDay.create({ data: { communityId, userId, dayKey: "2026-12-29", lastSampleAt: new Date() } });
+      await refresh();
+      expect(await actions.claimSteamSharePrompt()).not.toBeNull();
+      expect(await actions.claimSteamSharePrompt()).toBeNull();
+
+      await refresh();
+      await actions.refuseSteamShare();
+      expect(await enableSteamShareByDefault()).toBe(0);
+      // Ancienne coupure sans refus enregistré, reconnue à son relevé.
+      await db.user.update({ where: { id: userId }, data: { steamShareRefusedAt: null, steamSharePromptShownAt: null } });
+      expect(await enableSteamShareByDefault()).toBe(0);
+      expect((await row()).steamPlayXpEnabled).toBe(false);
+    });
+  });
+
   it("profil privé : la vérification relit Steam sans toucher au réglage", async () => {
     await seed({ steamPublic: false });
     expect(await actions.claimSteamSharePrompt()).toMatchObject({ isPublic: false });

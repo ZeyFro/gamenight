@@ -3,7 +3,7 @@
  * migration). Il couvre TOUTE lecture de l'activité Steam d'un joueur faite en arrière-plan : « En jeu maintenant »,
  * synchronisation d'activité, XP Steam, validation automatique des défis Tower, synchronisations périodiques de bibliothèque.
  *
- * Allumé par défaut une fois Steam lié, au moment où la fenêtre R06 l'annonce. Éteint : aucune lecture Steam automatique pour ce joueur, et ce qui est déjà stocké de sa présence
+ * Allumé par défaut une fois Steam lié (tâche Steam ou fenêtre R06, qui l'annonce à la visite suivante), sauf refus. Éteint : aucune lecture Steam automatique pour ce joueur, et ce qui est déjà stocké de sa présence
  * (« en jeu », dernier jeu joué) n'est plus montré aux autres. Les actions qu'il déclenche lui-même (lier Steam, « Réimporter ma
  * bibliothèque », import Family) restent possibles : elles sont explicites et nécessaires pour pouvoir activer le réglage.
  */
