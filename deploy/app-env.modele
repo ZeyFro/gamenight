@@ -21,6 +21,10 @@
 # READ_ONLY_MODE=false
 # Facultatif : taille maximale de la base, en octets, pour l'alerte de stockage.
 # HOSTING_STORAGE_LIMIT_BYTES=
+# Jeu affiché sur Discord et parties vocales : éteints, lire docs/ALLUMAGES.md avant de remplir.
+# DISCORD_PLAY_ENABLED=
+# DISCORD_PRESENCE_ENABLED=
+# DISCORD_VOICE_PARTY_ENABLED=
 # Mesure du temps de calcul Neon : sans objet sur le serveur maison, à laisser vide.
 # HOSTING_COMPUTE_ENABLED=
 # HOSTING_COMPUTE_LIMIT_CU_HOURS=

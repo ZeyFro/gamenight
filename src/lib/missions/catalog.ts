@@ -19,6 +19,8 @@ export const WEEKLY_MISSION_COUNT = 3;
 export interface MissionContext {
   /** Le joueur a lié Steam ET activé le partage (`sharesSteamActivity`, src/lib/steam-privacy.ts). */
   steamShared: boolean;
+  /** R12 : accord « jeu affiché sur Discord » donné et parties vocales ouvertes (autre voie vers « avec des potes »). */
+  discordParty?: boolean;
   /** Le TCG est utilisable (`isTcgEnabled()`, src/lib/tcg/config.ts, évalué par l'appelant). */
   tcgUsable: boolean;
   /** Au moins une carte peut sortir d'un booster (`hasDrawableCard`) : sinon « Ouvrir un booster » serait impossible. */
@@ -100,7 +102,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { WEEKLY: 3 },
     // R02 : `detectParties` (steam-play-xp-rules.ts) → crédit de partie dans steam-play-xp.ts ; PR4 incrémente à chaque partie créditée.
     signal: "R02 partie détectée (detectParties)",
-    eligible: needsSteam,
+    eligible: (ctx) => ctx.steamShared || Boolean(ctx.discordParty),
   },
   {
     id: "SESSION_VALIDATED",

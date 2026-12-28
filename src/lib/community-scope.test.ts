@@ -36,7 +36,7 @@ const COLLECTIVE_MODELS = [
   "Tournament", "TournamentParticipant", "TournamentMatch", "TournamentPrediction", "ChatMessage", "ChatReaction",
   "GameWishlist", "GameWishlistVote", "XpEvent", "LevelUpEvent", "Season", "SeasonSnapshot",
   "MonthlyRecap", "WeeklyChallenge", "GroupAchievement", "GroupSessionStats", "GroupGameStat",
-  "GroupActiveWeek", "SteamPlayDay", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "SessionAvailabilityPollParticipant", "SessionAvailabilityPollSlot", "SessionAvailabilityPollResponse",
+  "GroupActiveWeek", "SteamPlayDay", "DiscordPlayInterval", "DiscordVoiceEntry", "DiscordVoiceMember", "PartyMissionClaim", "SessionVeto", "RouletteVeto", "SessionAvailabilityPoll", "SessionAvailabilityPollParticipant", "SessionAvailabilityPollSlot", "SessionAvailabilityPollResponse",
   "CommunityMemberStats", "CommunityDate",
   // Décision 3 (catalogues copiés par communauté) : le catalogue de badges et
   // les badges gagnés deviennent collectifs.

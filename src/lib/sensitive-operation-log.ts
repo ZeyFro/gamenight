@@ -33,6 +33,7 @@ export const SENSITIVE_OPERATIONS = [
   "tower.season_announce_approve", "tower.season_announce_refuse", "tower.champion_proposal",
   "tower.season_announce_approve", "tower.season_announce_refuse",
   "team.captain_handover",
+  "admin.discord_games",
 ] as const;
 export type SensitiveOperation = (typeof SENSITIVE_OPERATIONS)[number];
 
