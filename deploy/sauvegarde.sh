@@ -22,6 +22,18 @@ fichier=$dossier/auto-$(date +%Y%m%d-%H%M%S-%N).dump
 exporter SRC "$fichier"
 echo "Sauvegarde OK : $fichier"
 
+# Images des membres (volume « images ») : une archive complète par jour, 7 gardées. L'échec est visible, la base est déjà sauvée.
+images=${GN_IMAGES:-/images}
+if [ -d "$images" ] && [ -n "$(find "$images" -type f ! -name '*.partiel' -print -quit)" ]; then
+  archive=$dossier/images-$(date +%Y%m%d-%H%M%S-%N).tar
+  tar -C "$images" --exclude='*.partiel' -cf "$archive.partiel" .
+  tar -tf "$archive.partiel" > /dev/null
+  mv "$archive.partiel" "$archive"
+  echo "Images OK : $archive"
+  find "$dossier" -maxdepth 1 -type f \( -name 'images-*.tar' -mmin "+$((7 * 1440))" -o -name 'images-*.tar.partiel' -mmin +1440 \) \
+    ! -path "$archive" -print -delete | sed 's/^/Effacé : /'
+fi
+
 # Tous les .dump du dossier (copies et essais compris), sauf celui qui vient d'être fait ; et les restes d'un arrêt brutal.
 find "$dossier" -maxdepth 1 -type f \( -name '*.dump' -mmin "+$((jours * 1440))" -o -name '*.dump.partiel' -mmin +1440 \) \
   ! -path "$fichier" -print -delete | sed 's/^/Effacé : /'

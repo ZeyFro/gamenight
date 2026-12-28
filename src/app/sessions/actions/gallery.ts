@@ -1,7 +1,7 @@
 "use server";
 
 import { EXTERNAL_UPLOAD_TIMEOUT_MS, externalSignal } from "@/lib/external-timeout";
-import { del, put } from "@vercel/blob";
+import { del, privateMediaToken, put } from "@/lib/media-store";
 import type { CommunityRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -21,7 +21,7 @@ import {
 import { isMediaPrivacyEnabled, isSessionGalleryPeopleConsent } from "@/lib/media-privacy";
 import { assertWritable } from "@/lib/read-only";
 
-const token = () => process.env.SESSION_MEDIA_BLOB_TOKEN;
+const token = privateMediaToken;
 
 export async function uploadSessionGalleryImageAction(formData: FormData): Promise<void> {
   const user = await getCurrentUser();

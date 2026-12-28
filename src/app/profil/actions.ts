@@ -1,7 +1,7 @@
 "use server";
 
 import { EXTERNAL_UPLOAD_TIMEOUT_MS } from "@/lib/external-timeout";
-import { put } from "@vercel/blob";
+import { publicMediaReady, put } from "@/lib/media-store";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -237,7 +237,7 @@ export async function uploadBannerAction(formData: FormData) {
   if (!user) redirect("/");
   if (!checkRateLimit(user.id, "uploadBannerAction")) return;
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!publicMediaReady()) {
     redirect("/profil/parametres?upload=desactive");
   }
 

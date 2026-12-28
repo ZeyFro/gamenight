@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { parseFetchableBannerUrl } from "@/lib/banner-source";
+import { localMediaPathname } from "@/lib/media-url";
 import { levelForXp } from "@/lib/xp";
 
 /**
@@ -37,6 +38,8 @@ export function bannerVersion(userId: string, bannerUrl: string): string | null 
  * un GIF « .jpg ». Dans le doute (jeton absent), l'image passe par la route.
  */
 function isOwnStoredJpeg(url: URL, userId: string): boolean {
+  const local = localMediaPathname(url.href);
+  if (local !== null) return local.startsWith(`banners/${userId}/`) && local.endsWith(".jpg");
   const storeId = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3]?.toLowerCase();
   return Boolean(storeId) && url.hostname === `${storeId}.public.blob.vercel-storage.com`
     && url.pathname.startsWith(`/banners/${userId}/`) && url.pathname.endsWith(".jpg");

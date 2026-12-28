@@ -42,14 +42,14 @@ export function isSessionGalleryConsent(value: unknown): boolean {
   return value === "on";
 }
 import { externalSignal } from "@/lib/external-timeout";
-import { del } from "@vercel/blob";
+import { del, privateMediaToken } from "@/lib/media-store";
 import { logger } from "@/lib/logger";
 import { assertWritable } from "@/lib/read-only";
 
 
 export async function deleteSessionGalleryBlobs(pathnames: string[]): Promise<void> {
   if (pathnames.length === 0) return;
-  const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
+  const token = privateMediaToken();
   if (!token) {
     logger.warn("session-gallery", "Private Blob cleanup skipped because its token is unavailable.", { count: pathnames.length });
     return;

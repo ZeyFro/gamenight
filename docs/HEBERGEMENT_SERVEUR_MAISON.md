@@ -19,7 +19,7 @@
 - Fait : `DATABASE_DRIVER=native` fait parler Prisma à un PostgreSQL ordinaire (vide = Neon, comme sur Vercel).
 - Fait : hors Vercel, les liens Discord reprennent `AUTH_URL` si elle est en HTTPS.
 - Fait : `GAMENIGHT_RUNTIME_MODE` dit si le serveur maison a le droit d'envoyer (voir « Mode isolé » ci-dessous).
-- Images (galerie, preuves, bannières) : elles restent dans Vercel Blob ; le serveur maison a besoin du jeton Blob. Pas d'équivalent local.
+- Images (galerie, preuves, bannières) : gardées sur le serveur, volume Docker `images` (`MEDIA_DIR=/images`, `src/lib/media-store.ts`), sans jeton Vercel. Sauvegardées chaque nuit avec la base (`images-*.tar`, 7 jours). Dépôt refusé sous 5 Go libres. Au 28/12/2026, aucune image n'existait sur Vercel Blob : rien à recopier.
 - Fait (24/12) : délais sur tous les appels sortants, bail des crons renouvelé, 10 connexions PostgreSQL, aucune adresse `localhost` envoyée. Détail et reste à prouver sur la machine : [audit, § 8](AUDIT_SERVEUR_MAISON_20261220.md#8-état-au-24122026-lot-h04).
 - Réglages propres au serveur, tous facultatifs :
 
@@ -43,7 +43,7 @@ Bloqués en `isolated` : webhook Discord, toute écriture du bot (messages, MP, 
 
 **Non couvert par ce mode :**
 1. **Réponse directe à une commande ou un bouton Discord** : elle est dans la réponse HTTP. Seule protection : ne pas pointer l'URL d'interactions du portail Discord vers le serveur isolé.
-2. **Images Vercel Blob** : avec le jeton de production, ajouter une image l'écrit et **supprimer une image la supprime vraiment**. Utiliser un jeton d'essai ou aucun.
+2. **Images** : sur le serveur, elles vont sur son disque ; les jetons Vercel Blob ne sont jamais utilisés tant que `MEDIA_DIR` est posé.
 3. **Scripts lancés à la main** avec le jeton du bot (`register-discord-commands`, `register-tower-guild-commands`, `archive-orphan-threads`, `provision-tower-layout`) : ils ne lisent pas ce mode.
 4. **Lectures et services externes** : lectures Discord, connexion OAuth, Steam, IGDB, DeepL. Aucun message, mais des quotas partagés avec la production.
 5. **Notifications en attente** : créées pendant l'essai, elles restent dans la base et peuvent partir au passage en `primary`. Repartir d'une copie neuve de la base pour la bascule.

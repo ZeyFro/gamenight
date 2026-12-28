@@ -31,6 +31,7 @@ Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/bas
 ## Sauvegarde planifiée
 Chaque nuit à 4 h 20 (heure de Paris), `gamenight-sauvegarde.timer` lance `sauvegarde.sh` dans le conteneur `outils`. Une nuit manquée (serveur éteint) est rattrapée au démarrage.
 - La base est seulement lue. Le fichier `auto-<date>.dump` est relu en entier avant d'être gardé ; une base sans aucune table est refusée.
+- **Images des membres** : une archive `images-*.tar` à chaque sauvegarde, gardée 7 jours. Remise en place : `docker compose -f deploy/compose.yaml run --rm -v gamenight_images:/cible outils -c 'tar -C /cible -xpf /sauvegardes/images-….tar'`.
 - **Conservation : 30 jours.** Ensuite, tout fichier `.dump` du dossier est effacé (sauvegardes, copies de Neon, essais, `avant-remplacement-*`). `GN_CONSERVATION_JOURS` change la durée, 7 jours au moins. Pour garder un fichier plus longtemps, sors-le de ce dossier.
 - Rien n'est effacé si la sauvegarde du jour échoue : la dernière réussie reste toujours. Les anciens fichiers restent alors au-delà de 30 jours tant que la panne dure ; la sonde signale l'échec (`gamenight-sauvegarde`).
 - Un compte supprimé reste donc présent au plus 30 jours dans ces fichiers, et aussi longtemps que la sauvegarde de la machine virtuelle garde ses propres copies.
