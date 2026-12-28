@@ -12,8 +12,8 @@ Quatre étages, du plus loin au plus près :
    - **Bot Fight Mode : éteint au départ.** Il ne se règle pas et une règle ne peut pas l'écarter : il pourrait gêner les
      commandes Discord. À n'essayer qu'en vérifiant `/assistant` juste après ;
    - pendant une attaque : « Under Attack Mode » à la main, en sachant que les commandes Discord peuvent s'arrêter le temps qu'il dure.
-3. **Garde du serveur** (`scripts/garde-trafic.mjs`, toujours active) : 300 demandes par visiteur, par processus et par 10 secondes
-   (429), 250 demandes en cours par processus (503 immédiat), adresses de robots refusées sans dessiner de page (404). Les tâches du
+3. **Garde du serveur** (`scripts/garde-trafic.mjs`, toujours active), par visiteur et par processus : 100 pages ou actions par 10 secondes, 25 en
+   même temps, 600 fichiers par 10 secondes (429) ; 250 demandes en cours par processus (503 immédiat), adresses de robots refusées sans dessiner de page (404). Les tâches du
    serveur, la santé et Discord ne sont jamais limités.
 4. **Docker** : l'application ne peut pas prendre toute la mémoire ni créer des processus sans fin (`deploy/compose.yaml`) ; si elle
    tombe, elle est relancée, et la base reste debout.
