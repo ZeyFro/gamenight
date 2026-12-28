@@ -153,11 +153,11 @@ model User {
   steamPublic              Boolean   @default(false)
   // R01/E05 : XP gagnée en jouant sur Steam, choisie uniquement dans /profil/parametres (réglage de compte global, éteint par défaut).
   steamPlayXpEnabled       Boolean   @default(false)
+  // R06 : information « ton activité Steam est partagée » affichée (le partage d'un compte déjà lié ne commence qu'à ce moment).
+  steamShareInfoShownAt    DateTime?
   // R06 : fenêtre « Partager mon activité » (STEAM_SHARE_PROMPT_ENABLED). Montrée une fois ; un refus n'est plus redemandé.
   steamSharePromptShownAt  DateTime?
   steamShareRefusedAt      DateTime?
-  // R06 : information « ton activité Steam est partagée » affichée (le partage d'un compte déjà lié ne commence qu'à ce moment).
-  steamShareInfoShownAt    DateTime?
   preferredGameCategories  String[]  @default([])
   refusedGameCategories    String[]  @default([])
   gameRefusals             UserGameRefusal[]
