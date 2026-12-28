@@ -77,15 +77,17 @@ async function readState(db: PrismaClient, userId: string) {
     fragments: fragments.amount,
     cards: Object.fromEntries(inventory.map(({ card, quantity }) => [card.name, quantity])),
     openings,
-    dailyMissions: missions.map((mission) => `${mission.missionType} ${mission.progress}/${mission.target} ${mission.status}`),
+    // Triées : l'ordre du tirage des réserves varie, pas leur liste.
+    dailyMissions: missions.map((mission) => `${mission.missionType} ${mission.progress}/${mission.target} ${mission.status}`).sort(),
     chests: chests.map((row) => row.sourceId.split(":")[0]),
   };
 }
 
 /**
  * `cardsMember` : un membre NEUF et connecté à chaque test, supprimé à la fin. Une relance ou une répétition repart donc toujours du
- * même point, sans reseed et sans partager la limite d'actions par minute. Sans partage Steam ni doublon ni wishlist, sa seule mission du jour
- * possible est « Ouvrir 1 booster » : le tirage des missions est lui aussi sans effet.
+ * même point, sans reseed et sans partager la limite d'actions par minute. Sans partage Steam, doublon, wishlist à voter ni jeu possédé dans
+ * la communauté, ses missions du jour sont toujours les mêmes : « Ouvrir 1 booster » et les deux réserves « disponibilité » et
+ * « proposer un jeu » : le tirage des missions est lui aussi sans effet.
  */
 export const test = base.extend<{ cardsMember: CardsMember }>({
   cardsMember: async ({ context }, provideFixture) => {
@@ -102,6 +104,9 @@ export const test = base.extend<{ cardsMember: CardsMember }>({
           },
         });
       } finally {
+        // Le jeu proposé à la wishlist pendant le parcours bloquerait la suppression du membre et changerait le tirage suivant.
+        await db.gameWishlist.deleteMany({ where: { communityId: COMMUNITY, proposedById: user.id } });
+        await db.game.deleteMany({ where: { addedById: user.id } });
         await db.user.delete({ where: { id: user.id } });
         await seedRecetteCards(db);
       }
