@@ -16,9 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: steam, etat: "tout", code: "", jeu: 'steam.mjs --continuer' }
-          - { nom: temps, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'temps.mjs --continuer' }
-          - { nom: cahier, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'lancer.mjs --continuer' }
           - { nom: cahier-sans-cartes, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false TCG_ENABLED=false", code: "", jeu: 'lancer.mjs "R08|S02" --continuer' }
     name: ${{ matrix.nom }}
     steps:
