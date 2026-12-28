@@ -165,6 +165,33 @@ Les six couleurs gardent au moins 3:1 sur les fonds clair et sombre de Discord (
 | `CARD_EXCLUSIVE_UNLOCK_ENABLED` | cartes exclusives gagnées (T04), données par le cron notification-executor | `TCG_ENABLED` | #1105 |
 | `CARD_RARITY_FX_ENABLED` | un effet visuel par rareté de carte (T02), CSS seulement | `TCG_ENABLED` | #1128 |
 
+## Jeu affiché sur Discord et parties vocales (R12 / R03 hors soirée)
+
+Éteints par défaut, à la valeur exacte `true`. Étude et règles : `docs/R12_JEU_DISCORD.md`. **Jamais essayé sur le vrai Discord.** Ils rejoindront l'inventaire quand leurs lignes seront dans `.env.example`. Lignes à y ajouter :
+
+```
+# DISCORD_PLAY_ENABLED="false"
+# DISCORD_PRESENCE_ENABLED="false"
+# DISCORD_VOICE_PARTY_ENABLED="false"
+```
+
+| Variable | Rôle | Dépend de |
+| --- | --- | --- |
+| `DISCORD_PLAY_ENABLED` | application : accord dans le profil, `/admin/jeux-discord`, affinité ; à poser aussi côté bot | migration `20261228100000_discord_play` |
+| `DISCORD_PRESENCE_ENABLED` | bot : connexion permanente avec l'intent privilégié « Presence » ; XP au barème et au plafond Steam | `DISCORD_PLAY_ENABLED`, portail Discord |
+| `DISCORD_VOICE_PARTY_ENABLED` | bot : états vocaux et parties sans soirée ; mission « avec des potes » (si `MISSIONS_ENABLED`) | les deux ci-dessus |
+
+Étapes d'allumage (serveur maison seulement, jamais Vercel) :
+
+1. Décision de Maxime : rouvrir C101 et Q8 (🚫 dans `ETAT.md`), et relire la politique développeur Discord.
+2. Migration appliquée, application à jour sur le serveur.
+3. **D'abord** le portail développeur Discord : page *Bot*, activer *Presence Intent*. Sans cela la connexion est refusée (code 4014) : le bot l'écrit dans ses journaux et arrête cette seule connexion (le vocal des soirées continue).
+4. Poser `DISCORD_PLAY_ENABLED=true` puis `DISCORD_PRESENCE_ENABLED=true` dans le fichier d'environnement du conteneur de l'application (et dans Vercel, `DISCORD_PLAY_ENABLED` seul, si les membres passent par Vercel : même base obligatoire), redémarrer. Le conteneur a besoin de `DISCORD_BOT_TOKEN`, de `VOICE_PRESENCE_WORKER_MODE=standalone` (déjà dans l'image) et ne doit être ni en pause ni isolé.
+5. Essai : 2 comptes consentants et 1 témoin sans accord (rien ne doit être écrit pour lui).
+6. Ensuite seulement `DISCORD_VOICE_PARTY_ENABLED=true` et redémarrer.
+
+Retour arrière : retirer les variables et redémarrer. Rien n'est plus demandé à Discord ; les membres peuvent toujours retirer leur accord. Purge : 30 jours (temps de jeu), 1 an (soirées vocales), par le bot chaque jour et par `monthly-tasks`. Migration : `prisma/rollbacks/20261228100000_discord_play.sql`.
+
 ## Inventaire des interrupteurs — référence exhaustive
 
 > Déplacé depuis `CLAUDE.md` le 01/12/2026 (44 Ko de puces y rendaient la lecture initiale impossible).

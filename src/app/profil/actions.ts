@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { deleteDiscordPlayData } from "@/lib/discord-play";
+import { isDiscordPlayEnabled } from "@/lib/discord-play-rules";
 import { logger } from "@/lib/logger";
 import { bannerUrlSchema, userColorSchema } from "@/lib/validations";
 import {
@@ -45,6 +47,23 @@ export async function updateUserColor(formData: FormData) {
   });
 
   revalidatePath("/profil");
+  revalidatePath("/profil/parametres");
+}
+
+/**
+ * R12 : accord SÉPARÉ du partage Steam pour le jeu affiché sur Discord, éteint par défaut. Donner l'accord exige l'interrupteur
+ * ouvert ; le retirer est toujours possible et efface tout ce qui vient de Discord (l'XP déjà gagnée reste).
+ */
+export async function toggleDiscordPlay() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  if (!checkRateLimit(user.id, "toggleDiscordPlay")) return;
+
+  const enable = !user.discordPlayEnabled;
+  if (enable && !isDiscordPlayEnabled()) return;
+  await prisma.user.update({ where: { id: user.id }, data: { discordPlayEnabled: enable, discordPlayConsentedAt: enable ? new Date() : null } });
+  if (!enable) await deleteDiscordPlayData(user.id);
+
   revalidatePath("/profil/parametres");
 }
 

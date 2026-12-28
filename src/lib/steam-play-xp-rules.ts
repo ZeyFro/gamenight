@@ -1,4 +1,5 @@
 import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
+import { DISCORD_PLAY_DAILY_CAP_MINUTES, discordOnlyMinutes, readSpans } from "@/lib/discord-play-rules";
 
 /**
  * XP gagnée en jouant sur Steam (R01, E05, R05, R06) : règles PURES (aucune I/O).
@@ -54,6 +55,15 @@ export function steamPlayDayKey(date: Date): string {
 export function payableMinutes(counted: number, steamDeltaMinutes: number | null): number {
   if (steamDeltaMinutes === null) return 0;
   return Math.max(0, Math.min(counted, steamDeltaMinutes));
+}
+
+/** Minutes payables du jour, les deux sources ensemble : Steam recoupé, plus ce que Discord seul a vu (jamais deux fois). */
+export function payableDayMinutes(row: { minutes: number; playtimeDeltaMinutes: number | null; steamSpans: unknown; discordSpans: unknown }): number {
+  return payableMinutes(row.minutes, row.playtimeDeltaMinutes) + discordExtraMinutes(row);
+}
+
+export function discordExtraMinutes(row: { steamSpans: unknown; discordSpans: unknown }): number {
+  return Math.min(DISCORD_PLAY_DAILY_CAP_MINUTES, discordOnlyMinutes(readSpans(row.discordSpans), readSpans(row.steamSpans)));
 }
 
 export interface SampleInput {

@@ -11,8 +11,11 @@ const steps = [
   ["node_modules/next/dist/bin/next", "build"],
 ];
 
+// Le typage de next build (projet et tests) dépasse le tas par défaut de Node (environ 4 Go), y compris sur Vercel.
+const env = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=6144`.trim() };
+
 for (const args of steps) {
-  const result = spawnSync(process.execPath, args, { stdio: "inherit" });
+  const result = spawnSync(process.execPath, args, { stdio: "inherit", env });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }

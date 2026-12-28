@@ -51,6 +51,10 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "UserLifetimeStats.userId",
   "XpEvent.userId",
   "SteamPlayDay.userId",
+  // R12 : jeu affiché sur Discord et soirées vocales (jamais les autres membres d’une partie).
+  "DiscordPlayInterval.userId",
+  "DiscordVoiceMember.userId",
+  "PartyMissionClaim.userId",
   "CardInventory.userId",
   "BoosterBalance.userId",
   "BoosterLedger.userId",

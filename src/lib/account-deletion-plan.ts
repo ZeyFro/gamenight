@@ -85,6 +85,9 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
 
   // XP, progression, saisons, badges
   "SteamPlayDay.userId": del("compteurs de temps de jeu Steam de la personne"),
+  "DiscordPlayInterval.userId": del("jeu affiché sur Discord (début et fin)"),
+  "DiscordVoiceMember.userId": del("participation aux soirées vocales Discord"),
+  "PartyMissionClaim.userId": del("parties déjà comptées dans les missions"),
   "XpEvent.userId": del("historique d'XP de la personne"),
   "CardInventory.userId": del("cartes possédées par la personne (TCG)"),
   "BoosterBalance.userId": del("boosters en stock de la personne (TCG)"),
@@ -322,6 +325,8 @@ export function tombstoneUserData(userId: string, now: Date): Prisma.UserUpdateI
     steamPlayXpEnabled: false,
     steamSharePromptShownAt: null,
     steamShareRefusedAt: null,
+      discordPlayEnabled: false,
+      discordPlayConsentedAt: null,
     preferredGameCategories: [],
     refusedGameCategories: [],
     inputDevices: [],

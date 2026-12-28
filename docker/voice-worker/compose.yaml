@@ -26,6 +26,10 @@ services:
       NODE_ENV: production
       VOICE_PRESENCE_WORKER_MODE: standalone
       VOICE_PRESENCE_ENABLED: ${VOICE_PRESENCE_ENABLED:-false}
+      # R12 / R03 hors soirée : éteints tant qu'ils ne valent pas exactement true (docs/ALLUMAGES.md).
+      DISCORD_PLAY_ENABLED: ${DISCORD_PLAY_ENABLED:-false}
+      DISCORD_PRESENCE_ENABLED: ${DISCORD_PRESENCE_ENABLED:-false}
+      DISCORD_VOICE_PARTY_ENABLED: ${DISCORD_VOICE_PARTY_ENABLED:-false}
       # Obligatoires seulement si VOICE_PRESENCE_ENABLED=true ; valeurs jamais versionnées.
       DATABASE_URL: ${DATABASE_URL:-}
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
