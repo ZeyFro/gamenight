@@ -135,7 +135,7 @@ export class Atelier {
     const titre = `${this.scenario} › ${nom}`, eteints = (this.besoins[nom] ?? []).filter((b) => !allume(b));
     if (eteints.length) { this.bilan.sans++; console.log(`··  ${titre} : sans objet (${eteints.join(", ")} éteint)`); return; }
     let constat, erreur;
-    try { constat = await faire(); } catch (e) { erreur = e.message.replace(/\u001b\[\d+m/g, "").split("\n").filter(Boolean).slice(0, 5).join(" | ").slice(0, 600); }
+    try { constat = await faire(); } catch (e) { this.brut = e.message.replace(/\u001b\[\d+m/g, ""); erreur = e.message.replace(/\u001b\[\d+m/g, "").split("\n").filter(Boolean).slice(0, 5).join(" | ").slice(0, 600); }
     const incidents = await this.#controler();
     if (!erreur && incidents.length === 0) { this.bilan.ok++; console.log(`OK  ${titre}${constat ? ` : ${constat}` : ""}`); return; }
     const motif = [erreur, ...incidents].filter(Boolean).join(" ; ");
@@ -147,6 +147,13 @@ export class Atelier {
     }
     console.log(`KO  ${titre} : ${motif}${capture ? `\n    adresse : ${this.active.url().replace(BASE, "")}\n    capture : ${capture}` : ""}`);
     this.bilan.ko.push(titre);
+    const lignes = [...new Set((this.brut ?? "").split("\n").map((l) => l.trim()).filter((l) => /intercepts|not |stable|outside|detached/.test(l)))].slice(0, 5);
+    const ecran = this.active && !this.active.isClosed() ? await this.active.evaluate(() => {
+      const nom = (e) => e ? `${e.tagName.toLowerCase()}#${e.id}.${String(e.className?.baseVal ?? e.className).slice(0, 70)}` : "rien";
+      const poses = [...document.querySelectorAll("body *")].filter((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return (c.position === "fixed" || e.tagName === "DIALOG") && r.width > 40 && r.height > 30 && c.pointerEvents !== "none" && c.visibility !== "hidden" && c.display !== "none"; }).slice(0, 8).map((e) => { const r = e.getBoundingClientRect(); return `${nom(e)} [${[r.x, r.y, r.width, r.height].map(Math.round)}] « ${(e.innerText ?? "").replace(/\s+/g, " ").slice(0, 60)} »`; });
+      return { poses, anime: document.getAnimations().filter((x) => x.playState === "running").length, texte: (document.querySelector("dialog[open]") ?? document.querySelector("main") ?? document.body).innerText.replace(/\s+/g, " ").slice(0, 700) };
+    }).catch(() => null) : null;
+    console.log(`    DIAG ${JSON.stringify({ lignes, ...ecran })}`); this.brut = "";
     if (!this.continuer) throw new Arret();
   }
 

@@ -16,11 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: tout-ordinateur, etat: tout, code: "", jeu: "lancer.mjs --continuer" }
-          - { nom: tout-telephone, etat: tout, code: "", jeu: "lancer.mjs --largeur=390 --theme=clair --continuer" }
-          - { nom: prod-ordinateur, etat: prod, code: "", jeu: "lancer.mjs --continuer" }
-          - { nom: temps-steam-simultane, etat: tout, code: "", jeu: "steam.mjs --continuer|temps.mjs --continuer|simultane.mjs --continuer" }
-          - { nom: pr1304, etat: tout, code: "refs/pull/1304/head", jeu: "steam.mjs --continuer|temps.mjs --continuer|lancer.mjs --continuer" }
+          - { nom: diag-tout, etat: tout, code: "", jeu: 'lancer.mjs "potes et carte|soirée publique|défi de la Tour|familles et factions|boutique et essayage|échange à deux|quiz et duel|^assistant|^idées|V07|V08" --continuer|simultane.mjs --continuer' }
+          - { nom: diag-familles-prod, etat: prod, code: "", jeu: 'lancer.mjs "familles et factions|boutique et essayage" --continuer' }
+          - { nom: eteint, etat: tout, code: "", jeu: 'lancer.mjs garder --continuer|ETAT rien|lancer.mjs --continuer' }
     name: ${{ matrix.nom }}
     steps:
       - uses: actions/checkout@v7
@@ -42,10 +40,11 @@ jobs:
           GN_CAPTURES: ${{ github.workspace }}/captures
         run: |
           mkdir -p captures; code=0
-          IFS='|' read -ra liste <<< "$JEUX"
+          mapfile -t liste < <(node -e 'console.log(process.env.JEUX.split(/\|(?=simultane|ETAT|lancer)/).join("\n"))')
           for jeu in "${liste[@]}"; do
             echo "=== $jeu"
-            node recette/parcours/$jeu 2>&1 | tee -a journal.txt || true
+            case "$jeu" in ETAT*) recette/lancer.sh ${jeu#ETAT }; continue ;; esac
+            eval "node recette/parcours/$jeu" 2>&1 | tee -a journal.txt || true
             [ "${PIPESTATUS[0]}" = 0 ] || code=1
           done
           exit $code
