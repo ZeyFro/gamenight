@@ -45,14 +45,14 @@ describe.skipIf(!url)("fenêtre « Partager mon activité Steam » (actions)", (
     });
   }
 
-  it("un seul affichage, même avec deux onglets en même temps, et rien d'activé", async () => {
+  it("un seul affichage, même avec deux onglets en même temps, et partage allumé à l'ouverture", async () => {
     await seed();
     const offers = await Promise.all([actions.claimSteamSharePrompt(), actions.claimSteamSharePrompt()]);
     expect(offers.filter(Boolean)).toHaveLength(1);
     // Membre d'aucune communauté : aucune XP annoncée, même interrupteur allumé.
     expect(offers.find(Boolean)).toMatchObject({ xp: false, isPublic: true, privacyUrl: "https://steamcommunity.com/profiles/76561198000000888/edit/settings" });
     expect(await actions.claimSteamSharePrompt()).toBeNull();
-    expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: expect.any(Date) });
+    expect(await row()).toMatchObject({ steamPlayXpEnabled: true, steamShareRefusedAt: null, steamSharePromptShownAt: expect.any(Date) });
   });
 
   it("XP annoncée à un membre d'une autre communauté que celle par défaut", async () => {
@@ -66,60 +66,57 @@ describe.skipIf(!url)("fenêtre « Partager mon activité Steam » (actions)", (
     }
   });
 
-  it("« Partager » active le même réglage que le profil", async () => {
+  it("« Ne pas partager » coupe tout de suite et n'est plus jamais rallumé, même après une nouvelle liaison", async () => {
     await seed();
-    expect(await actions.answerSteamShare("share")).toBe(true);
-    expect((await row()).steamPlayXpEnabled).toBe(true);
-  });
-
-  it("« Non merci » est mémorisé : plus d'affichage, même après remise à zéro par une nouvelle liaison", async () => {
-    await seed();
-    expect(await actions.answerSteamShare("refuse")).toBe(true);
+    await actions.claimSteamSharePrompt();
+    await db.user.update({ where: { id: userId }, data: { steamNowPlaying: "Jeu", steamNowPlayingSeenAt: new Date() } });
+    await refresh();
+    expect(await actions.refuseSteamShare()).toBe(true);
     await db.user.update({ where: { id: userId }, data: { steamSharePromptShownAt: null } });
     await refresh();
     expect(await actions.claimSteamSharePrompt()).toBeNull();
-    expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamShareRefusedAt: expect.any(Date) });
+    expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null, steamShareRefusedAt: expect.any(Date) });
   });
 
-  it("profil privé : pas de partage ; la vérification relit Steam sans activer", async () => {
+  it("refus dans un autre onglet pendant l'ouverture : la session périmée ne rallume rien", async () => {
+    await seed();
+    await db.user.update({ where: { id: userId }, data: { steamShareRefusedAt: new Date() } });
+    expect(await actions.claimSteamSharePrompt()).toBeNull();
+    expect((await row()).steamPlayXpEnabled).toBe(false);
+  });
+
+  it("profil privé : la vérification relit Steam sans toucher au réglage", async () => {
     await seed({ steamPublic: false });
     expect(await actions.claimSteamSharePrompt()).toMatchObject({ isPublic: false });
-    expect(await actions.answerSteamShare("share")).toBe(false);
+    await refresh();
     importSteamLibrary.mockResolvedValueOnce({ status: "private" }).mockResolvedValueOnce({ status: "imported", count: 1, newCount: 1 }).mockRejectedValueOnce(new Error("panne"));
     expect(await actions.recheckSteamPublic()).toBe("private");
     expect(await actions.recheckSteamPublic()).toBe("public");
     expect(await actions.recheckSteamPublic()).toBe("unavailable");
-    expect((await row()).steamPlayXpEnabled).toBe(false);
+    expect((await row()).steamPlayXpEnabled).toBe(true);
   });
 
-  it("interrupteur éteint, compte non lié, déjà partagé ou valeur falsifiée : aucune écriture ni appel Steam", async () => {
+  it("interrupteur éteint, compte non lié ou sans session : aucune écriture ni appel Steam", async () => {
     await seed();
     vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "false");
     expect(await actions.claimSteamSharePrompt()).toBeNull();
-    expect(await actions.answerSteamShare("share")).toBe(false);
-    expect(await actions.answerSteamShare("refuse")).toBe(false);
+    expect(await actions.refuseSteamShare()).toBe(false);
     expect(await actions.recheckSteamPublic()).toBe("unavailable");
     vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "true");
-    expect(await actions.answerSteamShare("oui" as never)).toBe(false);
     expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: null });
     await db.user.update({ where: { id: userId }, data: { steamId64: null } });
     await refresh();
     expect(await actions.claimSteamSharePrompt()).toBeNull();
     currentUser.value = null;
-    expect(await actions.answerSteamShare("share")).toBe(false);
+    expect(await actions.refuseSteamShare()).toBe(false);
     expect(importSteamLibrary).not.toHaveBeenCalled();
   });
 
-  it("couper le partage dans le profil vaut refus ; interrupteur éteint, rien de plus n'est écrit", async () => {
+  it("couper le partage dans le profil vaut refus, même interrupteur éteint", async () => {
     const { toggleSteamPlayXp } = await import("./actions");
     await seed({ steamPlayXpEnabled: true });
     vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "false");
     await toggleSteamPlayXp();
-    expect((await row()).steamShareRefusedAt).toBeNull();
-    vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "true");
-    await db.user.update({ where: { id: userId }, data: { steamPlayXpEnabled: true } });
-    await refresh();
-    await toggleSteamPlayXp();
-    expect((await row()).steamShareRefusedAt).toEqual(expect.any(Date));
+    expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamShareRefusedAt: expect.any(Date) });
   });
 });

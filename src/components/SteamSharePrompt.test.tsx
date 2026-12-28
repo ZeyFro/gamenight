@@ -3,22 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SteamSharePrompt } from "./SteamSharePrompt";
 
-const mocks = vi.hoisted(() => ({ claim: vi.fn(), answer: vi.fn(), recheck: vi.fn(), path: "/" }));
+const mocks = vi.hoisted(() => ({ claim: vi.fn(), refuse: vi.fn(), recheck: vi.fn(), path: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.path }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
-vi.mock("@/app/profil/steam-share-actions", () => ({ claimSteamSharePrompt: mocks.claim, answerSteamShare: mocks.answer, recheckSteamPublic: mocks.recheck }));
+vi.mock("@/app/profil/steam-share-actions", () => ({ claimSteamSharePrompt: mocks.claim, refuseSteamShare: mocks.refuse, recheckSteamPublic: mocks.recheck }));
 const offer = { xp: true, tower: true, nowPlaying: true, isPublic: true, privacyUrl: "https://steamcommunity.com/profiles/1/edit/settings" };
 
-beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers(); mocks.path = "/"; mocks.claim.mockResolvedValue(offer); mocks.answer.mockResolvedValue(true); });
+beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers(); mocks.path = "/"; mocks.claim.mockResolvedValue(offer); mocks.refuse.mockResolvedValue(true); });
 afterEach(() => { cleanup(); vi.useRealTimers(); document.body.innerHTML = ""; });
 const wait = () => act(() => vi.advanceTimersByTimeAsync(2000));
 const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
 
-describe("fenêtre « Partager ton activité Steam »", () => {
-  it("s'ouvre avec le focus sur la fenêtre ; Échap ferme sans rien activer ni redemander", async () => {
+describe("fenêtre « Ton activité Steam est partagée »", () => {
+  it("s'ouvre avec le focus sur la fenêtre ; Échap ferme sans rien couper ni réafficher", async () => {
     const view = render(<SteamSharePrompt pending />);
     await wait();
-    const dialog = screen.getByRole("dialog", { name: "Partager ton activité Steam ?" });
+    const dialog = screen.getByRole("dialog", { name: "Ton activité Steam est partagée" });
     expect(document.activeElement).toBe(dialog);
     expect(dialog.textContent).toContain("De l’XP quand tu joues.");
     await act(async () => { fireEvent.keyDown(dialog, { key: "Escape" }); });
@@ -27,7 +27,7 @@ describe("fenêtre « Partager ton activité Steam »", () => {
     view.rerender(<SteamSharePrompt pending />);
     await wait();
     expect(mocks.claim).toHaveBeenCalledTimes(1);
-    expect(mocks.answer).not.toHaveBeenCalled();
+    expect(mocks.refuse).not.toHaveBeenCalled();
   });
 
   it("n'annonce ni XP ni défis éteints, et reste ouverte quand la page se rafraîchit", async () => {
@@ -41,26 +41,26 @@ describe("fenêtre « Partager ton activité Steam »", () => {
     expect(text).not.toContain("jeu en cours");
   });
 
-  it.each([["Partager mon activité", "share"], ["Non merci", "refuse"]])("« %s » envoie %s et ferme", async (name, choice) => {
+  it.each([["D’accord", 0], ["Ne pas partager", 1]])("« %s » : %i refus envoyé, et ferme", async (name, refus) => {
     render(<SteamSharePrompt pending />);
     await wait();
     await click(name);
-    expect(mocks.answer).toHaveBeenCalledWith(choice);
+    expect(mocks.refuse).toHaveBeenCalledTimes(refus);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("profil privé : explique, vérifie, puis propose de partager sans le faire seul", async () => {
+  it("profil privé : explique, vérifie, puis confirme", async () => {
     mocks.claim.mockResolvedValue({ ...offer, isPublic: false });
     mocks.recheck.mockResolvedValueOnce("private").mockResolvedValueOnce("public");
     render(<SteamSharePrompt pending />);
     await wait();
     expect(screen.getByRole("link", { name: "Ouvre tes réglages de confidentialité Steam" }).getAttribute("href")).toBe(offer.privacyUrl);
-    expect(screen.queryByRole("button", { name: "Partager mon activité" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "D’accord" })).toBeNull();
     await click("C’est fait, vérifier");
     expect(screen.getByRole("status").textContent).toContain("Toujours privé");
     await click("C’est fait, vérifier");
-    expect(screen.getByRole("button", { name: "Partager mon activité" })).toBeTruthy();
-    expect(mocks.answer).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "D’accord" })).toBeTruthy();
+    expect(mocks.refuse).not.toHaveBeenCalled();
   });
 
   it("attend qu'une autre fenêtre soit fermée, sans consommer l'affichage", async () => {
@@ -71,6 +71,21 @@ describe("fenêtre « Partager ton activité Steam »", () => {
     document.getElementById("autre")!.remove();
     await wait();
     expect(mocks.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["/sessions", 0], ["/bienvenue", 0], ["/profil/parametres", 1]])("page %s : %i ouverture", async (path, calls) => {
+    mocks.path = path;
+    render(<SteamSharePrompt pending />);
+    await wait();
+    expect(mocks.claim).toHaveBeenCalledTimes(calls);
+  });
+
+  it("refus en échec : la fenêtre reste ouverte et le dit", async () => {
+    mocks.refuse.mockResolvedValue(false);
+    render(<SteamSharePrompt pending />);
+    await wait();
+    await click("Ne pas partager");
+    expect(screen.getByRole("status").textContent).toContain("Ça n’a pas marché");
   });
 
   it("rien à demander : aucun appel", async () => {
