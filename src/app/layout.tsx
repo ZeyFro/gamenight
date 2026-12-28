@@ -155,7 +155,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {/* V6 : le Guide est dans le menu « Plus » ; la maquette n'a pas de bouton flottant. */}
           {user && !v6User && <GuideFab />}
           {/* Toujours monté quand l'interrupteur est allumé : la fenêtre ouverte survit à un rafraîchissement. */}
-          {user && isSteamSharePromptEnabled() && <SteamSharePrompt pending={canAskSteamShare(user) && !user.steamSharePromptShownAt} />}
+          {user && isSteamSharePromptEnabled() && <SteamSharePrompt pending={canAskSteamShare(user)} />}
           {user && <CelebrationConfetti soundEnabled={user.soundEnabled} />}
           <Toaster theme={appearance?.mode ?? "dark"} position="bottom-center" richColors />
           <CursorTrail />

@@ -1,4 +1,4 @@
-// Lignes du cahier essayées une par une (docs/RECETTE_V6.md donne l'attendu). E05, R05 et R06 : ../steam.mjs.
+// Lignes du cahier essayées une par une (docs/RECETTE_V6.md donne l'attendu). E05, R01, R02, R05 et R06 : ../steam.mjs.
 import { attendre, db, egal, id, jusqua, preparer, serveur, solde, texte, tirer, verifier } from "../commun.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,6 +70,41 @@ export default [
           verifier((await p.locator(".v6-cover-id").innerText()).replace(/\s+/g, " ").includes(`Niveau ${n} `), `${xp} XP : niveau ${n} non affiché`);
         }
       });
+  } },
+  { nom: "R08 trois missions par jour", besoin: ["MISSIONS_ENABLED", "V6_ENABLED"], async jouer(a) {
+    const { jour } = await import("../outils-temps.mjs");
+    for (const cle of ["perle", "gaspard", "neuf"]) await a.etape(`trois missions différentes pour ${cle}`, async () => {
+      await a.aller(cle, "/missions");
+      const m = await jusqua(async () => { const l = await db.missionAssignment.findMany({ where: { userId: id(cle), scope: "DAILY", periodKey: jour(0) } }); return l.length && l; }, "missions du jour");
+      egal([m.length, new Set(m.map((x) => x.missionType)).size], [3, 3], "missions du jour, types différents");
+      verifier(await db.missionAssignment.count({ where: { userId: id(cle), scope: "WEEKLY", status: "ACTIVE" } }) > 0, "aucune mission de la semaine");
+      return m.map((x) => x.missionType).join(", ");
+    });
+  } },
+  { nom: "S02 guerre des factions", besoin: ["FACTION_WAR_ENABLED", "V6_ENABLED"], async jouer(a) {
+    const lire = async () => { const t = (await texte(await a.aller("perle", "/factions"))).replace(/\s+/g, " "); return Number(/(\d+) ?\/ ?50 points/.exec(t)?.[1]); };
+    await a.etape("deux familles, deux membres à 50 points chacune : la corde s'affiche, la moyenne est juste", async () => {
+      await db.missionAssignment.updateMany({ where: { status: "COMPLETED" }, data: { status: "ACTIVE", completedAt: null } });
+      await db.towerChallengeAttempt.updateMany({ where: { status: "APPROVED" }, data: { rewardedAt: null } });
+      await db.xpEvent.updateMany({ where: { reason: { in: ["STEAM_PLAY", "SESSION_VALIDATED_BONUS"] } }, data: { createdAt: new Date(Date.now() - 60 * 86_400_000) } });
+      await db.factionWar.updateMany({ where: { closedAt: null }, data: { countsFrom: new Date(Date.now() - 3 * 86_400_000), startAt: new Date(Date.now() - 3 * 86_400_000) } });
+      const p = await a.aller("perle", "/factions");
+      verifier(/Aucune famille n’est encore en lice/.test(await texte(p)), "une famille est en lice sans aucun point");
+      const communityId = await serveur();
+      // Soirées validées : 25 points l'une. Renards 50 et 50 (moyenne 50), Loups 100 et 50 (moyenne 75).
+      const gain = (cle, n, jours) => db.xpEvent.create({ data: { communityId, userId: id(cle), reason: "SESSION_VALIDATED_BONUS", amount: 0, sourceId: `s02-${cle}-${jours}-${n}`, createdAt: new Date(Date.now() - jours * 86_400_000) } });
+      for (const [cle, jours] of [["zephyr", 1], ["slime", 1], ["melodie", 1], ["melodie", 2], ["yuichiro", 1]]) for (const n of [1, 2]) await gain(cle, n, jours);
+      const corde = (await a.aller("perle", "/factions")).getByRole("img", { name: /En tête|Égalité/ });
+      const lu = await corde.getAttribute("aria-label");
+      verifier(lu === "En tête : Les Loups, 75 contre 50 pour Les Renards.", `corde inattendue : ${lu}`);
+      return lu;
+    });
+    await a.etape("plus de 50 points dans la journée : le compteur s'arrête à 50", async () => {
+      const communityId = await serveur(), avant = await lire();
+      egal(avant, 0, "points de Perle avant");
+      for (let n = 0; n < 3; n++) await db.xpEvent.create({ data: { communityId, userId: id("perle"), reason: "SESSION_VALIDATED_BONUS", amount: 0, sourceId: `s02-perle-${n}`, createdAt: new Date() } });
+      egal(await lire(), 50, "points de Perle après 75 points gagnés");
+    });
   } },
   { nom: "T02 chances des six raretés", besoin: ["TCG_ENABLED", "V6_ENABLED"], async jouer(a) {
     await a.etape("les six chances, dans l'ordre, chacune sa couleur", async () => {

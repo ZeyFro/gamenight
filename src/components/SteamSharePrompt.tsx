@@ -20,7 +20,7 @@ const RECHECK_MESSAGES = {
 
 type Offer = NonNullable<Awaited<ReturnType<typeof claimSteamSharePrompt>>>;
 
-/** R06. `pending` : partage pas encore annoncé. Il s'allume quand la fenêtre s'ouvre ; la fermer le laisse actif. */
+/** R06. `pending` : partage pas encore annoncé (souvent déjà allumé d'office par la tâche Steam). Fermer la fenêtre le laisse actif. */
 export function SteamSharePrompt({ pending }: { pending: boolean }) {
   const pathname = usePathname();
   const [offer, setOffer] = useState<Offer | null>(null);

@@ -136,7 +136,7 @@ De vrais clics dans Chromium, puis un contrôle en base et au journal des faux s
 | `node recette/parcours/lancer.mjs "nom" --largeur=320,390,768 --theme=clair,sombre --lent` | un choix de scénarios (`--liste` donne les noms), d'écrans et de thèmes, connexion lente | selon le choix |
 | `node recette/parcours/simultane.mjs --continuer` | les mêmes requêtes envoyées plusieurs fois ensemble, à deux ou trois comptes | environ 2 min |
 | `node recette/parcours/temps.mjs --continuer` | jours, semaines, mois et saison qui passent, avec les tâches planifiées | environ 1 min |
-| `node recette/parcours/steam.mjs --continuer` | XP en jouant sur Steam, partage allumé puis éteint | environ 1 min |
+| `node recette/parcours/steam.mjs --continuer` | XP en jouant sur Steam, seul et à deux, partage activé d'office, refusé, éteint | environ 2 min |
 
 - Rien à régler : les adresses et secrets factices de l'environnement sont pris par défaut. `GN_CAPTURES` choisit le dossier des captures d'échec.
 - Chaque ligne est `OK`, `KO` ou `··` (sans objet : interrupteur éteint). Une ligne « sans objet » n'est pas une réussite.
@@ -162,7 +162,7 @@ Contrôle l'étanchéité, les faux noms, les signatures, les pannes et le temps
 - **Les vrais réglages de Production** : `prod.txt` recopie les relevés de `docs/ALLUMAGES.md`, qui ne montrent pas les valeurs « Sensitive ».
 - **Les notifications push** : l'envoi est capté, le téléphone ne sonne pas.
 
-Une simulation réussie ne met jamais une ligne de la recette au vert.
+Décision de Maxime du 28/12 : une simulation complète réussie suffit à mettre une ligne au vert quand le vrai essai demanderait des heures ou des jours (la preuve le précise).
 
 ## Réglages facultatifs
 

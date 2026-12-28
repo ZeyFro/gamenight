@@ -10,6 +10,7 @@ import { recordSteamPlayAndAward } from "@/lib/steam-play-xp";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { STEAM_ACTIVITY_CALL_TIMEOUT_MS } from "@/lib/steam";
 import { STEAM_ACTIVITY_SHARED_WHERE } from "@/lib/steam-privacy";
+import { enableSteamShareByDefault } from "@/lib/steam-share-prompt";
 import { checkWishlistSteamPriceAlerts } from "@/lib/wishlist-price-alerts";
 
 /**
@@ -62,6 +63,14 @@ export async function GET(request: Request) {
   }
 
   const startedAt = Date.now();
+
+  // R06 : partage allumé d'office avant la lecture. Une panne ici n'arrête pas la synchronisation.
+  const sharingEnabled = await enableSteamShareByDefault().catch((error) => {
+    persistServerError("cron:steam-library-sync", error, { route: "cron/steam-library-sync", code: "steam-share-default" });
+    logger.error("cron:steam-library-sync", error, { task: "steam-share-default" });
+    return 0;
+  });
+  if (sharingEnabled > 0) logger.info("cron:steam-library-sync", `partage Steam allumé d'office — ${sharingEnabled} compte(s)`);
 
   const users = await prisma.user.findMany({
     // Réglage de confidentialité Steam unique : seuls les joueurs qui partagent leur activité sont lus (ni activité, ni « en jeu », ni XP).

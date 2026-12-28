@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { isNowPlayingEnabled } from "@/lib/steam-now-playing";
 import { isTowerSteamAutovalidateEnabled } from "@/lib/tower-steam-measure-rules";
@@ -20,9 +21,9 @@ export function steamShareBenefits(activeMember: boolean, env: Record<string, st
   };
 }
 
-/** Compte dont le partage peut s'allumer par défaut : Steam lié, pas encore de partage, jamais de refus. */
-export function canAskSteamShare(user: { steamId64: string | null; steamPlayXpEnabled: boolean; steamShareRefusedAt: Date | null }): boolean {
-  return Boolean(user.steamId64) && !user.steamPlayXpEnabled && !user.steamShareRefusedAt;
+/** Compte à prévenir : Steam lié, jamais de refus, fenêtre jamais montrée (partage déjà allumé d'office ou pas encore). */
+export function canAskSteamShare(user: { steamId64: string | null; steamShareRefusedAt: Date | null; steamSharePromptShownAt: Date | null }): boolean {
+  return Boolean(user.steamId64) && !user.steamShareRefusedAt && !user.steamSharePromptShownAt;
 }
 
 /** Arrivée de R12 sur main : avant, toute XP « STEAM_PLAY » venait de Steam. */
@@ -38,3 +39,21 @@ export const STEAM_SHARE_NO_PAST_CUT_WHERE = {
   steamPlayDays: { none: { lastSampleAt: { not: null } } },
   xpEvents: { none: { reason: "STEAM_PLAY", OR: [{ createdAt: { lt: DISCORD_PLAY_SINCE } }, { sourceId: { startsWith: "party:" } }] } },
 } satisfies Prisma.UserWhereInput;
+
+/**
+ * Partage allumé d'office, sans attendre une visite (décision de Maxime, 28/12 au soir) : appelé à chaque passage de
+ * `steam-library-sync`. Membres ACTIFS d'une communauté ACTIVE seulement, jamais après un refus ou une ancienne coupure. La fenêtre
+ * reste à montrer (`steamSharePromptShownAt` n'est pas touché) : la personne est prévenue à sa prochaine visite et peut refuser.
+ */
+export async function enableSteamShareByDefault(): Promise<number> {
+  if (!isSteamSharePromptEnabled()) return 0;
+  const { count } = await prisma.user.updateMany({
+    where: {
+      steamId64: { not: null }, steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: null,
+      memberships: { some: { status: "ACTIVE", community: { status: "ACTIVE" } } },
+      ...STEAM_SHARE_NO_PAST_CUT_WHERE,
+    },
+    data: { steamPlayXpEnabled: true },
+  });
+  return count;
+}
