@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { importSteamLibrary, steamPrivacySettingsUrl } from "@/lib/steam";
-import { canAskSteamShare, isSteamSharePromptEnabled, steamShareBenefits } from "@/lib/steam-share-prompt";
+import { canAskSteamShare, isSteamSharePromptEnabled, STEAM_SHARE_NO_PAST_CUT_WHERE, steamShareBenefits } from "@/lib/steam-share-prompt";
 
 /** R06 : chaque action relit l'interrupteur et ne touche que le compte de la session (aucun argument d'identité). */
 async function linkedUser() {
@@ -24,7 +24,7 @@ export async function claimSteamSharePrompt() {
   const user = await linkedUser();
   if (!user?.steamId64 || !canAskSteamShare(user) || !checkRateLimit(user.id, "claimSteamSharePrompt")) return null;
   const { count } = await prisma.user.updateMany({
-    where: { id: user.id, steamId64: { not: null }, steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: null },
+    where: { id: user.id, steamId64: { not: null }, steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: null, ...STEAM_SHARE_NO_PAST_CUT_WHERE },
     data: { steamPlayXpEnabled: true, steamSharePromptShownAt: new Date() },
   });
   if (count === 0) return null;
