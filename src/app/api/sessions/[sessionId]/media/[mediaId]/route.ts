@@ -1,4 +1,4 @@
-import { get } from "@vercel/blob";
+import { get, privateMediaToken } from "@/lib/media-store";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +15,7 @@ export async function GET(
   if (!user) return new NextResponse(null, { status: 404 });
   const { sessionId, mediaId } = await params;
   if (!(await getSessionAccessRole(user.id, sessionId))) return new NextResponse(null, { status: 404 });
-  const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
+  const token = privateMediaToken();
   if (!token) return new NextResponse(null, { status: 404 });
   const scopedDb = await getScopedPrisma(user.id);
   const session = await scopedDb.session.findUnique({ where: { id: sessionId }, select: { communityId: true } });

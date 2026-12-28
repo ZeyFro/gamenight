@@ -156,7 +156,7 @@ sudo cat /opt/gn/base.env
 
 ### 14. Remplir les réglages
 
-Suis les commentaires du fichier (retire le `#` des lignes utilisées). Pour les essais : `GAMENIGHT_RUNTIME_MODE=isolated`, `TACHES_SERVEUR_ENABLED=false`, **sans** `BLOB_READ_WRITE_TOKEN` ni `SESSION_MEDIA_BLOB_TOKEN` (ils permettent de supprimer de vraies images). `AUTH_URL` est ta future adresse en `https`.
+Suis les commentaires du fichier (retire le `#` des lignes utilisées). Pour les essais : `GAMENIGHT_RUNTIME_MODE=isolated`, `TACHES_SERVEUR_ENABLED=false`. Les images n'ont besoin d'aucun jeton. `AUTH_URL` est ta future adresse en `https`.
 
 Une valeur masquée par Vercel se reprend chez son fournisseur (portail Discord, Steam…). Si `AUTH_SECRET` est illisible, un nouveau déconnectera tout le monde ; si les clés `WEB_PUSH_VAPID_*` le sont, les notifications seront à réactiver. Demande à Claude avant de décider.
 
@@ -450,7 +450,7 @@ sudo rm /opt/gn/copie.env
 
 ### 43. Passer en mode principal
 
-Mets `GAMENIGHT_RUNTIME_MODE=primary` et `TACHES_SERVEUR_ENABLED=true`, ajoute les deux jetons d'images (`BLOB_READ_WRITE_TOKEN`, `SESSION_MEDIA_BLOB_TOKEN`). `READ_ONLY_MODE` ne doit **pas** être à `true` ici.
+Mets `GAMENIGHT_RUNTIME_MODE=primary` et `TACHES_SERVEUR_ENABLED=true`. Aucun jeton d'image : les images sont gardées sur le serveur. `READ_ONLY_MODE` ne doit **pas** être à `true` ici.
 
 ```sh
 sudo nano /opt/gn/app.env
@@ -809,7 +809,7 @@ Sur GitHub, **Settings > Secrets and variables > Actions > Variables**, remets `
 sudo nano /opt/gn/app.env
 ```
 
-**Tu dois voir :** l'éditeur. Remets `GAMENIGHT_RUNTIME_MODE=isolated` et `TACHES_SERVEUR_ENABLED=false`, et retire les deux jetons d'images.
+**Tu dois voir :** l'éditeur. Remets `GAMENIGHT_RUNTIME_MODE=isolated` et `TACHES_SERVEUR_ENABLED=false`.
 
 **Si ça échoue :** tu hésites : sors sans enregistrer (`Ctrl+X`, `N`) et demande à Claude.
 

@@ -1,4 +1,4 @@
-import { get } from "@vercel/blob";
+import { get, privateMediaToken } from "@/lib/media-store";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ comm
   const { communityId, attemptId, index: rawIndex } = await params;
   const index = Number(rawIndex);
   if (!ID.test(communityId) || !ID.test(attemptId) || !Number.isInteger(index) || index < 0 || index > 2) return notFound();
-  const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
+  const token = privateMediaToken();
   if (!token) return notFound();
   const signed = verifyTowerProofImageSignature(communityId, attemptId, index, new URL(request.url).searchParams.get("s"));
   let viewerId: string | null = null;

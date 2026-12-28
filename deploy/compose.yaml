@@ -40,6 +40,7 @@ services:
     env_file: ${GN_DIR:-/opt/gn}/app.env
     environment:
       GAMENIGHT_LISTEN_HOST: 0.0.0.0
+      MEDIA_DIR: /images # images des membres gardées sur ce serveur, sans jeton Vercel (src/lib/media-store.ts)
     ports:
       - "127.0.0.1:${GN_PORT:-3000}:3000" # jamais sur toutes les interfaces
     depends_on:
@@ -47,6 +48,7 @@ services:
         condition: service_healthy
     volumes:
       - cache:/app/.next/cache
+      - images:/images
     # Une attaque ou une fuite de mémoire arrête l'application (relancée aussitôt), jamais la base ni le serveur.
     mem_limit: ${GN_APP_MEMOIRE:-4g}
     pids_limit: 512
@@ -69,6 +71,7 @@ services:
     volumes:
       - ./:/outils:ro
       - ${GN_DIR:-/opt/gn}/sauvegardes:/sauvegardes
+      - images:/images:ro
     entrypoint: ["bash"]
     depends_on:
       db:
@@ -107,3 +110,4 @@ services:
 volumes:
   donnees:
   cache:
+  images:

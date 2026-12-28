@@ -82,6 +82,7 @@ import { readSessionVoicePresence } from "@/lib/session-voice-presence";
 import { isLaunchTextsEnabled, shouldShowSessionGallery, shouldShowVoicePresence } from "@/lib/launch-texts";
 import { SessionVoicePresencePanel } from "@/components/sessions/SessionVoicePresencePanel";
 import { plural } from "@/lib/plural";
+import { privateMediaToken } from "@/lib/media-store";
 
 export const metadata = pageMetadata("Soirée");
 
@@ -179,7 +180,7 @@ export default async function SessionDetailPage({
   const galleryCommunityId = await statsCommunityIdForSession(session.communityId);
   const galleryCommunity = await prisma.community.findUnique({ where: { id: galleryCommunityId }, select: { sessionGalleryEnabled: true } });
   const galleryEnabled = galleryCommunity?.sessionGalleryEnabled ?? false;
-  const galleryStorageReady = !!process.env.SESSION_MEDIA_BLOB_TOKEN;
+  const galleryStorageReady = !!privateMediaToken();
   const launchTexts = isLaunchTextsEnabled();
   const galleryVideosEnabled = isSessionVideoEnabled();
   const canManageContent = await canManageSessionContent(user.id, session.id);

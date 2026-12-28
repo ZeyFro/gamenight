@@ -1,4 +1,5 @@
-import { head as blobHead, del as blobDel } from "@vercel/blob";
+import { head as blobHead, del as blobDel } from "@/lib/media-store";
+import { localMediaPathname } from "@/lib/media-url";
 import { logger } from "@/lib/logger";
 import { assertWritable } from "@/lib/read-only";
 
@@ -96,6 +97,7 @@ export function buildBannerBlobPathname(userId: string, extension: string): stri
  * a fortiori à un user précis (voir `isUserOwnedBannerPathname`).
  */
 export function isOwnBlobUrl(url: string): boolean {
+  if (localMediaPathname(url) !== null) return true; // image gardée sur le serveur maison
   try {
     return new URL(url).hostname.endsWith(".public.blob.vercel-storage.com");
   } catch {
@@ -105,6 +107,8 @@ export function isOwnBlobUrl(url: string): boolean {
 
 /** `null` si l'URL est invalide. Le pathname exclut le `/` de tête. */
 export function extractBlobPathname(url: string): string | null {
+  const local = localMediaPathname(url);
+  if (local !== null) return local;
   try {
     return new URL(url).pathname.replace(/^\//, "");
   } catch {

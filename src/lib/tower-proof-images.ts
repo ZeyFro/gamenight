@@ -1,5 +1,5 @@
 import { EXTERNAL_UPLOAD_TIMEOUT_MS } from "@/lib/external-timeout";
-import { put } from "@vercel/blob";
+import { privateMediaToken, put } from "@/lib/media-store";
 import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
 import { logger } from "@/lib/logger";
 import { registerTowerProofImage, registerPrecheck, unregisterTowerProofImage } from "@/lib/tower-challenges";
@@ -19,7 +19,7 @@ export async function addTowerProofImage(input: { communityId: string; userId: s
   const { file } = input;
   const check = checkTowerProofImage(new Uint8Array(await file.slice(0, 16).arrayBuffer()), file.size);
   if (!check.ok) return { status: check.reason };
-  const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
+  const token = privateMediaToken();
   if (!token) return { status: "STORAGE" };
   // Refus rapide de la 4e image AVANT l'envoi (le décompte définitif est refait sous verrou).
   const pre = await registerPrecheck(input);
