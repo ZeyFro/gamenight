@@ -17,7 +17,8 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 - Jusqu'à 3 missions du jour et 3 de la semaine, tirage pondéré, jamais deux fois le même type dans une période.
 - Cible tirée dans la plage du type et de la portée (catalogue, `src/lib/missions/catalog.ts`). Générateur aléatoire injecté : tests déterministes.
 - Éligibilité selon l'état RÉEL du joueur au moment du tirage, calculé par `missionContext` (`mission-service.ts`, requêtes groupées, faits purs dans `context-rules.ts`) ; le catalogue et le tirage restent purs. Un tirage déjà fait n'est jamais recalculé.
-- Peu de types éligibles : on accepte MOINS de 3 missions (voir le tableau par profil). Aucun nouveau signal de suivi n'est inventé pour combler.
+- **Trois missions par jour, même avec les cartes éteintes** (décision du propriétaire) : quand les autres types ne suffisent pas, la place est complétée par les types de **réserve** (`reserve` du catalogue, au jour seulement). Ils réutilisent des actions qui existent, sans nouveau suivi. Une réserve n'est jamais tirée tant qu'il reste un autre type.
+- Une période déjà tirée avec moins de 3 missions n'est pas complétée : les 3 missions arrivent au tirage suivant.
 
 ### Catalogue (poids, cibles, éligibilité)
 | Type | Jour (poids, cibles) | Semaine (poids, cibles) | Éligible si |
@@ -30,35 +31,24 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 | `CARD_CRAFTED` Fabriquer N carte | — | 2 · 1 | TCG utilisable ET, dans au moins un jeu, une carte fabricable MANQUE (active, non exclusive) dans une rareté dont le joueur a le coût (10 / 50 / 200 / 1 000) |
 | `CARD_TRADED` Réaliser N échange | — | 2 · 1 | TCG utilisable ET au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif) |
 | `WISHLIST_VOTED` Voter pour N jeux de la wishlist | 3 · 2 | — | au moins 2 jeux de la wishlist votables sans vote du joueur (ni Steam ni TCG requis) |
-| `WISHLIST_PROPOSED` Proposer N jeu à la wishlist | — | 3 · 1 | toujours |
+| `WISHLIST_PROPOSED` Proposer N jeu à la wishlist | réserve 1 · 1 | 3 · 1 | toujours |
+| `AVAILABILITY_SET` Indiquer N disponibilité | réserve 3 · 1 | — | toujours |
+| `TIERLIST_RANKED` Classer N jeux dans sa tierlist | réserve 3 · 2 | — | au moins 2 jeux dans la bibliothèque commune |
 
 - **Jour ≠ semaine** : « soirée validée » et « partie avec des potes » ne sont plus tirées au jour (décision du propriétaire) ; elles restent hebdomadaires avec leurs poids. Les missions du jour déjà tirées avant ce changement ne sont pas modifiées (aucun rattrapage) et continuent de progresser.
 - Une rareté sans barème (Mythique, Sommet) n'est ni recyclable ni fabricable : ses doublons ne comptent pas pour le recyclage et ses cartes ne comptent pas pour la fabrication ; elles restent échangeables.
 - Fabrication : même règle que la fabrication elle-même ([écrans](CARTES_MISSIONS_ECRANS.md#fabrication)), lue dans la même requête (`countCatalogue`, `src/lib/tcg/catalogue-counts.ts`). Cible fixe de 1 : l'éligibilité garantit une fabrication possible, pas deux. Limite : si le joueur dépense ses fragments ou obtient autrement ses dernières cartes manquantes APRÈS le tirage, la mission peut devenir impossible cette semaine-là (un tirage n'est jamais recalculé ; aucune punition).
 - `steamShared` (`MissionContext`) = `isSteamPlayXpEnabled()` ET `sharesSteamActivity(user)`.
 
-### Nombre de missions du jour par profil
-TCG allumé, avec au moins une carte tirable : tout le monde a « ouvrir un booster ». « Jeux à voter » = au moins 2 jeux de la wishlist sans vote du joueur au moment du tirage.
-
-| Steam partagé | ≥ 2 doublons | Jeux à voter | Types du jour éligibles | Missions du jour |
-|---|---|---|---|---|
-| non | non | non | booster | 1 |
-| non | non | oui | booster, vote | 2 |
-| non | oui | non | booster, recyclage | 2 |
-| non | oui | oui | booster, recyclage, vote | 3 |
-| oui | non | non | minutes Steam, booster | 2 |
-| oui | non | oui | minutes Steam, booster, vote | 3 |
-| oui | oui | non | minutes Steam, booster, recyclage | 3 |
-| oui | oui | oui | les 4 | 3 (tirées parmi 4) |
-
-Avoir parfois moins de 3 missions du jour est accepté (décision du propriétaire) ; le coffre du jour demande alors de terminer celles qui existent. TCG éteint : 0 à 2 missions du jour (minutes Steam, vote) et le coffre reste fermé. En semaine, TCG allumé : toujours 3.
+### Nombre de missions du jour
+Toujours **3**, cartes allumées ou éteintes, avec ou sans Steam, dès que la bibliothèque commune a au moins 2 jeux. Bibliothèque vide (communauté toute neuve) : les deux autres réserves seulement. Cartes éteintes, le coffre reste fermé.
 
 ## Wishlist
 - `WISHLIST_VOTED` : du JOUR seulement. Jeux votables = ceux où la page `/wishlist` montre les boutons de vote (jeux de la communauté, pas encore achetés), moins ceux où le joueur a déjà voté.
 - Compte : un vote CRÉÉ, 👍 comme 👎, une seule fois même en cas de clics simultanés (`createMany` + `skipDuplicates`). Changer d'avis ne compte pas.
 - Premier vote du jour : `ensureMissionsDrawn` (`hooks.ts`) garantit le tirage AVANT l'écriture du vote. Sinon, le joueur à qui il reste exactement 2 jeux n'en aurait plus qu'un au tirage et n'aurait jamais la mission. Interrupteur éteint : rien. Panne : journalisée, le vote passe.
 - Limite : si des jeux sont achetés APRÈS le tirage, la mission peut devenir impossible ce jour-là (un tirage n'est jamais recalculé ; aucune punition).
-- `WISHLIST_PROPOSED` : HEBDOMADAIRE seulement. Compte si l'entrée `GameWishlist` vient d'être créée ; un jeu déjà présent ne compte pas.
+- `WISHLIST_PROPOSED` : hebdomadaire ; au jour, en réserve seulement (une même proposition fait avancer les deux). Compte si l'entrée `GameWishlist` vient d'être créée ; un jeu déjà présent ne compte pas.
 - Supprimer puis reproposer (ou revoter) ne compte pas : règle tenue par construction, aucun code de `src/` ne supprime une entrée ou un vote. Seule exception : la suppression de compte efface les votes ET les missions de la personne. Garde : `src/lib/missions/wishlist-deletion-guard.test.ts` échoue si une suppression apparaît ; il faudra alors retenir ce qui a déjà été compté.
 
 ## Aucune punition
@@ -73,7 +63,9 @@ Une mission non terminée à la fin de sa période reste telle quelle : pas de s
   - partie détectée : gain `party:` NOUVEAU du ledger (`awardParties`) ; un rejeu du cron ne recompte pas ;
   - soirée validée : gain `SESSION_VALIDATED_BONUS` NOUVEAU de chaque joueur (`awardSessionValidatedBonus`) ;
   - booster ouvert : `openBooster` réussi ; cartes recyclées : `recycleDuplicates` réussi (nombre d'exemplaires) ; fabrication : `craftMissingCard` réussi (+1 ; un refus ne compte pas) ; échange : `executeCardTrade` réussi, les deux participants ;
-  - wishlist : vote créé (`voteWishlistAction`), jeu proposé créé (`proposeWishlistGameAction`).
+  - wishlist : vote créé (`voteWishlistAction`), jeu proposé créé (`proposeWishlistGameAction`) ;
+  - disponibilité : créneau hebdomadaire NOUVEAU (`addWeeklySlot`) ou exception enregistrée (`upsertOverride`, pages Disponibilités et Calendrier) ;
+  - tierlist : jeu classé ou changé de rang (`setGameTierAction`) ; le même rang redéposé ne compte pas.
 - Cas limites : un gain d'XP refusé par un plafond (glissant, quotidien) ne fait pas avancer la mission (soirée validée, partie) ; les minutes Steam sont celles créditées par le plafond de l'échantillon, pas le temps brut ; aucun rattrapage d'un évènement antérieur à l'allumage.
 - Coffre (PR 3) : `claimDailyChest(userId, communityId, now, { tcgUsable })`, +1 booster T04 une fois par jour, exige `MISSIONS_ENABLED` ET `TCG_ENABLED` (en plus de `tcgUsable` fourni par l'appelant) ; refus en français sans aucune écriture sinon.
 

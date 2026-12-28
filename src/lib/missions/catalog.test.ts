@@ -5,7 +5,7 @@ import {
 } from "./catalog";
 
 const NONE: MissionContext = EMPTY_MISSION_CONTEXT;
-const ALL: MissionContext = { steamShared: true, tcgUsable: true, cardsAvailable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5 };
+const ALL: MissionContext = { steamShared: true, tcgUsable: true, cardsAvailable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5, libraryGames: 5 };
 const ids = (defs: readonly MissionTypeDef[]) => defs.map(d => d.id);
 
 describe("catalogue des missions", () => {
@@ -29,8 +29,8 @@ describe("catalogue des missions", () => {
     expect(errors.some(e => e.includes("doivent aller ensemble"))).toBe(true);
   });
 
-  it("n'utilise que les signaux existants annoncés (R01, R02, R04, T04, T05, wishlist)", () => {
-    for (const def of MISSION_TYPES) expect(def.signal).toMatch(/^(R01|R02|R04|T04|T05|Wishlist) /);
+  it("n'utilise que les signaux existants annoncés (R01, R02, R04, T04, T05, wishlist, disponibilités, tierlist)", () => {
+    for (const def of MISSION_TYPES) expect(def.signal).toMatch(/^(R01|R02|R04|T04|T05|Wishlist|Disponibilités|Tierlist) /);
   });
 
   it("chaque cible tirable reste dans [min, max]", () => {
@@ -55,28 +55,28 @@ describe("catalogue des missions", () => {
     // Aucune carte tirable : seule l'ouverture disparaît, les doublons déjà possédés restent recyclables et échangeables.
     const noCards = ids(eligibleMissionTypes("WEEKLY", { ...ALL, cardsAvailable: false }));
     expect(ids(eligibleMissionTypes("WEEKLY", ALL)).filter(id => !noCards.includes(id))).toEqual(["BOOSTER_OPENED"]);
-    expect(ids(eligibleMissionTypes("DAILY", NONE))).toEqual([]);
+    expect(ids(eligibleMissionTypes("DAILY", NONE))).toEqual(["WISHLIST_PROPOSED", "AVAILABILITY_SET"]);
     expect(ids(eligibleMissionTypes("WEEKLY", NONE))).toEqual(["SESSION_VALIDATED", "WISHLIST_PROPOSED"]);
   });
 
-  it("wishlist : « voter » au jour seulement (cible 2, poids 3), « proposer » en semaine seulement (cible 1, poids 3)", () => {
+  it("wishlist : « voter » au jour seulement (cible 2, poids 3), « proposer » en semaine (cible 1, poids 3), au jour en réserve seulement", () => {
     const vote = getMissionType("WISHLIST_VOTED")!;
     const propose = getMissionType("WISHLIST_PROPOSED")!;
     expect(vote.targets).toEqual({ DAILY: { min: 2, max: 2, step: 1 } });
     expect(vote.weights).toEqual({ DAILY: 3 });
-    expect(propose.targets).toEqual({ WEEKLY: { min: 1, max: 1, step: 1 } });
-    expect(propose.weights).toEqual({ WEEKLY: 3 });
+    expect(propose.targets).toEqual({ DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 1, max: 1, step: 1 } });
+    expect(propose.weights).toEqual({ DAILY: 1, WEEKLY: 3 });
+    expect(propose.reserve).toEqual(["DAILY"]);
     expect(ids(eligibleMissionTypes("DAILY", ALL))).toContain("WISHLIST_VOTED");
-    expect(ids(eligibleMissionTypes("DAILY", ALL))).not.toContain("WISHLIST_PROPOSED");
     expect(ids(eligibleMissionTypes("WEEKLY", ALL))).toContain("WISHLIST_PROPOSED");
     expect(ids(eligibleMissionTypes("WEEKLY", ALL))).not.toContain("WISHLIST_VOTED");
   });
 
   it("vote wishlist : proposé à partir de 2 jeux sans vote, sans Steam ni TCG ; proposer un jeu : toujours", () => {
     const withGames = (n: number) => ids(eligibleMissionTypes("DAILY", { ...NONE, unvotedWishlistGames: n }));
-    expect(withGames(0)).toEqual([]);
-    expect(withGames(1)).toEqual([]);
-    expect(withGames(2)).toEqual(["WISHLIST_VOTED"]);
+    expect(withGames(0)).not.toContain("WISHLIST_VOTED");
+    expect(withGames(1)).not.toContain("WISHLIST_VOTED");
+    expect(withGames(2)).toContain("WISHLIST_VOTED");
     for (const n of [0, 1, 2]) expect(ids(eligibleMissionTypes("WEEKLY", { ...NONE, unvotedWishlistGames: n }))).toContain("WISHLIST_PROPOSED");
   });
 
@@ -109,10 +109,10 @@ describe("catalogue des missions", () => {
     expect(ids(eligibleMissionTypes("WEEKLY", { ...ALL, tcgUsable: false }))).not.toContain("CARD_TRADED");
   });
 
-  it("faisabilité : nombre de types DU JOUR éligibles par profil (tableau de la PR)", () => {
+  it("faisabilité : nombre de types DU JOUR hors réserve éligibles par profil", () => {
     const dup = { recyclableCopies: 4 };
     const vote = { unvotedWishlistGames: 2 };
-    const count = (ctx: MissionContext) => eligibleMissionTypes("DAILY", ctx).length;
+    const count = (ctx: MissionContext) => eligibleMissionTypes("DAILY", ctx).filter(def => !def.reserve?.includes("DAILY")).length;
     const TCG = { ...NONE, tcgUsable: true, cardsAvailable: true };
     expect(count(NONE)).toBe(0); // sans Steam ni TCG
     expect(count({ ...NONE, steamShared: true })).toBe(1); // Steam seul

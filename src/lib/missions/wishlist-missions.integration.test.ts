@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
   });
   afterAll(async () => { await db?.$disconnect(); });
   afterEach(() => vi.unstubAllEnvs());
-  // Ni Steam ni TCG : « voter pour la wishlist » est le SEUL type du jour possible, le tirage est donc prévisible.
+  // Ni Steam ni TCG : « voter pour la wishlist » est le seul type du jour hors réserve, il est donc toujours tiré.
   beforeEach(async () => {
     vi.stubEnv("MISSIONS_ENABLED", "true");
     vi.stubEnv("TCG_ENABLED", "");
@@ -78,7 +78,10 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
     for (const [key, value] of Object.entries({ igdbId: String(igdbId), name: `Jeu ${igdbId}`, coverUrl: "", reason })) form.set(key, value);
     return actions.proposeWishlistGameAction(form);
   };
-  const mission = (missionType: string) => db.missionAssignment.findFirst({ where: { userId, missionType } });
+  // « Proposer un jeu » existe aussi au jour, en réserve : la mission suivie ici est alors celle de la semaine.
+  const mission = (missionType: string) => db.missionAssignment.findFirst({
+    where: { userId, missionType, ...(missionType === "WISHLIST_PROPOSED" ? { scope: "WEEKLY" as const } : {}) },
+  });
 
   it("vote créé = +1 ; 👎 compte aussi ; changer d'avis = 0", async () => {
     const [a, b] = [await addGame(), await addGame()];
@@ -116,7 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
     const [a, b] = [await addGame(), await addGame()];
     await Promise.all([vote(a.id), vote(b.id)]);
     expect(await mission("WISHLIST_VOTED")).toMatchObject({ progress: 2, status: "COMPLETED" });
-    expect(await db.missionAssignment.count({ where: { scope: "DAILY" } })).toBe(1);
+    expect(await db.missionAssignment.count({ where: { scope: "DAILY" } })).toBe(3);
   });
 
   it("un seul jeu restant : mission non proposée (jeux achetés, déjà votés ou d'une autre communauté exclus), le vote passe", async () => {
@@ -146,7 +149,8 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
     await addGame();
     await vote(a.id);
     const daily = await db.missionAssignment.findMany({ where: { scope: "DAILY" } });
-    expect(daily.map(d => d.missionType).sort()).toEqual(["BOOSTER_OPENED", "WISHLIST_VOTED"]);
+    expect(daily).toHaveLength(3);
+    expect(daily.map(d => d.missionType)).toEqual(expect.arrayContaining(["BOOSTER_OPENED", "WISHLIST_VOTED"]));
     expect(await mission("WISHLIST_VOTED")).toMatchObject({ progress: 1 });
   });
 
@@ -166,7 +170,7 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
     const results = await Promise.allSettled([propose(502), propose(502)]);
     for (const r of results) expect(r.status === "rejected" && String(r.reason)).toMatch(/REDIRECT:\/wishlist$/);
     expect(await db.gameWishlist.count()).toBe(1);
-    expect(await db.missionAssignment.count({ where: { missionType: "WISHLIST_PROPOSED", progress: 1 } })).toBe(1);
+    expect(await db.missionAssignment.count({ where: { missionType: "WISHLIST_PROPOSED", scope: "WEEKLY", progress: 1 } })).toBe(1);
   });
 
   it("proposition refusée par la base (autre que doublon) : l'erreur remonte, rien n'est compté", async () => {
@@ -175,6 +179,30 @@ describe.skipIf(!TEST_DATABASE_URL)("missions wishlist : vraies actions (Postgre
     expect(String(error)).not.toContain("REDIRECT");
     expect(await db.gameWishlist.count()).toBe(0);
     expect(await db.missionAssignment.count()).toBe(0);
+  });
+
+  it("réserves du jour : une disponibilité enregistrée et deux classements font avancer les missions", async () => {
+    const dispo = await import("@/app/disponibilites/actions");
+    const tierlist = await import("@/app/tierlist/actions");
+    const form = (values: Record<string, string>) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(values)) data.set(key, value);
+      return data;
+    };
+    const games: string[] = [];
+    for (const n of [1, 2]) {
+      const game = await db.game.create({ data: { name: `Classable ${n}`, source: "IGDB", igdbId: 2000 + n, minPlayers: 2, addedById: ownerId } });
+      await db.userGame.create({ data: { userId: ownerId, gameId: game.id, owned: true } });
+      games.push(game.id);
+    }
+    expect(await dispo.addWeeklySlot(form({ dayOfWeek: "1", startTime: "20:00", endTime: "22:00" }))).toEqual({ ok: true });
+    expect(await mission("AVAILABILITY_SET")).toMatchObject({ progress: 1, status: "COMPLETED" });
+    await tierlist.setGameTierAction(form({ gameId: games[0], tier: "A" }));
+    await tierlist.setGameTierAction(form({ gameId: games[0], tier: "A" })); // même rang : ne compte pas
+    expect(await mission("TIERLIST_RANKED")).toMatchObject({ progress: 1 });
+    await tierlist.setGameTierAction(form({ gameId: games[0], tier: "B" }));
+    expect(await mission("TIERLIST_RANKED")).toMatchObject({ progress: 2, status: "COMPLETED" });
+    expect(await db.tierlistEntry.findMany({ select: { tier: true } })).toEqual([{ tier: "B" }]);
   });
 
   it("interrupteur éteint : votes et propositions enregistrés, aucune écriture de mission", async () => {

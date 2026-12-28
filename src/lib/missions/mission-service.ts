@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { cache } from "react";
 import type { MissionScope, MissionStatus, Prisma } from "@prisma/client";
+import { communityMemberUserWhere } from "@/lib/community-isolation";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
@@ -91,13 +92,14 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
  */
 async function missionContext(userId: string, communityId: string, tcgUsable: boolean): Promise<MissionContext | null> {
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
-  const [user, unvotedWishlistGames] = await Promise.all([
+  const [user, unvotedWishlistGames, libraryGames] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } }),
     scopedDb.gameWishlist.count({ where: { communityId, purchasedById: null, votes: { none: { userId } } } }),
+    communityMemberUserWhere(communityId).then(member => prisma.game.count({ where: { userGames: { some: { owned: true, user: member } } } })),
   ]);
   if (!user) return null;
   const ctx: MissionContext = {
-    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames,
+    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames, libraryGames,
   };
   if (!tcgUsable) return ctx;
   const [inventory, balances, catalogue, cardsAvailable] = await Promise.all([

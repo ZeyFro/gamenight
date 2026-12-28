@@ -95,10 +95,12 @@ const rows = (scope?: Scope) => db.missionAssignment.findMany({ where: scope ? {
   });
 
   it("première action du jour : les missions sont générées à la volée puis comptées", async () => {
-    // Ni Steam ni TCG ni jeu à voter : aucune mission du jour ; « soirée validée » et « proposer un jeu » en semaine.
+    // Ni Steam ni TCG ni jeu à voter : les réserves au jour ; « soirée validée » et « proposer un jeu » en semaine.
     const out = await record("SESSION_VALIDATED", 1);
     const all = await rows();
-    expect(all.map(r => [r.scope, r.missionType, r.progress]).sort()).toEqual([["WEEKLY", "SESSION_VALIDATED", 1], ["WEEKLY", "WISHLIST_PROPOSED", 0]]);
+    expect(all.map(r => [r.scope, r.missionType, r.progress]).sort()).toEqual([
+      ["DAILY", "AVAILABILITY_SET", 0], ["DAILY", "WISHLIST_PROPOSED", 0], ["WEEKLY", "SESSION_VALIDATED", 1], ["WEEKLY", "WISHLIST_PROPOSED", 0],
+    ]);
     expect(out.updated).toBe(1);
   });
 
@@ -143,13 +145,14 @@ const rows = (scope?: Scope) => db.missionAssignment.findMany({ where: scope ? {
 
   it("de bout en bout : missions du jour terminées par évènements, puis le coffre donne +1 booster (TCG et missions allumés)", async () => {
     vi.stubEnv("TCG_ENABLED", "true");
-    // Sans Steam, TCG allumé, avec des doublons : 2 types proposables au jour (booster ouvert, recyclage) ; « soirée validée » est hebdomadaire.
+    // Sans Steam, TCG allumé, avec des doublons : booster ouvert et recyclage au jour, plus une réserve ; « soirée validée » est hebdomadaire.
     const card = await db.card.create({ data: { code: "e2e-dup", name: "Carte", rarity: "COMMON" } });
     await db.cardInventory.create({ data: { communityId, userId, cardId: card.id, quantity: 6 } });
     const ensured = await svc.ensureMissionsForUser(userId, communityId, MONDAY, { tcgUsable: true });
     expect(ensured).toMatchObject({ ok: true });
     const daily = await db.missionAssignment.findMany({ where: { scope: "DAILY" }, orderBy: { slot: "asc" } });
-    expect(daily.map(d => d.missionType).sort()).toEqual(["BOOSTER_OPENED", "CARD_RECYCLED"]);
+    expect(daily).toHaveLength(3);
+    expect(daily.map(d => d.missionType)).toEqual(expect.arrayContaining(["BOOSTER_OPENED", "CARD_RECYCLED"]));
     expect((await svc.claimDailyChest(userId, communityId, MONDAY, { tcgUsable: true })).ok).toBe(false);
     for (const mission of daily) await record(mission.missionType, mission.target);
     expect((await db.missionAssignment.findMany({ where: { scope: "DAILY" } })).every(r => r.status === "COMPLETED")).toBe(true);

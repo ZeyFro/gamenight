@@ -3,7 +3,7 @@ import { EMPTY_MISSION_CONTEXT, MISSION_TYPES, eligibleMissionTypes, getMissionT
 import { drawMissions, drawTarget, missionCountForScope, pickWeighted } from "./generation-rules";
 import { missionPeriodKey } from "./rules";
 
-const ALL = { steamShared: true, tcgUsable: true, cardsAvailable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5 };
+const ALL = { steamShared: true, tcgUsable: true, cardsAvailable: true, recyclableCopies: 30, canCraft: true, canTrade: true, unvotedWishlistGames: 5, libraryGames: 5 };
 const NONE = EMPTY_MISSION_CONTEXT;
 
 /** Générateur déterministe (LCG) : mêmes graines → mêmes suites. */
@@ -80,18 +80,34 @@ describe("missions : tirage pondéré pur", () => {
     expect(drawMissions("WEEKLY", ALL, seeded(42))).toEqual(drawMissions("WEEKLY", ALL, seeded(42)));
   });
 
-  it("peu de types éligibles : moins de 3 missions, jamais d'invention (sans Steam ni TCG ni jeu à voter : 0 du jour, 2 de la semaine)", () => {
-    expect(drawMissions("DAILY", NONE, seeded(1))).toEqual([]);
-    expect(drawMissions("WEEKLY", NONE, seeded(1)).map(d => d.missionType).sort()).toEqual(["SESSION_VALIDATED", "WISHLIST_PROPOSED"]);
-    const steamOnly = drawMissions("DAILY", { ...NONE, steamShared: true }, seeded(1));
-    expect(steamOnly.map(d => d.missionType)).toEqual(["STEAM_PLAY_MINUTES"]);
+  it("cartes éteintes, sans Steam ni jeu à voter : trois missions du jour quand même, avec les réserves", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const daily = drawMissions("DAILY", { ...NONE, libraryGames: 2 }, seeded(seed));
+      expect(daily.map(d => d.missionType).sort()).toEqual(["AVAILABILITY_SET", "TIERLIST_RANKED", "WISHLIST_PROPOSED"]);
+      expect(daily.map(d => d.slot)).toEqual([0, 1, 2]);
+    }
   });
 
-  it("simulation : sur 5 000 tirages du jour, jamais « soirée validée », « partie avec des potes » ni « proposer un jeu », quel que soit le profil", () => {
+  it("les réserves ne prennent que les places libres : les autres types passent toujours devant", () => {
+    const reserves = ["AVAILABILITY_SET", "TIERLIST_RANKED", "WISHLIST_PROPOSED"];
+    for (let seed = 1; seed <= 100; seed++) {
+      const steamOnly = drawMissions("DAILY", { ...NONE, steamShared: true, libraryGames: 2 }, seeded(seed)).map(d => d.missionType);
+      expect(steamOnly[0]).toBe("STEAM_PLAY_MINUTES");
+      expect(steamOnly).toHaveLength(3);
+      for (const d of drawMissions("DAILY", ALL, seeded(seed))) expect(reserves).not.toContain(d.missionType);
+    }
+  });
+
+  it("bibliothèque vide : la tierlist est impossible, on accepte 2 missions ; la semaine reste inchangée", () => {
+    expect(drawMissions("DAILY", NONE, seeded(1)).map(d => d.missionType).sort()).toEqual(["AVAILABILITY_SET", "WISHLIST_PROPOSED"]);
+    expect(drawMissions("WEEKLY", NONE, seeded(1)).map(d => d.missionType).sort()).toEqual(["SESSION_VALIDATED", "WISHLIST_PROPOSED"]);
+  });
+
+  it("simulation : sur 5 000 tirages du jour, jamais « soirée validée » ni « partie avec des potes », quel que soit le profil", () => {
     const profiles = [NONE, { ...NONE, steamShared: true }, { ...NONE, tcgUsable: true, cardsAvailable: true, recyclableCopies: 9 }, ALL];
     for (const ctx of profiles) {
       for (let seed = 1; seed <= 1250; seed++) {
-        for (const d of drawMissions("DAILY", ctx, seeded(seed))) expect(["SESSION_VALIDATED", "STEAM_PARTY", "WISHLIST_PROPOSED"]).not.toContain(d.missionType);
+        for (const d of drawMissions("DAILY", ctx, seeded(seed))) expect(["SESSION_VALIDATED", "STEAM_PARTY"]).not.toContain(d.missionType);
       }
     }
   });
@@ -120,24 +136,18 @@ describe("missions : tirage pondéré pur", () => {
     expect(first / N).toBeLessThan(0.26);
   });
 
-  it("nombre de missions du jour par profil, TCG allumé (tableau de docs/MISSIONS_MOTEUR.md)", () => {
-    const table = [
-      { steam: false, copies: 0, games: 0, missions: 1 },
-      { steam: false, copies: 0, games: 2, missions: 2 },
-      { steam: false, copies: 2, games: 0, missions: 2 },
-      { steam: false, copies: 2, games: 2, missions: 3 },
-      { steam: true, copies: 0, games: 0, missions: 2 },
-      { steam: true, copies: 0, games: 2, missions: 3 },
-      { steam: true, copies: 2, games: 0, missions: 3 },
-      { steam: true, copies: 2, games: 2, missions: 3 },
-    ];
-    for (const row of table) {
-      const ctx = { ...NONE, tcgUsable: true, cardsAvailable: true, steamShared: row.steam, recyclableCopies: row.copies, unvotedWishlistGames: row.games };
-      for (let seed = 1; seed <= 100; seed++) {
-        const daily = drawMissions("DAILY", ctx, seeded(seed));
-        expect(daily).toHaveLength(row.missions);
-        if (row.games < 2) expect(daily.map(d => d.missionType)).not.toContain("WISHLIST_VOTED");
-        expect(drawMissions("WEEKLY", ctx, seeded(seed))).toHaveLength(3);
+  it("trois missions du jour pour chaque profil, cartes allumées ou éteintes (docs/MISSIONS_MOTEUR.md)", () => {
+    for (const tcgUsable of [false, true]) {
+      for (const steamShared of [false, true]) {
+        for (const unvotedWishlistGames of [0, 2]) {
+          const ctx = { ...NONE, tcgUsable, cardsAvailable: tcgUsable, steamShared, unvotedWishlistGames, libraryGames: 2 };
+          for (let seed = 1; seed <= 50; seed++) {
+            const daily = drawMissions("DAILY", ctx, seeded(seed));
+            expect(daily).toHaveLength(3);
+            expect(new Set(daily.map(d => d.missionType)).size).toBe(3);
+            if (unvotedWishlistGames < 2) expect(daily.map(d => d.missionType)).not.toContain("WISHLIST_VOTED");
+          }
+        }
       }
     }
   });
