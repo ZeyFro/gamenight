@@ -87,7 +87,7 @@ export default [
       await db.missionAssignment.updateMany({ where: { status: "COMPLETED" }, data: { status: "ACTIVE", completedAt: null } });
       await db.towerChallengeAttempt.updateMany({ where: { status: "APPROVED" }, data: { rewardedAt: new Date(Date.now() - 60 * 86_400_000) } });
       await db.xpEvent.updateMany({ where: { reason: { in: ["STEAM_PLAY", "SESSION_VALIDATED_BONUS"] } }, data: { createdAt: new Date(Date.now() - 60 * 86_400_000) } });
-      await db.factionWar.updateMany({ where: { closedAt: null }, data: { countsFrom: new Date(Date.now() - 3 * 86_400_000), startAt: new Date(Date.now() - 3 * 86_400_000) } });
+      await db.factionWar.updateMany({ where: { closedAt: null }, data: { countsFrom: new Date(Date.now() - 3 * 86_400_000) } });
       const p = await a.aller("perle", "/factions");
       verifier(/Aucune famille n’est encore en lice/.test(await texte(p)), "une famille est en lice sans aucun point");
       const communityId = await serveur();
