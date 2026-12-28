@@ -33,6 +33,8 @@ export interface MissionContext {
   canTrade: boolean;
   /** Jeux de la wishlist de la communauté encore votables (pas achetés) et SANS vote du joueur. Indépendant de Steam et du TCG. */
   unvotedWishlistGames: number;
+  /** Mini-jeux ouverts ET quiz du jour pas encore fini par le joueur. Indépendant de Steam et du TCG. */
+  quizOpen?: boolean;
 }
 
 /** Contexte « joueur sans rien » (Steam non partagé, TCG inutilisable) : base des tests et des profils. */
@@ -162,6 +164,15 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { DAILY: 3 },
     signal: "Wishlist vote créé (voteWishlistAction)",
     eligible: canVoteWishlist,
+  },
+  {
+    id: "QUIZ_FINISHED",
+    unitSingular: "quiz du jour", unitPlural: "quiz du jour", template: "Finir {n}",
+    // Mission DU JOUR seulement : sans les cartes, il n'y avait pas trois types possibles. Le score ne compte pas.
+    targets: { DAILY: { min: 1, max: 1, step: 1 } },
+    weights: { DAILY: 3 },
+    signal: "J01 dernière réponse du quiz (answerQuiz)",
+    eligible: ctx => Boolean(ctx.quizOpen),
   },
   {
     id: "WISHLIST_PROPOSED",
