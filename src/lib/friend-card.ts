@@ -6,6 +6,7 @@ import { friendPairKey } from "@/lib/friends-rules";
 import { FRIEND_TIERS, friendTierIndex, isFriendCardEnabled, sharedEveningDays } from "@/lib/friend-card-rules";
 import { isProfileCustomizationEnabled } from "@/lib/profile-cosmetics";
 import { isReadOnlyMode } from "@/lib/read-only";
+import { discordPartyDays } from "@/lib/discord-play";
 
 export type FriendCardData = {
   evenings: number;
@@ -42,7 +43,11 @@ export async function loadFriendCard(viewerId: string, friendId: string, now: Da
       where: { userId },
       select: { sessionId: true, gameId: true, sessionDate: true, createdAt: true, session: { select: { date: true } } },
     })).map((row) => ({ sessionId: row.sessionId, gameId: row.gameId, at: row.sessionDate ?? row.session?.date ?? null, enteredAt: row.createdAt }));
-  const days = sharedEveningDays(await read(viewerId), await read(friendId));
+  // R12 : une partie vocale Discord compte comme un jour ensemble ; un jour ne compte qu'une fois, soirée ou pas.
+  const days = [...new Set([
+    ...sharedEveningDays(await read(viewerId), await read(friendId)),
+    ...await discordPartyDays(communityId, viewerId, friendId),
+  ])].sort();
 
   const tierIndex = friendTierIndex(days.length);
   const titles = isProfileCustomizationEnabled();

@@ -6,3 +6,5 @@
 -- utilise ADD VALUE IF NOT EXISTS, donc elle se rejoue sans erreur.
 DROP TABLE "SteamPlayDay";
 ALTER TABLE "User" DROP COLUMN "steamPlayXpEnabled";
+-- R12 (20261228100000_discord_play) a ajouté deux colonnes à "SteamPlayDay" : les recréer après avoir rejoué la migration.
+-- puis : ALTER TABLE "SteamPlayDay" ADD COLUMN "steamSpans" JSONB NOT NULL DEFAULT '[]', ADD COLUMN "discordSpans" JSONB NOT NULL DEFAULT '[]';
