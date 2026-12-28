@@ -27,6 +27,29 @@ describe("garde du trafic du serveur maison", () => {
     expect((await ask()).status).toBe(200);
   });
 
+  it("compte à part les fichiers, bien moins coûteux que les pages", async () => {
+    const { ask } = await start({ maxPerVisitor: 1, maxFiles: 2 });
+    expect((await ask("/")).status).toBe(200);
+    expect((await ask("/sessions")).status).toBe(429);
+    expect([(await ask("/_next/static/a.js")).status, (await ask("/media/banners/u/1.jpg")).status, (await ask("/favicon.ico")).status]).toEqual([200, 200, 429]);
+  });
+
+  it("arrête une rafale simultanée d'un visiteur, un autre passe", async () => {
+    const waiting: (() => void)[] = [];
+    const { ask } = await start({ maxActivePerVisitor: 1 }, vi.fn((_req, res) => { waiting.push(() => res.end("page")); }));
+    const first = ask();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    expect((await ask()).status).toBe(429);
+    const other = ask("/", "203.0.113.2");
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    for (const end of waiting) end();
+    expect([(await first).status, (await other).status]).toEqual([200, 200]);
+    const again = ask();
+    await vi.waitFor(() => expect(waiting).toHaveLength(3));
+    waiting[2]();
+    expect((await again).status).toBe(200);
+  });
+
   it("ne limite jamais les tâches du serveur, la santé ni Discord", async () => {
     const { ask } = await start({ maxPerVisitor: 0, maxActive: 0 });
     for (const path of ["/api/health", "/api/discord/interactions?x=1"]) expect((await ask(path)).status).toBe(200);

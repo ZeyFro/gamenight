@@ -138,4 +138,6 @@ Lignes du cahier vérifiées ; elles ne comptent pas dans le compteur ci-dessus.
 - Partage Steam activé d'office par la tâche `steam-library-sync` (#1313) : 4 comptes allumés à 20 h 15 en production, les 2 refus respectés.
 - Serveur maison : 22 minuteurs installés, muets jusqu'à la bascule (H02) ; `GAMENIGHT_PROCESSES=4` (#1314) pour H01.
 - Familles de test retirées de The Tower.
+- Images des membres gardées sur le serveur maison, sans jeton Vercel (#1316) : écriture, affichage et sauvegarde vérifiés sur le serveur à 22 h 28 ; aucune image à recopier (0 en production).
+- Garde contre les rafales et les robots sur le serveur maison (#1317), réglages Cloudflare à poser à la bascule : [PROTECTION_ATTAQUES.md](PROTECTION_ATTAQUES.md).
 - Reste : clés et bascule (H02, H03, H05, R03, R12), cartes (T01 à T08, T10, V03, S01, J01), annonce des nouveautés après la bascule (V01), validation des objets du profil (V05), puis J02 et L01.
