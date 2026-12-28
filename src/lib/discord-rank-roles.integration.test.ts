@@ -285,6 +285,15 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — rang et grade sur Dis
     expect(await db.notificationEvent.count()).toBe(0);
   });
 
+  it("aperçu : Discord demande d'attendre un instant, tous les membres sont lus quand même", async () => {
+    const parsed = (await import("./discord-rank-roles-rules")).readRankRolesConfig(GUILD);
+    if (parsed.status !== "ok") throw new Error("correspondance attendue");
+    fetchMock.mockImplementationOnce(async () => json({ message: "rate limited", retry_after: 0.05, global: false }, 429));
+    const preview = await lib.previewRankRoles({ communityId, guildId: GUILD, config: parsed.config, intent: "sync", after: null });
+    expect(preview.limited).toBe(false);
+    expect(preview.members.map((member) => member.state)).toEqual(["read", "read"]);
+  });
+
   it("aperçu : distingue l'attente demandée par Discord d'un vrai refus, et signale une pose jamais confirmée", async () => {
     const parsed = (await import("./discord-rank-roles-rules")).readRankRolesConfig(GUILD);
     if (parsed.status !== "ok") throw new Error("correspondance attendue");

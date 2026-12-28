@@ -133,6 +133,17 @@ const lotOf = (targets: RankRoleTarget[], after: string | null) => {
   return { lot, next: rest.length > lot.length ? lot[lot.length - 1].userId : null };
 };
 
+/** Lit un membre ; si Discord demande d'attendre, attend le délai annoncé puis réessaie, tant que le budget le permet. */
+async function readMemberRoles(input: { guildId: string; userId: string; deadline: Date }) {
+  for (;;) {
+    const read = await getGuildMemberRoles(input);
+    if (read.ok || read.kind !== "rate_limited") return read;
+    const wait = (read.retryAfterMs ?? 1_000) + 100;
+    if (Date.now() + wait >= input.deadline.getTime()) return read;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
+
 /** Aperçu d'un lot : lit les vrais rôles de chaque membre et dit ce qui changerait. N'écrit rien, dans aucun mode. */
 export async function previewRankRoles(input: { communityId: string; guildId: string; config: RankRolesConfig | null; intent: RankRoleIntent; after: string | null }) {
   const { targets, unreachable } = await loadRankRoleTargets(input.communityId);
@@ -145,7 +156,7 @@ export async function previewRankRoles(input: { communityId: string; guildId: st
     members.push(...await Promise.all(lot.slice(index, index + PARALLEL_READS).map(async (target): Promise<MemberPreview> => {
       const base = { userId: target.userId, name: target.name, hidden: target.hidden, former: !target.hidden && !target.standing, add: [], remove: [], foreign: [], unconfirmed: [] };
       if (limited) return { ...base, state: "unreadable" };
-      const read = await getGuildMemberRoles({ guildId: input.guildId, userId: target.discordId, deadline });
+      const read = await readMemberRoles({ guildId: input.guildId, userId: target.discordId, deadline });
       if (!read.ok) {
         if (read.kind === "rate_limited") limited = true;
         return { ...base, state: read.kind === "not_found" ? "left" : "unreadable" };
