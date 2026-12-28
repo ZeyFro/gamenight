@@ -29,8 +29,16 @@ describe("catalogue des missions", () => {
     expect(errors.some(e => e.includes("doivent aller ensemble"))).toBe(true);
   });
 
-  it("n'utilise que les signaux existants annoncés (R01, R02, R04, T04, T05, wishlist, disponibilités, tierlist)", () => {
-    for (const def of MISSION_TYPES) expect(def.signal).toMatch(/^(R01|R02|R04|T04|T05|Wishlist|Disponibilités|Tierlist) /);
+  it("n'utilise que les signaux existants annoncés (R01, R02, R04, T04, T05, wishlist, J01, disponibilités, tierlist)", () => {
+    for (const def of MISSION_TYPES) expect(def.signal).toMatch(/^(R01|R02|R04|T04|T05|Wishlist|J01|Disponibilités|Tierlist) /);
+  });
+
+  it("sans aucune carte : Steam, wishlist et quiz donnent les trois missions du jour", () => {
+    const ctx = { ...NONE, steamShared: true, unvotedWishlistGames: 2, quizOpen: true };
+    expect(ids(eligibleMissionTypes("DAILY", ctx).filter(def => !def.reserve))).toEqual(["STEAM_PLAY_MINUTES", "WISHLIST_VOTED", "QUIZ_FINISHED"]);
+    expect(ids(eligibleMissionTypes("DAILY", { ...ctx, quizOpen: false }))).not.toContain("QUIZ_FINISHED");
+    expect(ids(eligibleMissionTypes("WEEKLY", ctx))).not.toContain("QUIZ_FINISHED");
+    expect(missionLabel(getMissionType("QUIZ_FINISHED")!, 1)).toBe("Finir 1 quiz du jour");
   });
 
   it("chaque cible tirable reste dans [min, max]", () => {

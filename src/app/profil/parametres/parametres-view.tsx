@@ -7,10 +7,13 @@ import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { steamPrivacySettingsUrl } from "@/lib/steam";
 import { reimportSteamLibrary } from "@/app/actions";
 import { resyncSteamFamilyAction } from "@/app/profil/family-import-actions";
-import { toggleSoundEnabled, toggleSteamPlayXp, updateNotificationPreferenceAction } from "@/app/profil/actions";
+import { toggleDiscordPlay, toggleSoundEnabled, toggleSteamPlayXp, updateNotificationPreferenceAction } from "@/app/profil/actions";
 import { createTagAction, toggleUserTagAction } from "@/app/tags-actions";
 import { prisma } from "@/lib/prisma";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { isDiscordPlayEnabled, isDiscordVoicePartyEnabled } from "@/lib/discord-play-rules";
+import { DiscordPlayCard } from "@/components/DiscordPlayCard";
+import { myVoiceEvenings } from "@/lib/discord-play";
 import { tagColor } from "@/lib/tags";
 import { formatDurationFr, nowMs } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
@@ -335,12 +338,12 @@ export async function ParametresView({ params, group }: { params: ParametresPara
               Ce réglage unique contrôle tout ce que GameNight lit sur ton activité Steam : « En jeu maintenant » et ta dernière activité sur la page des potes, l’XP de ton temps de jeu (tes 3 premières heures par jour comptent à 100 % et les 3 suivantes à 50 %, avec un bonus quand deux potes qui partagent aussi leur activité jouent au même jeu), la validation automatique des défis Tower mesurés par Steam, et la resynchronisation périodique de ta bibliothèque.
             </p>
             <p className="text-sm text-muted">
-              Désactivé par défaut : sans ce réglage, GameNight ne lit plus ton activité Steam en arrière-plan, ne l’affiche pas aux autres et ne s’en sert pas pour l’XP ; tes défis Tower passent alors par une preuve et un vote, et ta bibliothèque ne se met à jour que quand tu cliques sur « Réimporter ma bibliothèque Steam ». Tes détails de jeu Steam doivent être publics pour l’activer. Tu peux l’arrêter à tout moment ; l’XP déjà gagnée est conservée.
+              Activé par défaut une fois Steam lié : une fenêtre te prévient et tu peux refuser en un clic. Sans ce réglage, GameNight ne lit plus ton activité Steam en arrière-plan, ne l’affiche pas aux autres et ne s’en sert pas pour l’XP ; tes défis Tower passent alors par une preuve et un vote, et ta bibliothèque ne se met à jour que quand tu cliques sur « Réimporter ma bibliothèque Steam ». Tes détails de jeu Steam doivent être publics pour l’activer. Tu peux l’arrêter à tout moment ; l’XP déjà gagnée est conservée.
             </p>
             {!isSteamPlayXpEnabled() && (
               <p className="text-xs text-faint">L’XP Steam n’est pas encore ouverte : le réglage s’applique déjà à tout le reste, mais ne rapporte pas d’XP pour l’instant.</p>
             )}
-            {!user.steamId64 || !user.steamPublic ? (
+            {!user.steamPlayXpEnabled && (!user.steamId64 || !user.steamPublic) ? (
               <>
                 <Button type="button" variant="secondary" disabled fullWidthOnMobile>
                   Partager mon activité Steam
@@ -362,6 +365,19 @@ export async function ParametresView({ params, group }: { params: ParametresPara
           </div>
         </Card>
       </StaggerItem>
+
+      {/* Même interrupteur éteint, un accord déjà donné doit pouvoir être retiré. */}
+      {(isDiscordPlayEnabled() || user.discordPlayEnabled) && (
+        <StaggerItem>
+          <DiscordPlayCard
+            consented={user.discordPlayEnabled}
+            open={isDiscordPlayEnabled()}
+            voice={isDiscordVoicePartyEnabled()}
+            evenings={user.discordPlayEnabled ? await myVoiceEvenings(user.id) : []}
+            action={toggleDiscordPlay}
+          />
+        </StaggerItem>
+      )}
 
       <StaggerItem>
         <Card className="flex flex-col gap-4">

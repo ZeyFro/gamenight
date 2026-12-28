@@ -156,6 +156,9 @@ model User {
   // R06 : fenêtre « Partager mon activité » (STEAM_SHARE_PROMPT_ENABLED). Montrée une fois ; un refus n'est plus redemandé.
   steamSharePromptShownAt  DateTime?
   steamShareRefusedAt      DateTime?
+  // R12 : accord SÉPARÉ pour lire le jeu affiché sur Discord (réglage de compte, éteint par défaut, /profil/parametres).
+  discordPlayEnabled       Boolean   @default(false)
+  discordPlayConsentedAt   DateTime?
   preferredGameCategories  String[]  @default([])
   refusedGameCategories    String[]  @default([])
   gameRefusals             UserGameRefusal[]
@@ -250,6 +253,9 @@ model User {
   createdSessions       Session[]
   xpEvents              XpEvent[]
   steamPlayDays         SteamPlayDay[]
+  discordPlayIntervals  DiscordPlayInterval[]
+  discordVoiceEntries   DiscordVoiceMember[]
+  partyMissionClaims    PartyMissionClaim[]
   cardInventories       CardInventory[]
   boosterBalances       BoosterBalance[]
   boosterLedger         BoosterLedger[]
@@ -452,6 +458,7 @@ model Game {
   epitaphs CommunityGameEpitaph[]
   userLevels UserGameLevel[]
   discordActivityGameVotes DiscordActivityGameVote[]
+  discordGameNames DiscordGameName[]
   // Relevé de préparation déclaré, indépendant des prix Steam consultés.
   preparationCost       String? @db.VarChar(10)
   preparationPrice      String? @db.VarChar(120)
@@ -1422,11 +1429,99 @@ model SteamPlayDay {
   // Dernier écart cumulé playtime_forever - base (minutes) ; null = jamais recoupé = rien n'est payé.
   playtimeDeltaMinutes Int?
   playtimeCheckedAt DateTime?
+  // R12 : périodes comptées, en minutes depuis l'époque Unix ([[début, fin], ...]), pour ne jamais payer deux fois le même temps.
+  steamSpans        Json      @default("[]")
+  discordSpans      Json      @default("[]")
   createdAt         DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([communityId, userId, dayKey])
+  @@index([dayKey])
+}
+
+// R12 : jeu affiché sur Discord par un membre qui a donné son accord. Jeu, début et fin seulement. Purgé à 30 jours.
+model DiscordPlayInterval {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  gameName    String   @db.VarChar(128)
+  startedAt   DateTime
+  endedAt     DateTime
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId, gameName, startedAt])
+  @@index([communityId, userId, endedAt])
+  @@index([userId])
+  @@index([endedAt])
+}
+
+enum DiscordGameNameStatus {
+  PENDING
+  APPROVED
+  IGNORED
+}
+
+// R12 : correspondance entre un nom de jeu affiché par Discord (normalisé) et le catalogue. Aucune donnée de personne.
+model DiscordGameName {
+  nameKey   String                @id @db.VarChar(128)
+  name      String                @db.VarChar(128)
+  gameId    String?
+  status    DiscordGameNameStatus @default(PENDING)
+  createdAt DateTime              @default(now())
+
+  game Game? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+// R03 hors soirée : un morceau de « soirée vocale » Discord. `gameName` renseigné = partie (même salon, même jeu, 2 membres ou
+// plus, 15 minutes) ; nul = « en vocal ensemble », chacun son jeu. Les morceaux d'une même soirée partagent `eveningId`.
+// Aucun salon, aucun son. Purgé à 365 jours.
+model DiscordVoiceEntry {
+  id          String   @id @default(cuid())
+  communityId String
+  eveningId   String
+  gameName    String?  @db.VarChar(128)
+  startedAt   DateTime
+  endedAt     DateTime
+
+  community Community            @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  members   DiscordVoiceMember[]
+
+  @@index([communityId, endedAt])
+  @@index([eveningId])
+  @@index([endedAt])
+}
+
+model DiscordVoiceMember {
+  communityId String
+  entryId     String
+  userId      String
+
+  entry     DiscordVoiceEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community         @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, userId])
+  @@index([communityId, userId])
+  @@index([userId])
+}
+
+// Une partie « avec des potes » déjà comptée dans les missions (Steam ou vocal Discord) : une fois par joueur, jeu et jour.
+model PartyMissionClaim {
+  communityId String
+  userId      String
+  dayKey      String @db.VarChar(10)
+  gameKey     String @db.VarChar(64)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId, dayKey, gameKey])
+  @@index([userId])
   @@index([dayKey])
 }
 
@@ -3245,6 +3340,10 @@ enum CommunityChannelCategory {
 }
 
 model Community {
+  discordPlayIntervals DiscordPlayInterval[]
+  discordVoiceEntries  DiscordVoiceEntry[]
+  discordVoiceMembers  DiscordVoiceMember[]
+  partyMissionClaims   PartyMissionClaim[]
   gamePingOptIns GamePingOptIn[]
   teamApplications TeamApplication[]
   profileEntitlements ProfileEntitlement[]

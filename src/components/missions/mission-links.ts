@@ -16,6 +16,7 @@ const LINKS: Readonly<Record<string, MissionLink>> = {
   WISHLIST_PROPOSED: { href: "/wishlist", label: "Proposer un jeu" },
   AVAILABILITY_SET: { href: "/disponibilites", label: "Mes disponibilités" },
   TIERLIST_RANKED: { href: "/tierlist", label: "Classer des jeux" },
+  QUIZ_FINISHED: { href: "/mini-jeux/quiz", label: "Faire le quiz" },
 };
 
 /** Une mission « booster » tirée avant la fermeture du jeu de cartes ne doit pas mener à une page fermée. */

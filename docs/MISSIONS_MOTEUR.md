@@ -32,6 +32,7 @@ Backend seul : aucune page, route ni cron. Interrupteur `MISSIONS_ENABLED` (éte
 | `CARD_TRADED` Réaliser N échange | — | 2 · 1 | TCG utilisable ET au moins un ami ACCEPTED membre actif de la communauté ET au moins un doublon échangeable (non exclusif) |
 | `WISHLIST_VOTED` Voter pour N jeux de la wishlist | 3 · 2 | — | au moins 2 jeux de la wishlist votables sans vote du joueur (ni Steam ni TCG requis) |
 | `WISHLIST_PROPOSED` Proposer N jeu à la wishlist | réserve 1 · 1 | 3 · 1 | toujours |
+| `QUIZ_FINISHED` Finir le quiz du jour | 3 · 1 | — | mini-jeux ouverts et quiz du jour pas encore fini |
 | `AVAILABILITY_SET` Indiquer N disponibilité | réserve 3 · 1 | — | toujours |
 | `TIERLIST_RANKED` Classer N jeux dans sa tierlist | réserve 3 · 2 | — | au moins 2 jeux dans la bibliothèque commune |
 

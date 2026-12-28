@@ -22,12 +22,8 @@ case "$1" in
   inspect) cat "$e/running" ;;
   tag) image "$2" > "$e/\${3#*:}" ;;
   builder)
-    # Un Docker ancien ne connaît pas --max-used-space : il le refuse et ne l'affiche pas dans son aide.
-    if [ "$3" = --help ]; then
-      [ -f "$e/docker-ancien" ] && echo "--keep-storage" || echo "--max-used-space"
-    else
-      [ ! -f "$e/docker-ancien" ] || [[ "$*" != *--max-used-space* ]] || { echo "unknown flag: --max-used-space" >&2; exit 125; }
-    fi ;;
+    # Un Docker ancien refuse --max-used-space.
+    [ ! -f "$e/docker-ancien" ] || [[ "$*" != *--max-used-space* ]] || { echo "unknown flag: --max-used-space" >&2; exit 125; } ;;
   compose)
     shift 3
     case "$*" in

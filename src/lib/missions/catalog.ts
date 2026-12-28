@@ -19,6 +19,8 @@ export const WEEKLY_MISSION_COUNT = 3;
 export interface MissionContext {
   /** Le joueur a lié Steam ET activé le partage (`sharesSteamActivity`, src/lib/steam-privacy.ts). */
   steamShared: boolean;
+  /** R12 : accord « jeu affiché sur Discord » donné et parties vocales ouvertes (autre voie vers « avec des potes »). */
+  discordParty?: boolean;
   /** Le TCG est utilisable (`isTcgEnabled()`, src/lib/tcg/config.ts, évalué par l'appelant). */
   tcgUsable: boolean;
   /** Au moins une carte peut sortir d'un booster (`hasDrawableCard`) : sinon « Ouvrir un booster » serait impossible. */
@@ -33,6 +35,8 @@ export interface MissionContext {
   unvotedWishlistGames: number;
   /** Jeux de la bibliothèque commune de la communauté (au moins un membre actif les possède) : ce que la tierlist propose de classer. */
   libraryGames: number;
+  /** Mini-jeux ouverts ET quiz du jour pas encore fini par le joueur. Indépendant de Steam et du TCG. */
+  quizOpen?: boolean;
 }
 
 /** Contexte « joueur sans rien » (Steam non partagé, TCG inutilisable) : base des tests et des profils. */
@@ -104,7 +108,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { WEEKLY: 3 },
     // R02 : `detectParties` (steam-play-xp-rules.ts) → crédit de partie dans steam-play-xp.ts ; PR4 incrémente à chaque partie créditée.
     signal: "R02 partie détectée (detectParties)",
-    eligible: needsSteam,
+    eligible: (ctx) => ctx.steamShared || Boolean(ctx.discordParty),
   },
   {
     id: "SESSION_VALIDATED",
@@ -164,6 +168,15 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { DAILY: 3 },
     signal: "Wishlist vote créé (voteWishlistAction)",
     eligible: canVoteWishlist,
+  },
+  {
+    id: "QUIZ_FINISHED",
+    unitSingular: "quiz du jour", unitPlural: "quiz du jour", template: "Finir {n}",
+    // Mission DU JOUR seulement : sans les cartes, il n'y avait pas trois types possibles. Le score ne compte pas.
+    targets: { DAILY: { min: 1, max: 1, step: 1 } },
+    weights: { DAILY: 3 },
+    signal: "J01 dernière réponse du quiz (answerQuiz)",
+    eligible: ctx => Boolean(ctx.quizOpen),
   },
   {
     id: "WISHLIST_PROPOSED",
