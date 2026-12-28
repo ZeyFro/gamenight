@@ -1,5 +1,5 @@
 // Vrais boutons « Se connecter avec Discord » et « Lier mon compte Steam », contre les faux services, et création de tournois par formulaire.
-import { allume, BASE, db, egal, id, jusqua, messages, sansAccueil, texte, verifier } from "../commun.mjs";
+import { BASE, db, egal, id, jusqua, messages, sansAccueil, texte, verifier } from "../commun.mjs";
 
 const connecter = async (a, cle, discordId) => {
   const p = await a.page(cle, { fauxServices: true });
@@ -63,11 +63,11 @@ export default [
       await p.waitForLoadState("networkidle").catch(() => {});
       return p;
     };
-    await a.etape("un nouveau membre lie son compte : jeux importés, partage selon l'interrupteur", async () => {
+    await a.etape("un nouveau membre lie son compte : jeux importés, partage éteint", async () => {
       const p = await lier("neuf", "76561190000000013");
       verifier((await texte(p)).includes("Bibliothèque Steam importée"), "message d'import absent");
       const u = await db.user.findUniqueOrThrow({ where: { id: id("neuf") } }), jeux = await db.userGame.count({ where: { userId: id("neuf") } });
-      egal([u.steamId64, u.steamPlayXpEnabled], ["76561190000000013", allume("STEAM_SHARE_PROMPT_ENABLED")], "compte lié et partage");
+      egal([u.steamId64, u.steamPlayXpEnabled], ["76561190000000013", false], "compte lié et partage");
       verifier(jeux > 0, "aucun jeu importé");
       egal(await db.xpEvent.count({ where: { userId: id("neuf"), reason: "STEAM_LINK_FIRST" } }), 1, "XP de première liaison");
       return `${jeux} jeux`;

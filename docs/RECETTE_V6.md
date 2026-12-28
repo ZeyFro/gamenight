@@ -295,7 +295,7 @@ Pour gagner du temps : le vote de R04 fait souvent avancer une mission (R08), le
 2. Clique sur « Partager mon activité Steam ». Le texte doit commencer par « Activé : ton activité Steam est partagée ».
 3. Clique sur « Ne plus partager mon activité Steam ».
 
-**Résultat attendu :** Le bouton revient à « Partager mon activité Steam ». Pour un nouveau compte, le partage est éteint au départ (avec `STEAM_SHARE_PROMPT_ENABLED`, la liaison Steam l'active et une information l'annonce).
+**Résultat attendu :** Le bouton revient à « Partager mon activité Steam ». Pour un compte qui vient de lier Steam, le partage s'allume quand la fenêtre « Ton activité Steam est partagée » s'ouvre ; « Ne pas partager » le coupe pour de bon.
 
 **⚠️ Vraies données ou vrais messages :** Change ton vrai réglage. Remets-le comme tu le veux à la fin.
 

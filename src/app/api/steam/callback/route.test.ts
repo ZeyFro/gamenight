@@ -9,7 +9,6 @@ const {
   awardXp,
   userFindUnique,
   userUpdate,
-  userUpdateMany,
 } = vi.hoisted(() => ({
   getValidSession: vi.fn(),
   verifySteamOpenId: vi.fn(),
@@ -17,7 +16,6 @@ const {
   awardXp: vi.fn(),
   userFindUnique: vi.fn(),
   userUpdate: vi.fn(),
-  userUpdateMany: vi.fn(),
 }));
 
 vi.mock("@/lib/valid-session", () => ({ getValidSession }));
@@ -25,10 +23,9 @@ vi.mock("@/lib/steam", () => ({ verifySteamOpenId, importSteamLibrary }));
 vi.mock("@/lib/xp-actions", () => ({ awardXp }));
 vi.mock("@/lib/community-stats", () => ({ writeCommunityIdForUser: vi.fn(async () => "community-active") }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { user: { findUnique: userFindUnique, update: userUpdate, updateMany: userUpdateMany } },
+  prisma: { user: { findUnique: userFindUnique, update: userUpdate } },
 }));
 
-import { STEAM_SHARE_NEVER_CUT_WHERE } from "@/lib/steam-share-prompt";
 import { GET } from "./route";
 
 /**
@@ -87,7 +84,7 @@ describe("GET /api/steam/callback", () => {
     expect(awardXp).toHaveBeenCalledWith("user-1", "community-active", "STEAM_LINK_FIRST", "user-1", expect.any(Number));
   });
 
-  it("R06 : lier Steam active le partage, seulement interrupteur allumé et jamais après un refus ou une coupure", async () => {
+  it("R06 : une nouvelle liaison repose la question seulement si l'interrupteur est allumé", async () => {
     getValidSession.mockResolvedValue({ user: { discordId: "user-1" } });
     verifySteamOpenId.mockResolvedValue("76561197960287930");
     userFindUnique.mockResolvedValue({ id: "user-1", steamId64: null });
@@ -96,16 +93,12 @@ describe("GET /api/steam/callback", () => {
 
     await GET(withCookie(URL_OK, "abc"));
     expect(userUpdate.mock.calls[0][0].data).toEqual({ steamId64: "76561197960287930" });
-    expect(userUpdateMany).not.toHaveBeenCalled();
 
     vi.stubEnv("STEAM_SHARE_PROMPT_ENABLED", "true");
     vi.stubEnv("STEAM_API_KEY", "factice");
     await GET(withCookie(URL_OK, "abc"));
     vi.unstubAllEnvs();
-    expect(userUpdateMany).toHaveBeenCalledWith({
-      where: { id: "user-1", ...STEAM_SHARE_NEVER_CUT_WHERE },
-      data: { steamPlayXpEnabled: true },
-    });
+    expect(userUpdate.mock.calls[1][0].data).toEqual({ steamId64: "76561197960287930", steamSharePromptShownAt: null });
   });
 
   it("cookie state absent → erreur, Steam jamais appelé, rien lié", async () => {

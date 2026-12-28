@@ -5,7 +5,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LegalEmail, LegalPage, LegalValue } from "@/components/legal/LegalPage";
 import { getLegalConfig, isLegalPagesEnabled } from "@/lib/legal-pages";
-import { isSteamShareDefaultEnabled } from "@/lib/steam-share-prompt";
 import { pageMetadata } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
@@ -36,14 +35,7 @@ export default function ConfidentialitePage() {
               <tr><td>Jetons de connexion Discord (chiffrés)</td><td>Actualiser ton pseudo et ton avatar</td><td>Intérêt légitime</td><td>Durée du compte</td></tr>
               <tr><td>Profil : couleur, bannière, préférences, niveaux de jeu, matériel, jour et mois d’anniversaire (sans l’année)</td><td>Personnalisation et organisation des soirées</td><td>Exécution du service</td><td>Durée du compte</td></tr>
               <tr><td>Identifiants de plateformes de jeu (Steam, PlayStation, Xbox, Switch, Epic, Battle.net, Riot), saisis volontairement ou importés depuis tes comptes liés Discord avec ton accord</td><td>Retrouver tes potes et mesurer certains défis</td><td>Consentement (saisie volontaire)</td><td>Jusqu’à ton effacement ou la suppression du compte</td></tr>
-              {isSteamShareDefaultEnabled() ? (
-                <>
-                  <tr><td>Si tu lies ton compte Steam : jeux possédés</td><td>Bibliothèque commune</td><td>Consentement (liaison volontaire)</td><td>Jusqu’à la suppression de la liaison ou du compte</td></tr>
-                  <tr><td>Partage de ton activité Steam, actif par défaut quand Steam est lié : jeu en cours, dernier jeu lancé, temps de jeu, succès et mise à jour périodique de ta bibliothèque</td><td>Indicateur « En jeu », dernière activité visible des membres, XP, validation des défis mesurables</td><td>Intérêt légitime, avec droit d’opposition à tout moment (« Ne pas partager », ou ton profil, onglet Jeux et rôles). L’information s’affiche avant le début du partage d’un compte déjà lié</td><td>Jusqu’à ton opposition : ensuite plus rien n’est lu en arrière-plan ni montré aux autres. Compteurs journaliers de temps de jeu : environ 30 jours ; l’XP gagnée est conservée avec le compte</td></tr>
-                </>
-              ) : (
-                <tr><td>Si tu lies ton compte Steam : jeux possédés, jeu en cours, et temps de jeu ou succès lus pour mesurer certains défis</td><td>Bibliothèque commune, indicateur « En jeu », validation des défis mesurables</td><td>Consentement (liaison volontaire)</td><td>Jusqu’à la suppression de la liaison ou du compte</td></tr>
-              )}
+              <tr><td>Si tu lies ton compte Steam : jeux possédés, jeu en cours, temps de jeu et succès. Le partage de cette activité avec tes potes est actif par défaut : une fenêtre te prévient, et tu le coupes en un clic, à tout moment, dans ton profil</td><td>Bibliothèque commune, indicateur « En jeu », XP de jeu, validation des défis mesurables</td><td>Consentement (liaison volontaire)</td><td>Jusqu’à la suppression de la liaison ou du compte</td></tr>
               <tr><td>Si tu l’actives dans ton profil (réglage séparé, éteint par défaut) : nom du jeu que Discord affiche, heure de début et de fin ; et, pour les parties en vocal, qui a joué avec qui. Jamais le son, jamais ton statut personnalisé.</td><td>XP de jeu, parties entre potes, souvenirs de soirées vocales</td><td>Consentement (retrait à tout moment)</td><td>30 jours pour le temps de jeu, 1 an pour les soirées vocales ; effacé dès le retrait</td></tr>
               <tr><td>Activité : soirées, votes, notes, disponibilités, tournois, familles, candidatures, XP, badges, classements, défis The Tower (texte et code de preuve, consentement de publication)</td><td>Fonctionnement du service</td><td>Exécution du service</td><td>Durée du compte. À la suppression du compte, tes défis solo et leurs preuves sont supprimés ; la preuve des défis de famille est effacée</td></tr>
               <tr><td>Chat de soirée, photos et vidéos de galerie, bannières</td><td>Échanges et souvenirs entre invités</td><td>Exécution du service ; accord des personnes visibles</td><td>Chat : 7 jours après la fin de la soirée lorsque la purge automatique est active ; médias : durée du compte ou suppression par un administrateur</td></tr>

@@ -13,7 +13,7 @@ import { XP_AMOUNTS } from "@/lib/xp";
 import { logger } from "@/lib/logger";
 import { pauseRedirect } from "@/lib/read-only";
 import { requestOrigin } from "@/lib/app-url";
-import { isSteamShareDefaultEnabled, STEAM_SHARE_NEVER_CUT_WHERE } from "@/lib/steam-share-prompt";
+import { isSteamSharePromptEnabled } from "@/lib/steam-share-prompt";
 
 const STEAM_STATE_COOKIE = "steam_link_state";
 
@@ -71,12 +71,9 @@ export async function GET(request: NextRequest) {
   try {
     user = await prisma.user.update({
       where: { discordId: session.user.discordId },
-      data: { steamId64 },
+      // R06 : juste après une liaison, la question est reposée (sauf refus). Éteint : rien d'écrit en plus.
+      data: { steamId64, ...(isSteamSharePromptEnabled() ? { steamSharePromptShownAt: null } : {}) },
     });
-    // R06 : la liaison active le partage, jamais après un refus ou une coupure. L'information s'affiche à l'arrivée sur le profil.
-    if (isSteamShareDefaultEnabled()) {
-      await prisma.user.updateMany({ where: { id: user.id, ...STEAM_SHARE_NEVER_CUT_WHERE }, data: { steamPlayXpEnabled: true } });
-    }
   } catch (error) {
     // `steamId64` est unique : ce Steam est déjà lié à un autre compte.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

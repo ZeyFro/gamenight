@@ -321,7 +321,6 @@ export function tombstoneUserData(userId: string, now: Date): Prisma.UserUpdateI
     hypixelUsername: null,
     gameRankImportCheckedAt: null,
     steamPublic: false,
-    steamShareInfoShownAt: null,
     steamPlayXpEnabled: false,
     steamSharePromptShownAt: null,
     steamShareRefusedAt: null,

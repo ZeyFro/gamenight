@@ -93,9 +93,9 @@ export async function toggleSilenceReminders() {
 
 /**
  * Réglage de confidentialité Steam UNIQUE (colonne `steamPlayXpEnabled`, `src/lib/steam-privacy.ts`) : « Partager mon activité Steam »
- * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Actif par défaut si
- * STEAM_SHARE_PROMPT_ENABLED (`steam-share-prompt.ts`). Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER
- * à la main ; se désactive toujours, enregistre la coupure et efface la présence « en jeu » stockée. Ne touche que le compte de la session.
+ * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Allumé par défaut par la fenêtre R06
+ * (`steam-share-actions.ts`), modifiable dans /profil/parametres. Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER ; se désactive toujours, et efface
+ * alors la présence « en jeu » stockée. Ne touche que le compte de la session.
  */
 export async function toggleSteamPlayXp() {
   const user = await getCurrentUser();
@@ -108,7 +108,7 @@ export async function toggleSteamPlayXp() {
     where: { id: user.id },
     data: enable ? { steamPlayXpEnabled: true } : {
       steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null,
-      // R06 : couper le partage vaut refus, quel que soit l'interrupteur : il n'est plus jamais réactivé tout seul.
+      // R06 : couper le partage vaut refus, il ne se rallume plus tout seul (même interrupteur éteint aujourd'hui).
       steamShareRefusedAt: new Date(),
     },
   });

@@ -2,50 +2,62 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
+import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { steamPrivacySettingsUrl } from "@/lib/steam";
-import { isSteamShareDefaultEnabled, needsSteamShareNotice, STEAM_SHARE_NEVER_CUT_WHERE, steamShareBenefits } from "@/lib/steam-share-prompt";
+import { importSteamLibrary, steamPrivacySettingsUrl } from "@/lib/steam";
+import { canAskSteamShare, isSteamSharePromptEnabled, steamShareBenefits } from "@/lib/steam-share-prompt";
 
-/** R06 : aucune action ne prend d'argument d'identité, seul le compte de la session est touché. La session est lue en premier. */
-async function noticeUser() {
+/** R06 : chaque action relit l'interrupteur et ne touche que le compte de la session (aucun argument d'identité). */
+async function linkedUser() {
+  // La session est lue en premier : c’est elle qui arrête une action pendant la pause, interrupteur allumé ou non.
   const user = await getCurrentUser();
-  if (!isSteamShareDefaultEnabled()) return null;
-  return user && needsSteamShareNotice(user) ? user : null;
+  if (!isSteamSharePromptEnabled()) return null;
+  return user?.steamId64 ? user : null;
 }
 
-/** Contenu de l'information à afficher, ou null. N'écrit RIEN : le partage ne commence qu'une fois le message à l'écran. */
-export async function getSteamShareNotice() {
-  const user = await noticeUser();
-  if (!user?.steamId64 || !checkRateLimit(user.id, "getSteamShareNotice")) return null;
-  if ((await prisma.user.count({ where: { id: user.id, ...STEAM_SHARE_NEVER_CUT_WHERE } })) === 0) return null;
+/**
+ * Partage actif par défaut (décision de Maxime, 28/12) : le partage s'allume au moment où la fenêtre qui l'explique s'ouvre, jamais
+ * avant. Un seul appel gagne, sur tous les onglets et appareils. Jamais pour un compte qui a refusé ou coupé.
+ */
+export async function claimSteamSharePrompt() {
+  const user = await linkedUser();
+  if (!user?.steamId64 || !canAskSteamShare(user) || !checkRateLimit(user.id, "claimSteamSharePrompt")) return null;
+  const { count } = await prisma.user.updateMany({
+    where: { id: user.id, steamId64: { not: null }, steamPlayXpEnabled: false, steamShareRefusedAt: null, steamSharePromptShownAt: null },
+    data: { steamPlayXpEnabled: true, steamSharePromptShownAt: new Date() },
+  });
+  if (count === 0) return null;
+  revalidatePath("/profil/parametres");
   const membership = await prisma.membership.findFirst({
     where: { userId: user.id, status: "ACTIVE", community: { status: "ACTIVE" } }, select: { userId: true },
   });
   return { ...steamShareBenefits(Boolean(membership)), isPublic: user.steamPublic, privacyUrl: steamPrivacySettingsUrl(user.steamId64) };
 }
 
-/** Appelée par la fenêtre une fois affichée : mémorise l'affichage et commence le partage (jamais après un refus). */
-export async function confirmSteamShareNotice(): Promise<boolean> {
-  const user = await noticeUser();
-  if (!user || !checkRateLimit(user.id, "confirmSteamShareNotice")) return false;
-  const { count } = await prisma.user.updateMany({
-    where: { id: user.id, steamId64: { not: null }, steamShareInfoShownAt: null, ...STEAM_SHARE_NEVER_CUT_WHERE },
-    data: { steamShareInfoShownAt: new Date(), steamPlayXpEnabled: true },
-  });
-  if (count === 0) return false;
-  revalidatePath("/profil/jeux");
-  return true;
-}
-
-/** « Ne pas partager » : toujours accepté (même interrupteur éteint), enregistré, plus jamais réactivé tout seul. */
+/** « Ne pas partager » : coupe le partage, efface la présence « en jeu » et ne le rallume plus jamais tout seul. */
 export async function refuseSteamShare(): Promise<boolean> {
-  const user = await getCurrentUser();
+  const user = await linkedUser();
   if (!user || !checkRateLimit(user.id, "refuseSteamShare")) return false;
   await prisma.user.update({
     where: { id: user.id },
     data: { steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null, steamShareRefusedAt: new Date() },
   });
-  revalidatePath("/profil/jeux");
+  revalidatePath("/profil/parametres");
   return true;
+}
+
+/** Profil rendu public sur Steam : relit la bibliothèque (seule façon de le constater). Ne touche pas au réglage. */
+export async function recheckSteamPublic(): Promise<"public" | "private" | "unavailable" | "limited"> {
+  const user = await linkedUser();
+  if (!user?.steamId64) return "unavailable";
+  if (!checkRateLimit(user.id, "reimportSteamLibrary")) return "limited";
+  try {
+    const result = await importSteamLibrary(user.id, user.steamId64);
+    revalidatePath("/profil/parametres");
+    return result.status === "private" ? "private" : "public";
+  } catch (error) {
+    logger.error("steam", error, { step: "share-prompt-recheck", userId: user.id });
+    return "unavailable";
+  }
 }

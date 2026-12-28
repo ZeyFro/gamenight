@@ -8,7 +8,6 @@ import { pageMetadata } from "@/lib/page-title";
 import { prisma } from "@/lib/prisma";
 import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { onboardingCommandsChannelUrl } from "@/lib/onboarding-commands-link";
-import { isSteamShareDefaultEnabled } from "@/lib/steam-share-prompt";
 
 export const metadata = pageMetadata("Bienvenue");
 
@@ -41,5 +40,5 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const progress = await getOnboardingProgress(user.id);
   if (!progress) return null;
   const onboardingConfig = await getOnboardingConfiguration(user.id);
-  return <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6"><OnboardingFlow key={initialStep ?? "auto"} progress={progress} initialStep={initialStep} commandsChannelUrl={onboardingConfig.commandsChannelUrl} towerAvailable={onboardingConfig.towerAvailable} steamSharedByDefault={isSteamShareDefaultEnabled()} /></div>;
+  return <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6"><OnboardingFlow key={initialStep ?? "auto"} progress={progress} initialStep={initialStep} commandsChannelUrl={onboardingConfig.commandsChannelUrl} towerAvailable={onboardingConfig.towerAvailable} /></div>;
 }
