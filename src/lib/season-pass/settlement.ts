@@ -57,7 +57,7 @@ export async function settleSeasonPasses(deadline: Date, now: Date = new Date())
           for (const { tier, reward } of due) {
             if (tier > reached || claimed.has(`${userId}:${tier}`)) continue;
             if (Date.now() >= deadline.getTime()) return { ...summary, complete: false };
-            const status = await grantTier({ userId, communityId }, season, tier, reward, { automatic: true, now });
+            const { status } = await grantTier({ userId, communityId }, season, tier, reward, { automatic: true, now });
             if (status === "not_member") break;
             if (status === "claimed") summary.granted += 1;
           }

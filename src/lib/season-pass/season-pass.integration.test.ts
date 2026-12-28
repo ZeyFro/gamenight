@@ -156,6 +156,17 @@ describe.skipIf(!TEST_DATABASE_URL)("pass de saison (Postgres local)", () => {
     expect((await read()).tiers.slice(0, 4).map(({ state }) => state)).toEqual(["CLAIMED", "CLAIMED", "CLAIMED", "LOCKED"]);
   });
 
+  it("bonus Booster : le message porte le montant réellement versé (55, pas 50)", async () => {
+    vi.stubEnv("DISCORD_BOOSTERS_ENABLED", "true");
+    await db.boosterSupport.create({ data: { communityId, userId, discordId: "100000000000000001", boosting: true, checkedAt: DURING } });
+    await reach(8);
+    expect(await claim(3)).toEqual({ status: "claimed", reward: { kind: "XP", amount: 55 } });
+    const all = await svc.claimReachedSeasonPassTiers({ userId, communityId }, DURING);
+    expect(all.filter(({ kind }) => kind === "XP")).toEqual([{ kind: "XP", amount: 55 }]);
+    expect(await xpGains()).toEqual([{ amount: 55 }, { amount: 55 }]);
+    vi.unstubAllEnvs();
+  });
+
   it("clics simultanés : une seule récompense", async () => {
     await reach(3);
     for (const tier of [1, 3]) {

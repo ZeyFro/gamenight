@@ -34,7 +34,7 @@ const inputSchema = z.union([
   }),
   commonSchema.extend({
     type: z.literal(2),
-    data: z.object({ name: z.literal("tower"), options: z.array(z.object({ type: z.literal(1), name: z.enum(["defi", "progression", "classement", "vote", "equipe"]) })).length(1) }),
+    data: z.object({ name: z.literal("tower"), options: z.array(z.object({ type: z.literal(1), name: z.enum(["defi", "progression", "classement", "vote", "famille", "equipe"]) })).length(1) }),
   }),
 ]);
 const quiet = (content: string): InteractionOutput => ({ status: 200, body: { type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } } });
@@ -246,7 +246,7 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
     || i.application_id !== process.env.DISCORD_CLIENT_ID || (i.type !== 2 && i.message.author.id !== i.application_id)
     || i.guild_id !== process.env.TOWER_DISCORD_GUILD_ID) return { status: 400 };
   const commandName = i.type === 2 ? i.data.options[0].name : null;
-  const customId = i.type === 2 ? "gn:tower:" + (commandName === "defi" ? "claim" : commandName === "progression" ? "mine" : commandName === "vote" ? "season-vote" : commandName === "equipe" ? "teams" : "leaderboard") : i.data.custom_id;
+  const customId = i.type === 2 ? "gn:tower:" + (commandName === "defi" ? "claim" : commandName === "progression" ? "mine" : commandName === "vote" ? "season-vote" : commandName === "famille" || commandName === "equipe" ? "teams" : "leaderboard") : i.data.custom_id;
   const action = /^gn:tower:(claim|mine|leaderboard|season-vote|teams)$/.exec(customId);
   const seasonBallot = /^gn:tower:season-ballot:([a-zA-Z0-9_-]{1,64}):([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   const proof = /^gn:tower:proof:([a-zA-Z0-9_-]{1,64})$/.exec(customId);
@@ -259,7 +259,7 @@ export function handleSignedTowerInteraction(body: unknown, timestamp: string | 
   const confirmTeam = /^gn:tower:confirm:([a-zA-Z0-9_-]{1,64}):([a-zA-Z0-9_-]{1,64})$/.exec(customId);
   if ((!action && !proof && !view && !vote && !doubt && !settle && !seasonBallot && !team && !joinTeam && !confirmTeam) || (i.type === 5 && !proof) || (i.type === 3 && i.data.component_type !== 2)) return { status: 400 };
   // Mauvais salon (commande ou bouton) : réponse privée qui dit où l’utiliser, jamais un 400 nu.
-  // Les commandes /tower (défi, progression, classement, vote, équipe) répondent dans tous les salons (décision de Maxime du 07/12).
+  // Les commandes /tower (défi, progression, classement, vote, famille ; `equipe` = ancien nom) répondent dans tous les salons (décision de Maxime du 07/12).
   // Seuls les dépôts et votes de preuve restent liés au salon des épreuves, où vivent les fils de vote.
   const proofFlow = Boolean(proof || vote || doubt || settle);
   if (proofFlow && !towerAllowedChannelIds().includes(i.channel_id)) return quiet(towerWrongChannelMessage());

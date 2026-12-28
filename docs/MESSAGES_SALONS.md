@@ -213,7 +213,7 @@ Sur le site, tu peux aussi ajouter le calendrier à ton agenda (si l'abonnement 
 🎯 **Défis communautaires** : relève des défis The Tower pour gagner des étages.
 Recevoir ton défi : `/tower defi`
 Voir tes étages et déposer ta preuve : `/tower progression`
-Défi d'équipe du jour : `/tower equipe`
+Défi de famille du jour : `/tower famille`
 Les preuves sont votées par les membres présents depuis au moins 3 jours.
 🌐 https://gamenight-zeyfro.vercel.app/tower
 ````
@@ -296,7 +296,7 @@ Tes étages sont séparés de ton niveau d'XP (celui des soirées et des tournoi
 Pour voter ✅ ou ❌ : il faut être sur le serveur depuis au moins 3 jours, et on ne vote pas pour sa propre preuve.
 Un doute ? Discute dans le fil de la preuve.
 Ton défi : `/tower defi` · Ta preuve et tes étages : `/tower progression`
-Défi d'équipe du jour : `/tower equipe`
+Défi de famille du jour : `/tower famille`
 🌐 https://gamenight-zeyfro.vercel.app/tower
 ````
 
@@ -357,7 +357,7 @@ Le classement en cours : `/tower classement`
 
 ````
 ⚔️ **Défis entre équipes** : ton équipe contre une autre, résultat confirmé par les deux capitaines.
-Défi d'équipe du jour : `/tower equipe`
+Défi de famille du jour : `/tower famille`
 Ton équipe : `/equipe moi` · Équipes qui recrutent : `/equipe liste`
 Le capitaine propose un défi sur la page de son équipe (rivalités) ; l'autre capitaine l'accepte ou le refuse.
 🌐 https://gamenight-zeyfro.vercel.app/equipes

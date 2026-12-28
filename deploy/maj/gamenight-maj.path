@@ -1,0 +1,8 @@
+[Unit]
+Description=GameNight : attend une demande de mise à jour (bouton Telegram)
+
+[Path]
+PathExists=/opt/gn/demandes/mise-a-jour
+
+[Install]
+WantedBy=paths.target
