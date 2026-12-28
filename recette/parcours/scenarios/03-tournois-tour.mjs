@@ -106,6 +106,7 @@ export default [
       const p = await a.aller("perle", "/equipes");
       const f = p.locator("form").filter({ has: p.getByRole("button", { name: "Quitter la famille" }) }).first();
       await f.getByRole("button", { name: "Quitter la famille" }).click();
+      await p.getByRole("button", { name: "Confirmer" }).first().click();
       await jusqua(async () => !(await db.communityTeamMember.findFirst({ where: { userId: id("perle") } })), "plus membre");
       egal(await db.factionWarDeparture.count({ where: { userId: id("perle"), teamId: "r-renards" } }), allume("FACTION_WAR_ENABLED") ? 1 : 0, "départ gardé pour la guerre");
     });

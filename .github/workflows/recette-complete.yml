@@ -16,9 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: diag-tout, etat: tout, code: "", jeu: 'lancer.mjs "potes et carte|soirée publique|défi de la Tour|familles et factions|boutique et essayage|échange à deux|quiz et duel|^assistant|^idées|V07|V08" --continuer|simultane.mjs --continuer' }
-          - { nom: diag-familles-prod, etat: prod, code: "", jeu: 'lancer.mjs "familles et factions|boutique et essayage" --continuer' }
-          - { nom: eteint, etat: tout, code: "", jeu: 'lancer.mjs garder --continuer|ETAT rien|lancer.mjs --continuer' }
+          - { nom: tout-ordinateur, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'lancer.mjs --continuer' }
+          - { nom: tout-telephone, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'lancer.mjs --largeur=390 --theme=clair --continuer' }
+          - { nom: simultane-x3, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'simultane.mjs --continuer|simultane.mjs --continuer|simultane.mjs --continuer' }
+          - { nom: pr1304, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "refs/pull/1304/head", jeu: 'lancer.mjs --continuer' }
     name: ${{ matrix.nom }}
     steps:
       - uses: actions/checkout@v7
