@@ -1,3 +1,5 @@
+import { localMediaPathname } from "@/lib/media-url";
+
 /**
  * Contrôle d'une URL de bannière collée par un utilisateur (`User.bannerUrl`,
  * rendue par un `<img>` cross-origin dans `BannerImage`).
@@ -69,6 +71,9 @@ export function isKnownNonImageBannerUrl(raw: string): boolean {
   return host === "klipy.com" || host === "www.klipy.com" || PAGE_HOSTS.includes(host);
 }
 
+/** Bannière déposée sur le serveur maison (`MEDIA_DIR`). */
+const isLocalBannerUrl = (url: URL) => localMediaPathname(url.href)?.startsWith("banners/") ?? false;
+
 /** `null` si l'URL est acceptable, sinon le message FR à afficher. Pure (aucun réseau). */
 export function findBannerUrlProblem(raw: string): string | null {
   let url: URL;
@@ -81,6 +86,6 @@ export function findBannerUrlProblem(raw: string): string | null {
   if (host === "klipy.com" || host === "www.klipy.com") return KLIPY_PAGE_URL_MESSAGE;
   if (PAGE_HOSTS.includes(host)) return BANNER_PAGE_MESSAGE;
   if (url.protocol !== "https:") return BANNER_HTTPS_MESSAGE;
-  if (!isAllowedBannerHost(host)) return BANNER_HOST_MESSAGE;
+  if (!isAllowedBannerHost(host) && !isLocalBannerUrl(url)) return BANNER_HOST_MESSAGE;
   return null;
 }

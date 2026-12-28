@@ -45,6 +45,7 @@ import { resolveActiveCommunityId } from "@/lib/community-isolation";
 import { saveGameStyleProfile } from "@/app/profil/game-style-actions";
 import { WebPushSettings } from "@/components/WebPushSettings";
 import { webPushConfig, webPushConfigIssue } from "@/lib/web-push-config";
+import { publicMediaReady } from "@/lib/media-store";
 import { leadingGameStyles } from "@/lib/game-style-quiz";
 import { NotificationChannelPreferences } from "@/components/NotificationChannelPreferences";
 import { GameLevelsSettings } from "@/components/GameLevelsSettings";
@@ -420,7 +421,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
           <BannerForm
             initialUrl={user.bannerUrl}
             initialPreviewUrl={bannerUrlForDisplay({ userId: user.id, bannerUrl: user.bannerUrl, xpLifetime: user.xpLifetime })}
-            uploadEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
+            uploadEnabled={publicMediaReady()}
           />
         </Card>
       </StaggerItem>

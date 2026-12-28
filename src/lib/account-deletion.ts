@@ -2,7 +2,7 @@ import { enqueueLateRankRoleErasures, enqueueRankRoleErasures, readRankRoleErasu
 import { externalSignal } from "@/lib/external-timeout";
 import { enqueueForumRemovalsForUser } from "@/lib/player-classified-forum";
 import { dissolveEmptiedTeams, handOverDeletedCaptaincies, listLastMemberTeams, recordAndRequestDissolvedTeams, type LastMemberTeam } from "@/lib/account-deletion-teams";
-import { del, list } from "@vercel/blob";
+import { del, listPublicUrls, privateMediaToken } from "@/lib/media-store";
 import { Prisma } from "@prisma/client";
 import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
 import { prisma } from "@/lib/prisma";
@@ -62,23 +62,14 @@ export class AccountBlobUnavailableError extends Error {
 }
 
 export const defaultAccountBlobOps: AccountBlobOps = {
-  async listPublicUrls(prefix) {
-    const urls: string[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await list({ prefix, cursor, abortSignal: externalSignal() });
-      urls.push(...page.blobs.map((blob) => blob.url));
-      cursor = page.hasMore ? page.cursor : undefined;
-    } while (cursor);
-    return urls;
-  },
+  listPublicUrls: (prefix) => listPublicUrls(prefix, () => externalSignal()),
   async deletePublic(urls) {
     assertWritable("fichier");
     if (urls.length > 0) await del(urls, { abortSignal: externalSignal() });
   },
   async deletePrivate(pathnames) {
     if (pathnames.length === 0) return;
-    const token = process.env.SESSION_MEDIA_BLOB_TOKEN;
+    const token = privateMediaToken();
     if (!token) throw new AccountBlobUnavailableError("SESSION_MEDIA_BLOB_TOKEN absent : les médias de galerie ne peuvent pas être supprimés.");
     assertWritable("fichier");
     await del(pathnames, { token, abortSignal: externalSignal() });

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { toStillBanner, type StillBanner } from "@/lib/banner-still";
 import { findBannerUrlProblem } from "@/lib/banner-url";
+import { get } from "@/lib/media-store";
+import { localMediaPathname } from "@/lib/media-url";
 
 /**
  * Lecture côté serveur d'une bannière chez son hébergeur, puis image fixe (`banner-still.ts`). L'appelant contrôle TOUJOURS
@@ -38,6 +40,12 @@ async function download(raw: string, signal: AbortSignal): Promise<Uint8Array> {
   let url = parseFetchableBannerUrl(raw);
   for (let hop = 0; ; hop += 1) {
     if (!url) throw new BannerSourceError("FORBIDDEN_URL");
+    const local = localMediaPathname(url.href);
+    if (local !== null) { // gardée sur ce serveur : lue sur le disque, sans repasser par internet
+      const file = await get(local, { access: "public" });
+      if (!file) throw new BannerSourceError("HTTP");
+      return readLimited(file.stream, signal);
+    }
     const response = await fetch(url, { redirect: "manual", cache: "no-store", credentials: "omit", headers: REQUEST_HEADERS, signal });
     if (REDIRECT_STATUSES.has(response.status)) {
       void response.body?.cancel().catch(() => undefined);

@@ -138,10 +138,12 @@ describe("SQL brut", () => {
 
 it("tout envoi ou effacement de fichier Blob vérifie la pause juste avant", () => {
   const src = join(__dirname, "..");
-  const users = readdirSync(src, { recursive: true, withFileTypes: true })
+  const files = readdirSync(src, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.includes(".test."))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((file) => /import \{[^}]*\b(put|del)\b[^}]*\} from "@vercel\/blob"/.test(readFileSync(file, "utf8")));
+    .map((entry) => join(entry.parentPath, entry.name));
+  // Un seul fichier parle au stockage : ailleurs, un envoi direct chez Vercel échapperait au serveur maison (MEDIA_DIR).
+  expect(files.filter((file) => readFileSync(file, "utf8").includes('from "@vercel/blob"'))).toEqual([join(src, "lib", "media-store.ts")]);
+  const users = files.filter((file) => /import \{[^}]*\b(put|del)\b[^}]*\} from "@\/lib\/media-store"/.test(readFileSync(file, "utf8")));
   expect(users.length).toBeGreaterThan(4);
   for (const file of users) {
     const lines = readFileSync(file, "utf8").split("\n");
