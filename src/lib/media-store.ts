@@ -5,6 +5,7 @@ import { mkdir, readdir, rename, rm, stat, statfs, writeFile } from "node:fs/pro
 import path from "node:path";
 import { Readable } from "node:stream";
 import { isLocalMedia, localMediaPathname, localMediaUrl } from "@/lib/media-url";
+import { assertWritable } from "@/lib/read-only";
 
 /**
  * SEUL accès aux fichiers déposés par les membres (bannières publiques ; photos de soirée et preuves privées). Même forme que
@@ -44,6 +45,7 @@ function pathnameOf(value: string): string {
 }
 
 export async function put(pathname: string, body: File, options: Parameters<typeof blob.put>[2]): Promise<{ url: string; pathname: string }> {
+  assertWritable("fichier"); // en plus du contrôle de chaque appelant
   if (!isLocalMedia()) return blob.put(pathname, body, options);
   const extension = path.posix.extname(pathname);
   const name = options.addRandomSuffix ? `${pathname.slice(0, pathname.length - extension.length)}-${randomBytes(16).toString("hex")}${extension}` : pathname;
@@ -75,6 +77,7 @@ export async function get(pathname: string, options: Parameters<typeof blob.get>
 }
 
 export async function del(target: string | string[], options?: { token?: string; abortSignal?: AbortSignal }): Promise<void> {
+  assertWritable("fichier");
   if (!isLocalMedia()) return blob.del(target, options);
   for (const value of [target].flat()) await rm(fileOf(areaOf(options), pathnameOf(value)), { force: true });
 }
