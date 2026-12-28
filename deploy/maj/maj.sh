@@ -151,8 +151,12 @@ $MIGRATIONS migration(s) appliquée(s)."
   fi
   git -C "$DEPOT" diff --quiet "$ANCIEN" "$cible" -- deploy/maj deploy/sonde deploy/taches deploy/sauvegarde deploy/secours || note+="
 Des fichiers installés sur le serveur ont changé : réinstalle-les (docs/MISE_A_JOUR_SERVEUR.md)."
-  # Le cache de construction a déjà rempli le disque : 10 Go au plus.
-  docker_ builder prune -af --max-used-space 10GB >/dev/null || echo "maj : cache de construction non limité" >&2
+  # Le cache de construction a déjà rempli le disque : 10 Go au plus. L'option a changé de nom : --keep-storage sur
+  # les Docker qui ne connaissent pas --max-used-space. Aide lue en entier avant la recherche (pipefail).
+  local aide limite=--max-used-space
+  aide=$(docker_ builder prune --help 2>&1) || aide=""
+  [[ $aide == *--max-used-space* ]] || limite=--keep-storage
+  docker_ builder prune -af "$limite" 10GB >/dev/null || echo "maj : cache de construction non limité" >&2
   prevenir "GameNight : mise à jour réussie (${ANCIEN:0:9} → ${cible:0:9}).$note"
 }
 

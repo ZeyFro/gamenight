@@ -21,7 +21,13 @@ echo "$*" >> "$e/journal"
 case "$1" in
   inspect) cat "$e/running" ;;
   tag) image "$2" > "$e/\${3#*:}" ;;
-  builder) ;;
+  builder)
+    # Un Docker ancien ne connaît pas --max-used-space : il le refuse et ne l'affiche pas dans son aide.
+    if [ "$3" = --help ]; then
+      [ -f "$e/docker-ancien" ] && echo "--keep-storage" || echo "--max-used-space"
+    else
+      [ ! -f "$e/docker-ancien" ] || [[ "$*" != *--max-used-space* ]] || { echo "unknown flag: --max-used-space" >&2; exit 125; }
+    fi ;;
   compose)
     shift 3
     case "$*" in
@@ -167,6 +173,18 @@ describe("mise à jour du serveur", { timeout: 30_000 }, () => {
     expect((await maj()).code).toBe(0);
     expect(journal()).toBe("");
     expect(messages[1]).toContain("déjà à jour");
+  });
+
+  it("le cache de construction est limité à 10 Go, avec l'option que ce Docker connaît", async () => {
+    expect((await maj()).code).toBe(0);
+    expect(journal()).toContain("builder prune -af --max-used-space 10GB");
+    writeFileSync(path.join(faux, "journal"), "");
+    rmSync(path.join(gn, "version-en-service"));
+    poser("docker-ancien");
+    const r = await maj();
+    expect(r.code, r.sortie).toBe(0);
+    expect(journal()).toContain("builder prune -af --keep-storage 10GB");
+    expect(r.sortie).not.toContain("non limité");
   });
 
   const rienNaChange = () => {
