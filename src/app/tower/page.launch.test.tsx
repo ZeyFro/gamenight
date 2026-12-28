@@ -40,6 +40,7 @@ vi.mock("@/components/tower/TowerChallengeAppealForm", () => ({ TowerChallengeAp
 
 import TowerPage from "./page";
 import { TOWER_FLOORS_RESET_NOTICE } from "@/lib/launch-texts";
+import { getTowerTeamDailyStates } from "@/lib/tower-challenges";
 
 async function render() {
   mocks.getCurrentUser.mockResolvedValue({ id: "user-1" });
@@ -77,5 +78,14 @@ describe("/tower : phrase décidée le 18/11 (V3-12)", () => {
     expect(on.indexOf("Étages remportés par les défis")).toBeLessThan(on.indexOf(TOWER_FLOORS_RESET_NOTICE));
     // Seul ajout : le paragraphe ; le reste est identique au rendu éteint.
     expect(on.replace(`<p class="text-xs text-muted md:col-span-2">${TOWER_FLOORS_RESET_NOTICE}</p>`, "")).toBe(off);
+  });
+});
+
+describe("/tower : famille (R11)", () => {
+  it("renvoie vers /tower famille, jamais vers l'ancien nom", async () => {
+    vi.mocked(getTowerTeamDailyStates).mockResolvedValueOnce({ status: "TEAM_STATES", teams: [{ id: "t1", name: "Les grimpeurs", attempt: null }] } as never);
+    const html = await render();
+    expect(html).toContain("avec /tower famille.");
+    expect(html).not.toContain("/tower equipe");
   });
 });

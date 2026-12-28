@@ -222,7 +222,8 @@ export default async function ProfilApercuPage({ searchParams }: { searchParams?
         showcase={v6.showcase}
         avatarCard={v6.avatarCard}
         stats={[
-          { label: "Soirées", value: String(v6.badgeStats.sessionsParticipated) },
+          // Registre PARTICIPATE, pas « soirées jouées » : voir `ProfileStats.sessionsParticipated`.
+          { label: "Participations", value: String(v6.badgeStats.sessionsParticipated) },
           { label: "Victoires", value: String(sessionResults.filter((result) => result.placement === 1).length) },
           ...(v6.tower ? [{ label: "Étage Tour", value: v6.tower.floorsClimbed }] : []),
         ]}

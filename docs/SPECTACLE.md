@@ -16,7 +16,7 @@ Les chances de tirage ne changent pas : l'animation ne fait que montrer des cart
 
 ## `APP_THEMES_ENABLED` (V06, exige `NEW_DESIGN_ENABLED`)
 
-Une carte « Thèmes et célébrations » sur `/apparence`. Tout est gratuit, gardé sur l'appareil (cookie `gn_style`), jamais en base.
+Une carte « Thèmes et célébrations » sur `/apparence`. Tout est gratuit, gardé sur l'appareil (cookie `gn_style`), jamais en base. Un pack apporte sa couleur ; revenir à « Classique » rend celle d’avant.
 
 - Packs : Océan, Grenat, Sapin (fonds, bordures, textes, couleur proposée), en clair et en sombre. La couleur libre reste modifiable.
 - Barre d'XP : Zénith, Rayures, Paliers. Visible seulement avec la V6 (barre de niveau du profil) ; l'ancienne jauge ronde ne prend que la teinte Zénith.

@@ -212,7 +212,7 @@ export default async function ProfilLayout({ children }: { children: ReactNode }
         <XpProgress xp={user.xpLifetime} />
 
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-          <StatCard label="Soirées jouées" value={stats.sessionsParticipated} />
+          <StatCard label="Participations" value={stats.sessionsParticipated} />
           <StatCard label="Jeux en biblio" value={stats.libraryCount} />
           <StatCard label="Soirées créées" value={stats.sessionsCreated} />
           <StatCard label="Récompenses gagnées" value={stats.superlativesWon} />

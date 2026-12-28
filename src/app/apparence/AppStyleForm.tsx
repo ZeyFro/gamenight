@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { APP_STYLE_COOKIE, PACKS, VICTORIES, XP_SKINS, appStyleAttributes, serializeAppStyle, type AppStyle } from "@/lib/app-style";
-import { APPEARANCE_COOKIE_MAX_AGE, parseAppearance } from "@/lib/appearance";
+import { APPEARANCE_COOKIE_MAX_AGE, DEFAULT_APPEARANCE, parseAppearance } from "@/lib/appearance";
 import { setAppearance } from "@/lib/appearance-client";
 import { playVictory } from "@/lib/victory";
 
@@ -35,14 +35,24 @@ export function AppStyleForm({ initial, soundEnabled, xpBar }: { initial: AppSty
     setStatus("");
   }
 
-  /** Un pack apporte sa couleur ; la couleur libre reste modifiable ensuite. */
+  /**
+   * Un pack apporte sa couleur ; la couleur libre reste modifiable ensuite. « Classique » n'a pas de couleur à lui : il rend
+   * celle que le joueur avait avant, sauf s'il en a choisi une lui-même depuis.
+   */
   function pickPack(id: AppStyle["pack"]) {
     if (id === style.pack) return;
-    update({ pack: id });
-    // « Classique » n'a pas de couleur à lui : la couleur libre reste.
-    if (id === "classique") return;
     const current = parseAppearance(document.documentElement.dataset.gnAppearance);
-    setAppearance({ ...current, color: PACKS.find((pack) => pack.id === id)!.color });
+    const colorOf = (packId: AppStyle["pack"]) => PACKS.find((pack) => pack.id === packId)!.color;
+    // La couleur affichée est celle du joueur tant qu'aucun pack ne l'a remplacée.
+    const own = style.pack === "classique" || current.color !== colorOf(style.pack);
+    if (id === "classique") {
+      update({ pack: id, ownColor: undefined });
+      // Pack choisi avant que la couleur soit mémorisée : retour à la couleur par défaut.
+      if (!own) setAppearance({ ...current, color: style.ownColor ?? DEFAULT_APPEARANCE.color });
+      return;
+    }
+    update({ pack: id, ownColor: own ? current.color : style.ownColor });
+    setAppearance({ ...current, color: colorOf(id) });
   }
 
   function tryVictory() {
