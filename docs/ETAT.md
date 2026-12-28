@@ -1,6 +1,6 @@
 # État d'avancement : seule source de vérité
 
-> Mis à jour le 23/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
+> Mis à jour le 28/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
 **Compteurs : ✅ 186 / 205 (hors 🚫 13) · 🟡 14 · ❌ 1 · ⬜ 4**
@@ -129,3 +129,13 @@ A07 attend encore un constat Production avec un compte membre ; S10 attend la pr
 | A18 | Classement de saison `/tower`, `/tower/palmares` et récapitulatif hebdomadaire masquent les pseudos via `publicPlayerName` | #764 | Un pseudo bloqué s'affiche « Joueur masqué » sur ces trois surfaces |
 | A14 | `/aide` indique que `/tower` se joue dans ⚡・épreuves, au lieu d'annoncer commandes-bot pour tout | #763 | Lecture de `/aide` dans Discord |
 | A16 | La grille de badges traduit elle-même via `badgeLabel` (« Community leader » → « Pilier de la communauté ») | #763 | 03/12 (ZeyFro + Melah) : badges encore en anglais : First Blood, GOAT, Challenger, High Roller, All In, Star ; « Hall of Fame » sur /tower/palmares (grades Ranker/High Ranker conservés, thème voulu) — BUG transmis. Grille « Mes badges » et badges d'un pote |
+
+## Cahier REATSU + TCG, soirée du 28/12/2026 (Claude, compte ZeyFro)
+Lignes du cahier vérifiées ; elles ne comptent pas dans le compteur ci-dessus. Décision de Maxime du 28/12 : un essai complet avec de faux joueurs (dossier `recette/`) suffit pour les lignes qui demanderaient des heures ou des jours de vrai jeu.
+- ✅ E05, R01, R02, R05, R06 : `recette/parcours/steam.mjs`, 8 étapes sur 8.
+- ✅ R08 (3 missions par jour, même sans les cartes) et S02 (deux familles en lice) : `recette/parcours/scenarios/07-cahier.mjs` ; clôture de la guerre, missions et boutique du lendemain : `temps.mjs`, 10 étapes sur 10.
+- ✅ R10 et R11 : `/assistant`, `/famille moi` et `/tower famille` répondent sur le vrai Discord (19 h 40).
+- Partage Steam activé d'office par la tâche `steam-library-sync` (#1313) : 4 comptes allumés à 20 h 15 en production, les 2 refus respectés.
+- Serveur maison : 22 minuteurs installés, muets jusqu'à la bascule (H02) ; `GAMENIGHT_PROCESSES=4` (#1314) pour H01.
+- Familles de test retirées de The Tower.
+- Reste : clés et bascule (H02, H03, H05, R03, R12), cartes (T01 à T08, T10, V03, S01, J01), annonce des nouveautés après la bascule (V01), validation des objets du profil (V05), puis J02 et L01.
