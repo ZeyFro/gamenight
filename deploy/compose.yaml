@@ -71,6 +71,25 @@ services:
       db:
         condition: service_healthy
 
+  # Bouton Telegram de mise à jour (docs/MISE_A_JOUR_SERVEUR.md). Aucun accès à Docker : il ne fait que déposer une demande.
+  telegram:
+    logging: *journaux
+    profiles: [maj]
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    init: true
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - path: ${GN_DIR:-/opt/gn}/sonde.env # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_MAJ_UTILISATEUR
+        required: false
+    volumes:
+      - ./maj:/maj:ro
+      - ${GN_DIR:-/opt/gn}/demandes:/demandes
+    command: ["node", "/maj/telegram.mjs"]
+
   # Cloudflare Tunnel, démarré seulement le jour de la bascule.
   tunnel:
     logging: *journaux

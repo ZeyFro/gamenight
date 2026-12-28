@@ -12,6 +12,7 @@ Rien n'est installé ni allumé par ces fichiers. Pas à pas : [GUIDE_JOUR_J.md]
 | `deploy/sauvegarde.sh`, `deploy/sauvegarde/` | sauvegarde de la base chaque nuit et effacement des anciennes |
 | `deploy/essai-charge.mjs` | mémoire et temps de réponse, adresse locale seulement |
 | `deploy/sonde/` | sonde et alerte Telegram |
+| `deploy/maj/` | mise à jour depuis `main` et bouton Telegram ([MISE_A_JOUR_SERVEUR.md](MISE_A_JOUR_SERVEUR.md)) |
 
 Fichiers à créer sur le serveur, hors du dépôt, en droits 600 : `/opt/gn/base.env` (`POSTGRES_PASSWORD`, lettres et chiffres seulement), `app.env`, `copie.env` (`SOURCE_DATABASE_URL`, supprimé après la bascule), `sonde.env`, `tunnel.env` (`TUNNEL_TOKEN`).
 
@@ -67,4 +68,4 @@ Sans `GN_COOKIE`, seules les pages visibles sans connexion sont mesurées.
 - L'essai de restauration automatique : `essai-restauration.sh` se lance à la main.
 - La sonde ne voit pas une sauvegarde qui ne se lancerait plus du tout (minuteur arrêté) : seulement une sauvegarde qui échoue.
 - `NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID` est figée à la construction et l'image ne la reçoit pas : l'Activité Discord ne marcherait pas sur le serveur en l'état.
-- La reconstruction automatique déjà en place dans `/opt/gn` n'utilise pas ce `compose.yaml` (elle est hors dépôt) : à raccorder, sans jamais lancer deux applications.
+- La reconstruction automatique déjà en place dans `/opt/gn` n'utilise pas ce `compose.yaml` (elle est hors dépôt) : à couper avant d'installer `deploy/maj/`.

@@ -1,0 +1,15 @@
+[Unit]
+Description=GameNight : mise à jour du serveur depuis main
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# root : nécessaire pour appeler Docker. Copie installée par installer.sh : une mise à jour ne la change pas.
+ExecStartPre=/usr/bin/rm -f /opt/gn/demandes/mise-a-jour
+ExecStart=/usr/bin/bash /usr/local/lib/gamenight/maj.sh
+# Construction comprise.
+TimeoutStartSec=3600
+# À l'arrêt demandé, laisse au script le temps de remettre la version précédente.
+TimeoutStopSec=600
