@@ -16,10 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: tout-ordinateur, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'lancer.mjs --continuer' }
-          - { nom: tout-telephone, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'lancer.mjs --largeur=390 --theme=clair --continuer' }
-          - { nom: simultane-x3, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'simultane.mjs --continuer|simultane.mjs --continuer|simultane.mjs --continuer' }
-          - { nom: pr1304, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "refs/pull/1304/head", jeu: 'lancer.mjs --continuer' }
+          - { nom: steam, etat: "tout", code: "", jeu: 'steam.mjs --continuer' }
+          - { nom: temps, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'temps.mjs --continuer' }
+          - { nom: cahier, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false", code: "", jeu: 'lancer.mjs --continuer' }
+          - { nom: cahier-sans-cartes, etat: "tout STEAM_SHARE_PROMPT_ENABLED=false TCG_ENABLED=false", code: "", jeu: 'lancer.mjs "R08|S02" --continuer' }
     name: ${{ matrix.nom }}
     steps:
       - uses: actions/checkout@v7
@@ -41,7 +41,7 @@ jobs:
           GN_CAPTURES: ${{ github.workspace }}/captures
         run: |
           mkdir -p captures; code=0
-          mapfile -t liste < <(node -e 'console.log(process.env.JEUX.split(/\|(?=simultane|ETAT|lancer)/).join("\n"))')
+          mapfile -t liste < <(node -e 'console.log(process.env.JEUX.split(/\|(?=simultane|ETAT|lancer\.|steam\.|temps\.)/).join("\n"))')
           for jeu in "${liste[@]}"; do
             echo "=== $jeu"
             case "$jeu" in ETAT*) recette/lancer.sh ${jeu#ETAT }; continue ;; esac
