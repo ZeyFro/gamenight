@@ -88,6 +88,17 @@ describe("fenêtre « Ton activité Steam est partagée »", () => {
     expect(screen.getByRole("status").textContent).toContain("Ça n’a pas marché");
   });
 
+  it("onglet caché : rien ne s'allume avant qu'il soit à l'écran", async () => {
+    let visibility = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
+    render(<SteamSharePrompt pending />);
+    await wait();
+    expect(mocks.claim).not.toHaveBeenCalled();
+    visibility = "visible";
+    await wait();
+    expect(mocks.claim).toHaveBeenCalledTimes(1);
+  });
+
   it("rien à demander : aucun appel", async () => {
     render(<SteamSharePrompt pending={false} />);
     await wait();

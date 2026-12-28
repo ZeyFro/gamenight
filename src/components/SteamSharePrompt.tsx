@@ -33,6 +33,8 @@ export function SteamSharePrompt({ pending }: { pending: boolean }) {
     if (!pending) { claimed.current = false; return; }
     if (claimed.current || !isPromptRoute(pathname)) return;
     const timer = setInterval(() => {
+      // Onglet caché : le message ne serait pas vu, rien ne doit s'allumer.
+      if (document.visibilityState !== "visible") return;
       // Une autre fenêtre ou une saisie en cours : on attend qu'elle se libère, sans rien consommer.
       if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]') || document.activeElement?.matches("input, textarea, select")) return;
       clearInterval(timer);

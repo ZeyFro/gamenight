@@ -85,6 +85,32 @@ describe.skipIf(!url)("fenêtre « Partager mon activité Steam » (actions)", (
     expect((await row()).steamPlayXpEnabled).toBe(false);
   });
 
+  async function withCommunity(run: (communityId: string) => Promise<void>) {
+    const community = await db.community.create({ data: { name: "The Tower", slug: "steam-share-trace", discordGuildId: "g-steam-trace", status: "ACTIVE" } });
+    try { await run(community.id); } finally { await db.community.delete({ where: { id: community.id } }); }
+  }
+
+  it("ancienne coupure non enregistrée, avec de l'XP Steam ou un relevé : jamais rallumé", async () => {
+    await seed();
+    await withCommunity(async (communityId) => {
+      await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: "2026-12-21:h1", amount: 20, createdAt: new Date("2026-12-21T12:00:00Z") } });
+      expect(await actions.claimSteamSharePrompt()).toBeNull();
+      await db.xpEvent.deleteMany({ where: { communityId, userId } });
+      await db.steamPlayDay.create({ data: { communityId, userId, dayKey: "2026-12-21", lastSampleAt: new Date("2026-12-21T12:00:00Z") } });
+      expect(await actions.claimSteamSharePrompt()).toBeNull();
+      expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamSharePromptShownAt: null });
+    });
+  });
+
+  it("le jeu lu sur Discord (R12) n'est pas une coupure Steam", async () => {
+    await seed();
+    await withCommunity(async (communityId) => {
+      await db.steamPlayDay.create({ data: { communityId, userId, dayKey: "2027-01-10", discordSpans: [[0, 60]] } });
+      await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: "2027-01-10:h1", amount: 20, createdAt: new Date("2027-01-10T12:00:00Z") } });
+      expect(await actions.claimSteamSharePrompt()).not.toBeNull();
+    });
+  });
+
   it("profil privé : la vérification relit Steam sans toucher au réglage", async () => {
     await seed({ steamPublic: false });
     expect(await actions.claimSteamSharePrompt()).toMatchObject({ isPublic: false });
