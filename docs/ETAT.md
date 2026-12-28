@@ -3,7 +3,7 @@
 > Mis à jour le 23/12/2026. **Ce fichier remplace tout autre relevé d'avancement.** Les statuts de [CAHIER_FINAL.md](CAHIER_FINAL.md) décrivent les exigences ; ici, une ligne = un élément, son statut réel et sa preuve.
 
 <!-- Ne pas modifier la ligne ci-dessous à la main : `npm run etat:compteur` la recalcule, et le test `src/lib/etat-compteur.test.ts` échoue si elle est fausse. -->
-**Compteurs : ✅ 186 / 204 (hors 🚫 14) · 🟡 13 · ❌ 1 · ⬜ 4**
+**Compteurs : ✅ 186 / 205 (hors 🚫 13) · 🟡 14 · ❌ 1 · ⬜ 4**
 
 **« 100 % » (décision de Maxime du 29/11)** = tous les éléments restants du cahier en ✅ (les lignes 🚫 sont « Hors cahier : après le serveur maison »).
 
@@ -71,10 +71,10 @@ VIP payant (C103), IA du bot (C096, C097, C098), bot permanent : détection d'ac
 | C097 | IA pour les contenus | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C098 | Validation IA des preuves | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C099 | Discord Activities | CAHIER_FINAL | 🚫 | 14/12/2026 | Maxime | — | — | Décision de Maxime du 14/12 : retiré, hors cahier (après le serveur maison). Contexte conservé : version minimale derrière `DISCORD_GAME_VOTE_ACTIVITY_ENABLED` (page `/discord/activity`), test `today-session.integration.test.ts` ; validation dans le client Discord jamais faite. |
-| C101 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
+| C101 | Bot gateway permanent (activité Discord, temps en vocal, « 3 membres jouent à X ») | CAHIER_FINAL | 🟡 | 28/12/2026 | Claude | — | #1304 fusionnée par #1306, interrupteurs éteints | Rouvert par Maxime le 28/12 (jeux et vocaux Discord, R12 et R03). Reste : relire la politique développeur Discord, allumer, voir sur le vrai Discord |
 | C102 | Rangs importés via API officielles (Riot, Hypixel) | CAHIER_FINAL | 🚫 | 04/12/2026 | — | — | — | Hors cahier : décision de Maxime du 04/12 (pas d’agrégateur gratuit couvrant tous les jeux, clés Riot/Hypixel soumises à validation) ; code et interrupteur conservés, non utilisés au lancement. |
 | D3-EQUIPE | XP d'équipe propre (progression collective indépendante, décision D3 du 16/11, docs/DECISIONS_BOOSTER_20261116.md) | DECISIONS_BOOSTER_20261116 | 🚫 | 04/12/2026 | Maxime | — | Décision de Maxime du 04/12 : retiré, Maxime garde la somme des XP des membres (XP individuelle et étages inchangés, aucun modèle d'XP collectif d'équipe à créer) | — |
-| Q8 | Suivi du temps vocal (4 migrations vocales, VOICE_PRESENCE_ENABLED, lot H) | REPONSES_MAXIME | 🚫 | 04/12/2026 | Maxime | — | Décision de Maxime du 04/12 : retiré comme C101. À faire par ChatGPT : éteindre VOICE_PRESENCE_ENABLED en Production | — |
+| Q8 | Suivi du temps vocal (4 migrations vocales, VOICE_PRESENCE_ENABLED, lot H) | REPONSES_MAXIME | 🟡 | 28/12/2026 | Maxime | — | #1304 fusionnée par #1306, interrupteurs éteints | Rouvert par Maxime le 28/12, avec C101 (parties vocales, R03). Reste : allumer et voir sur le vrai Discord |
 | C103 | VIP payant cosmétique et confort | CAHIER_FINAL | 🚫 | — | — | — | — | Hors cahier : après le serveur maison (décision du 29/11) |
 | C108 | Principes d'organisation (noms, emojis, mobile, pas de salons vides, fils et panneaux) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |
 | C111 | Direction artistique (Tower of God, science-fiction, holographique, humour) | CAHIER_FINAL + RECETTE_61 | 🚫 | — | — | — | — | Hors cahier : décision Maxime : bannière dépendante des boosts du serveur, à reprendre si le niveau 2 est atteint (01/12) |

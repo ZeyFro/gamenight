@@ -17,7 +17,7 @@ describe("fenêtre de partage Steam (R06) : règles", () => {
     expect(steamShareBenefits(true, { TOWER_STEAM_AUTOVALIDATE_ENABLED: "true" }).tower).toBe(false);
   });
 
-  it("ne demande qu'aux comptes liés, sans partage et sans refus", () => {
+  it("ne s'allume que pour les comptes liés, sans partage et sans refus", () => {
     const user = { steamId64: "76561198000000001", steamPlayXpEnabled: false, steamShareRefusedAt: null };
     expect(canAskSteamShare(user)).toBe(true);
     expect(canAskSteamShare({ ...user, steamId64: null })).toBe(false);
