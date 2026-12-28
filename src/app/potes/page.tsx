@@ -325,7 +325,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                       <div className="flex gap-2">
                         <QuickStat
                           value={sessionsPlayed}
-                          label={plural(sessionsPlayed, "soirée")}
+                          label={plural(sessionsPlayed, "participation")}
                         />
                         <QuickStat value={pote.xpLifetime} label="XP" />
                         <QuickStat

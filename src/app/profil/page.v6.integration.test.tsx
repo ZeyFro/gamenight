@@ -60,13 +60,24 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
   it("profil neuf : rien d'inventé, vitrine et Tour absentes quand leurs interrupteurs sont éteints", async () => {
     const { html, props } = await render(await member("neuf"));
     expect(html).toContain("data-v6");
-    expect(props).toMatchObject({ xpLifetime: 7400, showcase: null, topGames: [], rewards: [], history: [], stats: [{ label: "Soirées", value: "0" }, { label: "Victoires", value: "0" }] });
+    expect(props).toMatchObject({ xpLifetime: 7400, showcase: null, topGames: [], rewards: [], history: [], stats: [{ label: "Participations", value: "0" }, { label: "Victoires", value: "0" }] });
     for (const text of ["Aucune soirée prévue", "Aucune activité", "Copier le lien", "Message Discord", "Modifier mon profil", "Ma config PC", "Se déconnecter", "Rang global"]) expect(html).toContain(text);
     expect(html).toContain('href="/profil/jeux#pc-config"');
     expect(html).not.toMatch(/NaN|Infinity|undefined/);
     expect(html).not.toContain("/profil/personnalisation");
     const { PROFIL_ONGLETS } = await import("@/lib/profil-onglets");
     for (const page of PROFIL_ONGLETS.flatMap(({ sousPages }) => sousPages).filter(({ href, flag }) => !flag && href !== "/profil")) expect(html).toContain(`href="${page.href}"`);
+  });
+
+  it("le chiffre du registre s'appelle « Participations » : soirée annulée après le vote et « Jouer maintenant » comprises", async () => {
+    const me = await member("registre");
+    const game = await db.game.create({ data: { name: "Portal", source: "MANUAL", addedById: me.id } });
+    const [done, cancelled] = [await night(me.id, game.id, "2026-12-12T20:00:00Z"), await night(me.id, game.id, "2026-12-13T20:00:00Z", "CANCELLED")];
+    for (const id of [done.id, cancelled.id, "jouer-maintenant"]) await xp(me.id, "PARTICIPATE", id, 20);
+    const { html, props } = await render(me);
+    expect(props.stats[0]).toEqual({ label: "Participations", value: "3" });
+    expect(props.history).toHaveLength(1);
+    expect(html).not.toContain("Soirées jouées");
   });
 
   it("historique : XP et joueurs du registre, soirée retirée ou annulée absente, soirée purgée résumée", async () => {

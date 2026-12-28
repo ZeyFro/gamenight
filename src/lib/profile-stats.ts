@@ -5,6 +5,11 @@ import { getScoreboardCommunityId } from "@/lib/community-access";
 import { writeCommunityIdForUser } from "@/lib/community-stats";
 
 export interface ProfileStats {
+  /**
+   * Gains `PARTICIPATE` du registre, depuis toujours : soirées (versés à la fin du vote, même annulée ensuite ou pas encore
+   * jouée) et « Jouer maintenant ». Ce n'est PAS le nombre de soirées jouées d'une année (bilan : soirées terminées seulement),
+   * d'où le libellé « Participations ». La purge à 7 jours empêche de recalculer l'un à partir de l'autre.
+   */
   sessionsParticipated: number;
   libraryCount: number;
   sessionsCreated: number;
