@@ -44,9 +44,6 @@ const discordActivityHeaders = [
 
 const nextConfig: NextConfig = {
   agentRules: false,
-  // Le typage de "next build" tient dans 4 Go (Dockerfile, CI) : les fichiers de test, qui doublaient sa mémoire, en sont
-  // exclus. Ils restent vérifiés par le job CI "typage" (tsc sur tsconfig.json).
-  typescript: { tsconfigPath: "tsconfig.build.json" },
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async redirects() {
     return LEGACY_REDIRECTS.map((redirect) => ({ ...redirect, permanent: false }));
