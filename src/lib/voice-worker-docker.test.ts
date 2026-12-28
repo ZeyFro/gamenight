@@ -36,6 +36,11 @@ describe("artefacts Docker du worker vocal (statique, sans démon Docker)", () =
     expect(compose).toMatch(/cap_drop: \[ALL\]/);
   });
 
+  it("retire l'écriture au groupe et aux autres sans réécrire toute l'application", () => {
+    expect(dockerfile).toContain("RUN find /app ! -type l -perm /022 -exec chmod go-w {} +");
+    expect(dockerfile).not.toMatch(/^RUN .*chmod -R/m);
+  });
+
   it("fixe la mémoire de Node pour la construction seulement, sans dépendre de la RAM de la machine", () => {
     expect(dockerfile).toMatch(/^RUN NODE_OPTIONS=--max-old-space-size=\d+ npx next build$/m);
     // Jamais en ENV : l'image d'exécution garderait la limite.

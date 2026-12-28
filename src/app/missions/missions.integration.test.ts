@@ -111,10 +111,12 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : actions et lecture des écrans (
     expect(await boosters()).toBe(0);
   });
 
-  it("jeu de cartes fermé : missions lisibles, coffres « disabled » ; aucune mission du jour = liste vide", async () => {
+  it("jeu de cartes fermé : missions lisibles, coffres « disabled » ; missions du jour complétées par les réserves", async () => {
     vi.stubEnv("TCG_ENABLED", "");
     const screen = await reads.getMissionsScreen();
-    expect(screen).toMatchObject({ state: "ok", daily: { missions: [] }, chests: { state: "disabled" } });
+    expect(screen).toMatchObject({ state: "ok", chests: { state: "disabled" } });
+    if (screen.state !== "ok") throw new Error("lecture refusée");
+    expect(screen.daily.missions.map((m) => m.missionType)).toEqual(expect.arrayContaining(["AVAILABILITY_SET", "WISHLIST_PROPOSED"]));
   });
 
   it("coffre du jour : refusé, ouvert une seule fois malgré deux clics, puis déjà ouvert", async () => {

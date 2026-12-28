@@ -123,11 +123,18 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : génération paresseuse (Postgre
     expect(await db.missionAssignment.count({ where: { scope: "DAILY", status: "COMPLETED" } })).toBe(3);
   });
 
-  it("peu de types éligibles : sans Steam partagé ni TCG ni jeu à voter, aucune mission du jour ; « soirée validée » et « proposer un jeu » en semaine, pas de remplissage", async () => {
+  it("cartes éteintes, sans Steam partagé ni jeu à voter : 3 missions du jour quand même ; la semaine ne change pas", async () => {
     await db.user.update({ where: { id: userId }, data: { steamPlayXpEnabled: false } });
-    expect(await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, false))).toEqual({ ok: true, created: 2 });
+    for (const n of [1, 2]) {
+      const game = await db.game.create({ data: { name: `Bibliothèque ${n}`, source: "IGDB", igdbId: 9000 + n, minPlayers: 2, addedById: userId } });
+      await db.userGame.create({ data: { userId, gameId: game.id, owned: true } });
+    }
+    expect(await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, false))).toEqual({ ok: true, created: 5 });
     const rows = await db.missionAssignment.findMany();
-    expect(rows.map(r => `${r.scope}:${r.missionType}`).sort()).toEqual(["WEEKLY:SESSION_VALIDATED", "WEEKLY:WISHLIST_PROPOSED"]);
+    expect(rows.map(r => `${r.scope}:${r.missionType}`).sort()).toEqual([
+      "DAILY:AVAILABILITY_SET", "DAILY:TIERLIST_RANKED", "DAILY:WISHLIST_PROPOSED", "WEEKLY:SESSION_VALIDATED", "WEEKLY:WISHLIST_PROPOSED",
+    ]);
+    await db.game.deleteMany();
   });
 
   it("missions du jour : jamais « soirée validée » ni « partie avec des potes » (30 joueurs-jours, Steam + TCG)", async () => {

@@ -139,8 +139,8 @@ describe.skipIf(!TEST_DATABASE_URL)("cartes allumées sans aucune carte tirable 
       expect((await missions.ensureMissionsForUser(userId, communityId, NOW, { tcgUsable: true })).ok).toBe(true);
       return (await db.missionAssignment.findMany()).map((row) => `${row.scope}:${row.missionType}`);
     };
-    // Sans Steam, sans doublon ni wishlist : tous les types proposables sont tirés, le résultat ne dépend pas du hasard.
-    expect((await drawn()).sort()).toEqual(["WEEKLY:SESSION_VALIDATED", "WEEKLY:WISHLIST_PROPOSED"]);
+    // Sans Steam, sans doublon, wishlist ni jeu possédé : tous les types proposables sont tirés, le résultat ne dépend pas du hasard.
+    expect((await drawn()).sort()).toEqual(["DAILY:AVAILABILITY_SET", "DAILY:WISHLIST_PROPOSED", "WEEKLY:SESSION_VALIDATED", "WEEKLY:WISHLIST_PROPOSED"]);
     await makeCard();
     expect(await drawn()).toEqual(expect.arrayContaining(["DAILY:BOOSTER_OPENED", "WEEKLY:BOOSTER_OPENED"]));
   });

@@ -12,9 +12,8 @@ import {
 /**
  * Tirage PUR des missions d'une période (R08, PR 2/4) : aucune I/O, aucune lecture d'environnement, générateur injecté.
  *
- * Un type n'apparaît qu'UNE fois par période et par portée. Si moins de types sont éligibles que le nombre visé (ex. joueur sans
- * Steam partagé ni TCG, wishlist déjà toute votée : aucun type du jour), on accepte MOINS de missions : décision produit, aucun
- * nouveau signal de tracking n'est inventé pour combler.
+ * Un type n'apparaît qu'UNE fois par période et par portée. Les types de réserve (`reserve` du catalogue) ne sont tirés que lorsque
+ * les autres types ne suffisent pas. Si le tout reste sous le nombre visé, on accepte MOINS de missions.
  */
 
 export interface DrawnMission {
@@ -55,9 +54,12 @@ export function drawTarget(def: MissionTypeDef, scope: MissionScopeName, ctx: Mi
 export function drawMissions(
   scope: MissionScopeName, ctx: MissionContext, rng: Rng, count: number = missionCountForScope(scope),
 ): DrawnMission[] {
-  const pool = [...eligibleMissionTypes(scope, ctx)];
+  const eligible = eligibleMissionTypes(scope, ctx);
+  const pool = eligible.filter(d => !d.reserve?.includes(scope));
+  const reserve = eligible.filter(d => d.reserve?.includes(scope));
   const out: DrawnMission[] = [];
-  while (out.length < count && pool.length > 0) {
+  while (out.length < count && (pool.length > 0 || reserve.length > 0)) {
+    if (pool.length === 0) pool.push(...reserve.splice(0));
     const def = pickWeighted(pool, d => d.weights[scope] ?? 0, rng);
     if (!def) break;
     pool.splice(pool.indexOf(def), 1);

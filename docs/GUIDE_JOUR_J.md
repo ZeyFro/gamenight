@@ -897,7 +897,7 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml build app
 sudo docker builder prune -af --max-used-space 10GB
 ```
 
-**Tu dois voir :** une ligne `Total:` avec la place libérée (`0B` s'il n'y avait rien à retirer). `unknown flag` : envoie le message à Claude. La mise à jour automatique du serveur (`/opt/gn/maj.sh`, hors du dépôt) limite aussi ce cache à 10 Go. La base et ses sauvegardes ne sont pas touchées.
+**Tu dois voir :** une ligne `Total:` avec la place libérée (`0B` s'il n'y avait rien à retirer). `unknown flag: --max-used-space` : ce Docker utilise l'ancien nom ; lance `sudo docker builder prune -af --keep-storage 10GB`. La mise à jour automatique du serveur (`/opt/gn/maj.sh`, hors du dépôt) limite aussi ce cache à 10 Go. La base et ses sauvegardes ne sont pas touchées.
 
 **Si ça échoue :** `unknown flag` : saute l'étape et préviens Claude.
 
