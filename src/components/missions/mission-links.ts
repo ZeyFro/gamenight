@@ -14,6 +14,8 @@ const LINKS: Readonly<Record<string, MissionLink>> = {
   BOOSTER_OPENED: { href: "/cartes", label: "Voir mes boosters" },
   WISHLIST_VOTED: { href: "/wishlist", label: "Aller voter" },
   WISHLIST_PROPOSED: { href: "/wishlist", label: "Proposer un jeu" },
+  AVAILABILITY_SET: { href: "/disponibilites", label: "Mes disponibilités" },
+  TIERLIST_RANKED: { href: "/tierlist", label: "Classer des jeux" },
   QUIZ_FINISHED: { href: "/mini-jeux/quiz", label: "Faire le quiz" },
 };
 

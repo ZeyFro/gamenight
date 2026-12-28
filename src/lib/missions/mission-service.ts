@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { cache } from "react";
 import type { MissionScope, MissionStatus, Prisma } from "@prisma/client";
+import { communityMemberUserWhere } from "@/lib/community-isolation";
 import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import { QUIZ_QUESTIONS_PER_DAY } from "@/lib/mini-games/rules";
 import { prisma } from "@/lib/prisma";
@@ -94,14 +95,15 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
  */
 async function missionContext(userId: string, communityId: string, tcgUsable: boolean, now: Date): Promise<MissionContext | null> {
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
-  const [user, unvotedWishlistGames, quizAnswers] = await Promise.all([
+  const [user, unvotedWishlistGames, libraryGames, quizAnswers] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true, discordPlayEnabled: true } }),
     scopedDb.gameWishlist.count({ where: { communityId, purchasedById: null, votes: { none: { userId } } } }),
+    communityMemberUserWhere(communityId).then(member => prisma.game.count({ where: { userGames: { some: { owned: true, user: member } } } })),
     isMiniGamesEnabled() ? scopedDb.gameQuizAnswer.count({ where: { communityId, userId, dayKey: missionPeriodKey("DAILY", now) } }) : QUIZ_QUESTIONS_PER_DAY,
   ]);
   if (!user) return null;
   const ctx: MissionContext = {
-    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), discordParty: isDiscordVoicePartyEnabled() && user.discordPlayEnabled, tcgUsable, unvotedWishlistGames,
+    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), discordParty: isDiscordVoicePartyEnabled() && user.discordPlayEnabled, tcgUsable, unvotedWishlistGames, libraryGames,
     quizOpen: quizAnswers < QUIZ_QUESTIONS_PER_DAY,
   };
   if (!tcgUsable) return ctx;

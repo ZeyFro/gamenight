@@ -6,6 +6,8 @@ import { Tier } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { writeCommunityIdForUser } from "@/lib/community-stats";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 
 const TIERS: Tier[] = ["S", "A", "B", "C", "D"];
 
@@ -38,11 +40,15 @@ export async function setGameTierAction(formData: FormData) {
   if (!TIERS.includes(tierRaw as Tier)) return;
   const tier = tierRaw as Tier;
 
-  await prisma.tierlistEntry.upsert({
-    where: { userId_gameId: { userId: user.id, gameId } },
-    create: { userId: user.id, gameId, tier },
-    update: { tier },
-  });
+  // Création puis changement, chacun atomique : redéposer au même rang ne compte pas pour la mission.
+  let { count } = await prisma.tierlistEntry.createMany({ data: [{ userId: user.id, gameId, tier }], skipDuplicates: true });
+  if (count === 0) {
+    ({ count } = await prisma.tierlistEntry.updateMany({ where: { userId: user.id, gameId, tier: { not: tier } }, data: { tier } }));
+  }
+  if (count > 0) {
+    const communityId = await writeCommunityIdForUser(user.id);
+    if (communityId !== null) await trackMissionProgress("tierlist-ranked", user.id, communityId, "TIERLIST_RANKED", 1);
+  }
 
   revalidatePath("/tierlist");
   revalidatePath("/profil/tierlist");
