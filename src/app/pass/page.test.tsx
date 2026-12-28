@@ -57,6 +57,12 @@ describe("/pass", () => {
     expect(screen.getByRole("button", { name: "Récupérer mes 8 récompenses" })).toBeTruthy();
   });
 
+  it("cartes éteintes : boosters et fragments arrivent avec elles", async () => {
+    await show(pass(310, [], false));
+    expect(tile(2).getByText("Arrive avec les cartes")).toBeTruthy();
+    expect(tile(10).getByText("Bientôt")).toBeTruthy();
+  });
+
   it("saison 1 : les cosmétiques sont nommés, récupérables et cités dans le message", async () => {
     await show(pass(310, [], true, "S1 · 2026-2027"));
     expect(tile(20).getByText("Confettis (effet)")).toBeTruthy();

@@ -136,8 +136,9 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     await night("2026-03-02T21:00:00Z", [hidden]);
     await db.towerChallengeProgress.create({ data: { communityId, userId: hidden, floorsClimbed: 3 } });
     const [recap, all] = [await mine(), await server()];
-    expect(recap).toMatchObject({ nights: 3, companions: [{ id: rude, name: "Joueur masqué", avatar: null }], moments: { biggest: 2 } });
-    expect(all).toMatchObject({ nights: 3, regulars: [{ id: rude }, { id: me }], viewerHidden: false });
+    expect(recap).toMatchObject({ nights: 3, companions: [{ id: rude, name: "Pseudo masqué", avatar: null }], moments: { biggest: 2 } });
+    // À égalité de soirées, le tri se fait par nom affiché.
+    expect(all).toMatchObject({ nights: 3, regulars: [{ id: me }, { id: rude }], viewerHidden: false });
     expect(JSON.stringify([recap, all])).not.toMatch(/cachottier|parti|connard/);
     // Le joueur masqué garde son propre bilan.
     expect(await mine(2026, hidden)).toMatchObject({ nights: 2 });

@@ -126,7 +126,7 @@ describe("popup de connexion", () => {
     render(<OnboardingPrompt userId="a" progress={empty} />);
     await screen.findByRole("dialog");
   });
-  it("sur l'accueil : l'écran automatique reste, sans bouton flottant (A15)", async () => {
+  it("sur l'accueil : l'écran automatique reste, sans bouton (A15)", async () => {
     const home = render(<OnboardingPrompt userId="a" progress={empty} />);
     await screen.findByRole("dialog");
     expect(screen.queryByRole("button", { name: "Compléter mon profil" })).toBeNull();
@@ -135,10 +135,11 @@ describe("popup de connexion", () => {
     render(<OnboardingPrompt userId="b" progress={empty} />);
     expect(screen.getByRole("button", { name: "Compléter mon profil" })).toBeTruthy();
   });
-  it("bouton flottant : fond plein, le contenu ne se lit pas à travers (#1196)", () => {
-    mocks.path = "/equipes";
+  it("le bouton est dans le flux de la page : il ne recouvre rien", () => {
+    mocks.path = "/bibliotheque";
     render(<OnboardingPrompt userId="b" progress={empty} />);
-    expect(screen.getByRole("button", { name: "Compléter mon profil" }).className).toContain("bg-surface!");
+    const button = screen.getByRole("button", { name: "Compléter mon profil" });
+    expect(`${button.className} ${button.parentElement!.className}`).not.toMatch(/\b(fixed|sticky|absolute)\b/);
   });
   it("profil complet : plus d'écran, même sans clic « Plus tard » ni stockage", () => {
     render(<OnboardingPrompt userId="b" progress={{ ...empty, steamSkipped: true, planningReady: true, guideCompleted: true }} />);

@@ -338,7 +338,7 @@ describe.skipIf(!TEST_DATABASE_URL)("guerre des factions (Postgres local)", () =
     await open();
     await play(viewer, 1);
     await play(rude, 2);
-    expect((await read(viewer))?.camp.map(({ name }) => name)).toEqual(["Joueur masqué", expect.stringMatching(/^Joueur \d+$/)]);
+    expect((await read(viewer))?.camp.map(({ name }) => name)).toEqual(["Pseudo masqué", expect.stringMatching(/^Joueur \d+$/)]);
   });
 
   it("membre parti du serveur : aucune distinction ; familles fermées sur le serveur : ni guerre ni lecture", async () => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Garde de non-régression (source) : zones tactiles >= 44 px sur mobile et
- * bouton flottant d'onboarding au-dessus de la barre basse. Le rendu réel est
+ * bouton d'onboarding dans le flux. Le rendu réel est
  * mesuré à part (Playwright jetable) ; ces tests échouent si les classes ou
  * règles CSS qui portent la correction disparaissent.
  */
@@ -59,19 +59,13 @@ describe("cibles tactiles marquées gn-touch-target + relative", () => {
   });
 });
 
-describe("OnboardingPrompt : bouton flottant au-dessus des éléments fixes", () => {
+describe("OnboardingPrompt : bouton dans le flux", () => {
   const src = read("components/onboarding/OnboardingPrompt.tsx");
-  const fab = src.match(/<Button size="sm"[^\n]*?className="([^"]*)"/)?.[1] ?? "";
+  const button = src.match(/<Button size="sm"[^\n]*?className="([^"]*)"/)?.[1] ?? "";
 
-  it("se place au-dessus de la barre basse + zone de sécurité (mobile)", () => {
-    expect(fab).toContain("bottom-[calc(5rem+env(safe-area-inset-bottom))]");
-    expect(fab).toContain("lg:bottom-5");
-  });
-
-  it("ne déborde pas sur le bouton « ? » (GuideFab) à droite et garde 44 px de haut", () => {
-    expect(fab).toContain("max-w-[calc(100%-6rem)]");
-    expect(fab).toContain("min-h-11");
-    expect(fab).toContain("lg:max-w-none");
+  it("ne flotte plus au-dessus du contenu et garde 44 px de haut", () => {
+    expect(button).not.toMatch(/\b(fixed|sticky|absolute)\b/);
+    expect(button).toContain("min-h-11");
   });
 
   it("garde sa logique d'affichage (masquage « Plus tard » de 3 jours dans le navigateur, étapes de configuration)", () => {

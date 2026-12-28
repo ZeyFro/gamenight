@@ -105,7 +105,7 @@ function Tier({ view: { tier, pointsRequired, reward, state }, isNext, pending, 
       <b>{rewardLabel(reward)}</b>
       {state === "CLAIMABLE"
         ? <button type="button" aria-disabled={pending !== null} aria-label={`Récupérer le palier ${tier} : ${rewardLabel(reward)}`} onClick={() => onClaim(tier)}>{pending === tier ? "…" : "Récupérer"}</button>
-        : <span>{state === "CLAIMED" ? <><Check />Récupéré</> : state === "BLOCKED" ? "Bientôt" : `${pointsRequired} points`}</span>}
+        : <span>{state === "CLAIMED" ? <><Check />Récupéré</> : state === "BLOCKED" ? (reward.kind === "COSMETIC" ? "Bientôt" : "Arrive avec les cartes") : `${pointsRequired} points`}</span>}
     </li>
   );
 }

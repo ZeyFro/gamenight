@@ -2,13 +2,13 @@
  * Pseudos injurieux (audit visuel du 23/11/2026, A18) : un pseudo grossier s'affichait tel quel au classement et sur
  * les pages publiques. Deux règles, volontairement simples et bornées :
  * - la liste des mots est CONFIGURABLE par `PUBLIC_NAME_BLOCKED_WORDS` (CSV) et s'ajoute à une petite liste par défaut ;
- * - un pseudo bloqué n'est jamais supprimé ni modifié en base : il est REMPLACÉ à l'affichage par « Joueur masqué ».
+ * - un pseudo bloqué n'est jamais supprimé ni modifié en base : il est REMPLACÉ à l'affichage par « Pseudo masqué ».
  * La comparaison ignore la casse, les accents et les séparateurs ; elle compare mot à mot (et préfixe pour les mots de
  * 4 lettres et plus, ce qui attrape « connard69 » sans masquer « Connor »). Ce n'est pas un filtre de modération complet :
  * le signalement au staff reste le seul moyen de traiter un cas.
  */
 
-export const MASKED_PLAYER_NAME = "Joueur masqué";
+export const MASKED_PLAYER_NAME = "Pseudo masqué";
 
 /** Liste par défaut, courte et sans ambiguïté. À compléter par `PUBLIC_NAME_BLOCKED_WORDS` si besoin. */
 export const DEFAULT_BLOCKED_WORDS = [
@@ -79,7 +79,7 @@ export function isOffensiveName(name: string, words: Set<string> = blockedWords(
 }
 
 /**
- * Nom affiché sur les pages publiques (classement, podiums, séries) : « Joueur masqué » si le pseudo est bloqué.
+ * Nom affiché sur les pages publiques (classement, podiums, séries) : « Pseudo masqué » si le pseudo est bloqué.
  * Ne change rien en base et n'affecte pas la fiche du joueur lui-même.
  */
 export function publicPlayerName(name: string, words: Set<string> = blockedWords()): string {

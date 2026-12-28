@@ -35,6 +35,8 @@ describe("R09 — affinité entre potes", () => {
         commonGames: [game("g2", "Palworld")],
         commonCount: 1,
         totalCount: 3,
+        viewerCount: 2,
+        poteCount: 2,
       });
     });
 
@@ -45,11 +47,21 @@ describe("R09 — affinité entre potes", () => {
         commonGames: [],
         commonCount: 0,
         totalCount: 2,
+        viewerCount: 1,
+        poteCount: 1,
       });
     });
 
     it("bibliothèques vides : 0 %, jamais de division par zéro", () => {
-      expect(computePoteAffinity([], [])).toEqual({ percent: 0, commonGames: [], commonCount: 0, totalCount: 0 });
+      expect(computePoteAffinity([], [])).toEqual({ percent: 0, commonGames: [], commonCount: 0, totalCount: 0, viewerCount: 0, poteCount: 0 });
+    });
+
+    it("compte comme /bibliotheque : fiche Steam et fiche IGDB d'un même jeu, ™ compris, ne font qu'un", () => {
+      const affinity = computePoteAffinity(
+        [{ id: "s", name: "Battlefield™ 6", steamAppId: 1 }, { id: "i", name: "Battlefield 6", igdbId: 2 }],
+        [{ id: "i", name: "Battlefield 6", igdbId: 2 }]
+      );
+      expect(affinity).toMatchObject({ viewerCount: 1, poteCount: 1, commonCount: 1, totalCount: 1, percent: 100 });
     });
 
     it("trie les jeux en commun par nom et déduplique les entrées répétées", () => {
@@ -70,17 +82,21 @@ describe("R09 — affinité entre potes", () => {
       const affinity = await loadPoteAffinity("viewer", "pote");
       expect(findMany).toHaveBeenCalledWith({
         where: { userId: "viewer", owned: true },
-        select: { gameId: true, game: { select: { name: true } } },
+        select: { gameId: true, game: { select: { name: true, igdbId: true, steamAppId: true } } },
+        orderBy: { game: { name: "asc" } },
       });
       expect(findMany).toHaveBeenCalledWith({
         where: { userId: "pote", owned: true },
-        select: { gameId: true, game: { select: { name: true } } },
+        select: { gameId: true, game: { select: { name: true, igdbId: true, steamAppId: true } } },
+        orderBy: { game: { name: "asc" } },
       });
       expect(affinity).toEqual({
         percent: 50,
         commonGames: [{ id: "g2", name: "Palworld" }],
         commonCount: 1,
         totalCount: 2,
+        viewerCount: 2,
+        poteCount: 1,
       });
     });
   });

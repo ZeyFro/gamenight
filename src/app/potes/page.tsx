@@ -44,7 +44,7 @@ import { Button } from "@/components/ui/Button";
 import { setProfileVisibilityAction } from "./visibility-actions";
 import { gameLevelUserWhere, levelKey, loadVisibleLevels, parseGameLevelFilter } from "@/lib/game-level-filter";
 import { GAME_LEVEL_LABELS, isGameLevelsEnabled } from "@/lib/game-levels-rules";
-import { uniqueGameOptions, equivalentGameIds } from "@/lib/game-search";
+import { uniqueGameOptions, equivalentGameIds, gameNamePrefix } from "@/lib/game-search";
 import { isPlayerMatchingEnabled, parsePlayerMatchingFilters, playerMatchingUserWhere } from "@/lib/player-matching-rules";
 import { loadCompatiblePartners } from "@/lib/player-matching";
 import { isTonightEnabled } from "@/lib/tonight-rules";
@@ -99,7 +99,8 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
   if (levelsEnabled && levelFilter.gameId) {
     const selectedGame = gamesRawForFilter.find((game) => game.id === levelFilter.gameId);
     const siblings = selectedGame
-      ? await prisma.game.findMany({ where: { name: { equals: selectedGame.name, mode: "insensitive" } }, select: { id: true, name: true, igdbId: true, steamAppId: true } })
+      // Préfixe et non nom exact : « Battlefield™ 6 » (Steam) et « Battlefield 6 » (IGDB) sont le même choix.
+      ? await prisma.game.findMany({ where: { name: { startsWith: gameNamePrefix(selectedGame.name), mode: "insensitive" } }, select: { id: true, name: true, igdbId: true, steamAppId: true } })
       : [];
     const allForEquivalence = selectedGame ? [selectedGame, ...siblings] : [];
     const equivalentIds = equivalentGameIds(allForEquivalence.length ? allForEquivalence : gamesRawForFilter, levelFilter.gameId);
@@ -341,7 +342,7 @@ export default async function PotesPage({ searchParams }: { searchParams?: Promi
                           }
                           label="série"
                         />
-                        <QuickStat value={`🎮 ${gamesOwned}`} label="jeux" />
+                        <QuickStat value={`🎮 ${gamesOwned}`} label={plural(gamesOwned, "jeu", "jeux")} />
                       </div>
 
                       <Badge tone={pote.steamId64 ? "accent" : "neutral"} className="w-fit">

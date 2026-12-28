@@ -109,6 +109,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // V6 : cadre des membres connectés seulement, la page de connexion ne change pas.
   const v6User = isV6Enabled() ? user : null;
   const whatsNewLatestAt = user ? (await latestWhatsNewAt(user.id, wallClockNow()))?.toISOString() ?? null : null;
+  // Après le contenu, jamais par-dessus (la fenêtre de bienvenue, elle, s'affiche dans un portail).
+  const onboardingPrompt = user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />;
 
   return (
     <html
@@ -133,6 +135,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <V6Frame user={v6User} appearance={appearance} whatsNewLatestAt={whatsNewLatestAt} footer={<LegalFooter raised />}>
             {isReadOnlyMode() && <ReadOnlyBanner />}
             <PageTransition>{children}</PageTransition>
+            {onboardingPrompt}
           </V6Frame>
           ) : (<>
           <Header />
@@ -143,6 +146,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           >
             {user && <SectionTabs notifications={isNotificationCenterEnabled()} tower={isNavTowerEnabled()} />}
             <PageTransition>{children}</PageTransition>
+            {onboardingPrompt}
           </main>
           <LegalFooter raised={Boolean(user)} />
           {user && <BottomNav towerLink={isNavTowerEnabled()} features={navFeatures()} whatsNewLatestAt={whatsNewLatestAt} />}
@@ -150,7 +154,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <OfflineBanner raised={Boolean(user)} />
           {/* V6 : le Guide est dans le menu « Plus » ; la maquette n'a pas de bouton flottant. */}
           {user && !v6User && <GuideFab />}
-          {user && onboarding && <OnboardingPrompt userId={user.id} progress={onboarding} />}
           {/* Toujours monté quand l'interrupteur est allumé : la fenêtre ouverte survit à un rafraîchissement. */}
           {user && isSteamSharePromptEnabled() && <SteamSharePrompt pending={canAskSteamShare(user) && !user.steamSharePromptShownAt} />}
           {user && <CelebrationConfetti soundEnabled={user.soundEnabled} />}
