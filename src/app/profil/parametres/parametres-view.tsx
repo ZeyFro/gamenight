@@ -11,6 +11,7 @@ import { toggleSoundEnabled, toggleSteamPlayXp, updateNotificationPreferenceActi
 import { createTagAction, toggleUserTagAction } from "@/app/tags-actions";
 import { prisma } from "@/lib/prisma";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { isSteamShareDefaultEnabled } from "@/lib/steam-share-prompt";
 import { tagColor } from "@/lib/tags";
 import { formatDurationFr, nowMs } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
@@ -317,6 +318,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
               <p className="text-sm text-muted">
                 Lie ton compte Steam pour importer automatiquement les jeux
                 que tu possèdes.
+                {isSteamShareDefaultEnabled() && " La liaison active aussi le partage de ton activité Steam (détail ci-dessous) : tu peux le couper en un clic."}
               </p>
               {/* `<a>` et pas un lien Next : il appellerait la route deux fois (préchargement puis clic), et chaque
                   appel remplace le cookie `state` (#1198). */}
@@ -335,12 +337,12 @@ export async function ParametresView({ params, group }: { params: ParametresPara
               Ce réglage unique contrôle tout ce que GameNight lit sur ton activité Steam : « En jeu maintenant » et ta dernière activité sur la page des potes, l’XP de ton temps de jeu (tes 3 premières heures par jour comptent à 100 % et les 3 suivantes à 50 %, avec un bonus quand deux potes qui partagent aussi leur activité jouent au même jeu), la validation automatique des défis Tower mesurés par Steam, et la resynchronisation périodique de ta bibliothèque.
             </p>
             <p className="text-sm text-muted">
-              Désactivé par défaut : sans ce réglage, GameNight ne lit plus ton activité Steam en arrière-plan, ne l’affiche pas aux autres et ne s’en sert pas pour l’XP ; tes défis Tower passent alors par une preuve et un vote, et ta bibliothèque ne se met à jour que quand tu cliques sur « Réimporter ma bibliothèque Steam ». Tes détails de jeu Steam doivent être publics pour l’activer. Tu peux l’arrêter à tout moment ; l’XP déjà gagnée est conservée.
+              {isSteamShareDefaultEnabled() ? "Actif par défaut quand Steam est lié : tu peux t’y opposer à tout moment. Sans ce partage," : "Désactivé par défaut : sans ce réglage,"} GameNight ne lit plus ton activité Steam en arrière-plan, ne l’affiche pas aux autres et ne s’en sert pas pour l’XP ; tes défis Tower passent alors par une preuve et un vote, et ta bibliothèque ne se met à jour que quand tu cliques sur « Réimporter ma bibliothèque Steam ». Tes détails de jeu Steam doivent être publics pour que GameNight les voie. Tu peux l’arrêter à tout moment ; l’XP déjà gagnée est conservée.
             </p>
             {!isSteamPlayXpEnabled() && (
               <p className="text-xs text-faint">L’XP Steam n’est pas encore ouverte : le réglage s’applique déjà à tout le reste, mais ne rapporte pas d’XP pour l’instant.</p>
             )}
-            {!user.steamId64 || !user.steamPublic ? (
+            {!user.steamPlayXpEnabled && (!user.steamId64 || !user.steamPublic) ? (
               <>
                 <Button type="button" variant="secondary" disabled fullWidthOnMobile>
                   Partager mon activité Steam

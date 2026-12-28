@@ -1,16 +1,18 @@
+import type { Prisma } from "@prisma/client";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
 import { isNowPlayingEnabled } from "@/lib/steam-now-playing";
 import { isTowerSteamAutovalidateEnabled } from "@/lib/tower-steam-measure-rules";
 
 /**
- * R06 : fenêtre « Partager mon activité Steam » (STEAM_SHARE_PROMPT_ENABLED, éteinte par défaut). Sans `STEAM_API_KEY`, rien
- * n'est lu chez Steam : partager n'apporterait rien et ne montrerait rien, donc pas de fenêtre.
+ * R06 : partage de l'activité Steam ACTIF PAR DÉFAUT, avec droit d'opposition (STEAM_SHARE_PROMPT_ENABLED, nom historique, éteint
+ * par défaut : alors rien ne s'active tout seul et aucune information n'est montrée). Sans `STEAM_API_KEY`, rien n'est lu chez
+ * Steam : rien à partager. Le refus et la coupure, eux, sont enregistrés quel que soit l'interrupteur.
  */
-export function isSteamSharePromptEnabled(env: Record<string, string | undefined> = process.env): boolean {
+export function isSteamShareDefaultEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.STEAM_SHARE_PROMPT_ENABLED === "true" && Boolean(env.STEAM_API_KEY);
 }
 
-/** Ce que la fenêtre a le droit d'annoncer. L'XP Steam demande d'être membre ACTIF d'au moins une communauté ACTIVE. */
+/** Ce que l'information a le droit d'annoncer. L'XP Steam demande d'être membre ACTIF d'au moins une communauté ACTIVE. */
 export function steamShareBenefits(activeMember: boolean, env: Record<string, string | undefined> = process.env) {
   return {
     xp: isSteamPlayXpEnabled(env) && activeMember,
@@ -19,7 +21,17 @@ export function steamShareBenefits(activeMember: boolean, env: Record<string, st
   };
 }
 
-/** Compte à qui la question peut encore être posée : Steam lié, pas de partage, pas de refus. */
-export function canAskSteamShare(user: { steamId64: string | null; steamPlayXpEnabled: boolean; steamShareRefusedAt: Date | null }): boolean {
-  return Boolean(user.steamId64) && !user.steamPlayXpEnabled && !user.steamShareRefusedAt;
+/** L'information reste à montrer : Steam lié, ni refus ni coupure, jamais affichée. */
+export function needsSteamShareNotice(user: { steamId64: string | null; steamShareRefusedAt: Date | null; steamShareInfoShownAt: Date | null }): boolean {
+  return Boolean(user.steamId64) && !user.steamShareRefusedAt && !user.steamShareInfoShownAt;
 }
+
+/**
+ * Comptes dont le partage peut être activé par défaut : ni refus ni coupure. Une coupure faite avant que `steamShareRefusedAt`
+ * soit toujours rempli se reconnaît à sa trace : du temps ou de l'XP Steam comptés (seuls les comptes qui partageaient en ont)
+ * et un partage aujourd'hui éteint. Sans trace, elle est indiscernable d'un compte qui n'a jamais choisi.
+ */
+export const STEAM_SHARE_NEVER_CUT_WHERE = {
+  steamShareRefusedAt: null,
+  OR: [{ steamPlayXpEnabled: true }, { steamPlayDays: { none: {} }, xpEvents: { none: { reason: "STEAM_PLAY" } } }],
+} satisfies Prisma.UserWhereInput;

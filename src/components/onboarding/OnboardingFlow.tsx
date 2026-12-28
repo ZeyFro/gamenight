@@ -24,7 +24,7 @@ const TOUR = [
   ] },
 ] as const;
 
-export function OnboardingFlow({ progress, initialStep, commandsChannelUrl, towerAvailable = true }: { progress: OnboardingProgress; initialStep?: string; commandsChannelUrl?: string | null; towerAvailable?: boolean }) {
+export function OnboardingFlow({ progress, initialStep, commandsChannelUrl, towerAvailable = true, steamSharedByDefault = false }: { progress: OnboardingProgress; initialStep?: string; commandsChannelUrl?: string | null; towerAvailable?: boolean; steamSharedByDefault?: boolean }) {
   const router = useRouter();
   const needsSteam = !progress.steamLinked && !progress.steamSkipped;
   const [screen, setScreen] = useState(initialStep === "planning" ? 1 : initialStep === "steam" || needsSteam ? 0 : !progress.planningReady ? 1 : 2);
@@ -63,6 +63,7 @@ export function OnboardingFlow({ progress, initialStep, commandsChannelUrl, towe
       <span className="text-4xl" aria-hidden>{current?.icon ?? "🎮"}</span>
       <h2 className="mt-4 text-xl font-bold">{current?.title ?? "Lie ton compte Steam"}</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">{current?.text ?? "Retrouve tes jeux sans les saisir un par un. Connecte-toi sur Steam pour autoriser la liaison ; GameNight ne demande jamais ton mot de passe. Une bibliothèque privée peut demander un réglage de visibilité ou un ajout manuel."}</p>
+      {screen === 0 && steamSharedByDefault && <p className="mt-2 text-sm leading-relaxed text-muted">La liaison active aussi le partage de ton activité Steam (jeu en cours, temps de jeu, succès) : tu peux le refuser en un clic.</p>}
       <div aria-label="Actions de cette étape" className="mt-5 grid gap-3 sm:grid-cols-2">
         {screen === 0 ? <><a className="gn-button gn-button-primary rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground" href="/api/steam/link">{progress.steamLinked ? "Changer mon compte Steam" : "Lier mon compte Steam"}</a>{needsSteam && <Button variant="secondary" disabled={pending} onClick={skipSteam}>Je n’utilise pas Steam</Button>}</> : current?.actions.map(action => "external" in action && action.external
           ? (commandsChannelUrl ? <a key={action.label} href={commandsChannelUrl} target="_blank" rel="noreferrer" className="gn-button rounded-lg border border-border px-4 py-3 text-sm font-semibold text-foreground">{action.label}</a> : null)

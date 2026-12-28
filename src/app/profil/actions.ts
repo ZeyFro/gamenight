@@ -8,7 +8,6 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
-import { isSteamSharePromptEnabled } from "@/lib/steam-share-prompt";
 import { bannerUrlSchema, userColorSchema } from "@/lib/validations";
 import {
   BANNER_MIME_TO_EXT,
@@ -75,9 +74,9 @@ export async function toggleSilenceReminders() {
 
 /**
  * Réglage de confidentialité Steam UNIQUE (colonne `steamPlayXpEnabled`, `src/lib/steam-privacy.ts`) : « Partager mon activité Steam »
- * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Désactivé par défaut, uniquement dans
- * /profil/parametres. Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER ; se désactive toujours, et efface
- * alors la présence « en jeu » stockée. Ne touche que le compte de la session.
+ * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Actif par défaut si
+ * STEAM_SHARE_PROMPT_ENABLED (`steam-share-prompt.ts`). Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER
+ * à la main ; se désactive toujours, enregistre la coupure et efface la présence « en jeu » stockée. Ne touche que le compte de la session.
  */
 export async function toggleSteamPlayXp() {
   const user = await getCurrentUser();
@@ -90,8 +89,8 @@ export async function toggleSteamPlayXp() {
     where: { id: user.id },
     data: enable ? { steamPlayXpEnabled: true } : {
       steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null,
-      // R06 : couper le partage vaut refus, la fenêtre ne le redemande pas.
-      ...(isSteamSharePromptEnabled() ? { steamShareRefusedAt: new Date() } : {}),
+      // R06 : couper le partage vaut refus, quel que soit l'interrupteur : il n'est plus jamais réactivé tout seul.
+      steamShareRefusedAt: new Date(),
     },
   });
 

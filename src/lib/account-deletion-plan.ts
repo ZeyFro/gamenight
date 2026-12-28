@@ -321,6 +321,7 @@ export function tombstoneUserData(userId: string, now: Date): Prisma.UserUpdateI
     steamPlayXpEnabled: false,
     steamSharePromptShownAt: null,
     steamShareRefusedAt: null,
+    steamShareInfoShownAt: null,
     preferredGameCategories: [],
     refusedGameCategories: [],
     inputDevices: [],
