@@ -1,0 +1,60 @@
+name: Recette complète (essai)
+
+# Branche d'essai, jamais fusionnée. Aucun secret, aucune vraie base, aucun vrai Discord : tout est dans Docker (recette/README.md).
+on:
+  push:
+    branches: [claude/recette-complete-essai]
+
+permissions:
+  contents: read
+
+jobs:
+  recette:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: tout-ordinateur, etat: tout, code: "", jeu: "lancer.mjs --continuer" }
+          - { nom: tout-telephone, etat: tout, code: "", jeu: "lancer.mjs --largeur=390 --theme=clair --continuer" }
+          - { nom: prod-ordinateur, etat: prod, code: "", jeu: "lancer.mjs --continuer" }
+          - { nom: temps-steam-simultane, etat: tout, code: "", jeu: "steam.mjs --continuer|temps.mjs --continuer|simultane.mjs --continuer" }
+          - { nom: pr1304, etat: tout, code: "refs/pull/1304/head", jeu: "steam.mjs --continuer|temps.mjs --continuer|lancer.mjs --continuer" }
+    name: ${{ matrix.nom }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        if: matrix.code != ''
+        with: { ref: "${{ matrix.code }}", path: autre }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Construire et démarrer
+        run: |
+          [ -z "${{ matrix.code }}" ] || echo "GN_CODE=$PWD/autre" >> "$GITHUB_ENV"
+          [ -z "${{ matrix.code }}" ] || export GN_CODE="$PWD/autre"
+          recette/lancer.sh ${{ matrix.etat }}
+      - name: Jouer
+        env:
+          JEUX: ${{ matrix.jeu }}
+          GN_CAPTURES: ${{ github.workspace }}/captures
+        run: |
+          mkdir -p captures; code=0
+          IFS='|' read -ra liste <<< "$JEUX"
+          for jeu in "${liste[@]}"; do
+            echo "=== $jeu"
+            node recette/parcours/$jeu 2>&1 | tee -a journal.txt || true
+            [ "${PIPESTATUS[0]}" = 0 ] || code=1
+          done
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recette-${{ matrix.nom }}
+          path: |
+            captures
+            journal.txt
+          retention-days: 7
+          if-no-files-found: ignore
