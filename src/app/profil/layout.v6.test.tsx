@@ -38,7 +38,7 @@ describe("cadre du profil", () => {
   it("éteint : l'en-tête actuel, inchangé", async () => {
     vi.stubEnv("V6_ENABLED", "false");
     const html = await layout();
-    for (const text of ["gn-profile-shell", "Ma config PC", "Rang global", "Soirées jouées", "PAGE"]) expect(html).toContain(text);
+    for (const text of ["gn-profile-shell", "Ma config PC", "Rang global", "Participations", "PAGE"]) expect(html).toContain(text);
     expect(html).not.toContain("v6-");
     expect(renderToStaticMarkup(<Loading />)).not.toContain("v6-");
   });

@@ -869,6 +869,8 @@ sudo docker compose -f /opt/gn/depot/deploy/compose.yaml run --rm outils /outils
 
 GitHub ne met à jour que Neon : la base du serveur se met à jour ici, dans cet ordre.
 
+Une fois installé, `deploy/maj/maj.sh` fait les étapes 85 à 90 seul, avec retour à la version précédente en cas d'échec : [MISE_A_JOUR_SERVEUR.md](MISE_A_JOUR_SERVEUR.md).
+
 ### 85. Récupérer le code
 
 ```sh

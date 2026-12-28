@@ -3,6 +3,7 @@
 # Contrôle le site, le disque et les tâches en échec, et prévient par Telegram.
 #   sonde.sh          un passage (lancé par gamenight-sonde.timer)
 #   sonde.sh essai    envoie un message d'essai
+#   sonde.sh message "texte"   envoie ce texte (utilisé par la mise à jour)
 # Jeton et destinataire : /opt/gn/sonde.env. Rien de secret n'est écrit ni passé en argument.
 set -euo pipefail
 
@@ -45,6 +46,11 @@ envoyer() { # texte (guillemets et barres inverses retirés)
     curl -q -K - -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --max-time 20 2>/dev/null) || return 1
   [ "$code" = 200 ]
 }
+
+if [ "${1:-}" = message ]; then
+  envoyer "${2:?texte manquant}"
+  exit
+fi
 
 if [ "${1:-}" = essai ]; then
   if envoyer "GameNight : message d'essai de la sonde du serveur."; then echo "Message envoyé."; exit 0; fi

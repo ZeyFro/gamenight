@@ -251,7 +251,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
                     : "Tu participes à ce défi de famille."
                 : "Tu n’as pas encore rejoint ce défi de famille."}</p>
             </>}
-          /> : <p className="mt-1 text-sm text-muted">Défi du jour à ouvrir dans Discord avec /tower equipe.</p>}
+          /> : <p className="mt-1 text-sm text-muted">Défi du jour à ouvrir dans Discord avec /tower famille.</p>}
         </div>) : <p className="text-sm text-muted">{community?.communityTeamsEnabled ? "Aucune famille active pour ton compte." : "Les familles ne sont pas activées pour cette communauté."}</p>}
         <p className="text-xs text-muted">Une réussite confirmée ajoute des étages personnels aux participants inscrits ; aucun score ni étage de famille supplémentaire n’est créé.</p>
       </Card>

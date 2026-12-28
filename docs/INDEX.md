@@ -55,6 +55,7 @@
 - [Recette V6](RECETTE_V6.md) — un essai court par ligne du cahier, à faire sur le vrai site.
 - [Rétention : préparer la bascule vers l’effacement réel (Q5)](RETENTION_BASCULE.md) — périmètre exact, ce qui est conservé, sauvegarde Neon, retour arrière, checklist et critères d’arrêt ; constats à trancher avant `execute`.
 - [Hébergement : rester en gratuit, surveiller, savoir partir](HEBERGEMENT.md) — limites, alerte avant saturation, migration future vers un serveur local ou OVH.
+- [Mise à jour du serveur maison](MISE_A_JOUR_SERVEUR.md) — livraison de `main`, retour automatique, bouton Telegram, Neon en secours.
 - [Audit serveur maison H01, H02, H04 (20/12/2026)](AUDIT_SERVEUR_MAISON_20261220.md) — constats Vercel/Neon, inventaire des 19 crons et recommandations de cadence pour un serveur 24/7.
 - [Notifications sur le téléphone : les 3 clés VAPID](WEB_PUSH_VAPID.md) — générer et poser les clés dans Vercel.
 - [Questions pour Maxime](QUESTIONS_MAXIME.md) — les choix à faire, en une seule liste, avec recommandation.

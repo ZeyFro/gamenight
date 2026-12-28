@@ -3,6 +3,8 @@
 # TELEGRAM_BOT_TOKEN=
 # Numéro de la conversation qui reçoit les alertes (un nombre, négatif pour un groupe).
 # TELEGRAM_CHAT_ID=
+# Bouton de mise à jour (docs/MISE_A_JOUR_SERVEUR.md) : identifiant Telegram de la seule personne autorisée.
+# TELEGRAM_MAJ_UTILISATEUR=
 # Facultatif : passages ratés avant d'alerter (2), heures entre deux rappels (6), disque maximal en % (85).
 # SONDE_ECHECS=2
 # SONDE_RAPPEL_HEURES=6

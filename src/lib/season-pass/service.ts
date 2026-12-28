@@ -81,20 +81,25 @@ export type GrantTierStatus = "claimed" | "already_claimed" | "not_member";
  *
  * Boosters, fragments et cosmétiques : dans la transaction du registre. XP : `awardXp` a sa propre transaction, elle passe donc AVANT, avec sa propre clé
  * unique ; une coupure entre les deux se rattrape au passage suivant, sans double gain.
+ *
+ * `reward` : ce qui a été versé. Pour l'XP, le montant du registre, bonus compris (Booster, carte), pas celui du palier.
  */
 export async function grantTier(
   { userId, communityId }: SeasonPassMember, season: Pick<TowerSchoolSeason, "startAt">, tier: number, reward: GrantableReward,
   { automatic, now }: { automatic: boolean; now: Date },
-): Promise<GrantTierStatus> {
+): Promise<{ status: GrantTierStatus; reward: GrantableReward }> {
   // La communauté est dans la clé : `awardXp` refuse un gain déjà présent sous la même clé dans la communauté par défaut.
   const sourceId = `season-pass:${communityId}:${season.startAt.toISOString()}:${tier}`;
   if (reward.kind === "XP") {
     await awardXp(userId, communityId, "SEASON_PASS", sourceId, reward.amount, { applyStreak: false, announceOnDiscord: !automatic });
   }
   return prisma.$transaction(async (tx) => {
-    if (!(await lockCommunityProgress(tx, communityId, userId))) return "not_member";
+    if (!(await lockCommunityProgress(tx, communityId, userId))) return { status: "not_member", reward };
     const scopedDb = scopedTransactionPrisma(tx, { communityIds: [communityId], includesDefault: false });
-    if (reward.kind === "XP" && (await scopedDb.xpEvent.count({ where: { communityId, userId, reason: "SEASON_PASS", sourceId } })) === 0) return "not_member";
+    const gain = reward.kind === "XP"
+      ? await scopedDb.xpEvent.findFirst({ where: { communityId, userId, reason: "SEASON_PASS", sourceId }, select: { amount: true } })
+      : null;
+    if (reward.kind === "XP" && !gain) return { status: "not_member", reward };
     const { count } = await scopedDb.seasonPassClaim.createMany({
       data: [{
         communityId, userId, seasonStartAt: season.startAt, tier, kind: reward.kind, amount: reward.kind === "COSMETIC" ? 1 : reward.amount,
@@ -102,14 +107,14 @@ export async function grantTier(
       }],
       skipDuplicates: true,
     });
-    if (count === 0) return "already_claimed";
+    if (count === 0) return { status: "already_claimed", reward };
     if (reward.kind === "BOOSTER") await creditBoosterInTx(tx, communityId, userId, "SEASON_PASS", sourceId, now);
     if (reward.kind === "FRAGMENTS") await addFragments(tx, communityId, userId, reward.rarity, reward.amount);
     // Même droit que les objets gagnés ailleurs ; une ligne déjà là (révoquée comprise) n'est jamais réécrite.
     if (reward.kind === "COSMETIC") await scopedDb.profileEntitlement.createMany({
       data: [{ communityId, userId, key: reward.itemId, source: "EARNED", reason: `pass de saison, palier ${tier}`, startsAt: now }], skipDuplicates: true,
     });
-    return "claimed";
+    return { status: "claimed", reward: gain ? { kind: "XP", amount: gain.amount } : reward };
   }, { timeout: 15_000, maxWait: 10_000 });
 }
 
@@ -127,8 +132,8 @@ export async function claimSeasonPassTier(member: SeasonPassMember, tier: number
   if (!isGrantable(reward, isTcgEnabled())) return { status: "blocked" };
   if (!(await isMemberOfCommunity(member.userId, member.communityId))) return { status: "not_member" };
   if (tier > reachedTier(seasonPassPoints(await memberActivity(member, season)), pointsPerTier(season))) return { status: "locked" };
-  const status = await grantTier(member, season, tier, reward, { automatic: false, now });
-  return status === "claimed" ? { status, reward } : { status };
+  const { status, reward: paid } = await grantTier(member, season, tier, reward, { automatic: false, now });
+  return status === "claimed" ? { status, reward: paid } : { status };
 }
 
 /** Récupère d'un coup tous les paliers atteints et disponibles de la saison en cours. Rend ce qui vient d'être donné. */
@@ -138,9 +143,9 @@ export async function claimReachedSeasonPassTiers(member: SeasonPassMember, now:
   const granted: GrantableReward[] = [];
   for (const { tier, reward, state } of screen.tiers) {
     if (state !== "CLAIMABLE" || !isGrantable(reward, isTcgEnabled())) continue;
-    const status = await grantTier(member, screen.season, tier, reward, { automatic: false, now });
+    const { status, reward: paid } = await grantTier(member, screen.season, tier, reward, { automatic: false, now });
     if (status === "not_member") break;
-    if (status === "claimed") granted.push(reward);
+    if (status === "claimed") granted.push(paid);
   }
   return granted;
 }

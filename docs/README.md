@@ -30,8 +30,10 @@
 | [CONTROLE_SECURITE.md](CONTROLE_SECURITE.md) | Contrôles et relevés de sécurité complémentaires. | Agents sécurité | Non |
 | [RUNBOOK.md](RUNBOOK.md) | Gestes d'exploitation (incident, restauration, purge). | Ops | **Oui** en incident |
 | [HEBERGEMENT.md](HEBERGEMENT.md) | Limites de l'hébergement gratuit et alerte de saturation. | Ops | **Oui** pour l'hébergement |
+| [DEPOT_PRIVE.md](DEPOT_PRIVE.md) | Étude : passer le dépôt en privé (ce qui casse, minutes, runner à la maison). | Maxime, ops | Non (étude datée) |
 | [VERIFS_LECTURE_SEULE.md](VERIFS_LECTURE_SEULE.md) | Requêtes de vérification sans écriture. | Ops | Non |
 | [CENTRE_NOTIFICATIONS.md](CENTRE_NOTIFICATIONS.md) | Genres d'événements, politique de livraison, pings. | Agents qui touchent aux notifications | **Oui** pour les notifications |
+| [R12_JEU_DISCORD.md](R12_JEU_DISCORD.md) | Étude R12 : compter le jeu affiché sur Discord (rien n'est codé). | Maxime, agents XP | Non (étude datée) |
 | [TOURNOIS_EQUIPES.md](TOURNOIS_EQUIPES.md) · [POTES_AMIS.md](POTES_AMIS.md) · [PROFIL_PERSONNALISATION.md](PROFIL_PERSONNALISATION.md) · [SOIREES_VISIBILITE.md](SOIREES_VISIBILITE.md) · [SUPPRESSION_COMPTE.md](SUPPRESSION_COMPTE.md) | Guides de fonction : règles métier et interrupteurs. | Agents de la fonction | Oui, pour leur fonction |
 | [COMMUNITY_ROLLOUT.md](COMMUNITY_ROLLOUT.md) | Déploiement multi-communautés : ordre et limites. | Ops | **Oui** pour le multi-serveur |
 | [ROADMAP.md](ROADMAP.md) | Suivi des lots. | Maxime | Non (ETAT.md prime) |

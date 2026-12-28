@@ -222,9 +222,9 @@ describe("parcours Discord The Tower signé", () => {
     expect(content).toContain("récompense sera créditée demain");
     expect(content).not.toContain("Ton étage a été mis à jour");
   });
-  it("ouvre et rejoint le défi quotidien partagé de l'équipe", async () => {
+  it.each(["famille", "equipe"])("/tower %s ouvre et rejoint le défi quotidien partagé de la famille", async name => {
     const out = await run(payload("", { type: 2, message: undefined,
-      data: { name: "tower", options: [{ type: 1, name: "equipe" }] } }));
+      data: { name: "tower", options: [{ type: 1, name }] } }));
     await out.runTower?.();
     expect(mocks.teams).toHaveBeenCalledWith(actor);
     expect(mocks.edit.mock.calls.at(-1)?.[0].components[0].components[0]).toMatchObject({
@@ -325,7 +325,7 @@ describe("parcours Discord The Tower signé", () => {
     expect(mocks.claim).toHaveBeenCalledTimes(name === "defi" ? 1 : 0);
     expect(mocks.state).toHaveBeenCalledTimes(1);
     expect(commands.find(command => command.name === "gamenight")?.default_member_permissions).toBe("32");
-    expect(commands.find(command => command.name === "tower")?.options?.map(option => option.name)).toEqual(["defi", "progression", "classement", "vote", "equipe"]);
+    expect(commands.find(command => command.name === "tower")?.options?.map(option => option.name)).toEqual(["defi", "progression", "classement", "vote", "famille"]);
   });
   it("affiche le classement saisonnier sur plusieurs lignes", async () => {
     const out = await run(payload("", { type: 2, message: undefined,
@@ -403,7 +403,7 @@ describe("parcours Discord The Tower signé", () => {
   describe("salon des commandes (#🤖・commandes-bot) en plus de #⚡・épreuves", () => {
     const commandsChannel = "100000000000000099";
     const slash = (name: string, channel_id: string) => payload("", { type: 2, message: undefined, channel_id, data: { name: "tower", options: [{ name, type: 1 }] } });
-    it.each(["defi", "progression", "classement", "vote", "equipe"])("/tower %s répond dans N'IMPORTE QUEL salon (décision du 07/12)", async name => {
+    it.each(["defi", "progression", "classement", "vote", "famille", "equipe"])("/tower %s répond dans N'IMPORTE QUEL salon (décision du 07/12)", async name => {
       const out = await run(slash(name, "100000000000000077"));
       expect(out.body).toEqual({ type: 5, data: { flags: 64 } });
       await out.runTower?.();
@@ -413,7 +413,7 @@ describe("parcours Discord The Tower signé", () => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", "");
       expect((await run(payload("gn:tower:claim", { channel_id: "200000000000000003" }))).status).not.toBe(400);
     });
-    it.each(["defi", "progression", "classement", "vote", "equipe"])("avec la variable : /tower %s répond aussi dans le salon des commandes", async name => {
+    it.each(["defi", "progression", "classement", "vote", "famille", "equipe"])("avec la variable : /tower %s répond aussi dans le salon des commandes", async name => {
       vi.stubEnv("TOWER_DISCORD_COMMANDS_CHANNEL_ID", commandsChannel);
       const out = await run(slash(name, commandsChannel));
       expect(out.body).toEqual({ type: 5, data: { flags: 64 } });
