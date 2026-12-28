@@ -15,9 +15,18 @@ export interface LocalGameOption {
   igdbId: number | null;
 }
 
-/** Aplatit casse + diacritiques ("Pokémon" / "pokemon" doivent matcher). */
+/** Signes de marque que Steam colle aux titres (« Battlefield™ 6 »). */
+const TRADEMARK_SIGNS = /[™®©℠]/g;
+
+/** Premier mot d'un titre, avant tout signe de marque : présélection en base des autres écritures du même jeu. */
+export function gameNamePrefix(name: string): string {
+  return name.trim().split(/[\s™®©℠]+/)[0];
+}
+
+/** Aplatit casse, diacritiques et signes de marque ("Pokémon" / "pokemon" doivent matcher). */
 export function normalizeForSearch(value: string): string {
   return value
+    .replace(TRADEMARK_SIGNS, "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -102,6 +111,25 @@ function gameNameKey(name: string): string {
 export function uniqueLibraryGames<T extends { name: string } & GameExternalIds>(games: readonly T[]): T[] {
   const steamFirst = [...games].sort((a, b) => Number(b.steamAppId != null) - Number(a.steamAppId != null));
   return uniqueGameOptions(steamFirst);
+}
+
+/**
+ * Nombre de jeux communs à deux bibliothèques DÉJÀ dédoublonnées : même ligne d'abord, sinon même règle que le
+ * dédoublonnage (la fiche Steam de l'un et la fiche IGDB de l'autre sont le même jeu). Chaque ligne ne sert qu'une fois.
+ */
+export function matchLibraries<T extends { id: string; name: string } & GameExternalIds>(mine: readonly T[], theirs: readonly T[]): T[] {
+  const left = new Map(theirs.map((game) => [game.id, game]));
+  const common = mine.filter((game) => left.delete(game.id));
+  const matched = new Set(common.map((game) => game.id));
+  for (const game of mine) {
+    if (matched.has(game.id)) continue;
+    const other = [...left.values()].find((candidate) => gameNameKey(candidate.name) === gameNameKey(game.name) && isSameGame(game, candidate));
+    if (other) {
+      left.delete(other.id);
+      common.push(game);
+    }
+  }
+  return common;
 }
 
 /**

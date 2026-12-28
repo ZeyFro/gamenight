@@ -9,6 +9,8 @@ export const LEGACY_REDIRECTS: ReadonlyArray<{ source: string; destination: stri
   { source: "/recap/:year", destination: "/saisons" },
   // Les dettes du groupe sont une carte de l'accueil, sans page propre.
   { source: "/dettes", destination: "/" },
+  // Le catalogue des jeux, c'est la bibliothèque.
+  { source: "/jeux", destination: "/bibliotheque" },
   // Le chat vit dans l'en-tête et dans chaque soirée, sans page propre.
   { source: "/chat", destination: "/" },
 ];

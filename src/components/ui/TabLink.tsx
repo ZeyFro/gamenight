@@ -50,7 +50,7 @@ export function TabLink({
       {active && (
         <motion.span
           layoutId={layoutId}
-          className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-accent"
+          className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent"
           transition={{ type: "spring", stiffness: 500, damping: 40 }}
         />
       )}

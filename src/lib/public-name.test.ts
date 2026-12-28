@@ -10,7 +10,7 @@ import {
 
 /**
  * Audit visuel du 23/11/2026 (A18) : un pseudo injurieux s'affichait tel quel dans le classement. Il est remplacé à
- * l'affichage par « Joueur masqué », la liste des mots reste configurable, et un lien mène au signalement staff.
+ * l'affichage par « Pseudo masqué », la liste des mots reste configurable, et un lien mène au signalement staff.
  */
 describe("(A18) pseudos injurieux masqués", () => {
   const words = blockedWords({});
@@ -37,7 +37,7 @@ describe("(A18) pseudos injurieux masqués", () => {
     expect(readFileSync("src/app/classement/page.tsx", "utf8")).toContain("Signaler ce pseudo au staff");
   });
 
-  it("rend « Joueur masqué » à la place du pseudo", () => {
+  it("rend « Pseudo masqué » à la place du pseudo", () => {
     expect(publicPlayerName("Salope", words)).toBe(MASKED_PLAYER_NAME);
     expect(publicPlayerName("Melah<3", words)).toBe("Melah<3");
   });

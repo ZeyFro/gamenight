@@ -20,7 +20,7 @@ export default async function QuizPage() {
 
   return (
     <MiniGamesFrame title="Quiz du jour" back>
-      <QuizPlay key={day} day={day} total={total} answeredCount={answered.length} score={score} last={answered.length ? correction(answered[answered.length - 1]) : null} current={current} />
+      <QuizPlay key={day} day={day} total={total} answeredCount={answered.length} score={score} last={answered.length ? { question: answered[answered.length - 1].text, correction: correction(answered[answered.length - 1]) } : null} current={current} />
 
       {answered.length > 0 && (
         <section aria-labelledby="quiz-reponses" className="flex flex-col gap-3">
