@@ -49,6 +49,9 @@ services:
     volumes:
       - cache:/app/.next/cache
       - images:/images
+    # Une attaque ou une fuite de mémoire arrête l'application (relancée aussitôt), jamais la base ni le serveur.
+    mem_limit: ${GN_APP_MEMOIRE:-4g}
+    pids_limit: 512
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 

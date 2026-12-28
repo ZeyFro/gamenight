@@ -252,6 +252,8 @@ Dans Cloudflare, **Security > WAF**, crée une règle qui **bloque** les chemins
 
 **Si ça échoue :** la règle est refusée : envoie à Claude le message (l'offre gratuite permet quelques règles).
 
+Les autres protections (débit, robots, attaque en cours) : [PROTECTION_ATTAQUES.md](PROTECTION_ATTAQUES.md).
+
 ### 24. Créer le fichier du tunnel
 
 ```sh

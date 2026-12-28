@@ -1,6 +1,7 @@
 import cluster from "node:cluster";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { guardTraffic } from "./garde-trafic.mjs";
 
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 40_000;
 const HTTP_DRAIN_GRACE_MS = 3_000;
@@ -91,7 +92,7 @@ const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"];
 export async function startGameNightServer(app, port = 3000, host = "127.0.0.1") {
   const workerState = globalThis.__gamenightVoicePresenceWorkerState ??= { sessionStopper: null };
   workerState.hostOwnsSignals = true;
-  const server = createServer(app.getRequestHandler());
+  const server = createServer(guardTraffic(app.getRequestHandler()));
   let stopWorker;
   let stopping;
   const preparing = Promise.resolve().then(() => app.prepare());
