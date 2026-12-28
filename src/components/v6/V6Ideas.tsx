@@ -184,8 +184,8 @@ function IdeaForm({ idea, busy, error, submit, onSubmit }: { idea?: IdeaView; bu
   const [body, setBody] = useState(idea?.body ?? "");
   return (
     <form className="v6-idea-form" onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit(title, body); }}>
-      <label><span>Ton idée en une phrase <small>{title.length} / {IDEA_TITLE_MAX}</small></span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={IDEA_TITLE_MAX} required placeholder="Un tournoi surprise chaque mois" /></label>
-      <label><span>Explique un peu <small>{body.length} / {IDEA_BODY_MAX}</small></span><textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={IDEA_BODY_MAX} required rows={5} placeholder="À quoi ça sert, comment tu l’imagines…" /></label>
+      <label><span>Ton idée en une phrase (obligatoire) <small>{title.length} / {IDEA_TITLE_MAX}</small></span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={IDEA_TITLE_MAX} required placeholder="Un tournoi surprise chaque mois" /></label>
+      <label><span>Explique un peu (obligatoire) <small>{body.length} / {IDEA_BODY_MAX}</small></span><textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={IDEA_BODY_MAX} required rows={5} placeholder="À quoi ça sert, comment tu l’imagines…" /></label>
       <Failure>{error}</Failure>
       <Button type="submit" variant="primary" disabled={busy || !title.trim() || !body.trim()}>{busy ? "Envoi…" : submit}</Button>
     </form>

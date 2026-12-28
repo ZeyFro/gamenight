@@ -148,11 +148,11 @@ describe.skipIf(!TEST_DATABASE_URL)("missions : coffre de complétion quotidien 
     expect(await db.missionAssignment.count()).toBe(0);
   });
 
-  it("moins de 3 missions éligibles : le coffre s'ouvre quand toutes celles qui existent sont faites", async () => {
+  it("un seul type hors réserve : les réserves complètent à 3 (ici 3 types possibles), le coffre s'ouvre quand tout est fait", async () => {
     await db.user.update({ where: { id: userId }, data: { steamPlayXpEnabled: false } });
-    await db.cardInventory.deleteMany(); // TCG sans doublon : seule « ouvrir un booster » reste
+    await db.cardInventory.deleteMany(); // TCG sans doublon : « ouvrir un booster », puis les réserves (bibliothèque vide : pas de tierlist)
     await svc.ensureMissionsForUser(userId, communityId, MONDAY, opts(1, true));
-    expect(await db.missionAssignment.count({ where: { scope: "DAILY" } })).toBe(1);
+    expect(await db.missionAssignment.count({ where: { scope: "DAILY" } })).toBe(3);
     await db.missionAssignment.updateMany({ where: { scope: "DAILY" }, data: { progress: 1, status: "COMPLETED" } });
     expect(await svc.claimDailyChest(userId, communityId, MONDAY, USABLE)).toEqual({ ok: true, boosters: 1 });
   });

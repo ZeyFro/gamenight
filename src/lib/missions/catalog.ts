@@ -19,6 +19,8 @@ export const WEEKLY_MISSION_COUNT = 3;
 export interface MissionContext {
   /** Le joueur a lié Steam ET activé le partage (`sharesSteamActivity`, src/lib/steam-privacy.ts). */
   steamShared: boolean;
+  /** R12 : accord « jeu affiché sur Discord » donné et parties vocales ouvertes (autre voie vers « avec des potes »). */
+  discordParty?: boolean;
   /** Le TCG est utilisable (`isTcgEnabled()`, src/lib/tcg/config.ts, évalué par l'appelant). */
   tcgUsable: boolean;
   /** Au moins une carte peut sortir d'un booster (`hasDrawableCard`) : sinon « Ouvrir un booster » serait impossible. */
@@ -31,12 +33,16 @@ export interface MissionContext {
   canTrade: boolean;
   /** Jeux de la wishlist de la communauté encore votables (pas achetés) et SANS vote du joueur. Indépendant de Steam et du TCG. */
   unvotedWishlistGames: number;
+  /** Jeux de la bibliothèque commune de la communauté (au moins un membre actif les possède) : ce que la tierlist propose de classer. */
+  libraryGames: number;
+  /** Mini-jeux ouverts ET quiz du jour pas encore fini par le joueur. Indépendant de Steam et du TCG. */
+  quizOpen?: boolean;
 }
 
 /** Contexte « joueur sans rien » (Steam non partagé, TCG inutilisable) : base des tests et des profils. */
 export const EMPTY_MISSION_CONTEXT: MissionContext = {
   steamShared: false, tcgUsable: false, cardsAvailable: false, recyclableCopies: 0, canCraft: false, canTrade: false,
-  unvotedWishlistGames: 0,
+  unvotedWishlistGames: 0, libraryGames: 0,
 };
 
 export interface MissionTargetRange {
@@ -57,6 +63,8 @@ export interface MissionTypeDef {
   targets: Partial<Record<MissionScopeName, MissionTargetRange>>;
   /** Poids de tirage par portée (entier > 0), absent = type non proposé pour cette portée. */
   weights: Partial<Record<MissionScopeName, number>>;
+  /** Portées où le type n'est qu'une RÉSERVE : tiré seulement quand les autres types ne suffisent pas à remplir la période. */
+  reserve?: readonly MissionScopeName[];
   /** Signal existant dont PR4 branchera `recordMissionProgress` (documentation). */
   signal: string;
   /** Prédicat pur : la mission est proposable à ce joueur pour cette portée (la cible minimale peut dépendre de la portée). */
@@ -100,7 +108,7 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     weights: { WEEKLY: 3 },
     // R02 : `detectParties` (steam-play-xp-rules.ts) → crédit de partie dans steam-play-xp.ts ; PR4 incrémente à chaque partie créditée.
     signal: "R02 partie détectée (detectParties)",
-    eligible: needsSteam,
+    eligible: (ctx) => ctx.steamShared || Boolean(ctx.discordParty),
   },
   {
     id: "SESSION_VALIDATED",
@@ -162,13 +170,43 @@ export const MISSION_TYPES: readonly MissionTypeDef[] = [
     eligible: canVoteWishlist,
   },
   {
+    id: "QUIZ_FINISHED",
+    unitSingular: "quiz du jour", unitPlural: "quiz du jour", template: "Finir {n}",
+    // Mission DU JOUR seulement : sans les cartes, il n'y avait pas trois types possibles. Le score ne compte pas.
+    targets: { DAILY: { min: 1, max: 1, step: 1 } },
+    weights: { DAILY: 3 },
+    signal: "J01 dernière réponse du quiz (answerQuiz)",
+    eligible: ctx => Boolean(ctx.quizOpen),
+  },
+  {
     id: "WISHLIST_PROPOSED",
     unitSingular: "jeu", unitPlural: "jeux", template: "Proposer {n} à la wishlist",
-    // HEBDOMADAIRE seulement (décision du propriétaire). Un jeu déjà présent dans la wishlist ne compte pas.
-    targets: { WEEKLY: { min: 1, max: 1, step: 1 } },
-    weights: { WEEKLY: 3 },
+    // Hebdomadaire ; au jour, seulement en réserve. Un jeu déjà présent dans la wishlist ne compte pas.
+    targets: { DAILY: { min: 1, max: 1, step: 1 }, WEEKLY: { min: 1, max: 1, step: 1 } },
+    weights: { DAILY: 1, WEEKLY: 3 },
+    reserve: ["DAILY"],
     signal: "Wishlist jeu proposé (proposeWishlistGameAction)",
     eligible: always,
+  },
+  // Réserves du jour : sans Steam ni cartes, il faut quand même trois missions par jour.
+  {
+    id: "AVAILABILITY_SET",
+    unitSingular: "disponibilité", unitPlural: "disponibilités", template: "Indiquer {n}",
+    targets: { DAILY: { min: 1, max: 1, step: 1 } },
+    weights: { DAILY: 3 },
+    reserve: ["DAILY"],
+    signal: "Disponibilités créneau ou exception enregistré (addWeeklySlot, upsertOverride)",
+    eligible: always,
+  },
+  {
+    id: "TIERLIST_RANKED",
+    unitSingular: "jeu", unitPlural: "jeux", template: "Classer {n} dans ta tierlist",
+    // Un nouveau classement ou un changement de rang compte : la mission reste faisable quand tout est déjà classé.
+    targets: { DAILY: { min: 2, max: 2, step: 1 } },
+    weights: { DAILY: 3 },
+    reserve: ["DAILY"],
+    signal: "Tierlist jeu classé ou déplacé (setGameTierAction)",
+    eligible: (ctx, scope) => ctx.libraryGames >= minTarget("TIERLIST_RANKED", scope),
   },
 ];
 

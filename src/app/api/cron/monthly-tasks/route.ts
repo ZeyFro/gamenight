@@ -3,6 +3,7 @@ import { finalizeSeasonIfDue } from "@/lib/seasons";
 import { generateMonthlyRecapIfDue } from "@/lib/monthly-recap";
 import { logger } from "@/lib/logger";
 import { purgeSteamPlayDays } from "@/lib/steam-play-xp";
+import { purgeDiscordPlay } from "@/lib/discord-play";
 import { persistServerError, purgeServerErrors } from "@/lib/error-log";
 import { purgeRankRoleErasures } from "@/lib/discord-rank-roles";
 import { verifyCronRequest } from "@/lib/cron-auth";
@@ -52,6 +53,14 @@ export async function GET(request: Request) {
   } catch (error) {
     persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
     logger.error("cron:monthly-tasks", error, { task: "purgeSteamPlayDays" });
+  }
+
+  // R12 : filet de la purge que le bot fait chaque jour (tables vides tant que la présence Discord est éteinte).
+  try {
+    await purgeDiscordPlay();
+  } catch (error) {
+    persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
+    logger.error("cron:monthly-tasks", error, { task: "purgeDiscordPlay" });
   }
 
   // Identifiant Discord d'un compte supprimé, gardé le temps de retirer ses rôles (E04) : 30 jours au plus, même file éteinte ou en échec.

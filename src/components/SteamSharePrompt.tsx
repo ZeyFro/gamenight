@@ -4,13 +4,14 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { answerSteamShare, claimSteamSharePrompt, recheckSteamPublic } from "@/app/profil/steam-share-actions";
+import { claimSteamSharePrompt, recheckSteamPublic, refuseSteamShare } from "@/app/profil/steam-share-actions";
 import { pathMatches } from "@/components/nav-links";
 import { Button } from "@/components/ui/Button";
 
 /** Après l'accueil d'un nouveau membre et la fenêtre des nouveautés : une seule fenêtre à la fois. */
 const OPEN_DELAY_MS = 1200;
-const QUIET_ROUTES = ["/bienvenue", "/bien-demarrer", "/serveurs", "/disponibilites", "/discord"];
+/** Seulement sur l'accueil et le profil (où mène la liaison Steam) : jamais au milieu d'une action. */
+const isPromptRoute = (pathname: string) => pathname === "/" || pathMatches(pathname, "/profil");
 const RECHECK_MESSAGES = {
   private: "Toujours privé. Steam peut mettre quelques minutes à appliquer le changement.",
   unavailable: "Steam ne répond pas pour le moment. Réessaie plus tard, ou depuis ton profil.",
@@ -19,7 +20,7 @@ const RECHECK_MESSAGES = {
 
 type Offer = NonNullable<Awaited<ReturnType<typeof claimSteamSharePrompt>>>;
 
-/** R06. `pending` : la question n'a pas encore été montrée. Fermer sans choisir n'active rien. */
+/** R06. `pending` : partage pas encore annoncé (souvent déjà allumé d'office par la tâche Steam). Fermer la fenêtre le laisse actif. */
 export function SteamSharePrompt({ pending }: { pending: boolean }) {
   const pathname = usePathname();
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -30,8 +31,10 @@ export function SteamSharePrompt({ pending }: { pending: boolean }) {
 
   useEffect(() => {
     if (!pending) { claimed.current = false; return; }
-    if (claimed.current || QUIET_ROUTES.some((route) => pathMatches(pathname, route))) return;
+    if (claimed.current || !isPromptRoute(pathname)) return;
     const timer = setInterval(() => {
+      // Onglet caché : le message ne serait pas vu, rien ne doit s'allumer.
+      if (document.visibilityState !== "visible") return;
       // Une autre fenêtre ou une saisie en cours : on attend qu'elle se libère, sans rien consommer.
       if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]') || document.activeElement?.matches("input, textarea, select")) return;
       clearInterval(timer);
@@ -43,9 +46,9 @@ export function SteamSharePrompt({ pending }: { pending: boolean }) {
 
   if (!offer) return null;
 
-  const answer = (choice: "share" | "refuse") => startTransition(async () => {
-    if (!(await answerSteamShare(choice))) { setMessage("Ça n’a pas marché. Tu peux le faire depuis ton profil, onglet Jeux et rôles."); return; }
-    if (choice === "share") toast.success("Ton activité Steam est partagée.");
+  const refuse = () => startTransition(async () => {
+    if (!(await refuseSteamShare())) { setMessage("Ça n’a pas marché. Tu peux le faire depuis ton profil, onglet Jeux et rôles."); return; }
+    toast.success("Ton activité Steam n’est plus partagée.");
     setOffer(null);
   });
   const recheck = () => startTransition(async () => {
@@ -66,8 +69,8 @@ export function SteamSharePrompt({ pending }: { pending: boolean }) {
           className="fixed top-1/2 left-1/2 z-[111] max-h-[90dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border-2 border-accent/40 bg-surface p-6 text-foreground shadow-2xl focus:outline-none!"
         >
           <Dialog.Close aria-label="Fermer" className="absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full text-muted hover:text-foreground">✕</Dialog.Close>
-          <Dialog.Title className="pr-10 text-xl font-bold">Partager ton activité Steam ?</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm text-muted">Rien n’est activé sans ton clic. Tu peux changer d’avis dans ton profil, onglet Jeux et rôles.</Dialog.Description>
+          <Dialog.Title className="pr-10 text-xl font-bold">Ton activité Steam est partagée</Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm text-muted">C’est activé d’office avec Steam. Tu ne veux pas ? Un clic sur « Ne pas partager » suffit, maintenant ou plus tard dans ton profil, onglet Jeux et rôles.</Dialog.Description>
           {(offer.xp || offer.tower) && (
             <>
               <h3 className="mt-4 text-sm font-semibold">Ce que ça te rapporte</h3>
@@ -94,9 +97,9 @@ export function SteamSharePrompt({ pending }: { pending: boolean }) {
           <p role="status" className="mt-3 text-sm text-warning empty:mt-0">{message}</p>
           <div className="mt-4 flex flex-col gap-2">
             {offer.isPublic
-              ? <Button variant="primary" className="min-h-11" disabled={busy} onClick={() => answer("share")}>Partager mon activité</Button>
+              ? <Button variant="primary" className="min-h-11" disabled={busy} onClick={() => setOffer(null)}>D’accord</Button>
               : <Button variant="primary" className="min-h-11" disabled={busy} onClick={recheck}>C’est fait, vérifier</Button>}
-            <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => answer("refuse")}>Non merci</Button>
+            <Button variant="secondary" className="min-h-11" disabled={busy} onClick={refuse}>Ne pas partager</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

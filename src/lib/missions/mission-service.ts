@@ -1,11 +1,15 @@
 import { randomInt } from "node:crypto";
 import { cache } from "react";
 import type { MissionScope, MissionStatus, Prisma } from "@prisma/client";
+import { communityMemberUserWhere } from "@/lib/community-isolation";
+import { isMiniGamesEnabled } from "@/lib/mini-games/config";
+import { QUIZ_QUESTIONS_PER_DAY } from "@/lib/mini-games/rules";
 import { prisma } from "@/lib/prisma";
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { isDiscordVoicePartyEnabled } from "@/lib/discord-play-rules";
 import { isCardTradesActive, isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
@@ -89,15 +93,18 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
  * Wishlist (avec ou sans TCG) : mêmes critères que les boutons de vote de la page `/wishlist` (jeu de la communauté, pas encore
  * acheté), moins les jeux où le joueur a déjà voté.
  */
-async function missionContext(userId: string, communityId: string, tcgUsable: boolean): Promise<MissionContext | null> {
+async function missionContext(userId: string, communityId: string, tcgUsable: boolean, now: Date): Promise<MissionContext | null> {
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
-  const [user, unvotedWishlistGames] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } }),
+  const [user, unvotedWishlistGames, libraryGames, quizAnswers] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true, discordPlayEnabled: true } }),
     scopedDb.gameWishlist.count({ where: { communityId, purchasedById: null, votes: { none: { userId } } } }),
+    communityMemberUserWhere(communityId).then(member => prisma.game.count({ where: { userGames: { some: { owned: true, user: member } } } })),
+    isMiniGamesEnabled() ? scopedDb.gameQuizAnswer.count({ where: { communityId, userId, dayKey: missionPeriodKey("DAILY", now) } }) : QUIZ_QUESTIONS_PER_DAY,
   ]);
   if (!user) return null;
   const ctx: MissionContext = {
-    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames,
+    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), discordParty: isDiscordVoicePartyEnabled() && user.discordPlayEnabled, tcgUsable, unvotedWishlistGames, libraryGames,
+    quizOpen: quizAnswers < QUIZ_QUESTIONS_PER_DAY,
   };
   if (!tcgUsable) return ctx;
   const [inventory, balances, catalogue, cardsAvailable] = await Promise.all([
@@ -130,7 +137,9 @@ async function missionContext(userId: string, communityId: string, tcgUsable: bo
  */
 async function playableMissions<T extends { missionType: string; status: MissionStatus }>(db: Pick<Prisma.TransactionClient, "$queryRaw">, missions: T[]): Promise<T[]> {
   const tradesOpen = isCardTradesActive();
-  const open = missions.filter((mission) => tradesOpen || mission.missionType !== "CARD_TRADED" || mission.status === "COMPLETED");
+  const quizClosed = !isMiniGamesEnabled();
+  const open = missions.filter((mission) => mission.status === "COMPLETED"
+    || !((!tradesOpen && mission.missionType === "CARD_TRADED") || (quizClosed && mission.missionType === "QUIZ_FINISHED")));
   const blocked = (mission: T) => mission.missionType === "BOOSTER_OPENED" && mission.status !== "COMPLETED";
   return !open.some(blocked) || (await hasDrawableCard(db)) ? open : open.filter((mission) => !blocked(mission));
 }
@@ -140,7 +149,7 @@ export async function ensureMissionsForUser(
   userId: string, communityId: string, now: Date, options: EnsureMissionsOptions,
 ): Promise<MissionResult<{ created: number }>> {
   if (!isMissionsEnabled()) return { ok: false, error: MISSIONS_NOT_OPEN };
-  const ctx = await missionContext(userId, communityId, options.tcgUsable);
+  const ctx = await missionContext(userId, communityId, options.tcgUsable, now);
   if (!ctx) return { ok: false, error: NOT_MEMBER };
   if (isReadOnlyMode()) return { ok: true, created: 0 }; // pause : les missions déjà tirées s'affichent, aucune nouvelle
   const rng = options.rng ?? secureMissionRng;

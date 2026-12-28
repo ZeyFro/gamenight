@@ -11,8 +11,8 @@ interface Props {
   total: number;
   answeredCount: number;
   score: number;
-  /** Phrase de correction de la dernière réponse. */
-  last: string | null;
+  /** Dernière question répondue et sa correction. */
+  last: { question: string; correction: string } | null;
   current: { position: number; text: string; options: string[] } | null;
 }
 
@@ -50,7 +50,9 @@ export function QuizPlay({ day, total, answeredCount, score, last, current }: Pr
       ) : (
         <p className="mt-1 text-sm text-muted">Un nouveau quiz arrive à minuit (heure de Paris).</p>
       )}
-      <p role="status" className="text-sm text-muted">{busy ? "Envoi…" : fresh ? last : ""}</p>
+      <div role="status" className={`text-sm text-muted ${fresh && last && !busy ? "mt-3 rounded-xl border border-dashed border-border p-4" : ""}`}>
+        {busy ? "Envoi…" : fresh && last && <><p>Question précédente : {last.question}</p><p className="mt-1">{last.correction}</p></>}
+      </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </section>
   );

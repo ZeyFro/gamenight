@@ -6,13 +6,11 @@ import { describe, expect, it } from "vitest";
  * Cahier §27.3 / D16 : « V2 : bot gateway permanent et rangs importés
  * (documentation seulement) ».
  *
- * Le bot gateway permanent reste retiré. L'import de rangs C102 est un
- * chantier séparé, désactivé par défaut, et n'ouvre aucune passerelle Discord.
- * Ce garde-fou vérifie qu'aucun intent privilégié ne peut être activé par erreur.
- * La seule passerelle du dépôt est celle des
- * présences vocales v1.1, ouverte uniquement si `VOICE_PRESENCE_ENABLED=true`,
- * et elle s'identifie avec `GUILDS` + `GUILD_VOICE_STATES` (1 | 128), jamais
- * `GUILD_MEMBERS` (2) ni `GUILD_PRESENCES` (256).
+ * L'import de rangs C102 est un chantier séparé, désactivé par défaut, qui n'ouvre aucune passerelle Discord. La passerelle des
+ * soirées (présences vocales v1.1) reste à `GUILDS` + `GUILD_VOICE_STATES` (1 | 128). R12 (validé par Maxime) ajoute UNE connexion
+ * permanente, `discord-presence-gateway.ts`, seule à demander l'intent privilégié `GUILD_PRESENCES` (256), et seulement avec
+ * `DISCORD_PLAY_ENABLED` et `DISCORD_PRESENCE_ENABLED` à `true` (éteints par défaut) : un refus de cet intent ne coupe pas le
+ * vocal des soirées. `GUILD_MEMBERS` (2) reste interdit partout.
  */
 
 function walk(dir: string): string[] {
@@ -24,7 +22,9 @@ function walk(dir: string): string[] {
 const sourceFiles = walk("src").filter(
   (file) => /\.(ts|tsx)$/.test(file) && !/\.(test|spec)\./.test(file)
 );
-const source = sourceFiles.map((file) => readFileSync(file, "utf8")).join("\n");
+// R12 : un seul fichier a le droit de nommer l'intent privilégié de présence (vérifié à part plus bas).
+const PRESENCE_GATEWAY = "discord-presence-gateway.ts";
+const source = sourceFiles.filter((file) => !file.endsWith(PRESENCE_GATEWAY)).map((file) => readFileSync(file, "utf8")).join("\n");
 const envExample = readFileSync(".env.example", "utf8");
 const charges = readFileSync("docs/CAHIER_DES_CHARGES.md", "utf8");
 const final = readFileSync("docs/CAHIER_FINAL.md", "utf8");
@@ -62,7 +62,19 @@ describe("D16 — bot gateway permanent hors code", () => {
     expect(gateway).toContain('env.VOICE_PRESENCE_ENABLED !== "true"');
   });
 
-  it("la passerelle ne demande aucun intent privilégié", () => {
+  it("la passerelle permanente (R12) est fermée par défaut et ne demande que ses trois intents", async () => {
+    const { discordPlayWorkerConfig } = await import("./discord-play-runtime");
+    const bot = { VOICE_PRESENCE_WORKER_MODE: "standalone", DISCORD_BOT_TOKEN: "test" };
+    for (const flags of [{}, { DISCORD_PRESENCE_ENABLED: "true" }, { DISCORD_PLAY_ENABLED: "true" }, { DISCORD_PLAY_ENABLED: "true", DISCORD_VOICE_PARTY_ENABLED: "true" }]) {
+      expect(discordPlayWorkerConfig({ ...bot, ...flags })).toBeNull();
+    }
+    expect(discordPlayWorkerConfig({ ...bot, DISCORD_PLAY_ENABLED: "true", DISCORD_PRESENCE_ENABLED: "true" })).toEqual({ token: "test", voice: false });
+    const { presenceIntents } = await import("./discord-presence-gateway");
+    expect(presenceIntents(false)).toBe(1 | 256);
+    expect(presenceIntents(true)).toBe(1 | 128 | 256);
+  });
+
+  it("la passerelle des soirées ne demande aucun intent privilégié", () => {
     const identify = gateway.match(/intents:\s*([0-9\s|]+)/);
     expect(identify).not.toBeNull();
     const intents = identify![1]

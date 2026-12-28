@@ -44,7 +44,7 @@ export interface ScoreboardEntry {
   weekDeltaPosition: number | null;
   /** XP dans le niveau courant / XP requis pour le niveau suivant (0-1). */
   levelProgress: number;
-  /** Pseudo injurieux masqué à l'affichage (« Joueur masqué », A18) : le nom réel n'est jamais rendu. */
+  /** Pseudo injurieux masqué à l'affichage (« Pseudo masqué », A18) : le nom réel n'est jamais rendu. */
   masked: boolean;
 }
 

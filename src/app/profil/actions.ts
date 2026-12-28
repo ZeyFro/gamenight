@@ -7,8 +7,9 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { deleteDiscordPlayData } from "@/lib/discord-play";
+import { isDiscordPlayEnabled } from "@/lib/discord-play-rules";
 import { logger } from "@/lib/logger";
-import { isSteamSharePromptEnabled } from "@/lib/steam-share-prompt";
 import { bannerUrlSchema, userColorSchema } from "@/lib/validations";
 import {
   BANNER_MIME_TO_EXT,
@@ -49,6 +50,23 @@ export async function updateUserColor(formData: FormData) {
   revalidatePath("/profil/parametres");
 }
 
+/**
+ * R12 : accord SÉPARÉ du partage Steam pour le jeu affiché sur Discord, éteint par défaut. Donner l'accord exige l'interrupteur
+ * ouvert ; le retirer est toujours possible et efface tout ce qui vient de Discord (l'XP déjà gagnée reste).
+ */
+export async function toggleDiscordPlay() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  if (!checkRateLimit(user.id, "toggleDiscordPlay")) return;
+
+  const enable = !user.discordPlayEnabled;
+  if (enable && !isDiscordPlayEnabled()) return;
+  await prisma.user.update({ where: { id: user.id }, data: { discordPlayEnabled: enable, discordPlayConsentedAt: enable ? new Date() : null } });
+  if (!enable) await deleteDiscordPlayData(user.id);
+
+  revalidatePath("/profil/parametres");
+}
+
 /** Bouton "🔕 Couper les rappels" du profil (F7) : ne touche qu'aux pings, pas à l'envoi du message. */
 export async function toggleSilenceReminders() {
   const user = await getCurrentUser();
@@ -75,8 +93,8 @@ export async function toggleSilenceReminders() {
 
 /**
  * Réglage de confidentialité Steam UNIQUE (colonne `steamPlayXpEnabled`, `src/lib/steam-privacy.ts`) : « Partager mon activité Steam »
- * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Désactivé par défaut, uniquement dans
- * /profil/parametres. Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER ; se désactive toujours, et efface
+ * (En jeu maintenant, activité, XP, défis Tower automatiques, synchronisations périodiques). Allumé par défaut par la fenêtre R06
+ * (`steam-share-actions.ts`), modifiable dans /profil/parametres. Exige Steam lié et détails de jeu publics (`steamPublic`) pour s'ACTIVER ; se désactive toujours, et efface
  * alors la présence « en jeu » stockée. Ne touche que le compte de la session.
  */
 export async function toggleSteamPlayXp() {
@@ -90,8 +108,8 @@ export async function toggleSteamPlayXp() {
     where: { id: user.id },
     data: enable ? { steamPlayXpEnabled: true } : {
       steamPlayXpEnabled: false, steamNowPlaying: null, steamNowPlayingSeenAt: null,
-      // R06 : couper le partage vaut refus, la fenêtre ne le redemande pas.
-      ...(isSteamSharePromptEnabled() ? { steamShareRefusedAt: new Date() } : {}),
+      // R06 : couper le partage vaut refus, il ne se rallume plus tout seul (même interrupteur éteint aujourd'hui).
+      steamShareRefusedAt: new Date(),
     },
   });
 

@@ -12,9 +12,9 @@ describe("pied de page légal sur téléphone", () => {
     expect(links.length).toBeGreaterThanOrEqual(3);
     for (const link of links) expect(link).toContain("min-h-11");
   });
-  it("connecté, l'espace du bas dépasse la barre de navigation ET le bouton flottant « Compléter mon profil »", () => {
+  it("connecté, l'espace du bas dépasse la barre de navigation", () => {
     const html = renderToStaticMarkup(<LegalFooter raised />);
-    expect(html).toContain("pb-[calc(9rem+env(safe-area-inset-bottom))]");
+    expect(html).toContain("pb-[calc(5rem+env(safe-area-inset-bottom))]");
     expect(html).toContain("lg:pb-4");
   });
   it("visiteur : pas d'espace supplémentaire ; flag éteint : rien du tout", () => {

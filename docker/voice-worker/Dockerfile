@@ -23,7 +23,10 @@ ENV NODE_ENV=production \
     VOICE_PRESENCE_ENABLED=false
 COPY --from=build --chown=root:root /app /app
 # Code en lecture seule pour l'utilisateur d'exécution ; seul le cache Next est inscriptible.
-RUN chmod -R go-w /app && install -d -o node -g node -m 0750 /app/.next/cache
+# Jamais `chmod -R` : il réécrit chaque fichier dans une nouvelle couche (plusieurs minutes sur le disque du serveur),
+# même quand ses droits sont déjà bons. Seuls les fichiers inscriptibles par le groupe ou les autres sont touchés.
+# Les liens symboliques sont écartés, comme le faisait `chmod -R`.
+RUN find /app ! -type l -perm /022 -exec chmod go-w {} + && install -d -o node -g node -m 0750 /app/.next/cache
 USER node
 # Le serveur n'écoute que sur 127.0.0.1:3000 : le test est une connexion TCP locale.
 # Le serveur ne démarre qu'après l'enregistrement du worker (voir scripts/gamenight-server.mjs).

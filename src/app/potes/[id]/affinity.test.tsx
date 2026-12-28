@@ -67,13 +67,15 @@ describe("R09 — affinité entre potes sur le profil", () => {
       commonGames: [{ id: "g2", name: "Valheim" }],
       commonCount: 1,
       totalCount: 3,
+      viewerCount: 2,
+      poteCount: 2,
     });
     const html = renderToStaticMarkup(await PoteLayout(props));
     expect(mocks.loadAffinity).toHaveBeenCalledWith("viewer", "friend");
     expect(mocks.canView.mock.invocationCallOrder[0]).toBeLessThan(mocks.loadAffinity.mock.invocationCallOrder[0]);
     expect(html).toContain("33 % en commun");
     expect(html).toContain("Valheim");
-    expect(html).toContain("1 jeu en commun sur 3 jeux au total");
+    expect(html).toContain("1 jeu en commun sur 3 jeux différents à vous deux (2 dans ta bibliothèque, 2 dans la sienne)");
   });
 
   it("flag allumé mais profil inaccessible : 404 sans calcul d'affinité", async () => {

@@ -1,8 +1,9 @@
+import { randomInt } from "node:crypto";
 import { CARD_GAME, CARDS } from "./support/cartes-catalogue.mjs";
 import { START_FRAGMENTS, START_XP, buyBooster, expect, test, whenInteractive } from "./support/cartes";
 
 /**
- * Parcours complet : gagner un booster, l'ouvrir, voir l'album, recycler, fabriquer, finir une mission, ouvrir le coffre.
+ * Parcours complet : gagner un booster, l'ouvrir, voir l'album, recycler, fabriquer, finir les trois missions du jour, ouvrir le coffre.
  *
  * Tout passe par l'écran et les vraies actions serveur. Ne sont semés que le catalogue, l'XP et les fragments de départ
  * (`support/cartes.ts`), choisis pour que ni le tirage du booster ni celui des missions ne change le résultat.
@@ -26,7 +27,7 @@ test("du premier booster au coffre du jour", async ({ page, cardsMember }) => {
     await expect(dailyChest.getByRole("button")).toHaveCount(0);
     expect(await cardsMember.state()).toEqual({
       boosters: 0, xpBalance: START_XP, fragments: START_FRAGMENTS, cards: {}, openings: 0,
-      dailyMissions: ["BOOSTER_OPENED 0/1 ACTIVE"], chests: [],
+      dailyMissions: ["AVAILABILITY_SET 0/1 ACTIVE", "BOOSTER_OPENED 0/1 ACTIVE", "WISHLIST_PROPOSED 0/1 ACTIVE"], chests: [],
     });
   });
 
@@ -113,11 +114,39 @@ test("du premier booster au coffre du jour", async ({ page, cardsMember }) => {
     expect(await cardsMember.state()).toMatchObject({ fragments: 0, cards: { [CARDS.drawn.name]: 1, [CARDS.upcoming.name]: 1 } });
   });
 
-  await test.step("la mission du jour est finie", async () => {
+  await test.step("la mission du booster est finie, le coffre attend les deux autres", async () => {
     await page.goto("/missions");
     await expect(dailyMission).toContainText("Terminée");
+    await expect(dailyChest).toContainText("Verrouillé");
+    await expect(dailyChest.getByRole("button")).toHaveCount(0);
+  });
+
+  await test.step("indiquer une disponibilité", async () => {
+    await page.goto("/disponibilites");
+    await (await whenInteractive(page.getByRole("button", { name: "+ Dispo en soirée (20h–00h) en un clic" }).first())).click();
+    await expect(page.getByText("Dispo sauvegardée")).toBeVisible();
+  });
+
+  await test.step("proposer un jeu à la wishlist", async () => {
+    // Seule la recherche de jeux (service externe) est simulée ; la proposition passe par la vraie action serveur.
+    const game = { igdbId: randomInt(1_000_000, 2_000_000_000), name: "Jeu Proposé de Recette", coverUrl: null };
+    await page.route("**/api/igdb/search?*", (route) => route.fulfill({ json: { results: [game] } }));
+    await page.goto("/wishlist");
+    const search = page.getByPlaceholder("Rechercher un jeu dans la base de jeux…");
+    await (await whenInteractive(search)).fill("Recette");
+    await page.getByRole("button", { name: game.name }).click();
+    await page.getByRole("button", { name: "Proposer", exact: true }).click();
+    await expect(page.getByText(game.name).first()).toBeVisible();
+    await expect.poll(async () => (await cardsMember.state()).dailyMissions).toContain("WISHLIST_PROPOSED 1/1 COMPLETED");
+  });
+
+  await test.step("les trois missions du jour sont finies", async () => {
+    await page.goto("/missions");
     await expect(dailyChest).toContainText("Prêt");
-    expect(await cardsMember.state()).toMatchObject({ boosters: 1, dailyMissions: ["BOOSTER_OPENED 1/1 COMPLETED"], chests: [] });
+    expect(await cardsMember.state()).toMatchObject({
+      boosters: 1, chests: [],
+      dailyMissions: ["AVAILABILITY_SET 1/1 COMPLETED", "BOOSTER_OPENED 1/1 COMPLETED", "WISHLIST_PROPOSED 1/1 COMPLETED"],
+    });
   });
 
   await test.step("ouvrir le coffre du jour donne un booster", async () => {

@@ -21,9 +21,12 @@ import {
   hourXp,
   isSteamPlayXpEnabled,
   payableHours,
-  payableMinutes,
+  payableDayMinutes,
+  discordExtraMinutes,
   steamPlayDayKey,
 } from "@/lib/steam-play-xp-rules";
+import { addSpan, readSpans } from "@/lib/discord-play-rules";
+import { claimPartyMission } from "@/lib/party-mission";
 
 /**
  * XP gagnée en jouant sur Steam (R01, E05, R05, R06) — interrupteur `STEAM_PLAY_XP_ENABLED` (exactement `true`, éteint par défaut :
@@ -84,7 +87,7 @@ function playtimeReader(): PlaytimeReader {
 interface DayRow {
   dayKey: string; minutes: number; lastSampleAt: Date | null; lastGame: string | null; lastAppId: number | null;
   streakStartedAt: Date | null; paidHours: number; playtimeBaselines: Prisma.JsonValue; playtimeDeltaMinutes: number | null;
-  playtimeCheckedAt: Date | null;
+  playtimeCheckedAt: Date | null; steamSpans: Prisma.JsonValue; discordSpans: Prisma.JsonValue;
 }
 
 async function processUser(
@@ -92,7 +95,8 @@ async function processUser(
 ): Promise<number> {
   const dayKey = steamPlayDayKey(now);
   const scopedDb = scopedPrismaForCommunity(communityId);
-  const latest = (await scopedDb.steamPlayDay.findFirst({ where: { communityId, userId: user.id }, orderBy: { dayKey: "desc" } })) as DayRow | null;
+  // Dernière ligne échantillonnée par Steam (une ligne créée par la seule présence Discord ne casse pas la continuité).
+  const latest = (await scopedDb.steamPlayDay.findFirst({ where: { communityId, userId: user.id, lastSampleAt: { not: null } }, orderBy: { dayKey: "desc" } })) as DayRow | null;
   if (!game && (!latest || latest.lastGame === null)) return 0; // rien à écrire : pas en jeu avant, pas en jeu maintenant
 
   // Appels Steam hors transaction : base du jour pour un nouveau jeu, puis recoupement quand une heure est en attente.
@@ -104,7 +108,7 @@ async function processUser(
     if (base.ok) newBaseline = { appid: String(game.appid), minutes: base.minutes };
   }
   let delta: { value: number | null; checkedAt: Date } | null = null;
-  const pending = today !== null && today.minutes >= (today.paidHours + 1) * 60 && today.paidHours < 6;
+  const pending = today !== null && today.minutes + discordExtraMinutes(today) >= (today.paidHours + 1) * 60 && today.paidHours < 6;
   const stale = !today?.playtimeCheckedAt || now.getTime() - today.playtimeCheckedAt.getTime() >= STEAM_PLAY_CHECK_INTERVAL_MIN * 60_000;
   if (pending && stale && Object.keys(baselines).length > 0) {
     let total = 0;
@@ -132,6 +136,9 @@ async function processUser(
     } else {
       const sample = computeSampleCredit({ now, lastSampleAt: previous?.lastSampleAt ?? null, sameGame, streakStartedAt: previous?.streakStartedAt ?? null });
       creditedMinutes = sample.creditMinutes;
+      // R12 : la période comptée par Steam est gardée pour que Discord ne la compte pas une seconde fois.
+      const end = Math.floor(now.getTime() / 60_000);
+      if (sample.creditMinutes > 0) data.steamSpans = addSpan(readSpans(row.steamSpans), end - sample.creditMinutes, end);
       Object.assign(data, {
         minutes: row.minutes + sample.creditMinutes, lastGame: game.name.slice(0, 200), lastAppId: game.appid,
         streakStartedAt: sample.streakStartedAt, lastSampleAt: now,
@@ -142,19 +149,26 @@ async function processUser(
     if (delta) Object.assign(data, { playtimeDeltaMinutes: delta.value, playtimeCheckedAt: delta.checkedAt });
     await scopedDb.steamPlayDay.update({ where: { communityId_userId_dayKey: { communityId, userId: user.id, dayKey } }, data });
     const minutes = typeof data.minutes === "number" ? data.minutes : row.minutes;
-    const deltaMinutes = delta ? delta.value : row.playtimeDeltaMinutes;
-    return { hours: payableHours(payableMinutes(minutes, deltaMinutes)), paidHours: row.paidHours };
+    const playtimeDeltaMinutes = delta ? delta.value : row.playtimeDeltaMinutes;
+    const steamSpans = data.steamSpans ?? row.steamSpans;
+    return { hours: payableHours(payableDayMinutes({ ...row, minutes, playtimeDeltaMinutes, steamSpans })), paidHours: row.paidHours };
   });
 
   // R08 : les minutes créditées par CET échantillon (déjà écrites) alimentent la mission « jouer N minutes sur Steam ». Jamais bloquant.
   if (creditedMinutes > 0) await trackMissionProgress("steam-minutes", user.id, communityId, "STEAM_PLAY_MINUTES", creditedMinutes, now);
 
+  return payPlayHours(user.id, communityId, dayKey, paidUpTo.paidHours, paidUpTo.hours);
+}
+
+/** Règle les heures complètes pas encore réglées (Steam et Discord : même motif, même `sourceId`, donc un seul paiement par rang). */
+export async function payPlayHours(userId: string, communityId: string, dayKey: string, paidHours: number, hours: number): Promise<number> {
+  const scopedDb = scopedPrismaForCommunity(communityId);
   let paid = 0;
-  for (let k = paidUpTo.paidHours + 1; k <= paidUpTo.hours; k += 1) {
-    const result = await awardXp(user.id, communityId, STEAM_PLAY_REASON, `${dayKey}:h${k}`, hourXp(k), { applyStreak: false });
+  for (let k = paidHours + 1; k <= hours; k += 1) {
+    const result = await awardXp(userId, communityId, STEAM_PLAY_REASON, `${dayKey}:h${k}`, hourXp(k), { applyStreak: false });
     if (result.awarded) paid += 1;
     // Même refusée (plafond glissant, déjà payée), l'heure est close : jamais de repaiement ni de blocage des suivantes.
-    await scopedDb.steamPlayDay.updateMany({ where: { communityId, userId: user.id, dayKey, paidHours: { lt: k } }, data: { paidHours: k } });
+    await scopedDb.steamPlayDay.updateMany({ where: { communityId, userId, dayKey, paidHours: { lt: k } }, data: { paidHours: k } });
   }
   return paid;
 }
@@ -182,7 +196,7 @@ async function awardParties(samples: PartySample[], now: Date, communityId: stri
       if (result.awarded) {
         paid += 1;
         // R08 : une partie NOUVELLEMENT créditée (jamais sur un rejeu : le ledger l'a déjà) compte pour la mission « partie détectée ».
-        await trackMissionProgress("steam-party", userId, communityId, "STEAM_PARTY", 1, now);
+        await claimPartyMission("steam-party", userId, communityId, dayKey, { steamAppId: party.appid }, now);
       }
     }
   }

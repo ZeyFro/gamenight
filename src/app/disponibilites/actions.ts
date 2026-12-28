@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { parseDateOnly } from "@/lib/wallclock";
 import { awardXp } from "@/lib/xp-actions";
+import { trackMissionProgress } from "@/lib/missions/hooks";
 import { XP_AMOUNTS } from "@/lib/xp";
 import { checkRateLimit, RATE_LIMIT_ERROR_KEY } from "@/lib/rate-limit";
 import {
@@ -54,12 +55,12 @@ export async function addWeeklySlot(formData: FormData): Promise<DispoActionResu
     (await prisma.weeklyAvailability.count({ where: { userId: user.id } })) > 0;
 
   // Double envoi : le même créneau n'est écrit qu'une fois (#1218). Le verrou sur la ligne du joueur sérialise les deux.
-  await prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
     const data = { userId: user.id, dayOfWeek, startTime, endTime };
-    if (!(await tx.weeklyAvailability.findFirst({ where: data, select: { id: true } }))) {
-      await tx.weeklyAvailability.create({ data });
-    }
+    if (await tx.weeklyAvailability.findFirst({ where: data, select: { id: true } })) return false;
+    await tx.weeklyAvailability.create({ data });
+    return true;
   });
 
   const progressCommunityId = await writeCommunityIdForUser(user.id);
@@ -70,6 +71,7 @@ export async function addWeeklySlot(formData: FormData): Promise<DispoActionResu
       XP_AMOUNTS.AVAILABILITY_FIRST
     );
   }
+  if (created && progressCommunityId !== null) await trackMissionProgress("availability-set", user.id, progressCommunityId, "AVAILABILITY_SET", 1);
 
   revalidatePath("/disponibilites");
   return { ok: true };
@@ -119,6 +121,8 @@ export async function upsertOverride(formData: FormData): Promise<DispoActionRes
     update: { available, startTime, endTime },
     create: { userId: user.id, date, available, startTime, endTime },
   });
+  const communityId = await writeCommunityIdForUser(user.id);
+  if (communityId !== null) await trackMissionProgress("availability-set", user.id, communityId, "AVAILABILITY_SET", 1);
 
   revalidatePath("/disponibilites");
   revalidatePath("/calendrier");
