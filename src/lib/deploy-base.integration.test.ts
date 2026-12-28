@@ -35,7 +35,7 @@ describe("compose.yaml : PostgreSQL 18", () => {
 
 describe("app-env.modele", () => {
   // Posées par la machine, l'hébergeur ou les tests : rien à recopier sur le serveur.
-  const HORS_SUJET = /^(NODE_ENV|NEXT_RUNTIME|NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID|RECETTE_E2E|TEST_DATABASE_URL|VERCEL\w*)$/;
+  const HORS_SUJET = /^(NODE_ENV|GAMENIGHT_WEB_ONLY|NEXT_RUNTIME|NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID|RECETTE_E2E|TEST_DATABASE_URL|VERCEL\w*)$/;
 
   // Interrupteurs lus par du code qui arrive avec d'autres PR : la garde ci-dessous ne les verrait qu'après leur fusion.
   it("cite les interrupteurs des autres PR du 1er janvier, éteints", () => {

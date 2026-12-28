@@ -63,6 +63,9 @@ docker exec -i gamenight-app-1 node --input-type=module - --paralleles=20 < /opt
 ```
 Sans `GN_COOKIE`, seules les pages visibles sans connexion sont mesurées.
 
+## Plusieurs processus (28/12/2026)
+Mesure sur le Z800 : accueil connecté, 20 personnes en même temps = 2,2 s en médiane, base à 12 % d'un cœur. Un seul processus Node n'utilise qu'un cœur pour dessiner les pages. `GAMENIGHT_PROCESSES=4` dans `/opt/gn/app.env` lance quatre processus derrière le même port (défaut 1, 8 au plus) : le premier seul porte les connexions permanentes à Discord, un processus tombé est relancé. Chacun a ses 10 connexions à la base, soit 40 sur les 100 de PostgreSQL. Les limites de débit en mémoire (`rate-limit.ts`) comptent par processus, comme par instance sur Vercel.
+
 ## Ce qui n'est pas couvert
 - La copie continue du serveur vers Neon (réplication).
 - L'essai de restauration automatique : `essai-restauration.sh` se lance à la main.

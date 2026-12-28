@@ -13,6 +13,8 @@
 # AUTH_URL=https://ton-domaine.example
 # isolated pendant les essais (rien ne part), primary le jour de la bascule.
 # GAMENIGHT_RUNTIME_MODE=isolated
+# Processus du site en parallèle, 1 à 8 (défaut 1). 4 sur le Z800 : l'accueil reste rapide à 20 personnes.
+# GAMENIGHT_PROCESSES=4
 # Refuse de démarrer si une migration manque dans la base.
 # GAMENIGHT_MIGRATION_GATE=strict
 # true = les minuteurs du serveur appellent les tâches.
