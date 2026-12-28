@@ -125,7 +125,10 @@ jobs:
       # `.next/types` : absents d'un checkout neuf, tsc échoue sans eux.
       - run: npx next typegen
 
+      # Projet et tests dépassent le tas par défaut de Node (environ 4 Go) : mesures dans la PR #1304.
       - run: npx tsc --noEmit
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
   lint:
     name: lint
