@@ -6,6 +6,7 @@ import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { lockCommunityProgress } from "@/lib/member-stats";
 import { sharesSteamActivity } from "@/lib/steam-privacy";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { isDiscordVoicePartyEnabled } from "@/lib/discord-play-rules";
 import { isCardTradesActive, isTcgEnabled } from "@/lib/tcg/config";
 import type { Rng } from "@/lib/tcg/booster-rules";
 import { countCatalogue } from "@/lib/tcg/catalogue-counts";
@@ -92,12 +93,12 @@ function scoped(tx: Prisma.TransactionClient, communityId: string) {
 async function missionContext(userId: string, communityId: string, tcgUsable: boolean): Promise<MissionContext | null> {
   const scopedDb = scopedTransactionPrisma(prisma, { communityIds: [communityId], includesDefault: false });
   const [user, unvotedWishlistGames] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { steamId64: true, steamPlayXpEnabled: true, discordPlayEnabled: true } }),
     scopedDb.gameWishlist.count({ where: { communityId, purchasedById: null, votes: { none: { userId } } } }),
   ]);
   if (!user) return null;
   const ctx: MissionContext = {
-    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), tcgUsable, unvotedWishlistGames,
+    ...EMPTY_MISSION_CONTEXT, steamShared: isSteamPlayXpEnabled() && sharesSteamActivity(user), discordParty: isDiscordVoicePartyEnabled() && user.discordPlayEnabled, tcgUsable, unvotedWishlistGames,
   };
   if (!tcgUsable) return ctx;
   const [inventory, balances, catalogue, cardsAvailable] = await Promise.all([

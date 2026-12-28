@@ -7,10 +7,13 @@ import { getEffectiveAdminDiscordIds } from "@/lib/admin-revocation";
 import { steamPrivacySettingsUrl } from "@/lib/steam";
 import { reimportSteamLibrary } from "@/app/actions";
 import { resyncSteamFamilyAction } from "@/app/profil/family-import-actions";
-import { toggleSoundEnabled, toggleSteamPlayXp, updateNotificationPreferenceAction } from "@/app/profil/actions";
+import { toggleDiscordPlay, toggleSoundEnabled, toggleSteamPlayXp, updateNotificationPreferenceAction } from "@/app/profil/actions";
 import { createTagAction, toggleUserTagAction } from "@/app/tags-actions";
 import { prisma } from "@/lib/prisma";
 import { isSteamPlayXpEnabled } from "@/lib/steam-play-xp-rules";
+import { isDiscordPlayEnabled, isDiscordVoicePartyEnabled } from "@/lib/discord-play-rules";
+import { DiscordPlayCard } from "@/components/DiscordPlayCard";
+import { myVoiceEvenings } from "@/lib/discord-play";
 import { tagColor } from "@/lib/tags";
 import { formatDurationFr, nowMs } from "@/lib/wallclock";
 import { Card } from "@/components/ui/Card";
@@ -362,6 +365,19 @@ export async function ParametresView({ params, group }: { params: ParametresPara
           </div>
         </Card>
       </StaggerItem>
+
+      {/* Même interrupteur éteint, un accord déjà donné doit pouvoir être retiré. */}
+      {(isDiscordPlayEnabled() || user.discordPlayEnabled) && (
+        <StaggerItem>
+          <DiscordPlayCard
+            consented={user.discordPlayEnabled}
+            open={isDiscordPlayEnabled()}
+            voice={isDiscordVoicePartyEnabled()}
+            evenings={user.discordPlayEnabled ? await myVoiceEvenings(user.id) : []}
+            action={toggleDiscordPlay}
+          />
+        </StaggerItem>
+      )}
 
       <StaggerItem>
         <Card className="flex flex-col gap-4">
