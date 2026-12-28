@@ -1,4 +1,5 @@
 import { scopedTransactionPrisma } from "@/lib/community-scoped-client";
+import { ensureMissionsDrawn, trackMissionProgress } from "@/lib/missions/hooks";
 import { prisma } from "@/lib/prisma";
 import type { SessionMember } from "@/lib/session-member";
 import { getTowerParisDayKey } from "@/lib/tower-challenge-rules";
@@ -80,9 +81,13 @@ export async function answerQuiz(
   // Pas de saut de question : toutes les précédentes doivent être répondues.
   const before = await scopedDb.gameQuizAnswer.count({ where: { communityId, userId, dayKey: day, position: { lt: position } } });
   if (before !== position) return { ok: false, error: "Réponds d'abord à la question précédente." };
-  await scopedDb.gameQuizAnswer.createMany({
+  const last = position === QUIZ_QUESTIONS_PER_DAY - 1;
+  // Tirage AVANT la dernière réponse : une fois le quiz fini, la mission ne serait plus proposée.
+  if (last) await ensureMissionsDrawn("quiz-draw", userId, communityId, now);
+  const { count } = await scopedDb.gameQuizAnswer.createMany({
     data: [{ communityId, userId, dayKey: day, position, questionId: item.question.id, choice, correct: item.choices[choice] === 0 }],
     skipDuplicates: true,
   });
+  if (last && count === 1) await trackMissionProgress("quiz-finished", userId, communityId, "QUIZ_FINISHED", 1, now);
   return { ok: true };
 }

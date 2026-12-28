@@ -152,7 +152,8 @@ $MIGRATIONS migration(s) appliquée(s)."
   git -C "$DEPOT" diff --quiet "$ANCIEN" "$cible" -- deploy/maj deploy/sonde deploy/taches deploy/sauvegarde deploy/secours || note+="
 Des fichiers installés sur le serveur ont changé : réinstalle-les (docs/MISE_A_JOUR_SERVEUR.md)."
   # Le cache de construction a déjà rempli le disque : 10 Go au plus.
-  docker_ builder prune -af --max-used-space 10GB >/dev/null || echo "maj : cache de construction non limité" >&2
+  # L'option a changé de nom : le Docker de Debian ne connaît que l'ancien.
+  docker_ builder prune -af --max-used-space 10GB >/dev/null 2>&1 || docker_ builder prune -af --keep-storage 10GB >/dev/null || echo "maj : cache de construction non limité" >&2
   prevenir "GameNight : mise à jour réussie (${ANCIEN:0:9} → ${cible:0:9}).$note"
 }
 

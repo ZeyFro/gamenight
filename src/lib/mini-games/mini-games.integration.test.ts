@@ -72,6 +72,16 @@ describe.skipIf(!TEST_DATABASE_URL)("mini-jeux (Postgres local)", () => {
       expect((await quiz.readQuiz(alice, now)).current?.position).toBe(1);
     });
 
+    it("finir le quiz valide la mission du jour, une seule fois, même tirée à la dernière réponse", async () => {
+      vi.stubEnv("MISSIONS_ENABLED", "true");
+      vi.stubEnv("TCG_ENABLED", "");
+      for (let position = 0; position < 4; position++) await quiz.answerQuiz(alice, { day, position, choice: 0 }, now);
+      expect(await db.missionAssignment.count()).toBe(0);
+      await Promise.all([quiz.answerQuiz(alice, { day, position: 4, choice: 0 }, now), quiz.answerQuiz(alice, { day, position: 4, choice: 0 }, now)]);
+      expect(await db.missionAssignment.findMany({ where: { missionType: "QUIZ_FINISHED" }, select: { userId: true, scope: true, progress: true, status: true } }))
+        .toEqual([{ userId: alice.userId, scope: "DAILY", progress: 1, status: "COMPLETED" }]);
+    });
+
     it("refuse de sauter une question, un autre jour et l'interrupteur éteint", async () => {
       expect((await quiz.answerQuiz(alice, { day, position: 2, choice: 0 }, now)).ok).toBe(false);
       expect((await quiz.answerQuiz(alice, { day: "2030-03-09", position: 0, choice: 0 }, now)).ok).toBe(false);
