@@ -99,10 +99,27 @@ describe.skipIf(!url)("partage Steam actif par défaut (actions)", () => {
   it("ancienne coupure non enregistrée mais avec de l'XP Steam : jamais réactivée", async () => {
     await seed();
     await withCommunity(async (communityId) => {
-      await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: "2026-12-21:h1", amount: 20 } });
+      await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: "2026-12-21:h1", amount: 20, createdAt: new Date("2026-12-21T12:00:00Z") } });
       expect(await actions.getSteamShareNotice()).toBeNull();
       expect(await actions.confirmSteamShareNotice()).toBe(false);
       expect(await row()).toMatchObject({ steamPlayXpEnabled: false, steamShareInfoShownAt: null });
+    });
+  });
+
+  it("ancienne coupure reconnue à son relevé Steam", async () => {
+    await seed();
+    await withCommunity(async (communityId) => {
+      await db.steamPlayDay.create({ data: { communityId, userId, dayKey: "2026-12-21", lastSampleAt: new Date("2026-12-21T12:00:00Z") } });
+      expect(await actions.confirmSteamShareNotice()).toBe(false);
+    });
+  });
+
+  it("le jeu lu sur Discord (R12) n'est pas une coupure Steam", async () => {
+    await seed();
+    await withCommunity(async (communityId) => {
+      await db.steamPlayDay.create({ data: { communityId, userId, dayKey: "2027-01-10", discordSpans: [[0, 60]] } });
+      await db.xpEvent.create({ data: { communityId, userId, reason: "STEAM_PLAY", sourceId: "2027-01-10:h1", amount: 20, createdAt: new Date("2027-01-10T12:00:00Z") } });
+      expect(await actions.confirmSteamShareNotice()).toBe(true);
     });
   });
 

@@ -26,12 +26,22 @@ export function needsSteamShareNotice(user: { steamId64: string | null; steamSha
   return Boolean(user.steamId64) && !user.steamShareRefusedAt && !user.steamShareInfoShownAt;
 }
 
+/** Arrivée de R12 sur main : avant, tout temps et toute XP « STEAM_PLAY » venaient de Steam. */
+const DISCORD_PLAY_SINCE = new Date("2026-12-28T15:49:00Z");
+
 /**
  * Comptes dont le partage peut être activé par défaut : ni refus ni coupure. Une coupure faite avant que `steamShareRefusedAt`
- * soit toujours rempli se reconnaît à sa trace : du temps ou de l'XP Steam comptés (seuls les comptes qui partageaient en ont)
- * et un partage aujourd'hui éteint. Sans trace, elle est indiscernable d'un compte qui n'a jamais choisi.
+ * soit toujours rempli se reconnaît à sa trace : un relevé ou de l'XP Steam (seuls les comptes qui partageaient en ont) et un
+ * partage aujourd'hui éteint. Le jeu lu sur Discord (R12) écrit dans les mêmes tables sous son propre accord : il ne compte pas
+ * (ses lignes n'ont jamais de `lastSampleAt`). Sans trace, une coupure est indiscernable d'un compte qui n'a jamais choisi.
  */
 export const STEAM_SHARE_NEVER_CUT_WHERE = {
   steamShareRefusedAt: null,
-  OR: [{ steamPlayXpEnabled: true }, { steamPlayDays: { none: {} }, xpEvents: { none: { reason: "STEAM_PLAY" } } }],
+  OR: [
+    { steamPlayXpEnabled: true },
+    {
+      steamPlayDays: { none: { lastSampleAt: { not: null } } },
+      xpEvents: { none: { reason: "STEAM_PLAY", OR: [{ createdAt: { lt: DISCORD_PLAY_SINCE } }, { sourceId: { startsWith: "party:" } }] } },
+    },
+  ],
 } satisfies Prisma.UserWhereInput;
