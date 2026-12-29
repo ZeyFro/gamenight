@@ -49,13 +49,36 @@ export interface Night {
   withViewer?: boolean;
 }
 
-/** Seuil de 12 mois calendaires en heure murale de Paris (29 février → 28 février). */
-export function yearRecapArchiveCutoff(wallNow: Date): Date {
+/** Expiration à 12 mois calendaires depuis la soirée (heure murale de Paris), 29 février → 28 février à la même heure. */
+export function yearRecapArchiveExpiry(sessionDate: Date): Date {
+  const expiry = new Date(sessionDate);
+  const month = expiry.getUTCMonth();
+  expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
+  if (expiry.getUTCMonth() !== month) expiry.setUTCDate(0);
+  return expiry;
+}
+
+/**
+ * Prédicat exact des dates expirées, utilisable par Prisma. Le 28 février d'une
+ * année non bissextile, deux plages sont nécessaires : les soirées du 28 ET du
+ * 29 février précédent expirent à la même heure. Le 29 février d'une année
+ * bissextile, tout le 28 février précédent est déjà expiré.
+ */
+export function yearRecapExpiredDates(wallNow: Date): { OR: { sessionDate: { gte?: Date; lte: Date } }[] } {
   const cutoff = new Date(wallNow);
-  const month = cutoff.getUTCMonth();
-  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
-  if (cutoff.getUTCMonth() !== month) cutoff.setUTCDate(0);
-  return cutoff;
+  const previousYear = wallNow.getUTCFullYear() - 1;
+  cutoff.setUTCFullYear(previousYear);
+  if (cutoff.getUTCMonth() !== wallNow.getUTCMonth()) {
+    cutoff.setTime(Date.UTC(previousYear, 2, 1) - 1);
+  }
+  const OR: { sessionDate: { gte?: Date; lte: Date } }[] = [{ sessionDate: { lte: cutoff } }];
+  if (wallNow.getUTCMonth() === 1 && wallNow.getUTCDate() === 28 &&
+      new Date(Date.UTC(previousYear, 1, 29)).getUTCMonth() === 1) {
+    const end = new Date(cutoff);
+    end.setUTCDate(29);
+    OR.push({ sessionDate: { gte: new Date(Date.UTC(previousYear, 1, 29)), lte: end } });
+  }
+  return { OR };
 }
 
 /** Une présence saisie par l'organisateur l'emporte toujours sur la participation enregistrée au moment du vote. */

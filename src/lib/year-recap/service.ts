@@ -15,7 +15,7 @@ import { toWallClock } from "@/lib/wallclock";
 import { levelForXp, rankForLevel } from "@/lib/xp";
 import { isYearRecapEnabled } from "./config";
 import {
-  defaultRecapYear, nightMoments, nightPlayers, recapYears, serverNights, topGames, topPlayers, visibleNights, yearWindows, yearRecapArchiveCutoff,
+  defaultRecapYear, nightMoments, nightPlayers, recapYears, serverNights, topGames, topPlayers, visibleNights, yearWindows, yearRecapExpiredDates,
   type Night, type NightMoments, type RecapGame, type ServerNights,
 } from "./rules";
 
@@ -72,17 +72,17 @@ export async function getYearRecap(member: SessionMember, view: "moi" | "serveur
     const { userId, communityId } = member;
     const scopedDb = await scopedPrismaForCommunityId(communityId);
     const wallNow = toWallClock(now);
-    const cutoff = yearRecapArchiveCutoff(wallNow);
-    const [membership, firstEvent, firstSession, firstResult, firstArchive] = await Promise.all([
-      prisma.membership.findFirst({
+    const expiredDates = yearRecapExpiredDates(wallNow);
+    const [membership, firstEvent, firstSession, firstResult, firstArchive] = await scopedDb.$transaction(async (scopedDb) => Promise.all([
+      scopedDb.membership.findFirst({
         where: { userId, communityId, status: "ACTIVE", community: { status: "ACTIVE" } },
         select: { community: { select: { name: true, towerChallengesEnabled: true } } },
       }),
       scopedDb.xpEvent.aggregate({ where: { communityId }, _min: { createdAt: true } }),
       scopedDb.session.aggregate({ where: { status: "DONE" }, _min: { date: true } }),
       scopedDb.sessionResult.aggregate({ _min: { sessionDate: true } }),
-      scopedDb.yearRecapParticipation.aggregate({ where: { sessionDate: { gt: cutoff } }, _min: { sessionDate: true } }),
-    ]);
+      scopedDb.yearRecapParticipation.aggregate({ where: { NOT: expiredDates }, _min: { sessionDate: true } }),
+    ]), { isolationLevel: "RepeatableRead" });
     if (!membership) return null;
     const starts = [firstEvent._min.createdAt && toWallClock(firstEvent._min.createdAt), firstSession._min.date, firstResult._min.sessionDate, firstArchive._min.sessionDate]
       .filter((date): date is Date => date !== null);
@@ -107,7 +107,7 @@ async function readPlayer(context: Context): Promise<PlayerRecap | null> {
   const tcg = isTcgEnabled();
   const [members, allNights, tower, awards, progress, wins, tournamentsWon, superlatives, stats, topLevel, levelUps, badges, boosters, cards] = await Promise.all([
     visibleMembers(communityId),
-    readNights(scopedDb, communityId, wall, yearRecapArchiveCutoff(toWallClock(now)), userId),
+    readNights(scopedDb, communityId, wall, toWallClock(now), userId),
     readTower(context, [userId]),
     readAwards(context, [userId]),
     context.tower && current ? getTowerPersonalProgress({ viewerId: userId, memberId: userId, communityId }, now) : null,
@@ -160,7 +160,7 @@ async function readServer(context: Context): Promise<ServerRecap | null> {
   const theirs = { communityId, userId: { in: ids } };
   const tcg = isTcgEnabled();
   const [allNights, tower, awards, badges, trophies, boosters] = await Promise.all([
-    readNights(scopedDb, communityId, wall, yearRecapArchiveCutoff(toWallClock(context.now))),
+    readNights(scopedDb, communityId, wall, toWallClock(context.now)),
     readTower(context, ids),
     readAwards(context, ids, 1),
     scopedDb.userBadge.count({ where: { ...theirs, unlockedAt: instant } }),
@@ -207,30 +207,34 @@ function toPlayer({ userId, nights }: { userId: string; nights: number }, member
  * résultats détachés historiques. PARTICIPATE est versé dès la fin du vote :
  * on ne le lit jamais seul pour reconstituer une soirée annulée ou déjà effacée.
  */
-async function readNights(scopedDb: ScopedPrisma, communityId: string, wall: Windows["wall"], cutoff: Date, onlyFor?: string): Promise<Night[]> {
-  // Lire les parents avant l'archive, et ignorer un même ID si une purge a
-  // validé sa transaction entre ces deux lectures.
-  const sessions = await scopedDb.session.findMany({
-    where: { status: "DONE", date: wall },
-    select: { id: true, date: true, decidedGame: { select: { id: true, name: true, coverUrl: true } }, attendance: { select: { userId: true, present: true } } },
-  });
-  const [archived, erased] = await Promise.all([
-    scopedDb.yearRecapParticipation.findMany({
-      where: { communityId, AND: [{ sessionDate: wall }, { sessionDate: { gt: cutoff } }] },
-      select: { sessionKey: true, userId: true, gameId: true, gameName: true, sessionDate: true },
-    }),
-    scopedDb.sessionResult.findMany({
-      where: { sessionId: null, sessionDate: wall, userId: onlyFor, OR: [{ yearRecapArchived: false }, { sessionDate: { lte: cutoff } }] },
-      select: { userId: true, gameId: true, gameName: true, sessionDate: true },
-    }),
-  ]);
-  const archivedGames = [...new Set([...archived, ...erased].flatMap((row) => row.gameId ?? []))];
-  const [participations, covers] = await Promise.all([
-    sessions.length > 0
-      ? scopedDb.xpEvent.findMany({ where: { communityId, reason: "PARTICIPATE", sourceId: { in: sessions.map((session) => session.id) } }, select: { userId: true, sourceId: true } })
-      : [],
-    archivedGames.length > 0 ? prisma.game.findMany({ where: { id: { in: archivedGames } }, select: { id: true, coverUrl: true } }) : [],
-  ]);
+async function readNights(scopedDb: ScopedPrisma, communityId: string, wall: Windows["wall"], wallNow: Date, onlyFor?: string): Promise<Night[]> {
+  const expiredDates = yearRecapExpiredDates(wallNow);
+  // Même snapshot pour les soirées vivantes, l'archive et les résultats détachés.
+  // Une purge concurrente ne doit ni ajouter deux fois ni faire disparaître une soirée.
+  const { sessions, archived, erased, participations, covers } = await scopedDb.$transaction(async (scopedDb) => {
+    const sessions = await scopedDb.session.findMany({
+      where: { status: "DONE", date: wall },
+      select: { id: true, date: true, decidedGame: { select: { id: true, name: true, coverUrl: true } }, attendance: { select: { userId: true, present: true } } },
+    });
+    const [archived, erased] = await Promise.all([
+      scopedDb.yearRecapParticipation.findMany({
+        where: { communityId, sessionDate: wall, NOT: expiredDates },
+        select: { sessionKey: true, userId: true, gameId: true, gameName: true, sessionDate: true },
+      }),
+      scopedDb.sessionResult.findMany({
+        where: { sessionId: null, sessionDate: wall, userId: onlyFor, OR: [{ yearRecapArchived: false }, expiredDates] },
+        select: { userId: true, gameId: true, gameName: true, sessionDate: true },
+      }),
+    ]);
+    const archivedGames = [...new Set([...archived, ...erased].flatMap((row) => row.gameId ?? []))];
+    const [participations, covers] = await Promise.all([
+      sessions.length > 0
+        ? scopedDb.xpEvent.findMany({ where: { communityId, reason: "PARTICIPATE", sourceId: { in: sessions.map((session) => session.id) } }, select: { userId: true, sourceId: true } })
+        : [],
+      archivedGames.length > 0 ? scopedDb.game.findMany({ where: { id: { in: archivedGames } }, select: { id: true, coverUrl: true } }) : [],
+    ]);
+    return { sessions, archived, erased, participations, covers };
+  }, { isolationLevel: "RepeatableRead" });
   const participants = new Map<string, string[]>();
   for (const { userId, sourceId } of participations) {
     const row = participants.get(sourceId);

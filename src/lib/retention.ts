@@ -5,7 +5,8 @@ import { scopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-cl
 import { cronCommunityScope, communityIdFilter, isCommunityIsolationEnabled, type IsolationScope } from "@/lib/community-isolation";
 import { DEFAULT_COMMUNITY_SLUG, findExistingDefaultCommunityId, getDefaultCommunityId } from "@/lib/default-community";
 import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
-import { nightPlayers, yearRecapArchiveCutoff } from "@/lib/year-recap/rules";
+import { nightPlayers, yearRecapArchiveExpiry, yearRecapExpiredDates } from "@/lib/year-recap/rules";
+import { isReadOnlyMode } from "@/lib/read-only";
 import { isTombstoneDiscordId } from "@/lib/account-deletion-plan";
 import { wallClockNow, wallClockToInstant } from "@/lib/wallclock";
 import { HISTORY_VISIBILITY_WINDOW_DAYS, isWithinHistoryWindow } from "@/lib/history-visibility";
@@ -384,16 +385,17 @@ export async function sessionPurgeBlockReason(session: {
  * Le lot est plus grand que celui des soirées (plusieurs participants/soirée).
  * Les lectures excluent déjà ces données, même si le cron est en retard. */
 export async function purgeExpiredYearRecapBatch(opts: { dryRun: boolean; now?: Date; limit?: number }): Promise<number> {
-  const cutoff = yearRecapArchiveCutoff(opts.now ?? wallClockNow());
-  const archiveDb = scopedPrisma(null); // Toutes communautés, même suspendues : échéance de conservation.
-  const expired = await archiveDb.yearRecapParticipation.findMany({
-    where: { sessionDate: { lte: cutoff } },
+  if (!opts.dryRun && isReadOnlyMode()) return 0;
+  const expiredDates = yearRecapExpiredDates(opts.now ?? wallClockNow());
+  const scopedDb = scopedPrisma(null); // Toutes communautés, même suspendues : échéance de conservation.
+  const expired = await scopedDb.yearRecapParticipation.findMany({
+    where: expiredDates,
     orderBy: [{ sessionDate: "asc" }, { sessionKey: "asc" }, { userId: "asc" }],
     take: opts.limit ?? 1000,
     select: { sessionKey: true, userId: true },
   });
   return opts.dryRun || expired.length === 0 ? expired.length :
-    (await archiveDb.yearRecapParticipation.deleteMany({ where: { sessionDate: { lte: cutoff }, OR: expired } })).count;
+    (await scopedDb.yearRecapParticipation.deleteMany({ where: { AND: [expiredDates, { OR: expired }] } })).count;
 }
 
 export interface SessionRowPurgeBatchResult {
@@ -433,7 +435,6 @@ export async function purgeEligibleSessionsBatch(
   const scopedDb = scopedPrisma(scope);
   const limit = opts.limit ?? RETENTION_BATCH_SIZE;
   const now = opts.now ?? wallClockNow();
-  const cutoff = yearRecapArchiveCutoff(now);
 
   const candidates = await scopedDb.session.findMany({
     where: { status: { in: ["DONE", "CANCELLED"] } },
@@ -499,7 +500,7 @@ export async function purgeEligibleSessionsBatch(
           where: { id: session.id },
           select: { date: true, communityId: true, decidedGame: { select: { id: true, name: true } }, attendance: { select: { userId: true, present: true } } },
         });
-        if (parent.date > cutoff) {
+        if (yearRecapArchiveExpiry(parent.date) > now) {
           const communityId = parent.communityId ?? await findExistingDefaultCommunityId(tx);
           if (!communityId) throw new Error("Archive du bilan : communauté historique absente, purge non exécutée.");
           const xp = await scopedDb.xpEvent.findMany({

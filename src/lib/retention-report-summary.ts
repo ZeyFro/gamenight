@@ -15,7 +15,6 @@ export function summarizeRetentionReport(report: Partial<RetentionRunReport>) {
     sessionsCandidates: report.sessionRowPurge?.candidateSessionIds.length ?? 0,
     sessionsPurged: report.sessionRowPurge?.purgedSessionIds.length ?? 0,
     sessionsBlocked: report.sessionRowPurge?.blockedSessions.length ?? 0,
-    yearRecapExpiredRows: report.yearRecapExpiredRows ?? 0,
     tournamentsCandidates: report.tournamentRowPurge?.candidateTournamentIds.length ?? 0,
     tournamentsPurged: report.tournamentRowPurge?.purgedTournamentIds.length ?? 0,
     instantSessionsCandidates: report.instantSessionRowPurge?.candidateInstantSessionIds.length ?? 0,

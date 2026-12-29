@@ -4,13 +4,23 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { V6YearRecap } from "@/components/v6/V6YearRecap";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const queries = vi.hoisted(() => ({ seen: [] as string[] }));
+const queries = vi.hoisted(() => ({ seen: [] as string[], afterSessionRead: null as null | (() => Promise<void>) }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");
   if (!TEST_DATABASE_URL) return { prisma: {} };
   const client = new PrismaClient({ datasourceUrl: TEST_DATABASE_URL, log: [{ emit: "event", level: "query" }] });
   client.$on("query", (event) => { queries.seen.push(event.query); });
-  return { prisma: client };
+  return { prisma: client.$extends({
+    query: { session: { async findMany({ args, query }) {
+      const rows = await query(args);
+      const hook = queries.afterSessionRead;
+      if (hook) {
+        queries.afterSessionRead = null;
+        await hook();
+      }
+      return rows;
+    } } },
+  }) };
 });
 
 if (!TEST_DATABASE_URL) console.warn("[bilan-annuel] Postgres local absent : intégrations SKIPPÉES.");
@@ -33,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     svc = await import("./service");
   });
   afterAll(async () => { await db?.$disconnect(); });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => { queries.afterSessionRead = null; vi.unstubAllEnvs(); });
   beforeEach(async () => {
     for (const name of ["YEAR_RECAP_ENABLED", "V6_ENABLED", "NEW_DESIGN_ENABLED", "TOWER_CHALLENGES_ENABLED", "TCG_ENABLED", "PROFILE_VISIBILITY_ENABLED"]) vi.stubEnv(name, "true");
     await db.$executeRawUnsafe('TRUNCATE "Community", "User", "Game", "Card" CASCADE');
@@ -163,6 +173,44 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     expect(await db.yearRecapParticipation.count()).toBe(6);
     expect(await purgeExpiredYearRecapBatch({ dryRun: false, now: expiredNow })).toBe(6);
     expect(await db.yearRecapParticipation.count()).toBe(0);
+  });
+
+  it("A68 : échéance du 29 février à l'heure exacte et purge bloquée en lecture seule", async () => {
+    const feb28 = await night("2024-02-28T22:00:00Z", [me, pal]);
+    const leap = await night("2024-02-29T21:00:00Z", [me, pal]);
+    await db.session.updateMany({ where: { id: { in: [feb28, leap] } }, data: { superlativeVotingClosed: true, announceViaBot: false } });
+    await db.sessionResult.create({ data: { sessionId: leap, communityId, userId: me, placement: 1, gameId, gameName: "Portal", sessionDate: new Date("2024-02-29T21:00:00Z") } });
+    const { purgeEligibleSessionsBatch, purgeExpiredYearRecapBatch } = await import("@/lib/retention");
+    await purgeEligibleSessionsBatch({ dryRun: false, now: new Date("2025-01-15T12:00:00Z") });
+    expect(await db.yearRecapParticipation.count()).toBe(4);
+    // Le service reçoit un instant UTC ; les soirées et la purge utilisent l'heure murale.
+    expect(await mine(2024, me, new Date("2025-02-28T19:59:59.999Z"))).toMatchObject({ nights: 2, companions: [{ id: pal, nights: 2 }] });
+    expect(await mine(2024, me, new Date("2025-02-28T20:00:00Z"))).toMatchObject({ nights: 2, companions: [{ id: pal, nights: 1 }] });
+    const at = new Date("2025-02-28T21:00:00Z");
+    expect(await purgeExpiredYearRecapBatch({ dryRun: true, now: at })).toBe(2);
+    vi.stubEnv("READ_ONLY_MODE", "true");
+    expect(await purgeExpiredYearRecapBatch({ dryRun: false, now: at })).toBe(0);
+    expect(await db.yearRecapParticipation.count()).toBe(4);
+    vi.stubEnv("READ_ONLY_MODE", "false");
+    expect(await purgeExpiredYearRecapBatch({ dryRun: false, now: at })).toBe(2);
+    expect(await db.yearRecapParticipation.count()).toBe(2);
+    expect(await purgeExpiredYearRecapBatch({ dryRun: false, now: new Date("2025-02-28T22:00:00Z") })).toBe(2);
+  });
+
+  it("A68 : une purge concurrente entre les lectures de Session et SessionResult ne double pas la soirée", async () => {
+    const date = "2024-02-01T21:00:00Z";
+    const id = await night(date, [me, pal]);
+    await db.sessionResult.create({ data: { sessionId: id, communityId, userId: me, placement: 1, gameId, gameName: "Portal", sessionDate: new Date(date) } });
+    // Connexion distincte : la ligne est réellement effacée après la lecture des sessions.
+    queries.afterSessionRead = async () => { await db.session.delete({ where: { id } }); };
+    await drain();
+    queries.seen.length = 0;
+    expect(await mine(2024)).toMatchObject({ nights: 1, companions: [{ id: pal, nights: 1 }] });
+    expect(queries.afterSessionRead).toBeNull();
+    expect(await db.session.count({ where: { id } })).toBe(0);
+    await drain();
+    expect(queries.seen.some((sql) => sql.includes("ISOLATION LEVEL REPEATABLE READ"))).toBe(true);
+    expect(await mine(2024)).toMatchObject({ nights: 1, companions: [] });
   });
 
   it("A68 : un ancien membre anonymisé n'est jamais réarchivé et une soirée trop ancienne reste hors archive", async () => {
