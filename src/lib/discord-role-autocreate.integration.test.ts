@@ -58,10 +58,31 @@ describe.skipIf(!TEST_DATABASE_URL)("PostgreSQL isolé — demandes de rôle Dis
   it("garde les rôles créés par la commande, par serveur", async () => {
     const { createdGameRoleIds, recordCreatedGameRole } = await import("./discord-role-created");
     const input = { guildId: GUILD, discordId: PLAYER, name: "Valheim", roleId: "300000000000000001" };
-    await Promise.all([recordCreatedGameRole(input), recordCreatedGameRole(input)]);
+    // Même nom normalisé, sur une ligne initialement absente : tous les appels doivent aboutir.
+    await Promise.all(Array.from({ length: 12 }, (_, i) =>
+      recordCreatedGameRole({ ...input, name: i % 2 === 0 ? input.name : "  VALHEIM  " }),
+    ));
+    const created = await db.discordRoleRequest.findMany({ where: { guildId: GUILD, nameKey: "valheim" } });
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ communityId, status: "CREATED", roleId: input.roleId, failureReason: null });
     await request("Deep Rock Galactic", OTHER);
     expect(await createdGameRoleIds(communityId, GUILD)).toEqual(["300000000000000001"]);
     expect(await createdGameRoleIds(communityId, "100000000000000099")).toEqual([]);
+  });
+
+  it("met à jour une demande déjà existante sans créer de seconde ligne", async () => {
+    const { recordCreatedGameRole } = await import("./discord-role-created");
+    await request("Valheim");
+    const previous = await db.discordRoleRequest.findFirstOrThrow();
+    const roleId = "300000000000000002";
+    await recordCreatedGameRole({ guildId: GUILD, discordId: OTHER, name: "valheim", roleId });
+    const rows = await db.discordRoleRequest.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: previous.id, communityId, guildId: GUILD, nameKey: "valheim", name: "valheim",
+      status: "CREATED", requesterDiscordId: OTHER, roleId, failureReason: null,
+    });
+    expect(rows[0].completedAt).toBeInstanceOf(Date);
   });
 
   it("un joueur ne crée qu'un rôle par semaine, même sous deux demandes simultanées", async () => {
