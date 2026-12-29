@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PROFILE_COSMETICS, farFloorTitleIds, isAwaitingRule, isRotationOnly } from "@/lib/profile-cosmetics";
 import type { ShopCurrentOffer } from "@/lib/shop/screen-reads";
-import { buildStudioItems, studioTabs, UNAVAILABLE_HINT, type StudioInput } from "./studio-items";
+import { buildStudioItems, shelfFromView, studioTabs, UNAVAILABLE_HINT, type StudioInput } from "./studio-items";
 
 const offer = (itemId: string, extra: Partial<ShopCurrentOffer> = {}): ShopCurrentOffer => ({
   id: `offre-${itemId}`, kind: "COSMETIC", itemId, typeLabel: "Aura", name: itemId, description: "", rarity: null, priceXp: 321,
@@ -113,5 +113,16 @@ describe("rayons de la boutique V6", () => {
     expect(studioTabs([])).toEqual([]);
     const ids = build({ week: week(offer("aura-prisme")) }).items.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("Vitrine du profil", () => {
+  const tabs = ["auras", "pseudos", "titres", "polices", "effets"].map(id => ({ id }));
+  it.each(tabs)("ouvre directement le rayon $id", ({ id }) => {
+    expect(shelfFromView(id, tabs)).toBe(id);
+  });
+  it("préserve les filtres existants et ignore les rayons absents", () => {
+    for (const view of [undefined, "moi", "semaine", "inconnu"]) expect(shelfFromView(view, tabs)).toBeUndefined();
+    expect(shelfFromView("titres", [])).toBeUndefined();
   });
 });

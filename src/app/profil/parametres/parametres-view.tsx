@@ -412,7 +412,7 @@ export async function ParametresView({ params, group }: { params: ParametresPara
     <>
       <StaggerItem>
         <Card className="flex flex-col gap-4">
-          <h2 className="font-semibold text-foreground">Bannière de profil</h2>
+          <h2 id="banniere" className="scroll-mt-24 font-semibold text-foreground">Bannière de profil</h2>
           {uploadFeedback && (
             <p className={`rounded-lg p-3 text-sm ${uploadFeedback.className}`}>
               {uploadFeedback.text}

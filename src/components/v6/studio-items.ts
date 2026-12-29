@@ -158,3 +158,8 @@ export function studioTabs(items: readonly StudioItem[], closedShelf?: (kind: Sh
     return { id, label, locked: shelf ? shelfOpensAt(shelf) : null };
   });
 }
+
+/** Les liens de la vitrine ne peuvent sélectionner qu’un rayon déjà visible. */
+export function shelfFromView(view: string | undefined, tabs: readonly { id: string }[]) {
+  return tabs.find(({ id }) => id === view)?.id;
+}
