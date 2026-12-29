@@ -957,6 +957,8 @@ Allumé (depuis le 28/12, décision de Maxime : partage **actif par défaut**) :
 
 Le texte suit les autres interrupteurs : l'XP n'est annoncée qu'avec `STEAM_PLAY_XP_ENABLED` (et pour les membres actifs d'une communauté), les défis Tower validés seuls qu'avec `TOWER_CHALLENGES_ENABLED` et `TOWER_STEAM_AUTOVALIDATE_ENABLED`, le « jeu en cours » qu'avec `STEAM_NOW_PLAYING_ENABLED`. Ces effets dépendent aussi des tâches planifiées Steam ([CRONS.md](CRONS.md)). Ligne à ajouter à `.env.example` : `STEAM_SHARE_PROMPT_ENABLED=`.
 
-## Recette 29/12 — cinq constats V6 (sans allumage)
+## Recette 29/12 — six constats V6 (sans allumage)
 
 Compte !!ZeyFro, Production sur gamenight-zeyfro.vercel.app. A49, A51, A52, A53, A58 : lecture et navigation observées sur ordinateur et émulation à largeur CSS effective 390 (hauteur 844, client 367, aucun débordement horizontal du document). Voir les preuves dans ETAT_VERT.md. Aucun changement de variable, achat, écriture métier ou annonce Discord ; cartes toujours masquées sur l'accueil. Les nouveautés datées du 28/12 sont rouvertes depuis Plus. V01 annonce publique, V05 téléphone réel et seuils d'animation réels, achat A54 restent distincts.
+
+A50 : lecture seule des droits acquis du compte propriétaire The Tower, Orage et Singularité EARNED actives depuis le 24/12, personnalisations visibles dans À moi ; aucune écriture. Titre #1323 constaté en Production sur 7ec10911. V05 : six liens clavier vérifiés, téléphone et seuil réel GIF en attente.
