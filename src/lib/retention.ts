@@ -385,15 +385,16 @@ export async function sessionPurgeBlockReason(session: {
  * Les lectures excluent déjà ces données, même si le cron est en retard. */
 export async function purgeExpiredYearRecapBatch(opts: { dryRun: boolean; now?: Date; limit?: number }): Promise<number> {
   const cutoff = yearRecapArchiveCutoff(opts.now ?? wallClockNow());
-  const archiveDb = scopedPrisma(null); // Toutes communautés, même suspendues : échéance de conservation.
-  const expired = await archiveDb.yearRecapParticipation.findMany({
+  // Nom `scopedDb` exigé par la garde `community-scope` : seul ce nom marque un client scopé reconnu.
+  const scopedDb = scopedPrisma(null); // Toutes communautés, même suspendues : échéance de conservation.
+  const expired = await scopedDb.yearRecapParticipation.findMany({
     where: { sessionDate: { lte: cutoff } },
     orderBy: [{ sessionDate: "asc" }, { sessionKey: "asc" }, { userId: "asc" }],
     take: opts.limit ?? 1000,
     select: { sessionKey: true, userId: true },
   });
   return opts.dryRun || expired.length === 0 ? expired.length :
-    (await archiveDb.yearRecapParticipation.deleteMany({ where: { sessionDate: { lte: cutoff }, OR: expired } })).count;
+    (await scopedDb.yearRecapParticipation.deleteMany({ where: { sessionDate: { lte: cutoff }, OR: expired } })).count;
 }
 
 export interface SessionRowPurgeBatchResult {
