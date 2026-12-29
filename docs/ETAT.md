@@ -141,3 +141,8 @@ Lignes du cahier vérifiées ; elles ne comptent pas dans le compteur ci-dessus.
 - Images des membres gardées sur le serveur maison, sans jeton Vercel (#1316) : écriture, affichage et sauvegarde vérifiés sur le serveur à 22 h 28 ; aucune image à recopier (0 en production).
 - Garde contre les rafales et les robots sur le serveur maison (#1317), réglages Cloudflare à poser à la bascule : [PROTECTION_ATTAQUES.md](PROTECTION_ATTAQUES.md).
 - Reste : clés et bascule (H02, H03, H05, R03, R12), cartes (T01 à T08, T10, V03, S01, J01), annonce des nouveautés après la bascule (V01), validation des objets du profil (V05), puis J02 et L01.
+
+## V05 · 29/12/2026 · validation visuelle partielle
+
+- 🟡 Profil de ZeyFro en production. Maxime valide les 103 entrées montrées en captures, dont 26 auras, 25 styles de pseudo, 28 titres et 12 polices. Les 10 effets et 2 cadres supplémentaires ne comptent pas dans la cible de 84.
+- Statut et salle des trophées visibles. L’onglet Vitrine et les accès directs manquent en production. Correctif à vérifier après déploiement. Restent notamment les vrais téléphones et les seuils de bannière. Aucune clôture.

@@ -54,6 +54,7 @@ export interface V6StudioProps {
   renderedAt: number;
   /** Boutique de la semaine allumée : ses actions équipent un article à la fois et répondent sans recharger. */
   rotationOpen: boolean;
+  initialTab?: string;
   initialFilter: StudioFilter;
   /** Résultat de la dernière action (`?status=`). */
   notice: { ok: boolean; text: string } | null;
@@ -83,8 +84,8 @@ async function redirecting(action: (data: FormData) => Promise<void>, fields: Re
 }
 
 /** Boutique et Personnalisation dans un seul écran : on voit l'objet, on l'essaie, on l'achète et on le porte au même endroit. */
-export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialFilter, notice, level = null, children }: V6StudioProps) {
-  const [tab, setTab] = useState(() => (initialFilter === "mine" && tabs.find(({ id }) => items.some((item) => item.tab === id && mine(item)))?.id) || (tabs.find(({ locked }) => !locked) ?? tabs[0])?.id);
+export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialTab, initialFilter, notice, level = null, children }: V6StudioProps) {
+  const [tab, setTab] = useState(() => initialTab || (initialFilter === "mine" && tabs.find(({ id }) => items.some((item) => item.tab === id && mine(item)))?.id) || (tabs.find(({ locked }) => !locked) ?? tabs[0])?.id);
   const [filter, setFilter] = useState<StudioFilter>(initialFilter);
   const [tries, setTries] = useState<Partial<Record<StudioItemKind, string>>>({});
   const [lastId, setLastId] = useState<string | null>(null);

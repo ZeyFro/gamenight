@@ -27,3 +27,12 @@ html.gn-v5 .v6-profil-chart svg { overflow: visible; }
 @media (max-width: 767px) { html.gn-v5 .v6-profil-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; } }
 /* Un nom de jeu très long passe à la ligne au lieu d'élargir la page. */
 html.gn-v5 :is(.v6-games, .v6-history) { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+
+html.gn-v5 .v6-display { border-radius: 1rem; background: rgb(128 128 128 / 8%); }
+html.gn-v5 .v6-display a { display: grid; align-content: center; min-height: 44px; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: .2em; }
+html.gn-v5 .v6-display a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+html.gn-v5 .v6-display-banner { position: relative; isolation: isolate; min-height: 96px; padding: 1rem; justify-items: start; overflow: hidden; border-radius: 1rem 1rem 0 0; }
+html.gn-v5 .v6-display-banner > span { position: relative; z-index: 1; background: #171526; color: white; padding: .5rem .75rem; border-radius: .6rem; }
+html.gn-v5 .v6-display-body { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; }
+html.gn-v5 .v6-display-body > a { justify-items: center; }
+html.gn-v5 .v6-display-body > div { flex: 1 1 12rem; min-width: 0; }

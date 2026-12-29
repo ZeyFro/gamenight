@@ -39,7 +39,7 @@ export interface V6ProfileProps {
   /** Statut du moment et salle des trophées (V05) ; absents quand la fonction est éteinte. */
   highlights?: { status: ReactNode; editor: ReactNode; trophies: ReactNode };
 }
-const TABS = ["Aperçu", "Récompenses", "Historique"] as const;
+const TABS = ["Aperçu", "Vitrine", "Récompenses", "Historique"] as const;
 const number = new Intl.NumberFormat("fr-FR");
 
 export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, topGames, rewards, history, overview, awards, highlights }: V6ProfileProps) {
@@ -69,6 +69,27 @@ export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, t
       </ProfileCosmeticsRoot>
 
       <div className="v6-tabs" role="group" aria-label="Partie du profil">{TABS.map((t) => <button key={t} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>{t}</button>)}</div>
+
+      {tab === "Vitrine" && <Panel title="Personnalise ta vitrine">
+        <ProfileCosmeticsRoot view={presentation} className="v6-display">
+          <Link className="v6-display-banner" href="/profil/parametres#banniere">
+            <div className="v6-cover-back" aria-hidden="true"><IdentityBanner url={bannerUrl} still={stillBannerUrl} /></div>
+            <span>Modifier la bannière</span>
+          </Link>
+          <div className="v6-display-body">
+            <Link href="/profil/boutique?vue=auras" aria-label="Photo et contour : choisir une aura">
+              <AuraPortrait src={avatar} name={name} size={80} auraId={frame} xpProgress={xp.fraction} reserveAura decorative />
+              Photo et aura
+            </Link>
+            <div>
+              <Link href="/profil/boutique?vue=pseudos" aria-label="Couleur du pseudo"><StyledName name={name} view={presentation} /></Link>
+              <Link href="/profil/boutique?vue=titres">Titre · {title || "Choisir un titre"}</Link>
+              <Link href="/profil/boutique?vue=polices">Police du pseudo</Link>
+              <Link href="/profil/boutique?vue=effets">Effets du profil</Link>
+            </div>
+          </div>
+        </ProfileCosmeticsRoot>
+      </Panel>}
 
       {tab === "Aperçu" && <>
         {highlights?.editor}

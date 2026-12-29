@@ -11,7 +11,7 @@ import { isTowerSeasonAwardsEnabled } from "@/lib/tower-season-awards-rules";
 import { nowMs } from "@/lib/wallclock";
 import { levelForXp, rankForLevel } from "@/lib/xp";
 import { getShopItem, getShopState } from "@/lib/xp-shop";
-import { buildStudioItems, studioTabs, type StudioInput } from "./studio-items";
+import { buildStudioItems, shelfFromView, studioTabs, type StudioInput } from "./studio-items";
 import { V6Studio } from "./V6Studio";
 import { V6StudioSettings } from "./V6StudioSettings";
 
@@ -57,12 +57,14 @@ export async function V6Boutique({ user, communityId, status, view }: { user: Us
   const level = levelForXp(shop.xpLifetime);
   const renderedAt = nowMs();
 
+  const tabs = studioTabs(items, shelfOf);
   return (
     <V6Studio
       identity={identity}
       balance={shop.balance}
       items={items}
-      tabs={studioTabs(items, shelfOf)}
+      tabs={tabs}
+      initialTab={shelfFromView(view, tabs)}
       level={isGradeShelvesEnabled() ? `${rankForLevel(level).name} (niveau ${level})` : null}
       weekEndsAt={week ? Date.parse(week.current.endsAt) : null}
       renderedAt={renderedAt}
