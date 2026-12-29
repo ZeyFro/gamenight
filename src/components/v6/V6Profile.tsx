@@ -3,6 +3,7 @@
 import "./v6-profil.css";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { useSwipeTabs } from "@/components/SwipeTabs";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { IdentityBanner } from "@/components/app/IdentityBanner";
 import { TcgCard } from "@/components/cartes/TcgCard";
@@ -44,6 +45,12 @@ const number = new Intl.NumberFormat("fr-FR");
 
 export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, topGames, rewards, history, overview, awards, highlights }: V6ProfileProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Aperçu");
+  const tabIndex = TABS.indexOf(tab);
+  useSwipeTabs({
+    priority: 2,
+    onPrevious: tabIndex > 0 ? () => setTab(TABS[tabIndex - 1]) : undefined,
+    onNext: tabIndex >= 0 && tabIndex < TABS.length - 1 ? () => setTab(TABS[tabIndex + 1]) : undefined,
+  });
   const { presentation, name, avatar, title, color, level, xp, bannerUrl, stillBannerUrl } = identity;
   const frame = presentation?.frameFx?.id;
   const legacyFrame = frame && !auraColor(frame) ? frame : null;

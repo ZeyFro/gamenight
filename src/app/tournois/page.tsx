@@ -96,6 +96,7 @@ export default async function TournoisPage({
         <SegmentedControl
           groupId="tournois-tabs"
           activeKey={activeTab}
+          swipe
           options={TABS.map((t) => ({ key: t.key, label: t.label, href: `/tournois?tab=${t.key}` }))}
         />
 

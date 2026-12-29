@@ -253,6 +253,7 @@ export default async function SessionsPage({
           <SegmentedControl
             groupId="sessions-tabs"
             activeKey={activeTab}
+            swipe
             options={[
               { key: "upcoming", label: "À venir", href: "/sessions?tab=upcoming" },
               { key: "history", label: "Historique", href: "/sessions?tab=history" },
