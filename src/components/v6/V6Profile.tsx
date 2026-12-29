@@ -93,7 +93,7 @@ export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, t
 
       {tab === "Aperçu" && <>
         {highlights?.editor}
-        <Panel title="Ta montée dans la Tour" aside={<span className="gn-pill">{next ? `${number.format(remaining ?? 0)} XP avant ${next.name}` : "Grade maximum"}</span>}>
+        <Panel title="Mes grades GameNight" aside={<span className="gn-pill">{next ? `${number.format(remaining ?? 0)} XP avant ${next.name}` : "Grade maximum"}</span>}>
           <ol className="v6-ladder" style={{ "--v": `${Math.min(100, ((RANKS.indexOf(rank) + fraction) / (RANKS.length - 1)) * 100)}%` } as React.CSSProperties}>
             {RANKS.map((r) => <li key={r.name} aria-current={r === rank ? "step" : undefined} data-reached={level >= r.minLevel}><GradeBadge grade={r.name as GradeName} size={104} locked={level < r.minLevel} /><b>{r.name}</b><small>Niveau {r.minLevel}</small>{level < r.minLevel && <span className="sr-only">, verrouillé</span>}</li>)}
           </ol>
