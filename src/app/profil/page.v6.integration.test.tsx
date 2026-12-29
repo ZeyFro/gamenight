@@ -89,7 +89,8 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     const below = await profileAt(xpForLevel(5) - 1);
     expect(below.identity.level).toBe(4);
     const fixed = below.identity.bannerUrl;
-    expect(fixed).toMatch(new RegExp(`^/api/profile-banner/${me.id}\\?v=[A-Za-z0-9_-]+$));
+    expect(fixed).toContain(`/api/profile-banner/${me.id}?v=`);
+    expect(fixed).toMatch(/\?v=[A-Za-z0-9_-]+$/);
     expect(below.identity.stillBannerUrl).toBe(fixed);
     expect(JSON.stringify(below.identity)).not.toContain(gif);
     expect(below.html).toContain(`src="${fixed}"`);
