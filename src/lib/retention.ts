@@ -3,8 +3,10 @@ import type { Prisma } from "@prisma/client";
 import { parseTowerProofImages } from "@/lib/tower-proof-images-shared";
 import { scopedPrisma, scopedTransactionPrisma } from "@/lib/community-scoped-client";
 import { cronCommunityScope, communityIdFilter, isCommunityIsolationEnabled, type IsolationScope } from "@/lib/community-isolation";
-import { DEFAULT_COMMUNITY_SLUG, getDefaultCommunityId } from "@/lib/default-community";
+import { DEFAULT_COMMUNITY_SLUG, findExistingDefaultCommunityId, getDefaultCommunityId } from "@/lib/default-community";
 import { deleteSessionGalleryBlobs } from "@/lib/session-gallery";
+import { nightPlayers, yearRecapArchiveCutoff } from "@/lib/year-recap/rules";
+import { isTombstoneDiscordId } from "@/lib/account-deletion-plan";
 import { wallClockNow, wallClockToInstant } from "@/lib/wallclock";
 import { HISTORY_VISIBILITY_WINDOW_DAYS, isWithinHistoryWindow } from "@/lib/history-visibility";
 import { getActiveSeason } from "@/lib/seasons";
@@ -377,6 +379,23 @@ export async function sessionPurgeBlockReason(session: {
   return unpaidDebt.length ? "debt_unpaid" : null;
 }
 
+/** Expiration des données personnelles du bilan : appel uniquement par le
+ * cron système, jamais depuis une opération d'administration de communauté.
+ * Le lot est plus grand que celui des soirées (plusieurs participants/soirée).
+ * Les lectures excluent déjà ces données, même si le cron est en retard. */
+export async function purgeExpiredYearRecapBatch(opts: { dryRun: boolean; now?: Date; limit?: number }): Promise<number> {
+  const cutoff = yearRecapArchiveCutoff(opts.now ?? wallClockNow());
+  const archiveDb = scopedPrisma(null); // Toutes communautés, même suspendues : échéance de conservation.
+  const expired = await archiveDb.yearRecapParticipation.findMany({
+    where: { sessionDate: { lte: cutoff } },
+    orderBy: [{ sessionDate: "asc" }, { sessionKey: "asc" }, { userId: "asc" }],
+    take: opts.limit ?? 1000,
+    select: { sessionKey: true, userId: true },
+  });
+  return opts.dryRun || expired.length === 0 ? expired.length :
+    (await archiveDb.yearRecapParticipation.deleteMany({ where: { sessionDate: { lte: cutoff }, OR: expired } })).count;
+}
+
 export interface SessionRowPurgeBatchResult {
   /** Soirées éligibles par la date, AVANT tout blocage — pour l'audit. */
   candidateSessionIds: string[];
@@ -414,6 +433,7 @@ export async function purgeEligibleSessionsBatch(
   const scopedDb = scopedPrisma(scope);
   const limit = opts.limit ?? RETENTION_BATCH_SIZE;
   const now = opts.now ?? wallClockNow();
+  const cutoff = yearRecapArchiveCutoff(now);
 
   const candidates = await scopedDb.session.findMany({
     where: { status: { in: ["DONE", "CANCELLED"] } },
@@ -472,6 +492,39 @@ export async function purgeEligibleSessionsBatch(
 
       const galleryPaths = (await tx.sessionGalleryMedia.findMany({ where: { sessionId: session.id }, select: { pathname: true } }))
         .map((media) => media.pathname);
+      // A68 : capturer le même calcul de présence que le bilan, dans la transaction de suppression.
+      // Jamais de reconstruction d'une soirée déjà supprimée, annulée ou hors des 12 mois.
+      if (current.status === "DONE") {
+        const parent = await scopedDb.session.findUniqueOrThrow({
+          where: { id: session.id },
+          select: { date: true, communityId: true, decidedGame: { select: { id: true, name: true } }, attendance: { select: { userId: true, present: true } } },
+        });
+        if (parent.date > cutoff) {
+          const communityId = parent.communityId ?? await findExistingDefaultCommunityId(tx);
+          if (!communityId) throw new Error("Archive du bilan : communauté historique absente, purge non exécutée.");
+          const xp = await scopedDb.xpEvent.findMany({
+            where: { communityId, reason: "PARTICIPATE", sourceId: session.id }, select: { userId: true },
+          });
+          const participants = [...nightPlayers(xp.map((row) => row.userId), parent.attendance)].sort();
+          if (participants.length > 0) {
+            // Le compte est anonymisé, pas supprimé. Verrou non bloquant pour ne
+            // jamais recréer une archive après effacement du compte, ni provoquer
+            // un interblocage avec son verrou User puis Community.
+            const users = await tx.$queryRaw<{ id: string; discordId: string }[]>`
+              SELECT "id", "discordId" FROM "User" WHERE "id" = ANY(${participants}::text[]) ORDER BY "id" FOR SHARE SKIP LOCKED
+            `;
+            if (users.length !== participants.length) throw new Error("Archive du bilan : participant verrouillé, réessayer la purge ultérieurement.");
+            const rows = users.filter((user) => !isTombstoneDiscordId(user.discordId)).map((user) => ({
+              sessionKey: session.id, communityId, userId: user.id, sessionDate: parent.date,
+              gameId: parent.decidedGame?.id ?? null, gameName: parent.decidedGame?.name ?? null,
+            }));
+            if (rows.length > 0) await scopedDb.yearRecapParticipation.createMany({ data: rows, skipDuplicates: true });
+          }
+          // Les résultats liés seront détachés par la FK. Même si la présence
+          // était vide, ils ne doivent pas inventer de participants à la lecture.
+          await scopedDb.sessionResult.updateMany({ where: { sessionId: session.id }, data: { yearRecapArchived: true } });
+        }
+      }
       await scopedDb.session.delete({ where: { id: session.id } });
       return galleryPaths;
     });

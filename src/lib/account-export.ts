@@ -88,6 +88,7 @@ const SECTION_SOURCES: readonly (string | ExportSection)[] = [
   "SessionPreparation.userId",
   "SessionResult.userId",
   "SessionAttendance.userId",
+  "YearRecapParticipation.userId",
   "SessionRating.userId",
   "SessionVoicePresenceInterval.userId",
   "SessionVoicePresenceConsent.userId",

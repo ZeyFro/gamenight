@@ -43,10 +43,19 @@ export interface Night {
   at: Date;
   game: RecapGame | null;
   players: ReadonlySet<string>;
-  /** Faux pour une soirée effacée par le nettoyage : ses autres joueurs ne sont plus sûrs. */
+  /** Vrai si les participants sont connus (soirée vivante ou archive A68), faux pour les seuls résultats historiques. */
   live: boolean;
   /** Le lecteur y était. */
   withViewer?: boolean;
+}
+
+/** Seuil de 12 mois calendaires en heure murale de Paris (29 février → 28 février). */
+export function yearRecapArchiveCutoff(wallNow: Date): Date {
+  const cutoff = new Date(wallNow);
+  const month = cutoff.getUTCMonth();
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+  if (cutoff.getUTCMonth() !== month) cutoff.setUTCDate(0);
+  return cutoff;
 }
 
 /** Une présence saisie par l'organisateur l'emporte toujours sur la participation enregistrée au moment du vote. */

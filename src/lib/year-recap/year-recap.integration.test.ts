@@ -126,39 +126,72 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     expect(await server()).toBeNull();
   });
 
-  // A68 — caractérisation du défaut connu, pas contrat définitif de rétention.
-  // Une fois la décision produit prise et le correctif livré, remplacer les
-  // attentes APRES purge par les invariants retenus pour le bilan.
-  it("[A68, défaut connu] la purge fait perdre les soirées DONE sans résultats au bilan annuel", async () => {
-    const withResult = await night("2026-02-01T21:00:00Z", [me, pal]);
-    const withAttendance = await night("2026-02-02T21:00:00Z", [me, pal]);
+  it("A68 : la purge conserve les soirées DONE 12 mois, sans les annulées, ni double compte avec les résultats", async () => {
+    const date = "2026-02-01T21:00:00Z";
+    const withResult = await night(date, [me, pal]);
+    // Deux soirées distinctes, même date et jeu : ne jamais les fusionner.
+    const withAttendance = await night(date, [pal]);
+    await db.sessionAttendance.create({ data: { sessionId: withAttendance, communityId, userId: me, present: true } });
     const withoutResult = await night("2026-02-03T21:00:00Z", [me, pal]);
     const cancelled = await night("2026-02-04T21:00:00Z", [me, pal], { status: "CANCELLED" });
     const ids = [withResult, withAttendance, withoutResult, cancelled];
-    await db.session.updateMany({
-      where: { id: { in: ids } },
-      data: { superlativeVotingClosed: true, announceViaBot: false },
-    });
+    await db.session.updateMany({ where: { id: { in: ids } }, data: { superlativeVotingClosed: true, announceViaBot: false } });
     await db.sessionResult.create({
-      data: { sessionId: withResult, communityId, userId: me, placement: 1, gameId, gameName: "Portal", sessionDate: new Date("2026-02-01T21:00:00Z") },
+      data: { sessionId: withResult, communityId, userId: me, placement: 1, gameId, gameName: "Portal", sessionDate: new Date(date) },
     });
-    await db.sessionAttendance.create({
-      data: { sessionId: withAttendance, communityId, userId: me, present: true },
-    });
-
-    expect(await mine()).toMatchObject({ nights: 3, wins: 1 });
-    expect(await server()).toMatchObject({ nights: 3 });
-    const { purgeEligibleSessionsBatch } = await import("@/lib/retention");
-    // Ce fichier refuse toute base dont l'hôte n'est pas 127.0.0.1.
+    const before = await mine();
+    const beforeServer = await server();
+    expect(before).toMatchObject({ nights: 3, wins: 1, companions: [{ id: pal, nights: 3 }] });
+    expect(beforeServer).toMatchObject({ nights: 3 });
+    const { purgeEligibleSessionsBatch, purgeExpiredYearRecapBatch } = await import("@/lib/retention");
+    expect((await purgeEligibleSessionsBatch({ dryRun: true, now: NOW })).purgedSessionIds.sort()).toEqual([...ids].sort());
+    expect(await db.yearRecapParticipation.count()).toBe(0);
     const report = await purgeEligibleSessionsBatch({ dryRun: false, now: NOW });
-    expect([...report.purgedSessionIds].sort()).toEqual([...ids].sort());
+    expect(report.purgedSessionIds.sort()).toEqual([...ids].sort());
     expect(await db.session.count({ where: { id: { in: ids } } })).toBe(0);
-    // Le ledger contient aussi la soirée annulée : il ne suffit pas pour
-    // retrouver les seules soirées jouées. La présence ne garde pas la date.
-    expect(await db.xpEvent.count({ where: { communityId, reason: "PARTICIPATE", sourceId: { in: ids } } })).toBe(8);
+    expect(await db.yearRecapParticipation.count()).toBe(6);
+    expect(await db.yearRecapParticipation.count({ where: { sessionKey: cancelled } })).toBe(0);
+    expect(await mine()).toEqual(before);
+    expect(await server()).toEqual(beforeServer);
+    expect(await db.xpEvent.count({ where: { communityId, reason: "PARTICIPATE", sourceId: { in: ids } } })).toBe(7);
     expect(await db.sessionAttendance.findFirstOrThrow({ where: { communityId, userId: me } })).toMatchObject({ sessionId: null, present: true });
-    expect(await mine()).toMatchObject({ nights: 1, wins: 1 });
-    expect(await server()).toBeNull(); // Le seuil de trois soirées n'est plus atteint.
+    expect((await db.sessionResult.findFirstOrThrow({ where: { userId: me } })).yearRecapArchived).toBe(true);
+    // À échéance, le calcul ignore déjà les résumés, même si le cron est arrêté.
+    const expiredNow = new Date("2027-03-01T12:00:00Z");
+    expect(await mine(2026, me, expiredNow)).toMatchObject({ nights: 1, wins: 1, companions: [] }); // seul le résultat historique
+    expect(await purgeExpiredYearRecapBatch({ dryRun: true, now: expiredNow })).toBe(6);
+    expect(await db.yearRecapParticipation.count()).toBe(6);
+    expect(await purgeExpiredYearRecapBatch({ dryRun: false, now: expiredNow })).toBe(6);
+    expect(await db.yearRecapParticipation.count()).toBe(0);
+  });
+
+  it("A68 : un ancien membre anonymisé n'est jamais réarchivé et une soirée trop ancienne reste hors archive", async () => {
+    const gone = await member("archive-efface");
+    const within = await night("2026-02-01T21:00:00Z", [me, gone]);
+    const old = await night("2025-01-01T21:00:00Z", [me, gone]);
+    await db.user.update({ where: { id: gone }, data: { discordId: `deleted:${gone}`, discordName: "Ancien membre" } });
+    await db.session.updateMany({ where: { id: { in: [within, old] } }, data: { superlativeVotingClosed: true, announceViaBot: false } });
+    const { purgeEligibleSessionsBatch } = await import("@/lib/retention");
+    expect((await purgeEligibleSessionsBatch({ dryRun: false, now: NOW })).purgedSessionIds.sort()).toEqual([within, old].sort());
+    expect(await db.yearRecapParticipation.findMany({ select: { sessionKey: true, userId: true } })).toEqual([{ sessionKey: within, userId: me }]);
+  });
+
+  it("A68 : archive et confidentialité, même date et jeu dans un autre serveur", async () => {
+    const hidden = await member("archive-masque");
+    const viewer = await member("archive-absent");
+    await db.userProfileVisibility.create({ data: { userId: hidden, visibility: "HIDDEN" } });
+    const ids = [];
+    for (const day of ["01", "02", "03"]) ids.push(await night(`2026-04-${day}T21:00:00Z`, [me, pal, hidden], { visibility: "PRIVATE" }));
+    const foreign = await night("2026-04-01T21:00:00Z", [me, pal], { cid: otherId, visibility: "PRIVATE" });
+    await db.session.updateMany({ where: { id: { in: [...ids, foreign] } }, data: { superlativeVotingClosed: true, announceViaBot: false } });
+    const beforePlayer = await mine();
+    const beforeServer = await server(viewer);
+    expect(beforePlayer).toMatchObject({ nights: 3, companions: [{ id: pal, nights: 3 }] });
+    const { purgeEligibleSessionsBatch } = await import("@/lib/retention");
+    await purgeEligibleSessionsBatch({ dryRun: false, now: NOW });
+    expect(await mine()).toEqual(beforePlayer);
+    expect(await server(viewer)).toEqual(beforeServer);
+    expect((await mine(2026, hidden))?.nights).toBe(3);
   });
 
   it("profil masqué, ancien membre et pseudo filtré : absents ou masqués, chez les autres comme sur le serveur", async () => {

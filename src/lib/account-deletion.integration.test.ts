@@ -132,6 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
     await db.sessionResult.create({ data: { sessionId: ids.s1, userId: ids.alice, placement: 1, communityId: ids.A } });
     await db.sessionResult.create({ data: { sessionId: ids.s1, userId: ids.bob, placement: 2, communityId: ids.A } });
     await db.sessionAttendance.create({ data: { sessionId: ids.s1, communityId: ids.A, userId: ids.alice, present: true } });
+    await db.yearRecapParticipation.createMany({ data: [ids.alice, ids.bob].map((userId) => ({ sessionKey: "archived-test-night", communityId: ids.A, userId, sessionDate: new Date(Date.now() - 86400000), gameId: ids.g1, gameName: "Jeu commun" })) });
     await db.sessionGalleryMedia.create({ data: { sessionId: ids.s2, uploadedById: ids.alice, pathname: "sessions/s2/alice-photo.jpg", mimeType: "image/jpeg", sizeBytes: 1000 } });
     await db.sessionGalleryMedia.create({ data: { sessionId: ids.s2, uploadedById: ids.bob, pathname: "sessions/s2/bob-photo.jpg", mimeType: "image/jpeg", sizeBytes: 1000 } });
     await db.debt.create({ data: { debtorId: ids.alice, sessionId: ids.s1, reason: `Gage de ${ALICE.discordName}`, communityId: ids.A } });
@@ -329,6 +330,8 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
     expect(await db.tournament.findUnique({ where: { id: ids.t1 } })).toMatchObject({ createdById: ids.alice });
     expect(await db.tournamentParticipant.count({ where: { tournamentId: ids.t1 } })).toBe(2);
     expect(await db.sessionResult.count({ where: { sessionId: ids.s1 } })).toBe(2);
+    expect(await db.yearRecapParticipation.count({ where: { userId: ids.alice } })).toBe(0);
+    expect(await db.yearRecapParticipation.count({ where: { userId: ids.bob, sessionKey: "archived-test-night" } })).toBe(1);
     expect(await db.game.findUnique({ where: { id: ids.g2 } })).toMatchObject({ addedById: ids.alice });
     expect(await db.gameWishlist.count({ where: { proposedById: ids.alice } })).toBe(1);
     expect(await db.debt.findFirstOrThrow({ where: { debtorId: ids.alice } })).toMatchObject({ reason: "Gage de Ancien membre" });
@@ -489,6 +492,8 @@ describe.skipIf(!TEST_DATABASE_URL)("suppression de compte (intégration Postgre
       expect(data!.donnees.Session.map((row) => row.createdById)).toEqual([ids.alice]);
       expect(data!.donnees.SessionInvite.every((row) => row.userId === ids.alice)).toBe(true);
       expect(data!.donnees.ChatMessage).toHaveLength(1);
+      expect(data!.donnees.YearRecapParticipation).toHaveLength(1);
+      expect(data!.donnees.YearRecapParticipation[0]).toMatchObject({ sessionKey: "archived-test-night", userId: ids.alice });
     });
 
     it("ne retourne rien pour un compte inconnu et reste lisible (JSON valide) après anonymisation", async () => {

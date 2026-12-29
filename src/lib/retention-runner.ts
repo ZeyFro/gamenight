@@ -12,6 +12,7 @@ import {
   purgeEligibleChatMessagesBatch,
   purgeEligibleInstantSessionsBatch,
   purgeEligibleSessionsBatch,
+  purgeExpiredYearRecapBatch,
   purgeEligibleTournamentsBatch,
   purgeTowerProofImagesBatch,
   purgeTechnicalDeliveriesBatch,
@@ -62,6 +63,7 @@ export interface RetentionRunReport {
     purgedSessionIds: string[];
     blockedSessions: { sessionId: string; reason: SessionPurgeBlockReason }[];
   } | null;
+  yearRecapExpiredRows?: number;
   tournamentRowPurge: { candidateTournamentIds: string[]; purgedTournamentIds: string[] } | null;
   instantSessionRowPurge: { candidateInstantSessionIds: string[]; purgedInstantSessionIds: string[] } | null;
   notifications: { notificationsAffected: number; seasonCycleAvailable: boolean } | null;
@@ -165,6 +167,18 @@ export async function runRetentionCleanup(opts: {
     } catch (error) {
       errors.push(`discordCleanup: ${String(error)}`);
       logger.error("retention-runner", error, { step: "discordCleanup" });
+    }
+
+    if (Date.now() >= deadlineMs) {
+      report.stoppedReason = "budget_exhausted";
+      return report;
+    }
+
+    try {
+      report.yearRecapExpiredRows = await purgeExpiredYearRecapBatch({ dryRun: opts.dryRun, now: startedAt });
+    } catch (error) {
+      errors.push(`yearRecapArchive: ${String(error)}`);
+      logger.error("retention-runner", error, { step: "yearRecapArchive" });
     }
 
     if (Date.now() >= deadlineMs) {

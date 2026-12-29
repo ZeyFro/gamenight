@@ -275,6 +275,7 @@ model User {
   factionWarRewards     FactionWarReward[]
   sessionResults        SessionResult[]
   sessionAttendances    SessionAttendance[]
+  yearRecapParticipations YearRecapParticipation[]
   sessionVoicePresence  SessionVoicePresenceInterval[]
   sessionVoicePresenceConsents SessionVoicePresenceConsent[]
   sessionRatings        SessionRating[]
@@ -1285,6 +1286,8 @@ model SessionResult {
   gameId      String?
   gameName    String?
   sessionDate DateTime?
+  // La soirée a été traitée par l'archive A68 : ne pas compter deux fois ses résultats détachés.
+  yearRecapArchived Boolean @default(false)
 
   session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1293,6 +1296,25 @@ model SessionResult {
   // Sert `revanche.ts` (compte les résultats d'un user pour un jeu donné,
   // indépendamment de l'existence de la soirée).
   @@index([userId, gameId])
+}
+
+// A68 : uniquement la date, le jeu et les participants d'une soirée DONE,
+// capturés avant la purge, sans FK vers Session. Expiration à 12 mois.
+model YearRecapParticipation {
+  sessionKey  String
+  communityId String
+  userId      String
+  sessionDate DateTime
+  gameId      String?
+  gameName    String?
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sessionKey, userId])
+  @@index([communityId, sessionDate])
+  @@index([sessionDate])
+  @@index([userId])
 }
 
 model SessionAttendance {
@@ -3433,6 +3455,7 @@ model Community {
   sessions       Session[]
   calendarFeedTokens CalendarFeedToken[]
   sessionAttendances SessionAttendance[]
+  yearRecapParticipations YearRecapParticipation[]
   tournaments    Tournament[]
 
   gameQuizAnswers GameQuizAnswer[]
