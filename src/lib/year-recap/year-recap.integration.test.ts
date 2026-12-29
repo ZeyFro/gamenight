@@ -126,6 +126,41 @@ describe.skipIf(!TEST_DATABASE_URL)("bilan de l'année (Postgres local)", () => 
     expect(await server()).toBeNull();
   });
 
+  // A68 — caractérisation du défaut connu, pas contrat définitif de rétention.
+  // Une fois la décision produit prise et le correctif livré, remplacer les
+  // attentes APRES purge par les invariants retenus pour le bilan.
+  it("[A68, défaut connu] la purge fait perdre les soirées DONE sans résultats au bilan annuel", async () => {
+    const withResult = await night("2026-02-01T21:00:00Z", [me, pal]);
+    const withAttendance = await night("2026-02-02T21:00:00Z", [me, pal]);
+    const withoutResult = await night("2026-02-03T21:00:00Z", [me, pal]);
+    const cancelled = await night("2026-02-04T21:00:00Z", [me, pal], { status: "CANCELLED" });
+    const ids = [withResult, withAttendance, withoutResult, cancelled];
+    await db.session.updateMany({
+      where: { id: { in: ids } },
+      data: { superlativeVotingClosed: true, announceViaBot: false },
+    });
+    await db.sessionResult.create({
+      data: { sessionId: withResult, communityId, userId: me, placement: 1, gameId, gameName: "Portal", sessionDate: new Date("2026-02-01T21:00:00Z") },
+    });
+    await db.sessionAttendance.create({
+      data: { sessionId: withAttendance, communityId, userId: me, present: true },
+    });
+
+    expect(await mine()).toMatchObject({ nights: 3, wins: 1 });
+    expect(await server()).toMatchObject({ nights: 3 });
+    const { purgeEligibleSessionsBatch } = await import("@/lib/retention");
+    // Ce fichier refuse toute base dont l'hôte n'est pas 127.0.0.1.
+    const report = await purgeEligibleSessionsBatch({ dryRun: false, now: NOW });
+    expect([...report.purgedSessionIds].sort()).toEqual([...ids].sort());
+    expect(await db.session.count({ where: { id: { in: ids } } })).toBe(0);
+    // Le ledger contient aussi la soirée annulée : il ne suffit pas pour
+    // retrouver les seules soirées jouées. La présence ne garde pas la date.
+    expect(await db.xpEvent.count({ where: { communityId, reason: "PARTICIPATE", sourceId: { in: ids } } })).toBe(8);
+    expect(await db.sessionAttendance.findFirstOrThrow({ where: { communityId, userId: me } })).toMatchObject({ sessionId: null, present: true });
+    expect(await mine()).toMatchObject({ nights: 1, wins: 1 });
+    expect(await server()).toBeNull(); // Le seuil de trois soirées n'est plus atteint.
+  });
+
   it("profil masqué, ancien membre et pseudo filtré : absents ou masqués, chez les autres comme sur le serveur", async () => {
     const hidden = await member("cachottier");
     const gone = await member("parti", "REMOVED");
