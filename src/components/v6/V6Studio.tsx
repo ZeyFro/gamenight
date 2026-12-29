@@ -12,6 +12,7 @@ import { IdentityBanner } from "@/components/app/IdentityBanner";
 import { IdentityCard } from "@/components/app/IdentityCard";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { CardsIcon, LockIcon } from "@/components/icons";
+import { useSwipeTabs } from "@/components/SwipeTabs";
 import { RefreshAtReset, ResetCountdown } from "@/components/missions/ResetCountdown";
 import { LiftDoors } from "@/components/cosmetic-art";
 import { BannerFx, ProfileCosmeticsRoot, StyledName } from "@/components/ProfileCosmetics";
@@ -86,6 +87,12 @@ async function redirecting(action: (data: FormData) => Promise<void>, fields: Re
 /** Boutique et Personnalisation dans un seul écran : on voit l'objet, on l'essaie, on l'achète et on le porte au même endroit. */
 export function V6Studio({ identity, balance, items, tabs, weekEndsAt, renderedAt, rotationOpen, initialTab, initialFilter, notice, level = null, children }: V6StudioProps) {
   const [tab, setTab] = useState(() => initialTab || (initialFilter === "mine" && tabs.find(({ id }) => items.some((item) => item.tab === id && mine(item)))?.id) || (tabs.find(({ locked }) => !locked) ?? tabs[0])?.id);
+  const tabIndex = tabs.findIndex(({ id }) => id === tab);
+  useSwipeTabs({
+    priority: 2,
+    onPrevious: tabIndex > 0 ? () => setTab(tabs[tabIndex - 1].id) : undefined,
+    onNext: tabIndex >= 0 && tabIndex < tabs.length - 1 ? () => setTab(tabs[tabIndex + 1].id) : undefined,
+  });
   const [filter, setFilter] = useState<StudioFilter>(initialFilter);
   const [tries, setTries] = useState<Partial<Record<StudioItemKind, string>>>({});
   const [lastId, setLastId] = useState<string | null>(null);

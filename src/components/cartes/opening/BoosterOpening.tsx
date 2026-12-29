@@ -329,6 +329,7 @@ export default function BoosterOpening({ cards, boostersLeft, torn, audio, shake
     <dialog
       ref={dialog}
       aria-label="Ouverture du booster"
+      data-swipe-ignore=""
       className={styles.show}
       data-phase={phase}
       data-instant={instant || undefined}

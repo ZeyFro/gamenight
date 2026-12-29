@@ -71,6 +71,7 @@ export function SessionBlock({ session }: { session: CalendarSession }) {
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            data-swipe-ignore=""
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
             className="fixed inset-y-0 right-0 z-50 flex h-full w-[85vw] max-w-sm flex-col overflow-y-auto border-l border-border bg-surface p-4 sm:p-6"

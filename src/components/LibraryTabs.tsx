@@ -1,4 +1,5 @@
 import { TabLink } from "@/components/ui/TabLink";
+import { SwipeTabs } from "@/components/SwipeTabs";
 import { isMiniGamesEnabled } from "@/lib/mini-games/config";
 import { plural } from "@/lib/plural";
 import { isV6Enabled } from "@/lib/v6";
@@ -36,13 +37,16 @@ export function LibraryTabs({
 }) {
   // Menu V6 : « Mini-jeux » n'est plus une entrée, c'est un onglet de « Jeux ».
   const miniGames = isV6Enabled() && isMiniGamesEnabled();
+  const visibleTabs = TABS.filter((tab) => (tab.key !== "a-verifier" || active === "a-verifier") && (tab.key !== "mini-jeux" || miniGames));
+  const activeIndex = visibleTabs.findIndex((tab) => tab.key === active);
   return (
     // Mobile (phase 2) : six vues ne tiennent pas à 320 px. La barre défile
     // déjà, on y ajoute un nom accessible, un défilement par onglet et un
     // espacement plus serré pour que la coupure signale la suite.
-    <nav aria-label="Vues de la bibliothèque" className="gn-scroll-x flex gap-3 border-b border-border sm:gap-4">
+    <nav aria-label="Vues de la bibliothèque" data-swipe-tabs="bibliotheque" className="gn-scroll-x flex gap-3 border-b border-border sm:gap-4">
+      <SwipeTabs bar="bibliotheque" hrefs={visibleTabs.map((tab) => tab.href)} activeIndex={activeIndex} />
       {/* « À vérifier » n'est plus dans le menu : l'onglet n'apparaît que sur sa page, ouverte par son adresse. */}
-      {TABS.filter((tab) => (tab.key !== "a-verifier" || active === "a-verifier") && (tab.key !== "mini-jeux" || miniGames)).map((tab) => (
+      {visibleTabs.map((tab) => (
         <TabLink key={tab.key} href={tab.href} active={active === tab.key} layoutId="library-tabs-underline" className="snap-start">
           {tab.label}
           {tab.key === "a-verifier" && !!toVerifyCount && toVerifyCount > 0 && (
