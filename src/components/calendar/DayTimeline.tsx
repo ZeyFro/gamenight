@@ -406,6 +406,7 @@ export function DayTimeline({
 
       <div
         ref={scrollRef}
+        data-swipe-ignore=""
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         className="flex flex-col rounded-xl border border-border bg-surface sm:max-h-[65vh] sm:overflow-y-auto"

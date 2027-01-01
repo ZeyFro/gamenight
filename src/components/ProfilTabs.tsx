@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TabLink } from "@/components/ui/TabLink";
+import { SwipeTabs } from "@/components/SwipeTabs";
 import { PROFIL_ONGLETS, profilOngletForPath } from "@/lib/profil-onglets";
 
 /**
@@ -15,12 +16,14 @@ export function ProfilTabs({ showCustomization = false, showAccount = false }: {
   const pathname = usePathname();
   const activeId = profilOngletForPath(pathname);
   const active = PROFIL_ONGLETS.find((onglet) => onglet.id === activeId);
+  const activeIndex = PROFIL_ONGLETS.findIndex((onglet) => onglet.id === activeId);
   const sousPages = (active?.sousPages ?? []).filter((page) => (page.flag === "customization" ? showCustomization : page.flag === "account" ? showAccount : true));
 
   return (
     <div className="flex flex-col gap-2">
       <nav aria-label="Onglets du profil">
-        <div className="flex gap-1 overflow-x-auto border-b border-border sm:gap-4">
+        <SwipeTabs bar="profil" hrefs={PROFIL_ONGLETS.map((onglet) => onglet.href)} activeIndex={activeIndex} />
+        <div data-swipe-tabs="profil" className="flex gap-1 overflow-x-auto border-b border-border sm:gap-4">
           {PROFIL_ONGLETS.map((onglet) => (
             <TabLink key={onglet.id} href={onglet.href} active={onglet.id === activeId} layoutId="profil-tabs-underline">
               {onglet.label}

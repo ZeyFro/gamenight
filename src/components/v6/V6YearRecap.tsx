@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { TcgCard } from "@/components/cartes/TcgCard";
+import { SwipeTabs } from "@/components/SwipeTabs";
 import { Avatar } from "@/components/ui/Avatar";
 import { ButtonLink } from "@/components/ui/Button";
 import { counted, dayLabel, monthLabel, SERVER_MIN_NIGHTS, shareText, type RecapGame } from "@/lib/year-recap/rules";
@@ -28,7 +29,8 @@ export function V6YearRecap({ data }: { data: YearRecap }) {
         <div><h1>{title}</h1><p>{inProgress ? "L’année n’est pas finie : ce bilan se complète à chaque soirée." : "Du 1er janvier au 31 décembre, à l’heure de Paris."}</p></div>
       </header>
       <div className="v6-bilan-choices">
-        <nav aria-label="Quel bilan" className="v6-tabs v6-bilan-tabs">
+        <nav aria-label="Quel bilan" data-swipe-tabs="bilan-vue" className="v6-tabs v6-bilan-tabs">
+          <SwipeTabs bar="bilan-vue" hrefs={[url(year, "moi"), url(year, "serveur")]} activeIndex={mine ? 0 : 1} priority={2} />
           <Link href={url(year, "moi")} aria-current={mine ? "page" : undefined}>Moi</Link>
           <Link href={url(year, "serveur")} aria-current={mine ? undefined : "page"}>Le serveur</Link>
         </nav>

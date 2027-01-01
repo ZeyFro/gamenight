@@ -3,6 +3,7 @@
 import "./v6-profil.css";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { useSwipeTabs } from "@/components/SwipeTabs";
 import { AuraPortrait } from "@/components/auras/AuraPortrait";
 import { IdentityBanner } from "@/components/app/IdentityBanner";
 import { TcgCard } from "@/components/cartes/TcgCard";
@@ -44,6 +45,12 @@ const number = new Intl.NumberFormat("fr-FR");
 
 export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, topGames, rewards, history, overview, awards, highlights }: V6ProfileProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Aperçu");
+  const tabIndex = TABS.indexOf(tab);
+  useSwipeTabs({
+    priority: 2,
+    onPrevious: tabIndex > 0 ? () => setTab(TABS[tabIndex - 1]) : undefined,
+    onNext: tabIndex >= 0 && tabIndex < TABS.length - 1 ? () => setTab(TABS[tabIndex + 1]) : undefined,
+  });
   const { presentation, name, avatar, title, color, level, xp, bannerUrl, stillBannerUrl } = identity;
   const frame = presentation?.frameFx?.id;
   const legacyFrame = frame && !auraColor(frame) ? frame : null;
@@ -93,7 +100,7 @@ export function V6Profile({ identity, xpLifetime, showcase, avatarCard, stats, t
 
       {tab === "Aperçu" && <>
         {highlights?.editor}
-        <Panel title="Ta montée dans la Tour" aside={<span className="gn-pill">{next ? `${number.format(remaining ?? 0)} XP avant ${next.name}` : "Grade maximum"}</span>}>
+        <Panel title="Mes grades GameNight" aside={<span className="gn-pill">{next ? `${number.format(remaining ?? 0)} XP avant ${next.name}` : "Grade maximum"}</span>}>
           <ol className="v6-ladder" style={{ "--v": `${Math.min(100, ((RANKS.indexOf(rank) + fraction) / (RANKS.length - 1)) * 100)}%` } as React.CSSProperties}>
             {RANKS.map((r) => <li key={r.name} aria-current={r === rank ? "step" : undefined} data-reached={level >= r.minLevel}><GradeBadge grade={r.name as GradeName} size={104} locked={level < r.minLevel} /><b>{r.name}</b><small>Niveau {r.minLevel}</small>{level < r.minLevel && <span className="sr-only">, verrouillé</span>}</li>)}
           </ol>
