@@ -17,7 +17,7 @@ Sauf mention contraire, les commandes se tapent dans un terminal de la VM Debian
 - La VM : **8 Go de RAM au moins** pour construire l'application (elle en a 18). La construction fixe elle-même la mémoire de Node à 4 Go.
 - Le cache de construction Docker grossit à chaque mise à jour : il a atteint 86 Go, rempli le disque et fait échouer la sauvegarde. L'étape 87 le limite à 10 Go.
 - Les parties 1 et 2 ne touchent pas à la production. La partie 3 se fait après le « GO » écrit de la session principale.
-- Tant que Neon bloque la base (quota dépassé, jusqu'au 1er janvier), la copie des parties 2 et 3 ne peut pas lire la source. La partie 1 peut se faire avant.
+- La copie des parties 2 et 3 lit la base Neon : si Neon la bloque (quota dépassé), elle échoue. La partie 1 peut se faire avant.
 - Prérequis : les PR du mode lecture seule et des lots 16 à 18 sont dans `main`, et Vercel a déployé la lecture seule.
 
 ## Partie 1 : préparer (quelques jours avant)
@@ -214,7 +214,7 @@ sudo sh -c 'set -C; umask 077; cat /opt/gn/depot/deploy/sonde/sonde-env.modele >
 sudo nano /opt/gn/sonde.env
 ```
 
-**Tu dois voir :** l'éditeur. Remplis le jeton du robot et le numéro de conversation.
+**Tu dois voir :** l'éditeur. Remplis le jeton du robot et le numéro de conversation. Remplis aussi `SONDE_PING_URL` (alerte serveur éteint, voir « Moniteur extérieur » dans SERVEUR_MAISON_OUTILS.md).
 
 **Si ça échoue :** tu n'as pas le jeton : crée le robot avec @BotFather sur Telegram, puis reviens ici.
 
