@@ -32,11 +32,14 @@ export function withConnectionLimit(raw: string | undefined): string | undefined
 
 // Serveur maison : `DATABASE_DRIVER=native` parle à un PostgreSQL ordinaire avec le
 // moteur Prisma. Absent ou toute autre valeur : adaptateur Neon, comme sur Vercel.
+// Une base endormie (Neon) met parfois plus de 5 s à répondre : le délai par défaut de Prisma (2 s d’attente, 5 s de
+// durée) faisait échouer des crons. Les transactions qui fixent leurs propres délais gardent les leurs.
+export const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 15_000 };
 const options: Prisma.PrismaClientOptions = testDatabaseUrl
   ? { datasourceUrl: testDatabaseUrl }
   : process.env.DATABASE_DRIVER === "native"
-    ? { datasourceUrl: withConnectionLimit(process.env.DATABASE_URL) }
-    : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) };
+    ? { datasourceUrl: withConnectionLimit(process.env.DATABASE_URL), transactionOptions: TRANSACTION_OPTIONS }
+    : { adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }), transactionOptions: TRANSACTION_OPTIONS };
 const createClient = () => {
   let client = new PrismaClient(options);
   // Autant d'essais que de connexions gardées : elles peuvent toutes être mortes.
