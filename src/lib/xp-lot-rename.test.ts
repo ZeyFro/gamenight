@@ -113,7 +113,7 @@ describe("script rename-xp-lot-migrations.mjs", () => {
     expect(spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout).toBe("");
   });
   it("refuse (code 2) quand une autre migration est plus récente que l'horodatage choisi", () => {
-    const root = sandbox([...older, "20261231235959_autre_pr"]);
+    const root = sandbox([...older, "20991231235959_autre_pr"]);
     const r = run(root, "--apply");
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/postérieur à TOUTES|futur/);
