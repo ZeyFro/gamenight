@@ -57,6 +57,18 @@ if [ "${1:-}" = essai ]; then
   echo "Échec de l'envoi : vérifie le jeton, le destinataire et la connexion." >&2; exit 1
 fi
 
+# Battement vers un service extérieur (facultatif) : c'est son silence qui alerte, courant coupé ou internet perdu compris.
+# L'adresse est secrète : elle passe par l'entrée de curl, jamais en argument. Un échec n'arrête pas la sonde.
+ping=$(valeur "$SONDE" SONDE_PING_URL)
+if [ -n "$ping" ]; then
+  if [[ $ping =~ ^(https://|http://127\.0\.0\.1:[0-9]+/)[A-Za-z0-9._/-]+$ ]]; then
+    printf 'url = "%s"\n' "$ping" | curl -q -K - -fsS -o /dev/null --connect-timeout 5 --max-time 10 2>/dev/null ||
+      echo "sonde : battement extérieur non envoyé" >&2
+  else
+    echo "sonde : SONDE_PING_URL refusée" >&2
+  fi
+fi
+
 code_http() { curl -q -sS -o /dev/null -w '%{http_code}' --noproxy '*' --connect-timeout 5 --max-time 15 "$@" 2>/dev/null || true; }
 
 problemes=()
