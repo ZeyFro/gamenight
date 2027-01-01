@@ -29,9 +29,16 @@ export async function recordCreatedGameRole(input: { guildId: string; discordId:
     failureReason: null,
     completedAt: new Date(),
   };
-  await scopedDb.discordRoleRequest.upsert({
-    where: { guildId_nameKey: { guildId: input.guildId, nameKey } },
-    update: data,
-    create: { ...data, communityId: community.id, guildId: input.guildId, nameKey },
+  // INSERT ... ON CONFLICT DO NOTHING est atomique, contrairement à un upsert
+  // Prisma non natif (le client scopé ajoute un filtre de communauté).
+  const inserted = await scopedDb.discordRoleRequest.createMany({
+    data: [{ ...data, communityId: community.id, guildId: input.guildId, nameKey }],
+    skipDuplicates: true,
   });
+  if (inserted.count === 0) {
+    await scopedDb.discordRoleRequest.update({
+      where: { guildId_nameKey: { guildId: input.guildId, nameKey } },
+      data,
+    });
+  }
 }
