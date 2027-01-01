@@ -37,7 +37,7 @@ describe("destination Prisma de recette locale", () => {
     vi.stubEnv("TEST_DATABASE_URL", "postgresql://127.0.0.1/test");
     await import("./prisma");
     expect(mocks.neon).toHaveBeenCalledWith({ connectionString: "postgresql://unused.invalid/app" });
-    expect(mocks.client).toHaveBeenCalledWith({ adapter: expect.anything() });
+    expect(mocks.client).toHaveBeenCalledWith({ adapter: expect.anything(), transactionOptions: { maxWait: 10_000, timeout: 15_000 } });
   });
 
   it("accepte la base locale en production seulement pour la recette E2E", async () => {
@@ -60,7 +60,7 @@ describe("destination Prisma de recette locale", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("DATABASE_DRIVER", "native");
     await import("./prisma");
-    expect(mocks.client).toHaveBeenCalledWith({ datasourceUrl: "postgresql://unused.invalid/app?connection_limit=10" });
+    expect(mocks.client).toHaveBeenCalledWith({ datasourceUrl: "postgresql://unused.invalid/app?connection_limit=10", transactionOptions: { maxWait: 10_000, timeout: 15_000 } });
     expect(mocks.neon).not.toHaveBeenCalled();
   });
 
