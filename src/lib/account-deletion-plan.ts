@@ -64,6 +64,7 @@ export const USER_RELATION_PLAN: Record<string, RelationRule> = {
   "RouletteVeto.userId": del("veto de la personne"),
   "SessionResult.userId": keep("résultat de soirée : classement et statistiques des autres membres en dépendent"),
   "SessionAttendance.userId": keep("présence à une soirée terminée : statistiques collectives"),
+  "YearRecapParticipation.userId": del("résumé annuel personnel d’une soirée terminée, conservé au maximum 12 mois"),
   "SessionRating.userId": keep("note de soirée : contribue à une moyenne collective, sans identifiant"),
   "SessionVoicePresenceInterval.userId": del("présence vocale (donnée sensible)"),
   "SessionVoicePresenceConsent.userId": del("consentement vocal de la personne"),

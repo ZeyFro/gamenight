@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isYearRecapEnabled } from "./config";
-import { dayLabel, defaultRecapYear, nightMoments, nightPlayers, recapYears, SERVER_MIN_NIGHTS, serverNights, shareText, topGames, topPlayers, visibleNights, yearWindows, type Night } from "./rules";
+import { dayLabel, defaultRecapYear, nightMoments, nightPlayers, recapYears, SERVER_MIN_NIGHTS, serverNights, shareText, topGames, topPlayers, visibleNights, yearRecapArchiveExpiry, yearRecapExpiredDates, yearWindows, type Night } from "./rules";
 
 const game = (id: string) => ({ id, name: `Jeu ${id}`, cover: null });
 const night = (at: string, gameId: string | null, players: string[], live = true): Night => ({ at: new Date(at), game: gameId ? game(gameId) : null, players: new Set(players), live });
@@ -17,6 +17,28 @@ describe("bilan de l'année : règles", () => {
     const { wall, instant } = yearWindows(2026);
     expect(wall).toEqual({ gte: new Date("2026-01-01T00:00:00Z"), lt: new Date("2027-01-01T00:00:00Z") });
     expect(instant).toEqual({ gte: new Date("2025-12-31T23:00:00Z"), lt: new Date("2026-12-31T23:00:00Z") });
+  });
+
+  it("A68 : 12 mois exacts, y compris les deux directions de l'année bissextile", () => {
+    const expiry = (date: string) => yearRecapArchiveExpiry(new Date(date)).toISOString();
+    expect(expiry("2024-02-29T21:17:42.123Z")).toBe("2025-02-28T21:17:42.123Z");
+    expect(expiry("2024-02-28T21:17:42.123Z")).toBe("2025-02-28T21:17:42.123Z");
+    expect(expiry("2023-02-28T21:17:42.123Z")).toBe("2024-02-28T21:17:42.123Z");
+    const dates = [
+      "2023-02-28T23:59:59.999Z", "2023-03-01T00:00:00.000Z",
+      "2024-02-28T21:17:42.123Z", "2024-02-28T23:59:59.999Z",
+      "2024-02-29T00:00:00.000Z", "2024-02-29T21:17:42.123Z", "2024-02-29T23:59:59.999Z", "2024-03-01T00:00:00.000Z",
+    ].map((date) => new Date(date));
+    for (const instant of ["2024-02-28T23:59:59.999Z", "2024-02-29T00:00:00.000Z",
+      "2025-02-28T00:00:00.000Z", "2025-02-28T21:17:42.122Z", "2025-02-28T21:17:42.123Z",
+      "2025-02-28T23:59:59.999Z", "2025-03-01T00:00:00.000Z"]) {
+      const now = new Date(instant);
+      const { OR } = yearRecapExpiredDates(now);
+      for (const date of dates) {
+        expect(OR.some(({ sessionDate: { gte, lte } }) => date <= lte && (!gte || date >= gte)),
+          `${date.toISOString()} / ${instant}`).toBe(yearRecapArchiveExpiry(date) <= now);
+      }
+    }
   });
 
   it("propose les années depuis la première activité ; en janvier, l'année finie", () => {

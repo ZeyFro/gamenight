@@ -7,6 +7,7 @@ import { purgeDiscordPlay } from "@/lib/discord-play";
 import { persistServerError, purgeServerErrors } from "@/lib/error-log";
 import { purgeRankRoleErasures } from "@/lib/discord-rank-roles";
 import { verifyCronRequest } from "@/lib/cron-auth";
+import { purgeExpiredYearRecapBatch } from "@/lib/retention";
 
 /**
  * Sprint 4 (Recap mensuel Wrapped + Saisons mensuelles) — un seul cron
@@ -69,6 +70,15 @@ export async function GET(request: Request) {
   } catch (error) {
     persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
     logger.error("cron:monthly-tasks", error, { task: "purgeRankRoleErasures" });
+  }
+
+  // A68 : l'échéance des archives du bilan ne dépend pas de la simulation de purge des soirées.
+  try {
+    const deleted = await purgeExpiredYearRecapBatch({ dryRun: false });
+    logger.info("cron:monthly-tasks", "Purge des archives du bilan.", { deleted });
+  } catch (error) {
+    persistServerError("cron:monthly-tasks", error, { route: "cron/monthly-tasks" });
+    logger.error("cron:monthly-tasks", error, { task: "purgeExpiredYearRecapBatch" });
   }
 
   return NextResponse.json({ ok: true });

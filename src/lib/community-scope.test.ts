@@ -28,7 +28,7 @@ const COLLECTIVE_MODELS = [
   "CommunityHighlight",
   "DiscordActivityGameVote",
   "FreeGameOffer",
-  "SessionPreparation", "Session", "SessionInvite", "SessionSeat", "Proposal", "Vote", "SessionResult", "SessionAttendance", "SessionRating", "Pronostic", "XpBet", "Debt",
+  "SessionPreparation", "Session", "SessionInvite", "SessionSeat", "Proposal", "Vote", "SessionResult", "SessionAttendance", "YearRecapParticipation", "SessionRating", "Pronostic", "XpBet", "Debt",
   "PlayerClassified",
   "CommunityTeam", "CommunityTeamMember", "CommunityTeamInvitation", "DiscordTeamSpace", "SessionDiscordSpace", "SessionApplication", "DiscordRoleRequest", "Project", "ProjectEntry", "TeamChallenge", "InstantSessionInterest", "ModerationReport", "BoosterSupport", "BoosterSupportSpace",
   "SuperlativeVote", "SuperlativeAward", "SuperlativeCategory", "GameStatType", "Superlative",
