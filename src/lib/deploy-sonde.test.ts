@@ -18,6 +18,7 @@ let sante = 200;
 let telegram = 200;
 let messages: { chemin: string; salon: string | null; texte: string }[] = [];
 let autorisations: (string | undefined)[] = [];
+let chemins: string[] = [];
 let numero = 0;
 let etat: string;
 
@@ -34,6 +35,7 @@ beforeAll(async () => {
         if (telegram === 200) messages.push({ chemin: req.url!, salon: champs.get("chat_id"), texte: champs.get("text")! });
         return void res.writeHead(telegram).end("{}");
       }
+      chemins.push(req.url!);
       autorisations.push(req.headers.authorization);
       res.writeHead(req.url === "/api/health" ? sante : 200).end("{}");
     });
@@ -49,6 +51,7 @@ beforeEach(() => {
   sante = telegram = 200;
   messages = [];
   autorisations = [];
+  chemins = [];
   etat = path.join(dossier, `etat-${++numero}`);
   writeFileSync(path.join(dossier, "echecs"), "");
 });
@@ -77,6 +80,16 @@ function sonde(maintenant: number, { args = [] as string[], mode = "primary", re
 const H = 3600;
 
 describe("sonde", { timeout: 30_000 }, () => {
+  it("battement extérieur : appelé à chaque passage, refusé hors https, sans bloquer la sonde", async () => {
+    await sonde(0, { reglages: `SONDE_PING_URL=${base}/battement\n` });
+    expect(chemins).toContain("/battement");
+    chemins = [];
+    const refus = await sonde(120, { reglages: "SONDE_PING_URL=http://exemple.test/x\n" });
+    expect(refus.code).toBe(0);
+    expect(refus.sortie).toContain("SONDE_PING_URL refusée");
+    expect(chemins).not.toContain("/x");
+  });
+
   it("tout va bien : aucun message", async () => {
     expect((await sonde(0)).code).toBe(0);
     await sonde(120);

@@ -44,6 +44,12 @@ Toutes les 2 minutes : santé de l'application (`/api/health`, ou la page d'accu
 
 **Limite** : la sonde vit sur le serveur. Courant coupé ou internet perdu : elle ne peut rien dire. Il faut en plus un moniteur extérieur.
 
+**Moniteur extérieur (battement).** Avec `SONDE_PING_URL` dans `sonde.env`, la sonde appelle cette adresse à chaque passage (toutes les 2 minutes). Avec healthchecks.io (offre gratuite) :
+1. Créer un compte, puis un contrôle « GameNight » : période 2 minutes, délai de grâce 5 minutes.
+2. Dans « Integrations », ajouter Telegram et suivre les étapes.
+3. Copier l'adresse du contrôle dans `/opt/gn/sonde.env` (`SONDE_PING_URL=…`), sans la publier.
+4. Réinstaller le script (`/usr/local/lib/gamenight/sonde.sh`), puis éteindre le serveur un quart d'heure pour vérifier que l'alerte arrive.
+
 ## Essai de charge du 24/12/2026
 Application et base dans les conteneurs de `compose.yaml` (build de production, PostgreSQL 17, avant le passage à la 18), 5 pages (`/`, `/sessions`, `/bibliotheque`, `/tower`, `/profil`) avec un compte de recette, sorties internet coupées. Générateur lancé dans le conteneur de l'application.
 
