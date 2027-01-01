@@ -96,6 +96,7 @@ export default async function RoulettePage({
             <SegmentedControl
               groupId="roulette-tabs"
               activeKey={activeTab}
+              swipe
               options={[
                 { key: "en-cours", label: "En cours", href: "/roulette?tab=en-cours" },
                 { key: "creer", label: "Créer", href: "/roulette?tab=creer" },

@@ -1,4 +1,5 @@
 import { TabLink } from "@/components/ui/TabLink";
+import { SwipeTabs } from "@/components/SwipeTabs";
 
 export type AdminTabKey =
   | "messages"
@@ -46,12 +47,15 @@ const TABS: { key: AdminTabKey; label: string }[] = [
  */
 /** `showCommunities` : drapeau COMMUNITY_ADMIN_ENABLED (onglet « Communautés » masqué sinon). */
 export function AdminTabs({ active, showCommunities = false }: { active: AdminTabKey; showCommunities?: boolean }) {
+  const visibleTabs = TABS.filter((tab) => showCommunities || tab.key !== "communautes");
+  const activeIndex = visibleTabs.findIndex((tab) => tab.key === active);
   return (
     // Retour à la ligne (jamais de défilement horizontal) : 9 onglets ne tiennent pas sur 320 px, et un onglet caché hors écran
     // passait inaperçu. Chaque lien garde une cible tactile d’au moins 44 px. `whitespace-nowrap` sur le libellé : à 390 px,
     // « Messages Discord » se coupait au milieu du mot et devenait illisible (audit visuel du 23/11/2026, A19).
-    <nav aria-label="Sections de l’administration" className="flex flex-wrap gap-x-1 border-b border-border">
-      {TABS.filter((tab) => showCommunities || tab.key !== "communautes").map((tab) => (
+    <nav aria-label="Sections de l’administration" data-swipe-tabs="admin" className="flex flex-wrap gap-x-1 border-b border-border">
+      <SwipeTabs bar="admin" hrefs={visibleTabs.map((tab) => `/admin?tab=${tab.key}`)} activeIndex={activeIndex} />
+      {visibleTabs.map((tab) => (
         <TabLink
           key={tab.key}
           href={`/admin?tab=${tab.key}`}

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { TabLink } from "@/components/ui/TabLink";
+import { SwipeTabs } from "@/components/SwipeTabs";
 import { sectionTabsFor, type TabFlags } from "@/components/nav-links";
 
 /**
@@ -19,7 +20,8 @@ export function SectionTabs(flags: TabFlags) {
   }, [pathname]);
   if (!section) return null;
   return (
-    <nav ref={bar} aria-label={`Onglets : ${section.label}`} className="gn-scroll-x mx-auto flex w-full max-w-6xl gap-3 border-b border-border px-4 sm:gap-4 sm:px-6">
+    <nav ref={bar} aria-label={`Onglets : ${section.label}`} data-swipe-tabs="section" className="gn-scroll-x mx-auto flex w-full max-w-6xl gap-3 border-b border-border px-4 sm:gap-4 sm:px-6">
+      <SwipeTabs bar="section" hrefs={section.tabs.map(({ href }) => href)} activeIndex={section.tabs.findIndex(({ href }) => href === section.active)} priority={0} />
       {section.tabs.map(({ href, label }) => (
         <TabLink key={href} href={href} active={section.active === href} layoutId={`section-tabs-${section.id}`} className="snap-start">
           {label}

@@ -10,6 +10,8 @@ vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.user }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), usePathname: () => "/profil" }));
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("@/auth", () => ({ signOut: vi.fn() }));
+vi.mock("next/cache", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/cache")>()), revalidatePath: vi.fn() }));
+vi.mock("@/lib/media-store", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/media-store")>()), head: vi.fn(), del: vi.fn(), put: vi.fn() }));
 vi.mock("@/components/v6/V6Profile", () => ({ V6Profile: (props: { overview: React.ReactNode; awards: React.ReactNode }) => { mocks.profile(props); return <main data-v6>{props.overview}{props.awards}</main>; } }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");
@@ -69,6 +71,47 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     for (const page of PROFIL_ONGLETS.flatMap(({ sousPages }) => sousPages).filter(({ href, flag }) => !flag && href !== "/profil")) expect(html).toContain(`href="${page.href}"`);
   });
 
+  it("V05 : seuil réel de niveau 5 dans le profil V6 et source dédiée à la réduction des animations", async () => {
+    vi.stubEnv("BANNER_ANIMATION_LEVEL_ENABLED", "true");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    const { xpForLevel } = await import("@/lib/xp");
+    const { V6Profile } = await vi.importActual<typeof import("@/components/v6/V6Profile")>("@/components/v6/V6Profile");
+    const gif = "https://static.klipy.com/recette-v05-fictive.gif";
+    const me = await member("banniere-v05");
+    await db.user.update({ where: { id: me.id }, data: { bannerUrl: gif } });
+
+    // Page et lectures réelles ; getCurrentUser est la session simulée de cette suite.
+    // Le premier rendu capture les props serveur. Le second rend le vrai V6Profile/IdentityBanner,
+    // sans demander l'image à un CDN : l'intégration de l'API teste séparément les octets fixes.
+    const profileAt = async (xpLifetime: number) => {
+      const { props } = await render({ ...me, bannerUrl: gif, xpLifetime });
+      return { identity: props.identity, html: renderToStaticMarkup(<V6Profile {...props} />).replace(/srcset=/gi, "srcSet=") };
+    };
+
+    const below = await profileAt(xpForLevel(5) - 1);
+    expect(below.identity.level).toBe(4);
+    const fixed = below.identity.bannerUrl;
+    expect(fixed).toContain(`/api/profile-banner/${me.id}?v=`);
+    expect(fixed).toMatch(/\?v=[A-Za-z0-9_-]+$/);
+    expect(below.identity.stillBannerUrl).toBe(fixed);
+    expect(JSON.stringify(below.identity)).not.toContain(gif);
+    expect(below.html).toContain(`src="${fixed}"`);
+    expect(below.html).toContain(`srcSet="${fixed}"`);
+    expect(below.html).toContain('media="(prefers-reduced-motion: reduce)"');
+    expect(below.html).not.toContain(gif);
+
+    const unlocked = await profileAt(xpForLevel(5));
+    expect(unlocked.identity.level).toBe(5);
+    expect(unlocked.identity.bannerUrl).toBe(gif);
+    expect(unlocked.identity.stillBannerUrl).toBe(fixed);
+    expect(unlocked.html).toContain(`src="${gif}"`);
+    expect(unlocked.html).toContain(`srcSet="${fixed}"`);
+    expect(unlocked.html).toContain('media="(prefers-reduced-motion: reduce)"');
+
+    // Le passage du seuil ne remplace jamais le GIF conservé.
+    expect((await db.user.findUniqueOrThrow({ where: { id: me.id }, select: { bannerUrl: true } })).bannerUrl).toBe(gif);
+  });
+
   it("le chiffre du registre s'appelle « Participations » : soirée annulée après le vote et « Jouer maintenant » comprises", async () => {
     const me = await member("registre");
     const game = await db.game.create({ data: { name: "Portal", source: "MANUAL", addedById: me.id } });
@@ -96,7 +139,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     ] });
     const { props } = await render(me);
     expect(props.history).toEqual([
-      { id: mine.id, game: "Minecraft", cover: null, when: "Samedi 12 décembre", players: 2, xp: 100, href: `/sessions/${mine.id}` },
+      { id: mine.id, game: "Minecraft", cover: null, when: expect.stringMatching(/^Samedi 12 décembre( 2026)?$/), players: 2, xp: 100, href: `/sessions/${mine.id}` },
       expect.objectContaining({ game: "Minecraft", players: null, xp: null, href: null }),
     ]);
     expect(props.topGames).toEqual([{ id: game.id, name: "Minecraft", nights: 2, cover: null }]);
@@ -125,5 +168,76 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     expect(off.html).toContain("📊 Statistiques");
     expect(off.html).not.toContain("v6-");
     expect(mocks.queries.some((query) => query.includes('"public"."Badge"'))).toBe(false);
+  });
+
+  it("V05 : sauvegarde, remplacement et retrait d'une bannière dans le profil relu en base", async () => {
+    vi.stubEnv("BANNER_ANIMATION_LEVEL_ENABLED", "true");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    const { getMemberStats, projectUserProgress } = await import("@/lib/member-stats");
+    const { setBannerUrlAction } = await import("./actions");
+    const { revalidatePath } = await import("next/cache");
+    const { head, del, put } = await import("@/lib/media-store");
+    const { V6Profile } = await vi.importActual<typeof import("@/components/v6/V6Profile")>("@/components/v6/V6Profile");
+    const me = await member("persistance-banniere");
+    const other = await member("temoin-banniere");
+    const first = "https://static.klipy.com/recette-banniere-1.gif";
+    const second = "https://static.klipy.com/recette-banniere-2.png";
+    const witness = "https://static.klipy.com/recette-banniere-temoin.gif";
+    await db.user.update({ where: { id: other.id }, data: { bannerUrl: witness } });
+    const progression = { xpTotal: 800, xpLifetime: 7400, xpBalance: 10 };
+    await db.communityMemberStats.upsert({
+      where: { communityId_userId: { communityId, userId: me.id } },
+      create: { communityId, userId: me.id, ...progression },
+      update: progression,
+    });
+
+    // Reconstitue la session simulée à chaque requête à partir de la base réelle,
+    // sans injecter l'adresse saisie dans les props ni dans le retour de l'action.
+    const freshUser = async () => projectUserProgress(
+      await db.user.findUniqueOrThrow({ where: { id: me.id } }),
+      await getMemberStats(me.id, communityId),
+    );
+    const profileAfterNavigation = async () => {
+      const { props } = await render(await freshUser());
+      return { identity: props.identity, html: renderToStaticMarkup(<V6Profile {...props} />) };
+    };
+    const save = async (value: string) => {
+      mocks.user.mockResolvedValue(await freshUser());
+      const form = new FormData();
+      form.set("bannerUrl", value);
+      form.set("userId", other.id); // Un champ parasite ne doit jamais cibler le témoin.
+      await setBannerUrlAction(form);
+    };
+
+    const initial = await profileAfterNavigation();
+    expect(initial.identity.bannerUrl).toBeNull();
+
+    await save(first);
+    expect(revalidatePath).toHaveBeenLastCalledWith("/profil");
+    const saved = await profileAfterNavigation();
+    expect(saved.identity.bannerUrl).toBe(first);
+    expect(saved.html).toContain(`src="${first}"`);
+
+    await save(second);
+    expect(revalidatePath).toHaveBeenCalledTimes(2);
+    const replaced = await profileAfterNavigation();
+    expect(replaced.identity.bannerUrl).toBe(second);
+    expect(replaced.html).toContain(`src="${second}"`);
+    expect(replaced.html).not.toContain(first);
+
+    await save("");
+    expect(revalidatePath).toHaveBeenCalledTimes(3);
+    const cleared = await profileAfterNavigation();
+    expect(cleared.identity.bannerUrl).toBeNull();
+    expect(cleared.html).not.toContain(first);
+    expect(cleared.html).not.toContain(second);
+    expect((await freshUser()).bannerUrl).toBeNull();
+
+    // La personnalisation ne coûte pas d'XP et n'affecte pas les autres membres.
+    expect(await getMemberStats(me.id, communityId)).toMatchObject(progression);
+    expect((await db.user.findUniqueOrThrow({ where: { id: other.id } })).bannerUrl).toBe(witness);
+    expect(head).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
   });
 });
