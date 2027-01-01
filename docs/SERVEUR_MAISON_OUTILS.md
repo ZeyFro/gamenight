@@ -69,7 +69,7 @@ Mesure sur le Z800 : accueil connecté, 20 personnes en même temps = 2,2 s en m
 
 ## Ce qui n'est pas couvert
 - La copie continue du serveur vers Neon (réplication).
-- L'essai de restauration automatique : `essai-restauration.sh` se lance à la main.
+- L'essai de restauration automatique : `essai-restauration.sh` se lance à la main (recette écrite, jamais exécutée : [RECETTE_RESTAURATION_PANNE.md](RECETTE_RESTAURATION_PANNE.md)).
 - La sonde ne voit pas une sauvegarde qui ne se lancerait plus du tout (minuteur arrêté) : seulement une sauvegarde qui échoue.
 - `NEXT_PUBLIC_DISCORD_ACTIVITY_CLIENT_ID` est figée à la construction et l'image ne la reçoit pas : l'Activité Discord ne marcherait pas sur le serveur en l'état.
 - La reconstruction automatique déjà en place dans `/opt/gn` n'utilise pas ce `compose.yaml` (elle est hors dépôt) : à couper avant d'installer `deploy/maj/`.

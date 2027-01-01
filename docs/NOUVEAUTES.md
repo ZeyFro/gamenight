@@ -32,48 +32,22 @@ La mise à jour du lancement n’a pas de date écrite dans le code : elle vient
 - Navigateur qui refuse le stockage : elle ne s'ouvre jamais seule, « Plus » y mène toujours.
 - Une fonction allumée après la lecture apparaît dans la fenêtre sans la rouvrir. Pour l'annoncer, ajouter une mise à jour.
 
-## Brouillon de l’annonce Discord (lancement)
+## Brouillon de l’annonce Discord (V01, non publié)
 
-Rien n’est publié. Avec `APP_UPDATE_ANNOUNCE_ENABLED`, la page `/admin/nouveautes` compose elle-même ce message à partir des cartes ci-dessus : seules les lignes des fonctions **allumées** y sont. Voici la version où tout est allumé, à relire et corriger dans `src/lib/app-updates.ts` avant d’annoncer.
+Relevé du 29/12/2026, production Vercel : `ASSISTANT_ENABLED`, `DISCORD_FAMILLE_COMMAND_ENABLED`, `FACTION_WAR_ENABLED`, `V6_ENABLED`, `NEW_DESIGN_ENABLED`, `PROFILE_HIGHLIGHTS_ENABLED`, `STEAM_PLAY_XP_ENABLED`, `STEAM_SHARE_PROMPT_ENABLED` et `WHATS_NEW_WINDOW_ENABLED` sont à true pour Production. L'assistant et la Vitrine ont été vus dans le navigateur connecté ; les commandes familles sont attestées dans ETAT.md (28/12), ainsi que le partage Steam. Le correctif Vitrine #1319 est fusionné. Les verrouillages par grade restent applicables. Aucune nouvelle activation ni annonce envoyée.
 
-> **GameNight fait peau neuve**
+> **GameNight : les nouveautés de la Tour**
 >
-> Mise à jour du *(date du lancement, ajoutée par le site)*
+> • **Assistant** : écris ce que tu veux faire pour trouver un jeu ou préparer une soirée.
 >
-> • **Ton ambiance** : Passe en clair ou en sombre et choisis ta couleur.
+> • **Familles** : retrouve ton équipe et ses commandes sur GameNight et Discord, et participe à la guerre des familles.
 >
-> • **Cartes et boosters** : Participe aux soirées, ouvre tes boosters et remplis ton album.
+> • **Vitrine** : accède directement à ta bannière, ton aura, tes couleurs, tes titres, tes polices et tes effets.
 >
-> • **L’atelier** : Recycle tes doublons pour fabriquer une carte qui te manque.
+> • **Profil** : affiche ton statut du moment et tes trophées ; débloque des objets selon ton grade.
 >
-> • **Les missions** : Relève tes objectifs du jour et de la semaine.
+> • **XP Steam** : gagne automatiquement de l’XP en jouant aux jeux éligibles si ton compte Steam est lié et ton activité partagée.
 >
-> • **La boutique de la semaine** : Essaie les objets du moment sur ton profil avant de les acheter.
->
-> • **Ton nouveau profil** : Ton grade, tes récompenses et tes soirées au même endroit.
->
-> • **Le pass de saison** : Gagne des points et récupère tes récompenses palier par palier.
->
-> • **La boîte à idées** : Propose tes idées et soutiens celles des autres.
->
-> • **Les échanges de cartes** : Échange un doublon avec un pote, rareté contre rareté.
->
-> • **Les mini-jeux** : Réponds au quiz du jour et défie un pote aux cartes.
->
-> • **La guerre des factions** : Chaque mois, les familles s’affrontent. Tout ce que tu fais compte.
->
-> • **L’assistant** : Écris ce que tu veux faire en une phrase, il prépare tout.
->
-> • **La salle des trophées** : Mets tes plus beaux badges en avant et affiche ton statut du moment.
->
-> • **Les cartes d’amitié** : Ouvre la fiche d’un ami pour voir votre carte évoluer.
->
-> • **Les thèmes** : Change de thème, de barre d’XP et d’animation de victoire.
->
-> • **Ton bilan de l’année** : Revois tes soirées et tes jeux de l’année.
->
-> Ouvre GameNight : *(adresse ajoutée par le site)*
+> Le site reste accessible à l’adresse https://gamenight-zeyfro.vercel.app. La nouvelle adresse gamenight-tower.com est en préparation, **pas encore ouverte**.
 
-Version courte, si tu préfères écrire toi-même dans le salon (sans mention) :
-
-> **GameNight fait peau neuve** ✨ Nouveau design, clair ou sombre, à ta couleur. Cartes à collectionner, missions, pass de saison et boutique de la semaine t’attendent. Ouvre l’app et regarde « Les nouveautés » dans « Plus ».
+Ne pas publier ce brouillon avant validation du propriétaire. La composition automatique de `/admin/nouveautes` dépend encore des cartes de `src/lib/app-updates.ts`, des interrupteurs et de la date effective du lancement ; aucun changement de code ni de date dans cette PR docs. V01 reste non clôturée.
