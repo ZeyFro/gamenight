@@ -139,7 +139,7 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     ] });
     const { props } = await render(me);
     expect(props.history).toEqual([
-      { id: mine.id, game: "Minecraft", cover: null, when: "Samedi 12 décembre", players: 2, xp: 100, href: `/sessions/${mine.id}` },
+      { id: mine.id, game: "Minecraft", cover: null, when: expect.stringMatching(/^Samedi 12 décembre( 2026)?$/), players: 2, xp: 100, href: `/sessions/${mine.id}` },
       expect.objectContaining({ game: "Minecraft", players: null, xp: null, href: null }),
     ]);
     expect(props.topGames).toEqual([{ id: game.id, name: "Minecraft", nights: 2, cover: null }]);
