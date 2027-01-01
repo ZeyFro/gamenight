@@ -69,6 +69,47 @@ describe.skipIf(!TEST_DATABASE_URL)("/profil V6 (Postgres isolée)", () => {
     for (const page of PROFIL_ONGLETS.flatMap(({ sousPages }) => sousPages).filter(({ href, flag }) => !flag && href !== "/profil")) expect(html).toContain(`href="${page.href}"`);
   });
 
+  it("V05 : seuil réel de niveau 5 dans le profil V6 et source dédiée à la réduction des animations", async () => {
+    vi.stubEnv("BANNER_ANIMATION_LEVEL_ENABLED", "true");
+    vi.stubEnv("AUTH_SECRET", "x".repeat(32));
+    const { xpForLevel } = await import("@/lib/xp");
+    const { V6Profile } = await vi.importActual<typeof import("@/components/v6/V6Profile")>("@/components/v6/V6Profile");
+    const gif = "https://static.klipy.com/recette-v05-fictive.gif";
+    const me = await member("banniere-v05");
+    await db.user.update({ where: { id: me.id }, data: { bannerUrl: gif } });
+
+    // Page et lectures réelles ; getCurrentUser est la session simulée de cette suite.
+    // Le premier rendu capture les props serveur. Le second rend le vrai V6Profile/IdentityBanner,
+    // sans demander l'image à un CDN : l'intégration de l'API teste séparément les octets fixes.
+    const profileAt = async (xpLifetime: number) => {
+      const { props } = await render({ ...me, bannerUrl: gif, xpLifetime });
+      return { identity: props.identity, html: renderToStaticMarkup(<V6Profile {...props} />).replace(/srcset=/gi, "srcSet=") };
+    };
+
+    const below = await profileAt(xpForLevel(5) - 1);
+    expect(below.identity.level).toBe(4);
+    const fixed = below.identity.bannerUrl;
+    expect(fixed).toContain(`/api/profile-banner/${me.id}?v=`);
+    expect(fixed).toMatch(/\?v=[A-Za-z0-9_-]+$/);
+    expect(below.identity.stillBannerUrl).toBe(fixed);
+    expect(JSON.stringify(below.identity)).not.toContain(gif);
+    expect(below.html).toContain(`src="${fixed}"`);
+    expect(below.html).toContain(`srcSet="${fixed}"`);
+    expect(below.html).toContain('media="(prefers-reduced-motion: reduce)"');
+    expect(below.html).not.toContain(gif);
+
+    const unlocked = await profileAt(xpForLevel(5));
+    expect(unlocked.identity.level).toBe(5);
+    expect(unlocked.identity.bannerUrl).toBe(gif);
+    expect(unlocked.identity.stillBannerUrl).toBe(fixed);
+    expect(unlocked.html).toContain(`src="${gif}"`);
+    expect(unlocked.html).toContain(`srcSet="${fixed}"`);
+    expect(unlocked.html).toContain('media="(prefers-reduced-motion: reduce)"');
+
+    // Le passage du seuil ne remplace jamais le GIF conservé.
+    expect((await db.user.findUniqueOrThrow({ where: { id: me.id }, select: { bannerUrl: true } })).bannerUrl).toBe(gif);
+  });
+
   it("le chiffre du registre s'appelle « Participations » : soirée annulée après le vote et « Jouer maintenant » comprises", async () => {
     const me = await member("registre");
     const game = await db.game.create({ data: { name: "Portal", source: "MANUAL", addedById: me.id } });
