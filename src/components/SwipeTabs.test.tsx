@@ -183,6 +183,25 @@ describe("priorité entre deux barres visibles", () => {
     return null;
   }
 
+  it("au dernier petit onglet, la barre du dessus prend le relais", () => {
+    const outer = vi.fn();
+    const back = vi.fn();
+    function Inner() {
+      useSwipeTabs({ priority: 2, onPrevious: back });
+      return null;
+    }
+    render(
+      <>
+        <Hook priority={0} onNext={outer} />
+        <Inner />
+        <div data-testid="content">Contenu</div>
+      </>,
+    );
+    swipe(content(), { x: 300, y: 300 }, { x: 150, y: 300 });
+    expect(outer).toHaveBeenCalledTimes(1);
+    expect(back).not.toHaveBeenCalled();
+  });
+
   it("la barre la plus proche du contenu gagne", () => {
     const outer = vi.fn();
     const inner = vi.fn();

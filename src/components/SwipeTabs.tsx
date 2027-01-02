@@ -14,7 +14,7 @@ import { useEffect, useRef } from "react";
  *
  * Quand plusieurs barres d'onglets sont visibles (onglets de section + onglets de la page), la plus
  * proche du contenu (priorité la plus haute) gagne : `SectionTabs` = 0, barres de page = 1, onglets
- * internes d'un écran = 2.
+ * internes d'un écran = 2. Au bout de cette barre, le geste passe à la barre du niveau au-dessus (page voisine).
  */
 
 export const SWIPE_EDGE_PX = 32;
@@ -94,9 +94,9 @@ function attachGlobalListeners() {
     if (!touch) return;
     const direction = swipeDirection(touch.clientX - gesture.x, touch.clientY - gesture.y, performance.now() - gesture.time);
     if (!direction) return;
-    const top = [...entries].sort((a, b) => b.priority - a.priority || b.order - a.order)[0];
-    if (!top) return;
-    (direction > 0 ? top.onNext : top.onPrevious)?.();
+    // La barre la plus proche du contenu d’abord ; au bout de ses onglets, la suivante prend le relais.
+    const key = direction > 0 ? "onNext" : "onPrevious";
+    [...entries].sort((a, b) => b.priority - a.priority || b.order - a.order).find((entry) => entry[key])?.[key]?.();
   };
 
   const onCancel = () => { start = null; };
@@ -125,7 +125,7 @@ function register(entry: SwipeEntry): () => void {
   };
 }
 
-/** Active le glissement sur les onglets fournis. Au bord de la liste, le geste ne fait rien (jamais de saut). */
+/** Active le glissement sur les onglets fournis. Au bord de la liste, la barre laisse le geste à celle du dessus. */
 export function useSwipeTabs({
   onPrevious,
   onNext,
